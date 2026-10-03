@@ -1,3 +1,19 @@
+# HireD — Production PostgreSQL DDL Schema
+
+**Engine:** PostgreSQL 15+ (Relational SQL Engine with JSONB Support)  
+**Standards:** ANSI SQL, 3NF Normalization, Strict Referential Integrity  
+**Currency Precision:** `DECIMAL(12, 2)`  
+**Percentage Precision:** `DECIMAL(5, 2)`  
+**Coordinates Precision:** `DECIMAL(10, 7)`  
+**Temporal Standard:** `TIMESTAMPTZ` (ISO 8601 UTC Storage, Server-Enforced Clock Authority)  
+**Calendar Standard:** `DATE` (Timezone-Independent Calendar Day Storage)  
+**Presentation Standard:** IST (Indian Standard Time, UTC+05:30)  
+**Last Updated:** 03 October 2026, 02:00 PM IST (UTC+05:30)  
+**Version:** 1.2.0  
+
+---
+
+```sql
 -- ============================================================================
 -- HIRED — PRODUCTION POSTGRESQL DDL SCHEMA
 -- ============================================================================
@@ -493,16 +509,17 @@ CREATE TABLE driver_payouts (
 CREATE TABLE audit_logs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     actor_id UUID NOT NULL,
-    actor_type VARCHAR(50) NOT NULL,
-    action VARCHAR(100) NOT NULL,
-    entity_name VARCHAR(100) NOT NULL,
+    actor_type VARCHAR(50) NOT NULL, -- 'ADMIN', 'COMPANY', 'DRIVER', 'SYSTEM'
+    action VARCHAR(100) NOT NULL,     -- 'RATE_CHANGED', 'DRIVER_REASSIGNED', 'TRIP_AMOUNT_CHANGED', 'INVOICE_VERIFIED', 'OTP_BYPASSED'
+    entity_name VARCHAR(100) NOT NULL, -- 'companies', 'trips', 'statements', 'drivers', 'driver_documents'
     entity_id UUID NOT NULL,
     previous_value JSONB,
     new_value JSONB,
     reason TEXT,
     ip_address VARCHAR(50),
     user_agent TEXT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT chk_audit_actor_type CHECK (actor_type IN ('ADMIN', 'COMPANY', 'DRIVER', 'SYSTEM'))
 );
 
 -- Trip Telemetry Breadcrumbs (Sampled GPS Audit Trail)
@@ -622,4 +639,4 @@ CREATE INDEX idx_auth_sessions_expiry ON auth_sessions(expires_at);
 CREATE INDEX idx_notifications_recipient_unread ON notifications(recipient_id, is_read, created_at DESC) WHERE is_read = FALSE;
 CREATE INDEX idx_notifications_recipient_all ON notifications(recipient_id, created_at DESC);
 CREATE INDEX idx_notifications_pending_delivery ON notifications(delivery_status) WHERE delivery_status = 'PENDING';
-
+```

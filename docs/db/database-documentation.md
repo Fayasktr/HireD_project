@@ -56,6 +56,22 @@ HireD relies on **PostgreSQL** as its single source of truth. The system's opera
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
+```mermaid
+flowchart TD
+    subgraph CoreEngine["PostgreSQL 15+ ACID Relational Core"]
+        direction TB
+        WAL["Write-Ahead Log (WAL)<br/>Crash Resilience"]
+        Tables["Relational Tables (3NF)<br/>Strict Foreign Keys & Check Constraints"]
+        Locking["Row-Level Locking<br/>(SELECT ... FOR UPDATE)"]
+        Jsonb["JSONB Storage<br/>(Audit Logs & Payloads)"]
+        
+        WAL <-->|"MVCC Isolation"| Tables
+        Locking <-->|"Concurrency Control"| Tables
+        Tables <-->|"Hybrid Relational / Semi-Structured"| Jsonb
+    end
+```
+
+
 ### 1.2 ACID Guarantees in HireD Operations
 * **Atomicity:** When a trip closes via customer OTP verification, six database mutations (trip status update, immutable payroll record insertion, driver wallet balance increment, and wallet ledger creation) succeed or fail as a single unit of work. If network connectivity fails midway, PostgreSQL rolls back completely, preventing ghost payouts.
 * **Consistency:** All financial sums, commission rates, and status transitions are validated at the engine level through foreign keys, check constraints (`CHECK`), and unique indexes (`UNIQUE`).
@@ -171,7 +187,7 @@ A fundamental engineering decision in database design is choosing between **Norm
    └─────────────┘       └─────────────┘                 state tracking & payloads.
 ```
 
-### 3.1 Why Relational Referencing is Mandatory for Core Business Entities
+### 4.1 Why Relational Referencing is Mandatory for Core Business Entities
 In document databases (such as MongoDB), it is common to embed child entities inside parent documents (e.g., embedding all `expenses` and `payroll` inside a `trip` document, or embedding `orders` inside a `company` document). In HireD, **document embedding for core business entities is an anti-pattern** for four critical reasons:
 
 1. **Anomalies and Data Divergence:** If a company updates its operational address or contract split, embedding company details inside 5,000 historical trips would require mutating 5,000 documents or leaving historical records inconsistent. With foreign-key referencing (`trips.company_id -> companies.id`), the company profile exists in exactly one place.
@@ -179,7 +195,7 @@ In document databases (such as MongoDB), it is common to embed child entities in
 3. **Double-Crediting and Idempotency Guarantees:** Relational databases allow defining a `UNIQUE` constraint on `wallet_transactions(trip_id)`. If a driver clicks "Submit OTP" twice or a network retry occurs, PostgreSQL's relational engine rejects the second insert instantly. In an embedded document model, preventing duplicate credits across concurrent writes requires distributed distributed locking.
 4. **Relational Invoicing Aggregation:** Generating a corporate monthly statement requires aggregating hundreds of trips executed by dozens of different drivers for a single corporate account. Relational joins (`JOIN`) and indexed aggregation (`GROUP BY`, `SUM()`, `COUNT()`) are orders of magnitude faster and mathematically deterministic compared to document scanning.
 
-### 3.2 Where Strategic Embedding (`JSONB`) is Employed
+### 4.2 Where Strategic Embedding (`JSONB`) is Employed
 While referencing governs relational integrity, PostgreSQL’s native **`JSONB` (Binary JSON)** data type is used for:
 
 1. **Polymorphic System Audit Logs (`audit_logs`):**
@@ -192,7 +208,7 @@ While referencing governs relational integrity, PostgreSQL’s native **`JSONB` 
 
 ## 5. Master Entity Catalog & Domain Decomposition
 
-HireD’s database is structured into **6 cohesive functional domains** consisting of **16 normalized tables**:
+HireD’s database is structured into **6 cohesive functional domains** consisting of **21 normalized tables** across **8 architectural domains**:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -471,6 +487,38 @@ Consolidates all completed trips for a corporate client in a billing month. Gove
   * `CONSTRAINT uq_company_billing_cycle UNIQUE (company_id, billing_month, billing_year)`: Guarantees only one master statement per company per billing month.
   * `CONSTRAINT chk_statements_dual_admin CHECK (verified_by_admin_id IS NULL OR created_by_admin_id <> verified_by_admin_id)`: **Engine-level enforcement of the Two-Person Verification rule. The creating administrator is mathematically blocked from self-approving.**
 
+#### 5.5.2 Two-Person Verification Workflow Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin1 as Initiating Admin (Admin 1)
+    participant API as Invoicing Service
+    participant DB as PostgreSQL Database
+    actor Admin2 as Approving Admin (Admin 2)
+
+    Admin1->>API: POST /api/v1/statements/generate (Draft)
+    API->>DB: INSERT INTO statements (created_by_admin_id = Admin1.id, status = 'DRAFT')
+    DB-->>API: Statement Created (Status: DRAFT)
+
+    Admin1->>API: POST /api/v1/statements/:id/submit-for-review
+    API->>DB: UPDATE statements SET status = 'PENDING_VERIFICATION' WHERE id = :id
+    DB-->>API: Status: PENDING_VERIFICATION
+
+    Note over Admin1,Admin2: Dual-Control Gate: Admin 1 cannot verify own statement
+    Admin1-xAPI: Attempt self-approval (POST /verify)
+    API-xDB: Engine Check Constraint Violation: created_by <> verified_by
+    API-->>Admin1: 403 Forbidden (Self-verification prohibited)
+
+    Admin2->>API: POST /api/v1/statements/:id/verify
+    API->>DB: UPDATE statements SET verified_by_admin_id = Admin2.id, status = 'VERIFIED'
+    DB-->>API: Verification Confirmed
+    Admin2->>API: POST /api/v1/statements/:id/publish
+    API->>DB: UPDATE statements SET status = 'PUBLISHED', published_at = NOW()
+    DB-->>API: Invoice Published & Dispatched to B2B Partner
+```
+
+
 ---
 
 ### 5.6 Security & Telemetry Audit Domain
@@ -629,6 +677,34 @@ COMMIT;
 ### 8.1 The Atomic Trip Closure Transaction
 When a driver submits the customer's 4-digit drop-off OTP, the backend executes an atomic transaction. If any step fails, the entire transaction rolls back:
 
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Driver as Driver Mobile App
+    participant API as Trips Module
+    participant DB as PostgreSQL 15+ Core
+    participant Cache as Redis (Pub/Sub)
+
+    Driver->>API: POST /api/v1/trips/:id/close (OTP: 4821)
+    Note over API,DB: BEGIN TRANSACTION (Read Committed)
+    API->>DB: SELECT * FROM trips WHERE id = :id FOR UPDATE
+    DB-->>API: Trip locked (Status: ONGOING, OTP: 4821, Amount: 10000.00)
+    API->>DB: SELECT driver_split_percent, company_split_percent FROM companies
+    DB-->>API: Splits (Driver 30.00%, Company 70.00%)
+    API->>DB: SELECT COALESCE(SUM(amount), 0.00) FROM expenses WHERE approval_status = 'APPROVED'
+    DB-->>API: Approved Expenses: 450.00
+
+    API->>DB: UPDATE trips SET status = 'CLOSED', closed_at = NOW()
+    API->>DB: INSERT INTO trip_payroll_records (immutable snapshot)
+    API->>DB: UPDATE wallets SET current_balance = current_balance + 3450.00
+    API->>DB: INSERT INTO wallet_transactions (trip_id UNIQUE constraint)
+    Note over API,DB: COMMIT TRANSACTION
+    DB-->>API: Transaction Committed (ACID Guaranteed)
+    API->>Cache: Publish TRIP_CLOSED & WALLET_CREDITED events
+    API-->>Driver: 200 OK (Trip Closed, Earnings Credited)
+```
+
+
 ```sql
 BEGIN TRANSACTION ISOLATION LEVEL READ COMMITTED;
 
@@ -714,7 +790,7 @@ COMMIT;
 
 To guarantee sub-millisecond query execution as the database scales into hundreds of thousands of trips and ledger entries:
 
-### 9.1 B-Tree Secondary Indexes
+### 10.1 B-Tree Secondary Indexes
 ```sql
 -- Operational queries on orders and trips
 CREATE INDEX idx_orders_company_id ON orders(company_id);
@@ -736,20 +812,20 @@ CREATE INDEX idx_trip_payroll_records_trip_id ON trip_payroll_records(trip_id);
 CREATE INDEX idx_trip_payroll_records_driver_id ON trip_payroll_records(driver_id);
 ```
 
-### 9.2 Partial Indexes for Active Working Sets
+### 10.2 Partial Indexes for Active Working Sets
 Most operational queries target unassigned orders, online drivers, and pending statements. Indexing closed or historical rows wastes memory:
 ```sql
 -- Fast dispatch lookup: only indexes active available drivers
 CREATE INDEX idx_drivers_active_online ON drivers(id) WHERE status = 'ACTIVE' AND is_online = TRUE;
 
 -- Fast dispatch inbox: only indexes open, unassigned trips
-CREATE INDEX idx_trips_unassigned ON trips(id, scheduled_at) WHERE status = 'UNASSIGNED';
+CREATE INDEX idx_trips_unassigned ON trips(id, created_at) WHERE status = 'UNASSIGNED';
 
 -- Fast invoice inbox: only indexes statements awaiting verification
 CREATE INDEX idx_statements_pending_verification ON statements(id) WHERE status = 'PENDING_VERIFICATION';
 ```
 
-### 9.3 GIN Indexes for Semi-Structured Audit Logs
+### 10.3 GIN Indexes for Semi-Structured Audit Logs
 ```sql
 -- Enables fast JSONB path queries (e.g., searching for rate modifications by company ID)
 CREATE INDEX idx_audit_logs_previous_value ON audit_logs USING GIN (previous_value);

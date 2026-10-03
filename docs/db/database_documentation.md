@@ -208,7 +208,7 @@ While referencing governs relational integrity, PostgreSQL’s native **`JSONB` 
 
 ## 5. Master Entity Catalog & Domain Decomposition
 
-HireD’s database is structured into **6 cohesive functional domains** consisting of **21 normalized tables** across **8 architectural domains**:
+HireD’s database is organized into **8 practical operational domains** containing **22 normalized tables**, designed to handle the messy reality of day-to-day fleet management, sudden driver emergencies, and split payments:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -305,6 +305,43 @@ Maintains forward-looking calendar declarations for scheduling, shift planning, 
   * `created_at` (`TIMESTAMPTZ NOT NULL DEFAULT NOW()`)
 * **Constraints:**
   * `CONSTRAINT uq_driver_date_shift UNIQUE (driver_id, available_date, shift_type)`
+
+---
+
+
+#### 5.2.4 `driver_concerns` (Driver Emergencies, Breakdowns & Personal Escalations)
+
+Drivers on the road face unpredictable situations—sudden health issues, flat tires on the highway, passenger conflicts, or urgent family emergencies. Instead of relying on chaotic phone calls or WhatsApp messages that get lost, the `driver_concerns` table provides a structured, real-time escalation channel between drivers and the operations dispatch desk.
+
+* **Primary Key:** `id` (`UUID`)
+* **Foreign Keys:**
+  * `driver_id` $\rightarrow$ `drivers(id)` (`ON DELETE CASCADE`): The driver raising the issue.
+  * `order_id` $\rightarrow$ `orders(id)` (`ON DELETE SET NULL`): Linked if the issue happens after booking but before the trip starts.
+  * `trip_id` $\rightarrow$ `trips(id)` (`ON DELETE SET NULL`): Linked if the issue occurs during an active, ongoing trip. If the driver is off-duty (e.g. reporting sickness from home), this field is `NULL`.
+  * `resolved_by_admin_id` $\rightarrow$ `admins(id)` (`ON DELETE SET NULL`): The dispatcher who investigated and closed the issue.
+* **Key Columns:**
+  * `concern_type` (`concern_type_enum`): The nature of the emergency. Restricted strictly to three clear categories:
+    * `'MEDICAL'`: Acute health problems, sudden dizziness, chest pain, fever, or physical injury. When flagged during an active trip, it triggers an immediate safety alert on the dispatch dashboard.
+    * `'PERSONAL'`: Urgent family emergencies, personal distress, or sudden leaves requiring the driver to step down from scheduled shifts.
+    * `'OTHER'`: Operational and road hurdles—punctured tires, engine overheating, traffic gridlock, waterlogged roads, passenger refusal, or abusive behavior.
+  * `severity` (`concern_severity_enum`): Defines how urgently the dispatch team must act:
+    * `'LOW'`: Informational note or minor delay (< 15 mins). No active rerouting needed.
+    * `'MEDIUM'`: Noticeable issue causing delay. Dispatcher monitors and notifies client.
+    * `'CRITICAL'`: Vehicle immobile, accident, or medical distress. System sounds an audio alarm at the dispatch desk and flags the trip for immediate driver reassignment.
+  * `status` (`concern_status_enum`): The resolution lifecycle:
+    * `'REPORTED'`: Submitted by the driver from the mobile app; active in dispatcher queue.
+    * `'RESOLVED'`: Dispatcher took action (sent backup, towed vehicle, reassigned trip) and logged notes.
+    * `'REJECTED'`: Duplicate ticket or mistaken tap by driver.
+  * `title` (`VARCHAR(200)`): Short summary (e.g., *"Flat tire near Edappally toll plaza"*).
+  * `description` (`TEXT`): Full explanation in driver's own words.
+  * `proof_attachment_url` (`TEXT`): Photo proof taken with mobile camera (damaged tire, doctor slip, police report).
+  * `resolution_notes` (`TEXT`): Practical explanation of how dispatch resolved it (e.g., *"Reassigned passenger to driver DRV-009; mechanic dispatched from Aluva"*).
+  * `reported_at`, `resolved_at`, `created_at`, `updated_at`: Precise timestamps.
+
+* **Database Indexes:**
+  * `idx_driver_concerns_active`: Partial index on `(severity, reported_at DESC) WHERE status = 'REPORTED'` for sub-millisecond emergency dispatch triage.
+  * `idx_driver_concerns_driver`: Fast history queries on the driver's profile.
+  * `idx_driver_concerns_trip`: Instant lookup of incidents tied to an active trip.
 
 ---
 
@@ -586,6 +623,43 @@ Maintains hardware registration, active push notification tokens (Firebase Cloud
   * `is_active` (`BOOLEAN` DEFAULT `TRUE`): Automatically toggled to `FALSE` upon driver logout or receipt of an FCM `NotRegistered` (HTTP 410) error.
   * `last_seen` (`TIMESTAMPTZ`): Updated periodically on app foregrounding and location pings.
   * `created_at` (`TIMESTAMPTZ NOT NULL DEFAULT NOW()`): Device registration timestamp.
+
+---
+
+
+### 5.7.3 Production Authentication Validation Pipeline & Rules
+
+Real-world authentication requires strict validation across the client, API middleware, and database levels:
+
+1. **Driver Phone Number Validation:**
+   - Most drivers in India do not use corporate email on the road. The primary identifier is their mobile number.
+   - **Validation Rule:** Must match standard Indian mobile format: `^\+91[6-9]\d{9}$` (e.g., `+91 9876543210`).
+   - Stored in standard E.164 international format to prevent SMS gateway delivery failures.
+
+2. **Driver SMS OTP Security:**
+   - 6-digit cryptographically generated numeric code.
+   - **Time to Live (TTL):** Exactly 5 minutes.
+   - **Brute Force Defense:** Maximum 3 verification attempts. After 3 failed attempts, the phone number is locked out for 15 minutes, and an alert is recorded in `audit_logs`.
+
+3. **Admin & Corporate Email & Password Rules:**
+   - Corporate partners and administrative dispatchers authenticate via email and password.
+   - **Email Validation:** RFC 5322 standard regex. Internal admins must use the corporate domain (`@hired.in`).
+   - **Password Complexity:** Minimum 10 characters, at least 1 uppercase letter, 1 lowercase letter, 1 number, and 1 special symbol (`!@#$%^&*`).
+   - **Password Hashing:** Stored exclusively using **Bcrypt with a work factor of 12** (or Argon2id). Plaintext passwords never touch disk or log files.
+
+4. **Access Tokens (JWT):**
+   - Short lifespan: **15 minutes**.
+   - Contains payload: `user_id` (`UUID`), `user_type` (`'ADMIN'`, `'COMPANY'`, `'DRIVER'`), and `session_id`.
+   - Signed with `RS256` (asymmetric private key on backend, public key for services) or strong `HS256` secret.
+
+5. **Refresh Token Rotation (RTR) & `family_id`:**
+   - **Single-Use Invariant:** Every refresh token can only be used once. When exchanged for a new access token, the old refresh token is burned, and a new one is issued.
+   - **`family_id` Grouping:** All rotated tokens from a single login share the same `family_id`.
+   - **Replay / Theft Detection:** If an attacker intercepts and replays an already-burned refresh token, the backend detects that a revoked token was presented. It immediately revokes **all** active tokens belonging to that `family_id`, cutting off the attacker instantly.
+
+6. **Device Hardware Binding & Clean Logout:**
+   - Each mobile login registers the phone's hardware ID and Google FCM push token in `driver_devices`.
+   - When a driver logs out, or when Google FCM reports a token as invalid (HTTP 410 `NotRegistered`), the backend sets `driver_devices.is_active = FALSE`. This guarantees that private trip alerts, customer OTPs, and location prompts are never leaked to another driver who might borrow the device.
 
 ---
 

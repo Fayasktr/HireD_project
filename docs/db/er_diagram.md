@@ -64,6 +64,26 @@ drivers [icon: user, color: purple] {
   updated_at timestamptz
 }
 
+
+driver_concerns [icon: alert-triangle, color: red] {
+  id uuid pk
+  driver_id uuid fk
+  order_id uuid fk
+  trip_id uuid fk
+  concern_type varchar
+  severity varchar
+  status varchar
+  title varchar
+  description text
+  proof_attachment_url text
+  resolution_notes text
+  resolved_by_admin_id uuid fk
+  reported_at timestamptz
+  resolved_at timestamptz
+  created_at timestamptz
+  updated_at timestamptz
+}
+
 driver_devices [icon: smartphone, color: red] {
   id uuid pk
   driver_id uuid fk
@@ -308,6 +328,10 @@ statements.id < trips.statement_id
 admins.id < statements.created_by_admin_id
 admins.id < statements.verified_by_admin_id
 admins.id < audit_logs.actor_id
+drivers.id < driver_concerns.driver_id
+trips.id < driver_concerns.trip_id
+orders.id < driver_concerns.order_id
+admins.id < driver_concerns.resolved_by_admin_id
 ```
 
 ---
@@ -327,6 +351,11 @@ erDiagram
     ADMINS ||--o{ TRIP_DRIVER_ASSIGNMENTS : "reassigns"
     ADMINS ||--o{ DRIVER_PAYOUTS : "processes"
     ADMINS ||--o{ AUDIT_LOGS : "logs_action"
+    DRIVERS ||--o{ DRIVER_CONCERNS : "reports"
+    TRIPS ||--o{ DRIVER_CONCERNS : "incurs"
+    ORDERS ||--o{ DRIVER_CONCERNS : "relates_to"
+    ADMINS ||--o{ DRIVER_CONCERNS : "resolves"
+
 
     COMPANIES ||--o{ ORDERS : "places"
     COMPANIES ||--o{ TRIPS : "billed_for"
@@ -424,6 +453,26 @@ erDiagram
         BOOLEAN is_available
         VARCHAR notes
         TIMESTAMPTZ created_at
+    }
+
+
+    DRIVER_CONCERNS {
+        UUID id PK
+        UUID driver_id FK
+        UUID order_id FK
+        UUID trip_id FK
+        concern_type_enum concern_type
+        concern_severity_enum severity
+        concern_status_enum status
+        VARCHAR title
+        TEXT description
+        TEXT proof_attachment_url
+        TEXT resolution_notes
+        UUID resolved_by_admin_id FK
+        TIMESTAMPTZ reported_at
+        TIMESTAMPTZ resolved_at
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
     }
 
     DRIVER_DEVICES {
@@ -814,6 +863,25 @@ CREATE TYPE delivery_status_enum AS ENUM (
     'READ'
 );
 
+CREATE TYPE concern_type_enum AS ENUM (
+    'MEDICAL',
+    'PERSONAL',
+    'OTHER'
+);
+
+CREATE TYPE concern_severity_enum AS ENUM (
+    'LOW',
+    'MEDIUM',
+    'CRITICAL'
+);
+
+CREATE TYPE concern_status_enum AS ENUM (
+    'REPORTED',
+    'RESOLVED',
+    'REJECTED'
+);
+
+
 -- ============================================================================
 -- 2. IDENTITY & CORPORATE TABLES
 -- ============================================================================
@@ -917,6 +985,27 @@ CREATE TABLE driver_devices (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Driver Concerns & Operational Incidents (Medical, Personal, Other)
+CREATE TABLE driver_concerns (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    driver_id UUID NOT NULL REFERENCES drivers(id) ON DELETE CASCADE,
+    order_id UUID REFERENCES orders(id) ON DELETE SET NULL,
+    trip_id UUID REFERENCES trips(id) ON DELETE SET NULL,
+    concern_type concern_type_enum NOT NULL,
+    severity concern_severity_enum NOT NULL DEFAULT 'MEDIUM',
+    status concern_status_enum NOT NULL DEFAULT 'REPORTED',
+    title VARCHAR(200) NOT NULL,
+    description TEXT NOT NULL,
+    proof_attachment_url TEXT,
+    resolution_notes TEXT,
+    resolved_by_admin_id UUID REFERENCES admins(id) ON DELETE SET NULL,
+    reported_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    resolved_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 
 -- ============================================================================
 -- 3. COMMERCIAL ORDERS & TRIPS TABLES
@@ -1217,6 +1306,13 @@ CREATE INDEX idx_driver_docs_expires ON driver_documents(expires_at) WHERE statu
 CREATE INDEX idx_driver_avail_date ON driver_availabilities(driver_id, available_date);
 CREATE INDEX idx_driver_devices_driver ON driver_devices(driver_id) WHERE is_active = TRUE;
 
+-- Driver Concerns Indexes
+CREATE INDEX idx_driver_concerns_active ON driver_concerns(severity, reported_at DESC) WHERE status = 'REPORTED';
+CREATE INDEX idx_driver_concerns_driver ON driver_concerns(driver_id);
+CREATE INDEX idx_driver_concerns_trip ON driver_concerns(trip_id) WHERE trip_id IS NOT NULL;
+CREATE INDEX idx_driver_concerns_order ON driver_concerns(order_id) WHERE order_id IS NOT NULL;
+
+
 -- Commercial Orders & Trips
 CREATE INDEX idx_orders_company_id ON orders(company_id);
 CREATE INDEX idx_orders_status ON orders(status);
@@ -1312,3 +1408,8 @@ The following directory documents all foreign key relationships, referential car
 | `admins` | `trips` | `1 : N` | `otp_bypassed_by_admin_id` | `SET NULL` | Records administrator who authorized an emergency manual OTP bypass. |
 | `trips` | `trip_telemetry_breadcrumbs` | `1 : N` | `trip_telemetry_breadcrumbs.trip_id` | `CASCADE` | Sampled GPS breadcrumb trail recorded during active trip transit. |
 | `admins` | `audit_logs` | `1 : N` | `audit_logs.actor_id` | `RESTRICT` | Immutable security and compliance audit trail of all administrative actions. |
+| `drivers` | `driver_concerns` | `1 : N` | `driver_concerns.driver_id` | `CASCADE` | Emergency issues or personal duty blockers reported by field drivers. |
+| `trips` | `driver_concerns` | `1 : N` | `driver_concerns.trip_id` | `SET NULL` | Associates an incident directly with an active en-route trip if applicable. |
+| `orders` | `driver_concerns` | `1 : N` | `driver_concerns.order_id` | `SET NULL` | Preserves order context if an issue occurs before the trip is fully spawned. |
+| `admins` | `driver_concerns` | `1 : N` | `driver_concerns.resolved_by_admin_id` | `SET NULL` | Records the operations dispatcher who addressed and resolved the incident. |
+

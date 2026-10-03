@@ -274,6 +274,22 @@ Stores professional chauffeur and driver profiles, their verification lifecycle,
 
 ---
 
+
+#### 5.1.4 `users` (Forward Compatibility for Retail B2C Consumers)
+
+While Phase 1 exclusively powers B2B Corporate Partner dispatch, HireD's database architecture is future-proofed for Phase 2/3 direct retail consumers (e.g. airport drops, personal family chauffeurs, event hires). Storing retail consumers in a dedicated `users` table prevents the anti-pattern of creating artificial "ghost companies" for individuals.
+
+* **Primary Key:** `id` (`UUID`)
+* **Key Columns:**
+  * `full_name` (`VARCHAR(150)`): Passenger legal identity.
+  * `phone` (`VARCHAR(30)`): Unique; passenger mobile number for trip booking and SMS OTP.
+  * `email` (`VARCHAR(255)`): Unique, optional email for trip receipts.
+  * `created_at` (`TIMESTAMPTZ NOT NULL DEFAULT NOW()`)
+* **Relational Integration:**
+  * Referenced by `orders.customer_user_id` when `orders.order_type = 'B2C_RETAIL'`. Engine check constraint `chk_order_client_type` guarantees that either `company_id` (for B2B) or `customer_user_id` (for B2C) is populated, never both and never neither.
+
+---
+
 ### 5.2 Driver Onboarding & Real-Time Presence Domain
 
 #### 5.2.1 `driver_documents`

@@ -16,16 +16,17 @@
 
 ```eraser
 // ==========================================
-// HIRED - MASTER ER DIAGRAM (POSTGRESQL OPTIMIZED)
+// HIRED - MASTER ER DIAGRAM (POSTGRESQL 15+ OPTIMIZED)
 // ==========================================
 
-// 1. Core Users & Companies
+// 1. Core Users, Companies & B2C
 admins [icon: shield, color: purple] {
   id uuid pk
   email varchar unique
   password_hash varchar
   full_name varchar
   phone varchar
+  role varchar
   is_active boolean
   created_at timestamptz
   updated_at timestamptz
@@ -47,6 +48,14 @@ companies [icon: building, color: purple] {
   updated_at timestamptz
 }
 
+users [icon: user-check, color: purple] {
+  id uuid pk
+  full_name varchar
+  phone varchar unique
+  email varchar unique
+  created_at timestamptz
+}
+
 drivers [icon: user, color: purple] {
   id uuid pk
   driver_code varchar unique
@@ -60,10 +69,54 @@ drivers [icon: user, color: purple] {
   longitude decimal
   vehicle_type varchar
   profile_photo_url text
+  bank_account_number varchar
+  bank_ifsc_code varchar
+  bank_account_name varchar
+  upi_id varchar
+  is_bank_verified boolean
   created_at timestamptz
   updated_at timestamptz
 }
 
+// 2. Driver Onboarding, Presence & Concerns
+driver_documents [icon: file-text, color: blue] {
+  id uuid pk
+  driver_id uuid fk
+  document_type varchar
+  document_number varchar
+  file_url text
+  file_name varchar
+  file_size_bytes int
+  mime_type varchar
+  status varchar
+  rejection_reason text
+  expires_at date
+  uploaded_at timestamptz
+  verified_at timestamptz
+  verified_by_admin_id uuid fk
+}
+
+driver_availabilities [icon: calendar, color: blue] {
+  id uuid pk
+  driver_id uuid fk
+  available_date date
+  shift_type varchar
+  is_available boolean
+  notes varchar
+  created_at timestamptz
+}
+
+driver_devices [icon: smartphone, color: red] {
+  id uuid pk
+  driver_id uuid fk
+  fcm_token varchar unique
+  platform varchar
+  app_version varchar
+  is_active boolean
+  last_seen timestamptz
+  created_at timestamptz
+  updated_at timestamptz
+}
 
 driver_concerns [icon: alert-triangle, color: red] {
   id uuid pk
@@ -84,48 +137,13 @@ driver_concerns [icon: alert-triangle, color: red] {
   updated_at timestamptz
 }
 
-driver_devices [icon: smartphone, color: red] {
-  id uuid pk
-  driver_id uuid fk
-  fcm_token varchar unique
-  platform varchar
-  app_version varchar
-  is_active boolean
-  last_seen timestamptz
-  created_at timestamptz
-  updated_at timestamptz
-}
-
-// 2. Driver Onboarding & Availability
-driver_documents [icon: file-text, color: blue] {
-  id uuid pk
-  driver_id uuid fk
-  document_type varchar
-  file_url text
-  file_name varchar
-  file_size_bytes int
-  mime_type varchar
-  status varchar
-  rejection_reason text
-  uploaded_at timestamptz
-  verified_at timestamptz
-  verified_by_admin_id uuid fk
-}
-
-driver_availabilities [icon: calendar, color: blue] {
-  id uuid pk
-  driver_id uuid fk
-  available_date date
-  is_available boolean
-  notes varchar
-  created_at timestamptz
-}
-
-// 3. Orders & Trips
+// 3. Orders, Waypoints & Trips
 orders [icon: shopping-cart, color: green] {
   id uuid pk
   order_code varchar unique
+  order_type varchar
   company_id uuid fk
+  customer_user_id uuid fk
   pickup_address text
   pickup_latitude decimal
   pickup_longitude decimal
@@ -145,6 +163,19 @@ orders [icon: shopping-cart, color: green] {
   created_by_admin_id uuid fk
   created_at timestamptz
   updated_at timestamptz
+}
+
+order_waypoints [icon: map-pin, color: green] {
+  id uuid pk
+  order_id uuid fk
+  stop_sequence int
+  address text
+  latitude decimal
+  longitude decimal
+  contact_person varchar
+  contact_phone varchar
+  status varchar
+  created_at timestamptz
 }
 
 trips [icon: navigation, color: green] {
@@ -173,7 +204,28 @@ trips [icon: navigation, color: green] {
   updated_at timestamptz
 }
 
-// 4. Expenses & Payroll
+trip_driver_assignments [icon: user-plus, color: green] {
+  id uuid pk
+  trip_id uuid fk
+  driver_id uuid fk
+  assignment_status varchar
+  reassignment_reason text
+  assigned_by_admin_id uuid fk
+  assigned_at timestamptz
+  unassigned_at timestamptz
+}
+
+trip_telemetry_breadcrumbs [icon: compass, color: green] {
+  id uuid pk
+  trip_id uuid fk
+  latitude decimal
+  longitude decimal
+  speed_kph decimal
+  heading_degrees decimal
+  recorded_at timestamptz
+}
+
+// 4. Expenses, Payroll & Wallet
 expenses [icon: dollar-sign, color: orange] {
   id uuid pk
   trip_id uuid fk
@@ -182,7 +234,11 @@ expenses [icon: dollar-sign, color: orange] {
   amount decimal
   description varchar
   receipt_url text
+  approval_status varchar
+  reviewed_by_admin_id uuid fk
+  rejection_reason text
   logged_at timestamptz
+  reviewed_at timestamptz
 }
 
 trip_payroll_records [icon: award, color: orange] {
@@ -200,12 +256,12 @@ trip_payroll_records [icon: award, color: orange] {
   credited_at timestamptz
 }
 
-// 5. Wallets & Transactions
 wallets [icon: credit-card, color: emerald] {
   id uuid pk
   driver_id uuid fk unique
   current_balance decimal
   total_earned decimal
+  overdraft_limit decimal
   last_credited_at timestamptz
   updated_at timestamptz
 }
@@ -222,7 +278,19 @@ wallet_transactions [icon: list, color: emerald] {
   created_at timestamptz
 }
 
-// 6. Invoicing (Two-Person Verification) & Audit
+driver_payouts [icon: send, color: emerald] {
+  id uuid pk
+  driver_id uuid fk
+  amount decimal
+  status varchar
+  bank_reference_number varchar
+  notes text
+  requested_at timestamptz
+  processed_at timestamptz
+  processed_by_admin_id uuid fk
+}
+
+// 5. Invoicing & Dual-Admin Verification
 statements [icon: file-check, color: purple] {
   id uuid pk
   statement_code varchar unique
@@ -234,7 +302,14 @@ statements [icon: file-check, color: purple] {
   total_driver_share decimal
   total_company_share decimal
   total_expenses decimal
+  tax_rate_percent decimal
+  tax_amount decimal
+  net_payable_amount decimal
+  due_date date
   status varchar
+  payment_status varchar
+  paid_amount decimal
+  payment_reference text
   created_by_admin_id uuid fk
   verified_by_admin_id uuid fk
   created_approval_at timestamptz
@@ -245,6 +320,7 @@ statements [icon: file-check, color: purple] {
   updated_at timestamptz
 }
 
+// 6. Security, Sessions & Audit
 audit_logs [icon: activity, color: red] {
   id uuid pk
   actor_id uuid
@@ -260,7 +336,6 @@ audit_logs [icon: activity, color: red] {
   created_at timestamptz
 }
 
-// 7. Security, Refresh Tokens & Sessions
 auth_sessions [icon: key, color: red] {
   id uuid pk
   user_id uuid
@@ -276,9 +351,9 @@ auth_sessions [icon: key, color: red] {
   expires_at timestamptz
   last_used_at timestamptz
   created_at timestamptz
+  updated_at timestamptz
 }
 
-// 8. Communication & In-App Notifications
 notifications [icon: bell, color: yellow] {
   id uuid pk
   recipient_id uuid
@@ -300,19 +375,32 @@ notifications [icon: bell, color: yellow] {
 // RELATIONSHIPS
 // ==========================================
 companies.id < orders.company_id
+users.id < orders.customer_user_id
+admins.id < orders.created_by_admin_id
+orders.id < order_waypoints.order_id
 orders.id - trips.order_id
 companies.id < trips.company_id
 drivers.id < trips.driver_id
 
 drivers.id < driver_documents.driver_id
+admins.id < driver_documents.verified_by_admin_id
 drivers.id < driver_availabilities.driver_id
 drivers.id < driver_devices.driver_id
-admins.id < driver_documents.verified_by_admin_id
-admins.id < orders.created_by_admin_id
-admins.id < trips.otp_bypassed_by_admin_id
+
+drivers.id < driver_concerns.driver_id
+trips.id < driver_concerns.trip_id
+orders.id < driver_concerns.order_id
+admins.id < driver_concerns.resolved_by_admin_id
+
+trips.id < trip_driver_assignments.trip_id
+drivers.id < trip_driver_assignments.driver_id
+admins.id < trip_driver_assignments.assigned_by_admin_id
+
+trips.id < trip_telemetry_breadcrumbs.trip_id
 
 trips.id < expenses.trip_id
 drivers.id < expenses.driver_id
+admins.id < expenses.reviewed_by_admin_id
 
 trips.id - trip_payroll_records.trip_id
 companies.id < trip_payroll_records.company_id
@@ -323,15 +411,17 @@ wallets.id < wallet_transactions.wallet_id
 drivers.id < wallet_transactions.driver_id
 trips.id - wallet_transactions.trip_id
 
+drivers.id < driver_payouts.driver_id
+admins.id < driver_payouts.processed_by_admin_id
+
 companies.id < statements.company_id
 statements.id < trips.statement_id
 admins.id < statements.created_by_admin_id
 admins.id < statements.verified_by_admin_id
+
 admins.id < audit_logs.actor_id
-drivers.id < driver_concerns.driver_id
-trips.id < driver_concerns.trip_id
-orders.id < driver_concerns.order_id
-admins.id < driver_concerns.resolved_by_admin_id
+admins.id < trips.otp_bypassed_by_admin_id
+
 ```
 
 ---
@@ -690,7 +780,7 @@ erDiagram
 ## 3. Production PostgreSQL DDL Schema
 
 > [!IMPORTANT]
-> Below is the complete production PostgreSQL 15+ DDL schema including 21 enumerated types, 21 relational tables, check constraints, foreign keys, and 46 performance indexes.
+> Below is the complete production PostgreSQL 15+ DDL schema including 24 enumerated types, 22 relational tables, check constraints, foreign keys, and 50 performance indexes.
 
 ```sql
 -- ============================================================================

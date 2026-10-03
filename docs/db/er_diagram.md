@@ -8,7 +8,360 @@
 
 ---
 
-## 1. Eraser.io Architecture Canvas & Syntax
+## 1. Mermaid Entity-Relationship (ER) Diagram
+
+> [!NOTE]
+> This diagram renders natively in GitHub Flavored Markdown, IDE markdown previews, and Mermaid-supported viewers. It has been validated for syntax compliance.
+
+```mermaid
+erDiagram
+    ADMINS ||--o{ ORDERS : "creates_phone_booking"
+    ADMINS ||--o{ STATEMENTS : "creates_or_verifies"
+    ADMINS ||--o{ DRIVER_DOCUMENTS : "verifies"
+    ADMINS ||--o{ TRIPS : "bypasses_otp"
+    ADMINS ||--o{ EXPENSES : "reviews"
+    ADMINS ||--o{ TRIP_DRIVER_ASSIGNMENTS : "reassigns"
+    ADMINS ||--o{ DRIVER_PAYOUTS : "processes"
+    ADMINS ||--o{ AUDIT_LOGS : "logs_action"
+    DRIVERS ||--o{ DRIVER_CONCERNS : "reports"
+    TRIPS ||--o{ DRIVER_CONCERNS : "incurs"
+    ORDERS ||--o{ DRIVER_CONCERNS : "relates_to"
+    ADMINS ||--o{ DRIVER_CONCERNS : "resolves"
+
+
+    COMPANIES ||--o{ ORDERS : "places"
+    COMPANIES ||--o{ TRIPS : "billed_for"
+    COMPANIES ||--o{ STATEMENTS : "invoiced_to"
+    COMPANIES ||--o{ TRIP_PAYROLL_RECORDS : "splits_commission"
+
+    USERS ||--o{ ORDERS : "books_b2c"
+
+    ORDERS ||--|| TRIPS : "generates"
+    ORDERS ||--o{ ORDER_WAYPOINTS : "has_stops"
+
+    DRIVERS ||--o{ DRIVER_DOCUMENTS : "uploads"
+    DRIVERS ||--o{ DRIVER_AVAILABILITIES : "declares"
+    DRIVERS ||--o{ DRIVER_DEVICES : "registers"
+    DRIVERS ||--o{ TRIPS : "executes"
+    DRIVERS ||--o{ TRIP_DRIVER_ASSIGNMENTS : "assigned_history"
+    DRIVERS ||--o{ EXPENSES : "claims"
+    DRIVERS ||--|| WALLETS : "owns"
+    DRIVERS ||--o{ WALLET_TRANSACTIONS : "ledger_records"
+    DRIVERS ||--o{ TRIP_PAYROLL_RECORDS : "earns"
+    DRIVERS ||--o{ DRIVER_PAYOUTS : "withdraws"
+
+    TRIPS ||--o{ EXPENSES : "incurs"
+    TRIPS ||--|| TRIP_PAYROLL_RECORDS : "freezes_payroll"
+    TRIPS ||--o| WALLET_TRANSACTIONS : "credits_atomically"
+    TRIPS ||--o{ TRIP_DRIVER_ASSIGNMENTS : "tracks_drivers"
+    TRIPS ||--o{ TRIP_TELEMETRY_BREADCRUMBS : "logs_gps"
+    TRIPS }o--o| STATEMENTS : "itemized_in"
+
+    WALLETS ||--o{ WALLET_TRANSACTIONS : "contains"
+
+    ADMINS {
+        UUID id PK
+        VARCHAR email UK
+        VARCHAR password_hash
+        VARCHAR full_name
+        VARCHAR phone
+        admin_role_enum role
+        BOOLEAN is_active
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
+    }
+
+    COMPANIES {
+        UUID id PK
+        VARCHAR company_name
+        VARCHAR contact_person
+        VARCHAR contact_email UK
+        VARCHAR contact_phone
+        TEXT address
+        VARCHAR password_hash
+        DECIMAL driver_split_percent
+        DECIMAL company_split_percent
+        BOOLEAN is_active
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
+    }
+
+    DRIVERS {
+        UUID id PK
+        VARCHAR driver_code UK
+        VARCHAR full_name
+        VARCHAR phone UK
+        VARCHAR email UK
+        VARCHAR password_hash
+        driver_status_enum status
+        BOOLEAN is_online
+        DECIMAL latitude
+        DECIMAL longitude
+        VARCHAR vehicle_type
+        TEXT profile_photo_url
+        BOOLEAN is_bank_verified
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
+    }
+
+    DRIVER_DOCUMENTS {
+        UUID id PK
+        UUID driver_id FK
+        document_type_enum document_type
+        VARCHAR document_number
+        TEXT file_url
+        doc_status_enum status
+        DATE expires_at
+        TIMESTAMPTZ uploaded_at
+        TIMESTAMPTZ verified_at
+        UUID verified_by_admin_id FK
+    }
+
+    DRIVER_AVAILABILITIES {
+        UUID id PK
+        UUID driver_id FK
+        DATE available_date
+        shift_type_enum shift_type
+        BOOLEAN is_available
+        VARCHAR notes
+        TIMESTAMPTZ created_at
+    }
+
+
+    DRIVER_CONCERNS {
+        UUID id PK
+        UUID driver_id FK
+        UUID order_id FK
+        UUID trip_id FK
+        concern_type_enum concern_type
+        concern_severity_enum severity
+        concern_status_enum status
+        VARCHAR title
+        TEXT description
+        TEXT proof_attachment_url
+        TEXT resolution_notes
+        UUID resolved_by_admin_id FK
+        TIMESTAMPTZ reported_at
+        TIMESTAMPTZ resolved_at
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
+    }
+
+    DRIVER_DEVICES {
+        UUID id PK
+        UUID driver_id FK
+        VARCHAR fcm_token UK
+        VARCHAR platform
+        VARCHAR app_version
+        BOOLEAN is_active
+        TIMESTAMPTZ last_seen
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
+    }
+
+    USERS {
+        UUID id PK
+        VARCHAR full_name
+        VARCHAR phone UK
+        VARCHAR email UK
+        TIMESTAMPTZ created_at
+    }
+
+    ORDERS {
+        UUID id PK
+        VARCHAR order_code UK
+        order_type_enum order_type
+        UUID company_id FK
+        UUID customer_user_id FK
+        TEXT pickup_address
+        DECIMAL pickup_latitude
+        DECIMAL pickup_longitude
+        TEXT drop_address
+        DECIMAL drop_latitude
+        DECIMAL drop_longitude
+        TIMESTAMPTZ scheduled_datetime
+        order_status_enum status
+        order_source_enum source
+        UUID created_by_admin_id FK
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
+    }
+
+    ORDER_WAYPOINTS {
+        UUID id PK
+        UUID order_id FK
+        INT stop_sequence
+        TEXT address
+        DECIMAL latitude
+        DECIMAL longitude
+        waypoint_status_enum status
+        TIMESTAMPTZ created_at
+    }
+
+    TRIPS {
+        UUID id PK
+        VARCHAR trip_code UK
+        UUID order_id FK
+        UUID company_id FK
+        UUID driver_id FK
+        UUID statement_id FK
+        DECIMAL trip_amount
+        trip_status_enum status
+        VARCHAR otp_code
+        INT otp_attempts
+        BOOLEAN is_otp_bypassed
+        UUID otp_bypassed_by_admin_id FK
+        TIMESTAMPTZ started_at
+        TIMESTAMPTZ closed_at
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
+    }
+
+    TRIP_DRIVER_ASSIGNMENTS {
+        UUID id PK
+        UUID trip_id FK
+        UUID driver_id FK
+        assignment_status_enum assignment_status
+        TEXT reassignment_reason
+        UUID assigned_by_admin_id FK
+        TIMESTAMPTZ assigned_at
+        TIMESTAMPTZ unassigned_at
+    }
+
+    EXPENSES {
+        UUID id PK
+        UUID trip_id FK
+        UUID driver_id FK
+        expense_type_enum expense_type
+        DECIMAL amount
+        TEXT receipt_url
+        expense_approval_enum approval_status
+        UUID reviewed_by_admin_id FK
+        TIMESTAMPTZ logged_at
+        TIMESTAMPTZ reviewed_at
+    }
+
+    TRIP_PAYROLL_RECORDS {
+        UUID id PK
+        UUID trip_id FK
+        UUID company_id FK
+        UUID driver_id FK
+        DECIMAL total_trip_amount
+        DECIMAL applied_driver_rate_percent
+        DECIMAL applied_company_rate_percent
+        DECIMAL driver_share_amount
+        DECIMAL company_share_amount
+        DECIMAL total_expenses_amount
+        payroll_status_enum status
+        TIMESTAMPTZ credited_at
+    }
+
+    WALLETS {
+        UUID id PK
+        UUID driver_id FK
+        DECIMAL current_balance
+        DECIMAL total_earned
+        DECIMAL overdraft_limit
+        TIMESTAMPTZ last_credited_at
+        TIMESTAMPTZ updated_at
+    }
+
+    WALLET_TRANSACTIONS {
+        UUID id PK
+        UUID wallet_id FK
+        UUID driver_id FK
+        UUID trip_id FK
+        DECIMAL amount
+        DECIMAL balance_after
+        wallet_tx_type_enum tx_type
+        VARCHAR description
+        TIMESTAMPTZ created_at
+    }
+
+    DRIVER_PAYOUTS {
+        UUID id PK
+        UUID driver_id FK
+        DECIMAL amount
+        payout_status_enum status
+        VARCHAR bank_reference_number
+        TIMESTAMPTZ requested_at
+        TIMESTAMPTZ processed_at
+        UUID processed_by_admin_id FK
+    }
+
+    STATEMENTS {
+        UUID id PK
+        VARCHAR statement_code UK
+        UUID company_id FK
+        INT billing_month
+        INT billing_year
+        INT total_trips_count
+        DECIMAL gross_trip_amount
+        DECIMAL net_payable_amount
+        statement_status_enum status
+        payment_status_enum payment_status
+        UUID created_by_admin_id FK
+        UUID verified_by_admin_id FK
+        TIMESTAMPTZ published_at
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
+    }
+
+    TRIP_TELEMETRY_BREADCRUMBS {
+        UUID id PK
+        UUID trip_id FK
+        DECIMAL latitude
+        DECIMAL longitude
+        DECIMAL speed_kph
+        TIMESTAMPTZ recorded_at
+    }
+
+    AUTH_SESSIONS {
+        UUID id PK
+        UUID user_id
+        recipient_type_enum user_type
+        VARCHAR token_hash UK
+        UUID family_id
+        VARCHAR device_name
+        BOOLEAN is_revoked
+        TIMESTAMPTZ expires_at
+        TIMESTAMPTZ last_used_at
+        TIMESTAMPTZ created_at
+    }
+
+    NOTIFICATIONS {
+        UUID id PK
+        UUID recipient_id
+        recipient_type_enum recipient_type
+        VARCHAR title
+        TEXT body
+        notification_type_enum notification_type
+        UUID entity_id
+        BOOLEAN is_read
+        delivery_status_enum delivery_status
+        TIMESTAMPTZ created_at
+    }
+
+    AUDIT_LOGS {
+        UUID id PK
+        UUID actor_id
+        VARCHAR actor_type
+        VARCHAR action
+        VARCHAR entity_name
+        UUID entity_id
+        JSONB previous_value
+        JSONB new_value
+        TEXT reason
+        VARCHAR ip_address
+        TIMESTAMPTZ created_at
+    }
+```
+
+---
+
+---
+
+## 2. Eraser.io Architecture Canvas & Syntax
 
 > [!TIP]
 > **Eraser.io Live Workspace:** [Open Diagram in Eraser.io](https://app.eraser.io/workspace/eUPdcm8lJV92SpDhsG0o)  
@@ -425,355 +778,6 @@ admins.id < trips.otp_bypassed_by_admin_id
 ```
 
 ---
-
-## 2. Mermaid Entity-Relationship (ER) Diagram
-
-> [!NOTE]
-> This diagram renders natively in GitHub Flavored Markdown, IDE markdown previews, and Mermaid-supported viewers. It has been validated for syntax compliance.
-
-```mermaid
-erDiagram
-    ADMINS ||--o{ ORDERS : "creates_phone_booking"
-    ADMINS ||--o{ STATEMENTS : "creates_or_verifies"
-    ADMINS ||--o{ DRIVER_DOCUMENTS : "verifies"
-    ADMINS ||--o{ TRIPS : "bypasses_otp"
-    ADMINS ||--o{ EXPENSES : "reviews"
-    ADMINS ||--o{ TRIP_DRIVER_ASSIGNMENTS : "reassigns"
-    ADMINS ||--o{ DRIVER_PAYOUTS : "processes"
-    ADMINS ||--o{ AUDIT_LOGS : "logs_action"
-    DRIVERS ||--o{ DRIVER_CONCERNS : "reports"
-    TRIPS ||--o{ DRIVER_CONCERNS : "incurs"
-    ORDERS ||--o{ DRIVER_CONCERNS : "relates_to"
-    ADMINS ||--o{ DRIVER_CONCERNS : "resolves"
-
-
-    COMPANIES ||--o{ ORDERS : "places"
-    COMPANIES ||--o{ TRIPS : "billed_for"
-    COMPANIES ||--o{ STATEMENTS : "invoiced_to"
-    COMPANIES ||--o{ TRIP_PAYROLL_RECORDS : "splits_commission"
-
-    USERS ||--o{ ORDERS : "books_b2c"
-
-    ORDERS ||--|| TRIPS : "generates"
-    ORDERS ||--o{ ORDER_WAYPOINTS : "has_stops"
-
-    DRIVERS ||--o{ DRIVER_DOCUMENTS : "uploads"
-    DRIVERS ||--o{ DRIVER_AVAILABILITIES : "declares"
-    DRIVERS ||--o{ DRIVER_DEVICES : "registers"
-    DRIVERS ||--o{ TRIPS : "executes"
-    DRIVERS ||--o{ TRIP_DRIVER_ASSIGNMENTS : "assigned_history"
-    DRIVERS ||--o{ EXPENSES : "claims"
-    DRIVERS ||--|| WALLETS : "owns"
-    DRIVERS ||--o{ WALLET_TRANSACTIONS : "ledger_records"
-    DRIVERS ||--o{ TRIP_PAYROLL_RECORDS : "earns"
-    DRIVERS ||--o{ DRIVER_PAYOUTS : "withdraws"
-
-    TRIPS ||--o{ EXPENSES : "incurs"
-    TRIPS ||--|| TRIP_PAYROLL_RECORDS : "freezes_payroll"
-    TRIPS ||--o| WALLET_TRANSACTIONS : "credits_atomically"
-    TRIPS ||--o{ TRIP_DRIVER_ASSIGNMENTS : "tracks_drivers"
-    TRIPS ||--o{ TRIP_TELEMETRY_BREADCRUMBS : "logs_gps"
-    TRIPS }o--o| STATEMENTS : "itemized_in"
-
-    WALLETS ||--o{ WALLET_TRANSACTIONS : "contains"
-
-    ADMINS {
-        UUID id PK
-        VARCHAR email UK
-        VARCHAR password_hash
-        VARCHAR full_name
-        VARCHAR phone
-        admin_role_enum role
-        BOOLEAN is_active
-        TIMESTAMPTZ created_at
-        TIMESTAMPTZ updated_at
-    }
-
-    COMPANIES {
-        UUID id PK
-        VARCHAR company_name
-        VARCHAR contact_person
-        VARCHAR contact_email UK
-        VARCHAR contact_phone
-        TEXT address
-        VARCHAR password_hash
-        DECIMAL driver_split_percent
-        DECIMAL company_split_percent
-        BOOLEAN is_active
-        TIMESTAMPTZ created_at
-        TIMESTAMPTZ updated_at
-    }
-
-    DRIVERS {
-        UUID id PK
-        VARCHAR driver_code UK
-        VARCHAR full_name
-        VARCHAR phone UK
-        VARCHAR email UK
-        VARCHAR password_hash
-        driver_status_enum status
-        BOOLEAN is_online
-        DECIMAL latitude
-        DECIMAL longitude
-        VARCHAR vehicle_type
-        TEXT profile_photo_url
-        BOOLEAN is_bank_verified
-        TIMESTAMPTZ created_at
-        TIMESTAMPTZ updated_at
-    }
-
-    DRIVER_DOCUMENTS {
-        UUID id PK
-        UUID driver_id FK
-        document_type_enum document_type
-        VARCHAR document_number
-        TEXT file_url
-        doc_status_enum status
-        DATE expires_at
-        TIMESTAMPTZ uploaded_at
-        TIMESTAMPTZ verified_at
-        UUID verified_by_admin_id FK
-    }
-
-    DRIVER_AVAILABILITIES {
-        UUID id PK
-        UUID driver_id FK
-        DATE available_date
-        shift_type_enum shift_type
-        BOOLEAN is_available
-        VARCHAR notes
-        TIMESTAMPTZ created_at
-    }
-
-
-    DRIVER_CONCERNS {
-        UUID id PK
-        UUID driver_id FK
-        UUID order_id FK
-        UUID trip_id FK
-        concern_type_enum concern_type
-        concern_severity_enum severity
-        concern_status_enum status
-        VARCHAR title
-        TEXT description
-        TEXT proof_attachment_url
-        TEXT resolution_notes
-        UUID resolved_by_admin_id FK
-        TIMESTAMPTZ reported_at
-        TIMESTAMPTZ resolved_at
-        TIMESTAMPTZ created_at
-        TIMESTAMPTZ updated_at
-    }
-
-    DRIVER_DEVICES {
-        UUID id PK
-        UUID driver_id FK
-        VARCHAR fcm_token UK
-        VARCHAR platform
-        VARCHAR app_version
-        BOOLEAN is_active
-        TIMESTAMPTZ last_seen
-        TIMESTAMPTZ created_at
-        TIMESTAMPTZ updated_at
-    }
-
-    USERS {
-        UUID id PK
-        VARCHAR full_name
-        VARCHAR phone UK
-        VARCHAR email UK
-        TIMESTAMPTZ created_at
-    }
-
-    ORDERS {
-        UUID id PK
-        VARCHAR order_code UK
-        order_type_enum order_type
-        UUID company_id FK
-        UUID customer_user_id FK
-        TEXT pickup_address
-        DECIMAL pickup_latitude
-        DECIMAL pickup_longitude
-        TEXT drop_address
-        DECIMAL drop_latitude
-        DECIMAL drop_longitude
-        TIMESTAMPTZ scheduled_datetime
-        order_status_enum status
-        order_source_enum source
-        UUID created_by_admin_id FK
-        TIMESTAMPTZ created_at
-        TIMESTAMPTZ updated_at
-    }
-
-    ORDER_WAYPOINTS {
-        UUID id PK
-        UUID order_id FK
-        INT stop_sequence
-        TEXT address
-        DECIMAL latitude
-        DECIMAL longitude
-        waypoint_status_enum status
-        TIMESTAMPTZ created_at
-    }
-
-    TRIPS {
-        UUID id PK
-        VARCHAR trip_code UK
-        UUID order_id FK
-        UUID company_id FK
-        UUID driver_id FK
-        UUID statement_id FK
-        DECIMAL trip_amount
-        trip_status_enum status
-        VARCHAR otp_code
-        INT otp_attempts
-        BOOLEAN is_otp_bypassed
-        UUID otp_bypassed_by_admin_id FK
-        TIMESTAMPTZ started_at
-        TIMESTAMPTZ closed_at
-        TIMESTAMPTZ created_at
-        TIMESTAMPTZ updated_at
-    }
-
-    TRIP_DRIVER_ASSIGNMENTS {
-        UUID id PK
-        UUID trip_id FK
-        UUID driver_id FK
-        assignment_status_enum assignment_status
-        TEXT reassignment_reason
-        UUID assigned_by_admin_id FK
-        TIMESTAMPTZ assigned_at
-        TIMESTAMPTZ unassigned_at
-    }
-
-    EXPENSES {
-        UUID id PK
-        UUID trip_id FK
-        UUID driver_id FK
-        expense_type_enum expense_type
-        DECIMAL amount
-        TEXT receipt_url
-        expense_approval_enum approval_status
-        UUID reviewed_by_admin_id FK
-        TIMESTAMPTZ logged_at
-        TIMESTAMPTZ reviewed_at
-    }
-
-    TRIP_PAYROLL_RECORDS {
-        UUID id PK
-        UUID trip_id FK
-        UUID company_id FK
-        UUID driver_id FK
-        DECIMAL total_trip_amount
-        DECIMAL applied_driver_rate_percent
-        DECIMAL applied_company_rate_percent
-        DECIMAL driver_share_amount
-        DECIMAL company_share_amount
-        DECIMAL total_expenses_amount
-        payroll_status_enum status
-        TIMESTAMPTZ credited_at
-    }
-
-    WALLETS {
-        UUID id PK
-        UUID driver_id FK
-        DECIMAL current_balance
-        DECIMAL total_earned
-        DECIMAL overdraft_limit
-        TIMESTAMPTZ last_credited_at
-        TIMESTAMPTZ updated_at
-    }
-
-    WALLET_TRANSACTIONS {
-        UUID id PK
-        UUID wallet_id FK
-        UUID driver_id FK
-        UUID trip_id FK
-        DECIMAL amount
-        DECIMAL balance_after
-        wallet_tx_type_enum tx_type
-        VARCHAR description
-        TIMESTAMPTZ created_at
-    }
-
-    DRIVER_PAYOUTS {
-        UUID id PK
-        UUID driver_id FK
-        DECIMAL amount
-        payout_status_enum status
-        VARCHAR bank_reference_number
-        TIMESTAMPTZ requested_at
-        TIMESTAMPTZ processed_at
-        UUID processed_by_admin_id FK
-    }
-
-    STATEMENTS {
-        UUID id PK
-        VARCHAR statement_code UK
-        UUID company_id FK
-        INT billing_month
-        INT billing_year
-        INT total_trips_count
-        DECIMAL gross_trip_amount
-        DECIMAL net_payable_amount
-        statement_status_enum status
-        payment_status_enum payment_status
-        UUID created_by_admin_id FK
-        UUID verified_by_admin_id FK
-        TIMESTAMPTZ published_at
-        TIMESTAMPTZ created_at
-        TIMESTAMPTZ updated_at
-    }
-
-    TRIP_TELEMETRY_BREADCRUMBS {
-        UUID id PK
-        UUID trip_id FK
-        DECIMAL latitude
-        DECIMAL longitude
-        DECIMAL speed_kph
-        TIMESTAMPTZ recorded_at
-    }
-
-    AUTH_SESSIONS {
-        UUID id PK
-        UUID user_id
-        recipient_type_enum user_type
-        VARCHAR token_hash UK
-        UUID family_id
-        VARCHAR device_name
-        BOOLEAN is_revoked
-        TIMESTAMPTZ expires_at
-        TIMESTAMPTZ last_used_at
-        TIMESTAMPTZ created_at
-    }
-
-    NOTIFICATIONS {
-        UUID id PK
-        UUID recipient_id
-        recipient_type_enum recipient_type
-        VARCHAR title
-        TEXT body
-        notification_type_enum notification_type
-        UUID entity_id
-        BOOLEAN is_read
-        delivery_status_enum delivery_status
-        TIMESTAMPTZ created_at
-    }
-
-    AUDIT_LOGS {
-        UUID id PK
-        UUID actor_id
-        VARCHAR actor_type
-        VARCHAR action
-        VARCHAR entity_name
-        UUID entity_id
-        JSONB previous_value
-        JSONB new_value
-        TEXT reason
-        VARCHAR ip_address
-        TIMESTAMPTZ created_at
-    }
-```
 
 ---
 
@@ -1502,4 +1506,3 @@ The following directory documents all foreign key relationships, referential car
 | `trips` | `driver_concerns` | `1 : N` | `driver_concerns.trip_id` | `SET NULL` | Associates an incident directly with an active en-route trip if applicable. |
 | `orders` | `driver_concerns` | `1 : N` | `driver_concerns.order_id` | `SET NULL` | Preserves order context if an issue occurs before the trip is fully spawned. |
 | `admins` | `driver_concerns` | `1 : N` | `driver_concerns.resolved_by_admin_id` | `SET NULL` | Records the operations dispatcher who addressed and resolved the incident. |
-

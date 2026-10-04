@@ -29,9 +29,8 @@ jobs:
             -e "ssh -i ~/.ssh/id_ed25519" \
             ./ ubuntu@"$HOST":/home/ubuntu/codecrew/
           ssh -i ~/.ssh/id_ed25519 ubuntu@"$HOST" '
-            export PATH="/home/ubuntu/.nvm/versions/node/v24.21.0/bin:$PATH"
             cd /home/ubuntu/codecrew/backend &&
-            npm ci &&
-            npm run build &&
+            /home/ubuntu/.nvm/versions/node/v24.21.0/bin/npm ci &&
+            /home/ubuntu/.nvm/versions/node/v24.21.0/bin/npm run build &&
             sudo systemctl restart codecrew
           '

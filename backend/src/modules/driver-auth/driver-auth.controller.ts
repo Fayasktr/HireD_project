@@ -1,9 +1,15 @@
 import { Request, Response } from 'express';
 import { sendSuccess } from '../../shared/utils/response.util.js';
-import { registerDriverSchema } from './driver-auth.validation.js';
+import { registerDriverSchema, sendOtpSchema } from './driver-auth.validation.js';
 import { IDriverAuthService } from './driver-auth.service.js';
 export class DriverAuthController {
   constructor(private readonly service: IDriverAuthService) {}
+  async sendOtp(req: Request, res: Response): Promise<void> {
+    // Validate the phone before asking Twilio to send an OTP.
+    const { phone } = sendOtpSchema.parse(req.body);
+    await this.service.sendOtp(phone);
+    sendSuccess(res, undefined, 'OTP sent');
+  }
   async register(req: Request, res: Response): Promise<void> {
     // Validate the request before calling the business layer.
     const dto = registerDriverSchema.parse(req.body);

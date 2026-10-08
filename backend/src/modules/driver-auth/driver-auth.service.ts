@@ -1,17 +1,22 @@
 import argon2 from 'argon2';
 import { randomUUID } from 'node:crypto';
-import { firebaseAuth } from '../../config/firebase.config.js';
+import { twilioClient } from '../../config/twilio.config.js';
+import { env } from '../../config/env.config.js';
 import { ConflictError } from '../../shared/errors/app.error.js';
 import { IDriverAuthRepository } from './driver-auth.repository.js';
 import { DriverRegistrationResult, RegisterDriverDto } from './driver-auth.types.js';
 
-export interface IDriverAuthService { register(dto: RegisterDriverDto): Promise<DriverRegistrationResult>; }
+export interface IDriverAuthService { sendOtp(phone: string): Promise<void>; register(dto: RegisterDriverDto): Promise<DriverRegistrationResult>; }
 export class DriverAuthService implements IDriverAuthService {
   constructor(private readonly repository: IDriverAuthRepository) { }
+  async sendOtp(phone: string): Promise<void> {
+    // Twilio sends the OTP by SMS.
+    await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verifications.create({ to: phone.trim(), channel: 'sms' });
+  }
   async register(dto: RegisterDriverDto): Promise<DriverRegistrationResult> {
-    // Firebase confirms that the phone OTP was completed.
-    const firebaseUser = await firebaseAuth.verifyIdToken(dto.firebaseIdToken);
-    if (firebaseUser.phone_number !== dto.phone.trim()) throw new ConflictError('Firebase phone number does not match the registered phone');
+    // Twilio confirms that the OTP is correct.
+    const check = await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verificationChecks.create({ to: dto.phone.trim(), code: dto.otp });
+    if (check.status !== 'approved') throw new ConflictError('Invalid or expired phone OTP');
     // Normalize contact details before checking for duplicates.
     const email = dto.email.toLowerCase().trim(); const phone = dto.phone.trim();
     if (await this.repository.findByEmailOrPhone(email, phone)) throw new ConflictError('A driver with this email or phone already exists');

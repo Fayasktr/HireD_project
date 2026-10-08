@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-vi.mock('../src/config/firebase.config.js', () => ({ firebaseAuth: { verifyIdToken: vi.fn().mockResolvedValue({ phone_number: '+91XXXXXXXXXX' }) } }));
+vi.hoisted(() => {
+  process.env.TWILIO_ACCOUNT_SID = 'test-account';
+  process.env.TWILIO_AUTH_TOKEN = 'test-token';
+  process.env.TWILIO_VERIFY_SERVICE_SID = 'test-service';
+});
+vi.mock('../src/config/twilio.config.js', () => ({ twilioClient: { verify: { v2: { services: () => ({ verificationChecks: { create: vi.fn().mockResolvedValue({ status: 'approved' }) } }) } } } }));
 import { ConflictError } from '../src/shared/errors/app.error.js';
 import { DriverAuthService } from '../src/modules/driver-auth/driver-auth.service.js';
 import type { IDriverAuthRepository } from '../src/modules/driver-auth/driver-auth.repository.js';
@@ -16,7 +21,7 @@ describe('Driver authentication', () => {
   it('registers a driver after Firebase phone verification', async () => {
     const repository = makeRepository();
     const result = await new DriverAuthService(repository).register({
-      name: 'Driver Name', email: 'DRIVER@example.com', phone: '+91XXXXXXXXXX', password: 'password123', firebaseIdToken: 'firebase-token',
+      name: 'Driver Name', email: 'DRIVER@example.com', phone: '+91XXXXXXXXXX', password: 'password123', otp: '123456',
     });
 
     expect(result).toEqual({ driverId: 'driver-1', status: 'PENDING', nextStep: 'UPLOAD_DOCUMENTS' });
@@ -26,7 +31,7 @@ describe('Driver authentication', () => {
   it('rejects duplicate email or phone details', async () => {
     const repository = makeRepository(true);
     await expect(new DriverAuthService(repository).register({
-      name: 'Driver Name', email: 'driver@example.com', phone: '+91XXXXXXXXXX', password: 'password123', firebaseIdToken: 'firebase-token',
+      name: 'Driver Name', email: 'driver@example.com', phone: '+91XXXXXXXXXX', password: 'password123', otp: '123456',
     })).rejects.toBeInstanceOf(ConflictError);
     expect(repository.createDriver).not.toHaveBeenCalled();
   });

@@ -9,7 +9,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      
+      - name: Install dependencies
+        run: |
+          cd backend
+          npm ci
+      
+      - name: Run tests
+        run: |
+          cd backend
+          npm run test
+
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -30,7 +50,9 @@ jobs:
             ./ ubuntu@"$HOST":/home/ubuntu/codecrew/
           ssh -i ~/.ssh/id_ed25519 ubuntu@"$HOST" '
             export PATH="/home/ubuntu/.nvm/versions/node/v24.21.0/bin:$PATH"
-            cd /home/ubuntu/codecrew/backend &&
+            cd /home/ubuntu/codecrew &&
+            sudo docker compose up -d &&
+            cd backend &&
             npm ci &&
             npm run build &&
             sudo systemctl restart codecrew

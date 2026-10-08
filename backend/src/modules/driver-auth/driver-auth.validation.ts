@@ -9,3 +9,8 @@ export const registerDriverSchema = z.object({
 });
 
 export const sendOtpSchema = z.object({ phone: z.string().trim().min(7) });
+
+export const verifyOtpSchema = z.object({
+  phone: z.string().trim().min(7),
+  otp: z.string().regex(/^\d{6}$/, 'OTP must be a 6-digit number'),
+});

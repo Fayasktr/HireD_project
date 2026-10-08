@@ -4,14 +4,18 @@ import { twilioClient } from '../../config/twilio.config.js';
 import { env } from '../../config/env.config.js';
 import { ConflictError } from '../../shared/errors/app.error.js';
 import { IDriverAuthRepository } from './driver-auth.repository.js';
-import { DriverRegistrationResult, RegisterDriverDto } from './driver-auth.types.js';
+import { DriverRegistrationResult, RegisterDriverDto, VerifyOtpDto } from './driver-auth.types.js';
 
-export interface IDriverAuthService { sendOtp(phone: string): Promise<void>; register(dto: RegisterDriverDto): Promise<DriverRegistrationResult>; }
+export interface IDriverAuthService { sendOtp(phone: string): Promise<void>; verifyOtp(dto: VerifyOtpDto): Promise<void>; register(dto: RegisterDriverDto): Promise<DriverRegistrationResult>; }
 export class DriverAuthService implements IDriverAuthService {
   constructor(private readonly repository: IDriverAuthRepository) { }
   async sendOtp(phone: string): Promise<void> {
     // Twilio sends the OTP by SMS.
     await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verifications.create({ to: phone.trim(), channel: 'sms' });
+  }
+  async verifyOtp(dto: VerifyOtpDto): Promise<void> {
+    const check = await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verificationChecks.create({ to: dto.phone.trim(), code: dto.otp });
+    if (check.status !== 'approved') throw new ConflictError('Invalid or expired phone OTP');
   }
   async register(dto: RegisterDriverDto): Promise<DriverRegistrationResult> {
     // Twilio confirms that the OTP is correct.

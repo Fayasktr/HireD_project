@@ -28,6 +28,11 @@ describe('Driver authentication', () => {
     expect(repository.createDriver).toHaveBeenCalledWith(expect.objectContaining({ email: 'driver@example.com', passwordHash: expect.stringContaining('$argon2id$') }));
   });
 
+  it('verifies a phone OTP', async () => {
+    const service = new DriverAuthService(makeRepository());
+    await expect(service.verifyOtp({ phone: ' +91XXXXXXXXXX ', otp: '123456' })).resolves.toBeUndefined();
+  });
+
   it('rejects duplicate email or phone details', async () => {
     const repository = makeRepository(true);
     await expect(new DriverAuthService(repository).register({

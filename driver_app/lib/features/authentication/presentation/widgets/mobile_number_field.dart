@@ -34,6 +34,7 @@ class MobileNumberField extends StatelessWidget {
         ),
         prefixIcon: SizedBox(
           width: AppDimensions.mobilePrefixWidth + 1,
+          height: AppDimensions.inputHeight,
           child: Row(
             children: [
               Expanded(
@@ -53,14 +54,16 @@ class MobileNumberField extends StatelessWidget {
               ),
               const ColoredBox(
                 color: AppColors.borderDefault,
-                child: SizedBox(width: 1, height: double.infinity),
+                child: SizedBox(width: 1, height: AppDimensions.inputHeight),
               ),
             ],
           ),
         ),
         prefixIconConstraints: const BoxConstraints(
           minWidth: AppDimensions.mobilePrefixWidth + 1,
+          maxWidth: AppDimensions.mobilePrefixWidth + 1,
           minHeight: AppDimensions.inputHeight,
+          maxHeight: AppDimensions.inputHeight,
         ),
       ),
     );

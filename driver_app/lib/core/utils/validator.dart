@@ -38,4 +38,17 @@ class Validator {
     }
     return null;
   }
+
+  /// Validates an Indian mobile number (exactly 10 digits).
+  /// Non-digit characters (e.g. spaces from formatting) are ignored.
+  static String? validatePhone(String? phoneNumber) {
+    if (phoneNumber == null || phoneNumber.trim().isEmpty) {
+      return 'Phone number is required';
+    }
+    final digits = phoneNumber.replaceAll(RegExp(r'\D'), '');
+    if (digits.length != 10) {
+      return 'Phone number must be 10 digits';
+    }
+    return null;
+  }
 }

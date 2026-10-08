@@ -1,7 +1,9 @@
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../../../config/theme/app_colors.dart';
+import '../../../../core/utils/validator.dart';
 
 /// Mobile number input with fixed +91 prefix for Indian numbers.
 class MobileNumberField extends StatelessWidget {
@@ -13,68 +15,53 @@ class MobileNumberField extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
-    return Container(
-      height: AppDimensions.inputHeight,
-      decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-        border: Border.all(color: AppColors.borderDefault),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        children: [
-          SizedBox(
-            width: AppDimensions.mobilePrefixWidth,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const _IndiaFlag(),
-                const SizedBox(width: AppDimensions.space6),
-                Text(
-                  '+91',
-                  style: textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
+    return TextFormField(
+      controller: controller,
+      keyboardType: TextInputType.phone,
+      textInputAction: TextInputAction.next,
+      inputFormatters: [
+        FilteringTextInputFormatter.digitsOnly,
+        LengthLimitingTextInputFormatter(10),
+        const _MobileNumberFormatter(),
+      ],
+      validator: Validator.validatePhone,
+      style: textTheme.bodyLarge?.copyWith(letterSpacing: 0.375),
+      decoration: InputDecoration(
+        hintText: '98765 43210',
+        hintStyle: textTheme.bodyLarge?.copyWith(
+          letterSpacing: 0.375,
+          color: AppColors.textPlaceholder,
+        ),
+        prefixIcon: SizedBox(
+          width: AppDimensions.mobilePrefixWidth + 1,
+          child: Row(
+            children: [
+              Expanded(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const _IndiaFlag(),
+                    const SizedBox(width: AppDimensions.space6),
+                    Text(
+                      '+91',
+                      style: textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          const ColoredBox(
-            color: AppColors.borderDefault,
-            child: SizedBox(width: 1, height: double.infinity),
-          ),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              keyboardType: TextInputType.phone,
-              textInputAction: TextInputAction.next,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(10),
-                const _MobileNumberFormatter(),
-              ],
-              style: textTheme.bodyLarge?.copyWith(letterSpacing: 0.375),
-              decoration: InputDecoration(
-                hintText: '98765 43210',
-                hintStyle: textTheme.bodyLarge?.copyWith(
-                  letterSpacing: 0.375,
-                  color: AppColors.textPlaceholder,
-                ),
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                errorBorder: InputBorder.none,
-                focusedErrorBorder: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.space12,
-                  vertical: 15,
-                ),
-                isDense: true,
               ),
-            ),
+              const ColoredBox(
+                color: AppColors.borderDefault,
+                child: SizedBox(width: 1, height: double.infinity),
+              ),
+            ],
           ),
-        ],
+        ),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: AppDimensions.mobilePrefixWidth + 1,
+          minHeight: AppDimensions.inputHeight,
+        ),
       ),
     );
   }
@@ -106,39 +93,46 @@ class _MobileNumberFormatter extends TextInputFormatter {
 class _IndiaFlag extends StatelessWidget {
   const _IndiaFlag();
 
+  static const double _width = 20;
+  static const double _height = 14;
+  static const double _stripeHeight = _height / 3;
+
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
       child: SizedBox(
-        width: AppDimensions.iconSm,
-        height: 14,
-        child: const Column(
+        width: _width,
+        height: _height,
+        child: Column(
           children: [
-            Expanded(child: ColoredBox(color: AppColors.indiaFlagSaffron)),
-            Expanded(
-              child: ColoredBox(
-                color: AppColors.indiaFlagWhite,
-                child: Center(
-                  child: SizedBox(
-                    width: 4,
-                    height: 4,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.fromBorderSide(
-                          BorderSide(
-                            color: AppColors.indiaFlagNavy,
-                            width: 0.8,
-                          ),
-                        ),
-                      ),
-                    ),
+            Container(
+              height: _stripeHeight,
+              width: _width,
+              color: AppColors.indiaFlagSaffron,
+            ),
+            Container(
+              height: _stripeHeight,
+              width: _width,
+              color: AppColors.indiaFlagWhite,
+              alignment: Alignment.center,
+              child: Container(
+                width: 4,
+                height: 4,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.indiaFlagNavy,
+                    width: 0.8,
                   ),
                 ),
               ),
             ),
-            Expanded(child: ColoredBox(color: AppColors.indiaFlagGreen)),
+            Container(
+              height: _stripeHeight,
+              width: _width,
+              color: AppColors.indiaFlagGreen,
+            ),
           ],
         ),
       ),

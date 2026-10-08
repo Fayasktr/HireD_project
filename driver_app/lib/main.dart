@@ -1,5 +1,6 @@
 import 'package:driver_app/features/authentication/presentation/pages/sign_up_screen.dart';
 import 'package:flutter/material.dart';
+import 'config/routes/app_routes.dart';
 import 'config/theme/app_theme.dart';
 
 void main() {
@@ -15,6 +16,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'HireD Driver',
       theme: AppTheme.lightTheme,
+      routes: AppRoutes.routes,
       home: const SignUpScreen(),
     );
   }

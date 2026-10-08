@@ -154,6 +154,9 @@ class AppColors {
   static const Color keypadKey = Color(0xFFFFFFFF);
   static const Color keypadText = Color(0xFF0F172A);
 
+  /// Focus ring around active OTP cells (primary @ 15%).
+  static const Color otpFocusRing = Color(0x266F2794);
+
   // --- Badges & Chips ---
   static const Color chipBackground = Color(0xFFEFE9F1);
   static const Color chipText = Color(0xFF475569);

@@ -9,15 +9,18 @@ class PrimaryBottomBar extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.enabled = true,
+    this.isLoading = false,
   });
 
   final String label;
   final VoidCallback onPressed;
   final bool enabled;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final canPress = enabled && !isLoading;
 
     return Container(
       width: double.infinity,
@@ -41,8 +44,17 @@ class PrimaryBottomBar extends StatelessWidget {
         ],
       ),
       child: FilledButton(
-        onPressed: enabled ? onPressed : null,
-        child: Text(label),
+        onPressed: canPress ? onPressed : null,
+        child: isLoading
+            ? const SizedBox(
+                width: AppDimensions.iconSm,
+                height: AppDimensions.iconSm,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.surfaceCard,
+                ),
+              )
+            : Text(label),
       ),
     );
   }

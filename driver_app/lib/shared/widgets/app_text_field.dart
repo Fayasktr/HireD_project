@@ -1,8 +1,7 @@
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
-import '../../core/constants/app_colors.dart';
+import '../../config/theme/app_colors.dart';
 
 /// App-wide text field that relies on [ThemeData.inputDecorationTheme].
 class AppTextField extends StatelessWidget {

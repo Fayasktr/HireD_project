@@ -1,8 +1,7 @@
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-
-import '../../../../core/constants/app_colors.dart';
+import '../../../../config/theme/app_colors.dart';
 
 /// Terms of Service / Privacy Policy acknowledgment line.
 class TermsAndPrivacyText extends StatefulWidget {

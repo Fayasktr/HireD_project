@@ -1,0 +1,130 @@
+// ==============================================================================
+// Prisma Schema — HireD Logistics Platform (PostgreSQL)
+// Baseline ORM Configuration for Identity & Domain Models
+// ==============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ------------------------------------------------------------------------------
+// Enums
+// ------------------------------------------------------------------------------
+
+enum Role {
+  SUPER_ADMIN
+  DISPATCHER
+  FINANCE_ADMIN
+  COMPANY_ADMIN
+  DRIVER
+}
+
+enum UserStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum DriverDutyStatus {
+  OFF_DUTY
+  ON_DUTY
+  IN_TRIP
+}
+
+enum DriverKycStatus {
+  PENDING
+  SUBMITTED
+  VERIFIED
+  REJECTED
+}
+
+// ------------------------------------------------------------------------------
+// Auth & Identity Models
+// ------------------------------------------------------------------------------
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique @db.VarChar(255)
+  phone        String?    @unique @db.VarChar(20)
+  passwordHash String     @map("password_hash") @db.VarChar(255)
+  role         Role       @default(DRIVER)
+  status       UserStatus @default(PENDING_VERIFICATION)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Relations
+  refreshTokens RefreshToken[]
+  company       Company?       @relation("CompanyAdmin")
+  driverProfile DriverProfile?
+
+  @@index([email])
+  @@index([role])
+  @@index([status])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash") @db.VarChar(255)
+  isRevoked Boolean  @default(false) @map("is_revoked")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  ipAddress String?  @map("ip_address") @db.VarChar(45)
+  userAgent String?  @map("user_agent") @db.VarChar(512)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+// ------------------------------------------------------------------------------
+// Domain Entity Scaffolds (Foundational Baseline)
+// ------------------------------------------------------------------------------
+
+model Company {
+  id              String   @id @default(uuid()) @db.Uuid
+  adminUserId     String   @unique @map("admin_user_id") @db.Uuid
+  name            String   @db.VarChar(255)
+  registrationNum String?  @unique @map("registration_num") @db.VarChar(100)
+  splitRate       Decimal  @default(20.00) @map("split_rate") @db.Decimal(5, 2)
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Relations
+  adminUser User @relation("CompanyAdmin", fields: [adminUserId], references: [id], onDelete: Restrict)
+
+  @@index([name])
+  @@map("companies")
+}
+
+model DriverProfile {
+  id          String           @id @default(uuid()) @db.Uuid
+  userId      String           @unique @map("user_id") @db.Uuid
+  licenseNum  String           @unique @map("license_num") @db.VarChar(50)
+  kycStatus   DriverKycStatus  @default(PENDING) @map("kyc_status")
+  dutyStatus  DriverDutyStatus @default(OFF_DUTY) @map("duty_status")
+  currentLat  Decimal?         @map("current_lat") @db.Decimal(10, 7)
+  currentLng  Decimal?         @map("current_lng") @db.Decimal(10, 7)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([kycStatus])
+  @@index([dutyStatus])
+  @@map("driver_profiles")
+}

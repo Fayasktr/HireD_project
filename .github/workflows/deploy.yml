@@ -2,7 +2,7 @@ name: Deploy develop
 
 on:
   push:
-    branches: [develop]
+    branches: [develop,ci-restore-ec2-deploy]
 
 concurrency:
   group: deploy-develop

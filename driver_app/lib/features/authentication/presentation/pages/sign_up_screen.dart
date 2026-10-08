@@ -1,5 +1,4 @@
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/core/theme/app_colors.dart';
 import 'package:driver_app/core/utils/validator.dart';
 import 'package:driver_app/features/authentication/presentation/widgets/mobile_number_field.dart';
 import 'package:driver_app/features/authentication/presentation/widgets/terms_and_privacy_text.dart';
@@ -7,6 +6,8 @@ import 'package:driver_app/shared/widgets/app_text_field.dart';
 import 'package:driver_app/shared/widgets/labeled_field.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:flutter/material.dart';
+
+import '../../../../core/constants/app_colors.dart';
 
 /// Create account screen — email & password sign-up for HireD drivers.
 class SignUpScreen extends StatefulWidget {

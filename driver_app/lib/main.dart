@@ -1,6 +1,6 @@
-import 'package:driver_app/core/theme/app_theme.dart';
 import 'package:driver_app/features/authentication/presentation/pages/sign_up_screen.dart';
 import 'package:flutter/material.dart';
+import 'config/theme/app_theme.dart';
 
 void main() {
   runApp(const MyApp());

@@ -1,7 +1,8 @@
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import '../../../../core/constants/app_colors.dart';
 
 /// Mobile number input with fixed +91 prefix for Indian numbers.
 class MobileNumberField extends StatelessWidget {

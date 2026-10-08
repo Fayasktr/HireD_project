@@ -1,6 +1,6 @@
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import '../../core/constants/app_colors.dart';
 
 /// Sticky bottom bar with a primary [FilledButton] action.
 class PrimaryBottomBar extends StatelessWidget {

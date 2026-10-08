@@ -1,12 +1,61 @@
-import "dotenv/config";
-import express from "express";
+// ==============================================================================
+// Express Application Scaffolding
+// Configures middlewares, health check, and error handlers without API logic
+// ==============================================================================
 
-const app = express();
+import express, { Request, Response } from 'express';
+import cors from 'cors';
+import { env } from './config/env.config.js';
+import { prismaService } from './shared/database/prisma.js';
+import { requestLoggerMiddleware } from './shared/middleware/request.logger.middleware.js';
+import { errorHandlerMiddleware } from './shared/middleware/error.handler.middleware.js';
 
-app.use(express.json());
+export function createApp(): express.Application {
+  const app = express();
 
-app.get("/health", (_req, res) => {
-  res.json({ status: "ok" });
-});
+  // Basic Security & Parsing Middlewares
+  app.use(
+    cors({
+      origin: env.CORS_ORIGIN === '*' ? '*' : env.CORS_ORIGIN.split(','),
+      credentials: true,
+    })
+  );
+  app.use(express.json({ limit: '10mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-export default app;
+  // Request Correlation & Logging
+  app.use(requestLoggerMiddleware);
+
+  // Scaffolding Health Check Endpoint (Verifies Database Liveness)
+  app.get('/health', async (_req: Request, res: Response) => {
+    const isDbAlive = await prismaService.healthCheck();
+    const statusCode = isDbAlive ? 200 : 503;
+
+    return res.status(statusCode).json({
+      status: isDbAlive ? 'UP' : 'DOWN',
+      timestamp: new Date().toISOString(),
+      services: {
+        database: isDbAlive ? 'CONNECTED' : 'DISCONNECTED',
+      },
+      environment: env.NODE_ENV,
+      uptimeSeconds: Math.floor(process.uptime()),
+    });
+  });
+
+  // Fallback 404 Handler for Unmounted Routes
+  app.use((req: Request, res: Response) => {
+    return res.status(404).json({
+      success: false,
+      error: 'NotFound',
+      message: `Cannot ${req.method} ${req.path}. API endpoints are not yet mounted.`,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // Centralized Error Handling Middleware
+  app.use(errorHandlerMiddleware);
+
+  return app;
+}
+
+export default createApp();

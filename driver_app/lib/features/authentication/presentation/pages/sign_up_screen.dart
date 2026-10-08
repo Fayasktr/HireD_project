@@ -1,7 +1,11 @@
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/utils/validator.dart';
+import 'package:driver_app/features/authentication/data/datasources/auth_remote_datasource.dart';
+import 'package:driver_app/features/authentication/data/repositories/auth_repository_impl.dart';
+import 'package:driver_app/features/authentication/domain/usecases/send_otp_usecase.dart';
 import 'package:driver_app/features/authentication/presentation/widgets/mobile_number_field.dart';
 import 'package:driver_app/features/authentication/presentation/widgets/terms_and_privacy_text.dart';
+import 'package:driver_app/features/authentication/presentation/pages/phone_verification_screen.dart';
 import 'package:driver_app/shared/widgets/app_text_field.dart';
 import 'package:driver_app/shared/widgets/labeled_field.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
@@ -25,8 +29,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
+  late final SendOtpUseCase _sendOtpUseCase;
+
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  bool _isSendingOtp = false;
 
   bool get _isFormFilled =>
       _fullNameController.text.trim().isNotEmpty &&
@@ -38,6 +45,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   void initState() {
     super.initState();
+    _sendOtpUseCase = SendOtpUseCase(
+      AuthRepositoryImpl(AuthRemoteDataSourceImpl()),
+    );
     for (final c in [
       _fullNameController,
       _mobileController,
@@ -59,9 +69,36 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
-  void _onCreateAccount() {
-    if (!_formKey.currentState!.validate()) return;
-    // Wire up to auth flow when ready.
+  /// Builds international phone format from the +91 mobile field.
+  String _internationalPhone() {
+    final digits = _mobileController.text.replaceAll(RegExp(r'\D'), '');
+    return '+91$digits';
+  }
+
+  Future<void> _onCreateAccount() async {
+    if (!_formKey.currentState!.validate() || _isSendingOtp) return;
+
+    final phone = _internationalPhone();
+    setState(() => _isSendingOtp = true);
+
+    final outcome = await _sendOtpUseCase(phone);
+
+    if (!mounted) return;
+    setState(() => _isSendingOtp = false);
+
+    if (outcome.failure != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(outcome.failure!.message)),
+      );
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PhoneVerificationScreen(phoneNumber: phone),
+      ),
+    );
   }
 
   @override
@@ -195,6 +232,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
           PrimaryBottomBar(
             label: 'Create account',
             enabled: _isFormFilled,
+            isLoading: _isSendingOtp,
             onPressed: _onCreateAccount,
           ),
         ],

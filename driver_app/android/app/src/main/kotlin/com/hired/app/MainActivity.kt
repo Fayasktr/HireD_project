@@ -1,4 +1,4 @@
-package com.example.driver_app
+package com.hired.app
 
 import io.flutter.embedding.android.FlutterActivity
 

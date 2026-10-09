@@ -18,6 +18,6 @@ abstract class DocumentOnboardingRepository {
 
   Future<bool> isOnboardingCompleted();
 
-  /// Clears the onboarding token and sets the completed flag after submit.
+  /// Sets the local completed flag after a successful submit.
   Future<void> markOnboardingCompleted();
 }

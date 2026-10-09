@@ -113,7 +113,6 @@ class DocumentOnboardingRepositoryImpl implements DocumentOnboardingRepository {
   @override
   Future<void> markOnboardingCompleted() async {
     await _local.setOnboardingCompleted(value: true);
-    await _local.clearOnBoardingToken();
   }
 
   Future<String> _requireToken() async {

@@ -11,9 +11,10 @@ Local image pick (already done) plus Accept & Submit:
    - `POST .../documents/{DriverDocumentType}/complete`
 3. Persist a per-document success flag in secure storage.
 4. After all four documents succeed → `POST .../submit`.
-5. Set `onboardingCompleted`, delete `onBoardingToken`.
+5. Set `onboardingCompleted`. Keep `onBoardingToken` after submit.
 
-`onBoardingToken` is saved after register (OTP verify success).
+`onBoardingToken` is saved after register (OTP verify success) and is not
+cleared when documents finish uploading.
 
 ## Architecture
 
@@ -40,7 +41,7 @@ Local image pick (already done) plus Accept & Submit:
 
 - [x] Packages: `flutter_secure_storage`, `flutter_image_compress`
 - [x] Secure storage keys + service
-- [x] Persist token after register; clear after submit
+- [x] Persist token after register; keep after submit (`onboardingCompleted` only)
 - [x] Domain + data upload/submit (upload-url → S3 File stream → complete → submit)
 - [x] Controller submit + row upload states
 - [x] Consent UI loading / success

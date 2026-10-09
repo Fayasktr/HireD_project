@@ -13,6 +13,7 @@ export interface DriverRefreshTokenRecord {
 export interface IDriverAuthRepository {
   findByEmailOrPhone(email: string, phone: string): Promise<DriverRecord | null>;
   findByEmail(email: string): Promise<DriverRecord | null>;
+  findByPhone(phone: string): Promise<DriverRecord | null>;
   createDriver(data: RegisterDriverDto & { passwordHash: string; driverCode: string }): Promise<DriverRecord>;
   createRefreshToken(driverId: string, tokenHash: string, expiresAt: Date, ipAddress?: string | null, userAgent?: string | null): Promise<void>;
   findRefreshToken(tokenHash: string): Promise<DriverRefreshTokenRecord | null>;
@@ -30,6 +31,9 @@ export class PrismaDriverAuthRepository implements IDriverAuthRepository {
   }
   async findByEmail(email: string): Promise<DriverRecord | null> {
     return this.db.driver.findUnique({ where: { email }, select: { id: true, email: true, phone: true, passwordHash: true, status: true } });
+  }
+  async findByPhone(phone: string): Promise<DriverRecord | null> {
+    return this.db.driver.findUnique({ where: { phone }, select: { id: true, email: true, phone: true, passwordHash: true, status: true } });
   }
   async createDriver(data: RegisterDriverDto & { passwordHash: string; driverCode: string }): Promise<DriverRecord> {
     return this.db.driver.create({ data: { driverCode: data.driverCode, fullName: data.name, email: data.email, phone: data.phone, passwordHash: data.passwordHash }, select: { id: true, email: true, phone: true, passwordHash: true, status: true } });

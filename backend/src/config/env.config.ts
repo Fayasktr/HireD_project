@@ -14,7 +14,7 @@ const envSchema = z.object({
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   ONBOARDING_JWT_SECRET: z.string().min(16, 'ONBOARDING_JWT_SECRET must be at least 16 characters').optional(),
-  ONBOARDING_JWT_EXPIRES_IN: z.string().default('24h'),
+  ONBOARDING_JWT_EXPIRES_IN: z.string().default('7d'),
   AWS_REGION: z.string().min(1).optional(),
   S3_DRIVER_DOCUMENTS_BUCKET: z.string().min(3).optional(),
   S3_SIGNED_URL_EXPIRES_IN: z.coerce.number().int().min(60).max(3600).default(900),

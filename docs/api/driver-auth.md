@@ -178,6 +178,9 @@ Content-Type: application/json
 The endpoint returns a replacement access/refresh pair (and an onboarding token while applicable).
 Refresh tokens are single-use: a successful refresh revokes the supplied token.
 
+Pending drivers receive a seven-day onboarding token. If it expires, call the refresh endpoint
+with a valid refresh token to receive a new onboarding token without registering again.
+
 ### Logout
 
 ```http
@@ -301,7 +304,7 @@ then blocked until a future admin review module approves or rejects the applicat
 
 ```env
 ONBOARDING_JWT_SECRET=long_random_secret_at_least_16_characters
-ONBOARDING_JWT_EXPIRES_IN=24h
+ONBOARDING_JWT_EXPIRES_IN=7d
 AWS_REGION=ap-south-1
 S3_DRIVER_DOCUMENTS_BUCKET=private-driver-documents-bucket
 S3_SIGNED_URL_EXPIRES_IN=900

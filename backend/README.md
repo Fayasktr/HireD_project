@@ -95,7 +95,7 @@ Successful registration returns `status: PENDING` and `nextStep: UPLOAD_DOCUMENT
 
 ## Driver document onboarding
 
-After registration, the response includes a short-lived `onboardingToken`. Send it as
+After registration, the response includes a seven-day `onboardingToken`. Send it as
 `Authorization: Bearer <onboardingToken>` for the onboarding endpoints. It only grants
 access to the newly registered driver's document workflow.
 

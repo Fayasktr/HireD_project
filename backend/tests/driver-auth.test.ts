@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.hoisted(() => {
   process.env.TWILIO_ACCOUNT_SID = 'test-account';
   process.env.TWILIO_AUTH_TOKEN = 'test-token';
@@ -7,7 +7,10 @@ vi.hoisted(() => {
   process.env.JWT_ACCESS_SECRET = 'test-access-secret-at-least-16-chars';
   process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-at-least-16-chars';
 });
-vi.mock('../src/config/twilio.config.js', () => ({ twilioClient: { verify: { v2: { services: () => ({ verificationChecks: { create: vi.fn().mockResolvedValue({ status: 'approved' }) } }) } } } }));
+const { createVerification } = vi.hoisted(() => ({
+  createVerification: vi.fn().mockResolvedValue({ status: 'pending' }),
+}));
+vi.mock('../src/config/twilio.config.js', () => ({ twilioClient: { verify: { v2: { services: () => ({ verifications: { create: createVerification }, verificationChecks: { create: vi.fn().mockResolvedValue({ status: 'approved' }) } }) } } } }));
 import argon2 from 'argon2';
 import { ConflictError, ForbiddenError, UnauthorizedError } from '../src/shared/errors/app.error.js';
 import { DriverAuthService } from '../src/modules/driver-auth/driver-auth.service.js';
@@ -19,6 +22,7 @@ function makeRepository(existing = false): IDriverAuthRepository {
   const repository: IDriverAuthRepository = {
     findByEmailOrPhone: vi.fn().mockResolvedValue(existing ? { ...driver, id: 'existing' } : null),
     findByEmail: vi.fn().mockResolvedValue(null),
+    findByPhone: vi.fn().mockResolvedValue(existing ? { ...driver, id: 'existing' } : null),
     createDriver: vi.fn().mockResolvedValue(driver),
     createRefreshToken: vi.fn().mockResolvedValue(undefined),
     findRefreshToken: vi.fn().mockResolvedValue(null),
@@ -32,6 +36,7 @@ function makeSessionRepository(driver: DriverRecord): IDriverAuthRepository {
   return {
     findByEmailOrPhone: vi.fn().mockResolvedValue(null),
     findByEmail: vi.fn().mockResolvedValue(driver),
+    findByPhone: vi.fn().mockResolvedValue(null),
     createDriver: vi.fn().mockResolvedValue(driver),
     createRefreshToken: vi.fn(async (driverId, tokenHash, expiresAt) => {
       refreshTokens.set(tokenHash, { driverId, tokenHash, expiresAt, isRevoked: false, driver: { id: driverId, email: driver.email, phone: driver.phone, status: driver.status } });
@@ -47,6 +52,24 @@ function makeSessionRepository(driver: DriverRecord): IDriverAuthRepository {
 }
 
 describe('Driver authentication', () => {
+  beforeEach(() => {
+    createVerification.mockClear();
+  });
+
+  it('sends an OTP only when the phone is not already registered', async () => {
+    const repository = makeRepository();
+    await new DriverAuthService(repository).sendOtp(' +919999999999 ');
+
+    expect(repository.findByPhone).toHaveBeenCalledWith('+919999999999');
+    expect(createVerification).toHaveBeenCalledWith({ to: '+919999999999', channel: 'sms' });
+  });
+
+  it('does not send an OTP to an already registered phone', async () => {
+    const repository = makeRepository(true);
+    await expect(new DriverAuthService(repository).sendOtp('+919999999999')).rejects.toBeInstanceOf(ConflictError);
+    expect(createVerification).not.toHaveBeenCalled();
+  });
+
   it('registers a driver after Firebase phone verification', async () => {
     const repository = makeRepository();
     const result = await new DriverAuthService(repository).register({

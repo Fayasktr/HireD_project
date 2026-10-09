@@ -23,8 +23,12 @@ export class DriverAuthService implements IDriverAuthService {
     private readonly tokenService: DriverTokenService = driverTokenService,
   ) { }
   async sendOtp(phone: string): Promise<void> {
-    // Twilio sends the OTP by SMS.
-    await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verifications.create({ to: phone.trim(), channel: 'sms' });
+    const normalizedPhone = phone.trim();
+    // Registration OTPs must not be sent to an already registered driver.
+    if (await this.repository.findByPhone(normalizedPhone)) {
+      throw new ConflictError('A driver with this phone already exists');
+    }
+    await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verifications.create({ to: normalizedPhone, channel: 'sms' });
   }
   async verifyOtp(dto: VerifyOtpDto): Promise<void> {
     const check = await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verificationChecks.create({ to: dto.phone.trim(), code: dto.otp });

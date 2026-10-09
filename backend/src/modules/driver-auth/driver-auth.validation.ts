@@ -16,7 +16,7 @@ export const verifyOtpSchema = z.object({
 });
 
 export const driverLoginSchema = z.object({
-  phone: z.string().trim().min(7),
+  email: z.string().trim().email(),
   password: z.string().min(1),
 });
 

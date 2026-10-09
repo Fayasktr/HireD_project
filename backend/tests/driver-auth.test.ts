@@ -15,10 +15,10 @@ import type { DriverRecord, IDriverAuthRepository } from '../src/modules/driver-
 import { onboardingTokenService } from '../src/modules/driver-onboarding/onboarding-token.service.js';
 
 function makeRepository(existing = false): IDriverAuthRepository {
-  const driver: DriverRecord = { id: 'driver-1', phone: '+919999999999', passwordHash: 'hash', status: 'PENDING_ONBOARDING' };
+  const driver: DriverRecord = { id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash: 'hash', status: 'PENDING_ONBOARDING' };
   const repository: IDriverAuthRepository = {
     findByEmailOrPhone: vi.fn().mockResolvedValue(existing ? { ...driver, id: 'existing' } : null),
-    findByPhone: vi.fn().mockResolvedValue(null),
+    findByEmail: vi.fn().mockResolvedValue(null),
     createDriver: vi.fn().mockResolvedValue(driver),
     createRefreshToken: vi.fn().mockResolvedValue(undefined),
     findRefreshToken: vi.fn().mockResolvedValue(null),
@@ -31,10 +31,10 @@ function makeSessionRepository(driver: DriverRecord): IDriverAuthRepository {
   const refreshTokens = new Map<string, any>();
   return {
     findByEmailOrPhone: vi.fn().mockResolvedValue(null),
-    findByPhone: vi.fn().mockResolvedValue(driver),
+    findByEmail: vi.fn().mockResolvedValue(driver),
     createDriver: vi.fn().mockResolvedValue(driver),
     createRefreshToken: vi.fn(async (driverId, tokenHash, expiresAt) => {
-      refreshTokens.set(tokenHash, { driverId, tokenHash, expiresAt, isRevoked: false, driver: { id: driverId, phone: driver.phone, status: driver.status } });
+      refreshTokens.set(tokenHash, { driverId, tokenHash, expiresAt, isRevoked: false, driver: { id: driverId, email: driver.email, phone: driver.phone, status: driver.status } });
     }),
     findRefreshToken: vi.fn(async (tokenHash) => refreshTokens.get(tokenHash) ?? null),
     revokeRefreshToken: vi.fn(async (tokenHash) => {
@@ -78,8 +78,8 @@ describe('Driver authentication', () => {
 
   it.each(['PENDING_ONBOARDING', 'PENDING_REVIEW', 'ACTIVE'] as const)('logs in a %s driver and issues the expected session', async (status) => {
     const passwordHash = await argon2.hash('password123', { type: argon2.argon2id });
-    const service = new DriverAuthService(makeSessionRepository({ id: 'driver-1', phone: '+919999999999', passwordHash, status }));
-    const session = await service.login({ phone: ' +919999999999 ', password: 'password123' });
+    const service = new DriverAuthService(makeSessionRepository({ id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash, status }));
+    const session = await service.login({ email: ' DRIVER@EXAMPLE.COM ', password: 'password123' });
 
     expect(session.driver).toEqual({ id: 'driver-1', phone: '+919999999999', status });
     expect(session.accessToken).toEqual(expect.any(String));
@@ -87,23 +87,23 @@ describe('Driver authentication', () => {
     expect(Boolean(session.onboardingToken)).toBe(status !== 'ACTIVE');
   });
 
-  it('uses a generic error for an unknown phone or incorrect password', async () => {
+  it('uses a generic error for an unknown email or incorrect password', async () => {
     const service = new DriverAuthService(makeRepository());
-    await expect(service.login({ phone: '+919999999999', password: 'wrong' })).rejects.toMatchObject({
-      statusCode: 401, message: 'Invalid phone number or password',
+    await expect(service.login({ email: 'driver@example.com', password: 'wrong' })).rejects.toMatchObject({
+      statusCode: 401, message: 'Invalid email or password',
     });
   });
 
   it('does not allow suspended drivers to log in', async () => {
     const passwordHash = await argon2.hash('password123', { type: argon2.argon2id });
-    const service = new DriverAuthService(makeSessionRepository({ id: 'driver-1', phone: '+919999999999', passwordHash, status: 'SUSPENDED' }));
-    await expect(service.login({ phone: '+919999999999', password: 'password123' })).rejects.toBeInstanceOf(ForbiddenError);
+    const service = new DriverAuthService(makeSessionRepository({ id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash, status: 'SUSPENDED' }));
+    await expect(service.login({ email: 'driver@example.com', password: 'password123' })).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it('rotates refresh tokens and rejects the consumed token', async () => {
     const passwordHash = await argon2.hash('password123', { type: argon2.argon2id });
-    const service = new DriverAuthService(makeSessionRepository({ id: 'driver-1', phone: '+919999999999', passwordHash, status: 'ACTIVE' }));
-    const session = await service.login({ phone: '+919999999999', password: 'password123' });
+    const service = new DriverAuthService(makeSessionRepository({ id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash, status: 'ACTIVE' }));
+    const session = await service.login({ email: 'driver@example.com', password: 'password123' });
     const refreshed = await service.refresh({ refreshToken: session.refreshToken });
 
     expect(refreshed.refreshToken).not.toBe(session.refreshToken);
@@ -112,8 +112,8 @@ describe('Driver authentication', () => {
 
   it('revokes refresh tokens on logout', async () => {
     const passwordHash = await argon2.hash('password123', { type: argon2.argon2id });
-    const service = new DriverAuthService(makeSessionRepository({ id: 'driver-1', phone: '+919999999999', passwordHash, status: 'ACTIVE' }));
-    const session = await service.login({ phone: '+919999999999', password: 'password123' });
+    const service = new DriverAuthService(makeSessionRepository({ id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash, status: 'ACTIVE' }));
+    const session = await service.login({ email: 'driver@example.com', password: 'password123' });
     await service.logout({ refreshToken: session.refreshToken });
     await expect(service.refresh({ refreshToken: session.refreshToken })).rejects.toBeInstanceOf(UnauthorizedError);
   });

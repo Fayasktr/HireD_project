@@ -43,8 +43,8 @@ export class DriverAuthService implements IDriverAuthService {
     return { driverId: driver.id, status: 'PENDING', nextStep: 'UPLOAD_DOCUMENTS', onboardingToken: await this.tokenIssuer.issue(driver.id) };
   }
   async login(dto: DriverLoginDto, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult> {
-    const driver = await this.repository.findByPhone(dto.phone.trim());
-    if (!driver || !(await argon2.verify(driver.passwordHash, dto.password))) throw new UnauthorizedError('Invalid phone number or password');
+    const driver = await this.repository.findByEmail(dto.email.toLowerCase().trim());
+    if (!driver || !(await argon2.verify(driver.passwordHash, dto.password))) throw new UnauthorizedError('Invalid email or password');
     if (driver.status === 'SUSPENDED') throw new ForbiddenError('Driver account is suspended');
     return this.issueSession(driver, ipAddress, userAgent);
   }

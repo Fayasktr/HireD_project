@@ -123,7 +123,7 @@ The Twilio Auth Token must remain on the backend and must not be sent to Flutter
 
 ## Driver login and sessions
 
-Registered drivers sign in with the phone number and password supplied during registration. Login
+Registered drivers sign in with the email and password supplied during registration. Login
 does not use OTP and does not create a new driver.
 
 ### Login
@@ -135,7 +135,7 @@ Content-Type: application/json
 
 ```json
 {
-  "phone": "+919999999999",
+  "email": "driver@example.com",
   "password": "password123"
 }
 ```
@@ -161,7 +161,7 @@ token for the document-onboarding endpoints.
 }
 ```
 
-Unknown phone numbers and incorrect passwords return HTTP `401` with the same message. Suspended
+Unknown email addresses and incorrect passwords return HTTP `401` with the same message. Suspended
 drivers return HTTP `403` and cannot obtain or refresh sessions.
 
 ### Refresh a session

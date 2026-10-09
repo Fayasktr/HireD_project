@@ -112,6 +112,43 @@ class DocumentOnboardingController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Uploads every required side of a single [type] (used by update-document).
+  Future<Failure?> uploadSingleDocument({
+    required DocumentType type,
+    required List<DocumentSide> sides,
+  }) async {
+    if (_isSubmitting) return null;
+    for (final side in sides) {
+      if (!_images.containsKey(DocumentSlot(type, side))) {
+        return const ValidationFailure('Please select an image first');
+      }
+    }
+
+    _isSubmitting = true;
+    _phases[type] = DocumentUploadPhase.uploading;
+    notifyListeners();
+
+    final outcome = await _onboardingRepository.uploadDocument(
+      type: type,
+      sides: [
+        for (final side in sides)
+          DocumentSideUpload(
+            side: type.sides.length > 1 ? side : null,
+            filePath: _images[DocumentSlot(type, side)]!.path,
+            originalFileName: _images[DocumentSlot(type, side)]!.name,
+          ),
+      ],
+    );
+
+    final failure = outcome.fold<Failure?>((error) => error, (_) => null);
+    _phases[type] = failure == null
+        ? DocumentUploadPhase.uploaded
+        : DocumentUploadPhase.failed;
+    _isSubmitting = false;
+    notifyListeners();
+    return failure;
+  }
+
   /// Compresses and uploads outstanding documents, then submits for review.
   Future<Failure?> submitDocuments() async {
     if (!canSubmit) return null;

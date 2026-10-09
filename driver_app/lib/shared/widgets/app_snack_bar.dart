@@ -9,6 +9,9 @@ enum AppSnackBarType {
 
   /// Failure or conflict (e.g. duplicate driver, invalid OTP).
   error,
+
+  /// Neutral / informational notice.
+  info,
 }
 
 /// Global floating snackbar styled with [AppColors] status tokens.
@@ -56,6 +59,11 @@ class AppSnackBar {
   static void error(BuildContext context, String message) {
     show(context, message: message, type: AppSnackBarType.error);
   }
+
+  /// Convenience for [AppSnackBarType.info].
+  static void info(BuildContext context, String message) {
+    show(context, message: message, type: AppSnackBarType.info);
+  }
 }
 
 class _AppSnackBarContent extends StatelessWidget {
@@ -71,16 +79,27 @@ class _AppSnackBarContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isSuccess = type == AppSnackBarType.success;
-    final backgroundColor =
-        isSuccess ? AppColors.successLight : AppColors.errorLight;
-    final borderColor =
-        isSuccess ? AppColors.successBorder : AppColors.errorBorder;
-    final foregroundColor =
-        isSuccess ? AppColors.successText : AppColors.errorText;
-    final icon = isSuccess
-        ? Icons.check_circle_outline_rounded
-        : Icons.error_outline_rounded;
+    final Color backgroundColor;
+    final Color borderColor;
+    final Color foregroundColor;
+    final IconData icon;
+    switch (type) {
+      case AppSnackBarType.success:
+        backgroundColor = AppColors.successLight;
+        borderColor = AppColors.successBorder;
+        foregroundColor = AppColors.successText;
+        icon = Icons.check_circle_outline_rounded;
+      case AppSnackBarType.error:
+        backgroundColor = AppColors.errorLight;
+        borderColor = AppColors.errorBorder;
+        foregroundColor = AppColors.errorText;
+        icon = Icons.error_outline_rounded;
+      case AppSnackBarType.info:
+        backgroundColor = AppColors.infoLight;
+        borderColor = AppColors.infoBorder;
+        foregroundColor = AppColors.infoText;
+        icon = Icons.info_outline_rounded;
+    }
 
     return Material(
       color: backgroundColor,

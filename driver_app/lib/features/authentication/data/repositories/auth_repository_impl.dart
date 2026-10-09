@@ -2,6 +2,7 @@ import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/authentication/data/datasources/auth_remote_datasource.dart';
 import 'package:driver_app/features/authentication/domain/entities/otp_result.dart';
+import 'package:driver_app/features/authentication/domain/entities/register_result.dart';
 import 'package:driver_app/features/authentication/domain/entities/verify_otp_result.dart';
 import 'package:driver_app/features/authentication/domain/repositories/auth_repository.dart';
 import 'package:fpdart/fpdart.dart';
@@ -13,9 +14,44 @@ class AuthRepositoryImpl implements AuthRepository {
   final AuthRemoteDataSource _remoteDataSource;
 
   @override
-  Future<Either<Failure, OtpResult>> sendOtp(String phone) async {
+  Future<Either<Failure, RegisterResult>> register({
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+    required String otp,
+  }) async {
     try {
-      final result = await _remoteDataSource.sendOtp(phone);
+      final result = await _remoteDataSource.register(
+        name: name,
+        email: email,
+        phone: phone,
+        password: password,
+        otp: otp,
+      );
+      if (!result.success) {
+        return Left(ServerFailure(result.message));
+      }
+      return Right(result);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, OtpResult>> sendOtp({
+    required String email,
+    required String phone,
+  }) async {
+    try {
+      final result = await _remoteDataSource.sendOtp(
+        email: email,
+        phone: phone,
+      );
       if (!result.success) {
         return Left(ServerFailure(result.message));
       }

@@ -10,4 +10,5 @@ class ApiConstants {
 
   static const String sendOtp = '/driver-auth/send-otp';
   static const String verifyOtp = '/driver-auth/verify';
+  static const String register = '/driver-auth/register';
 }

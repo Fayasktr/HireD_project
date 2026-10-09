@@ -3,13 +3,28 @@ import 'dart:convert';
 import 'package:driver_app/core/constants/api_constants.dart';
 import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/features/authentication/data/models/otp_result_model.dart';
+import 'package:driver_app/features/authentication/data/models/register_result_model.dart';
 import 'package:driver_app/features/authentication/data/models/verify_otp_result_model.dart';
 import 'package:http/http.dart' as http;
 
 /// Remote data source for authentication APIs.
 abstract class AuthRemoteDataSource {
-  /// POST `/driver-auth/send-otp` with `{ "phone": phone }`.
-  Future<OtpResultModel> sendOtp(String phone);
+  /// POST `/driver-auth/register` with name, email, phone, password, otp.
+  Future<RegisterResultModel> register({
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+    required String otp,
+  });
+
+  /// POST `/driver-auth/send-otp` with `{ "email": email, "phone": phone }`.
+  ///
+  /// Also checks whether the email or phone already exists.
+  Future<OtpResultModel> sendOtp({
+    required String email,
+    required String phone,
+  });
 
   /// POST `/driver-auth/verify` with `{ "phone": phone, "otp": otp }`.
   Future<VerifyOtpResultModel> verifyOtp({
@@ -25,10 +40,35 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   final http.Client _client;
 
   @override
-  Future<OtpResultModel> sendOtp(String phone) async {
+  Future<RegisterResultModel> register({
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+    required String otp,
+  }) async {
+    final body = await _postJson(
+      path: ApiConstants.register,
+      body: {
+        'name': name,
+        'email': email,
+        'phone': phone,
+        'password': password,
+        'otp': otp,
+      },
+      fallbackMessage: 'Failed to register driver',
+    );
+    return RegisterResultModel.fromJson(body);
+  }
+
+  @override
+  Future<OtpResultModel> sendOtp({
+    required String email,
+    required String phone,
+  }) async {
     final body = await _postJson(
       path: ApiConstants.sendOtp,
-      body: {'phone': phone},
+      body: {'email': email, 'phone': phone},
       fallbackMessage: 'Failed to send OTP',
     );
     return OtpResultModel.fromJson(body);

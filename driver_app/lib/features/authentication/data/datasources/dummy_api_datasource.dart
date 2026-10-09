@@ -1,0 +1,85 @@
+import 'package:driver_app/core/error/exceptions.dart';
+import 'package:driver_app/features/authentication/data/datasources/auth_remote_datasource.dart';
+import 'package:driver_app/features/authentication/data/models/otp_result_model.dart';
+import 'package:driver_app/features/authentication/data/models/register_result_model.dart';
+import 'package:driver_app/features/authentication/data/models/verify_otp_result_model.dart';
+
+/// Mock [AuthRemoteDataSource] for local testing.
+///
+/// Kept for offline/dev use. Production screens wire [AuthRemoteDataSourceImpl].
+class DummyApiDatasource implements AuthRemoteDataSource {
+  static const _conflictEmail = 'test@gmail.com';
+  static const _conflictMessage =
+      'A driver with this email or phone already exists';
+  static const _validOtp = '123456';
+  static const _invalidOtpMessage = 'Invalid or expired phone OTP';
+
+  @override
+  Future<RegisterResultModel> register({
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+    required String otp,
+  }) async {
+    await Future<void>.delayed(const Duration(seconds: 2));
+
+    if (otp != _validOtp) {
+      throw const ServerException(_invalidOtpMessage);
+    }
+
+    if (email.trim().toLowerCase() == _conflictEmail) {
+      throw const ServerException(_conflictMessage);
+    }
+
+    return RegisterResultModel(
+      success: true,
+      message: 'Driver registration submitted',
+      driverId: 'driver-id',
+      status: 'PENDING',
+      nextStep: 'UPLOAD_DOCUMENTS',
+      onboardingToken: 'eyJ.dummy.onboarding.token',
+      timestamp: DateTime.now().toUtc(),
+    );
+  }
+
+  @override
+  Future<OtpResultModel> sendOtp({
+    required String email,
+    required String phone,
+  }) async {
+    await Future<void>.delayed(const Duration(seconds: 2));
+
+    if (email.trim().toLowerCase() == _conflictEmail) {
+      throw const ServerException(_conflictMessage);
+    }
+
+    return OtpResultModel(
+      success: true,
+      message: 'OTP sent',
+      timestamp: DateTime.now().toUtc(),
+    );
+  }
+
+  @override
+  Future<VerifyOtpResultModel> verifyOtp({
+    required String phone,
+    required String otp,
+  }) async {
+    await Future<void>.delayed(const Duration(seconds: 2));
+
+    if (otp == _validOtp) {
+      return const VerifyOtpResultModel(
+        success: true,
+        message: 'OTP verification successful.',
+        verified: true,
+      );
+    }
+
+    return const VerifyOtpResultModel(
+      success: false,
+      message: _invalidOtpMessage,
+      verified: false,
+    );
+  }
+}

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:driver_app/core/constants/api_constants.dart';
 import 'package:driver_app/core/error/exceptions.dart';
+import 'package:driver_app/features/onboardings/data/models/onboarding_status_model.dart';
 import 'package:driver_app/features/onboardings/data/models/upload_url_result_model.dart';
 import 'package:driver_app/features/onboardings/domain/entities/document_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
@@ -49,6 +50,8 @@ abstract class OnboardingRemoteDataSource {
     required String pincode,
     String? locality,
   });
+
+  Future<OnboardingStatusModel> getOnboardingStatus({required String token});
 }
 
 class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
@@ -200,6 +203,20 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
     );
   }
 
+  @override
+  Future<OnboardingStatusModel> getOnboardingStatus({
+    required String token,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'GET',
+      path: ApiConstants.onboardingStatus,
+      token: token,
+      body: const {},
+      fallbackMessage: 'Failed to load verification status',
+    );
+    return OnboardingStatusModel.fromJson(decoded);
+  }
+
   Future<Map<String, dynamic>> _sendJson({
     required String method,
     required String path,
@@ -210,14 +227,15 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
     final uri = Uri.parse('${ApiConstants.baseUrl}$path');
 
     try {
-      final response = await _client.send(
-        http.Request(method, uri)
-          ..headers.addAll({
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer $token',
-          })
-          ..body = jsonEncode(body),
-      );
+      final request = http.Request(method, uri)
+        ..headers.addAll({
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        });
+      if (method != 'GET') {
+        request.body = jsonEncode(body);
+      }
+      final response = await _client.send(request);
       final parsed = await http.Response.fromStream(response);
 
       final decoded = parsed.body.isNotEmpty

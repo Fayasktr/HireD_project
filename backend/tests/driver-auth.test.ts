@@ -76,7 +76,7 @@ describe('Driver authentication', () => {
       name: 'Driver Name', email: 'DRIVER@example.com', phone: '+91XXXXXXXXXX', password: 'password123', otp: '123456',
     });
 
-    expect(result).toMatchObject({ driverId: 'driver-1', status: 'PENDING', nextStep: 'UPLOAD_DOCUMENTS' });
+    expect(result).toMatchObject({ driverId: 'driver-1', status: 'PENDING', nextStep: 'LOCATION' });
     expect(result.onboardingToken).toEqual(expect.any(String));
     await expect(onboardingTokenService.verify(result.onboardingToken)).resolves.toBe('driver-1');
     expect(repository.createDriver).toHaveBeenCalledWith(expect.objectContaining({ email: 'driver@example.com', passwordHash: expect.stringContaining('$argon2id$') }));

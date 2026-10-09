@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { sendSuccess } from '../../shared/utils/response.util.js';
-import { registerDriverSchema, sendOtpSchema, verifyOtpSchema } from './driver-auth.validation.js';
+import { driverLoginSchema, refreshDriverTokenSchema, registerDriverSchema, sendOtpSchema, verifyOtpSchema } from './driver-auth.validation.js';
 import { IDriverAuthService } from './driver-auth.service.js';
 export class DriverAuthController {
   constructor(private readonly service: IDriverAuthService) {}
@@ -19,5 +19,18 @@ export class DriverAuthController {
     // Validate the request before calling the business layer.
     const dto = registerDriverSchema.parse(req.body);
     sendSuccess(res, await this.service.register(dto), 'Driver registration submitted', 201);
+  }
+  async login(req: Request, res: Response): Promise<void> {
+    const dto = driverLoginSchema.parse(req.body);
+    sendSuccess(res, await this.service.login(dto, req.ip, req.get('user-agent')?.slice(0, 512)), 'Driver login successful');
+  }
+  async refresh(req: Request, res: Response): Promise<void> {
+    const dto = refreshDriverTokenSchema.parse(req.body);
+    sendSuccess(res, await this.service.refresh(dto, req.ip, req.get('user-agent')?.slice(0, 512)), 'Driver session refreshed');
+  }
+  async logout(req: Request, res: Response): Promise<void> {
+    const dto = refreshDriverTokenSchema.parse(req.body);
+    await this.service.logout(dto);
+    sendSuccess(res, undefined, 'Driver logged out');
   }
 }

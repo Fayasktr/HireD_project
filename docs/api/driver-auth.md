@@ -121,6 +121,77 @@ TWILIO_VERIFY_SERVICE_SID=VAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 The Twilio Auth Token must remain on the backend and must not be sent to Flutter or a web client.
 
+## Driver login and sessions
+
+Registered drivers sign in with the phone number and password supplied during registration. Login
+does not use OTP and does not create a new driver.
+
+### Login
+
+```http
+POST /api/v1/driver-auth/login
+Content-Type: application/json
+```
+
+```json
+{
+  "phone": "+919999999999",
+  "password": "password123"
+}
+```
+
+Successful responses include a short-lived access token and a refresh token. Drivers in
+`PENDING_ONBOARDING` or `PENDING_REVIEW` also receive an `onboardingToken`, which is the bearer
+token for the document-onboarding endpoints.
+
+```json
+{
+  "success": true,
+  "message": "Driver login successful",
+  "data": {
+    "driver": {
+      "id": "driver-id",
+      "phone": "+919999999999",
+      "status": "PENDING_ONBOARDING"
+    },
+    "accessToken": "eyJ...",
+    "refreshToken": "eyJ...",
+    "onboardingToken": "eyJ..."
+  }
+}
+```
+
+Unknown phone numbers and incorrect passwords return HTTP `401` with the same message. Suspended
+drivers return HTTP `403` and cannot obtain or refresh sessions.
+
+### Refresh a session
+
+```http
+POST /api/v1/driver-auth/refresh
+Content-Type: application/json
+```
+
+```json
+{ "refreshToken": "eyJ..." }
+```
+
+The endpoint returns a replacement access/refresh pair (and an onboarding token while applicable).
+Refresh tokens are single-use: a successful refresh revokes the supplied token.
+
+### Logout
+
+```http
+POST /api/v1/driver-auth/logout
+Content-Type: application/json
+```
+
+```json
+{ "refreshToken": "eyJ..." }
+```
+
+Logout revokes that refresh token. Clients must remove both tokens locally. Access tokens remain
+valid until their normal expiry.
+
 ## Driver document onboarding
 
 Base URL:

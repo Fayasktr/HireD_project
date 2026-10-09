@@ -10,8 +10,8 @@ function makeRepository(documents: any[] = [], status: typeof driver.status | 'P
   return {
     findDriver: vi.fn().mockResolvedValue({ ...driver, status }),
     findDocuments: vi.fn().mockResolvedValue(documents),
-    findDocument: vi.fn().mockImplementation(async (driverId, documentType) => driverId === 'driver-1' ? documents.find((document) => document.documentType === documentType) ?? null : null),
-    startDocumentUpload: vi.fn().mockImplementation(async (driverId, documentType, objectKey) => ({ id: 'document-1', driverId, documentType, objectKey, status: 'PENDING_UPLOAD' })),
+    findDocument: vi.fn().mockImplementation(async (driverId, documentType, side) => driverId === 'driver-1' ? documents.find((document) => document.documentType === documentType && document.side === side) ?? null : null),
+    startDocumentUpload: vi.fn().mockImplementation(async (driverId, documentType, side, objectKey) => ({ id: 'document-1', driverId, documentType, side, objectKey, status: 'PENDING_UPLOAD' })),
     completeDocumentUpload: vi.fn(),
     submitDocumentsForReview: vi.fn(),
   };
@@ -31,8 +31,8 @@ describe('Driver onboarding', () => {
     const result = await new DriverOnboardingService(repository, storage).requestUploadUrl('driver-1', { documentType: 'PAN', contentType: 'application/pdf' });
 
     expect(result.uploadUrl).toBe('https://s3.example.test/upload');
-    expect(result.objectKey).toMatch(/^driver-documents\/driver-1\/PAN\//);
-    expect(repository.startDocumentUpload).toHaveBeenCalledWith('driver-1', 'PAN', result.objectKey);
+    expect(result.objectKey).toMatch(/^driver-documents\/driver-1\/PAN\/SINGLE\//);
+    expect(repository.startDocumentUpload).toHaveBeenCalledWith('driver-1', 'PAN', 'SINGLE', result.objectKey);
   });
 
   it('rejects an upload while documents are under review', async () => {
@@ -46,7 +46,7 @@ describe('Driver onboarding', () => {
   });
 
   it('accepts completion only for the pending object after S3 metadata validation', async () => {
-    const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', objectKey: 'driver-documents/driver-1/PAN/file', status: 'PENDING_UPLOAD' };
+    const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', side: 'SINGLE', objectKey: 'driver-documents/driver-1/PAN/SINGLE/file', status: 'PENDING_UPLOAD' };
     const repository = makeRepository([document]);
     await new DriverOnboardingService(repository, makeStorage()).completeUpload('driver-1', {
       documentType: 'PAN', objectKey: document.objectKey, originalFileName: 'pan.pdf', contentType: 'application/pdf', sizeBytes: 100,
@@ -59,16 +59,29 @@ describe('Driver onboarding', () => {
   });
 
   it('does not accept an object reserved for a different driver', async () => {
-    const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', objectKey: 'driver-documents/driver-1/PAN/file', status: 'PENDING_UPLOAD' };
+    const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', side: 'SINGLE', objectKey: 'driver-documents/driver-1/PAN/SINGLE/file', status: 'PENDING_UPLOAD' };
     await expect(new DriverOnboardingService(makeRepository([document]), makeStorage()).completeUpload('driver-2', {
       documentType: 'PAN', objectKey: document.objectKey, originalFileName: 'pan.pdf', contentType: 'application/pdf', sizeBytes: 100,
     })).rejects.toBeInstanceOf(ConflictError);
   });
 
-  it('submits once PCC, PAN, Aadhaar, and driving licence are all uploaded', async () => {
-    const documents = ['PCC', 'PAN', 'AADHAAR', 'DRIVING_LICENCE'].map((documentType) => ({ documentType, status: 'UPLOADED' }));
+  it('requires front and back uploads for Aadhaar and driving licence before submission', async () => {
+    const documents = [
+      { documentType: 'PCC', side: 'SINGLE', status: 'UPLOADED' },
+      { documentType: 'PAN', side: 'SINGLE', status: 'UPLOADED' },
+      { documentType: 'AADHAAR', side: 'FRONT', status: 'UPLOADED' },
+      { documentType: 'AADHAAR', side: 'BACK', status: 'UPLOADED' },
+      { documentType: 'DRIVING_LICENCE', side: 'FRONT', status: 'UPLOADED' },
+      { documentType: 'DRIVING_LICENCE', side: 'BACK', status: 'UPLOADED' },
+    ];
     const repository = makeRepository(documents);
     await new DriverOnboardingService(repository, makeStorage()).submit('driver-1');
     expect(repository.submitDocumentsForReview).toHaveBeenCalledWith('driver-1');
+  });
+
+  it('requires a side when uploading Aadhaar or driving licence', async () => {
+    await expect(new DriverOnboardingService(makeRepository(), makeStorage()).requestUploadUrl('driver-1', {
+      documentType: 'AADHAAR', contentType: 'image/jpeg',
+    })).rejects.toBeInstanceOf(BadRequestError);
   });
 });

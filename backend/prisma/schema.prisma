@@ -30,6 +30,12 @@ enum DriverDocumentType {
   DRIVING_LICENCE
 }
 
+enum DriverDocumentSide {
+  SINGLE
+  FRONT
+  BACK
+}
+
 enum DriverDocumentStatus {
   PENDING_UPLOAD
   UPLOADED
@@ -110,6 +116,7 @@ model DriverDocument {
   id              String               @id @default(uuid()) @db.Uuid
   driverId        String               @map("driver_id") @db.Uuid
   documentType    DriverDocumentType   @map("document_type")
+  side            DriverDocumentSide   @default(SINGLE)
   objectKey       String               @map("object_key") @db.VarChar(512)
   originalFileName String?              @map("original_file_name") @db.VarChar(255)
   contentType     String?              @map("content_type") @db.VarChar(100)
@@ -123,7 +130,7 @@ model DriverDocument {
 
   driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
 
-  @@unique([driverId, documentType])
+  @@unique([driverId, documentType, side])
   @@index([driverId, status])
   @@map("driver_documents")
 }

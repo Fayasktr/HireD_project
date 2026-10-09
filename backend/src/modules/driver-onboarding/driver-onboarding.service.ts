@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestError, ConflictError, NotFoundError } from '../../shared/errors/app.error.js';
 import { IDriverOnboardingRepository } from './driver-onboarding.repository.js';
 import { DriverDocumentStorage } from './s3-document-storage.service.js';
-import { CompleteDocumentUploadDto, DRIVER_DOCUMENT_TYPES, DriverOnboardingStatus, UploadUrlRequest, UploadUrlResult } from './driver-onboarding.types.js';
+import { CompleteDocumentUploadDto, DriverDocumentSide, DriverOnboardingStatus, REQUIRED_DOCUMENTS, UploadUrlRequest, UploadUrlResult } from './driver-onboarding.types.js';
 
 const ALLOWED_CONTENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
 const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
@@ -20,8 +20,9 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   async requestUploadUrl(driverId: string, dto: UploadUrlRequest): Promise<UploadUrlResult> {
     this.validateContentType(dto.contentType);
     await this.ensureUploadAllowed(driverId);
-    const objectKey = `driver-documents/${driverId}/${dto.documentType}/${randomUUID()}`;
-    await this.repository.startDocumentUpload(driverId, dto.documentType, objectKey);
+    const side = this.resolveSide(dto.documentType, dto.side);
+    const objectKey = `driver-documents/${driverId}/${dto.documentType}/${side}/${randomUUID()}`;
+    await this.repository.startDocumentUpload(driverId, dto.documentType, side, objectKey);
     const signedUrl = await this.storage.createUploadUrl(objectKey, dto.contentType);
     return { objectKey, ...signedUrl };
   }
@@ -30,7 +31,8 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     this.validateContentType(dto.contentType);
     this.validateSize(dto.sizeBytes);
     await this.ensureUploadAllowed(driverId);
-    const document = await this.repository.findDocument(driverId, dto.documentType);
+    const side = this.resolveSide(dto.documentType, dto.side);
+    const document = await this.repository.findDocument(driverId, dto.documentType, side);
     if (!document || document.status !== 'PENDING_UPLOAD' || document.objectKey !== dto.objectKey) {
       throw new ConflictError('No pending upload matches this document');
     }
@@ -39,7 +41,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     if (metadata.sizeBytes === undefined) throw new BadRequestError('Uploaded file size could not be verified');
     this.validateSize(metadata.sizeBytes);
     if (metadata.sizeBytes !== dto.sizeBytes) throw new BadRequestError('Uploaded file size does not match the submitted metadata');
-    await this.repository.completeDocumentUpload(driverId, dto.documentType, dto);
+    await this.repository.completeDocumentUpload(driverId, dto.documentType, side, dto);
   }
 
   async getStatus(driverId: string): Promise<DriverOnboardingStatus> {
@@ -48,11 +50,11 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     return {
       driverId,
       status: driver.status,
-      documents: DRIVER_DOCUMENT_TYPES.map((documentType) => {
-        const document = documents.find((item) => item.documentType === documentType);
+      documents: REQUIRED_DOCUMENTS.map(({ documentType, side }) => {
+        const document = documents.find((item) => item.documentType === documentType && item.side === side);
         return document
-          ? { documentType, status: document.status, originalFileName: document.originalFileName, submittedAt: document.submittedAt, rejectionReason: document.rejectionReason }
-          : { documentType, status: 'MISSING', originalFileName: null, submittedAt: null, rejectionReason: null };
+          ? { documentType, side, status: document.status, originalFileName: document.originalFileName, submittedAt: document.submittedAt, rejectionReason: document.rejectionReason }
+          : { documentType, side, status: 'MISSING', originalFileName: null, submittedAt: null, rejectionReason: null };
       }),
     };
   }
@@ -60,7 +62,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   async submit(driverId: string): Promise<void> {
     await this.ensureUploadAllowed(driverId);
     const documents = await this.repository.findDocuments(driverId);
-    const missing = DRIVER_DOCUMENT_TYPES.filter((documentType) => !documents.some((document) => document.documentType === documentType && document.status === 'UPLOADED'));
+    const missing = REQUIRED_DOCUMENTS.filter(({ documentType, side }) => !documents.some((document) => document.documentType === documentType && document.side === side && document.status === 'UPLOADED'));
     if (missing.length > 0) throw new BadRequestError('All required documents must be uploaded before submission', { missingDocuments: missing });
     await this.repository.submitDocumentsForReview(driverId);
   }
@@ -84,5 +86,16 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     if (!Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_DOCUMENT_SIZE_BYTES) {
       throw new BadRequestError('Document must be between 1 byte and 10 MiB');
     }
+  }
+
+  private resolveSide(documentType: UploadUrlRequest['documentType'], side: DriverDocumentSide | undefined): DriverDocumentSide {
+    const requiresBothSides = documentType === 'AADHAAR' || documentType === 'DRIVING_LICENCE';
+    if (requiresBothSides && (side !== 'FRONT' && side !== 'BACK')) {
+      throw new BadRequestError(`${documentType === 'AADHAAR' ? 'Aadhaar' : 'Driving licence'} requires a FRONT and BACK upload`);
+    }
+    if (!requiresBothSides && side !== undefined && side !== 'SINGLE') {
+      throw new BadRequestError(`${documentType} only accepts one upload`);
+    }
+    return requiresBothSides ? side! : 'SINGLE';
   }
 }

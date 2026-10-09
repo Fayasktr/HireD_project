@@ -1,6 +1,18 @@
 export const DRIVER_DOCUMENT_TYPES = ['PCC', 'PAN', 'AADHAAR', 'DRIVING_LICENCE'] as const;
 export type DriverDocumentType = (typeof DRIVER_DOCUMENT_TYPES)[number];
 
+export const DRIVER_DOCUMENT_SIDES = ['SINGLE', 'FRONT', 'BACK'] as const;
+export type DriverDocumentSide = (typeof DRIVER_DOCUMENT_SIDES)[number];
+
+export const REQUIRED_DOCUMENTS = [
+  { documentType: 'PCC', side: 'SINGLE' },
+  { documentType: 'PAN', side: 'SINGLE' },
+  { documentType: 'AADHAAR', side: 'FRONT' },
+  { documentType: 'AADHAAR', side: 'BACK' },
+  { documentType: 'DRIVING_LICENCE', side: 'FRONT' },
+  { documentType: 'DRIVING_LICENCE', side: 'BACK' },
+] as const satisfies ReadonlyArray<{ documentType: DriverDocumentType; side: DriverDocumentSide }>;
+
 export const DRIVER_DOCUMENT_STATUSES = ['PENDING_UPLOAD', 'UPLOADED', 'PENDING_REVIEW', 'APPROVED', 'REJECTED'] as const;
 export type DriverDocumentStatus = (typeof DRIVER_DOCUMENT_STATUSES)[number];
 
@@ -8,6 +20,7 @@ export interface DriverDocumentRecord {
   id: string;
   driverId: string;
   documentType: DriverDocumentType;
+  side: DriverDocumentSide;
   objectKey: string;
   originalFileName: string | null;
   contentType: string | null;
@@ -27,11 +40,13 @@ export interface DriverOnboardingRecord {
 
 export interface UploadUrlRequest {
   documentType: DriverDocumentType;
+  side?: DriverDocumentSide;
   contentType: string;
 }
 
 export interface CompleteDocumentUploadDto {
   documentType: DriverDocumentType;
+  side?: DriverDocumentSide;
   objectKey: string;
   originalFileName: string;
   contentType: string;
@@ -43,6 +58,7 @@ export interface DriverOnboardingStatus {
   status: DriverOnboardingRecord['status'];
   documents: Array<{
     documentType: DriverDocumentType;
+    side: DriverDocumentSide;
     status: DriverDocumentStatus | 'MISSING';
     originalFileName: string | null;
     submittedAt: Date | null;

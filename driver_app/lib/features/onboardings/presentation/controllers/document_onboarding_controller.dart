@@ -61,8 +61,9 @@ class DocumentOnboardingController extends ChangeNotifier {
 
   bool isPicking(DocumentSlot slot) => _pickingSlot == slot;
 
-  /// Whether every required side of [type] has a local image.
+  /// Whether [type] is ready to continue: already uploaded, or all sides picked.
   bool isComplete(DocumentType type) =>
+      _phases[type] == DocumentUploadPhase.uploaded ||
       type.sides.every((side) => _images.containsKey(DocumentSlot(type, side)));
 
   /// Restores per-document upload flags after an app restart.

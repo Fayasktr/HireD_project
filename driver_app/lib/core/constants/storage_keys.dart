@@ -8,6 +8,12 @@ class StorageKeys {
   /// `true` after a successful `POST .../submit`.
   static const String onboardingCompleted = 'onboardingCompleted';
 
+  /// `true` after vehicle profile was saved during onboarding.
+  static const String vehicleDetailsSaved = 'vehicleDetailsSaved';
+
+  /// `true` after operating location was saved during onboarding.
+  static const String operatingLocationSaved = 'operatingLocationSaved';
+
   static const String documentDrivingLicenceUploaded =
       'documentDrivingLicenceUploaded';
   static const String documentAadhaarUploaded = 'documentAadhaarUploaded';

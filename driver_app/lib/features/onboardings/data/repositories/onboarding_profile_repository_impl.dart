@@ -28,6 +28,7 @@ class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
         vehicleNumber: details.vehicleNumber,
         vehicleModel: details.vehicleModel,
       );
+      await _local.setVehicleDetailsSaved(value: true);
       return const Right(unit);
     } on UnauthorizedException catch (e) {
       return Left(UnauthorizedFailure(e.message));
@@ -54,6 +55,7 @@ class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
         pincode: location.pincode,
         locality: location.locality,
       );
+      await _local.setOperatingLocationSaved(value: true);
       return const Right(unit);
     } on UnauthorizedException catch (e) {
       return Left(UnauthorizedFailure(e.message));

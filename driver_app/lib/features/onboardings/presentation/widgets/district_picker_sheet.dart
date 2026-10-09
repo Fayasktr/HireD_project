@@ -200,7 +200,13 @@ class _SearchField extends StatelessWidget {
             padding: const EdgeInsets.symmetric(
               horizontal: AppDimensions.space12,
             ),
-            child: SvgPicture.asset(AppAssets.search),
+            child: SizedBox.square(
+              dimension: AppDimensions.iconSm,
+              child: SvgPicture.asset(
+                AppAssets.search,
+                fit: BoxFit.contain,
+              ),
+            ),
           ),
           prefixIconConstraints: const BoxConstraints(
             minWidth: AppDimensions.space32 + AppDimensions.space8,
@@ -209,7 +215,13 @@ class _SearchField extends StatelessWidget {
           suffixIcon: hasText
               ? IconButton(
                   onPressed: onClear,
-                  icon: SvgPicture.asset(AppAssets.close),
+                  icon: SizedBox.square(
+                    dimension: AppDimensions.iconSm,
+                    child: SvgPicture.asset(
+                      AppAssets.close,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
                 )
               : null,
           contentPadding: const EdgeInsets.symmetric(

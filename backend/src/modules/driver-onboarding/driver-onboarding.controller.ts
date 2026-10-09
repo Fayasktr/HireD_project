@@ -1,10 +1,20 @@
 import { Request, Response } from 'express';
 import { sendSuccess } from '../../shared/utils/response.util.js';
 import { IDriverOnboardingService } from './driver-onboarding.service.js';
-import { completeUploadSchema, documentTypeSchema, uploadUrlSchema } from './driver-onboarding.validation.js';
+import { completeUploadSchema, documentTypeSchema, updateLocationSchema, updateVehicleSchema, uploadUrlSchema } from './driver-onboarding.validation.js';
 
 export class DriverOnboardingController {
   constructor(private readonly service: IDriverOnboardingService) {}
+
+  async updateLocation(req: Request, res: Response): Promise<void> {
+    await this.service.updateLocation(res.locals.driverId as string, updateLocationSchema.parse(req.body));
+    sendSuccess(res, undefined, 'Location details saved');
+  }
+
+  async updateVehicle(req: Request, res: Response): Promise<void> {
+    await this.service.updateVehicle(res.locals.driverId as string, updateVehicleSchema.parse(req.body));
+    sendSuccess(res, undefined, 'Vehicle details saved');
+  }
 
   async requestUploadUrl(req: Request, res: Response): Promise<void> {
     const documentType = documentTypeSchema.parse(req.params.type);

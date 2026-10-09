@@ -1,0 +1,71 @@
+import 'package:driver_app/config/theme/app_colors.dart';
+import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+/// Outlined text field with a leading SVG icon, matching onboarding form fields.
+class OnboardingPrefixedField extends StatelessWidget {
+  const OnboardingPrefixedField({
+    super.key,
+    required this.controller,
+    required this.hintText,
+    required this.prefixIcon,
+    this.keyboardType,
+    this.textCapitalization = TextCapitalization.none,
+    this.textInputAction,
+    this.inputFormatters,
+    this.onChanged,
+    this.readOnly = false,
+    this.onTap,
+    this.suffix,
+  });
+
+  final TextEditingController controller;
+  final String hintText;
+  final String prefixIcon;
+  final TextInputType? keyboardType;
+  final TextCapitalization textCapitalization;
+  final TextInputAction? textInputAction;
+  final List<TextInputFormatter>? inputFormatters;
+  final ValueChanged<String>? onChanged;
+  final bool readOnly;
+  final VoidCallback? onTap;
+  final Widget? suffix;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      textCapitalization: textCapitalization,
+      textInputAction: textInputAction,
+      inputFormatters: inputFormatters,
+      onChanged: onChanged,
+      readOnly: readOnly,
+      onTap: onTap,
+      style: textTheme.bodyLarge?.copyWith(
+        color: AppColors.textPrimary,
+        letterSpacing: textCapitalization == TextCapitalization.characters
+            ? 1
+            : null,
+      ),
+      decoration: InputDecoration(
+        hintText: hintText,
+        prefixIcon: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.space12,
+          ),
+          child: SvgPicture.asset(prefixIcon),
+        ),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: AppDimensions.space32 + AppDimensions.space8,
+          minHeight: AppDimensions.inputHeight,
+        ),
+        suffixIcon: suffix,
+      ),
+    );
+  }
+}

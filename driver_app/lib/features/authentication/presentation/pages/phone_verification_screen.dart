@@ -102,17 +102,17 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
     if (!mounted) return;
     setState(() => _isVerifying = false);
 
-    if (outcome.failure != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(outcome.failure!.message)),
-      );
-      return;
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(outcome.result?.message ?? 'OTP verified'),
-      ),
+    outcome.fold(
+      (failure) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(failure.message)),
+        );
+      },
+      (result) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result.message)),
+        );
+      },
     );
   }
 

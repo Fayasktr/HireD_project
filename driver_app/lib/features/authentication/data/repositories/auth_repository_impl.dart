@@ -4,6 +4,7 @@ import 'package:driver_app/features/authentication/data/datasources/auth_remote_
 import 'package:driver_app/features/authentication/domain/entities/otp_result.dart';
 import 'package:driver_app/features/authentication/domain/entities/verify_otp_result.dart';
 import 'package:driver_app/features/authentication/domain/repositories/auth_repository.dart';
+import 'package:fpdart/fpdart.dart';
 
 /// [AuthRepository] implementation backed by [AuthRemoteDataSource].
 class AuthRepositoryImpl implements AuthRepository {
@@ -12,24 +13,24 @@ class AuthRepositoryImpl implements AuthRepository {
   final AuthRemoteDataSource _remoteDataSource;
 
   @override
-  Future<({Failure? failure, OtpResult? result})> sendOtp(String phone) async {
+  Future<Either<Failure, OtpResult>> sendOtp(String phone) async {
     try {
       final result = await _remoteDataSource.sendOtp(phone);
       if (!result.success) {
-        return (failure: ServerFailure(result.message), result: null);
+        return Left(ServerFailure(result.message));
       }
-      return (failure: null, result: result);
+      return Right(result);
     } on ServerException catch (e) {
-      return (failure: ServerFailure(e.message), result: null);
+      return Left(ServerFailure(e.message));
     } on NetworkException catch (e) {
-      return (failure: NetworkFailure(e.message), result: null);
+      return Left(NetworkFailure(e.message));
     } catch (_) {
-      return (failure: const ServerFailure(), result: null);
+      return const Left(ServerFailure());
     }
   }
 
   @override
-  Future<({Failure? failure, VerifyOtpResult? result})> verifyOtp({
+  Future<Either<Failure, VerifyOtpResult>> verifyOtp({
     required String phone,
     required String otp,
   }) async {
@@ -39,22 +40,21 @@ class AuthRepositoryImpl implements AuthRepository {
         otp: otp,
       );
       if (!result.success || !result.verified) {
-        return (
-          failure: ServerFailure(
+        return Left(
+          ServerFailure(
             result.message.isNotEmpty
                 ? result.message
                 : 'Invalid or expired phone OTP',
           ),
-          result: null,
         );
       }
-      return (failure: null, result: result);
+      return Right(result);
     } on ServerException catch (e) {
-      return (failure: ServerFailure(e.message), result: null);
+      return Left(ServerFailure(e.message));
     } on NetworkException catch (e) {
-      return (failure: NetworkFailure(e.message), result: null);
+      return Left(NetworkFailure(e.message));
     } catch (_) {
-      return (failure: const ServerFailure(), result: null);
+      return const Left(ServerFailure());
     }
   }
 }

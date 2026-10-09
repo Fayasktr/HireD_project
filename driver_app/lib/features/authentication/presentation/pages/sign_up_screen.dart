@@ -86,18 +86,20 @@ class _SignUpScreenState extends State<SignUpScreen> {
     if (!mounted) return;
     setState(() => _isSendingOtp = false);
 
-    if (outcome.failure != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(outcome.failure!.message)),
-      );
-      return;
-    }
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => PhoneVerificationScreen(phoneNumber: phone),
-      ),
+    outcome.fold(
+      (failure) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(failure.message)),
+        );
+      },
+      (_) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => PhoneVerificationScreen(phoneNumber: phone),
+          ),
+        );
+      },
     );
   }
 

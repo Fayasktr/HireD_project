@@ -11,4 +11,20 @@ class ApiConstants {
   static const String sendOtp = '/driver-auth/send-otp';
   static const String verifyOtp = '/driver-auth/verify';
   static const String register = '/driver-auth/register';
+
+  static const String driverOnboarding = '/driver-onboarding';
+
+  /// `POST /driver-onboarding/documents/{type}/upload-url`
+  static String documentUploadUrl(String documentType) =>
+      '$driverOnboarding/documents/$documentType/upload-url';
+
+  /// `POST /driver-onboarding/documents/{type}/complete`
+  static String documentComplete(String documentType) =>
+      '$driverOnboarding/documents/$documentType/complete';
+
+  /// `GET /driver-onboarding/status`
+  static const String onboardingStatus = '$driverOnboarding/status';
+
+  /// `POST /driver-onboarding/submit`
+  static const String onboardingSubmit = '$driverOnboarding/submit';
 }

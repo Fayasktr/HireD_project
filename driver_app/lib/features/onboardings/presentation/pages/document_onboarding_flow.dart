@@ -22,6 +22,7 @@ class _DocumentOnboardingFlowState extends State<DocumentOnboardingFlow> {
   void initState() {
     super.initState();
     _controller = OnboardingInjector.createController();
+    _controller.hydrateUploadFlags();
   }
 
   @override

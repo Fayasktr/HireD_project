@@ -1,25 +1,39 @@
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/onboardings/domain/entities/document_side_upload.dart';
 import 'package:driver_app/features/onboardings/domain/entities/document_slot.dart';
 import 'package:driver_app/features/onboardings/domain/entities/document_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/document_upload_phase.dart';
 import 'package:driver_app/features/onboardings/domain/entities/image_pick_source.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
+import 'package:driver_app/features/onboardings/domain/repositories/document_onboarding_repository.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/pick_document_image_usecase.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/submit_onboarding_documents_usecase.dart';
 import 'package:flutter/foundation.dart';
 
-/// Holds the images and consent chosen across the document onboarding flow.
+/// Holds picked images, consent, and Accept & Submit upload progress.
 class DocumentOnboardingController extends ChangeNotifier {
-  DocumentOnboardingController({required this._pickDocumentImage});
+  DocumentOnboardingController({
+    required this._pickDocumentImage,
+    required this._submitOnboardingDocuments,
+    required this._onboardingRepository,
+  });
 
   final PickDocumentImageUseCase _pickDocumentImage;
+  final SubmitOnboardingDocumentsUseCase _submitOnboardingDocuments;
+  final DocumentOnboardingRepository _onboardingRepository;
 
   final Map<DocumentSlot, PickedDocumentImage> _images = {};
+  final Map<DocumentType, DocumentUploadPhase> _phases = {
+    for (final type in DocumentType.values) type: DocumentUploadPhase.idle,
+  };
+
   DocumentSlot? _pickingSlot;
   bool _consentAccepted = false;
+  bool _isSubmitting = false;
   bool _disposed = false;
 
   @override
   void notifyListeners() {
-    // A pick may finish after the flow was left; ignore it then.
     if (!_disposed) super.notifyListeners();
   }
 
@@ -31,23 +45,39 @@ class DocumentOnboardingController extends ChangeNotifier {
 
   bool get consentAccepted => _consentAccepted;
 
-  /// Whether every document in the flow has all of its sides uploaded.
+  bool get isSubmitting => _isSubmitting;
+
+  /// Whether every document has a local image for each required side.
   bool get allDocumentsComplete => DocumentType.values.every(isComplete);
+
+  /// Accept is enabled when images + consent are ready and nothing is uploading.
+  bool get canSubmit =>
+      consentAccepted && allDocumentsComplete && !_isSubmitting;
+
+  DocumentUploadPhase phaseFor(DocumentType type) =>
+      _phases[type] ?? DocumentUploadPhase.idle;
 
   PickedDocumentImage? imageFor(DocumentSlot slot) => _images[slot];
 
   bool isPicking(DocumentSlot slot) => _pickingSlot == slot;
 
-  /// Whether every required side of [type] has an image.
+  /// Whether every required side of [type] has a local image.
   bool isComplete(DocumentType type) =>
       type.sides.every((side) => _images.containsKey(DocumentSlot(type, side)));
 
+  /// Restores per-document upload flags after an app restart.
+  Future<void> hydrateUploadFlags() async {
+    for (final type in DocumentType.values) {
+      final uploaded = await _onboardingRepository.isDocumentUploaded(type);
+      _phases[type] =
+          uploaded ? DocumentUploadPhase.uploaded : DocumentUploadPhase.idle;
+    }
+    notifyListeners();
+  }
+
   /// Picks an image for [slot] from [source].
-  ///
-  /// Returns the [Failure] to surface, or `null` on success or when the user
-  /// cancels the picker.
   Future<Failure?> pickImage(DocumentSlot slot, ImagePickSource source) async {
-    if (_pickingSlot != null) return null;
+    if (_pickingSlot != null || _isSubmitting) return null;
 
     _pickingSlot = slot;
     notifyListeners();
@@ -58,7 +88,12 @@ class DocumentOnboardingController extends ChangeNotifier {
     final failure = outcome.fold<Failure?>(
       (error) => error,
       (image) {
-        if (image != null) _images[slot] = image;
+        if (image != null) {
+          _images[slot] = image;
+          if (_phases[slot.type] == DocumentUploadPhase.failed) {
+            _phases[slot.type] = DocumentUploadPhase.idle;
+          }
+        }
         return null;
       },
     );
@@ -67,12 +102,59 @@ class DocumentOnboardingController extends ChangeNotifier {
   }
 
   void removeImage(DocumentSlot slot) {
+    if (_isSubmitting) return;
     if (_images.remove(slot) != null) notifyListeners();
   }
 
   void setConsentAccepted(bool value) {
-    if (_consentAccepted == value) return;
+    if (_isSubmitting || _consentAccepted == value) return;
     _consentAccepted = value;
     notifyListeners();
+  }
+
+  /// Compresses and uploads outstanding documents, then submits for review.
+  Future<Failure?> submitDocuments() async {
+    if (!canSubmit) return null;
+
+    _isSubmitting = true;
+    notifyListeners();
+
+    final documents = <DocumentType, List<DocumentSideUpload>>{};
+    for (final type in DocumentType.values) {
+      if (_phases[type] == DocumentUploadPhase.uploaded) continue;
+      documents[type] = [
+        for (final side in type.sides)
+          DocumentSideUpload(
+            side: type.sides.length > 1 ? side : null,
+            filePath: _images[DocumentSlot(type, side)]!.path,
+            originalFileName: _images[DocumentSlot(type, side)]!.name,
+          ),
+      ];
+    }
+
+    final outcome = await _submitOnboardingDocuments(
+      documents: documents,
+      onDocumentStarted: (type) {
+        _phases[type] = DocumentUploadPhase.uploading;
+        notifyListeners();
+      },
+      onDocumentSucceeded: (type) {
+        _phases[type] = DocumentUploadPhase.uploaded;
+        notifyListeners();
+      },
+    );
+
+    final failure = outcome.fold<Failure?>((error) => error, (_) => null);
+    if (failure != null) {
+      for (final type in DocumentType.values) {
+        if (_phases[type] == DocumentUploadPhase.uploading) {
+          _phases[type] = DocumentUploadPhase.failed;
+        }
+      }
+    }
+
+    _isSubmitting = false;
+    notifyListeners();
+    return failure;
   }
 }

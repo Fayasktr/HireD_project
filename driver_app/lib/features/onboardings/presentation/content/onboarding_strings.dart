@@ -9,7 +9,7 @@ class OnboardingStrings {
   static const String verificationLabel = 'Verification';
   static const String whyWeNeedThisTitle = 'Why we need this';
   static const String tapToUpload = 'Tap to upload';
-  static const String formatNote = 'JPG, PNG or PDF · Max 5 MB';
+  static const String formatNote = 'JPG, PNG or PDF · Max 10 MB';
   static const String photoTipsTitle = 'Photo tips';
   static const String encryptionNote = 'Bank-grade 256-bit encryption';
   static const String continueLabel = 'Continue';
@@ -30,7 +30,12 @@ class OnboardingStrings {
       'Please review how HireD will use your documents.';
   static const String documentsSharingTitle = 'Documents you are sharing';
   static const String documentUploaded = 'Uploaded';
+  static const String documentReady = 'Ready';
+  static const String documentUploading = 'Uploading…';
+  static const String documentUploadFailed = 'Failed';
   static const String documentMissing = 'Missing';
+  static const String submitSuccessMessage =
+      'Documents submitted for review. We will notify you once verified.';
   static const String usageTitle = 'How HireD uses your documents';
   static const List<String> usageItems = [
     'To verify your identity and eligibility to drive',

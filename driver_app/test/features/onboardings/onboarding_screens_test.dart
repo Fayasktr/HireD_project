@@ -144,7 +144,7 @@ void main() {
         }
       }
       await _pumpScreen(tester, ConsentScreen(controller: controller));
-      expect(find.text('Uploaded'), findsNWidgets(DocumentType.values.length));
+      expect(find.text('Ready'), findsNWidgets(DocumentType.values.length));
       expect(_ctaButton(tester).onPressed, isNull);
 
       await _tickConsent(tester);

@@ -37,3 +37,27 @@ class NetworkException implements Exception {
   @override
   String toString() => message;
 }
+
+/// Thrown when the API rejects the request as unauthorized (HTTP 401).
+class UnauthorizedException implements Exception {
+  const UnauthorizedException([
+    this.message = 'Session expired. Please sign in again',
+  ]);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Thrown when the API reports a conflicting state (HTTP 409).
+class ConflictException implements Exception {
+  const ConflictException([
+    this.message = 'Documents are already under review',
+  ]);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}

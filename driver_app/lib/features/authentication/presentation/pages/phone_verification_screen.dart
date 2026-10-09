@@ -7,6 +7,7 @@ import 'package:driver_app/features/authentication/data/datasources/auth_remote_
 import 'package:driver_app/features/authentication/data/repositories/auth_repository_impl.dart';
 import 'package:driver_app/features/authentication/domain/usecases/register_driver_usecase.dart';
 import 'package:driver_app/features/authentication/domain/usecases/send_otp_usecase.dart';
+import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/document_onboarding_flow.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
@@ -140,11 +141,23 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
     if (!mounted) return;
     setState(() => _isVerifying = false);
 
-    outcome.fold(
-      (failure) {
+    await outcome.fold(
+      (failure) async {
         AppSnackBar.error(context, failure.message);
       },
-      (result) {
+      (result) async {
+        if (result.onboardingToken.isEmpty) {
+          AppSnackBar.error(
+            context,
+            'Missing onboarding session. Please try again.',
+          );
+          return;
+        }
+
+        await OnboardingInjector.createTokenRepository()
+            .saveOnBoardingToken(result.onboardingToken);
+
+        if (!mounted) return;
         AppSnackBar.success(context, result.message);
         Navigator.pushAndRemoveUntil(
           context,

@@ -2,7 +2,8 @@
 class DocumentImageRules {
   DocumentImageRules._();
 
-  static const int maxSizeInBytes = 5 * 1024 * 1024;
-  static const int maxSizeInMegabytes = 5;
+  /// Matches the driver-onboarding API limit (10 MiB).
+  static const int maxSizeInBytes = 10 * 1024 * 1024;
+  static const int maxSizeInMegabytes = 10;
   static const Set<String> allowedExtensions = {'jpg', 'jpeg', 'png'};
 }

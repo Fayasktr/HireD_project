@@ -27,3 +27,17 @@ class ImagePickFailure extends Failure {
 class ValidationFailure extends Failure {
   const ValidationFailure([super.message = 'Invalid input']);
 }
+
+/// Missing or expired auth / onboarding token (HTTP 401).
+class UnauthorizedFailure extends Failure {
+  const UnauthorizedFailure([
+    super.message = 'Session expired. Please sign in again',
+  ]);
+}
+
+/// Conflicting state such as documents already under review (HTTP 409).
+class ConflictFailure extends Failure {
+  const ConflictFailure([
+    super.message = 'Documents are already under review',
+  ]);
+}

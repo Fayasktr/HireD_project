@@ -3,6 +3,7 @@ import 'package:driver_app/features/onboardings/presentation/content/onboarding_
 import 'package:driver_app/features/onboardings/presentation/controllers/document_onboarding_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/consent_body.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_app_bar.dart';
+import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:flutter/material.dart';
 
@@ -12,8 +13,19 @@ class ConsentScreen extends StatelessWidget {
 
   final DocumentOnboardingController controller;
 
-  void _onSubmit() {
-    // Document upload to the backend wires here once the API contract exists.
+  Future<void> _onSubmit(BuildContext context) async {
+    final failure = await controller.submitDocuments();
+    if (!context.mounted) return;
+
+    if (failure != null) {
+      AppSnackBar.error(context, failure.message);
+      return;
+    }
+
+    AppSnackBar.success(
+      context,
+      OnboardingStrings.submitSuccessMessage,
+    );
   }
 
   @override
@@ -30,9 +42,9 @@ class ConsentScreen extends StatelessWidget {
             Expanded(child: ConsentBody(controller: controller)),
             PrimaryBottomBar(
               label: OnboardingStrings.acceptAndSubmit,
-              enabled:
-                  controller.consentAccepted && controller.allDocumentsComplete,
-              onPressed: _onSubmit,
+              enabled: controller.canSubmit,
+              isLoading: controller.isSubmitting,
+              onPressed: () => _onSubmit(context),
             ),
           ],
         ),

@@ -36,7 +36,7 @@ function makeStorage(): DriverDocumentStorage {
 }
 
 describe('Driver onboarding', () => {
-  it('saves location details while onboarding is pending', async () => {
+  it('saves location details after vehicle details while onboarding is pending', async () => {
     const repository = makeRepository();
     await new DriverOnboardingService(repository, makeStorage()).updateLocation('driver-1', {
       district: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
@@ -46,11 +46,11 @@ describe('Driver onboarding', () => {
     });
   });
 
-  it('requires location details before vehicle details can be saved', async () => {
+  it('requires vehicle details before location details can be saved', async () => {
     const repository = makeRepository();
-    (repository.findDriver as ReturnType<typeof vi.fn>).mockResolvedValue({ ...driver, district: null, pincode: null });
-    await expect(new DriverOnboardingService(repository, makeStorage()).updateVehicle('driver-1', {
-      vehicleType: 'SUV_XL', vehicleNumber: 'KL-07-AB-1234',
+    (repository.findDriver as ReturnType<typeof vi.fn>).mockResolvedValue({ ...driver, vehicleNumber: null });
+    await expect(new DriverOnboardingService(repository, makeStorage()).updateLocation('driver-1', {
+      district: 'Ernakulam', pincode: '682030',
     })).rejects.toBeInstanceOf(BadRequestError);
   });
 

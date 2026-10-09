@@ -20,13 +20,13 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   constructor(private readonly repository: IDriverOnboardingRepository, private readonly storage: DriverDocumentStorage) {}
 
   async updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void> {
-    await this.ensureProfileCanBeChanged(driverId);
+    const driver = await this.ensureProfileCanBeChanged(driverId);
+    if (!this.hasVehicle(driver)) throw new BadRequestError('Vehicle details must be completed before location details');
     await this.repository.updateLocation(driverId, { ...dto, locality: dto.locality || undefined });
   }
 
   async updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<void> {
-    const driver = await this.ensureProfileCanBeChanged(driverId);
-    if (!this.hasLocation(driver)) throw new BadRequestError('Location details must be completed before vehicle details');
+    await this.ensureProfileCanBeChanged(driverId);
     await this.repository.updateVehicle(driverId, { ...dto, vehicleModel: dto.vehicleModel || undefined });
   }
 
@@ -93,7 +93,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     const driver = await this.requireDriver(driverId);
     if (driver.status !== 'PENDING_ONBOARDING') throw new ConflictError('Documents cannot be changed while the driver is under review or inactive');
     if (!this.hasLocation(driver) || !this.hasVehicle(driver)) {
-      throw new ConflictError('Location and vehicle details must be completed before uploading documents');
+      throw new ConflictError('Vehicle and location details must be completed before uploading documents');
     }
   }
 
@@ -114,8 +114,8 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   private getNextStep(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): DriverOnboardingStatus['nextStep'] {
     if (driver.status === 'PENDING_REVIEW') return 'UNDER_REVIEW';
     if (driver.status !== 'PENDING_ONBOARDING') return 'COMPLETE';
-    if (!this.hasLocation(driver)) return 'LOCATION';
     if (!this.hasVehicle(driver)) return 'VEHICLE';
+    if (!this.hasLocation(driver)) return 'LOCATION';
     return 'UPLOAD_DOCUMENTS';
   }
 

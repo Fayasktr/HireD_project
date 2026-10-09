@@ -1,4 +1,5 @@
 import 'package:driver_app/config/theme/app_colors.dart';
+import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/onboardings/domain/entities/document_slot.dart';
 import 'package:driver_app/features/onboardings/domain/entities/document_type.dart';
 import 'package:driver_app/features/onboardings/presentation/content/document_upload_content.dart';
@@ -10,6 +11,7 @@ import 'package:driver_app/features/onboardings/presentation/widgets/image_sourc
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_app_bar.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
+import 'package:driver_app/shared/widgets/step_progress_bar.dart';
 import 'package:flutter/material.dart';
 
 /// Upload step for one [DocumentType] — Driving Licence, Aadhaar, PAN or
@@ -50,6 +52,8 @@ class DocumentUploadScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = DocumentUploadContent.of(type);
+    final progress =
+        type.step / AppDimensions.onboardingTotalSteps;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -60,6 +64,8 @@ class DocumentUploadScreen extends StatelessWidget {
         listenable: controller,
         builder: (context, _) => Column(
           children: [
+            const SizedBox(height: AppDimensions.space8),
+            StepProgressBar(progress: progress),
             Expanded(
               child: DocumentUploadBody(
                 type: type,

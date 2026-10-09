@@ -5,7 +5,6 @@ import 'package:driver_app/features/onboardings/presentation/controllers/documen
 import 'package:driver_app/features/onboardings/presentation/widgets/document_upload_section.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/encryption_banner.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_hero.dart';
-import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_step_header.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/photo_tips_card.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/why_we_need_this_card.dart';
 import 'package:flutter/material.dart';
@@ -30,18 +29,13 @@ class DocumentUploadBody extends StatelessWidget {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
         AppDimensions.screenPaddingH,
-        AppDimensions.space4,
+        AppDimensions.space20,
         AppDimensions.screenPaddingH,
         AppDimensions.screenPaddingBottom,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          OnboardingStepHeader(
-            currentStep: type.step,
-            totalSteps: DocumentType.values.length,
-          ),
-          const SizedBox(height: AppDimensions.space24),
           OnboardingHero(
             icon: content.heroIcon,
             title: content.title,

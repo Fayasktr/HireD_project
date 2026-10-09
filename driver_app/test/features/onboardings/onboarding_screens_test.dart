@@ -46,7 +46,6 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text('Upload Documents'), findsOneWidget);
-        expect(find.text('Step ${type.step} of 4'), findsOneWidget);
         expect(find.text('Tap to upload'), findsNWidgets(type.sides.length));
         expect(_ctaButton(tester).onPressed, isNull);
       });

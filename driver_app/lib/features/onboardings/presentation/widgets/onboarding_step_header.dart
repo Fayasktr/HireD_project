@@ -2,10 +2,14 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
-import 'package:driver_app/shared/widgets/segmented_step_progress_bar.dart';
+import 'package:driver_app/shared/widgets/step_progress_bar.dart';
 import 'package:flutter/material.dart';
 
-/// "Verification — Step n of N" row above the segmented progress bar.
+/// "Verification — Step n of N" row above the continuous [StepProgressBar].
+///
+/// Prefer placing [StepProgressBar] directly under the app bar (same as vehicle
+/// / location screens). Use this header only when the label row is needed
+/// inside scroll content.
 class OnboardingStepHeader extends StatelessWidget {
   const OnboardingStepHeader({
     super.key,
@@ -19,6 +23,8 @@ class OnboardingStepHeader extends StatelessWidget {
 
   /// Hides the text row and shows only the progress bar.
   final bool showLabels;
+
+  double get _progress => currentStep.clamp(1, totalSteps) / totalSteps;
 
   @override
   Widget build(BuildContext context) {
@@ -42,10 +48,7 @@ class OnboardingStepHeader extends StatelessWidget {
           ),
           const SizedBox(height: AppDimensions.space8),
         ],
-        SegmentedStepProgressBar(
-          currentStep: currentStep,
-          totalSteps: totalSteps,
-        ),
+        StepProgressBar(progress: _progress),
       ],
     );
   }

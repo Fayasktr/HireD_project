@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DRIVER_DOCUMENT_SIDES, DRIVER_DOCUMENT_TYPES } from './driver-onboarding.types.js';
+import { DRIVER_DOCUMENT_SIDES, DRIVER_DOCUMENT_TYPES, DRIVER_VEHICLE_TYPES } from './driver-onboarding.types.js';
 
 export const documentTypeSchema = z.enum(DRIVER_DOCUMENT_TYPES);
 const documentSideSchema = z.enum(DRIVER_DOCUMENT_SIDES);
@@ -13,4 +13,16 @@ export const completeUploadSchema = z.object({
   originalFileName: z.string().trim().min(1).max(255),
   contentType: z.enum(['application/pdf', 'image/jpeg', 'image/png']),
   sizeBytes: z.number().int().positive().max(10 * 1024 * 1024),
+});
+
+export const updateLocationSchema = z.object({
+  district: z.string().trim().min(1).max(100),
+  pincode: z.string().trim().regex(/^\d{6}$/, 'Pincode must contain exactly 6 digits'),
+  locality: z.string().trim().min(1).max(150).optional(),
+});
+
+export const updateVehicleSchema = z.object({
+  vehicleType: z.enum(DRIVER_VEHICLE_TYPES),
+  vehicleNumber: z.string().trim().toUpperCase().regex(/^[A-Z]{2}-?\d{1,2}-?[A-Z]{1,3}-?\d{1,4}$/, 'Vehicle number must be a valid Indian registration number'),
+  vehicleModel: z.string().trim().min(1).max(150).optional(),
 });

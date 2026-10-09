@@ -1,8 +1,10 @@
 import { PrismaClient } from '@prisma/client';
-import { DriverDocumentRecord, DriverDocumentSide, DriverDocumentType, DriverOnboardingRecord } from './driver-onboarding.types.js';
+import { DriverDocumentRecord, DriverDocumentSide, DriverDocumentType, DriverOnboardingRecord, UpdateDriverLocationDto, UpdateDriverVehicleDto } from './driver-onboarding.types.js';
 
 export interface IDriverOnboardingRepository {
   findDriver(driverId: string): Promise<DriverOnboardingRecord | null>;
+  updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<DriverOnboardingRecord>;
+  updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<DriverOnboardingRecord>;
   findDocuments(driverId: string): Promise<DriverDocumentRecord[]>;
   findDocument(driverId: string, documentType: DriverDocumentType, side: DriverDocumentSide): Promise<DriverDocumentRecord | null>;
   startDocumentUpload(driverId: string, documentType: DriverDocumentType, side: DriverDocumentSide, objectKey: string): Promise<DriverDocumentRecord>;
@@ -16,7 +18,15 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
   private get db(): any { return this.prisma as any; }
 
   async findDriver(driverId: string): Promise<DriverOnboardingRecord | null> {
-    return this.db.driver.findUnique({ where: { id: driverId }, select: { id: true, status: true } });
+    return this.db.driver.findUnique({ where: { id: driverId }, select: { id: true, status: true, district: true, pincode: true, locality: true, vehicleType: true, vehicleNumber: true, vehicleModel: true } });
+  }
+
+  async updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<DriverOnboardingRecord> {
+    return this.db.driver.update({ where: { id: driverId }, data: dto, select: { id: true, status: true, district: true, pincode: true, locality: true, vehicleType: true, vehicleNumber: true, vehicleModel: true } });
+  }
+
+  async updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<DriverOnboardingRecord> {
+    return this.db.driver.update({ where: { id: driverId }, data: dto, select: { id: true, status: true, district: true, pincode: true, locality: true, vehicleType: true, vehicleNumber: true, vehicleModel: true } });
   }
 
   async findDocuments(driverId: string): Promise<DriverDocumentRecord[]> {

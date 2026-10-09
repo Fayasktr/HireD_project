@@ -36,6 +36,27 @@ export interface DriverDocumentRecord {
 export interface DriverOnboardingRecord {
   id: string;
   status: 'PENDING_ONBOARDING' | 'PENDING_REVIEW' | 'ACTIVE' | 'SUSPENDED';
+  district: string | null;
+  pincode: string | null;
+  locality: string | null;
+  vehicleType: DriverVehicleType | null;
+  vehicleNumber: string | null;
+  vehicleModel: string | null;
+}
+
+export const DRIVER_VEHICLE_TYPES = ['HATCHBACK', 'SEDAN', 'SUV_XL', 'VAN', 'TRAVELLER', 'LUXURY'] as const;
+export type DriverVehicleType = (typeof DRIVER_VEHICLE_TYPES)[number];
+
+export interface UpdateDriverLocationDto {
+  district: string;
+  pincode: string;
+  locality?: string;
+}
+
+export interface UpdateDriverVehicleDto {
+  vehicleType: DriverVehicleType;
+  vehicleNumber: string;
+  vehicleModel?: string;
 }
 
 export interface UploadUrlRequest {
@@ -56,6 +77,9 @@ export interface CompleteDocumentUploadDto {
 export interface DriverOnboardingStatus {
   driverId: string;
   status: DriverOnboardingRecord['status'];
+  nextStep: 'LOCATION' | 'VEHICLE' | 'UPLOAD_DOCUMENTS' | 'UNDER_REVIEW' | 'COMPLETE';
+  location: Pick<DriverOnboardingRecord, 'district' | 'pincode' | 'locality'>;
+  vehicle: Pick<DriverOnboardingRecord, 'vehicleType' | 'vehicleNumber' | 'vehicleModel'>;
   documents: Array<{
     documentType: DriverDocumentType;
     side: DriverDocumentSide;

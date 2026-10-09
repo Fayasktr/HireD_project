@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestError, ConflictError, NotFoundError } from '../../shared/errors/app.error.js';
 import { IDriverOnboardingRepository } from './driver-onboarding.repository.js';
 import { DriverDocumentStorage } from './s3-document-storage.service.js';
-import { CompleteDocumentUploadDto, DriverDocumentSide, DriverOnboardingStatus, REQUIRED_DOCUMENTS, UploadUrlRequest, UploadUrlResult } from './driver-onboarding.types.js';
+import { CompleteDocumentUploadDto, DriverDocumentSide, DriverOnboardingStatus, REQUIRED_DOCUMENTS, UpdateDriverLocationDto, UpdateDriverVehicleDto, UploadUrlRequest, UploadUrlResult } from './driver-onboarding.types.js';
 
 const ALLOWED_CONTENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
 const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
 
 export interface IDriverOnboardingService {
+  updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void>;
+  updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<void>;
   requestUploadUrl(driverId: string, dto: UploadUrlRequest): Promise<UploadUrlResult>;
   completeUpload(driverId: string, dto: CompleteDocumentUploadDto): Promise<void>;
   getStatus(driverId: string): Promise<DriverOnboardingStatus>;
@@ -16,6 +18,17 @@ export interface IDriverOnboardingService {
 
 export class DriverOnboardingService implements IDriverOnboardingService {
   constructor(private readonly repository: IDriverOnboardingRepository, private readonly storage: DriverDocumentStorage) {}
+
+  async updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void> {
+    await this.ensureProfileCanBeChanged(driverId);
+    await this.repository.updateLocation(driverId, { ...dto, locality: dto.locality || undefined });
+  }
+
+  async updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<void> {
+    const driver = await this.ensureProfileCanBeChanged(driverId);
+    if (!this.hasLocation(driver)) throw new BadRequestError('Location details must be completed before vehicle details');
+    await this.repository.updateVehicle(driverId, { ...dto, vehicleModel: dto.vehicleModel || undefined });
+  }
 
   async requestUploadUrl(driverId: string, dto: UploadUrlRequest): Promise<UploadUrlResult> {
     this.validateContentType(dto.contentType);
@@ -50,6 +63,9 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     return {
       driverId,
       status: driver.status,
+      nextStep: this.getNextStep(driver),
+      location: { district: driver.district, pincode: driver.pincode, locality: driver.locality },
+      vehicle: { vehicleType: driver.vehicleType, vehicleNumber: driver.vehicleNumber, vehicleModel: driver.vehicleModel },
       documents: REQUIRED_DOCUMENTS.map(({ documentType, side }) => {
         const document = documents.find((item) => item.documentType === documentType && item.side === side);
         return document
@@ -76,6 +92,31 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   private async ensureUploadAllowed(driverId: string): Promise<void> {
     const driver = await this.requireDriver(driverId);
     if (driver.status !== 'PENDING_ONBOARDING') throw new ConflictError('Documents cannot be changed while the driver is under review or inactive');
+    if (!this.hasLocation(driver) || !this.hasVehicle(driver)) {
+      throw new ConflictError('Location and vehicle details must be completed before uploading documents');
+    }
+  }
+
+  private async ensureProfileCanBeChanged(driverId: string) {
+    const driver = await this.requireDriver(driverId);
+    if (driver.status !== 'PENDING_ONBOARDING') throw new ConflictError('Onboarding details cannot be changed while the driver is under review or inactive');
+    return driver;
+  }
+
+  private hasLocation(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): boolean {
+    return Boolean(driver.district && driver.pincode);
+  }
+
+  private hasVehicle(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): boolean {
+    return Boolean(driver.vehicleType && driver.vehicleNumber);
+  }
+
+  private getNextStep(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): DriverOnboardingStatus['nextStep'] {
+    if (driver.status === 'PENDING_REVIEW') return 'UNDER_REVIEW';
+    if (driver.status !== 'PENDING_ONBOARDING') return 'COMPLETE';
+    if (!this.hasLocation(driver)) return 'LOCATION';
+    if (!this.hasVehicle(driver)) return 'VEHICLE';
+    return 'UPLOAD_DOCUMENTS';
   }
 
   private validateContentType(contentType: string): void {

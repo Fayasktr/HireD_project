@@ -1,16 +1,18 @@
 // ==============================================================================
 // Express Application Scaffolding
-// Configures middlewares, health check, and error handlers without API logic
+// Configures middlewares, health check, auth routes, and error handlers
 // ==============================================================================
 
 import express, { Request, Response } from 'express';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import { env } from './config/env.config.js';
 import { prismaService } from './shared/database/prisma.js';
 import { requestLoggerMiddleware } from './shared/middleware/request.logger.middleware.js';
 import { errorHandlerMiddleware } from './shared/middleware/error.handler.middleware.js';
+import { createAuthModule, AuthModule } from './modules/auth/index.js';
 
-export function createApp(): express.Application {
+export function createApp(customAuthModule?: AuthModule): express.Application {
   const app = express();
 
   // Basic Security & Parsing Middlewares
@@ -20,6 +22,7 @@ export function createApp(): express.Application {
       credentials: true,
     })
   );
+  app.use(cookieParser());
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
@@ -42,12 +45,16 @@ export function createApp(): express.Application {
     });
   });
 
+  // Mount Auth Module Routes (EPIC-01: US-001)
+  const authModule = customAuthModule ?? createAuthModule();
+  app.use('/api/v1/auth', authModule.router);
+
   // Fallback 404 Handler for Unmounted Routes
   app.use((req: Request, res: Response) => {
     return res.status(404).json({
       success: false,
       error: 'NotFound',
-      message: `Cannot ${req.method} ${req.path}. API endpoints are not yet mounted.`,
+      message: `Cannot ${req.method} ${req.path}. Route not found.`,
       timestamp: new Date().toISOString(),
     });
   });
@@ -57,5 +64,3 @@ export function createApp(): express.Application {
 
   return app;
 }
-
-export default createApp();

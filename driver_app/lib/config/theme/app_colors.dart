@@ -154,6 +154,9 @@ class AppColors {
   static const Color keypadKey = Color(0xFFFFFFFF);
   static const Color keypadText = Color(0xFF0F172A);
 
+  /// Dashed outline of empty document upload slots (primary @ 80%).
+  static const Color uploadSlotBorder = Color(0xCC6F2794);
+
   /// Focus ring around active OTP cells (primary @ 15%).
   static const Color otpFocusRing = Color(0x266F2794);
 

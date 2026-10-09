@@ -35,6 +35,27 @@ class AppDimensions {
   static const int otpLength = 6;
   static const int onboardingTotalSteps = 8;
 
+  // Document onboarding
+  static const double space2 = 2;
+  static const double space10 = 10;
+  static const double appBarHeight = 64;
+  static const double backButtonSize = 44;
+  static const double iconBadgeSize = 72;
+  static const double iconBadgeRadius = 20;
+  static const double segmentGap = 6;
+  static const double uploadSlotCompactHeight = 140;
+  static const double uploadSlotRegularHeight = 180;
+  static const double uploadSlotCompactIconCircle = 40;
+  static const double uploadSlotRegularIconCircle = 48;
+  static const double checkBadgeSize = 20;
+  static const double checkboxSize = 24;
+  static const double checkboxRadius = 6;
+  static const double documentRowHeight = 44;
+  static const double dashedBorderWidth = 1.5;
+  static const double dashLength = 6;
+  static const double dashGap = 4;
+  static const double removeButtonSize = 32;
+
   // Screen insets
   static const double screenPaddingH = 20;
   static const double screenPaddingTop = 8;

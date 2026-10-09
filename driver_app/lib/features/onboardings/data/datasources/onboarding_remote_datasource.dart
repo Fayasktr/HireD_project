@@ -35,6 +35,20 @@ abstract class OnboardingRemoteDataSource {
   });
 
   Future<void> submitOnboarding({required String token});
+
+  Future<void> saveVehicleDetails({
+    required String token,
+    required String vehicleType,
+    required String vehicleNumber,
+    String? vehicleModel,
+  });
+
+  Future<void> saveOperatingLocation({
+    required String token,
+    required String district,
+    required String pincode,
+    String? locality,
+  });
 }
 
 class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
@@ -53,7 +67,8 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
     final body = <String, dynamic>{'contentType': contentType};
     if (side != null) body['side'] = _sideApiValue(side);
 
-    final decoded = await _postJson(
+    final decoded = await _sendJson(
+      method: 'POST',
       path: ApiConstants.documentUploadUrl(documentType.apiValue),
       token: token,
       body: body,
@@ -121,7 +136,8 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
     };
     if (side != null) body['side'] = _sideApiValue(side);
 
-    await _postJson(
+    await _sendJson(
+      method: 'POST',
       path: ApiConstants.documentComplete(documentType.apiValue),
       token: token,
       body: body,
@@ -131,7 +147,8 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
 
   @override
   Future<void> submitOnboarding({required String token}) async {
-    await _postJson(
+    await _sendJson(
+      method: 'POST',
       path: ApiConstants.onboardingSubmit,
       token: token,
       body: const {},
@@ -139,7 +156,52 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
     );
   }
 
-  Future<Map<String, dynamic>> _postJson({
+  @override
+  Future<void> saveVehicleDetails({
+    required String token,
+    required String vehicleType,
+    required String vehicleNumber,
+    String? vehicleModel,
+  }) async {
+    final body = <String, dynamic>{
+      'vehicleType': vehicleType,
+      'vehicleNumber': vehicleNumber,
+    };
+    if (vehicleModel != null) body['vehicleModel'] = vehicleModel;
+
+    await _sendJson(
+      method: 'PUT',
+      path: ApiConstants.onboardingVehicle,
+      token: token,
+      body: body,
+      fallbackMessage: 'Failed to save vehicle details',
+    );
+  }
+
+  @override
+  Future<void> saveOperatingLocation({
+    required String token,
+    required String district,
+    required String pincode,
+    String? locality,
+  }) async {
+    final body = <String, dynamic>{
+      'district': district,
+      'pincode': pincode,
+    };
+    if (locality != null) body['locality'] = locality;
+
+    await _sendJson(
+      method: 'PUT',
+      path: ApiConstants.onboardingLocation,
+      token: token,
+      body: body,
+      fallbackMessage: 'Failed to save location details',
+    );
+  }
+
+  Future<Map<String, dynamic>> _sendJson({
+    required String method,
     required String path,
     required String token,
     required Map<String, dynamic> body,
@@ -148,28 +210,32 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
     final uri = Uri.parse('${ApiConstants.baseUrl}$path');
 
     try {
-      final response = await _client.post(
-        uri,
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-        body: jsonEncode(body),
+      final response = await _client.send(
+        http.Request(method, uri)
+          ..headers.addAll({
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+          })
+          ..body = jsonEncode(body),
       );
+      final parsed = await http.Response.fromStream(response);
 
-      final decoded = response.body.isNotEmpty
-          ? jsonDecode(response.body) as Map<String, dynamic>
+      final decoded = parsed.body.isNotEmpty
+          ? jsonDecode(parsed.body) as Map<String, dynamic>
           : <String, dynamic>{};
       final message = decoded['message'] as String? ?? fallbackMessage;
 
-      if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (parsed.statusCode >= 200 && parsed.statusCode < 300) {
         return decoded;
       }
-      if (response.statusCode == 401) {
+      if (parsed.statusCode == 401) {
         throw UnauthorizedException(message);
       }
-      if (response.statusCode == 409) {
+      if (parsed.statusCode == 409) {
         throw ConflictException(message);
+      }
+      if (parsed.statusCode == 422 || parsed.statusCode == 400) {
+        throw ServerException(message);
       }
       throw ServerException(message);
     } on UnauthorizedException {

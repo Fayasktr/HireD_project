@@ -14,6 +14,12 @@ class ApiConstants {
 
   static const String driverOnboarding = '/driver-onboarding';
 
+  /// `PUT /driver-onboarding/profile/vehicle`
+  static const String onboardingVehicle = '$driverOnboarding/profile/vehicle';
+
+  /// `PUT /driver-onboarding/profile/location`
+  static const String onboardingLocation = '$driverOnboarding/profile/location';
+
   /// `POST /driver-onboarding/documents/{type}/upload-url`
   static String documentUploadUrl(String documentType) =>
       '$driverOnboarding/documents/$documentType/upload-url';

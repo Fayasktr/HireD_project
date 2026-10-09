@@ -13,10 +13,54 @@ contains an `onboardingToken`, which is required for every endpoint below:
 Authorization: Bearer <onboardingToken>
 ```
 
-The token only permits document onboarding for its own driver and expires after the configured
-onboarding-token lifetime. PCC and PAN each need one upload. Aadhaar and driving licence each need
-a separate `FRONT` and `BACK` upload. Only private PDF, JPEG, and PNG files up to 10 MiB are
-accepted.
+The token only permits onboarding for its own driver and expires after the configured
+onboarding-token lifetime. Complete the following steps in order:
+
+1. Vehicle details
+2. Preferred driving location
+3. Documents
+
+PCC and PAN each need one upload. Aadhaar and driving licence each need a separate `FRONT` and
+`BACK` upload. Only private PDF, JPEG, and PNG files up to 10 MiB are accepted.
+
+## Save vehicle details
+
+```http
+PUT /api/v1/driver-onboarding/profile/vehicle
+Authorization: Bearer <onboardingToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "vehicleType": "SUV_XL",
+  "vehicleNumber": "KL-07-AB-1234",
+  "vehicleModel": "Toyota Innova Crysta"
+}
+```
+
+`vehicleType` must be one of `HATCHBACK`, `SEDAN`, `SUV_XL`, `VAN`, `TRAVELLER`, or `LUXURY`.
+`vehicleNumber` must be a valid Indian registration number. `vehicleModel` is optional.
+
+## Save preferred driving location
+
+```http
+PUT /api/v1/driver-onboarding/profile/location
+Authorization: Bearer <onboardingToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "district": "Ernakulam",
+  "pincode": "682030",
+  "locality": "Kakkanad"
+}
+```
+
+Vehicle details must be saved first. `district` and a six-digit `pincode` are required;
+`locality` is optional. This is the driver's preferred area for trip assignments, not a home
+address.
 
 ## Request an S3 upload URL
 
@@ -81,9 +125,89 @@ GET /api/v1/driver-onboarding/status
 Authorization: Bearer <onboardingToken>
 ```
 
-The response contains the driver's current status and six checklist entries: PCC, PAN, Aadhaar
-front/back, and driving-licence front/back. An image not yet uploaded is returned with status
-`MISSING`.
+The response contains the driver's current status, the next required step, the saved profile, and
+six checklist entries: PCC, PAN, Aadhaar front/back, and driving-licence front/back. An image not
+yet uploaded is returned with status `MISSING`.
+
+### Success response
+
+```json
+{
+  "success": true,
+  "data": {
+    "driverId": "driver-123",
+    "status": "PENDING_ONBOARDING",
+    "nextStep": "UPLOAD_DOCUMENTS",
+    "location": {
+      "district": "Ernakulam",
+      "pincode": "682030",
+      "locality": "Kakkanad"
+    },
+    "vehicle": {
+      "vehicleType": "SUV_XL",
+      "vehicleNumber": "KL-07-AB-1234",
+      "vehicleModel": "Toyota Innova Crysta"
+    },
+    "documents": [
+      {
+        "documentType": "PCC",
+        "side": "SINGLE",
+        "status": "MISSING",
+        "originalFileName": null,
+        "submittedAt": null,
+        "rejectionReason": null
+      },
+      {
+        "documentType": "PAN",
+        "side": "SINGLE",
+        "status": "MISSING",
+        "originalFileName": null,
+        "submittedAt": null,
+        "rejectionReason": null
+      },
+      {
+        "documentType": "AADHAAR",
+        "side": "FRONT",
+        "status": "UPLOADED",
+        "originalFileName": "aadhaar-front.jpg",
+        "submittedAt": null,
+        "rejectionReason": null
+      },
+      {
+        "documentType": "AADHAAR",
+        "side": "BACK",
+        "status": "MISSING",
+        "originalFileName": null,
+        "submittedAt": null,
+        "rejectionReason": null
+      },
+      {
+        "documentType": "DRIVING_LICENCE",
+        "side": "FRONT",
+        "status": "MISSING",
+        "originalFileName": null,
+        "submittedAt": null,
+        "rejectionReason": null
+      },
+      {
+        "documentType": "DRIVING_LICENCE",
+        "side": "BACK",
+        "status": "MISSING",
+        "originalFileName": null,
+        "submittedAt": null,
+        "rejectionReason": null
+      }
+    ]
+  },
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+Document statuses are `MISSING`, `PENDING_UPLOAD`, `UPLOADED`, `PENDING_REVIEW`, `APPROVED`, and
+`REJECTED`. A rejected document includes a `rejectionReason`.
+
+`nextStep` is `VEHICLE`, `LOCATION`, or `UPLOAD_DOCUMENTS` while onboarding is pending. It becomes
+`UNDER_REVIEW` after document submission and `COMPLETE` for other final driver states.
 
 ## Submit all documents for review
 
@@ -98,10 +222,65 @@ then blocked until a future admin review module approves or rejects the applicat
 
 ## Errors
 
-- Missing or expired onboarding token: HTTP `401`.
-- Unsupported type, invalid file metadata, or incomplete checklist: HTTP `400`.
-- Upload/submit attempted while a driver is under review: HTTP `409`.
-- Unknown driver: HTTP `404`.
+All error responses use this shape:
+
+```json
+{
+  "success": false,
+  "error": "ErrorName",
+  "message": "Description of the problem",
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+### Missing or expired onboarding token — HTTP `401`
+
+```json
+{
+  "success": false,
+  "error": "UnauthorizedError",
+  "message": "A driver onboarding token is required",
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+### Invalid upload or incomplete document checklist — HTTP `400`
+
+```json
+{
+  "success": false,
+  "error": "BadRequestError",
+  "message": "All required documents must be uploaded before submission",
+  "details": {
+    "missingDocuments": [
+      { "documentType": "PAN", "side": "SINGLE" }
+    ]
+  },
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+### Upload not allowed, profile prerequisites missing, or a pending upload does not match — HTTP `409`
+
+```json
+{
+  "success": false,
+  "error": "ConflictError",
+  "message": "Vehicle and location details must be completed before uploading documents",
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+### Unknown driver — HTTP `404`
+
+```json
+{
+  "success": false,
+  "error": "NotFoundError",
+  "message": "Driver with identifier 'driver-123' was not found",
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
 
 ## Configuration
 

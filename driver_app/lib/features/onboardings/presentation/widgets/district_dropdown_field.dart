@@ -41,7 +41,13 @@ class DistrictDropdownField extends StatelessWidget {
             ),
             child: Row(
               children: [
-                SvgPicture.asset(AppAssets.district),
+                SizedBox.square(
+                  dimension: AppDimensions.iconSm,
+                  child: SvgPicture.asset(
+                    AppAssets.district,
+                    fit: BoxFit.contain,
+                  ),
+                ),
                 const SizedBox(width: AppDimensions.space12),
                 Expanded(
                   child: Text(
@@ -53,7 +59,13 @@ class DistrictDropdownField extends StatelessWidget {
                     ),
                   ),
                 ),
-                SvgPicture.asset(AppAssets.chevronDown),
+                SizedBox.square(
+                  dimension: AppDimensions.iconSm,
+                  child: SvgPicture.asset(
+                    AppAssets.chevronDown,
+                    fit: BoxFit.contain,
+                  ),
+                ),
               ],
             ),
           ),

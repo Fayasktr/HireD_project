@@ -58,7 +58,10 @@ class OnboardingPrefixedField extends StatelessWidget {
           padding: const EdgeInsets.symmetric(
             horizontal: AppDimensions.space12,
           ),
-          child: SvgPicture.asset(prefixIcon),
+          child: SizedBox.square(
+            dimension: AppDimensions.iconSm,
+            child: SvgPicture.asset(prefixIcon, fit: BoxFit.contain),
+          ),
         ),
         prefixIconConstraints: const BoxConstraints(
           minWidth: AppDimensions.space32 + AppDimensions.space8,

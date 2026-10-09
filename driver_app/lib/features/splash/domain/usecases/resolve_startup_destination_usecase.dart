@@ -1,0 +1,122 @@
+import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
+import 'package:driver_app/features/home/domain/entities/onboarding_driver_status.dart';
+import 'package:driver_app/features/home/domain/entities/onboarding_status.dart';
+import 'package:driver_app/features/home/domain/usecases/get_onboarding_status_usecase.dart';
+import 'package:driver_app/features/onboardings/data/datasources/onboarding_local_datasource.dart';
+import 'package:driver_app/features/onboardings/domain/entities/document_type.dart';
+import 'package:driver_app/features/splash/domain/entities/startup_destination.dart';
+
+/// Decides the first screen after splash from local flags + status API.
+class ResolveStartupDestinationUseCase {
+  const ResolveStartupDestinationUseCase({
+    required this.local,
+    required this.getOnboardingStatus,
+  });
+
+  final OnboardingLocalDataSource local;
+  final GetOnboardingStatusUseCase getOnboardingStatus;
+
+  Future<StartupDestination> call() async {
+    final token = await local.readOnBoardingToken();
+    if (token == null || token.isEmpty) {
+      return const GoToSignUp();
+    }
+
+    final remote = await getOnboardingStatus();
+    return remote.fold(_onRemoteFailure, _onRemoteSuccess);
+  }
+
+  Future<StartupDestination> _onRemoteFailure(Failure failure) async {
+    if (failure is UnauthorizedFailure) {
+      await local.clearSession();
+      return const GoToSignUp();
+    }
+    return _fromLocalFlags();
+  }
+
+  Future<StartupDestination> _onRemoteSuccess(OnboardingStatus status) async {
+    await local.syncFromOnboardingStatus(status);
+    return _fromStatus(status);
+  }
+
+  StartupDestination _fromStatus(OnboardingStatus status) {
+    switch (status.status) {
+      case OnboardingDriverStatus.approved:
+      case OnboardingDriverStatus.pendingReview:
+        return const GoToHome();
+      case OnboardingDriverStatus.rejected:
+        return _documentDestinationFromStatus(status) ?? const GoToHome();
+      case OnboardingDriverStatus.pendingOnboarding:
+      case OnboardingDriverStatus.unknown:
+        break;
+    }
+
+    final next = (status.nextStep ?? '').toUpperCase();
+
+    if (next.contains('VEHICLE')) {
+      return const GoToVehicleDetails();
+    }
+    if (next.contains('LOCATION')) {
+      return const GoToOperatingLocation();
+    }
+    if (next.contains('SUBMIT') || next.contains('CONSENT')) {
+      return const GoToDocumentOnboarding(openConsent: true);
+    }
+    if (next.contains('UPLOAD') || next.contains('DOCUMENT')) {
+      return _documentDestinationFromStatus(status) ??
+          const GoToDocumentOnboarding(openConsent: true);
+    }
+
+    if (status.vehicle == null) {
+      return const GoToVehicleDetails();
+    }
+    if (status.location == null) {
+      return const GoToOperatingLocation();
+    }
+
+    return _documentDestinationFromStatus(status) ??
+        const GoToDocumentOnboarding(openConsent: true);
+  }
+
+  Future<StartupDestination> _fromLocalFlags() async {
+    if (await local.isOnboardingCompleted()) {
+      return const GoToHome();
+    }
+    if (!await local.isVehicleDetailsSaved()) {
+      return const GoToVehicleDetails();
+    }
+    if (!await local.isOperatingLocationSaved()) {
+      return const GoToOperatingLocation();
+    }
+
+    for (final type in DocumentType.values) {
+      if (!await local.isDocumentUploaded(type)) {
+        return GoToDocumentOnboarding(initialType: type);
+      }
+    }
+
+    return const GoToDocumentOnboarding(openConsent: true);
+  }
+
+  GoToDocumentOnboarding? _documentDestinationFromStatus(
+    OnboardingStatus status,
+  ) {
+    for (final type in DocumentType.values) {
+      final items = status.documents
+          .where((d) => d.uiDocumentType == type)
+          .toList();
+      final needsWork = items.isEmpty ||
+          items.any(
+            (d) =>
+                d.status == DocumentChecklistStatus.missing ||
+                d.status == DocumentChecklistStatus.pendingUpload ||
+                d.status == DocumentChecklistStatus.rejected,
+          );
+      if (needsWork) {
+        return GoToDocumentOnboarding(initialType: type);
+      }
+    }
+    return null;
+  }
+}

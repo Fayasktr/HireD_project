@@ -1,0 +1,74 @@
+import { describe, expect, it, vi } from 'vitest';
+import { BadRequestError, ConflictError } from '../src/shared/errors/app.error.js';
+import { IDriverOnboardingRepository } from '../src/modules/driver-onboarding/driver-onboarding.repository.js';
+import { DriverOnboardingService } from '../src/modules/driver-onboarding/driver-onboarding.service.js';
+import { DriverDocumentStorage } from '../src/modules/driver-onboarding/s3-document-storage.service.js';
+
+const driver = { id: 'driver-1', status: 'PENDING_ONBOARDING' as const };
+
+function makeRepository(documents: any[] = [], status: typeof driver.status | 'PENDING_REVIEW' = 'PENDING_ONBOARDING'): IDriverOnboardingRepository {
+  return {
+    findDriver: vi.fn().mockResolvedValue({ ...driver, status }),
+    findDocuments: vi.fn().mockResolvedValue(documents),
+    findDocument: vi.fn().mockImplementation(async (driverId, documentType) => driverId === 'driver-1' ? documents.find((document) => document.documentType === documentType) ?? null : null),
+    startDocumentUpload: vi.fn().mockImplementation(async (driverId, documentType, objectKey) => ({ id: 'document-1', driverId, documentType, objectKey, status: 'PENDING_UPLOAD' })),
+    completeDocumentUpload: vi.fn(),
+    submitDocumentsForReview: vi.fn(),
+  };
+}
+
+function makeStorage(): DriverDocumentStorage {
+  return {
+    createUploadUrl: vi.fn().mockResolvedValue({ uploadUrl: 'https://s3.example.test/upload', expiresAt: '2026-01-01T00:00:00.000Z' }),
+    getObjectMetadata: vi.fn().mockResolvedValue({ contentType: 'application/pdf', sizeBytes: 100 }),
+  };
+}
+
+describe('Driver onboarding', () => {
+  it('creates a pending document record and a signed upload URL', async () => {
+    const repository = makeRepository();
+    const storage = makeStorage();
+    const result = await new DriverOnboardingService(repository, storage).requestUploadUrl('driver-1', { documentType: 'PAN', contentType: 'application/pdf' });
+
+    expect(result.uploadUrl).toBe('https://s3.example.test/upload');
+    expect(result.objectKey).toMatch(/^driver-documents\/driver-1\/PAN\//);
+    expect(repository.startDocumentUpload).toHaveBeenCalledWith('driver-1', 'PAN', result.objectKey);
+  });
+
+  it('rejects an upload while documents are under review', async () => {
+    await expect(new DriverOnboardingService(makeRepository([], 'PENDING_REVIEW'), makeStorage()).requestUploadUrl('driver-1', { documentType: 'PAN', contentType: 'application/pdf' }))
+      .rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it('rejects unsupported document content types', async () => {
+    await expect(new DriverOnboardingService(makeRepository(), makeStorage()).requestUploadUrl('driver-1', { documentType: 'PAN', contentType: 'application/zip' }))
+      .rejects.toBeInstanceOf(BadRequestError);
+  });
+
+  it('accepts completion only for the pending object after S3 metadata validation', async () => {
+    const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', objectKey: 'driver-documents/driver-1/PAN/file', status: 'PENDING_UPLOAD' };
+    const repository = makeRepository([document]);
+    await new DriverOnboardingService(repository, makeStorage()).completeUpload('driver-1', {
+      documentType: 'PAN', objectKey: document.objectKey, originalFileName: 'pan.pdf', contentType: 'application/pdf', sizeBytes: 100,
+    });
+    expect(repository.completeDocumentUpload).toHaveBeenCalled();
+  });
+
+  it('rejects document submission until every required document is uploaded', async () => {
+    await expect(new DriverOnboardingService(makeRepository(), makeStorage()).submit('driver-1')).rejects.toBeInstanceOf(BadRequestError);
+  });
+
+  it('does not accept an object reserved for a different driver', async () => {
+    const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', objectKey: 'driver-documents/driver-1/PAN/file', status: 'PENDING_UPLOAD' };
+    await expect(new DriverOnboardingService(makeRepository([document]), makeStorage()).completeUpload('driver-2', {
+      documentType: 'PAN', objectKey: document.objectKey, originalFileName: 'pan.pdf', contentType: 'application/pdf', sizeBytes: 100,
+    })).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it('submits once PCC, PAN, Aadhaar, and driving licence are all uploaded', async () => {
+    const documents = ['PCC', 'PAN', 'AADHAAR', 'DRIVING_LICENCE'].map((documentType) => ({ documentType, status: 'UPLOADED' }));
+    const repository = makeRepository(documents);
+    await new DriverOnboardingService(repository, makeStorage()).submit('driver-1');
+    expect(repository.submitDocumentsForReview).toHaveBeenCalledWith('driver-1');
+  });
+});

@@ -18,8 +18,24 @@ datasource db {
 
 enum DriverStatus {
   PENDING_ONBOARDING
+  PENDING_REVIEW
   ACTIVE
   SUSPENDED
+}
+
+enum DriverDocumentType {
+  PCC
+  PAN
+  AADHAAR
+  DRIVING_LICENCE
+}
+
+enum DriverDocumentStatus {
+  PENDING_UPLOAD
+  UPLOADED
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
 }
 
 enum Role {
@@ -85,5 +101,29 @@ model Driver {
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  documents DriverDocument[]
+
   @@map("drivers")
+}
+
+model DriverDocument {
+  id              String               @id @default(uuid()) @db.Uuid
+  driverId        String               @map("driver_id") @db.Uuid
+  documentType    DriverDocumentType   @map("document_type")
+  objectKey       String               @map("object_key") @db.VarChar(512)
+  originalFileName String?              @map("original_file_name") @db.VarChar(255)
+  contentType     String?              @map("content_type") @db.VarChar(100)
+  sizeBytes       Int?                 @map("size_bytes")
+  status          DriverDocumentStatus @default(PENDING_UPLOAD)
+  submittedAt     DateTime?            @map("submitted_at") @db.Timestamptz(6)
+  reviewedAt      DateTime?            @map("reviewed_at") @db.Timestamptz(6)
+  rejectionReason String?              @map("rejection_reason") @db.VarChar(1000)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@unique([driverId, documentType])
+  @@index([driverId, status])
+  @@map("driver_documents")
 }

@@ -1,0 +1,30 @@
+import { Request, Response } from 'express';
+import { sendSuccess } from '../../shared/utils/response.util.js';
+import { IDriverOnboardingService } from './driver-onboarding.service.js';
+import { completeUploadSchema, documentTypeSchema, uploadUrlSchema } from './driver-onboarding.validation.js';
+
+export class DriverOnboardingController {
+  constructor(private readonly service: IDriverOnboardingService) {}
+
+  async requestUploadUrl(req: Request, res: Response): Promise<void> {
+    const documentType = documentTypeSchema.parse(req.params.type);
+    const dto = uploadUrlSchema.parse(req.body);
+    sendSuccess(res, await this.service.requestUploadUrl(res.locals.driverId as string, { documentType, ...dto }), 'Upload URL created');
+  }
+
+  async completeUpload(req: Request, res: Response): Promise<void> {
+    const documentType = documentTypeSchema.parse(req.params.type);
+    const dto = completeUploadSchema.parse(req.body);
+    await this.service.completeUpload(res.locals.driverId as string, { documentType, ...dto });
+    sendSuccess(res, undefined, 'Document upload completed');
+  }
+
+  async getStatus(_req: Request, res: Response): Promise<void> {
+    sendSuccess(res, await this.service.getStatus(res.locals.driverId as string));
+  }
+
+  async submit(_req: Request, res: Response): Promise<void> {
+    await this.service.submit(res.locals.driverId as string);
+    sendSuccess(res, undefined, 'Driver documents submitted for review');
+  }
+}

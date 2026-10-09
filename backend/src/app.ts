@@ -10,6 +10,7 @@ import { prismaService } from './shared/database/prisma.js';
 import { requestLoggerMiddleware } from './shared/middleware/request.logger.middleware.js';
 import { errorHandlerMiddleware } from './shared/middleware/error.handler.middleware.js';
 import { createDriverAuthModule } from './modules/driver-auth/index.js';
+import { createDriverOnboardingModule } from './modules/driver-onboarding/index.js';
 
 export function createApp(): express.Application {
   const app = express();
@@ -27,6 +28,7 @@ export function createApp(): express.Application {
   // Request Correlation & Logging
   app.use(requestLoggerMiddleware);
   app.use('/api/v1/driver-auth', createDriverAuthModule().router);
+  app.use('/api/v1/driver-onboarding', createDriverOnboardingModule().router);
 
   // Scaffolding Health Check Endpoint (Verifies Database Liveness)
   app.get('/health', async (_req: Request, res: Response) => {

@@ -1,0 +1,51 @@
+import { PrismaClient } from '@prisma/client';
+import { DriverDocumentRecord, DriverDocumentType, DriverOnboardingRecord } from './driver-onboarding.types.js';
+
+export interface IDriverOnboardingRepository {
+  findDriver(driverId: string): Promise<DriverOnboardingRecord | null>;
+  findDocuments(driverId: string): Promise<DriverDocumentRecord[]>;
+  findDocument(driverId: string, documentType: DriverDocumentType): Promise<DriverDocumentRecord | null>;
+  startDocumentUpload(driverId: string, documentType: DriverDocumentType, objectKey: string): Promise<DriverDocumentRecord>;
+  completeDocumentUpload(driverId: string, documentType: DriverDocumentType, details: { objectKey: string; originalFileName: string; contentType: string; sizeBytes: number }): Promise<DriverDocumentRecord>;
+  submitDocumentsForReview(driverId: string): Promise<void>;
+}
+
+export class PrismaDriverOnboardingRepository implements IDriverOnboardingRepository {
+  constructor(private readonly prisma: PrismaClient) {}
+  // Kept independent of generated delegate typings so source can type-check before prisma generate.
+  private get db(): any { return this.prisma as any; }
+
+  async findDriver(driverId: string): Promise<DriverOnboardingRecord | null> {
+    return this.db.driver.findUnique({ where: { id: driverId }, select: { id: true, status: true } });
+  }
+
+  async findDocuments(driverId: string): Promise<DriverDocumentRecord[]> {
+    return this.db.driverDocument.findMany({ where: { driverId }, orderBy: { documentType: 'asc' } });
+  }
+
+  async findDocument(driverId: string, documentType: DriverDocumentType): Promise<DriverDocumentRecord | null> {
+    return this.db.driverDocument.findUnique({ where: { driverId_documentType: { driverId, documentType } } });
+  }
+
+  async startDocumentUpload(driverId: string, documentType: DriverDocumentType, objectKey: string): Promise<DriverDocumentRecord> {
+    return this.db.driverDocument.upsert({
+      where: { driverId_documentType: { driverId, documentType } },
+      create: { driverId, documentType, objectKey, status: 'PENDING_UPLOAD' },
+      update: { objectKey, originalFileName: null, contentType: null, sizeBytes: null, status: 'PENDING_UPLOAD', submittedAt: null, reviewedAt: null, rejectionReason: null },
+    });
+  }
+
+  async completeDocumentUpload(driverId: string, documentType: DriverDocumentType, details: { objectKey: string; originalFileName: string; contentType: string; sizeBytes: number }): Promise<DriverDocumentRecord> {
+    return this.db.driverDocument.update({
+      where: { driverId_documentType: { driverId, documentType } },
+      data: { ...details, status: 'UPLOADED' },
+    });
+  }
+
+  async submitDocumentsForReview(driverId: string): Promise<void> {
+    await this.db.$transaction(async (tx: any) => {
+      await tx.driver.update({ where: { id: driverId }, data: { status: 'PENDING_REVIEW' } });
+      await tx.driverDocument.updateMany({ where: { driverId, status: 'UPLOADED' }, data: { status: 'PENDING_REVIEW', submittedAt: new Date() } });
+    });
+  }
+}

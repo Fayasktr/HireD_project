@@ -93,6 +93,27 @@ Content-Type: application/json
 
 Successful registration returns `status: PENDING` and `nextStep: UPLOAD_DOCUMENTS`.
 
+## Driver document onboarding
+
+After registration, the response includes a short-lived `onboardingToken`. Send it as
+`Authorization: Bearer <onboardingToken>` for the onboarding endpoints. It only grants
+access to the newly registered driver's document workflow.
+
+Required document types are `PCC`, `PAN`, `AADHAAR`, and `DRIVING_LICENCE`. Documents
+must be private PDF, JPEG, or PNG files no larger than 10 MiB. The server stores only S3
+object keys and file metadata; it does not store document numbers or permanent public URLs.
+
+1. Call `POST /api/v1/driver-onboarding/documents/:type/upload-url` with
+   `{ "contentType": "application/pdf" }` to obtain `objectKey` and a signed S3 PUT URL.
+2. Upload the file directly to that URL with the same `Content-Type`.
+3. Call `POST /api/v1/driver-onboarding/documents/:type/complete` with the returned
+   `objectKey`, `originalFileName`, `contentType`, and `sizeBytes`.
+4. Once every required document is complete, call `POST /api/v1/driver-onboarding/submit`.
+
+`GET /api/v1/driver-onboarding/status` returns the complete checklist. Submission moves the
+driver to `PENDING_REVIEW`; review/approval endpoints are intentionally deferred to the future
+admin module.
+
 ### Curl example
 
 ```bash

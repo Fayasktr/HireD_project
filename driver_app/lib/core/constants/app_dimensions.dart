@@ -55,6 +55,16 @@ class AppDimensions {
   static const double dashLength = 6;
   static const double dashGap = 4;
   static const double removeButtonSize = 32;
+  static const double vehicleTypeTileHeight = 92;
+  static const double vehicleTypeTileGap = 8;
+  static const double vehicleTypeIconBadge = 12.8;
+  static const double locationHeroSize = 56;
+  static const double districtRowHeight = 52;
+  static const double searchFieldHeight = 48;
+  static const double sheetTopRadius = 24;
+  static const double sheetGrabberWidth = 36;
+  static const double sheetGrabberHeight = 4;
+  static const int pincodeLength = 6;
 
   // Screen insets
   static const double screenPaddingH = 20;

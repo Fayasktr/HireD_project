@@ -16,4 +16,21 @@ class AppAssets {
   static const String shield = '$_icons/ic_shield.svg';
   static const String shieldCheck = '$_icons/ic_shield_check.svg';
   static const String upload = '$_icons/ic_upload.svg';
+
+  static const String vehicleHatchback = '$_icons/ic_vehicle_hatchback.svg';
+  static const String vehicleSedan = '$_icons/ic_vehicle_sedan.svg';
+  static const String vehicleSuv = '$_icons/ic_vehicle_suv.svg';
+  static const String vehicleVan = '$_icons/ic_vehicle_van.svg';
+  static const String vehicleTraveller = '$_icons/ic_vehicle_traveller.svg';
+  static const String vehicleLuxury = '$_icons/ic_vehicle_luxury.svg';
+  static const String vehiclePlate = '$_icons/ic_vehicle_plate.svg';
+  static const String vehicleModel = '$_icons/ic_vehicle_model.svg';
+
+  static const String mapPin = '$_icons/ic_map_pin.svg';
+  static const String district = '$_icons/ic_district.svg';
+  static const String chevronDown = '$_icons/ic_chevron_down.svg';
+  static const String hash = '$_icons/ic_hash.svg';
+  static const String pinSmall = '$_icons/ic_pin_small.svg';
+  static const String search = '$_icons/ic_search.svg';
+  static const String close = '$_icons/ic_close.svg';
 }

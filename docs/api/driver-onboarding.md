@@ -25,6 +25,8 @@ PCC and PAN each need one upload. Aadhaar and driving licence each need a separa
 
 ## Save vehicle details
 
+Save this before the location step.
+
 ```http
 PUT /api/v1/driver-onboarding/profile/vehicle
 Authorization: Bearer <onboardingToken>
@@ -42,7 +44,31 @@ Content-Type: application/json
 `vehicleType` must be one of `HATCHBACK`, `SEDAN`, `SUV_XL`, `VAN`, `TRAVELLER`, or `LUXURY`.
 `vehicleNumber` must be a valid Indian registration number. `vehicleModel` is optional.
 
+### Request fields
+
+| Field | Required | Type | Rules |
+| --- | --- | --- | --- |
+| `vehicleType` | Yes | string | `HATCHBACK`, `SEDAN`, `SUV_XL`, `VAN`, `TRAVELLER`, or `LUXURY` |
+| `vehicleNumber` | Yes | string | Valid Indian registration number, for example `KL-07-AB-1234` |
+| `vehicleModel` | No | string | 1–150 characters |
+
+### Success response — HTTP `200`
+
+```json
+{
+  "success": true,
+  "message": "Vehicle details saved",
+  "data": null,
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+Invalid request fields return HTTP `422`. Updating a vehicle while the application is under review
+or otherwise no longer pending returns HTTP `409`.
+
 ## Save preferred driving location
+
+Save this after vehicle details and before document upload.
 
 ```http
 PUT /api/v1/driver-onboarding/profile/location
@@ -61,6 +87,29 @@ Content-Type: application/json
 Vehicle details must be saved first. `district` and a six-digit `pincode` are required;
 `locality` is optional. This is the driver's preferred area for trip assignments, not a home
 address.
+
+### Request fields
+
+| Field | Required | Type | Rules |
+| --- | --- | --- | --- |
+| `district` | Yes | string | 1–100 characters |
+| `pincode` | Yes | string | Exactly six digits, for example `682030` |
+| `locality` | No | string | 1–150 characters |
+
+### Success response — HTTP `200`
+
+```json
+{
+  "success": true,
+  "message": "Location details saved",
+  "data": null,
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+Invalid request fields return HTTP `422`. Calling this endpoint before vehicle details have been
+saved returns HTTP `400`; changing it after onboarding has moved beyond the pending state returns
+HTTP `409`.
 
 ## Request an S3 upload URL
 

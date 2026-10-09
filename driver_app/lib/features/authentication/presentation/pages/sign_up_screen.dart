@@ -6,6 +6,7 @@ import 'package:driver_app/features/authentication/domain/usecases/send_otp_usec
 import 'package:driver_app/features/authentication/presentation/widgets/mobile_number_field.dart';
 import 'package:driver_app/features/authentication/presentation/widgets/terms_and_privacy_text.dart';
 import 'package:driver_app/features/authentication/presentation/pages/phone_verification_screen.dart';
+import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/app_text_field.dart';
 import 'package:driver_app/shared/widgets/labeled_field.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
@@ -33,7 +34,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
-  bool _isSendingOtp = false;
+  bool _isSubmitting = false;
 
   bool get _isFormFilled =>
       _fullNameController.text.trim().isNotEmpty &&
@@ -76,27 +77,36 @@ class _SignUpScreenState extends State<SignUpScreen> {
   }
 
   Future<void> _onCreateAccount() async {
-    if (!_formKey.currentState!.validate() || _isSendingOtp) return;
+    if (!_formKey.currentState!.validate() || _isSubmitting) return;
 
+    FocusScope.of(context).unfocus();
+
+    final name = _fullNameController.text.trim();
+    final email = _emailController.text.trim();
     final phone = _internationalPhone();
-    setState(() => _isSendingOtp = true);
+    final password = _passwordController.text;
 
-    final outcome = await _sendOtpUseCase(phone);
+    setState(() => _isSubmitting = true);
+
+    final outcome = await _sendOtpUseCase(email: email, phone: phone);
 
     if (!mounted) return;
-    setState(() => _isSendingOtp = false);
+    setState(() => _isSubmitting = false);
 
     outcome.fold(
       (failure) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failure.message)),
-        );
+        AppSnackBar.error(context, failure.message);
       },
       (_) {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => PhoneVerificationScreen(phoneNumber: phone),
+            builder: (context) => PhoneVerificationScreen(
+              phoneNumber: phone,
+              name: name,
+              email: email,
+              password: password,
+            ),
           ),
         );
       },
@@ -234,7 +244,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
           PrimaryBottomBar(
             label: 'Create account',
             enabled: _isFormFilled,
-            isLoading: _isSendingOtp,
+            isLoading: _isSubmitting,
             onPressed: _onCreateAccount,
           ),
         ],

@@ -1,10 +1,14 @@
 import 'dart:async';
+
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/authentication/data/datasources/auth_remote_datasource.dart';
 import 'package:driver_app/features/authentication/data/repositories/auth_repository_impl.dart';
-import 'package:driver_app/features/authentication/domain/usecases/verify_otp_usecase.dart';
+import 'package:driver_app/features/authentication/domain/usecases/register_driver_usecase.dart';
+import 'package:driver_app/features/authentication/domain/usecases/send_otp_usecase.dart';
+import 'package:driver_app/features/onboardings/presentation/pages/document_onboarding_flow.dart';
+import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:driver_app/shared/widgets/step_progress_bar.dart';
 import 'package:flutter/material.dart';
@@ -15,13 +19,19 @@ import '../widgets/verification_content.dart';
 class PhoneVerificationScreen extends StatefulWidget {
   const PhoneVerificationScreen({
     super.key,
-    this.phoneNumber = '+91 98765 43210',
-    this.currentStep = 2,
+    required this.phoneNumber,
+    required this.name,
+    required this.email,
+    required this.password,
+    this.currentStep = 1,
     this.totalSteps = AppDimensions.onboardingTotalSteps,
     this.resendCooldownSeconds = 24,
   });
 
   final String phoneNumber;
+  final String name;
+  final String email;
+  final String password;
   final int currentStep;
   final int totalSteps;
   final int resendCooldownSeconds;
@@ -33,10 +43,12 @@ class PhoneVerificationScreen extends StatefulWidget {
 
 class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   final _otpController = TextEditingController();
-  late final VerifyOtpUseCase _verifyOtpUseCase;
+  late final RegisterDriverUseCase _registerDriverUseCase;
+  late final SendOtpUseCase _sendOtpUseCase;
   late int _resendSecondsRemaining;
   Timer? _resendTimer;
   bool _isVerifying = false;
+  bool _isResending = false;
 
   bool get _canVerify =>
       _otpController.text.length == AppDimensions.otpLength;
@@ -47,9 +59,9 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   @override
   void initState() {
     super.initState();
-    _verifyOtpUseCase = VerifyOtpUseCase(
-      AuthRepositoryImpl(AuthRemoteDataSourceImpl()),
-    );
+    final repository = AuthRepositoryImpl(AuthRemoteDataSourceImpl());
+    _registerDriverUseCase = RegisterDriverUseCase(repository);
+    _sendOtpUseCase = SendOtpUseCase(repository);
     _resendSecondsRemaining = widget.resendCooldownSeconds;
     _otpController.addListener(() => setState(() {}));
     _startResendTimer();
@@ -78,11 +90,32 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
     });
   }
 
-  void _onResend() {
-    _otpController.clear();
-    setState(() => _resendSecondsRemaining = widget.resendCooldownSeconds);
-    _startResendTimer();
-    // Wire up to resend OTP API when ready.
+  Future<void> _onResend() async {
+    if (_isResending || _resendSecondsRemaining > 0) return;
+
+    setState(() => _isResending = true);
+    final outcome = await _sendOtpUseCase(
+      email: widget.email,
+      phone: widget.phoneNumber,
+    );
+
+    if (!mounted) return;
+    setState(() => _isResending = false);
+
+    outcome.fold(
+      (failure) {
+        AppSnackBar.error(context, failure.message);
+      },
+      (result) {
+        _otpController.clear();
+        setState(() => _resendSecondsRemaining = widget.resendCooldownSeconds);
+        _startResendTimer();
+        AppSnackBar.success(
+          context,
+          result.message.isNotEmpty ? result.message : 'OTP sent',
+        );
+      },
+    );
   }
 
   void _onChangeNumber() {
@@ -92,10 +125,15 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   Future<void> _onVerify() async {
     if (!_canVerify || _isVerifying) return;
 
+    FocusScope.of(context).unfocus();
+
     setState(() => _isVerifying = true);
 
-    final outcome = await _verifyOtpUseCase(
+    final outcome = await _registerDriverUseCase(
+      name: widget.name,
+      email: widget.email,
       phone: widget.phoneNumber,
+      password: widget.password,
       otp: _otpController.text,
     );
 
@@ -104,13 +142,16 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
 
     outcome.fold(
       (failure) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failure.message)),
-        );
+        AppSnackBar.error(context, failure.message);
       },
       (result) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(result.message)),
+        AppSnackBar.success(context, result.message);
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => const DocumentOnboardingFlow(),
+          ),
+          (route) => false,
         );
       },
     );

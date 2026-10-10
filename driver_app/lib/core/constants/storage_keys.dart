@@ -11,6 +11,9 @@ class StorageKeys {
   /// Refresh JWT returned with [accessToken] on activation.
   static const String refreshToken = 'refreshToken';
 
+  /// `true` after a successful login; `false` after logout.
+  static const String isLogged = 'isLogged';
+
   /// `true` after a successful `POST .../submit`.
   static const String onboardingCompleted = 'onboardingCompleted';
 

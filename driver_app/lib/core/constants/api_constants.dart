@@ -12,6 +12,8 @@ class ApiConstants {
   static const String verifyOtp = '/driver-auth/verify';
   static const String register = '/driver-auth/register';
   static const String login = '/driver-auth/login';
+  static const String logout = '/driver-auth/logout';
+  static const String refresh = '/driver-auth/refresh';
 
   static const String driverOnboarding = '/driver-onboarding';
 

@@ -1,0 +1,453 @@
+# Driver App Integration Guide
+
+This is the frontend-facing reference for the driver application. It describes every currently
+available driver endpoint, which token to send, the expected state transitions, and how to recover
+from failures. It is intentionally framework-independent: the same contract applies to Flutter,
+React Native, web, or any other client.
+
+For field-level onboarding examples, see [Driver Onboarding API](./driver-onboarding.md). For the
+individual authentication endpoint reference, see [Driver Auth API](./driver-auth.md).
+
+## 1. Configure the API client
+
+Set one configurable API origin per environment, for example:
+
+```text
+API_ORIGIN=https://api.example.com
+```
+
+Every path below is relative to this origin. The currently available driver routes are:
+
+| Purpose | Method and path | Credential |
+| --- | --- | --- |
+| Send registration OTP | `POST /api/v1/driver-auth/send-otp` | None |
+| Optionally validate an OTP | `POST /api/v1/driver-auth/verify` | None |
+| Register a driver | `POST /api/v1/driver-auth/register` | None |
+| Log in | `POST /api/v1/driver-auth/login` | None |
+| Refresh a session | `POST /api/v1/driver-auth/refresh` | Refresh token in JSON body |
+| Log out | `POST /api/v1/driver-auth/logout` | Refresh token in JSON body |
+| Load current driver | `GET /api/v1/driver-auth/me` | Access token |
+| Save vehicle | `PUT /api/v1/driver-onboarding/profile/vehicle` | Onboarding token |
+| Save driving location | `PUT /api/v1/driver-onboarding/profile/location` | Onboarding token |
+| Start document upload | `POST /api/v1/driver-onboarding/documents/:type/upload-url` | Onboarding token |
+| Confirm document upload | `POST /api/v1/driver-onboarding/documents/:type/complete` | Onboarding token |
+| Read onboarding progress | `GET /api/v1/driver-onboarding/status` | Onboarding token |
+| Submit onboarding | `POST /api/v1/driver-onboarding/submit` | Onboarding token |
+
+Send `Content-Type: application/json` for backend requests with a body. Do **not** send the app's
+API authorization header to the signed S3 upload URL; that URL is a separate direct upload request.
+
+## 2. Response and error envelope
+
+Successful responses use this envelope:
+
+```json
+{
+  "success": true,
+  "message": "Human-readable message",
+  "data": {},
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+`data` is `null` for successful commands with no return value. `GET /status` also includes a
+top-level `status` and `statusCode` for display purposes.
+
+Errors use this envelope:
+
+```json
+{
+  "success": false,
+  "error": "ValidationError",
+  "message": "Description of the problem",
+  "details": {},
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+Treat the HTTP status as authoritative. `details` is optional and is currently useful when document
+submission reports `missingDocuments`.
+
+| HTTP status | Meaning in the app |
+| --- | --- |
+| `200` / `201` | Request succeeded. |
+| `400` | The request is incomplete or invalid for the current step. Show the message. |
+| `401` | The credential is missing, invalid, expired, revoked, or reused. See token recovery below. |
+| `403` | The driver is suspended. Stop authenticated use and show an account-support state. |
+| `404` | The driver record no longer exists. Clear local session and require login/support. |
+| `409` | The action conflicts with the driver's current state. Reload status and follow its `nextStep`. |
+| `422` | A request field failed validation. Map the message to the relevant form field. |
+| `500` | Server-side failure. Keep user input where safe and offer retry. |
+
+## 3. Tokens and where each one belongs
+
+The backend has three different JWTs. They are not interchangeable.
+
+| Token | Returned by | Send it to | Lifetime / behavior |
+| --- | --- | --- | --- |
+| `accessToken` | Login, refresh, first approved onboarding status | Driver authenticated endpoints, currently `/driver-auth/me` | Short-lived (default: 15 minutes) |
+| `refreshToken` | Login, refresh, first approved onboarding status | Only `/driver-auth/refresh` and `/driver-auth/logout`, in JSON body | Default: 7 days; rotated after a successful refresh |
+| `onboardingToken` | Registration, login/refresh while pending | Only `/driver-onboarding/*` as a bearer token | Default: 7 days |
+
+For bearer endpoints use the exact header:
+
+```http
+Authorization: Bearer <token>
+```
+
+Store tokens in the platform's secure storage. Never place them in logs, analytics events, URLs,
+or screenshots. Do not send a refresh token in an `Authorization` header.
+
+### Access-token recovery flow
+
+When an access-token endpoint returns `401`:
+
+1. Start one refresh operation for the whole app; concurrent requests must wait for it rather than
+   each calling refresh.
+2. Send the current refresh token to `POST /driver-auth/refresh`.
+3. Atomically replace **both** stored tokens with the returned `accessToken` and `refreshToken`.
+4. Retry the original request exactly once with the new access token.
+5. If refresh returns `401` or `403`, clear local tokens and route the driver to login (or the
+   suspended-account screen for `403`).
+6. If refresh fails due to network or `5xx`, do not erase tokens merely because the network failed;
+   show a retry/offline state instead.
+
+A refresh token is single-use. A second request using the old token will return `401`, even if the
+first refresh succeeded. This is why refresh calls must be serialized and token replacement must be
+atomic.
+
+The backend cannot refresh `/me` automatically because the client sends only the access token to
+that endpoint. The app is responsible for the recovery flow above.
+
+## 4. Registration and login
+
+### Registration flow
+
+1. Collect a phone number in international format, for example `+919999999999`.
+2. Call `POST /api/v1/driver-auth/send-otp`:
+
+```json
+{ "phone": "+919999999999" }
+```
+
+3. Collect the six-digit SMS OTP.
+4. Optional: call `/verify` to check the OTP before displaying the complete registration form:
+
+```json
+{ "phone": "+919999999999", "otp": "123456" }
+```
+
+5. Register with `POST /api/v1/driver-auth/register`:
+
+```json
+{
+  "name": "Driver Name",
+  "email": "driver@example.com",
+  "phone": "+919999999999",
+  "password": "password123",
+  "otp": "123456"
+}
+```
+
+Required validation: name must not be blank; email must be valid; phone must contain at least seven
+characters; password must be at least eight characters; OTP must have exactly six digits.
+
+The optional `/verify` endpoint does not establish a permanent client-side verification state.
+`/register` verifies the OTP again, so always send the OTP in the register request.
+
+Successful registration returns:
+
+```json
+{
+  "success": true,
+  "data": {
+    "driverId": "driver-id",
+    "status": "PENDING",
+    "nextStep": "VEHICLE",
+    "onboardingToken": "eyJ..."
+  }
+}
+```
+
+Persist the `onboardingToken` and immediately open the vehicle step. Registration does **not**
+return an access or refresh token; those are issued after login or the first approved status poll.
+
+Common registration errors:
+
+| Result | UI action |
+| --- | --- |
+| `409 A driver with this phone already exists` | Offer login rather than another registration attempt. |
+| `409 A driver with this email or phone already exists` | Ask the user to use a different email/phone or log in. |
+| `409 Invalid or expired phone OTP` | Let the user re-enter or resend the OTP. |
+| `422` | Highlight the invalid field. |
+
+### Login flow
+
+Call `POST /api/v1/driver-auth/login`:
+
+```json
+{ "email": "driver@example.com", "password": "password123" }
+```
+
+The response includes `accessToken`, `refreshToken`, and a compact `driver` summary. It also includes
+`onboardingToken` when the stored driver status is `PENDING_ONBOARDING` or `PENDING_REVIEW`.
+
+```json
+{
+  "success": true,
+  "data": {
+    "driver": {
+      "id": "driver-id",
+      "phone": "+919999999999",
+      "status": "PENDING_ONBOARDING"
+    },
+    "accessToken": "eyJ...",
+    "refreshToken": "eyJ...",
+    "onboardingToken": "eyJ..."
+  }
+}
+```
+
+Route an `ACTIVE` driver to the app's signed-in home. Route a pending driver to onboarding and use
+the onboarding token there. For login `401`, show the generic “invalid email or password” message;
+do not try to infer whether the email exists. For login `403`, show the suspended-account state.
+
+### Refresh and logout
+
+Refresh request:
+
+```http
+POST /api/v1/driver-auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "eyJ..." }
+```
+
+The response has the same session shape as login. Pending drivers receive a replacement
+`onboardingToken` too. Save it when present.
+
+Logout request:
+
+```http
+POST /api/v1/driver-auth/logout
+Content-Type: application/json
+
+{ "refreshToken": "eyJ..." }
+```
+
+Clear all locally held access, refresh, and onboarding tokens regardless of the logout response.
+The backend revokes the submitted refresh token. An already-issued access token cannot be revoked
+server-side and remains technically valid until it expires; deleting it locally is therefore required.
+
+## 5. Current driver: `GET /me`
+
+Call this after restoring a session, app foregrounding, or whenever the app needs current driver
+details:
+
+```http
+GET /api/v1/driver-auth/me
+Authorization: Bearer <accessToken>
+```
+
+It returns the currently authenticated driver, never a driver ID provided by the client:
+
+```json
+{
+  "success": true,
+  "message": "Driver profile retrieved",
+  "data": {
+    "id": "driver-id",
+    "driverCode": "DRV-12345678",
+    "fullName": "Driver Name",
+    "email": "driver@example.com",
+    "phone": "+919999999999",
+    "status": "ACTIVE",
+    "district": "Ernakulam",
+    "pincode": "682030",
+    "locality": "Kakkanad",
+    "vehicleType": "SUV_XL",
+    "vehicleNumber": "KL-07-AB-1234",
+    "vehicleModel": "Toyota Innova Crysta"
+  }
+}
+```
+
+Location and vehicle fields are `null` until saved. This endpoint rejects missing, invalid, or
+expired access tokens with `401`; it returns `403` if the driver has since been suspended.
+
+## 6. Onboarding flow
+
+Onboarding uses `onboardingToken`, not the normal access token. Follow this order:
+
+```text
+register or login
+  → save vehicle
+  → save location
+  → upload six required document sides
+  → submit for review
+  → poll status
+  → approved: save returned session tokens and enter active app
+```
+
+### 6.1 Vehicle and location
+
+Save vehicle first:
+
+```http
+PUT /api/v1/driver-onboarding/profile/vehicle
+Authorization: Bearer <onboardingToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "vehicleType": "SUV_XL",
+  "vehicleNumber": "KL-07-AB-1234",
+  "vehicleModel": "Toyota Innova Crysta"
+}
+```
+
+Allowed `vehicleType` values are `HATCHBACK`, `SEDAN`, `SUV_XL`, `VAN`, `TRAVELLER`, and `LUXURY`.
+`vehicleNumber` must be a valid Indian registration format. `vehicleModel` is optional.
+
+Then save location:
+
+```json
+{
+  "district": "Ernakulam",
+  "pincode": "682030",
+  "locality": "Kakkanad"
+}
+```
+
+Send it to `PUT /api/v1/driver-onboarding/profile/location`. District and a six-digit pincode are
+required; locality is optional. Vehicle and location can be changed only while the driver is
+`PENDING_ONBOARDING`.
+
+### 6.2 Required documents
+
+The complete checklist is exactly six uploads:
+
+| Document | Required sides |
+| --- | --- |
+| `PCC` | `SINGLE` |
+| `PAN` | `SINGLE` |
+| `AADHAAR` | `FRONT`, `BACK` |
+| `DRIVING_LICENCE` | `FRONT`, `BACK` |
+
+Allowed MIME types are `application/pdf`, `image/jpeg`, and `image/png`. Each file must be greater
+than zero bytes and no larger than 10 MiB. The client should validate these before upload, but the
+backend validates them again.
+
+For each required side, perform all three operations below in order.
+
+1. Request the signed upload URL. Example for Aadhaar front:
+
+```http
+POST /api/v1/driver-onboarding/documents/AADHAAR/upload-url
+Authorization: Bearer <onboardingToken>
+Content-Type: application/json
+
+{ "side": "FRONT", "contentType": "image/jpeg" }
+```
+
+For `PCC` and `PAN`, omit `side` (or use `SINGLE`). Aadhaar and driving licence require `FRONT` or
+`BACK`.
+
+2. Upload the selected file directly to the returned `uploadUrl` using HTTP `PUT`. Set the exact
+same `Content-Type` supplied in step 1. Send the raw file body, not JSON and not multipart form data.
+Do not change the returned `objectKey`, and do not attach application credentials.
+
+3. Confirm that upload with the same `objectKey`, MIME type, and the file's byte count:
+
+```http
+POST /api/v1/driver-onboarding/documents/AADHAAR/complete
+Authorization: Bearer <onboardingToken>
+Content-Type: application/json
+
+{
+  "side": "FRONT",
+  "objectKey": "driver-documents/driver-id/AADHAAR/FRONT/uuid",
+  "originalFileName": "aadhaar-front.jpg",
+  "contentType": "image/jpeg",
+  "sizeBytes": 123456
+}
+```
+
+The backend checks that the S3 object exists and that its actual MIME type and exact size match.
+If confirmation fails, do not mark the document complete in the UI. Request a new signed URL and
+upload again when appropriate.
+
+A document can be replaced while onboarding is pending or under review, except when its status is
+already `APPROVED`. Replacement uses the same object key, so the new direct upload overwrites the
+previous object.
+
+### 6.3 Status, review, and resubmission
+
+Load `GET /api/v1/driver-onboarding/status` whenever the onboarding screen opens and after every
+mutation. Render the returned `documents` list as the source of truth; do not infer completion from
+local state alone.
+
+`nextStep` determines the next screen:
+
+| Value | App action |
+| --- | --- |
+| `VEHICLE` | Show vehicle form. |
+| `LOCATION` | Show location form. |
+| `UPLOAD_DOCUMENTS` | Show document checklist. |
+| `UNDER_REVIEW` | Show review-pending state and continue polling when appropriate. |
+| `COMPLETE` | Onboarding is finished. |
+
+Document status meanings:
+
+| Status | Meaning |
+| --- | --- |
+| `MISSING` | No upload record exists yet. |
+| `PENDING_UPLOAD` | URL was requested; upload has not been confirmed. |
+| `UPLOADED` | File is confirmed and ready for submission. |
+| `PENDING_REVIEW` | Submitted to the review process. |
+| `APPROVED` | Accepted and cannot be replaced. |
+| `REJECTED` | Replace this document; use `rejectionReason` in the UI. |
+
+Submit only after all six checklist entries are `UPLOADED` or `APPROVED`:
+
+```http
+POST /api/v1/driver-onboarding/submit
+Authorization: Bearer <onboardingToken>
+```
+
+On `400`, read `details.missingDocuments` and direct the driver to those items. Successful
+submission changes the driver to `PENDING_REVIEW`.
+
+If any document is rejected, status returns top-level `status: "REJECTED"` and each failed item has
+its own `rejectionReason`. Request a new URL, replace only the rejected item, then submit again.
+
+When all six items have been approved, the **first** status response that performs activation returns
+`data.status: "ACTIVE"` together with `accessToken` and `refreshToken`. Store both immediately. Later
+status calls do not return those tokens, so do not discard them before persisting. An active driver
+can then use `/driver-auth/me` with the returned access token.
+
+## 7. State and navigation reference
+
+| Stored driver state | Expected app area | Writable actions |
+| --- | --- | --- |
+| `PENDING_ONBOARDING` | Vehicle, location, and documents | Vehicle/location; document upload/replace; submit |
+| `PENDING_REVIEW` | Review waiting or document corrections | Replace non-approved documents only; submit after correction |
+| `ACTIVE` | Signed-in driver app | Use access token; call `/me` |
+| `SUSPENDED` | Suspended/support screen | No authenticated continuation |
+
+The onboarding status response can use a top-level display status of `PENDING`, `REJECTED`,
+`APPROVED`, or `SUSPENDED`. For routing logic, use `data.status` and `data.nextStep`.
+
+## 8. Client implementation checklist
+
+- Configure API origin outside source code and use HTTPS in production.
+- Implement a single API wrapper that parses the response envelope and maps non-2xx responses.
+- Attach only access tokens to normal authenticated endpoints and onboarding tokens only to onboarding endpoints.
+- Serialize refresh calls; atomically store the replacement token pair; retry a failed request once.
+- Clear all tokens on logout, confirmed failed refresh, or an unrecoverable `404`/suspension state.
+- Preserve form fields and selected files after recoverable network or `5xx` errors.
+- Validate file MIME type and size before starting S3 upload; confirm every upload with the backend.
+- Use the latest onboarding status as the source of truth after each mutation and after app restart.
+- Display rejection reasons exactly for the corresponding document side.
+- Never log tokens, upload URLs, document object keys, or document metadata containing personal data.

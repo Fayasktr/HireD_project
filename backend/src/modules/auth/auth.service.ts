@@ -42,7 +42,7 @@ export class AuthService implements IAuthService {
     public readonly authRepository: IAuthRepository,
     jwtSecret?: string
   ) {
-    this.jwtSecret = jwtSecret || process.env.JWT_SECRET || 'hired-default-dev-jwt-secret-2026';
+    this.jwtSecret = jwtSecret || process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'hired-default-dev-jwt-secret-2026';
   }
 
   /**

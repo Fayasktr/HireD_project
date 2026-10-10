@@ -7,8 +7,13 @@ import 'package:driver_app/features/home/presentation/content/home_strings.dart'
 import 'package:driver_app/features/home/presentation/providers/onboarding_status_provider.dart';
 import 'package:driver_app/features/profile/presentation/pages/driver_documents_screen.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_menu_section.dart';
+import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
+import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
+import 'package:driver_app/shared/auth/presentation/bloc/auth_user_selectors.dart';
+import 'package:driver_app/shared/auth/presentation/bloc/auth_user_state.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Driver Profile tab — header card + account / support / logout menus.
@@ -17,136 +22,139 @@ class DriverProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final asyncStatus = ref.watch(onboardingStatusProvider);
-    final status = asyncStatus.asData?.value;
-    final isApproved = status?.isApproved ?? false;
-
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppDimensions.screenPaddingH,
-            AppDimensions.space24,
-            AppDimensions.screenPaddingH,
-            AppDimensions.screenPaddingBottom,
-          ),
-          children: [
-            Row(
+        child: BlocBuilder<AuthUserBloc, AuthUserState>(
+          builder: (context, state) {
+            final isActive = state.isActiveDriver;
+
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.screenPaddingH,
+                AppDimensions.space24,
+                AppDimensions.screenPaddingH,
+                AppDimensions.screenPaddingBottom,
+              ),
               children: [
-                Expanded(
-                  child: Text(
-                    HomeStrings.profileTitle,
-                    style: AppTextStyles.titleLarge(
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: isApproved
-                        ? AppColors.successLight
-                        : AppColors.warningLight,
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-                    border: Border.all(
-                      color: isApproved
-                          ? AppColors.successBorder
-                          : AppColors.warningBorder,
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimensions.space8,
-                      vertical: AppDimensions.space4,
-                    ),
-                    child: Text(
-                      isApproved
-                          ? HomeStrings.activeBadge
-                          : HomeStrings.pendingBadge,
-                      style: AppTextStyles.caption(
-                        color: isApproved
-                            ? AppColors.successText
-                            : AppColors.warningText,
-                        fontWeight: FontWeight.w600,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        HomeStrings.profileTitle,
+                        style: AppTextStyles.titleLarge(
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppDimensions.space16),
-            _ProfileHeaderCard(
-              driverName: status?.displayName ?? 'Driver',
-              driverId: status?.driverId ?? '—',
-            ),
-            const SizedBox(height: AppDimensions.space20),
-            ProfileMenuSection(
-              title: HomeStrings.accountSection,
-              items: [
-                ProfileMenuItem(
-                  icon: Icons.person_outline_rounded,
-                  label: HomeStrings.personalInfo,
-                  onTap: () =>
-                      AppSnackBar.info(context, HomeStrings.comingSoon),
-                ),
-                ProfileMenuItem(
-                  icon: Icons.description_outlined,
-                  label: HomeStrings.documents,
-                  trailing: isApproved ? null : HomeStrings.pendingBadge,
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => const DriverDocumentsScreen(),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: isActive
+                            ? AppColors.successLight
+                            : AppColors.warningLight,
+                        borderRadius:
+                            BorderRadius.circular(AppDimensions.radiusMd),
+                        border: Border.all(
+                          color: isActive
+                              ? AppColors.successBorder
+                              : AppColors.warningBorder,
+                        ),
                       ),
-                    );
-                  },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppDimensions.space8,
+                          vertical: AppDimensions.space4,
+                        ),
+                        child: Text(
+                          isActive
+                              ? HomeStrings.activeBadge
+                              : HomeStrings.pendingBadge,
+                          style: AppTextStyles.caption(
+                            color: isActive
+                                ? AppColors.successText
+                                : AppColors.warningText,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                ProfileMenuItem(
-                  icon: Icons.directions_car_outlined,
-                  label: HomeStrings.vehicleDetails,
-                  onTap: () =>
-                      AppSnackBar.info(context, HomeStrings.comingSoon),
+                const SizedBox(height: AppDimensions.space16),
+                _ProfileHeaderCard(
+                  driverName: state.displayName,
+                  driverId: state.displayId,
+                ),
+                const SizedBox(height: AppDimensions.space20),
+                ProfileMenuSection(
+                  title: HomeStrings.accountSection,
+                  items: [
+                    ProfileMenuItem(
+                      icon: Icons.person_outline_rounded,
+                      label: HomeStrings.personalInfo,
+                      onTap: () =>
+                          AppSnackBar.info(context, HomeStrings.comingSoon),
+                    ),
+                    ProfileMenuItem(
+                      icon: Icons.description_outlined,
+                      label: HomeStrings.documents,
+                      trailing: isActive ? null : HomeStrings.pendingBadge,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const DriverDocumentsScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    ProfileMenuItem(
+                      icon: Icons.directions_car_outlined,
+                      label: HomeStrings.vehicleDetails,
+                      onTap: () =>
+                          AppSnackBar.info(context, HomeStrings.comingSoon),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppDimensions.space20),
+                ProfileMenuSection(
+                  title: HomeStrings.supportSection,
+                  items: [
+                    ProfileMenuItem(
+                      icon: Icons.help_outline_rounded,
+                      label: HomeStrings.helpSupport,
+                      onTap: () =>
+                          AppSnackBar.info(context, HomeStrings.comingSoon),
+                    ),
+                    ProfileMenuItem(
+                      icon: Icons.privacy_tip_outlined,
+                      label: HomeStrings.privacyConsent,
+                      onTap: () =>
+                          AppSnackBar.info(context, HomeStrings.comingSoon),
+                    ),
+                    ProfileMenuItem(
+                      icon: Icons.info_outline_rounded,
+                      label: HomeStrings.aboutHired,
+                      trailing: 'v1.0.0',
+                      onTap: () =>
+                          AppSnackBar.info(context, HomeStrings.comingSoon),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppDimensions.space20),
+                ProfileMenuSection(
+                  items: [
+                    ProfileMenuItem(
+                      icon: Icons.logout_rounded,
+                      label: HomeStrings.logOut,
+                      destructive: true,
+                      onTap: () => _logOut(context, ref),
+                    ),
+                  ],
                 ),
               ],
-            ),
-            const SizedBox(height: AppDimensions.space20),
-            ProfileMenuSection(
-              title: HomeStrings.supportSection,
-              items: [
-                ProfileMenuItem(
-                  icon: Icons.help_outline_rounded,
-                  label: HomeStrings.helpSupport,
-                  onTap: () =>
-                      AppSnackBar.info(context, HomeStrings.comingSoon),
-                ),
-                ProfileMenuItem(
-                  icon: Icons.privacy_tip_outlined,
-                  label: HomeStrings.privacyConsent,
-                  onTap: () =>
-                      AppSnackBar.info(context, HomeStrings.comingSoon),
-                ),
-                ProfileMenuItem(
-                  icon: Icons.info_outline_rounded,
-                  label: HomeStrings.aboutHired,
-                  trailing: 'v1.0.0',
-                  onTap: () =>
-                      AppSnackBar.info(context, HomeStrings.comingSoon),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppDimensions.space20),
-            ProfileMenuSection(
-              items: [
-                ProfileMenuItem(
-                  icon: Icons.logout_rounded,
-                  label: HomeStrings.logOut,
-                  destructive: true,
-                  onTap: () => _logOut(context, ref),
-                ),
-              ],
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
@@ -161,6 +169,7 @@ class DriverProfileScreen extends ConsumerWidget {
         AppSnackBar.error(context, failure.message);
       },
       (_) async {
+        context.read<AuthUserBloc>().add(const AuthUserCleared());
         ref.invalidate(onboardingStatusProvider);
         if (!context.mounted) return;
         Navigator.pushAndRemoveUntil(

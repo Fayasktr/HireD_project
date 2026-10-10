@@ -1,0 +1,478 @@
+# Driver Onboarding API
+
+For the end-to-end client flow, token rules, upload sequence, and status-driven navigation, see the
+[Driver App Integration Guide](./driver-frontend-integration.md).
+
+Base URL:
+
+```text
+/api/v1/driver-onboarding
+```
+
+Register a driver through the [Driver Auth API](./driver-auth.md) first. The registration response
+contains an `onboardingToken`, which is required for every endpoint below:
+
+```http
+Authorization: Bearer <onboardingToken>
+```
+
+The token only permits onboarding for its own driver and expires after the configured
+onboarding-token lifetime. Complete the following steps in order:
+
+1. Vehicle details
+2. Preferred driving location
+3. Documents
+
+PCC and PAN each need one upload. Aadhaar and driving licence each need a separate `FRONT` and
+`BACK` upload. Only private PDF, JPEG, and PNG files up to 10 MiB are accepted.
+
+## Save vehicle details
+
+Save this before the location step.
+
+```http
+PUT /api/v1/driver-onboarding/profile/vehicle
+Authorization: Bearer <onboardingToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "vehicleType": "SUV_XL",
+  "vehicleNumber": "KL-07-AB-1234",
+  "vehicleModel": "Toyota Innova Crysta"
+}
+```
+
+`vehicleType` must be one of `HATCHBACK`, `SEDAN`, `SUV_XL`, `VAN`, `TRAVELLER`, or `LUXURY`.
+`vehicleNumber` must be a valid Indian registration number. `vehicleModel` is optional.
+
+### Request fields
+
+| Field | Required | Type | Rules |
+| --- | --- | --- | --- |
+| `vehicleType` | Yes | string | `HATCHBACK`, `SEDAN`, `SUV_XL`, `VAN`, `TRAVELLER`, or `LUXURY` |
+| `vehicleNumber` | Yes | string | Valid Indian registration number, for example `KL-07-AB-1234` |
+| `vehicleModel` | No | string | 1–150 characters |
+
+### Success response — HTTP `200`
+
+```json
+{
+  "success": true,
+  "message": "Vehicle details saved",
+  "data": null,
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+Invalid request fields return HTTP `422`. Updating a vehicle while the application is under review
+or otherwise no longer pending returns HTTP `409`.
+
+## Save preferred driving location
+
+Save this after vehicle details and before document upload.
+
+```http
+PUT /api/v1/driver-onboarding/profile/location
+Authorization: Bearer <onboardingToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "district": "Ernakulam",
+  "pincode": "682030",
+  "locality": "Kakkanad"
+}
+```
+
+Vehicle details must be saved first. `district` and a six-digit `pincode` are required;
+`locality` is optional. This is the driver's preferred area for trip assignments, not a home
+address.
+
+### Request fields
+
+| Field | Required | Type | Rules |
+| --- | --- | --- | --- |
+| `district` | Yes | string | 1–100 characters |
+| `pincode` | Yes | string | Exactly six digits, for example `682030` |
+| `locality` | No | string | 1–150 characters |
+
+### Success response — HTTP `200`
+
+```json
+{
+  "success": true,
+  "message": "Location details saved",
+  "data": null,
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+Invalid request fields return HTTP `422`. Calling this endpoint before vehicle details have been
+saved returns HTTP `400`; changing it after onboarding has moved beyond the pending state returns
+HTTP `409`.
+
+## Request an S3 upload URL
+
+```http
+POST /api/v1/driver-onboarding/documents/AADHAAR/upload-url
+Authorization: Bearer <onboardingToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "side": "FRONT",
+  "contentType": "application/pdf"
+}
+```
+
+Use `side: "FRONT"` or `side: "BACK"` for Aadhaar and driving-licence uploads. Omit `side` for
+PCC and PAN; they are recorded as a single document.
+
+Success response:
+
+```json
+{
+  "success": true,
+  "message": "Upload URL created",
+  "data": {
+    "objectKey": "driver-documents/driver-id/AADHAAR/FRONT/uuid",
+    "uploadUrl": "https://bucket.s3.amazonaws.com/...",
+    "expiresAt": "2026-10-09T10:00:00.000Z"
+  }
+}
+```
+
+Upload the file directly to `uploadUrl` with the exact content type used in the request. Do not
+change the object key or send AWS credentials to the client.
+
+## Confirm the direct upload
+
+```http
+POST /api/v1/driver-onboarding/documents/AADHAAR/complete
+Authorization: Bearer <onboardingToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "side": "FRONT",
+  "objectKey": "driver-documents/driver-id/AADHAAR/FRONT/uuid",
+  "originalFileName": "aadhaar-front.jpg",
+  "contentType": "application/pdf",
+  "sizeBytes": 123456
+}
+```
+
+The backend verifies the object exists in S3, its MIME type, and its size before recording it as
+uploaded. A driver can replace a document while onboarding is pending or under review, unless that
+specific document has already been approved. Replacing a document reuses its existing S3 object key,
+so the direct upload overwrites the previous file and only the new file is retained.
+
+## Read onboarding status
+
+```http
+GET /api/v1/driver-onboarding/status
+Authorization: Bearer <onboardingToken>
+```
+
+The response contains the driver's name, current status, the next required step, the saved profile, and
+six checklist entries: PCC, PAN, Aadhaar front/back, and driving-licence front/back. An image not
+yet uploaded is returned with status `MISSING`.
+
+### Success response
+
+```json
+{
+  "success": true,
+  "data": {
+    "driverId": "driver-123",
+    "name": "Driver Name",
+    "status": "PENDING_ONBOARDING",
+    "nextStep": "UPLOAD_DOCUMENTS",
+    "location": {
+      "district": "Ernakulam",
+      "pincode": "682030",
+      "locality": "Kakkanad"
+    },
+    "vehicle": {
+      "vehicleType": "SUV_XL",
+      "vehicleNumber": "KL-07-AB-1234",
+      "vehicleModel": "Toyota Innova Crysta"
+    },
+    "documents": [
+      {
+        "documentType": "PCC",
+        "side": "SINGLE",
+        "status": "MISSING",
+        "originalFileName": null,
+        "submittedAt": null,
+        "rejectionReason": null
+      },
+      {
+        "documentType": "PAN",
+        "side": "SINGLE",
+        "status": "MISSING",
+        "originalFileName": null,
+        "submittedAt": null,
+        "rejectionReason": null
+      },
+      {
+        "documentType": "AADHAAR",
+        "side": "FRONT",
+        "status": "UPLOADED",
+        "originalFileName": "aadhaar-front.jpg",
+        "submittedAt": null,
+        "rejectionReason": null
+      },
+      {
+        "documentType": "AADHAAR",
+        "side": "BACK",
+        "status": "MISSING",
+        "originalFileName": null,
+        "submittedAt": null,
+        "rejectionReason": null
+      },
+      {
+        "documentType": "DRIVING_LICENCE",
+        "side": "FRONT",
+        "status": "MISSING",
+        "originalFileName": null,
+        "submittedAt": null,
+        "rejectionReason": null
+      },
+      {
+        "documentType": "DRIVING_LICENCE",
+        "side": "BACK",
+        "status": "MISSING",
+        "originalFileName": null,
+        "submittedAt": null,
+        "rejectionReason": null
+      }
+    ]
+  },
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+Document statuses are `MISSING`, `PENDING_UPLOAD`, `UPLOADED`, `PENDING_REVIEW`, `APPROVED`, and
+`REJECTED`. A rejected document includes a `rejectionReason`.
+
+### Rejected document response
+
+When any document is rejected, the overall onboarding status is `REJECTED` and the response
+includes the rejection message. The rejected document retains its document-level status and reason.
+
+```json
+{
+  "success": true,
+  "message": "Oops, some documents were rejected.",
+  "status": "REJECTED",
+  "statusCode": 200,
+  "data": {
+    "driverId": "driver-123",
+    "status": "REJECTED",
+    "nextStep": "UNDER_REVIEW",
+    "location": {
+      "district": "Ernakulam",
+      "pincode": "682030",
+      "locality": "Kakkanad"
+    },
+    "vehicle": {
+      "vehicleType": "SUV_XL",
+      "vehicleNumber": "KL-07-AB-1234",
+      "vehicleModel": "Toyota Innova Crysta"
+    },
+    "documents": [
+      {
+        "documentType": "PCC",
+        "side": "SINGLE",
+        "status": "APPROVED",
+        "originalFileName": "pcc.pdf",
+        "submittedAt": "2026-10-10T10:00:00.000Z",
+        "rejectionReason": null
+      },
+      {
+        "documentType": "PAN",
+        "side": "SINGLE",
+        "status": "REJECTED",
+        "originalFileName": "pan-card.jpg",
+        "submittedAt": "2026-10-10T10:00:00.000Z",
+        "rejectionReason": "The document image is unreadable."
+      },
+      {
+        "documentType": "AADHAAR",
+        "side": "FRONT",
+        "status": "APPROVED",
+        "originalFileName": "aadhaar-front.jpg",
+        "submittedAt": "2026-10-10T10:00:00.000Z",
+        "rejectionReason": null
+      },
+      {
+        "documentType": "AADHAAR",
+        "side": "BACK",
+        "status": "APPROVED",
+        "originalFileName": "aadhaar-back.jpg",
+        "submittedAt": "2026-10-10T10:00:00.000Z",
+        "rejectionReason": null
+      },
+      {
+        "documentType": "DRIVING_LICENCE",
+        "side": "FRONT",
+        "status": "APPROVED",
+        "originalFileName": "licence-front.jpg",
+        "submittedAt": "2026-10-10T10:00:00.000Z",
+        "rejectionReason": null
+      },
+      {
+        "documentType": "DRIVING_LICENCE",
+        "side": "BACK",
+        "status": "APPROVED",
+        "originalFileName": "licence-back.jpg",
+        "submittedAt": "2026-10-10T10:00:00.000Z",
+        "rejectionReason": null
+      }
+    ]
+  },
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+If any document is rejected, the response reports `status: "REJECTED"` and includes the message
+`Oops, some documents were rejected.`. When all six document sides are approved for a driver under
+review, this endpoint activates the driver and, only on that activation response, also returns
+`accessToken` and `refreshToken`. Later status polls do not issue additional tokens.
+
+The top-level response `status` summarizes the onboarding result: `PENDING` for onboarding or
+review in progress, `REJECTED` when any document is rejected, `APPROVED` when the driver is active,
+and `SUSPENDED` for suspended drivers. `statusCode` is the HTTP response code. The detailed stored
+driver lifecycle state remains available as `data.status`.
+
+### Approved onboarding response
+
+When all document sides are approved, the first status response activates the driver and returns a
+normal driver session. The tokens are returned only in this activation response.
+
+```json
+{
+  "success": true,
+  "message": "Your onboarding has been approved.",
+  "status": "APPROVED",
+  "statusCode": 200,
+  "data": {
+    "driverId": "driver-123",
+    "status": "ACTIVE",
+    "nextStep": "COMPLETE",
+    "location": {
+      "district": "Ernakulam",
+      "pincode": "682030",
+      "locality": "Kakkanad"
+    },
+    "vehicle": {
+      "vehicleType": "SUV_XL",
+      "vehicleNumber": "KL-07-AB-1234",
+      "vehicleModel": "Toyota Innova Crysta"
+    },
+    "documents": [
+      { "documentType": "PCC", "side": "SINGLE", "status": "APPROVED", "originalFileName": "pcc.pdf", "submittedAt": "2026-10-10T10:00:00.000Z", "rejectionReason": null },
+      { "documentType": "PAN", "side": "SINGLE", "status": "APPROVED", "originalFileName": "pan-card.jpg", "submittedAt": "2026-10-10T10:00:00.000Z", "rejectionReason": null },
+      { "documentType": "AADHAAR", "side": "FRONT", "status": "APPROVED", "originalFileName": "aadhaar-front.jpg", "submittedAt": "2026-10-10T10:00:00.000Z", "rejectionReason": null },
+      { "documentType": "AADHAAR", "side": "BACK", "status": "APPROVED", "originalFileName": "aadhaar-back.jpg", "submittedAt": "2026-10-10T10:00:00.000Z", "rejectionReason": null },
+      { "documentType": "DRIVING_LICENCE", "side": "FRONT", "status": "APPROVED", "originalFileName": "licence-front.jpg", "submittedAt": "2026-10-10T10:00:00.000Z", "rejectionReason": null },
+      { "documentType": "DRIVING_LICENCE", "side": "BACK", "status": "APPROVED", "originalFileName": "licence-back.jpg", "submittedAt": "2026-10-10T10:00:00.000Z", "rejectionReason": null }
+    ],
+    "accessToken": "<jwt-access-token>",
+    "refreshToken": "<jwt-refresh-token>"
+  },
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+`nextStep` is `VEHICLE`, `LOCATION`, or `UPLOAD_DOCUMENTS` while onboarding is pending. It becomes
+`UNDER_REVIEW` after document submission and `COMPLETE` for other final driver states.
+
+## Submit all documents for review
+
+```http
+POST /api/v1/driver-onboarding/submit
+Authorization: Bearer <onboardingToken>
+```
+
+Submission succeeds only when PCC, PAN, both Aadhaar images, and both driving-licence images have
+status `UPLOADED`. It changes the driver and documents to `PENDING_REVIEW`. Document changes are
+then blocked until a future admin review module approves or rejects the application.
+
+## Errors
+
+All error responses use this shape:
+
+```json
+{
+  "success": false,
+  "error": "ErrorName",
+  "message": "Description of the problem",
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+### Missing or expired onboarding token — HTTP `401`
+
+```json
+{
+  "success": false,
+  "error": "UnauthorizedError",
+  "message": "A driver onboarding token is required",
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+### Invalid upload or incomplete document checklist — HTTP `400`
+
+```json
+{
+  "success": false,
+  "error": "BadRequestError",
+  "message": "All required documents must be uploaded before submission",
+  "details": {
+    "missingDocuments": [
+      { "documentType": "PAN", "side": "SINGLE" }
+    ]
+  },
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+### Upload not allowed, profile prerequisites missing, or a pending upload does not match — HTTP `409`
+
+```json
+{
+  "success": false,
+  "error": "ConflictError",
+  "message": "Vehicle and location details must be completed before uploading documents",
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+### Unknown driver — HTTP `404`
+
+```json
+{
+  "success": false,
+  "error": "NotFoundError",
+  "message": "Driver with identifier 'driver-123' was not found",
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
+## Configuration
+
+```env
+ONBOARDING_JWT_SECRET=long_random_secret_at_least_16_characters
+ONBOARDING_JWT_EXPIRES_IN=7d
+AWS_REGION=ap-south-1
+S3_DRIVER_DOCUMENTS_BUCKET=private-driver-documents-bucket
+S3_SIGNED_URL_EXPIRES_IN=900
+```

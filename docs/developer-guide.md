@@ -1,0 +1,327 @@
+# HireD Developer Guide
+
+This guide explains how the repository is organized, which libraries are in use, how to run the
+backend locally, and what is active today. It is for developers joining the project—not for the
+driver-app API contract. For client integration, use the [Driver App Integration Guide](./api/driver-frontend-integration.md).
+
+## Project at a glance
+
+HireD is a logistics and fleet-management project. The repository currently contains:
+
+| Area | Location | Current state |
+| --- | --- | --- |
+| Backend API | `backend/` | Active Node.js/TypeScript service |
+| Driver authentication | `backend/src/modules/driver-auth/` | Active and mounted |
+| Driver onboarding/documents | `backend/src/modules/driver-onboarding/` | Active and mounted |
+| Database schema and migrations | `backend/prisma/` | Active PostgreSQL/Prisma schema |
+| Static driver-app prototype | `driver-app/index.js` | Prototype; not built by the backend package |
+| Static admin and B2B prototypes | `admin-panel/index.html`, `b2b-portal/index.html` | Prototype files; no configured frontend build pipeline |
+| CI/deployment | `.github/workflows/deploy.yml` | Deploys pushes to `develop` to the configured EC2 host |
+
+The backend is a **modular monolith**: one deployable Express application, split into feature
+modules rather than microservices.
+
+## Technology and library reference
+
+### Runtime
+
+| Library / tool | Version in `backend/package.json` | Why it is used |
+| --- | --- | --- |
+| Node.js | 24 in CI | JavaScript runtime |
+| TypeScript | `^5.6.3` | Strictly typed backend source |
+| Express | `^4.21.1` | HTTP application and routing |
+| PostgreSQL | 18 in `docker-compose.yml` | Primary relational database |
+| Prisma / `@prisma/client` | `^5.22.0` | Schema, migrations, generated database client |
+| Zod | `^3.23.8` | Request and environment validation |
+| JOSE | `^6.2.12` | Signing and verifying JWT access, refresh, and onboarding tokens |
+| Argon2 | `^0.45.1` | Password hashing with Argon2id |
+| Twilio | `^6.1.2` | SMS OTP verification through Twilio Verify |
+| AWS SDK S3 + S3 presigner | `^3.1148.0` | Private document storage, direct signed `PUT` upload URLs |
+| Pino / Pino Pretty | `^9.5.0` / `^11.3.0` | Structured logs; readable colored logs in development |
+| CORS | `^2.8.5` | Configurable browser cross-origin access |
+| Dotenv | `^16.4.5` | Loads `backend/.env` at startup |
+
+### Development and test tools
+
+| Tool | Use |
+| --- | --- |
+| `tsx` | Runs TypeScript directly in development and watches files |
+| `tsc` | Type-checks and builds `backend/dist/` |
+| Vitest | Unit and architecture tests |
+| Docker Compose | Runs local PostgreSQL |
+
+`firebase-admin` is installed and `backend/src/config/firebase.config.ts` exists, but it is not
+imported by the mounted driver routes. It should not be treated as part of the active driver login
+or OTP path; that path uses Twilio Verify and password login.
+
+## Repository layout
+
+```text
+CodeCrew/
+├── backend/
+│   ├── prisma/                    # Prisma schema and committed migrations
+│   ├── src/
+│   │   ├── app.ts                 # Express middleware and mounted route modules
+│   │   ├── server.ts              # HTTP startup and graceful shutdown
+│   │   ├── config/                # Environment, Twilio, database, Firebase configuration
+│   │   ├── modules/               # Feature modules
+│   │   │   ├── driver-auth/       # Registration, login, sessions, /me
+│   │   │   ├── driver-onboarding/ # Profile, signed uploads, review status
+│   │   │   └── auth/              # Generic auth scaffold; not mounted yet
+│   │   └── shared/                # Prisma lifecycle, errors, logging, response helpers
+│   └── tests/                     # Vitest unit and architecture tests
+├── docs/
+│   ├── api/                       # API and client-integration documentation
+│   └── db/                        # Schema and ER documentation
+├── docker-compose.yml             # Local PostgreSQL service
+└── .github/workflows/deploy.yml   # Develop-branch CI/deploy workflow
+```
+
+## Backend architecture
+
+### Request path
+
+```text
+HTTP request
+  → Express route
+  → controller (parse input / shape response)
+  → service (business rules)
+  → repository (Prisma persistence) or infrastructure adapter (S3/Twilio)
+  → PostgreSQL / external service
+```
+
+Feature modules keep these responsibilities separate:
+
+| Layer | Responsibility | Example |
+| --- | --- | --- |
+| Routes | HTTP verb, path, and middleware | `driver-auth.routes.ts` |
+| Controller | Parse validated request and send the response envelope | `driver-auth.controller.ts` |
+| Service | Authentication, state, and business rules | `driver-auth.service.ts` |
+| Repository | Reads/writes with Prisma only | `driver-auth.repository.ts` |
+| Validation | Zod input schemas | `driver-auth.validation.ts` |
+| Module factory | Wires repository, service, controller, and router | `index.ts` |
+
+Shared infrastructure is intentionally feature-agnostic: `shared/errors` defines application
+errors, `shared/middleware` handles logging/errors, `shared/database` owns Prisma lifecycle, and
+`shared/utils` provides response and async-handler helpers.
+
+### Mounted API modules
+
+`backend/src/app.ts` currently mounts only these feature routers:
+
+| Base path | Module | Purpose |
+| --- | --- | --- |
+| `/api/v1/driver-auth` | `driver-auth` | OTP registration, password login, token refresh/logout, current driver profile |
+| `/api/v1/driver-onboarding` | `driver-onboarding` | Vehicle/location, document upload, submission, review status |
+| `/health` | Application | Database liveness and process health |
+
+The generic `modules/auth` directory is an architectural scaffold. Its routes are not mounted and
+therefore it currently exposes no public API.
+
+## Local development setup
+
+### Prerequisites
+
+- Node.js 24 (the deployment workflow uses Node 24)
+- npm (the repository has `backend/package-lock.json`; do not substitute another package manager)
+- Docker and Docker Compose for local PostgreSQL, or access to a compatible PostgreSQL instance
+- A Twilio Verify service for real OTP verification outside development
+- AWS credentials and a private S3 bucket if testing document uploads
+
+### 1. Configure PostgreSQL
+
+Create a root `.env` file for Docker Compose. This file is ignored by Git.
+
+```env
+POSTGRES_PASSWORD=choose_a_local_password
+```
+
+Start the database:
+
+```bash
+docker compose up -d postgres
+```
+
+The default local database is exposed only on `127.0.0.1:5432`, with user/database name `hired`.
+The connection string in `backend/.env` must use the same password.
+
+### 2. Configure backend environment variables
+
+Copy `backend/.env.example` to `backend/.env`, then replace all sample secrets and values. At a
+minimum configure the following:
+
+```env
+PORT=3000
+NODE_ENV=development
+DATABASE_URL="postgresql://hired:choose_a_local_password@localhost:5432/hired?schema=public"
+CORS_ORIGIN="http://localhost:5173"
+
+JWT_ACCESS_SECRET="a-long-unique-access-secret"
+JWT_REFRESH_SECRET="a-long-unique-refresh-secret"
+ONBOARDING_JWT_SECRET="a-long-unique-onboarding-secret"
+
+TWILIO_ACCOUNT_SID="your-account-sid"
+TWILIO_AUTH_TOKEN="your-auth-token"
+TWILIO_VERIFY_SERVICE_SID="your-verify-service-sid"
+
+AWS_REGION="ap-south-1"
+S3_DRIVER_DOCUMENTS_BUCKET="your-private-driver-documents-bucket"
+```
+
+Environment behavior to know:
+
+- `JWT_ACCESS_EXPIRES_IN` defaults to `15m`; `JWT_REFRESH_EXPIRES_IN` defaults to `7d`.
+- `ONBOARDING_JWT_EXPIRES_IN` defaults to `7d`; signed S3 upload URLs default to `900` seconds.
+- In `development`, the driver OTP is fixed at `123456` and Twilio is not contacted.
+- In production, `ONBOARDING_JWT_SECRET`, `AWS_REGION`, and `S3_DRIVER_DOCUMENTS_BUCKET` are required.
+- `API_PREFIX` exists in environment configuration, but the currently mounted paths in `app.ts` are
+  explicitly `/api/v1/...`; changing `API_PREFIX` alone does not change those routes.
+
+Never commit `.env`, AWS credentials, Twilio credentials, service-account JSON, or JWT secrets.
+
+### 3. Install, generate Prisma, and migrate
+
+```bash
+cd backend
+npm ci
+npm run prisma:generate
+npm run prisma:migrate:deploy
+```
+
+Use `npm run prisma:migrate:deploy` to apply committed migrations without creating new ones. When
+intentionally changing the Prisma schema in local development, use `npm run prisma:migrate` to
+create a new migration, inspect it, and commit both the migration and `prisma/schema.prisma`.
+
+### 4. Run the API
+
+```bash
+cd backend
+npm run dev
+```
+
+The development server watches TypeScript source files. Its health endpoint is:
+
+```text
+http://localhost:3000/health
+```
+
+Build and run the compiled service instead:
+
+```bash
+cd backend
+npm run build
+npm start
+```
+
+## Backend commands
+
+Run these from `backend/`.
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the TypeScript server with file watching |
+| `npm run build` | Compile TypeScript into `dist/` |
+| `npm start` | Run the compiled `dist/server.js` |
+| `npm run lint` | Type-check source without writing build output |
+| `npm test` | Run all Vitest tests |
+| `npm run prisma:generate` | Generate Prisma client from the schema |
+| `npm run prisma:migrate` | Create/apply a development migration |
+| `npm run prisma:migrate:deploy` | Apply committed migrations only |
+
+Recommended pre-push check:
+
+```bash
+cd backend
+npm test
+npm run lint
+npm run build
+```
+
+## Database and data model
+
+Prisma's source of truth is [backend/prisma/schema.prisma](../backend/prisma/schema.prisma). The
+active driver flow uses these tables:
+
+| Table | Purpose |
+| --- | --- |
+| `drivers` | Driver identity, password hash, lifecycle status, vehicle, and preferred location |
+| `driver_refresh_tokens` | Hashed, revocable, single-use refresh tokens per driver session |
+| `driver_documents` | Private S3 object keys and document-review metadata |
+
+The schema also contains `users` and `refresh_tokens` for the future generic auth module. Those are
+not used by the mounted driver authentication flow.
+
+Driver lifecycle values are `PENDING_ONBOARDING`, `PENDING_REVIEW`, `ACTIVE`, and `SUSPENDED`.
+See [database documentation](./db/database_documentation.md) and the [ER diagram](./db/er_diagram.md)
+for broader schema context.
+
+## External integrations
+
+### Twilio Verify
+
+Registration uses Twilio Verify to send and validate SMS OTPs. The backend never persists OTP
+codes. In development, a fixed local OTP (`123456`) is accepted so developers can work without
+sending an SMS.
+
+### AWS S3
+
+Documents are private. The backend generates a signed S3 `PUT` URL, the client uploads directly to
+S3, and the backend performs a metadata check before marking an upload complete. The database stores
+the S3 object key and document metadata—not public URLs or document numbers.
+
+For browser clients, the S3 bucket must allow CORS for the driver's frontend origin and permit `PUT`
+with the `Content-Type` header. This is AWS bucket configuration, not Express CORS configuration.
+
+### Logging
+
+Pino logs structured output. Development uses `pino-pretty`; non-development environments emit the
+normal structured Pino stream. Configure severity with `LOG_LEVEL`.
+
+## Testing strategy
+
+Tests are under `backend/tests/`:
+
+| Test group | What it covers |
+| --- | --- |
+| `driver-auth.test.ts` | Driver registration, login, sessions, refresh rotation, logout, profile service |
+| `driver-onboarding.test.ts` | Onboarding rules, upload flow, documents, lifecycle transitions |
+| `driver-onboarding.controller.test.ts` | Status response mapping |
+| `architecture/` | Repository wiring and dependency-direction expectations |
+
+The current tests mock external services such as Twilio and document storage; they are not an
+end-to-end test against real Twilio, S3, or PostgreSQL. Add tests beside the affected module when
+changing behavior.
+
+## CI and deployment
+
+The GitHub Actions workflow runs on pushes to `develop` and performs:
+
+1. Checkout and Node 24 setup.
+2. `npm ci`, Prisma client generation, tests, and production build in `backend/`.
+3. File synchronization to the configured EC2 host.
+4. Docker Compose startup for PostgreSQL, Prisma `migrate deploy`, systemd restart, and health check.
+
+The workflow requires the repository secrets `EC2_SSH_KEY` and `EC2_HOST`. It expects deployment
+environment files to already exist on the server; neither repository `.env` files nor `node_modules`
+are synchronized.
+
+## Documentation map
+
+| Document | Audience |
+| --- | --- |
+| [Driver App Integration Guide](./api/driver-frontend-integration.md) | Frontend/mobile developers |
+| [Driver Auth API](./api/driver-auth.md) | Endpoint-level auth reference |
+| [Driver Onboarding API](./api/driver-onboarding.md) | Endpoint-level onboarding reference |
+| [Database documentation](./db/database_documentation.md) | Backend/data developers |
+| [Database schema](./db/schema.md) | Database reference |
+| [ER diagram](./db/er_diagram.md) | Relationship overview |
+
+## Contributor guardrails
+
+- Keep business rules in services and database calls in repositories.
+- Add validation schemas for externally supplied input.
+- Return the established response/error envelopes.
+- Do not leak password hashes, refresh-token values, permanent S3 URLs, credentials, or secrets.
+- Add focused tests for behavior changes, then run test, type-check, and build checks.
+- Commit Prisma schema changes together with their generated migration.
+- Avoid adding a library when an existing dependency or a small local utility meets the need.

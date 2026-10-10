@@ -6,6 +6,7 @@ import 'package:driver_app/features/authentication/domain/usecases/send_otp_usec
 import 'package:driver_app/features/authentication/presentation/widgets/mobile_number_field.dart';
 import 'package:driver_app/features/authentication/presentation/widgets/terms_and_privacy_text.dart';
 import 'package:driver_app/features/authentication/presentation/pages/phone_verification_screen.dart';
+import 'package:driver_app/features/authentication/presentation/pages/sign_in_screen.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/app_text_field.dart';
 import 'package:driver_app/shared/widgets/labeled_field.dart';
@@ -234,8 +235,28 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: AppDimensions.space32),
+                    const SizedBox(height: AppDimensions.space24),
                     const TermsAndPrivacyText(),
+                    const SizedBox(height: AppDimensions.space16),
+                    Center(
+                      child: TextButton(
+                        onPressed: () {
+                          Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => const SignInScreen(),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          'Already have an account? Log in',
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),

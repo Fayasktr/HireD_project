@@ -1,7 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/authentication/presentation/pages/sign_up_screen.dart';
+import 'package:driver_app/features/authentication/presentation/pages/sign_in_screen.dart';
 import 'package:driver_app/features/home/data/repositories/onboarding_status_repository_impl.dart';
 import 'package:driver_app/features/home/domain/usecases/get_onboarding_status_usecase.dart';
 import 'package:driver_app/features/home/presentation/pages/main_shell_screen.dart';
@@ -48,7 +48,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
   void _go(StartupDestination destination) {
     final page = switch (destination) {
-      GoToSignUp() => const SignUpScreen(),
+      GoToSignUp() => const SignInScreen(),
       GoToVehicleDetails() => const VehicleDetailsScreen(),
       GoToOperatingLocation() => const OperatingLocationScreen(),
       GoToDocumentOnboarding(:final initialType, :final openConsent) =>

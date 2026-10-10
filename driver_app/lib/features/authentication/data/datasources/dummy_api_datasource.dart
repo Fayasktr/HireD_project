@@ -1,5 +1,6 @@
 import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/features/authentication/data/datasources/auth_remote_datasource.dart';
+import 'package:driver_app/features/authentication/data/models/login_result_model.dart';
 import 'package:driver_app/features/authentication/data/models/otp_result_model.dart';
 import 'package:driver_app/features/authentication/data/models/register_result_model.dart';
 import 'package:driver_app/features/authentication/data/models/verify_otp_result_model.dart';
@@ -40,6 +41,29 @@ class DummyApiDatasource implements AuthRemoteDataSource {
       nextStep: 'UPLOAD_DOCUMENTS',
       onboardingToken: 'eyJ.dummy.onboarding.token',
       timestamp: DateTime.now().toUtc(),
+    );
+  }
+
+  @override
+  Future<LoginResultModel> login({
+    required String email,
+    required String password,
+  }) async {
+    await Future<void>.delayed(const Duration(seconds: 1));
+
+    if (email.trim().isEmpty || password.length < 8) {
+      throw const ServerException('Invalid email or password');
+    }
+
+    return LoginResultModel(
+      success: true,
+      message: 'Driver login successful',
+      driverId: 'driver-id',
+      phone: '+919999999999',
+      status: 'PENDING_ONBOARDING',
+      accessToken: 'eyJ.dummy.access.token',
+      refreshToken: 'eyJ.dummy.refresh.token',
+      onboardingToken: 'eyJ.dummy.onboarding.token',
     );
   }
 

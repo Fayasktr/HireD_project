@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:driver_app/core/constants/api_constants.dart';
 import 'package:driver_app/core/error/exceptions.dart';
+import 'package:driver_app/features/authentication/data/models/login_result_model.dart';
 import 'package:driver_app/features/authentication/data/models/otp_result_model.dart';
 import 'package:driver_app/features/authentication/data/models/register_result_model.dart';
 import 'package:driver_app/features/authentication/data/models/verify_otp_result_model.dart';
@@ -16,6 +17,12 @@ abstract class AuthRemoteDataSource {
     required String phone,
     required String password,
     required String otp,
+  });
+
+  /// POST `/driver-auth/login` with `{ "email", "password" }`.
+  Future<LoginResultModel> login({
+    required String email,
+    required String password,
   });
 
   /// POST `/driver-auth/send-otp` with `{ "email": email, "phone": phone }`.
@@ -59,6 +66,19 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       fallbackMessage: 'Failed to register driver',
     );
     return RegisterResultModel.fromJson(body);
+  }
+
+  @override
+  Future<LoginResultModel> login({
+    required String email,
+    required String password,
+  }) async {
+    final body = await _postJson(
+      path: ApiConstants.login,
+      body: {'email': email, 'password': password},
+      fallbackMessage: 'Failed to log in',
+    );
+    return LoginResultModel.fromJson(body);
   }
 
   @override

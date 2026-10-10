@@ -1,6 +1,7 @@
 import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/authentication/data/datasources/auth_remote_datasource.dart';
+import 'package:driver_app/features/authentication/domain/entities/login_result.dart';
 import 'package:driver_app/features/authentication/domain/entities/otp_result.dart';
 import 'package:driver_app/features/authentication/domain/entities/register_result.dart';
 import 'package:driver_app/features/authentication/domain/entities/verify_otp_result.dart';
@@ -31,6 +32,32 @@ class AuthRepositoryImpl implements AuthRepository {
       );
       if (!result.success) {
         return Left(ServerFailure(result.message));
+      }
+      return Right(result);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, LoginResult>> login({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final result = await _remoteDataSource.login(
+        email: email,
+        password: password,
+      );
+      if (!result.success) {
+        return Left(ServerFailure(result.message));
+      }
+      if (result.accessToken.isEmpty || result.refreshToken.isEmpty) {
+        return const Left(ServerFailure('Login response missing tokens'));
       }
       return Right(result);
     } on ServerException catch (e) {

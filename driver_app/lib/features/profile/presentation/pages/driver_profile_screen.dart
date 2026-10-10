@@ -1,10 +1,10 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/authentication/presentation/pages/sign_in_screen.dart';
 import 'package:driver_app/features/home/presentation/content/home_strings.dart';
 import 'package:driver_app/features/home/presentation/providers/onboarding_status_provider.dart';
-import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
 import 'package:driver_app/features/profile/presentation/pages/driver_documents_screen.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_menu_section.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
@@ -153,15 +153,24 @@ class DriverProfileScreen extends ConsumerWidget {
   }
 
   Future<void> _logOut(BuildContext context, WidgetRef ref) async {
-    await OnboardingInjector.createLocalDataSource().clearSession();
-    ref.invalidate(onboardingStatusProvider);
+    final outcome = await AuthInjector.createLogoutDriverUseCase()();
     if (!context.mounted) return;
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => const SignInScreen(),
-      ),
-      (_) => false,
+
+    await outcome.fold(
+      (failure) async {
+        AppSnackBar.error(context, failure.message);
+      },
+      (_) async {
+        ref.invalidate(onboardingStatusProvider);
+        if (!context.mounted) return;
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => const SignInScreen(),
+          ),
+          (_) => false,
+        );
+      },
     );
   }
 }

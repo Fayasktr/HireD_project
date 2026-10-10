@@ -3,8 +3,7 @@ import 'dart:async';
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/authentication/data/datasources/auth_remote_datasource.dart';
-import 'package:driver_app/features/authentication/data/repositories/auth_repository_impl.dart';
+import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/authentication/domain/usecases/register_driver_usecase.dart';
 import 'package:driver_app/features/authentication/domain/usecases/send_otp_usecase.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
@@ -60,7 +59,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   @override
   void initState() {
     super.initState();
-    final repository = AuthRepositoryImpl(AuthRemoteDataSourceImpl());
+    final repository = AuthInjector.createAuthRepository();
     _registerDriverUseCase = RegisterDriverUseCase(repository);
     _sendOtpUseCase = SendOtpUseCase(repository);
     _resendSecondsRemaining = widget.resendCooldownSeconds;

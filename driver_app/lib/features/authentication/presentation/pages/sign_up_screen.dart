@@ -1,7 +1,6 @@
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/utils/validator.dart';
-import 'package:driver_app/features/authentication/data/datasources/auth_remote_datasource.dart';
-import 'package:driver_app/features/authentication/data/repositories/auth_repository_impl.dart';
+import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/authentication/domain/usecases/send_otp_usecase.dart';
 import 'package:driver_app/features/authentication/presentation/widgets/mobile_number_field.dart';
 import 'package:driver_app/features/authentication/presentation/widgets/terms_and_privacy_text.dart';
@@ -47,9 +46,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   void initState() {
     super.initState();
-    _sendOtpUseCase = SendOtpUseCase(
-      AuthRepositoryImpl(AuthRemoteDataSourceImpl()),
-    );
+    _sendOtpUseCase = SendOtpUseCase(AuthInjector.createAuthRepository());
     for (final c in [
       _fullNameController,
       _mobileController,

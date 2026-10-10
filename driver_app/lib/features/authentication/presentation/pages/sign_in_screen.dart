@@ -1,15 +1,10 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/utils/validator.dart';
-import 'package:driver_app/features/authentication/data/datasources/auth_remote_datasource.dart';
-import 'package:driver_app/features/authentication/data/repositories/auth_repository_impl.dart';
+import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/authentication/domain/usecases/login_driver_usecase.dart';
 import 'package:driver_app/features/authentication/presentation/pages/dummy_login_home_screen.dart';
 import 'package:driver_app/features/authentication/presentation/pages/sign_up_screen.dart';
-import 'package:driver_app/features/home/data/repositories/onboarding_status_repository_impl.dart';
-import 'package:driver_app/features/home/domain/usecases/get_onboarding_status_usecase.dart';
-import 'package:driver_app/features/onboardings/data/datasources/onboarding_remote_datasource.dart';
-import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/app_text_field.dart';
 import 'package:driver_app/shared/widgets/labeled_field.dart';
@@ -42,17 +37,7 @@ class _SignInScreenState extends State<SignInScreen> {
   @override
   void initState() {
     super.initState();
-    final local = OnboardingInjector.createLocalDataSource();
-    _loginDriverUseCase = LoginDriverUseCase(
-      authRepository: AuthRepositoryImpl(AuthRemoteDataSourceImpl()),
-      local: local,
-      getOnboardingStatus: GetOnboardingStatusUseCase(
-        OnboardingStatusRepositoryImpl(
-          remote: OnboardingRemoteDataSourceImpl(),
-          local: local,
-        ),
-      ),
-    );
+    _loginDriverUseCase = AuthInjector.createLoginDriverUseCase();
     for (final c in [_emailController, _passwordController]) {
       c.addListener(() => setState(() {}));
     }

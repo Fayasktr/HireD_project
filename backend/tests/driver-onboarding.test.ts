@@ -35,7 +35,6 @@ function makeStorage(): DriverDocumentStorage {
   return {
     createUploadUrl: vi.fn().mockResolvedValue({ uploadUrl: 'https://s3.example.test/upload', expiresAt: '2026-01-01T00:00:00.000Z' }),
     getObjectMetadata: vi.fn().mockResolvedValue({ contentType: 'application/pdf', sizeBytes: 100 }),
-    deleteObject: vi.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -76,14 +75,14 @@ describe('Driver onboarding', () => {
     expect(repository.startDocumentUpload).toHaveBeenCalledWith('driver-1', 'PAN', 'SINGLE', result.objectKey);
   });
 
-  it('allows a rejected document to be replaced while documents are under review and deletes its old S3 object', async () => {
+  it('allows a rejected document to be replaced while documents are under review using the existing S3 key', async () => {
     const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', side: 'SINGLE', objectKey: 'driver-documents/driver-1/PAN/SINGLE/old', status: 'REJECTED' };
     const repository = makeRepository([document], 'PENDING_REVIEW');
     const storage = makeStorage();
-    await new DriverOnboardingService(repository, storage).requestUploadUrl('driver-1', { documentType: 'PAN', contentType: 'application/pdf' });
+    const result = await new DriverOnboardingService(repository, storage).requestUploadUrl('driver-1', { documentType: 'PAN', contentType: 'application/pdf' });
 
-    expect(storage.deleteObject).toHaveBeenCalledWith(document.objectKey);
-    expect(repository.startDocumentUpload).toHaveBeenCalled();
+    expect(result.objectKey).toBe(document.objectKey);
+    expect(repository.startDocumentUpload).toHaveBeenCalledWith('driver-1', 'PAN', 'SINGLE', document.objectKey);
   });
 
   it('does not allow an approved document to be replaced', async () => {

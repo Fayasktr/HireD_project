@@ -166,8 +166,8 @@ Content-Type: application/json
 
 The backend verifies the object exists in S3, its MIME type, and its size before recording it as
 uploaded. A driver can replace a document while onboarding is pending or under review, unless that
-specific document has already been approved. Replacing a document deletes its previous S3 object;
-only the newly requested upload is retained.
+specific document has already been approved. Replacing a document reuses its existing S3 object key,
+so the direct upload overwrites the previous file and only the new file is retained.
 
 ## Read onboarding status
 

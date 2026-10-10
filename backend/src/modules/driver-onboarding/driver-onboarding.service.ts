@@ -41,10 +41,9 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     await this.ensureDocumentsCanBeChanged(driverId);
     const existingDocument = await this.repository.findDocument(driverId, dto.documentType, side);
     if (existingDocument?.status === 'APPROVED') throw new ConflictError('An approved document cannot be replaced');
-    const objectKey = `driver-documents/${driverId}/${dto.documentType}/${side}/${randomUUID()}`;
+    // Reuse the existing key so the direct S3 upload overwrites the prior file in place.
+    const objectKey = existingDocument?.objectKey ?? `driver-documents/${driverId}/${dto.documentType}/${side}/${randomUUID()}`;
     const upload = await this.storage.createUploadUrl(objectKey, dto.contentType);
-    // S3 deletion is idempotent, including when a previous upload URL was never used.
-    if (existingDocument) await this.storage.deleteObject(existingDocument.objectKey);
     await this.repository.startDocumentUpload(driverId, dto.documentType, side, objectKey);
     return { objectKey, ...upload };
   }

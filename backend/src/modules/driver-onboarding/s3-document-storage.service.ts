@@ -1,4 +1,4 @@
-import { DeleteObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { HeadObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { env } from '../../config/env.config.js';
@@ -11,7 +11,6 @@ export interface StoredObjectMetadata {
 export interface DriverDocumentStorage {
   createUploadUrl(objectKey: string, contentType: string): Promise<{ uploadUrl: string; expiresAt: string }>;
   getObjectMetadata(objectKey: string): Promise<StoredObjectMetadata>;
-  deleteObject(objectKey: string): Promise<void>;
 }
 
 function bucket(): string {
@@ -34,9 +33,5 @@ export class S3DriverDocumentStorage implements DriverDocumentStorage {
   async getObjectMetadata(objectKey: string): Promise<StoredObjectMetadata> {
     const result = await client().send(new HeadObjectCommand({ Bucket: bucket(), Key: objectKey }));
     return { contentType: result.ContentType, sizeBytes: result.ContentLength };
-  }
-
-  async deleteObject(objectKey: string): Promise<void> {
-    await client().send(new DeleteObjectCommand({ Bucket: bucket(), Key: objectKey }));
   }
 }

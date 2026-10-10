@@ -84,15 +84,9 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<Either<Failure, OtpResult>> sendOtp({
-    required String email,
-    required String phone,
-  }) async {
+  Future<Either<Failure, OtpResult>> sendOtp(String phone) async {
     try {
-      final result = await _remoteDataSource.sendOtp(
-        email: email,
-        phone: phone,
-      );
+      final result = await _remoteDataSource.sendOtp(phone);
       if (!result.success) {
         return Left(ServerFailure(result.message));
       }

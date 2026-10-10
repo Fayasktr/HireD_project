@@ -25,11 +25,8 @@ abstract class AuthRepository {
   /// Invalidates the server session for [refreshToken].
   Future<Either<Failure, Unit>> logout({required String refreshToken});
 
-  /// Sends an OTP and checks that [email] / [phone] are not already registered.
-  Future<Either<Failure, OtpResult>> sendOtp({
-    required String email,
-    required String phone,
-  });
+  /// Sends an OTP to [phone] in international format (e.g. `+919999999999`).
+  Future<Either<Failure, OtpResult>> sendOtp(String phone);
 
   /// Verifies [otp] for [phone] in international format.
   Future<Either<Failure, VerifyOtpResult>> verifyOtp({

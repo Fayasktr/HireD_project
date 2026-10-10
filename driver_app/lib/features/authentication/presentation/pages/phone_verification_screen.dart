@@ -94,10 +94,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
     if (_isResending || _resendSecondsRemaining > 0) return;
 
     setState(() => _isResending = true);
-    final outcome = await _sendOtpUseCase(
-      email: widget.email,
-      phone: widget.phoneNumber,
-    );
+    final outcome = await _sendOtpUseCase(widget.phoneNumber);
 
     if (!mounted) return;
     setState(() => _isResending = false);

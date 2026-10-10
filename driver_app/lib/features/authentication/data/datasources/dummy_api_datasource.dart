@@ -10,7 +10,10 @@ import 'package:driver_app/features/authentication/data/models/verify_otp_result
 /// Kept for offline/dev use. Production screens wire [AuthRemoteDataSourceImpl].
 class DummyApiDatasource implements AuthRemoteDataSource {
   static const _conflictEmail = 'test@gmail.com';
-  static const _conflictMessage =
+  static const _conflictPhone = '+919999999998';
+  static const _conflictPhoneMessage =
+      'A driver with this phone already exists';
+  static const _conflictEmailOrPhoneMessage =
       'A driver with this email or phone already exists';
   static const _validOtp = '123456';
   static const _invalidOtpMessage = 'Invalid or expired phone OTP';
@@ -30,7 +33,7 @@ class DummyApiDatasource implements AuthRemoteDataSource {
     }
 
     if (email.trim().toLowerCase() == _conflictEmail) {
-      throw const ServerException(_conflictMessage);
+      throw const ServerException(_conflictEmailOrPhoneMessage);
     }
 
     return RegisterResultModel(
@@ -76,14 +79,11 @@ class DummyApiDatasource implements AuthRemoteDataSource {
   }
 
   @override
-  Future<OtpResultModel> sendOtp({
-    required String email,
-    required String phone,
-  }) async {
+  Future<OtpResultModel> sendOtp(String phone) async {
     await Future<void>.delayed(const Duration(seconds: 2));
 
-    if (email.trim().toLowerCase() == _conflictEmail) {
-      throw const ServerException(_conflictMessage);
+    if (phone.trim() == _conflictPhone) {
+      throw const ServerException(_conflictPhoneMessage);
     }
 
     return OtpResultModel(

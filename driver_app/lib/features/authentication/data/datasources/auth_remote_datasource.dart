@@ -28,13 +28,8 @@ abstract class AuthRemoteDataSource {
   /// POST `/driver-auth/logout` with `{ "refreshToken" }`.
   Future<void> logout({required String refreshToken});
 
-  /// POST `/driver-auth/send-otp` with `{ "email": email, "phone": phone }`.
-  ///
-  /// Also checks whether the email or phone already exists.
-  Future<OtpResultModel> sendOtp({
-    required String email,
-    required String phone,
-  });
+  /// POST `/driver-auth/send-otp` with `{ "phone": phone }`.
+  Future<OtpResultModel> sendOtp(String phone);
 
   /// POST `/driver-auth/verify` with `{ "phone": phone, "otp": otp }`.
   Future<VerifyOtpResultModel> verifyOtp({
@@ -94,13 +89,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<OtpResultModel> sendOtp({
-    required String email,
-    required String phone,
-  }) async {
+  Future<OtpResultModel> sendOtp(String phone) async {
     final body = await _postJson(
       path: ApiConstants.sendOtp,
-      body: {'email': email, 'phone': phone},
+      body: {'phone': phone},
       fallbackMessage: 'Failed to send OTP',
     );
     return OtpResultModel.fromJson(body);

@@ -86,7 +86,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     setState(() => _isSubmitting = true);
 
-    final outcome = await _sendOtpUseCase(email: email, phone: phone);
+    final outcome = await _sendOtpUseCase(phone);
 
     if (!mounted) return;
     setState(() => _isSubmitting = false);

@@ -5,6 +5,7 @@ import 'package:driver_app/features/authentication/domain/usecases/logout_driver
 import 'package:driver_app/features/home/data/repositories/onboarding_status_repository_impl.dart';
 import 'package:driver_app/features/home/domain/usecases/get_onboarding_status_usecase.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
+import 'package:driver_app/features/splash/domain/usecases/resolve_startup_destination_usecase.dart';
 
 /// Builds the object graph for authentication use cases.
 class AuthInjector {
@@ -32,4 +33,18 @@ class AuthInjector {
         authRepository: createAuthRepository(),
         local: OnboardingInjector.createLocalDataSource(),
       );
+
+  /// Same resume routing used by splash after a successful login.
+  static ResolveStartupDestinationUseCase createResolveStartupDestination() {
+    final local = OnboardingInjector.createLocalDataSource();
+    return ResolveStartupDestinationUseCase(
+      local: local,
+      getOnboardingStatus: GetOnboardingStatusUseCase(
+        OnboardingStatusRepositoryImpl(
+          remote: OnboardingInjector.createRemoteDataSource(),
+          local: local,
+        ),
+      ),
+    );
+  }
 }

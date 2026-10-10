@@ -3,8 +3,9 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/utils/validator.dart';
 import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/authentication/domain/usecases/login_driver_usecase.dart';
-import 'package:driver_app/features/authentication/presentation/pages/dummy_login_home_screen.dart';
 import 'package:driver_app/features/authentication/presentation/pages/sign_up_screen.dart';
+import 'package:driver_app/features/splash/domain/usecases/resolve_startup_destination_usecase.dart';
+import 'package:driver_app/features/splash/presentation/navigation/startup_destination_page.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/app_text_field.dart';
 import 'package:driver_app/shared/widgets/labeled_field.dart';
@@ -26,6 +27,7 @@ class _SignInScreenState extends State<SignInScreen> {
   final _passwordController = TextEditingController();
 
   late final LoginDriverUseCase _loginDriverUseCase;
+  late final ResolveStartupDestinationUseCase _resolveStartupDestination;
 
   bool _obscurePassword = true;
   bool _isSubmitting = false;
@@ -38,6 +40,7 @@ class _SignInScreenState extends State<SignInScreen> {
   void initState() {
     super.initState();
     _loginDriverUseCase = AuthInjector.createLoginDriverUseCase();
+    _resolveStartupDestination = AuthInjector.createResolveStartupDestination();
     for (final c in [_emailController, _passwordController]) {
       c.addListener(() => setState(() {}));
     }
@@ -63,19 +66,25 @@ class _SignInScreenState extends State<SignInScreen> {
     );
 
     if (!mounted) return;
+
+    final failure = outcome.fold((error) => error, (_) => null);
+    if (failure != null) {
+      setState(() => _isSubmitting = false);
+      AppSnackBar.error(context, failure.message);
+      return;
+    }
+
+    // Same resume rules as splash → MainShell / onboarding / auth.
+    final destination = await _resolveStartupDestination();
+    if (!mounted) return;
     setState(() => _isSubmitting = false);
 
-    outcome.fold(
-      (failure) => AppSnackBar.error(context, failure.message),
-      (result) {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute<void>(
-            builder: (_) => DummyLoginHomeScreen(loginResult: result),
-          ),
-          (_) => false,
-        );
-      },
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => pageForStartupDestination(destination),
+      ),
+      (_) => false,
     );
   }
 

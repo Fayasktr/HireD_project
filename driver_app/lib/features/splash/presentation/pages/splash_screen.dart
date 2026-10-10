@@ -1,16 +1,12 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/authentication/presentation/pages/sign_in_screen.dart';
 import 'package:driver_app/features/home/data/repositories/onboarding_status_repository_impl.dart';
 import 'package:driver_app/features/home/domain/usecases/get_onboarding_status_usecase.dart';
-import 'package:driver_app/features/home/presentation/pages/main_shell_screen.dart';
+import 'package:driver_app/features/onboardings/data/datasources/onboarding_remote_datasource.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
-import 'package:driver_app/features/onboardings/presentation/pages/document_onboarding_flow.dart';
-import 'package:driver_app/features/onboardings/presentation/pages/operating_location_screen.dart';
-import 'package:driver_app/features/onboardings/presentation/pages/vehicle_details_screen.dart';
-import 'package:driver_app/features/splash/domain/entities/startup_destination.dart';
 import 'package:driver_app/features/splash/domain/usecases/resolve_startup_destination_usecase.dart';
+import 'package:driver_app/features/splash/presentation/navigation/startup_destination_page.dart';
 import 'package:flutter/material.dart';
 
 /// Cold-start gate: restores session and routes into auth / onboarding / home.
@@ -34,7 +30,7 @@ class _SplashScreenState extends State<SplashScreen> {
       local: local,
       getOnboardingStatus: GetOnboardingStatusUseCase(
         OnboardingStatusRepositoryImpl(
-          remote: OnboardingInjector.createRemoteDataSource(),
+          remote: OnboardingRemoteDataSourceImpl(),
           local: local,
         ),
       ),
@@ -42,24 +38,11 @@ class _SplashScreenState extends State<SplashScreen> {
 
     final destination = await resolve();
     if (!mounted) return;
-    _go(destination);
-  }
-
-  void _go(StartupDestination destination) {
-    final page = switch (destination) {
-      GoToSignUp() => const SignInScreen(),
-      GoToVehicleDetails() => const VehicleDetailsScreen(),
-      GoToOperatingLocation() => const OperatingLocationScreen(),
-      GoToDocumentOnboarding(:final initialType, :final openConsent) =>
-        DocumentOnboardingFlow(
-          initialType: initialType,
-          openConsent: openConsent,
-        ),
-      GoToHome() => const MainShellScreen(),
-    };
 
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => page),
+      MaterialPageRoute<void>(
+        builder: (_) => pageForStartupDestination(destination),
+      ),
     );
   }
 

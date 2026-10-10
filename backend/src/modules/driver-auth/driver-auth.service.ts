@@ -28,9 +28,15 @@ export class DriverAuthService implements IDriverAuthService {
     if (await this.repository.findByPhone(normalizedPhone)) {
       throw new ConflictError('A driver with this phone already exists');
     }
+
+    // dev mock otp
+    if (env.NODE_ENV === 'development') return;
+
     await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verifications.create({ to: normalizedPhone, channel: 'sms' });
   }
   async verifyOtp(dto: VerifyOtpDto): Promise<void> {
+    if (env.NODE_ENV === 'development' && dto.otp === '123456') return;
+
     const check = await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verificationChecks.create({ to: dto.phone.trim(), code: dto.otp });
     if (check.status !== 'approved') throw new ConflictError('Invalid or expired phone OTP');
   }
@@ -38,6 +44,10 @@ export class DriverAuthService implements IDriverAuthService {
     // Twilio confirms that the OTP is correct.
     const check = await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verificationChecks.create({ to: dto.phone.trim(), code: dto.otp });
     if (check.status !== 'approved') throw new ConflictError('Invalid or expired phone OTP');
+    if (!(env.NODE_ENV === 'development' && dto.otp === '123456')) {
+      const check = await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verificationChecks.create({ to: dto.phone.trim(), code: dto.otp });
+      if (check.status !== 'approved') throw new ConflictError('Invalid or expired phone OTP');
+    }
     // Normalize contact details before checking for duplicates.
     const email = dto.email.toLowerCase().trim(); const phone = dto.phone.trim();
     if (await this.repository.findByEmailOrPhone(email, phone)) throw new ConflictError('A driver with this email or phone already exists');

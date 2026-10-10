@@ -18,11 +18,12 @@ class OnboardingStatusRepositoryImpl implements OnboardingStatusRepository {
   @override
   Future<Either<Failure, OnboardingStatus>> getStatus() async {
     try {
-      final token = await _local.readOnBoardingToken();
+      // Prefer onboarding token while pending; access token after approval.
+      final token = await _local.tokens.readBearerForOnboardingApi();
       if (token == null || token.isEmpty) {
         return const Left(
           UnauthorizedFailure(
-            'Onboarding session missing. Please sign in again',
+            'Session missing. Please sign in again',
           ),
         );
       }

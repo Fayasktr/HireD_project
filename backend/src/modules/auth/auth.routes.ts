@@ -1,6 +1,7 @@
 /**
  * ==============================================================================
  * Auth Routes: HTTP Route Definitions (V/Routes in MVCS)
+ * File: auth.routes.ts (Standardized Full Dot Notation)
  * Mounts security middlewares (honeypot trap, Zod validation) and controller methods
  * ==============================================================================
  */
@@ -8,7 +9,7 @@
 import { Router } from 'express';
 import { IAuthController } from './auth.controller.js';
 import { honeypotTrap, validateBody } from './auth.middleware.js';
-import { adminLoginSchema, loginSchema, registerSchema } from './auth.schemas.js';
+import { adminLoginSchema, loginSchema, registerSchema } from './auth.validation.js';
 
 export function createAuthRouter(controller: IAuthController): Router {
   const router = Router();

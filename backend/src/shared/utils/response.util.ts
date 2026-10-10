@@ -1,32 +1,57 @@
+// ==============================================================================
+// Shared API Response Utility (Standard JSON Envelopes)
+// Follows Section 8.4 of architecture.md
+// ==============================================================================
+
 import { Response } from 'express';
 import { ApiResponse } from '../types/common.types.js';
 
 export function sendSuccess<T>(
   res: Response,
   data?: T,
-  message?: string,
-  statusCode = 200
+  message = 'Operation successful',
+  statusCode = 200,
+  meta?: Record<string, unknown>
 ): Response {
+  const req = (res as any).req;
+  const requestId = req?.headers?.['x-request-id'] as string | undefined;
+
   const payload: ApiResponse<T> = {
     success: true,
+    statusCode,
     message,
     data,
-    timestamp: new Date().toISOString(),
+    meta: {
+      timestamp: new Date().toISOString(),
+      requestId,
+      ...meta,
+    },
   };
+
   return res.status(statusCode).json(payload);
 }
 
 export function sendError(
   res: Response,
-  error: string,
-  message?: string,
-  statusCode = 500
+  code: string,
+  message: string,
+  statusCode = 400,
+  details?: unknown
 ): Response {
+  const req = (res as any).req;
+  const requestId = req?.headers?.['x-request-id'] as string | undefined;
+
   const payload: ApiResponse = {
     success: false,
-    error,
-    message,
+    statusCode,
+    error: {
+      code,
+      message,
+      details: details ?? null,
+    },
     timestamp: new Date().toISOString(),
+    requestId,
   };
+
   return res.status(statusCode).json(payload);
 }

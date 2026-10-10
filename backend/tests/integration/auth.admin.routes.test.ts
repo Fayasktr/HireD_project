@@ -1,6 +1,7 @@
 /**
  * ==============================================================================
- * US-001: Admin Secure Login Test Suite (Vitest + Supertest)
+ * Integration Test: US-001 Admin Secure Login Routes
+ * File: backend/tests/integration/auth.admin.routes.test.ts (Standardized Full Dot Notation per agent.md)
  * Validates Happy Path, Bcrypt Verification, JWT Issuance, HttpOnly Cookie,
  * Brute-Force Lockout (5 attempts), Honeypot Trap (Tarpit Delay), and Zod Validation
  * ==============================================================================
@@ -220,7 +221,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     });
   });
 
-  it('Scenario 1 (Happy Path): Authenticates valid admin, returns JWT, and sets HttpOnly cookie', async () => {
+  it('Scenario 1 (Happy Path): Authenticates valid admin, returns standard envelope, JWT, and sets HttpOnly cookie', async () => {
     const res = await request(app)
       .post('/api/v1/auth/admin/login')
       .send({
@@ -230,7 +231,9 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
       });
 
     expect(res.status).toBe(200);
-    expect(res.body.status).toBe('success');
+    expect(res.body.success).toBe(true);
+    expect(res.body.statusCode).toBe(200);
+    expect(res.body.message).toBe('Admin authenticated successfully.');
     expect(res.body.data.accessToken).toBeDefined();
     expect(res.body.data.expiresIn).toBe(900);
     expect(res.body.data.user.email).toBe('ops@hired.com');
@@ -254,7 +257,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     expect(refreshCookie).toContain('SameSite=Strict');
   });
 
-  it('Scenario 2: Returns 401 INVALID_CREDENTIALS for incorrect password', async () => {
+  it('Scenario 2: Returns 401 INVALID_CREDENTIALS for incorrect password with standard error envelope', async () => {
     const res = await request(app)
       .post('/api/v1/auth/admin/login')
       .send({
@@ -263,9 +266,10 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
       });
 
     expect(res.status).toBe(401);
-    expect(res.body.status).toBe('error');
-    expect(res.body.code).toBe('INVALID_CREDENTIALS');
-    expect(res.body.message).toBe('Invalid email or password.');
+    expect(res.body.success).toBe(false);
+    expect(res.body.statusCode).toBe(401);
+    expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
+    expect(res.body.error.message).toBe('Invalid email or password.');
 
     const failedAttempts = await inMemoryRepo.getFailedAttempts('ops@hired.com');
     expect(failedAttempts).toBe(1);
@@ -280,7 +284,8 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
       });
 
     expect(res.status).toBe(401);
-    expect(res.body.code).toBe('INVALID_CREDENTIALS');
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
   });
 
   it('Scenario 4 (Brute-Force Lockout): Locks account after 5 failed attempts with 429 response', async () => {
@@ -304,8 +309,9 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
       });
 
     expect(lockoutRes.status).toBe(429);
-    expect(lockoutRes.body.status).toBe('error');
-    expect(lockoutRes.body.code).toBe('ACCOUNT_TEMPORARILY_LOCKED');
+    expect(lockoutRes.body.success).toBe(false);
+    expect(lockoutRes.body.statusCode).toBe(429);
+    expect(lockoutRes.body.error.code).toBe('ACCOUNT_TEMPORARILY_LOCKED');
     expect(lockoutRes.headers['retry-after']).toBeDefined();
   });
 
@@ -322,7 +328,8 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     const elapsed = Date.now() - startTime;
     expect(elapsed).toBeGreaterThanOrEqual(2400); // 2500ms tarpit delay
     expect(res.status).toBe(401);
-    expect(res.body.code).toBe('INVALID_CREDENTIALS');
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
   });
 
   it('Scenario 6: Validates payload and rejects short password or invalid email format with 400', async () => {
@@ -334,9 +341,9 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
       });
 
     expect(res.status).toBe(400);
-    expect(res.body.status).toBe('error');
-    expect(res.body.code).toBe('VALIDATION_ERROR');
-    expect(res.body.errors.length).toBeGreaterThanOrEqual(2);
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.details.length).toBeGreaterThanOrEqual(2);
   });
 
   it('Scenario 7: Rejects non-admin users attempting to log in via admin desk', async () => {
@@ -356,7 +363,8 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
       });
 
     expect(res.status).toBe(401);
-    expect(res.body.code).toBe('INVALID_CREDENTIALS');
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
   });
 
   it('Scenario 8: Rejects suspended admin account with 403 ACCOUNT_SUSPENDED', async () => {
@@ -376,6 +384,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
       });
 
     expect(res.status).toBe(403);
-    expect(res.body.code).toBe('ACCOUNT_SUSPENDED');
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('ACCOUNT_SUSPENDED');
   });
 });

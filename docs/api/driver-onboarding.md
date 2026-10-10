@@ -165,7 +165,9 @@ Content-Type: application/json
 ```
 
 The backend verifies the object exists in S3, its MIME type, and its size before recording it as
-uploaded. A driver can replace a document while their status is `PENDING_ONBOARDING`.
+uploaded. A driver can replace a document while onboarding is pending or under review, unless that
+specific document has already been approved. Replacing a document deletes its previous S3 object;
+only the newly requested upload is retained.
 
 ## Read onboarding status
 
@@ -174,7 +176,7 @@ GET /api/v1/driver-onboarding/status
 Authorization: Bearer <onboardingToken>
 ```
 
-The response contains the driver's current status, the next required step, the saved profile, and
+The response contains the driver's name, current status, the next required step, the saved profile, and
 six checklist entries: PCC, PAN, Aadhaar front/back, and driving-licence front/back. An image not
 yet uploaded is returned with status `MISSING`.
 
@@ -185,6 +187,7 @@ yet uploaded is returned with status `MISSING`.
   "success": true,
   "data": {
     "driverId": "driver-123",
+    "name": "Driver Name",
     "status": "PENDING_ONBOARDING",
     "nextStep": "UPLOAD_DOCUMENTS",
     "location": {

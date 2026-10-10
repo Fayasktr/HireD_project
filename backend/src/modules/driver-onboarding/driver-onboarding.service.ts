@@ -37,18 +37,22 @@ export class DriverOnboardingService implements IDriverOnboardingService {
 
   async requestUploadUrl(driverId: string, dto: UploadUrlRequest): Promise<UploadUrlResult> {
     this.validateContentType(dto.contentType);
-    await this.ensureUploadAllowed(driverId);
     const side = this.resolveSide(dto.documentType, dto.side);
+    await this.ensureDocumentsCanBeChanged(driverId);
+    const existingDocument = await this.repository.findDocument(driverId, dto.documentType, side);
+    if (existingDocument?.status === 'APPROVED') throw new ConflictError('An approved document cannot be replaced');
     const objectKey = `driver-documents/${driverId}/${dto.documentType}/${side}/${randomUUID()}`;
+    const upload = await this.storage.createUploadUrl(objectKey, dto.contentType);
+    // S3 deletion is idempotent, including when a previous upload URL was never used.
+    if (existingDocument) await this.storage.deleteObject(existingDocument.objectKey);
     await this.repository.startDocumentUpload(driverId, dto.documentType, side, objectKey);
-    const signedUrl = await this.storage.createUploadUrl(objectKey, dto.contentType);
-    return { objectKey, ...signedUrl };
+    return { objectKey, ...upload };
   }
 
   async completeUpload(driverId: string, dto: CompleteDocumentUploadDto): Promise<void> {
     this.validateContentType(dto.contentType);
     this.validateSize(dto.sizeBytes);
-    await this.ensureUploadAllowed(driverId);
+    await this.ensureDocumentsCanBeChanged(driverId);
     const side = this.resolveSide(dto.documentType, dto.side);
     const document = await this.repository.findDocument(driverId, dto.documentType, side);
     if (!document || document.status !== 'PENDING_UPLOAD' || document.objectKey !== dto.objectKey) {
@@ -91,9 +95,13 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   }
 
   async submit(driverId: string): Promise<void> {
-    await this.ensureUploadAllowed(driverId);
+    await this.ensureDocumentsCanBeChanged(driverId);
     const documents = await this.repository.findDocuments(driverId);
-    const missing = REQUIRED_DOCUMENTS.filter(({ documentType, side }) => !documents.some((document) => document.documentType === documentType && document.side === side && document.status === 'UPLOADED'));
+    const missing = REQUIRED_DOCUMENTS.filter(({ documentType, side }) => !documents.some((document) =>
+      document.documentType === documentType
+      && document.side === side
+      && (document.status === 'UPLOADED' || document.status === 'APPROVED'),
+    ));
     if (missing.length > 0) throw new BadRequestError('All required documents must be uploaded before submission', { missingDocuments: missing });
     await this.repository.submitDocumentsForReview(driverId);
   }
@@ -104,9 +112,11 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     return driver;
   }
 
-  private async ensureUploadAllowed(driverId: string): Promise<void> {
+  private async ensureDocumentsCanBeChanged(driverId: string): Promise<void> {
     const driver = await this.requireDriver(driverId);
-    if (driver.status !== 'PENDING_ONBOARDING') throw new ConflictError('Documents cannot be changed while the driver is under review or inactive');
+    if (driver.status !== 'PENDING_ONBOARDING' && driver.status !== 'PENDING_REVIEW') {
+      throw new ConflictError('Documents cannot be changed after onboarding is complete or suspended');
+    }
     if (!this.hasLocation(driver) || !this.hasVehicle(driver)) {
       throw new ConflictError('Vehicle and location details must be completed before uploading documents');
     }

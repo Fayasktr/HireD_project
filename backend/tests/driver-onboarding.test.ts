@@ -35,6 +35,7 @@ function makeStorage(): DriverDocumentStorage {
   return {
     createUploadUrl: vi.fn().mockResolvedValue({ uploadUrl: 'https://s3.example.test/upload', expiresAt: '2026-01-01T00:00:00.000Z' }),
     getObjectMetadata: vi.fn().mockResolvedValue({ contentType: 'application/pdf', sizeBytes: 100 }),
+    deleteObject: vi.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -75,9 +76,21 @@ describe('Driver onboarding', () => {
     expect(repository.startDocumentUpload).toHaveBeenCalledWith('driver-1', 'PAN', 'SINGLE', result.objectKey);
   });
 
-  it('rejects an upload while documents are under review', async () => {
-    await expect(new DriverOnboardingService(makeRepository([], 'PENDING_REVIEW'), makeStorage()).requestUploadUrl('driver-1', { documentType: 'PAN', contentType: 'application/pdf' }))
-      .rejects.toBeInstanceOf(ConflictError);
+  it('allows a rejected document to be replaced while documents are under review and deletes its old S3 object', async () => {
+    const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', side: 'SINGLE', objectKey: 'driver-documents/driver-1/PAN/SINGLE/old', status: 'REJECTED' };
+    const repository = makeRepository([document], 'PENDING_REVIEW');
+    const storage = makeStorage();
+    await new DriverOnboardingService(repository, storage).requestUploadUrl('driver-1', { documentType: 'PAN', contentType: 'application/pdf' });
+
+    expect(storage.deleteObject).toHaveBeenCalledWith(document.objectKey);
+    expect(repository.startDocumentUpload).toHaveBeenCalled();
+  });
+
+  it('does not allow an approved document to be replaced', async () => {
+    const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', side: 'SINGLE', objectKey: 'driver-documents/driver-1/PAN/SINGLE/approved', status: 'APPROVED' };
+    await expect(new DriverOnboardingService(makeRepository([document], 'PENDING_REVIEW'), makeStorage()).requestUploadUrl('driver-1', {
+      documentType: 'PAN', contentType: 'application/pdf',
+    })).rejects.toBeInstanceOf(ConflictError);
   });
 
   it('rejects unsupported document content types', async () => {
@@ -116,6 +129,22 @@ describe('Driver onboarding', () => {
     ];
     const repository = makeRepository(documents);
     await new DriverOnboardingService(repository, makeStorage()).submit('driver-1');
+    expect(repository.submitDocumentsForReview).toHaveBeenCalledWith('driver-1');
+  });
+
+  it('allows a replacement document to be submitted with already approved documents', async () => {
+    const documents = [
+      { documentType: 'PCC', side: 'SINGLE', status: 'APPROVED' },
+      { documentType: 'PAN', side: 'SINGLE', status: 'UPLOADED' },
+      { documentType: 'AADHAAR', side: 'FRONT', status: 'APPROVED' },
+      { documentType: 'AADHAAR', side: 'BACK', status: 'APPROVED' },
+      { documentType: 'DRIVING_LICENCE', side: 'FRONT', status: 'APPROVED' },
+      { documentType: 'DRIVING_LICENCE', side: 'BACK', status: 'APPROVED' },
+    ];
+    const repository = makeRepository(documents, 'PENDING_REVIEW');
+
+    await new DriverOnboardingService(repository, makeStorage()).submit('driver-1');
+
     expect(repository.submitDocumentsForReview).toHaveBeenCalledWith('driver-1');
   });
 

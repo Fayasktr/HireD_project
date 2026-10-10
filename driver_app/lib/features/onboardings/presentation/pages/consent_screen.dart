@@ -1,6 +1,6 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/home/presentation/pages/main_shell_screen.dart';
+import 'package:driver_app/main_shell_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/document_onboarding_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/consent_body.dart';

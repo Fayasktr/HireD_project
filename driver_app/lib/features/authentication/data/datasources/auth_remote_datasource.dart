@@ -25,6 +25,9 @@ abstract class AuthRemoteDataSource {
     required String password,
   });
 
+  /// POST `/driver-auth/logout` with `{ "refreshToken" }`.
+  Future<void> logout({required String refreshToken});
+
   /// POST `/driver-auth/send-otp` with `{ "email": email, "phone": phone }`.
   ///
   /// Also checks whether the email or phone already exists.
@@ -79,6 +82,15 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       fallbackMessage: 'Failed to log in',
     );
     return LoginResultModel.fromJson(body);
+  }
+
+  @override
+  Future<void> logout({required String refreshToken}) async {
+    await _postJson(
+      path: ApiConstants.logout,
+      body: {'refreshToken': refreshToken},
+      fallbackMessage: 'Failed to log out',
+    );
   }
 
   @override

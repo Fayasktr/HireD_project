@@ -22,6 +22,9 @@ abstract class AuthRepository {
     required String password,
   });
 
+  /// Invalidates the server session for [refreshToken].
+  Future<Either<Failure, Unit>> logout({required String refreshToken});
+
   /// Sends an OTP and checks that [email] / [phone] are not already registered.
   Future<Either<Failure, OtpResult>> sendOtp({
     required String email,

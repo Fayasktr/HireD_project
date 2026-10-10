@@ -68,6 +68,14 @@ class DummyApiDatasource implements AuthRemoteDataSource {
   }
 
   @override
+  Future<void> logout({required String refreshToken}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (refreshToken.isEmpty) {
+      throw const ServerException('Refresh token is required');
+    }
+  }
+
+  @override
   Future<OtpResultModel> sendOtp({
     required String email,
     required String phone,

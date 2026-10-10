@@ -70,6 +70,20 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<Either<Failure, Unit>> logout({required String refreshToken}) async {
+    try {
+      await _remoteDataSource.logout(refreshToken: refreshToken);
+      return const Right(unit);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
   Future<Either<Failure, OtpResult>> sendOtp({
     required String email,
     required String phone,

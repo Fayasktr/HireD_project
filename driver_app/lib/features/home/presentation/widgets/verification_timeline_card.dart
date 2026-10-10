@@ -14,10 +14,15 @@ class VerificationTimelineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final submitted = status.documentsSubmitted;
-    final reviewing = status.status == OnboardingDriverStatus.pendingReview ||
-        status.status == OnboardingDriverStatus.approved;
-    final activated = status.status == OnboardingDriverStatus.approved;
+    final submitted = status.documentsSubmitted ||
+        status.isApproved ||
+        status.isRejected ||
+        status.status == OnboardingDriverStatus.pendingReview;
+    final rejected = status.isRejected;
+    final activated = status.isApproved;
+    final reviewing = !rejected &&
+        !activated &&
+        (status.status == OnboardingDriverStatus.pendingReview || submitted);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -38,10 +43,16 @@ class VerificationTimelineCard extends StatelessWidget {
             ),
             _TimelineStep(
               title: HomeStrings.timelineReview,
-              subtitle: HomeStrings.timelineReviewHint,
+              subtitle: rejected
+                  ? HomeStrings.timelineRejectedHint
+                  : HomeStrings.timelineReviewHint,
               isDone: activated,
-              isCurrent: reviewing && !activated,
-              showChip: reviewing && !activated,
+              isCurrent: reviewing || rejected,
+              isFailed: rejected,
+              showChip: reviewing || rejected,
+              chipLabel: rejected
+                  ? HomeStrings.rejectedChip
+                  : HomeStrings.inProgressChip,
               showConnector: true,
             ),
             _TimelineStep(
@@ -49,6 +60,8 @@ class VerificationTimelineCard extends StatelessWidget {
               subtitle: HomeStrings.timelineActivatedHint,
               isDone: activated,
               isCurrent: false,
+              showChip: activated,
+              chipLabel: activated ? HomeStrings.doneChip : null,
               showConnector: false,
             ),
           ],
@@ -66,6 +79,8 @@ class _TimelineStep extends StatelessWidget {
     required this.showConnector,
     this.subtitle,
     this.showChip = false,
+    this.chipLabel,
+    this.isFailed = false,
   });
 
   final String title;
@@ -74,6 +89,8 @@ class _TimelineStep extends StatelessWidget {
   final bool isCurrent;
   final bool showConnector;
   final bool showChip;
+  final String? chipLabel;
+  final bool isFailed;
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +102,11 @@ class _TimelineStep extends StatelessWidget {
             width: AppDimensions.checkboxSize,
             child: Column(
               children: [
-                _Dot(isDone: isDone, isCurrent: isCurrent),
+                _Dot(
+                  isDone: isDone,
+                  isCurrent: isCurrent,
+                  isFailed: isFailed,
+                ),
                 if (showConnector)
                   Expanded(
                     child: Container(
@@ -95,7 +116,9 @@ class _TimelineStep extends StatelessWidget {
                       ),
                       color: isDone
                           ? AppColors.primary
-                          : AppColors.borderDefault,
+                          : isFailed
+                              ? AppColors.errorBorder
+                              : AppColors.borderDefault,
                     ),
                   ),
               ],
@@ -126,17 +149,23 @@ class _TimelineStep extends StatelessWidget {
                           Text(
                             subtitle!,
                             style: AppTextStyles.bodySmall(
-                              color: AppColors.textMuted,
+                              color: isFailed
+                                  ? AppColors.errorText
+                                  : AppColors.textMuted,
                             ),
                           ),
                         ],
                       ],
                     ),
                   ),
-                  if (showChip)
+                  if (showChip && chipLabel != null)
                     DecoratedBox(
                       decoration: BoxDecoration(
-                        color: AppColors.warningLight,
+                        color: isFailed
+                            ? AppColors.errorLight
+                            : isDone
+                                ? AppColors.successLight
+                                : AppColors.warningLight,
                         borderRadius:
                             BorderRadius.circular(AppDimensions.radiusMd),
                       ),
@@ -146,9 +175,13 @@ class _TimelineStep extends StatelessWidget {
                           vertical: AppDimensions.space4,
                         ),
                         child: Text(
-                          HomeStrings.inProgressChip,
+                          chipLabel!,
                           style: AppTextStyles.caption(
-                            color: AppColors.warningText,
+                            color: isFailed
+                                ? AppColors.errorText
+                                : isDone
+                                    ? AppColors.successText
+                                    : AppColors.warningText,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -165,10 +198,15 @@ class _TimelineStep extends StatelessWidget {
 }
 
 class _Dot extends StatelessWidget {
-  const _Dot({required this.isDone, required this.isCurrent});
+  const _Dot({
+    required this.isDone,
+    required this.isCurrent,
+    this.isFailed = false,
+  });
 
   final bool isDone;
   final bool isCurrent;
+  final bool isFailed;
 
   @override
   Widget build(BuildContext context) {
@@ -182,6 +220,23 @@ class _Dot extends StatelessWidget {
           dimension: AppDimensions.checkboxSize,
           child: Icon(
             Icons.check_rounded,
+            size: 14,
+            color: AppColors.onPrimary,
+          ),
+        ),
+      );
+    }
+
+    if (isFailed) {
+      return const DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.error,
+          shape: BoxShape.circle,
+        ),
+        child: SizedBox.square(
+          dimension: AppDimensions.checkboxSize,
+          child: Icon(
+            Icons.close_rounded,
             size: 14,
             color: AppColors.onPrimary,
           ),

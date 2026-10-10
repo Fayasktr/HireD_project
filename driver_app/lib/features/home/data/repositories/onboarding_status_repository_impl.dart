@@ -27,7 +27,9 @@ class OnboardingStatusRepositoryImpl implements OnboardingStatusRepository {
         );
       }
       final model = await _remote.getOnboardingStatus(token: token);
-      return Right(model.entity);
+      final entity = model.entity;
+      await _local.syncFromOnboardingStatus(entity);
+      return Right(entity);
     } on UnauthorizedException catch (e) {
       return Left(UnauthorizedFailure(e.message));
     } on ConflictException catch (e) {

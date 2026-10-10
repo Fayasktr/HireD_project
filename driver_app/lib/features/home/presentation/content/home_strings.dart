@@ -6,14 +6,20 @@ class HomeStrings {
   static const String profileTab = 'Profile';
   static const String checkStatus = 'Check status';
   static const String viewDocuments = 'View documents';
+  static const String updateDocumentsCta = 'Update documents';
   static const String pullToRefresh = 'Pull down to refresh';
+  static const String rejectedDocsHeading = 'Rejected documents';
+  static const String statusUpdated = 'Status updated';
 
   static const String timelineSubmitted = 'Documents submitted';
   static const String timelineReview = 'Admin review';
   static const String timelineActivated = 'Account activated';
   static const String timelineReviewHint = 'Usually 1–2 business days';
   static const String timelineActivatedHint = 'Unlock fleet & dispatch';
+  static const String timelineRejectedHint = 'Update the documents below';
   static const String inProgressChip = 'In progress';
+  static const String rejectedChip = 'Rejected';
+  static const String doneChip = 'Done';
 
   static const String profileTitle = 'Profile';
   static const String accountSection = 'ACCOUNT';
@@ -25,7 +31,7 @@ class HomeStrings {
   static const String privacyConsent = 'Privacy and consent';
   static const String aboutHired = 'About HireD';
   static const String logOut = 'Log out';
-  static const String edit = 'Edit';
+  static const String driverIdLabel = 'Driver ID';
   static const String comingSoon = 'Coming soon';
   static const String pendingBadge = 'Pending';
   static const String activeBadge = 'Active';

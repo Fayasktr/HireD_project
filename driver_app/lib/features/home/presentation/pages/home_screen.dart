@@ -1,5 +1,6 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/home/presentation/content/home_strings.dart';
 import 'package:driver_app/features/home/presentation/providers/onboarding_status_provider.dart';
 import 'package:driver_app/features/home/presentation/widgets/home_greeting_header.dart';
 import 'package:driver_app/features/home/presentation/widgets/pending_verification_body.dart';
@@ -15,13 +16,14 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final asyncStatus = ref.watch(onboardingStatusProvider);
+    final driverName = asyncStatus.asData?.value.displayName ?? 'Driver';
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
       body: SafeArea(
         child: Column(
           children: [
-            const HomeGreetingHeader(),
+            HomeGreetingHeader(driverName: driverName),
             Expanded(
               child: asyncStatus.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
@@ -43,10 +45,29 @@ class HomeScreen extends ConsumerWidget {
                       if (!context.mounted) return;
                       final next = ref.read(onboardingStatusProvider);
                       next.whenOrNull(
-                        data: (_) => AppSnackBar.success(
-                          context,
-                          'Status updated',
-                        ),
+                        data: (updated) {
+                          final message = updated.message?.trim();
+                          if (updated.isRejected) {
+                            AppSnackBar.error(
+                              context,
+                              (message != null && message.isNotEmpty)
+                                  ? message
+                                  : HomeStrings.statusUpdated,
+                            );
+                          } else if (updated.isApproved) {
+                            AppSnackBar.success(
+                              context,
+                              (message != null && message.isNotEmpty)
+                                  ? message
+                                  : HomeStrings.statusUpdated,
+                            );
+                          } else {
+                            AppSnackBar.success(
+                              context,
+                              HomeStrings.statusUpdated,
+                            );
+                          }
+                        },
                         error: (e, _) => AppSnackBar.error(
                           context,
                           e.toString().replaceFirst('Exception: ', ''),

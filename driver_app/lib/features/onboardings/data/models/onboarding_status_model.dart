@@ -2,6 +2,7 @@ import 'package:driver_app/features/home/domain/entities/document_checklist_item
 import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
 import 'package:driver_app/features/home/domain/entities/onboarding_driver_status.dart';
 import 'package:driver_app/features/home/domain/entities/onboarding_status.dart';
+import 'package:driver_app/features/home/domain/entities/onboarding_summary_status.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_details.dart';
@@ -18,10 +19,16 @@ class OnboardingStatusModel {
     final locationJson = data['location'] as Map<String, dynamic>?;
     final vehicleJson = data['vehicle'] as Map<String, dynamic>?;
 
+    final topLevelStatus = json['status'] as String?;
+    final dataStatus = data['status'] as String?;
+
     return OnboardingStatusModel(
       entity: OnboardingStatus(
         driverId: data['driverId'] as String? ?? '',
-        status: OnboardingDriverStatus.fromApi(data['status'] as String?),
+        name: data['name'] as String?,
+        summaryStatus: OnboardingSummaryStatus.fromApi(topLevelStatus),
+        message: json['message'] as String?,
+        status: OnboardingDriverStatus.fromApi(dataStatus ?? topLevelStatus),
         nextStep: data['nextStep'] as String?,
         location: locationJson == null
             ? null
@@ -43,6 +50,8 @@ class OnboardingStatusModel {
             .whereType<Map<String, dynamic>>()
             .map(_parseDocument)
             .toList(),
+        accessToken: data['accessToken'] as String?,
+        refreshToken: data['refreshToken'] as String?,
       ),
     );
   }

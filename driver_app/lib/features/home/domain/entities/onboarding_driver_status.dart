@@ -1,9 +1,10 @@
-/// High-level driver onboarding application status from the status API.
+/// Detailed lifecycle in `data.status` from the onboarding status API.
 enum OnboardingDriverStatus {
   pendingOnboarding,
   pendingReview,
   approved,
   rejected,
+  suspended,
   unknown;
 
   static OnboardingDriverStatus fromApi(String? value) {
@@ -11,11 +12,15 @@ enum OnboardingDriverStatus {
       case 'PENDING_ONBOARDING':
         return OnboardingDriverStatus.pendingOnboarding;
       case 'PENDING_REVIEW':
+      case 'UNDER_REVIEW':
         return OnboardingDriverStatus.pendingReview;
+      case 'ACTIVE':
       case 'APPROVED':
         return OnboardingDriverStatus.approved;
       case 'REJECTED':
         return OnboardingDriverStatus.rejected;
+      case 'SUSPENDED':
+        return OnboardingDriverStatus.suspended;
       default:
         return OnboardingDriverStatus.unknown;
     }
@@ -31,6 +36,8 @@ enum OnboardingDriverStatus {
         return 'You are verified';
       case OnboardingDriverStatus.rejected:
         return 'Action needed';
+      case OnboardingDriverStatus.suspended:
+        return 'Account suspended';
       case OnboardingDriverStatus.unknown:
         return 'Verification status';
     }
@@ -48,6 +55,8 @@ enum OnboardingDriverStatus {
       case OnboardingDriverStatus.rejected:
         return 'One or more documents need to be updated before we can '
             'activate your account.';
+      case OnboardingDriverStatus.suspended:
+        return 'Your driver account is suspended. Contact HireD support.';
       case OnboardingDriverStatus.unknown:
         return 'Pull to refresh or tap Check status for the latest update.';
     }

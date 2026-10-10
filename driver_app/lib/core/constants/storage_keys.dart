@@ -5,6 +5,12 @@ class StorageKeys {
   /// Bearer token returned by register; used only during document onboarding.
   static const String onBoardingToken = 'onBoardingToken';
 
+  /// Driver session JWT returned once when onboarding is activated.
+  static const String accessToken = 'accessToken';
+
+  /// Refresh JWT returned with [accessToken] on activation.
+  static const String refreshToken = 'refreshToken';
+
   /// `true` after a successful `POST .../submit`.
   static const String onboardingCompleted = 'onboardingCompleted';
 

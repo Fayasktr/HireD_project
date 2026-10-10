@@ -2,7 +2,6 @@ import 'package:driver_app/core/constants/storage_keys.dart';
 import 'package:driver_app/core/storage/secure_storage_service.dart';
 import 'package:driver_app/features/home/domain/entities/document_checklist_item.dart';
 import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
-import 'package:driver_app/features/home/domain/entities/onboarding_driver_status.dart';
 import 'package:driver_app/features/home/domain/entities/onboarding_status.dart';
 import 'package:driver_app/features/onboardings/domain/entities/document_type.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_token_repository.dart';
@@ -27,6 +26,12 @@ abstract class OnboardingLocalDataSource implements OnboardingTokenRepository {
 
   /// Mirrors [status] into local flags used for offline splash resume.
   Future<void> syncFromOnboardingStatus(OnboardingStatus status);
+
+  /// Persists driver session JWTs from the activation status response.
+  Future<void> saveDriverSession({
+    required String accessToken,
+    required String refreshToken,
+  });
 
   /// Clears token + progress flags (expired session).
   Future<void> clearSession();
@@ -97,14 +102,32 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
       await setDocumentUploaded(type, value: uploaded);
     }
 
-    final completed = status.status == OnboardingDriverStatus.pendingReview ||
-        status.status == OnboardingDriverStatus.approved;
-    await setOnboardingCompleted(value: completed);
+    // Once docs are submitted (pending review / rejected / active), stay on
+    // the home shell — do not reopen the document onboarding flow offline.
+    await setOnboardingCompleted(value: status.shouldShowHomeShell);
+
+    if (status.hasSessionTokens) {
+      await saveDriverSession(
+        accessToken: status.accessToken!,
+        refreshToken: status.refreshToken!,
+      );
+    }
+  }
+
+  @override
+  Future<void> saveDriverSession({
+    required String accessToken,
+    required String refreshToken,
+  }) async {
+    await _storage.write(StorageKeys.accessToken, accessToken);
+    await _storage.write(StorageKeys.refreshToken, refreshToken);
   }
 
   @override
   Future<void> clearSession() async {
     await clearOnBoardingToken();
+    await _storage.delete(StorageKeys.accessToken);
+    await _storage.delete(StorageKeys.refreshToken);
     await setOnboardingCompleted(value: false);
     await setVehicleDetailsSaved(value: false);
     await setOperatingLocationSaved(value: false);

@@ -255,6 +255,11 @@ yet uploaded is returned with status `MISSING`.
 Document statuses are `MISSING`, `PENDING_UPLOAD`, `UPLOADED`, `PENDING_REVIEW`, `APPROVED`, and
 `REJECTED`. A rejected document includes a `rejectionReason`.
 
+If any document is rejected, the response reports `status: "REJECTED"` and includes the message
+`Oops, some documents were rejected.`. When all six document sides are approved for a driver under
+review, this endpoint activates the driver and, only on that activation response, also returns
+`accessToken` and `refreshToken`. Later status polls do not issue additional tokens.
+
 `nextStep` is `VEHICLE`, `LOCATION`, or `UPLOAD_DOCUMENTS` while onboarding is pending. It becomes
 `UNDER_REVIEW` after document submission and `COMPLETE` for other final driver states.
 

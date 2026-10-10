@@ -76,7 +76,7 @@ export interface CompleteDocumentUploadDto {
 
 export interface DriverOnboardingStatus {
   driverId: string;
-  status: DriverOnboardingRecord['status'];
+  status: DriverOnboardingRecord['status'] | 'REJECTED';
   nextStep: 'LOCATION' | 'VEHICLE' | 'UPLOAD_DOCUMENTS' | 'UNDER_REVIEW' | 'COMPLETE';
   location: Pick<DriverOnboardingRecord, 'district' | 'pincode' | 'locality'>;
   vehicle: Pick<DriverOnboardingRecord, 'vehicleType' | 'vehicleNumber' | 'vehicleModel'>;
@@ -88,6 +88,8 @@ export interface DriverOnboardingStatus {
     submittedAt: Date | null;
     rejectionReason: string | null;
   }>;
+  accessToken?: string;
+  refreshToken?: string;
 }
 
 export interface UploadUrlResult {

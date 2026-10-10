@@ -30,7 +30,8 @@ export class DriverOnboardingController {
   }
 
   async getStatus(_req: Request, res: Response): Promise<void> {
-    sendSuccess(res, await this.service.getStatus(res.locals.driverId as string));
+    const status = await this.service.getStatus(res.locals.driverId as string);
+    sendSuccess(res, status, status.status === 'REJECTED' ? 'Oops, some documents were rejected.' : undefined);
   }
 
   async submit(_req: Request, res: Response): Promise<void> {

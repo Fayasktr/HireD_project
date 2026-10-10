@@ -3,6 +3,7 @@ import { BadRequestError, ConflictError, NotFoundError } from '../../shared/erro
 import { IDriverOnboardingRepository } from './driver-onboarding.repository.js';
 import { DriverDocumentStorage } from './s3-document-storage.service.js';
 import { CompleteDocumentUploadDto, DriverDocumentSide, DriverOnboardingStatus, REQUIRED_DOCUMENTS, UpdateDriverLocationDto, UpdateDriverVehicleDto, UploadUrlRequest, UploadUrlResult } from './driver-onboarding.types.js';
+import { DriverSessionIssuer } from '../driver-auth/driver-session.service.js';
 
 const ALLOWED_CONTENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
 const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
@@ -17,7 +18,11 @@ export interface IDriverOnboardingService {
 }
 
 export class DriverOnboardingService implements IDriverOnboardingService {
-  constructor(private readonly repository: IDriverOnboardingRepository, private readonly storage: DriverDocumentStorage) {}
+  constructor(
+    private readonly repository: IDriverOnboardingRepository,
+    private readonly storage: DriverDocumentStorage,
+    private readonly sessionIssuer?: DriverSessionIssuer,
+  ) {}
 
   async updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void> {
     const driver = await this.ensureProfileCanBeChanged(driverId);
@@ -60,10 +65,18 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   async getStatus(driverId: string): Promise<DriverOnboardingStatus> {
     const driver = await this.requireDriver(driverId);
     const documents = await this.repository.findDocuments(driverId);
+    const hasRejectedDocument = documents.some((document) => document.status === 'REJECTED');
+    const allDocumentsApproved = REQUIRED_DOCUMENTS.every(({ documentType, side }) =>
+      documents.some((document) => document.documentType === documentType && document.side === side && document.status === 'APPROVED'),
+    );
+    const activated = allDocumentsApproved && driver.status === 'PENDING_REVIEW' && await this.repository.activateDriver(driverId);
+    const status = hasRejectedDocument ? 'REJECTED' : activated ? 'ACTIVE' : driver.status;
+    const session = activated && this.sessionIssuer ? await this.sessionIssuer.issue(driverId, 'ACTIVE') : undefined;
+
     return {
       driverId,
-      status: driver.status,
-      nextStep: this.getNextStep(driver),
+      status,
+      nextStep: this.getNextStep(activated ? { ...driver, status: 'ACTIVE' } : driver),
       location: { district: driver.district, pincode: driver.pincode, locality: driver.locality },
       vehicle: { vehicleType: driver.vehicleType, vehicleNumber: driver.vehicleNumber, vehicleModel: driver.vehicleModel },
       documents: REQUIRED_DOCUMENTS.map(({ documentType, side }) => {
@@ -72,6 +85,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
           ? { documentType, side, status: document.status, originalFileName: document.originalFileName, submittedAt: document.submittedAt, rejectionReason: document.rejectionReason }
           : { documentType, side, status: 'MISSING', originalFileName: null, submittedAt: null, rejectionReason: null };
       }),
+      ...session,
     };
   }
 

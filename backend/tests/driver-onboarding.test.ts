@@ -3,6 +3,7 @@ import { BadRequestError, ConflictError } from '../src/shared/errors/app.error.j
 import { IDriverOnboardingRepository } from '../src/modules/driver-onboarding/driver-onboarding.repository.js';
 import { DriverOnboardingService } from '../src/modules/driver-onboarding/driver-onboarding.service.js';
 import { DriverDocumentStorage } from '../src/modules/driver-onboarding/s3-document-storage.service.js';
+import { DriverSessionIssuer } from '../src/modules/driver-auth/driver-session.service.js';
 
 const driver = {
   id: 'driver-1',
@@ -25,6 +26,7 @@ function makeRepository(documents: any[] = [], status: typeof driver.status | 'P
     startDocumentUpload: vi.fn().mockImplementation(async (driverId, documentType, side, objectKey) => ({ id: 'document-1', driverId, documentType, side, objectKey, status: 'PENDING_UPLOAD' })),
     completeDocumentUpload: vi.fn(),
     submitDocumentsForReview: vi.fn(),
+    activateDriver: vi.fn().mockResolvedValue(status === 'PENDING_REVIEW'),
   };
 }
 
@@ -120,5 +122,39 @@ describe('Driver onboarding', () => {
     await expect(new DriverOnboardingService(makeRepository(), makeStorage()).requestUploadUrl('driver-1', {
       documentType: 'AADHAAR', contentType: 'image/jpeg',
     })).rejects.toBeInstanceOf(BadRequestError);
+  });
+
+  it('reports a rejected overall status when any document is rejected', async () => {
+    const repository = makeRepository([{ documentType: 'PAN', side: 'SINGLE', status: 'REJECTED', rejectionReason: 'Image is unreadable' }], 'PENDING_REVIEW');
+    const result = await new DriverOnboardingService(repository, makeStorage()).getStatus('driver-1');
+
+    expect(result.status).toBe('REJECTED');
+    expect(result.nextStep).toBe('UNDER_REVIEW');
+    expect(repository.activateDriver).not.toHaveBeenCalled();
+  });
+
+  it('activates a fully approved driver and returns a session only once', async () => {
+    const documents = [
+      { documentType: 'PCC', side: 'SINGLE', status: 'APPROVED' },
+      { documentType: 'PAN', side: 'SINGLE', status: 'APPROVED' },
+      { documentType: 'AADHAAR', side: 'FRONT', status: 'APPROVED' },
+      { documentType: 'AADHAAR', side: 'BACK', status: 'APPROVED' },
+      { documentType: 'DRIVING_LICENCE', side: 'FRONT', status: 'APPROVED' },
+      { documentType: 'DRIVING_LICENCE', side: 'BACK', status: 'APPROVED' },
+    ];
+    const repository = makeRepository(documents, 'PENDING_REVIEW');
+    const sessionIssuer: DriverSessionIssuer = { issue: vi.fn().mockResolvedValue({ accessToken: 'access-token', refreshToken: 'refresh-token' }) };
+    const service = new DriverOnboardingService(repository, makeStorage(), sessionIssuer);
+
+    const result = await service.getStatus('driver-1');
+
+    expect(result).toMatchObject({ status: 'ACTIVE', nextStep: 'COMPLETE', accessToken: 'access-token', refreshToken: 'refresh-token' });
+    expect(repository.activateDriver).toHaveBeenCalledWith('driver-1');
+    expect(sessionIssuer.issue).toHaveBeenCalledWith('driver-1', 'ACTIVE');
+
+    (repository.activateDriver as ReturnType<typeof vi.fn>).mockResolvedValue(false);
+    const laterResult = await service.getStatus('driver-1');
+    expect(laterResult.accessToken).toBeUndefined();
+    expect(laterResult.refreshToken).toBeUndefined();
   });
 });

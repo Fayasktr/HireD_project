@@ -10,6 +10,7 @@ export interface IDriverOnboardingRepository {
   startDocumentUpload(driverId: string, documentType: DriverDocumentType, side: DriverDocumentSide, objectKey: string): Promise<DriverDocumentRecord>;
   completeDocumentUpload(driverId: string, documentType: DriverDocumentType, side: DriverDocumentSide, details: { objectKey: string; originalFileName: string; contentType: string; sizeBytes: number }): Promise<DriverDocumentRecord>;
   submitDocumentsForReview(driverId: string): Promise<void>;
+  activateDriver(driverId: string): Promise<boolean>;
 }
 
 export class PrismaDriverOnboardingRepository implements IDriverOnboardingRepository {
@@ -57,5 +58,13 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
       await tx.driver.update({ where: { id: driverId }, data: { status: 'PENDING_REVIEW' } });
       await tx.driverDocument.updateMany({ where: { driverId, status: 'UPLOADED' }, data: { status: 'PENDING_REVIEW', submittedAt: new Date() } });
     });
+  }
+
+  async activateDriver(driverId: string): Promise<boolean> {
+    const result = await this.db.driver.updateMany({
+      where: { id: driverId, status: 'PENDING_REVIEW' },
+      data: { status: 'ACTIVE' },
+    });
+    return result.count === 1;
   }
 }

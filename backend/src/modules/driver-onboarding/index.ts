@@ -5,10 +5,13 @@ import { PrismaDriverOnboardingRepository } from './driver-onboarding.repository
 import { createDriverOnboardingRouter } from './driver-onboarding.routes.js';
 import { DriverOnboardingService } from './driver-onboarding.service.js';
 import { S3DriverDocumentStorage } from './s3-document-storage.service.js';
+import { PrismaDriverAuthRepository } from '../driver-auth/driver-auth.repository.js';
+import { DriverSessionService } from '../driver-auth/driver-session.service.js';
 
 export function createDriverOnboardingModule(db: PrismaClient = defaultPrisma) {
   const repository = new PrismaDriverOnboardingRepository(db);
-  const service = new DriverOnboardingService(repository, new S3DriverDocumentStorage());
+  const sessionIssuer = new DriverSessionService(new PrismaDriverAuthRepository(db));
+  const service = new DriverOnboardingService(repository, new S3DriverDocumentStorage(), sessionIssuer);
   const controller = new DriverOnboardingController(service);
   return { repository, service, controller, router: createDriverOnboardingRouter(controller) };
 }

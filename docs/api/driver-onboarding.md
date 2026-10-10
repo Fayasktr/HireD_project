@@ -339,6 +339,43 @@ If any document is rejected, the response reports `status: "REJECTED"` and inclu
 review, this endpoint activates the driver and, only on that activation response, also returns
 `accessToken` and `refreshToken`. Later status polls do not issue additional tokens.
 
+### Approved onboarding response
+
+When all document sides are approved, the first status response activates the driver and returns a
+normal driver session. The tokens are returned only in this activation response.
+
+```json
+{
+  "success": true,
+  "data": {
+    "driverId": "driver-123",
+    "status": "ACTIVE",
+    "nextStep": "COMPLETE",
+    "location": {
+      "district": "Ernakulam",
+      "pincode": "682030",
+      "locality": "Kakkanad"
+    },
+    "vehicle": {
+      "vehicleType": "SUV_XL",
+      "vehicleNumber": "KL-07-AB-1234",
+      "vehicleModel": "Toyota Innova Crysta"
+    },
+    "documents": [
+      { "documentType": "PCC", "side": "SINGLE", "status": "APPROVED", "originalFileName": "pcc.pdf", "submittedAt": "2026-10-10T10:00:00.000Z", "rejectionReason": null },
+      { "documentType": "PAN", "side": "SINGLE", "status": "APPROVED", "originalFileName": "pan-card.jpg", "submittedAt": "2026-10-10T10:00:00.000Z", "rejectionReason": null },
+      { "documentType": "AADHAAR", "side": "FRONT", "status": "APPROVED", "originalFileName": "aadhaar-front.jpg", "submittedAt": "2026-10-10T10:00:00.000Z", "rejectionReason": null },
+      { "documentType": "AADHAAR", "side": "BACK", "status": "APPROVED", "originalFileName": "aadhaar-back.jpg", "submittedAt": "2026-10-10T10:00:00.000Z", "rejectionReason": null },
+      { "documentType": "DRIVING_LICENCE", "side": "FRONT", "status": "APPROVED", "originalFileName": "licence-front.jpg", "submittedAt": "2026-10-10T10:00:00.000Z", "rejectionReason": null },
+      { "documentType": "DRIVING_LICENCE", "side": "BACK", "status": "APPROVED", "originalFileName": "licence-back.jpg", "submittedAt": "2026-10-10T10:00:00.000Z", "rejectionReason": null }
+    ],
+    "accessToken": "<jwt-access-token>",
+    "refreshToken": "<jwt-refresh-token>"
+  },
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
 `nextStep` is `VEHICLE`, `LOCATION`, or `UPLOAD_DOCUMENTS` while onboarding is pending. It becomes
 `UNDER_REVIEW` after document submission and `COMPLETE` for other final driver states.
 

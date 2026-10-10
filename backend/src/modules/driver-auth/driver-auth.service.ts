@@ -2,9 +2,9 @@ import argon2 from 'argon2';
 import { randomUUID } from 'node:crypto';
 import { twilioClient } from '../../config/twilio.config.js';
 import { env } from '../../config/env.config.js';
-import { ConflictError, ForbiddenError, UnauthorizedError } from '../../shared/errors/app.error.js';
+import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../shared/errors/app.error.js';
 import { DriverRecord, IDriverAuthRepository } from './driver-auth.repository.js';
-import { DriverLoginDto, DriverRegistrationResult, DriverSessionResult, RefreshDriverTokenDto, RegisterDriverDto, VerifyOtpDto } from './driver-auth.types.js';
+import { DriverLoginDto, DriverProfile, DriverRegistrationResult, DriverSessionResult, RefreshDriverTokenDto, RegisterDriverDto, VerifyOtpDto } from './driver-auth.types.js';
 import { OnboardingTokenIssuer, onboardingTokenService } from '../driver-onboarding/onboarding-token.service.js';
 import { DriverTokenService, driverTokenService } from './driver-token.service.js';
 
@@ -15,6 +15,7 @@ export interface IDriverAuthService {
   login(dto: DriverLoginDto, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult>;
   refresh(dto: RefreshDriverTokenDto, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult>;
   logout(dto: RefreshDriverTokenDto): Promise<void>;
+  getProfile(driverId: string): Promise<DriverProfile>;
 }
 export class DriverAuthService implements IDriverAuthService {
   constructor(
@@ -72,6 +73,12 @@ export class DriverAuthService implements IDriverAuthService {
   }
   async logout(dto: RefreshDriverTokenDto): Promise<void> {
     await this.repository.revokeRefreshToken(this.tokenService.hashRefreshToken(dto.refreshToken));
+  }
+  async getProfile(driverId: string): Promise<DriverProfile> {
+    const driver = await this.repository.findProfileById(driverId);
+    if (!driver) throw new NotFoundError('Driver', driverId);
+    if (driver.status === 'SUSPENDED') throw new ForbiddenError('Driver account is suspended');
+    return driver;
   }
   private async issueSession(driver: DriverRecord, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult> {
     const accessToken = await this.tokenService.issueAccessToken(driver.id, driver.status);

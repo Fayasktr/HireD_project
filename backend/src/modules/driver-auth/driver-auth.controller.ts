@@ -33,4 +33,7 @@ export class DriverAuthController {
     await this.service.logout(dto);
     sendSuccess(res, undefined, 'Driver logged out');
   }
+  async getMe(_req: Request, res: Response): Promise<void> {
+    sendSuccess(res, await this.service.getProfile(res.locals.driverId), 'Driver profile retrieved');
+  }
 }

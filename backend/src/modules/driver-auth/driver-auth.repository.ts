@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { DriverAuthStatus, RegisterDriverDto } from './driver-auth.types.js';
+import { DriverAuthStatus, DriverProfile, RegisterDriverDto } from './driver-auth.types.js';
 
 export interface DriverRecord { id: string; email: string | null; phone: string; passwordHash: string; status: DriverAuthStatus; }
 export interface DriverRefreshTokenRecord {
@@ -14,6 +14,7 @@ export interface IDriverAuthRepository {
   findByEmailOrPhone(email: string, phone: string): Promise<DriverRecord | null>;
   findByEmail(email: string): Promise<DriverRecord | null>;
   findByPhone(phone: string): Promise<DriverRecord | null>;
+  findProfileById(driverId: string): Promise<DriverProfile | null>;
   createDriver(data: RegisterDriverDto & { passwordHash: string; driverCode: string }): Promise<DriverRecord>;
   createRefreshToken(driverId: string, tokenHash: string, expiresAt: Date, ipAddress?: string | null, userAgent?: string | null): Promise<void>;
   findRefreshToken(tokenHash: string): Promise<DriverRefreshTokenRecord | null>;
@@ -34,6 +35,15 @@ export class PrismaDriverAuthRepository implements IDriverAuthRepository {
   }
   async findByPhone(phone: string): Promise<DriverRecord | null> {
     return this.db.driver.findUnique({ where: { phone }, select: { id: true, email: true, phone: true, passwordHash: true, status: true } });
+  }
+  async findProfileById(driverId: string): Promise<DriverProfile | null> {
+    return this.db.driver.findUnique({
+      where: { id: driverId },
+      select: {
+        id: true, driverCode: true, fullName: true, email: true, phone: true, status: true,
+        district: true, pincode: true, locality: true, vehicleType: true, vehicleNumber: true, vehicleModel: true,
+      },
+    });
   }
   async createDriver(data: RegisterDriverDto & { passwordHash: string; driverCode: string }): Promise<DriverRecord> {
     return this.db.driver.create({ data: { driverCode: data.driverCode, fullName: data.name, email: data.email, phone: data.phone, passwordHash: data.passwordHash }, select: { id: true, email: true, phone: true, passwordHash: true, status: true } });

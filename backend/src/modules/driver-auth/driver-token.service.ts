@@ -40,6 +40,17 @@ export class DriverTokenService {
     }
   }
 
+  async verifyAccessToken(token: string): Promise<string> {
+    try {
+      const { payload } = await jwtVerify(token, accessSecret(), { audience: ACCESS_AUDIENCE });
+      if (payload.scope !== ACCESS_AUDIENCE || !payload.sub) throw new UnauthorizedError('Invalid access token');
+      return payload.sub;
+    } catch (error) {
+      if (error instanceof UnauthorizedError) throw error;
+      throw new UnauthorizedError('Invalid or expired access token');
+    }
+  }
+
   hashRefreshToken(token: string): string { return createHash('sha256').update(token).digest('hex'); }
 }
 

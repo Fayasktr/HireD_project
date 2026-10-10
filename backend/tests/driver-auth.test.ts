@@ -15,6 +15,7 @@ import argon2 from 'argon2';
 import { ConflictError, ForbiddenError, UnauthorizedError } from '../src/shared/errors/app.error.js';
 import { DriverAuthService } from '../src/modules/driver-auth/driver-auth.service.js';
 import type { DriverRecord, IDriverAuthRepository } from '../src/modules/driver-auth/driver-auth.repository.js';
+import type { DriverProfile } from '../src/modules/driver-auth/driver-auth.types.js';
 import { onboardingTokenService } from '../src/modules/driver-onboarding/onboarding-token.service.js';
 
 function makeRepository(existing = false): IDriverAuthRepository {
@@ -23,6 +24,7 @@ function makeRepository(existing = false): IDriverAuthRepository {
     findByEmailOrPhone: vi.fn().mockResolvedValue(existing ? { ...driver, id: 'existing' } : null),
     findByEmail: vi.fn().mockResolvedValue(null),
     findByPhone: vi.fn().mockResolvedValue(existing ? { ...driver, id: 'existing' } : null),
+    findProfileById: vi.fn().mockResolvedValue(null),
     createDriver: vi.fn().mockResolvedValue(driver),
     createRefreshToken: vi.fn().mockResolvedValue(undefined),
     findRefreshToken: vi.fn().mockResolvedValue(null),
@@ -37,6 +39,7 @@ function makeSessionRepository(driver: DriverRecord): IDriverAuthRepository {
     findByEmailOrPhone: vi.fn().mockResolvedValue(null),
     findByEmail: vi.fn().mockResolvedValue(driver),
     findByPhone: vi.fn().mockResolvedValue(null),
+    findProfileById: vi.fn().mockResolvedValue(null),
     createDriver: vi.fn().mockResolvedValue(driver),
     createRefreshToken: vi.fn(async (driverId, tokenHash, expiresAt) => {
       refreshTokens.set(tokenHash, { driverId, tokenHash, expiresAt, isRevoked: false, driver: { id: driverId, email: driver.email, phone: driver.phone, status: driver.status } });
@@ -139,5 +142,17 @@ describe('Driver authentication', () => {
     const session = await service.login({ email: 'driver@example.com', password: 'password123' });
     await service.logout({ refreshToken: session.refreshToken });
     await expect(service.refresh({ refreshToken: session.refreshToken })).rejects.toBeInstanceOf(UnauthorizedError);
+  });
+
+  it('returns the authenticated driver profile without authentication secrets', async () => {
+    const profile: DriverProfile = {
+      id: 'driver-1', driverCode: 'DRV-12345678', fullName: 'Driver Name', email: 'driver@example.com', phone: '+919999999999', status: 'ACTIVE',
+      district: 'Pune', pincode: '411001', locality: 'Shivajinagar', vehicleType: 'TRUCK', vehicleNumber: 'MH12AB1234', vehicleModel: 'Tata Ace',
+    };
+    const repository = makeRepository();
+    repository.findProfileById = vi.fn().mockResolvedValue(profile);
+
+    await expect(new DriverAuthService(repository).getProfile('driver-1')).resolves.toEqual(profile);
+    expect(repository.findProfileById).toHaveBeenCalledWith('driver-1');
   });
 });

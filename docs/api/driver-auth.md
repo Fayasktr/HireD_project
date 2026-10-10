@@ -216,3 +216,19 @@ Content-Type: application/json
 
 Logout revokes that refresh token. Clients must remove both tokens locally. Access tokens remain
 valid until their normal expiry.
+
+### Current driver profile
+
+Use the access token returned by login or refresh to retrieve the currently authenticated driver's
+basic profile:
+
+```http
+GET /api/v1/driver-auth/me
+Authorization: Bearer <accessToken>
+```
+
+The response contains safe driver details, such as the driver's ID, code, name, email, phone,
+account status, saved location, and vehicle details. It never includes a password hash, access
+token, refresh token, or onboarding token.
+
+Missing, invalid, or expired access tokens return HTTP `401`. Suspended drivers return HTTP `403`.

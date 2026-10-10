@@ -12,3 +12,18 @@ export interface DriverSessionResult {
   refreshToken: string;
   onboardingToken?: string;
 }
+
+export interface DriverProfile {
+  id: string;
+  driverCode: string;
+  fullName: string;
+  email: string | null;
+  phone: string;
+  status: DriverAuthStatus;
+  district: string | null;
+  pincode: string | null;
+  locality: string | null;
+  vehicleType: string | null;
+  vehicleNumber: string | null;
+  vehicleModel: string | null;
+}

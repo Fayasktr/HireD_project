@@ -1,4 +1,6 @@
+import 'package:driver_app/core/network/refreshing_http_client.dart';
 import 'package:driver_app/core/storage/secure_storage_service.dart';
+import 'package:driver_app/core/storage/token_manager.dart';
 import 'package:driver_app/features/onboardings/data/datasources/document_image_compressor.dart';
 import 'package:driver_app/features/onboardings/data/datasources/document_image_picker_datasource.dart';
 import 'package:driver_app/features/onboardings/data/datasources/onboarding_local_datasource.dart';
@@ -13,15 +15,28 @@ import 'package:driver_app/features/onboardings/domain/usecases/save_operating_l
 import 'package:driver_app/features/onboardings/domain/usecases/save_vehicle_details_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/submit_onboarding_documents_usecase.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/document_onboarding_controller.dart';
+import 'package:http/http.dart' as http;
 
 /// Builds the object graph for the onboardings feature.
 class OnboardingInjector {
   OnboardingInjector._();
 
   static final SecureStorageService _storage = SecureStorageService();
+  static final TokenManager _tokens = TokenManager(_storage);
+  static http.Client? _apiClient;
+
+  static TokenManager createTokenManager() => _tokens;
 
   static OnboardingLocalDataSource createLocalDataSource() =>
-      OnboardingLocalDataSourceImpl(_storage);
+      OnboardingLocalDataSourceImpl(_storage, tokenManager: _tokens);
+
+  /// Shared API client with 401 → refresh → retry.
+  static http.Client createApiClient() {
+    return _apiClient ??= RefreshingHttpClient(tokens: _tokens);
+  }
+
+  static OnboardingRemoteDataSource createRemoteDataSource() =>
+      OnboardingRemoteDataSourceImpl(client: createApiClient());
 
   static OnboardingTokenRepository createTokenRepository() =>
       OnboardingTokenRepositoryImpl(createLocalDataSource());
@@ -29,7 +44,7 @@ class OnboardingInjector {
   static OnboardingProfileRepositoryImpl createProfileRepository() {
     final local = createLocalDataSource();
     return OnboardingProfileRepositoryImpl(
-      remote: OnboardingRemoteDataSourceImpl(),
+      remote: createRemoteDataSource(),
       local: local,
     );
   }
@@ -46,7 +61,7 @@ class OnboardingInjector {
     );
     final local = createLocalDataSource();
     final onboardingRepository = DocumentOnboardingRepositoryImpl(
-      remote: OnboardingRemoteDataSourceImpl(),
+      remote: createRemoteDataSource(),
       local: local,
       compressor: DocumentImageCompressorImpl(),
     );

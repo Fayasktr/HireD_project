@@ -1,13 +1,18 @@
 import 'package:driver_app/core/constants/storage_keys.dart';
 import 'package:driver_app/core/storage/secure_storage_service.dart';
+import 'package:driver_app/core/storage/token_manager.dart';
 import 'package:driver_app/features/home/domain/entities/document_checklist_item.dart';
 import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
 import 'package:driver_app/features/home/domain/entities/onboarding_status.dart';
 import 'package:driver_app/features/onboardings/domain/entities/document_type.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_token_repository.dart';
 
-/// Local secure flags + onboarding token for the document flow.
+/// Local secure flags + token access for the document / splash flow.
+///
+/// Token persistence is delegated to [TokenManager].
 abstract class OnboardingLocalDataSource implements OnboardingTokenRepository {
+  TokenManager get tokens;
+
   Future<bool> isDocumentUploaded(DocumentType type);
 
   Future<void> setDocumentUploaded(DocumentType type, {required bool value});
@@ -24,35 +29,47 @@ abstract class OnboardingLocalDataSource implements OnboardingTokenRepository {
 
   Future<void> setOperatingLocationSaved({required bool value});
 
+  Future<bool> isLogged();
+
+  Future<void> setLogged({required bool value});
+
+  Future<String?> readAccessToken();
+
+  Future<String?> readRefreshToken();
+
   /// Mirrors [status] into local flags used for offline splash resume.
   Future<void> syncFromOnboardingStatus(OnboardingStatus status);
 
-  /// Persists driver session JWTs from the activation status response.
   Future<void> saveDriverSession({
     required String accessToken,
     required String refreshToken,
   });
 
-  /// Clears token + progress flags (expired session).
+  /// Clears tokens + progress flags and marks [isLogged] false.
   Future<void> clearSession();
 }
 
 class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
-  const OnboardingLocalDataSourceImpl(this._storage);
+  OnboardingLocalDataSourceImpl(
+    SecureStorageService storage, {
+    TokenManager? tokenManager,
+  })  : _storage = storage,
+        tokens = tokenManager ?? TokenManager(storage);
 
   final SecureStorageService _storage;
 
   @override
+  final TokenManager tokens;
+
+  @override
   Future<void> saveOnBoardingToken(String token) =>
-      _storage.write(StorageKeys.onBoardingToken, token);
+      tokens.saveOnboardingToken(token);
 
   @override
-  Future<String?> readOnBoardingToken() =>
-      _storage.read(StorageKeys.onBoardingToken);
+  Future<String?> readOnBoardingToken() => tokens.readOnboardingToken();
 
   @override
-  Future<void> clearOnBoardingToken() =>
-      _storage.delete(StorageKeys.onBoardingToken);
+  Future<void> clearOnBoardingToken() => tokens.clearOnboardingToken();
 
   @override
   Future<bool> isDocumentUploaded(DocumentType type) =>
@@ -90,6 +107,19 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
       _storage.writeBool(StorageKeys.operatingLocationSaved, value);
 
   @override
+  Future<bool> isLogged() => tokens.isLogged();
+
+  @override
+  Future<void> setLogged({required bool value}) =>
+      tokens.setLogged(value: value);
+
+  @override
+  Future<String?> readAccessToken() => tokens.readAccessToken();
+
+  @override
+  Future<String?> readRefreshToken() => tokens.readRefreshToken();
+
+  @override
   Future<void> syncFromOnboardingStatus(OnboardingStatus status) async {
     await setVehicleDetailsSaved(value: status.vehicle != null);
     await setOperatingLocationSaved(value: status.location != null);
@@ -107,27 +137,29 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
     await setOnboardingCompleted(value: status.shouldShowHomeShell);
 
     if (status.hasSessionTokens) {
-      await saveDriverSession(
+      await tokens.saveDriverSession(
         accessToken: status.accessToken!,
         refreshToken: status.refreshToken!,
       );
     }
+
+    // Onboarding bearer is only for the pending flow — drop after approval.
+    await tokens.discardOnboardingTokenIfApproved(status);
   }
 
   @override
   Future<void> saveDriverSession({
     required String accessToken,
     required String refreshToken,
-  }) async {
-    await _storage.write(StorageKeys.accessToken, accessToken);
-    await _storage.write(StorageKeys.refreshToken, refreshToken);
-  }
+  }) =>
+      tokens.saveDriverSession(
+        accessToken: accessToken,
+        refreshToken: refreshToken,
+      );
 
   @override
   Future<void> clearSession() async {
-    await clearOnBoardingToken();
-    await _storage.delete(StorageKeys.accessToken);
-    await _storage.delete(StorageKeys.refreshToken);
+    await tokens.clearAllTokens();
     await setOnboardingCompleted(value: false);
     await setVehicleDetailsSaved(value: false);
     await setOperatingLocationSaved(value: false);

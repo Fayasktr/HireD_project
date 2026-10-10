@@ -29,25 +29,22 @@ export class DriverAuthService implements IDriverAuthService {
       throw new ConflictError('A driver with this phone already exists');
     }
 
-    // dev mock otp
+    // Local development uses the fixed OTP below and must never contact Twilio.
     if (env.NODE_ENV === 'development') return;
 
     await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verifications.create({ to: normalizedPhone, channel: 'sms' });
   }
   async verifyOtp(dto: VerifyOtpDto): Promise<void> {
-    if (env.NODE_ENV === 'development' && dto.otp === '123456') return;
+    if (env.NODE_ENV === 'development') {
+      if (dto.otp !== '123456') throw new ConflictError('Invalid development phone OTP');
+      return;
+    }
 
     const check = await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verificationChecks.create({ to: dto.phone.trim(), code: dto.otp });
     if (check.status !== 'approved') throw new ConflictError('Invalid or expired phone OTP');
   }
   async register(dto: RegisterDriverDto): Promise<DriverRegistrationResult> {
-    // Twilio confirms that the OTP is correct.
-    const check = await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verificationChecks.create({ to: dto.phone.trim(), code: dto.otp });
-    if (check.status !== 'approved') throw new ConflictError('Invalid or expired phone OTP');
-    if (!(env.NODE_ENV === 'development' && dto.otp === '123456')) {
-      const check = await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verificationChecks.create({ to: dto.phone.trim(), code: dto.otp });
-      if (check.status !== 'approved') throw new ConflictError('Invalid or expired phone OTP');
-    }
+    await this.verifyOtp({ phone: dto.phone, otp: dto.otp });
     // Normalize contact details before checking for duplicates.
     const email = dto.email.toLowerCase().trim(); const phone = dto.phone.trim();
     if (await this.repository.findByEmailOrPhone(email, phone)) throw new ConflictError('A driver with this email or phone already exists');

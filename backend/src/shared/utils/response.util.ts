@@ -7,11 +7,13 @@ export function sendSuccess<T>(
   message?: string,
   statusCode = 200,
   status?: string,
+  includeStatusCode = false,
 ): Response {
   const payload: ApiResponse<T> = {
     success: true,
     message,
     status,
+    ...(includeStatusCode ? { statusCode } : {}),
     data,
     timestamp: new Date().toISOString(),
   };

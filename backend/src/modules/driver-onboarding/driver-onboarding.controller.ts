@@ -31,8 +31,18 @@ export class DriverOnboardingController {
 
   async getStatus(_req: Request, res: Response): Promise<void> {
     const status = await this.service.getStatus(res.locals.driverId as string);
-    const rejected = status.status === 'REJECTED';
-    sendSuccess(res, status, rejected ? 'Oops, some documents were rejected.' : undefined, 200, rejected ? 'REJECTED' : undefined);
+    const response = this.getStatusResponse(status.status);
+    sendSuccess(res, status, response.message, 200, response.status, true);
+  }
+
+  private getStatusResponse(status: Awaited<ReturnType<IDriverOnboardingService['getStatus']>>['status']): { status: string; message: string } {
+    switch (status) {
+      case 'REJECTED': return { status: 'REJECTED', message: 'Oops, some documents were rejected.' };
+      case 'ACTIVE': return { status: 'APPROVED', message: 'Your onboarding has been approved.' };
+      case 'SUSPENDED': return { status: 'SUSPENDED', message: 'Your driver account is suspended.' };
+      case 'PENDING_REVIEW': return { status: 'PENDING', message: 'Your documents are pending review.' };
+      default: return { status: 'PENDING', message: 'Complete your onboarding details and upload all required documents.' };
+    }
   }
 
   async submit(_req: Request, res: Response): Promise<void> {

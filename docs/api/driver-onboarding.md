@@ -264,7 +264,8 @@ includes the rejection message. The rejected document retains its document-level
 {
   "success": true,
   "message": "Oops, some documents were rejected.",
-  
+  "status": "REJECTED",
+  "statusCode": 200,
   "data": {
     "driverId": "driver-123",
     "status": "REJECTED",
@@ -339,6 +340,11 @@ If any document is rejected, the response reports `status: "REJECTED"` and inclu
 review, this endpoint activates the driver and, only on that activation response, also returns
 `accessToken` and `refreshToken`. Later status polls do not issue additional tokens.
 
+The top-level response `status` summarizes the onboarding result: `PENDING` for onboarding or
+review in progress, `REJECTED` when any document is rejected, `APPROVED` when the driver is active,
+and `SUSPENDED` for suspended drivers. `statusCode` is the HTTP response code. The detailed stored
+driver lifecycle state remains available as `data.status`.
+
 ### Approved onboarding response
 
 When all document sides are approved, the first status response activates the driver and returns a
@@ -347,6 +353,9 @@ normal driver session. The tokens are returned only in this activation response.
 ```json
 {
   "success": true,
+  "message": "Your onboarding has been approved.",
+  "status": "APPROVED",
+  "statusCode": 200,
   "data": {
     "driverId": "driver-123",
     "status": "ACTIVE",

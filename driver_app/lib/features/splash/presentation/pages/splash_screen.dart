@@ -5,7 +5,6 @@ import 'package:driver_app/features/authentication/presentation/pages/sign_in_sc
 import 'package:driver_app/features/home/data/repositories/onboarding_status_repository_impl.dart';
 import 'package:driver_app/features/home/domain/usecases/get_onboarding_status_usecase.dart';
 import 'package:driver_app/features/home/presentation/pages/main_shell_screen.dart';
-import 'package:driver_app/features/onboardings/data/datasources/onboarding_remote_datasource.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/document_onboarding_flow.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/operating_location_screen.dart';
@@ -35,7 +34,7 @@ class _SplashScreenState extends State<SplashScreen> {
       local: local,
       getOnboardingStatus: GetOnboardingStatusUseCase(
         OnboardingStatusRepositoryImpl(
-          remote: OnboardingRemoteDataSourceImpl(),
+          remote: OnboardingInjector.createRemoteDataSource(),
           local: local,
         ),
       ),

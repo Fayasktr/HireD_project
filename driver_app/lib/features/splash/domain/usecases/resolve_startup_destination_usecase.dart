@@ -8,6 +8,12 @@ import 'package:driver_app/features/onboardings/domain/entities/document_type.da
 import 'package:driver_app/features/splash/domain/entities/startup_destination.dart';
 
 /// Decides the first screen after splash from local flags + status API.
+///
+/// Resume rules:
+/// - Not logged in and no onboarding token → sign-in
+/// - Onboarding token present (register or pending login) → status API / flags
+/// - Logged in with completed onboarding → home
+/// - Logged in with access token only → home
 class ResolveStartupDestinationUseCase {
   const ResolveStartupDestinationUseCase({
     required this.local,
@@ -18,13 +24,37 @@ class ResolveStartupDestinationUseCase {
   final GetOnboardingStatusUseCase getOnboardingStatus;
 
   Future<StartupDestination> call() async {
-    final token = await local.readOnBoardingToken();
-    if (token == null || token.isEmpty) {
+    final loggedIn = await local.isLogged();
+    final onboardingToken = await local.readOnBoardingToken();
+    final hasOnboardingToken =
+        onboardingToken != null && onboardingToken.isNotEmpty;
+    final accessToken = await local.readAccessToken();
+    final hasAccessToken = accessToken != null && accessToken.isNotEmpty;
+
+    // Closed during sign-in / sign-up before any session was created.
+    if (!loggedIn && !hasOnboardingToken) {
       return const GoToSignUp();
     }
 
-    final remote = await getOnboardingStatus();
-    return remote.fold(_onRemoteFailure, _onRemoteSuccess);
+    // Register path or pending onboarding/review login — use status API.
+    if (hasOnboardingToken) {
+      final remote = await getOnboardingStatus();
+      return remote.fold(_onRemoteFailure, _onRemoteSuccess);
+    }
+
+    // Logged-in driver with no onboarding token left (usually ACTIVE).
+    if (loggedIn && hasAccessToken) {
+      if (await local.isOnboardingCompleted()) {
+        return const GoToHome();
+      }
+      return _fromLocalFlags();
+    }
+
+    // Stale logged-in flag without tokens — force re-auth.
+    if (loggedIn) {
+      await local.clearSession();
+    }
+    return const GoToSignUp();
   }
 
   Future<StartupDestination> _onRemoteFailure(Failure failure) async {

@@ -5,7 +5,7 @@ sealed class StartupDestination {
   const StartupDestination();
 }
 
-/// No onboarding token — show create-account.
+/// No active session — show sign-in (entry to auth).
 class GoToSignUp extends StartupDestination {
   const GoToSignUp();
 }

@@ -15,6 +15,9 @@ class ApiConstants {
   static const String logout = '/driver-auth/logout';
   static const String refresh = '/driver-auth/refresh';
 
+  /// `GET /driver-auth/me` — current driver profile (access token).
+  static const String me = '/driver-auth/me';
+
   static const String driverOnboarding = '/driver-onboarding';
 
   /// `PUT /driver-onboarding/profile/vehicle`

@@ -1,5 +1,8 @@
 # Driver Auth API
 
+For the complete frontend implementation flow—including token refresh, `/me`, logout, navigation,
+and onboarding handoff—see the [Driver App Integration Guide](./driver-frontend-integration.md).
+
 Base URL:
 
 ```text

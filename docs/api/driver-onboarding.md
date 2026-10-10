@@ -1,5 +1,8 @@
 # Driver Onboarding API
 
+For the end-to-end client flow, token rules, upload sequence, and status-driven navigation, see the
+[Driver App Integration Guide](./driver-frontend-integration.md).
+
 Base URL:
 
 ```text

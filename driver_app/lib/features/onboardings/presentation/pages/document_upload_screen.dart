@@ -38,7 +38,17 @@ class DocumentUploadScreen extends StatelessWidget {
   }
 
   void _onContinue(BuildContext context) {
-    final nextType = type.next;
+    // Require every side on this screen to be selected (or already uploaded).
+    if (!controller.isComplete(type)) {
+      AppSnackBar.error(
+        context,
+        OnboardingStrings.uploadRequiredBeforeContinue,
+      );
+      return;
+    }
+
+    // Skip documents that are already complete; go to consent when none left.
+    final nextType = controller.nextIncompleteAfter(type);
     Navigator.push(
       context,
       MaterialPageRoute<void>(
@@ -76,6 +86,7 @@ class DocumentUploadScreen extends StatelessWidget {
             ),
             PrimaryBottomBar(
               label: content.continueLabel,
+              // Every side on this screen must be selected (or already uploaded).
               enabled: controller.isComplete(type),
               onPressed: () => _onContinue(context),
             ),

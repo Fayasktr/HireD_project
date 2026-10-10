@@ -13,6 +13,8 @@ class OnboardingStrings {
   static const String photoTipsTitle = 'Photo tips';
   static const String encryptionNote = 'Bank-grade 256-bit encryption';
   static const String continueLabel = 'Continue';
+  static const String uploadRequiredBeforeContinue =
+      'Please upload all required sides of this document before continuing.';
   static const String doneLabel = 'Done';
   static const String optionalLabel = '(optional)';
 

@@ -61,10 +61,25 @@ class DocumentOnboardingController extends ChangeNotifier {
 
   bool isPicking(DocumentSlot slot) => _pickingSlot == slot;
 
+  /// Whether every required side of [type] has a locally selected image.
+  bool hasAllSidesSelected(DocumentType type) => type.sides.every(
+        (side) => _images.containsKey(DocumentSlot(type, side)),
+      );
+
   /// Whether [type] is ready to continue: already uploaded, or all sides picked.
   bool isComplete(DocumentType type) =>
       _phases[type] == DocumentUploadPhase.uploaded ||
-      type.sides.every((side) => _images.containsKey(DocumentSlot(type, side)));
+      hasAllSidesSelected(type);
+
+  /// Next document that still needs images / upload, or `null` if all done.
+  DocumentType? nextIncompleteAfter(DocumentType type) {
+    var cursor = type.next;
+    while (cursor != null) {
+      if (!isComplete(cursor)) return cursor;
+      cursor = cursor.next;
+    }
+    return null;
+  }
 
   /// Restores per-document upload flags after an app restart.
   Future<void> hydrateUploadFlags() async {

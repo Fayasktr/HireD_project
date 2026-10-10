@@ -105,6 +105,49 @@ void main() {
     expect(controller.consentAccepted, isTrue);
   });
 
+  test('Continue stays disabled until every required side is selected', () async {
+    final controller = controllerWith(repository);
+
+    expect(controller.isComplete(DocumentType.aadhaar), isFalse);
+    expect(controller.hasAllSidesSelected(DocumentType.aadhaar), isFalse);
+
+    await controller.pickImage(
+      const DocumentSlot(DocumentType.aadhaar, DocumentSide.front),
+      ImagePickSource.gallery,
+    );
+    expect(controller.isComplete(DocumentType.aadhaar), isFalse);
+
+    await controller.pickImage(
+      const DocumentSlot(DocumentType.aadhaar, DocumentSide.back),
+      ImagePickSource.gallery,
+    );
+    expect(controller.isComplete(DocumentType.aadhaar), isTrue);
+  });
+
+  test('nextIncompleteAfter skips already complete documents', () async {
+    final controller = controllerWith(repository);
+
+    for (final side in DocumentType.aadhaar.sides) {
+      await controller.pickImage(
+        DocumentSlot(DocumentType.aadhaar, side),
+        ImagePickSource.gallery,
+      );
+    }
+    for (final side in DocumentType.pan.sides) {
+      await controller.pickImage(
+        DocumentSlot(DocumentType.pan, side),
+        ImagePickSource.gallery,
+      );
+    }
+
+    expect(
+      controller.nextIncompleteAfter(DocumentType.drivingLicence),
+      DocumentType.policeClearance,
+    );
+    expect(controller.nextIncompleteAfter(DocumentType.pan), DocumentType.policeClearance);
+    expect(controller.nextIncompleteAfter(DocumentType.policeClearance), isNull);
+  });
+
   test('does not notify after dispose', () async {
     final controller = controllerWith(repository);
     final pending = controller.pickImage(front, ImagePickSource.gallery);

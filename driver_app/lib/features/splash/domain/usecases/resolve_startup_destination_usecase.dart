@@ -41,12 +41,18 @@ class ResolveStartupDestinationUseCase {
   }
 
   StartupDestination _fromStatus(OnboardingStatus status) {
+    // After submit: waiting / rejected / active — always home.
+    // Rejected docs are re-uploaded from Profile, not the onboarding flow.
+    if (status.shouldShowHomeShell) {
+      return const GoToHome();
+    }
+
     switch (status.status) {
       case OnboardingDriverStatus.approved:
       case OnboardingDriverStatus.pendingReview:
-        return const GoToHome();
+      case OnboardingDriverStatus.suspended:
       case OnboardingDriverStatus.rejected:
-        return _documentDestinationFromStatus(status) ?? const GoToHome();
+        return const GoToHome();
       case OnboardingDriverStatus.pendingOnboarding:
       case OnboardingDriverStatus.unknown:
         break;
@@ -65,7 +71,7 @@ class ResolveStartupDestinationUseCase {
     }
     if (next.contains('UPLOAD') || next.contains('DOCUMENT')) {
       return _documentDestinationFromStatus(status) ??
-          const GoToDocumentOnboarding(openConsent: true);
+          const GoToDocumentOnboarding();
     }
 
     if (status.vehicle == null) {
@@ -76,7 +82,7 @@ class ResolveStartupDestinationUseCase {
     }
 
     return _documentDestinationFromStatus(status) ??
-        const GoToDocumentOnboarding(openConsent: true);
+        const GoToDocumentOnboarding();
   }
 
   Future<StartupDestination> _fromLocalFlags() async {
@@ -99,6 +105,8 @@ class ResolveStartupDestinationUseCase {
     return const GoToDocumentOnboarding(openConsent: true);
   }
 
+  /// Resume incomplete onboarding at the first document still missing sides.
+  /// Does not treat REJECTED as a reason to reopen the onboarding flow.
   GoToDocumentOnboarding? _documentDestinationFromStatus(
     OnboardingStatus status,
   ) {
@@ -106,14 +114,13 @@ class ResolveStartupDestinationUseCase {
       final items = status.documents
           .where((d) => d.uiDocumentType == type)
           .toList();
-      final needsWork = items.isEmpty ||
+      final needsUpload = items.isEmpty ||
           items.any(
             (d) =>
                 d.status == DocumentChecklistStatus.missing ||
-                d.status == DocumentChecklistStatus.pendingUpload ||
-                d.status == DocumentChecklistStatus.rejected,
+                d.status == DocumentChecklistStatus.pendingUpload,
           );
-      if (needsWork) {
+      if (needsUpload) {
         return GoToDocumentOnboarding(initialType: type);
       }
     }

@@ -7,6 +7,7 @@ import { DriverSessionIssuer } from '../src/modules/driver-auth/driver-session.s
 
 const driver = {
   id: 'driver-1',
+  fullName: 'Driver Name',
   status: 'PENDING_ONBOARDING' as const,
   district: 'Ernakulam',
   pincode: '682030',
@@ -129,6 +130,7 @@ describe('Driver onboarding', () => {
     const result = await new DriverOnboardingService(repository, makeStorage()).getStatus('driver-1');
 
     expect(result.status).toBe('REJECTED');
+    expect(result.name).toBe('Driver Name');
     expect(result.nextStep).toBe('UNDER_REVIEW');
     expect(repository.activateDriver).not.toHaveBeenCalled();
   });

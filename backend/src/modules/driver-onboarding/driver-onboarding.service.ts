@@ -75,6 +75,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
 
     return {
       driverId,
+      name: driver.fullName,
       status,
       nextStep: this.getNextStep(activated ? { ...driver, status: 'ACTIVE' } : driver),
       location: { district: driver.district, pincode: driver.pincode, locality: driver.locality },

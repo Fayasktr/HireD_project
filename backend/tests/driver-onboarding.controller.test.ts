@@ -19,7 +19,7 @@ describe('Driver onboarding status controller', () => {
     ['REJECTED', 'REJECTED', 'Oops, some documents were rejected.'],
     ['ACTIVE', 'APPROVED', 'Your onboarding has been approved.'],
   ] as const)('returns %s as top-level %s status', async (driverStatus, responseStatus, message) => {
-    const onboardingStatus = { driverId: 'driver-1', status: driverStatus };
+    const onboardingStatus = { driverId: 'driver-1', name: 'Driver Name', status: driverStatus };
     const service = { getStatus: vi.fn().mockResolvedValue(onboardingStatus) } as unknown as IDriverOnboardingService;
     const response = makeResponse();
     const controller = new DriverOnboardingController(service);

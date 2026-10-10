@@ -35,6 +35,7 @@ export interface DriverDocumentRecord {
 
 export interface DriverOnboardingRecord {
   id: string;
+  fullName: string;
   status: 'PENDING_ONBOARDING' | 'PENDING_REVIEW' | 'ACTIVE' | 'SUSPENDED';
   district: string | null;
   pincode: string | null;
@@ -76,6 +77,7 @@ export interface CompleteDocumentUploadDto {
 
 export interface DriverOnboardingStatus {
   driverId: string;
+  name: string;
   status: DriverOnboardingRecord['status'] | 'REJECTED';
   nextStep: 'LOCATION' | 'VEHICLE' | 'UPLOAD_DOCUMENTS' | 'UNDER_REVIEW' | 'COMPLETE';
   location: Pick<DriverOnboardingRecord, 'district' | 'pincode' | 'locality'>;

@@ -255,6 +255,85 @@ yet uploaded is returned with status `MISSING`.
 Document statuses are `MISSING`, `PENDING_UPLOAD`, `UPLOADED`, `PENDING_REVIEW`, `APPROVED`, and
 `REJECTED`. A rejected document includes a `rejectionReason`.
 
+### Rejected document response
+
+When any document is rejected, the overall onboarding status is `REJECTED` and the response
+includes the rejection message. The rejected document retains its document-level status and reason.
+
+```json
+{
+  "success": true,
+  "message": "Oops, some documents were rejected.",
+  
+  "data": {
+    "driverId": "driver-123",
+    "status": "REJECTED",
+    "nextStep": "UNDER_REVIEW",
+    "location": {
+      "district": "Ernakulam",
+      "pincode": "682030",
+      "locality": "Kakkanad"
+    },
+    "vehicle": {
+      "vehicleType": "SUV_XL",
+      "vehicleNumber": "KL-07-AB-1234",
+      "vehicleModel": "Toyota Innova Crysta"
+    },
+    "documents": [
+      {
+        "documentType": "PCC",
+        "side": "SINGLE",
+        "status": "APPROVED",
+        "originalFileName": "pcc.pdf",
+        "submittedAt": "2026-10-10T10:00:00.000Z",
+        "rejectionReason": null
+      },
+      {
+        "documentType": "PAN",
+        "side": "SINGLE",
+        "status": "REJECTED",
+        "originalFileName": "pan-card.jpg",
+        "submittedAt": "2026-10-10T10:00:00.000Z",
+        "rejectionReason": "The document image is unreadable."
+      },
+      {
+        "documentType": "AADHAAR",
+        "side": "FRONT",
+        "status": "APPROVED",
+        "originalFileName": "aadhaar-front.jpg",
+        "submittedAt": "2026-10-10T10:00:00.000Z",
+        "rejectionReason": null
+      },
+      {
+        "documentType": "AADHAAR",
+        "side": "BACK",
+        "status": "APPROVED",
+        "originalFileName": "aadhaar-back.jpg",
+        "submittedAt": "2026-10-10T10:00:00.000Z",
+        "rejectionReason": null
+      },
+      {
+        "documentType": "DRIVING_LICENCE",
+        "side": "FRONT",
+        "status": "APPROVED",
+        "originalFileName": "licence-front.jpg",
+        "submittedAt": "2026-10-10T10:00:00.000Z",
+        "rejectionReason": null
+      },
+      {
+        "documentType": "DRIVING_LICENCE",
+        "side": "BACK",
+        "status": "APPROVED",
+        "originalFileName": "licence-back.jpg",
+        "submittedAt": "2026-10-10T10:00:00.000Z",
+        "rejectionReason": null
+      }
+    ]
+  },
+  "timestamp": "2026-10-10T10:00:00.000Z"
+}
+```
+
 If any document is rejected, the response reports `status: "REJECTED"` and includes the message
 `Oops, some documents were rejected.`. When all six document sides are approved for a driver under
 review, this endpoint activates the driver and, only on that activation response, also returns

@@ -5,11 +5,13 @@ export function sendSuccess<T>(
   res: Response,
   data?: T,
   message?: string,
-  statusCode = 200
+  statusCode = 200,
+  status?: string,
 ): Response {
   const payload: ApiResponse<T> = {
     success: true,
     message,
+    status,
     data,
     timestamp: new Date().toISOString(),
   };

@@ -27,20 +27,25 @@ class LoginDriverUseCase {
     );
 
     return outcome.fold(Left.new, (result) async {
-      await _local.saveDriverSession(
+      final tokens = _local.tokens;
+      await tokens.saveDriverSession(
         accessToken: result.accessToken,
         refreshToken: result.refreshToken,
       );
 
-      if (result.isPendingOnboarding) {
-        final onboardingToken = result.onboardingToken;
-        if (onboardingToken != null && onboardingToken.isNotEmpty) {
-          await _local.saveOnBoardingToken(onboardingToken);
-          // Same sync path as splash — updates local onboarding flags.
-          await _getOnboardingStatus();
-        }
+      final onboardingToken = result.onboardingToken;
+      if (result.needsOnboardingToken &&
+          onboardingToken != null &&
+          onboardingToken.isNotEmpty) {
+        await tokens.saveOnboardingToken(onboardingToken);
+        // Same sync path as splash — updates local onboarding flags.
+        await _getOnboardingStatus();
       } else {
-        await _local.clearOnBoardingToken();
+        // Active / approved drivers do not keep an onboarding bearer.
+        await tokens.clearOnboardingToken();
+        if (result.isActive) {
+          await _local.setOnboardingCompleted(value: true);
+        }
       }
 
       return Right(result);

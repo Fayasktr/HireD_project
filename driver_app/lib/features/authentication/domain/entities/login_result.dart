@@ -22,4 +22,12 @@ class LoginResult {
 
   bool get isPendingOnboarding =>
       status.toUpperCase() == 'PENDING_ONBOARDING';
+
+  bool get isPendingReview => status.toUpperCase() == 'PENDING_REVIEW';
+
+  bool get needsOnboardingToken =>
+      isPendingOnboarding || isPendingReview;
+
+  bool get isActive =>
+      status.toUpperCase() == 'ACTIVE' || status.toUpperCase() == 'APPROVED';
 }

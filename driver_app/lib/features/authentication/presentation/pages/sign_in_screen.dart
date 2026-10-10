@@ -4,13 +4,18 @@ import 'package:driver_app/core/utils/validator.dart';
 import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/authentication/domain/usecases/login_driver_usecase.dart';
 import 'package:driver_app/features/authentication/presentation/pages/sign_up_screen.dart';
+import 'package:driver_app/features/splash/domain/entities/startup_destination.dart';
 import 'package:driver_app/features/splash/domain/usecases/resolve_startup_destination_usecase.dart';
 import 'package:driver_app/features/splash/presentation/navigation/startup_destination_page.dart';
+import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
+import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
+import 'package:driver_app/shared/auth/presentation/bloc/auth_user_state.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/app_text_field.dart';
 import 'package:driver_app/shared/widgets/labeled_field.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// Email/password login for registered HireD drivers.
 class SignInScreen extends StatefulWidget {
@@ -67,15 +72,23 @@ class _SignInScreenState extends State<SignInScreen> {
 
     if (!mounted) return;
 
-    final failure = outcome.fold((error) => error, (_) => null);
-    if (failure != null) {
+    final loginResult = outcome.fold((error) {
       setState(() => _isSubmitting = false);
-      AppSnackBar.error(context, failure.message);
-      return;
-    }
+      AppSnackBar.error(context, error.message);
+      return null;
+    }, (result) => result);
 
-    // Same resume rules as splash → MainShell / onboarding / auth.
-    final destination = await _resolveStartupDestination();
+    if (loginResult == null) return;
+
+    // Seed + fetch GET /driver-auth/me into shared AuthUserBloc.
+    final authBloc = context.read<AuthUserBloc>();
+    final loaded = authBloc.stream.firstWhere(
+      (state) => state is AuthUserLoaded || state is AuthUserFailure,
+    );
+    authBloc.add(AuthUserSessionStarted(loginResult));
+    await loaded;
+
+    final StartupDestination destination = await _resolveStartupDestination();
     if (!mounted) return;
     setState(() => _isSubmitting = false);
 

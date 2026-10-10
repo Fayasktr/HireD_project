@@ -1,13 +1,14 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/home/data/repositories/onboarding_status_repository_impl.dart';
-import 'package:driver_app/features/home/domain/usecases/get_onboarding_status_usecase.dart';
-import 'package:driver_app/features/onboardings/data/datasources/onboarding_remote_datasource.dart';
-import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
-import 'package:driver_app/features/splash/domain/usecases/resolve_startup_destination_usecase.dart';
+import 'package:driver_app/features/authentication/di/auth_injector.dart';
+import 'package:driver_app/features/splash/domain/entities/startup_destination.dart';
 import 'package:driver_app/features/splash/presentation/navigation/startup_destination_page.dart';
+import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
+import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
+import 'package:driver_app/shared/auth/presentation/bloc/auth_user_state.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// Cold-start gate: restores session and routes into auth / onboarding / home.
 class SplashScreen extends StatefulWidget {
@@ -25,19 +26,20 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _bootstrap() async {
-    final local = OnboardingInjector.createLocalDataSource();
-    final resolve = ResolveStartupDestinationUseCase(
-      local: local,
-      getOnboardingStatus: GetOnboardingStatusUseCase(
-        OnboardingStatusRepositoryImpl(
-          remote: OnboardingRemoteDataSourceImpl(),
-          local: local,
-        ),
-      ),
-    );
-
-    final destination = await resolve();
+    final destination =
+        await AuthInjector.createResolveStartupDestination()();
     if (!mounted) return;
+
+    // Signed-in home uses GET /driver-auth/me — await restore before home.
+    if (destination is GoToHome) {
+      final authBloc = context.read<AuthUserBloc>();
+      final loaded = authBloc.stream.firstWhere(
+        (state) => state is AuthUserLoaded || state is AuthUserFailure,
+      );
+      authBloc.add(const AuthUserRestoreRequested());
+      await loaded;
+      if (!mounted) return;
+    }
 
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(

@@ -1,19 +1,60 @@
-// ==============================================================================
-// Auth Validation: Zod DTO Validation Schemas
-// ==============================================================================
+/**
+ * ==============================================================================
+ * Auth Input Validation Schemas (Zod DTO Contracts)
+ * File: auth.validation.ts (Standardized Full Dot Notation per agent.md)
+ * Includes Honeypot bot protection fields and strict string length bounds
+ * ==============================================================================
+ */
 
 import { z } from 'zod';
 import { UserRole } from './auth.types.js';
 
+/**
+ * Zod validation schema for US-001 Admin Secure Login
+ * Enforces email normalization, password constraints, and honeypot trap definition
+ */
+export const adminLoginSchema = z.object({
+  email: z
+    .string({ required_error: 'Corporate email is required' })
+    .trim()
+    .toLowerCase()
+    .email('Please provide a valid corporate email address')
+    .max(255, 'Email cannot exceed 255 characters'),
+  password: z
+    .string({ required_error: 'Password is required' })
+    .min(8, 'Password must be at least 8 characters long')
+    .max(128, 'Password cannot exceed 128 characters'),
+  _hp_company_url: z
+    .string()
+    .max(0, 'Invalid submission detected')
+    .optional(),
+});
+
+export type AdminLoginSchemaInput = z.infer<typeof adminLoginSchema>;
+
+/**
+ * General user login schema
+ */
 export const loginSchema = z.object({
-  email: z.string().email('Invalid email address format'),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email('Invalid email address format')
+    .max(255),
   password: z.string().min(6, 'Password must be at least 6 characters long'),
+  _hp_website: z.string().max(0).optional(),
 });
 
 export const registerSchema = z.object({
-  email: z.string().email('Invalid email address format'),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email('Invalid email address format')
+    .max(255),
   password: z.string().min(8, 'Password must be at least 8 characters long'),
-  phone: z.string().optional(),
+  phone: z.string().trim().optional(),
   role: z.nativeEnum(UserRole).default(UserRole.DRIVER),
 });
 

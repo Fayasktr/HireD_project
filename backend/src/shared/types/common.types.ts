@@ -1,15 +1,29 @@
 // ==============================================================================
-// Shared Common Types & DTO Definitions
+// Shared Common Types & Standard API Response Envelope Interfaces
 // ==============================================================================
+
+export interface ApiErrorDetail {
+  code: string;
+  message: string;
+  details?: unknown;
+}
+
+export interface ApiMeta {
+  timestamp: string;
+  requestId?: string;
+  [key: string]: unknown;
+}
 
 export interface ApiResponse<T = unknown> {
   success: boolean;
+  statusCode: number;
   message?: string;
   status?: string;
-  statusCode?: number;
   data?: T;
-  error?: string;
-  timestamp: string;
+  error?: ApiErrorDetail;
+  meta?: ApiMeta;
+  timestamp?: string;
+  requestId?: string;
 }
 
 export interface PaginationParams {

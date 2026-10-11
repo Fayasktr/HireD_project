@@ -1,0 +1,42 @@
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+
+/// API endpoint paths for the HireD driver backend.
+///
+/// Base URL comes from `.env` (`API_BASE_URL`) — see `.env.example`.
+class ApiConstants {
+  ApiConstants._();
+
+  static String get baseUrl => dotenv.env['API_BASE_URL'] ?? '';
+
+  static const String sendOtp = '/driver-auth/send-otp';
+  static const String verifyOtp = '/driver-auth/verify';
+  static const String register = '/driver-auth/register';
+  static const String login = '/driver-auth/login';
+  static const String logout = '/driver-auth/logout';
+  static const String refresh = '/driver-auth/refresh';
+
+  /// `GET /driver-auth/me` — current driver profile (access token).
+  static const String me = '/driver-auth/me';
+
+  static const String driverOnboarding = '/driver-onboarding';
+
+  /// `PUT /driver-onboarding/profile/vehicle`
+  static const String onboardingVehicle = '$driverOnboarding/profile/vehicle';
+
+  /// `PUT /driver-onboarding/profile/location`
+  static const String onboardingLocation = '$driverOnboarding/profile/location';
+
+  /// `POST /driver-onboarding/documents/{type}/upload-url`
+  static String documentUploadUrl(String documentType) =>
+      '$driverOnboarding/documents/$documentType/upload-url';
+
+  /// `POST /driver-onboarding/documents/{type}/complete`
+  static String documentComplete(String documentType) =>
+      '$driverOnboarding/documents/$documentType/complete';
+
+  /// `GET /driver-onboarding/status`
+  static const String onboardingStatus = '$driverOnboarding/status';
+
+  /// `POST /driver-onboarding/submit`
+  static const String onboardingSubmit = '$driverOnboarding/submit';
+}

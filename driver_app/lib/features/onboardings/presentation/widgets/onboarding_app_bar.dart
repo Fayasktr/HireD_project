@@ -1,0 +1,65 @@
+import 'package:driver_app/config/theme/app_colors.dart';
+import 'package:driver_app/config/theme/app_text_styles.dart';
+import 'package:driver_app/core/constants/app_assets.dart';
+import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+/// App bar shared by all onboarding screens: tonal back button + [title].
+class OnboardingAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const OnboardingAppBar({super.key, required this.title});
+
+  final String title;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(AppDimensions.appBarHeight);
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBar(
+      automaticallyImplyLeading: false,
+      toolbarHeight: AppDimensions.appBarHeight,
+      backgroundColor: AppColors.background,
+      titleSpacing: AppDimensions.screenPaddingH,
+      title: Row(
+        children: [
+          _BackButton(onPressed: () => Navigator.maybePop(context)),
+          const SizedBox(width: AppDimensions.space8),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.titleMedium(color: AppColors.onSurface),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BackButton extends StatelessWidget {
+  const _BackButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: MaterialLocalizations.of(context).backButtonTooltip,
+      child: Material(
+        color: AppColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+          child: SizedBox.square(
+            dimension: AppDimensions.backButtonSize,
+            child: Center(child: SvgPicture.asset(AppAssets.arrowBack)),
+          ),
+        ),
+      ),
+    );
+  }
+}

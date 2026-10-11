@@ -17,7 +17,7 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/codecrew_test?schema=public
       JWT_ACCESS_SECRET: ci-access-secret-at-least-16-characters
       JWT_REFRESH_SECRET: ci-refresh-secret-at-least-16-characters
-      TWILIO_ACCOUNT_SID: ci-account
+      TWILIO_ACCOUNT_SID: AC00000000000000000000000000000000
       TWILIO_AUTH_TOKEN: ci-token
       TWILIO_VERIFY_SERVICE_SID: ci-service
     steps:

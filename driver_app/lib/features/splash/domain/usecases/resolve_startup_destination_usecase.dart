@@ -1,0 +1,159 @@
+import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
+import 'package:driver_app/features/home/domain/entities/onboarding_driver_status.dart';
+import 'package:driver_app/features/home/domain/entities/onboarding_status.dart';
+import 'package:driver_app/features/home/domain/usecases/get_onboarding_status_usecase.dart';
+import 'package:driver_app/features/onboardings/data/datasources/onboarding_local_datasource.dart';
+import 'package:driver_app/features/onboardings/domain/entities/document_type.dart';
+import 'package:driver_app/features/splash/domain/entities/startup_destination.dart';
+
+/// Decides the first screen after splash from local flags + status API.
+///
+/// Resume rules:
+/// - Not logged in and no onboarding token → sign-in
+/// - Onboarding token present (register or pending login) → status API / flags
+/// - Logged in with completed onboarding → home
+/// - Logged in with access token only → home
+class ResolveStartupDestinationUseCase {
+  const ResolveStartupDestinationUseCase({
+    required this.local,
+    required this.getOnboardingStatus,
+  });
+
+  final OnboardingLocalDataSource local;
+  final GetOnboardingStatusUseCase getOnboardingStatus;
+
+  Future<StartupDestination> call() async {
+    final loggedIn = await local.isLogged();
+    final onboardingToken = await local.readOnBoardingToken();
+    final hasOnboardingToken =
+        onboardingToken != null && onboardingToken.isNotEmpty;
+    final accessToken = await local.readAccessToken();
+    final hasAccessToken = accessToken != null && accessToken.isNotEmpty;
+
+    // Closed during sign-in / sign-up before any session was created.
+    if (!loggedIn && !hasOnboardingToken) {
+      return const GoToSignUp();
+    }
+
+    // Register path or pending onboarding/review login — use status API.
+    if (hasOnboardingToken) {
+      final remote = await getOnboardingStatus();
+      return remote.fold(_onRemoteFailure, _onRemoteSuccess);
+    }
+
+    // Logged-in driver with no onboarding token left (usually ACTIVE).
+    if (loggedIn && hasAccessToken) {
+      if (await local.isOnboardingCompleted()) {
+        return const GoToHome();
+      }
+      return _fromLocalFlags();
+    }
+
+    // Stale logged-in flag without tokens — force re-auth.
+    if (loggedIn) {
+      await local.clearSession();
+    }
+    return const GoToSignUp();
+  }
+
+  Future<StartupDestination> _onRemoteFailure(Failure failure) async {
+    if (failure is UnauthorizedFailure) {
+      await local.clearSession();
+      return const GoToSignUp();
+    }
+    return _fromLocalFlags();
+  }
+
+  Future<StartupDestination> _onRemoteSuccess(OnboardingStatus status) async {
+    await local.syncFromOnboardingStatus(status);
+    return _fromStatus(status);
+  }
+
+  StartupDestination _fromStatus(OnboardingStatus status) {
+    // After submit: waiting / rejected / active — always home.
+    // Rejected docs are re-uploaded from Profile, not the onboarding flow.
+    if (status.shouldShowHomeShell) {
+      return const GoToHome();
+    }
+
+    switch (status.status) {
+      case OnboardingDriverStatus.approved:
+      case OnboardingDriverStatus.pendingReview:
+      case OnboardingDriverStatus.suspended:
+      case OnboardingDriverStatus.rejected:
+        return const GoToHome();
+      case OnboardingDriverStatus.pendingOnboarding:
+      case OnboardingDriverStatus.unknown:
+        break;
+    }
+
+    final next = (status.nextStep ?? '').toUpperCase();
+
+    if (next.contains('VEHICLE')) {
+      return const GoToVehicleDetails();
+    }
+    if (next.contains('LOCATION')) {
+      return const GoToOperatingLocation();
+    }
+    if (next.contains('SUBMIT') || next.contains('CONSENT')) {
+      return const GoToDocumentOnboarding(openConsent: true);
+    }
+    if (next.contains('UPLOAD') || next.contains('DOCUMENT')) {
+      return _documentDestinationFromStatus(status) ??
+          const GoToDocumentOnboarding();
+    }
+
+    if (status.vehicle == null) {
+      return const GoToVehicleDetails();
+    }
+    if (status.location == null) {
+      return const GoToOperatingLocation();
+    }
+
+    return _documentDestinationFromStatus(status) ??
+        const GoToDocumentOnboarding();
+  }
+
+  Future<StartupDestination> _fromLocalFlags() async {
+    if (await local.isOnboardingCompleted()) {
+      return const GoToHome();
+    }
+    if (!await local.isVehicleDetailsSaved()) {
+      return const GoToVehicleDetails();
+    }
+    if (!await local.isOperatingLocationSaved()) {
+      return const GoToOperatingLocation();
+    }
+
+    for (final type in DocumentType.values) {
+      if (!await local.isDocumentUploaded(type)) {
+        return GoToDocumentOnboarding(initialType: type);
+      }
+    }
+
+    return const GoToDocumentOnboarding(openConsent: true);
+  }
+
+  /// Resume incomplete onboarding at the first document still missing sides.
+  /// Does not treat REJECTED as a reason to reopen the onboarding flow.
+  GoToDocumentOnboarding? _documentDestinationFromStatus(
+    OnboardingStatus status,
+  ) {
+    for (final type in DocumentType.values) {
+      final items = status.documents
+          .where((d) => d.uiDocumentType == type)
+          .toList();
+      final needsUpload = items.isEmpty ||
+          items.any(
+            (d) =>
+                d.status == DocumentChecklistStatus.missing ||
+                d.status == DocumentChecklistStatus.pendingUpload,
+          );
+      if (needsUpload) {
+        return GoToDocumentOnboarding(initialType: type);
+      }
+    }
+    return null;
+  }
+}

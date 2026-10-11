@@ -1,0 +1,31 @@
+/// Keys for [FlutterSecureStorage] used by the driver app.
+class StorageKeys {
+  StorageKeys._();
+
+  /// Bearer token returned by register; used only during document onboarding.
+  static const String onBoardingToken = 'onBoardingToken';
+
+  /// Driver session JWT returned once when onboarding is activated.
+  static const String accessToken = 'accessToken';
+
+  /// Refresh JWT returned with [accessToken] on activation.
+  static const String refreshToken = 'refreshToken';
+
+  /// `true` after a successful login; `false` after logout.
+  static const String isLogged = 'isLogged';
+
+  /// `true` after a successful `POST .../submit`.
+  static const String onboardingCompleted = 'onboardingCompleted';
+
+  /// `true` after vehicle profile was saved during onboarding.
+  static const String vehicleDetailsSaved = 'vehicleDetailsSaved';
+
+  /// `true` after operating location was saved during onboarding.
+  static const String operatingLocationSaved = 'operatingLocationSaved';
+
+  static const String documentDrivingLicenceUploaded =
+      'documentDrivingLicenceUploaded';
+  static const String documentAadhaarUploaded = 'documentAadhaarUploaded';
+  static const String documentPanUploaded = 'documentPanUploaded';
+  static const String documentPccUploaded = 'documentPccUploaded';
+}

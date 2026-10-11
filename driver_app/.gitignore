@@ -1,3 +1,8 @@
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
 # Miscellaneous
 *.class
 *.log
@@ -32,6 +37,7 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+/android/app/google-services.json
 
 # Symbolication related
 app.*.symbols

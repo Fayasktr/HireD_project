@@ -1,5 +1,5 @@
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/core/constants/app_colors.dart';
+import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
 class AppTheme {

@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required for API calls (auth, onboarding, uploads). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Allows checking whether the device currently has network connectivity. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <application
         android:label="driver_app"
         android:name="${applicationName}"

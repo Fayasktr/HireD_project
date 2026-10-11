@@ -1,0 +1,45 @@
+/// Status of one side of a document in the onboarding checklist.
+enum DocumentChecklistStatus {
+  missing,
+  pendingUpload,
+  uploaded,
+  pendingReview,
+  approved,
+  rejected;
+
+  static DocumentChecklistStatus fromApi(String value) {
+    switch (value.toUpperCase()) {
+      case 'MISSING':
+        return DocumentChecklistStatus.missing;
+      case 'PENDING_UPLOAD':
+        return DocumentChecklistStatus.pendingUpload;
+      case 'UPLOADED':
+        return DocumentChecklistStatus.uploaded;
+      case 'PENDING_REVIEW':
+        return DocumentChecklistStatus.pendingReview;
+      case 'APPROVED':
+        return DocumentChecklistStatus.approved;
+      case 'REJECTED':
+        return DocumentChecklistStatus.rejected;
+      default:
+        return DocumentChecklistStatus.missing;
+    }
+  }
+
+  String get label {
+    switch (this) {
+      case DocumentChecklistStatus.missing:
+        return 'Missing';
+      case DocumentChecklistStatus.pendingUpload:
+        return 'Pending upload';
+      case DocumentChecklistStatus.uploaded:
+        return 'Uploaded';
+      case DocumentChecklistStatus.pendingReview:
+        return 'In review';
+      case DocumentChecklistStatus.approved:
+        return 'Approved';
+      case DocumentChecklistStatus.rejected:
+        return 'Rejected';
+    }
+  }
+}

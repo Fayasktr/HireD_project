@@ -37,3 +37,95 @@ src/
 3. **Liskov Substitution Principle (LSP):** In-memory or alternate repository implementations can substitute Prisma repositories seamlessly.
 4. **Interface Segregation Principle (ISP):** Lean, fine-grained service and repository contracts.
 5. **Dependency Inversion Principle (DIP):** Services depend strictly on repository interfaces (`IAuthRepository`), never directly on concrete Prisma clients.
+
+## Driver Phone OTP with Twilio Verify
+
+The driver flow uses Twilio Verify for phone OTP. The backend never creates or stores OTP codes.
+
+### Configuration
+
+Create `backend/.env` entries:
+
+```env
+TWILIO_ACCOUNT_SID=your_account_sid
+TWILIO_AUTH_TOKEN=your_auth_token
+TWILIO_VERIFY_SERVICE_SID=VAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+Get the Verify Service SID from **Twilio Console → Verify → Services**. Keep the Auth Token private and never commit `.env` or service credentials.
+
+### Request flow
+
+1. The Flutter or web client calls `POST /api/v1/driver-auth/send-otp` with the phone number.
+2. Twilio sends the SMS OTP.
+3. The client collects the OTP from the driver.
+4. The client calls `POST /api/v1/driver-auth/register` with the driver details and OTP.
+5. The backend asks Twilio Verify to approve the OTP.
+6. If approved, the backend hashes the password with Argon2id and creates the driver in the `drivers` table.
+
+### Send OTP
+
+```http
+POST /api/v1/driver-auth/send-otp
+Content-Type: application/json
+```
+
+```json
+{ "phone": "+919999999999" }
+```
+
+### Register after OTP verification
+
+```http
+POST /api/v1/driver-auth/register
+Content-Type: application/json
+```
+
+```json
+{
+  "name": "Driver Name",
+  "email": "driver@example.com",
+  "phone": "+919999999999",
+  "password": "password123",
+  "otp": "123456"
+}
+```
+
+Successful registration returns `status: PENDING` and `nextStep: UPLOAD_DOCUMENTS`.
+
+## Driver document onboarding
+
+After registration, the response includes a seven-day `onboardingToken`. Send it as
+`Authorization: Bearer <onboardingToken>` for the onboarding endpoints. It only grants
+access to the newly registered driver's document workflow.
+
+Required document types are `PCC`, `PAN`, `AADHAAR`, and `DRIVING_LICENCE`. Documents
+must be private PDF, JPEG, or PNG files no larger than 10 MiB. The server stores only S3
+object keys and file metadata; it does not store document numbers or permanent public URLs.
+
+1. Call `POST /api/v1/driver-onboarding/documents/:type/upload-url` with
+   `{ "contentType": "application/pdf" }` to obtain `objectKey` and a signed S3 PUT URL.
+2. Upload the file directly to that URL with the same `Content-Type`.
+3. Call `POST /api/v1/driver-onboarding/documents/:type/complete` with the returned
+   `objectKey`, `originalFileName`, `contentType`, and `sizeBytes`.
+4. Once every required document is complete, call `POST /api/v1/driver-onboarding/submit`.
+
+`GET /api/v1/driver-onboarding/status` returns the complete checklist. Submission moves the
+driver to `PENDING_REVIEW`; review/approval endpoints are intentionally deferred to the future
+admin module.
+
+### Curl example
+
+```bash
+curl -X POST http://localhost:3000/api/v1/driver-auth/send-otp \
+  -H 'Content-Type: application/json' \
+  -d '{"phone":"+919999999999"}'
+```
+
+After receiving the SMS:
+
+```bash
+curl -X POST http://localhost:3000/api/v1/driver-auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Driver Name","email":"driver@example.com","phone":"+919999999999","password":"password123","otp":"123456"}'
+```

@@ -19,13 +19,12 @@
     "skipLibCheck": true,
     "types": ["node"],
     "sourceMap": true,
-    "baseUrl": "./",
     "paths": {
-      "@config/*": ["src/config/*"],
-      "@shared/*": ["src/shared/*"],
-      "@modules/*": ["src/modules/*"]
+      "@config/*": ["./src/config/*"],
+      "@shared/*": ["./src/shared/*"],
+      "@modules/*": ["./src/modules/*"]
     }
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist", "tests", "**/*.test.ts"]
+  "exclude": ["node_modules", "dist", "tests", "**/*.test.ts", "src/modules/auth/**/*"]
 }

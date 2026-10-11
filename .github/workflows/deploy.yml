@@ -2,7 +2,7 @@ name: Deploy develop
 
 on:
   push:
-    branches: [develop,ci-restore-ec2-deploy]
+    branches: [develop]
 
 concurrency:
   group: deploy-develop
@@ -37,6 +37,11 @@ jobs:
         run: |
           cd backend
           npm run prisma:generate
+
+      - name: Run tests
+        run: |
+          cd backend
+          npm run test
 
       - name: Build backend
         run: |

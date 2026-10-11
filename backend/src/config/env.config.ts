@@ -13,7 +13,20 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(16, 'JWT_REFRESH_SECRET must be at least 16 characters'),
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
+  ONBOARDING_JWT_SECRET: z.string().min(16, 'ONBOARDING_JWT_SECRET must be at least 16 characters').optional(),
+  ONBOARDING_JWT_EXPIRES_IN: z.string().default('7d'),
+  AWS_REGION: z.string().min(1).optional(),
+  S3_DRIVER_DOCUMENTS_BUCKET: z.string().min(3).optional(),
+  S3_SIGNED_URL_EXPIRES_IN: z.coerce.number().int().min(60).max(3600).default(900),
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
+  TWILIO_ACCOUNT_SID: z.string().min(1, 'TWILIO_ACCOUNT_SID is required'),
+  TWILIO_AUTH_TOKEN: z.string().min(1, 'TWILIO_AUTH_TOKEN is required'),
+  TWILIO_VERIFY_SERVICE_SID: z.string().min(1, 'TWILIO_VERIFY_SERVICE_SID is required'),
+}).superRefine((value, context) => {
+  if (value.NODE_ENV !== 'production') return;
+  for (const field of ['ONBOARDING_JWT_SECRET', 'AWS_REGION', 'S3_DRIVER_DOCUMENTS_BUCKET'] as const) {
+    if (!value[field]) context.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `${field} is required in production` });
+  }
 });
 
 const parseEnv = () => {

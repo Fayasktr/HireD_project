@@ -18,6 +18,7 @@ export interface ApiResponse<T = unknown> {
   success: boolean;
   statusCode: number;
   message?: string;
+  status?: string;
   data?: T;
   error?: ApiErrorDetail;
   meta?: ApiMeta;

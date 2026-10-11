@@ -11,6 +11,8 @@ export function sendSuccess<T>(
   data?: T,
   message = 'Operation successful',
   statusCode = 200,
+  status?: string,
+  includeStatusCode = false,
   meta?: Record<string, unknown>
 ): Response {
   const req = (res as any).req;
@@ -20,6 +22,8 @@ export function sendSuccess<T>(
     success: true,
     statusCode,
     message,
+    status,
+    ...(includeStatusCode ? { statusCode } : {}),
     data,
     meta: {
       timestamp: new Date().toISOString(),

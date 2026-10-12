@@ -1,0 +1,281 @@
+import 'package:driver_app/config/theme/app_colors.dart';
+import 'package:driver_app/config/theme/app_text_styles.dart';
+import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/shared/widgets/app_snack_bar.dart';
+import 'package:driver_app/shared/widgets/otp_input_row.dart';
+import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+/// Layout mode for the shared OTP verification screen.
+enum OtpVerificationMode {
+  /// Auth / onboarding phone verification.
+  phoneAuth,
+
+  /// End-trip OTP from the customer.
+  tripClose,
+}
+
+/// Reusable OTP entry screen for auth and trip close.
+class OtpVerificationScreen extends StatefulWidget {
+  const OtpVerificationScreen({
+    super.key,
+    required this.mode,
+    required this.onVerify,
+    this.phoneNumber,
+    this.title,
+    this.subtitle,
+    this.supportPhone,
+    this.onResend,
+    this.onChangeNumber,
+    this.resendSecondsRemaining = 0,
+    this.verifyLabel = 'Verify',
+    this.errorMessage,
+  });
+
+  final OtpVerificationMode mode;
+  final Future<bool> Function(String otp) onVerify;
+  final String? phoneNumber;
+  final String? title;
+  final String? subtitle;
+  final String? supportPhone;
+  final VoidCallback? onResend;
+  final VoidCallback? onChangeNumber;
+  final int resendSecondsRemaining;
+  final String verifyLabel;
+  final String? errorMessage;
+
+  @override
+  State<OtpVerificationScreen> createState() => _OtpVerificationScreenState();
+}
+
+class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
+  final _otpController = TextEditingController();
+  bool _isVerifying = false;
+  String? _inlineError;
+
+  bool get _canVerify =>
+      _otpController.text.length == AppDimensions.otpLength && !_isVerifying;
+
+  bool get _isTripClose => widget.mode == OtpVerificationMode.tripClose;
+
+  @override
+  void initState() {
+    super.initState();
+    _inlineError = widget.errorMessage;
+    _otpController.addListener(() {
+      if (_inlineError != null) {
+        setState(() => _inlineError = null);
+      } else {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _otpController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleVerify() async {
+    if (!_canVerify) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _isVerifying = true);
+    final ok = await widget.onVerify(_otpController.text);
+    if (!mounted) return;
+    if (ok) {
+      setState(() => _isVerifying = false);
+      if (_isTripClose) {
+        Navigator.pop(context, true);
+      }
+      return;
+    }
+    setState(() {
+      _isVerifying = false;
+      if (_isTripClose) {
+        _inlineError = 'Incorrect OTP. Please try again.';
+      }
+    });
+  }
+
+  Future<void> _contactSupport() async {
+    final phone = widget.supportPhone;
+    if (phone == null || phone.isEmpty) return;
+    final uri = Uri(scheme: 'tel', path: phone);
+    try {
+      final launched = await launchUrl(uri);
+      if (!launched && mounted) {
+        AppSnackBar.error(context, 'Could not open the phone dialer.');
+      }
+    } catch (_) {
+      if (mounted) {
+        AppSnackBar.error(context, 'Could not open the phone dialer.');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = widget.title ??
+        (_isTripClose
+            ? 'Enter trip OTP'
+            : 'Verify your mobile number');
+    final subtitle = widget.subtitle ??
+        (_isTripClose
+            ? 'Ask the customer for the 6-digit code to close this trip.'
+            : 'We sent a 6-digit OTP to');
+
+    return Scaffold(
+      backgroundColor: AppColors.scaffoldBackground,
+      appBar: AppBar(
+        backgroundColor: AppColors.scaffoldBackground,
+        leading: IconButton(
+          onPressed: () => Navigator.maybePop(context),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            size: AppDimensions.iconSm,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        title: Text(
+          _isTripClose ? 'Close trip' : 'Verification',
+          style: AppTextStyles.titleMedium(),
+        ),
+        centerTitle: true,
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.screenPaddingH,
+                vertical: AppDimensions.space24,
+              ),
+              child: Column(
+                children: [
+                  _OtpHeroIcon(isTripClose: _isTripClose),
+                  const SizedBox(height: AppDimensions.space16),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.titleLarge(),
+                  ),
+                  const SizedBox(height: AppDimensions.space6),
+                  Text(
+                    subtitle,
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.bodyMedium(),
+                  ),
+                  if (!_isTripClose && widget.phoneNumber != null) ...[
+                    const SizedBox(height: AppDimensions.space4),
+                    Text(
+                      widget.phoneNumber!,
+                      style: AppTextStyles.bodyMedium(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: AppDimensions.space20),
+                  OtpInputRow(
+                    controller: _otpController,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  if (_inlineError != null) ...[
+                    const SizedBox(height: AppDimensions.space12),
+                    Text(
+                      _inlineError!,
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.errorCaption(),
+                    ),
+                  ],
+                  if (!_isTripClose && widget.onResend != null) ...[
+                    const SizedBox(height: AppDimensions.space16),
+                    TextButton(
+                      onPressed: widget.resendSecondsRemaining <= 0
+                          ? widget.onResend
+                          : null,
+                      child: Text(
+                        widget.resendSecondsRemaining <= 0
+                            ? 'Resend OTP'
+                            : 'Resend OTP in ${widget.resendSecondsRemaining}s',
+                        style: AppTextStyles.bodySmall(
+                          color: widget.resendSecondsRemaining <= 0
+                              ? AppColors.primary
+                              : AppColors.textMuted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (!_isTripClose && widget.onChangeNumber != null) ...[
+                    TextButton(
+                      onPressed: widget.onChangeNumber,
+                      child: Text(
+                        'Wrong number? Change mobile number',
+                        style: AppTextStyles.bodySmall(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (_isTripClose) ...[
+                    const SizedBox(height: AppDimensions.space24),
+                    TextButton.icon(
+                      onPressed: _contactSupport,
+                      icon: const Icon(
+                        Icons.support_agent_rounded,
+                        color: AppColors.primary,
+                      ),
+                      label: Text(
+                        'Contact support',
+                        style: AppTextStyles.bodyMedium(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          PrimaryBottomBar(
+            label: widget.verifyLabel,
+            enabled: _canVerify,
+            isLoading: _isVerifying,
+            onPressed: _handleVerify,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OtpHeroIcon extends StatelessWidget {
+  const _OtpHeroIcon({required this.isTripClose});
+
+  final bool isTripClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: AppDimensions.iconTileSize,
+      height: AppDimensions.iconTileSize,
+      decoration: BoxDecoration(
+        color: AppColors.brandLight,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        isTripClose
+            ? Icons.lock_outline_rounded
+            : Icons.chat_bubble_outline_rounded,
+        size: AppDimensions.iconLg,
+        color: AppColors.primary,
+      ),
+    );
+  }
+}

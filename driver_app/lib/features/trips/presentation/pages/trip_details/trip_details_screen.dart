@@ -75,10 +75,9 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     );
     if (!mounted || file == null) return;
 
-    final confirmed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => SelfiePreviewScreen(imageFile: File(file.path)),
-      ),
+    final confirmed = await SelfiePreviewScreen.show(
+      context,
+      imageFile: File(file.path),
     );
     if (!mounted || confirmed != true) return;
 

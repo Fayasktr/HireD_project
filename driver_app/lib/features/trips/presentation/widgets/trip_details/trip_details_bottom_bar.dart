@@ -169,7 +169,6 @@ class _OngoingActions extends StatelessWidget {
             ),
             const SizedBox(width: AppDimensions.space8),
             Expanded(
-              flex: 2,
               child: FilledButton.icon(
                 onPressed: closeEnabled ? onCloseTrip : null,
                 icon: Icon(

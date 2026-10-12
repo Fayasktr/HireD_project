@@ -1,0 +1,163 @@
+import { useState, type FormEvent } from 'react'
+import { Modal, Button, Input, Alert } from '@/components/ui'
+import { useCreateAdmin } from '@/features/admin-management/hooks/useAdmins'
+import type { ApiError } from '@/lib/http/errors'
+
+export interface CreateAdminModalProps {
+  isOpen: boolean
+  onClose: () => void
+}
+
+export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
+  const [fullName, setFullName] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+
+  const [nameError, setNameError] = useState<string | null>(null)
+  const [emailError, setEmailError] = useState<string | null>(null)
+  const [phoneError, setPhoneError] = useState<string | null>(null)
+  const [generalError, setGeneralError] = useState<string | null>(null)
+  const [successInfo, setSuccessInfo] = useState<string | null>(null)
+
+  const createAdminMutation = useCreateAdmin()
+
+  function resetForm() {
+    setFullName('')
+    setEmail('')
+    setPhone('')
+    setNameError(null)
+    setEmailError(null)
+    setPhoneError(null)
+    setGeneralError(null)
+    setSuccessInfo(null)
+  }
+
+  function handleClose() {
+    resetForm()
+    onClose()
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (createAdminMutation.isPending) return
+
+    setNameError(null)
+    setEmailError(null)
+    setPhoneError(null)
+    setGeneralError(null)
+
+    let hasError = false
+    const trimmedName = fullName.trim()
+    const trimmedEmail = email.trim().toLowerCase()
+    const trimmedPhone = phone.trim()
+
+    if (!trimmedName) {
+      setNameError('Full name is required')
+      hasError = true
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!trimmedEmail) {
+      setEmailError('Email is required')
+      hasError = true
+    } else if (!emailRegex.test(trimmedEmail)) {
+      setEmailError('Please enter a valid email address')
+      hasError = true
+    }
+
+    if (trimmedPhone && !/^[+0-9\s\-()]{7,20}$/.test(trimmedPhone)) {
+      setPhoneError('Please enter a valid phone number')
+      hasError = true
+    }
+
+    if (hasError) return
+
+    createAdminMutation.mutate(
+      {
+        fullName: trimmedName,
+        email: trimmedEmail,
+        phone: trimmedPhone || undefined,
+      },
+      {
+        onSuccess: (data) => {
+          setSuccessInfo(`Invitation sent to ${data.email}. They will set their password from the emailed link.`)
+        },
+        onError: (err) => {
+          const apiErr = err as ApiError
+          if (apiErr.code === 'EMAIL_ALREADY_EXISTS') {
+            setEmailError('An admin with this email already exists.')
+          } else {
+            setGeneralError(apiErr.message || 'Failed to create admin.')
+          }
+        },
+      }
+    )
+  }
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      title="Create Admin"
+      description="Invite a new administrator to the HireD Ops portal."
+    >
+      {successInfo ? (
+        <div className="space-y-5 py-2">
+          <Alert variant="success">{successInfo}</Alert>
+          <div className="flex justify-end">
+            <Button variant="primary" onClick={handleClose}>
+              Done
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-1">
+          {generalError && <Alert variant="error">{generalError}</Alert>}
+
+          <Input
+            label="Full Name"
+            placeholder="e.g. Alex Morgan"
+            value={fullName}
+            onChange={(e) => {
+              setFullName(e.target.value)
+              if (nameError) setNameError(null)
+            }}
+            error={nameError || undefined}
+          />
+
+          <Input
+            label="Email Address"
+            type="email"
+            placeholder="e.g. alex@hired.com"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value)
+              if (emailError) setEmailError(null)
+            }}
+            error={emailError || undefined}
+          />
+
+          <Input
+            label="Phone Number (Optional)"
+            placeholder="e.g. +1 555-0199"
+            value={phone}
+            onChange={(e) => {
+              setPhone(e.target.value)
+              if (phoneError) setPhoneError(null)
+            }}
+            error={phoneError || undefined}
+          />
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-border mt-5">
+            <Button variant="secondary" onClick={handleClose} disabled={createAdminMutation.isPending}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" loading={createAdminMutation.isPending}>
+              Send Invitation
+            </Button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  )
+}

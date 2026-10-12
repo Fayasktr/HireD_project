@@ -1,0 +1,242 @@
+import 'package:confetti/confetti.dart';
+import 'package:driver_app/config/theme/app_colors.dart';
+import 'package:driver_app/config/theme/app_text_styles.dart';
+import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/trips/data/trip_dummy_data.dart';
+import 'package:driver_app/features/trips/data/trip_ui_models.dart';
+import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
+import 'package:driver_app/features/trips/presentation/pages/trip_completion/trip_report_screen.dart';
+import 'package:driver_app/features/trips/presentation/widgets/trip_completion/payout_card.dart';
+import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
+import 'package:flutter/material.dart';
+
+class TripCompletedScreen extends StatefulWidget {
+  const TripCompletedScreen({super.key, required this.trip});
+
+  final TripUiModel trip;
+
+  @override
+  State<TripCompletedScreen> createState() => _TripCompletedScreenState();
+}
+
+class _TripCompletedScreenState extends State<TripCompletedScreen> {
+  late final ConfettiController _confetti;
+
+  @override
+  void initState() {
+    super.initState();
+    _confetti = ConfettiController(duration: const Duration(seconds: 2));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _confetti.play();
+    });
+  }
+
+  @override
+  void dispose() {
+    _confetti.dispose();
+    super.dispose();
+  }
+
+  void _backToTrips() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final trip = widget.trip;
+    // PHASE1-DUMMY
+    const payout = TripDummyData.walletCreditRupees;
+    // PHASE1-DUMMY
+    const balance = TripDummyData.newWalletBalanceRupees;
+
+    return Scaffold(
+      backgroundColor: AppColors.scaffoldBackground,
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.screenPaddingH,
+                      vertical: AppDimensions.space24,
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 72,
+                          height: 72,
+                          decoration: const BoxDecoration(
+                            color: AppColors.successDark,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.check_rounded,
+                            color: AppColors.onPrimary,
+                            size: 40,
+                          ),
+                        ),
+                        const SizedBox(height: AppDimensions.space16),
+                        Text(
+                          TripsStrings.tripCompletedTitle,
+                          style: AppTextStyles.titleLarge(),
+                        ),
+                        const SizedBox(height: AppDimensions.space6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.check_circle,
+                              size: 16,
+                              color: AppColors.success,
+                            ),
+                            const SizedBox(width: AppDimensions.space6),
+                            Text(
+                              TripsStrings.otpVerified,
+                              style: AppTextStyles.bodySmall(
+                                color: AppColors.successText,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppDimensions.space24),
+                        PayoutCard(
+                          amount: payout,
+                          newBalance: balance,
+                        ),
+                        const SizedBox(height: AppDimensions.space16),
+                        _SummaryCard(trip: trip, payout: payout),
+                      ],
+                    ),
+                  ),
+                ),
+                PrimaryBottomBar(
+                  label: TripsStrings.viewTripReport,
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => TripReportScreen(trip: trip),
+                      ),
+                    );
+                  },
+                ),
+                TextButton(
+                  onPressed: _backToTrips,
+                  child: Text(
+                    TripsStrings.backToTrips,
+                    style: AppTextStyles.bodyMedium(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                SizedBox(height: MediaQuery.paddingOf(context).bottom),
+              ],
+            ),
+          ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConfettiWidget(
+              confettiController: _confetti,
+              blastDirectionality: BlastDirectionality.explosive,
+              shouldLoop: false,
+              colors: const [
+                AppColors.primary,
+                AppColors.success,
+                AppColors.brandAccent,
+                AppColors.info,
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({required this.trip, required this.payout});
+
+  final TripUiModel trip;
+  final double payout;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppDimensions.space16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCard,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Column(
+        children: [
+          _row('Trip', '#${trip.code}'),
+          const Divider(height: AppDimensions.space24),
+          _row(
+            'Route',
+            trip.routeShortLabel ??
+                '${trip.pickupAddress} → ${trip.dropAddress}',
+            valueBold: true,
+          ),
+          const Divider(height: AppDimensions.space24),
+          _row(
+            'Your share',
+            '₹${payout.toStringAsFixed(0)}',
+            valueColor: AppColors.primary,
+          ),
+          const Divider(height: AppDimensions.space24),
+          _row(
+            'Expenses logged',
+            '₹${trip.expensesTotal.toStringAsFixed(0)}',
+            subtitle: 'Not part of the split',
+          ),
+          const Divider(height: AppDimensions.space24),
+          _row('Duration', '52 min', valueBold: true), // PHASE1-DUMMY
+        ],
+      ),
+    );
+  }
+
+  Widget _row(
+    String label,
+    String value, {
+    Color? valueColor,
+    bool valueBold = false,
+    String? subtitle,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: AppTextStyles.bodySmall(color: AppColors.textSecondary),
+              ),
+              if (subtitle != null)
+                Text(
+                  subtitle,
+                  style: AppTextStyles.caption(color: AppColors.textMuted),
+                ),
+            ],
+          ),
+        ),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: AppTextStyles.bodyMedium(
+              color: valueColor ?? AppColors.textPrimary,
+              fontWeight: valueBold ? FontWeight.w700 : FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

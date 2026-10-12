@@ -4,9 +4,14 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/expenses/presentation/pages/log_expenses_screen.dart';
-import 'package:driver_app/features/trips/data/trip_dummy_data.dart';
-import 'package:driver_app/features/trips/data/trip_ui_models.dart';
+import 'package:driver_app/features/trips/di/trips_injector.dart';
+import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
+import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
+import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
+import 'package:driver_app/features/trips/presentation/mappers/trip_ui_mapper.dart';
+import 'package:driver_app/features/trips/presentation/models/trip_display_catalog.dart';
+import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
 import 'package:driver_app/features/trips/presentation/pages/selfie/selfie_preview_screen.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_completion/trip_completed_screen.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_modals/starting_trip_screen.dart';
@@ -29,10 +34,12 @@ class TripDetailsScreen extends StatefulWidget {
     super.key,
     required this.trip,
     required this.onTripUpdated,
+    this.actionsController,
   });
 
   final TripUiModel trip;
   final ValueChanged<TripUiModel> onTripUpdated;
+  final TripActionsController? actionsController;
 
   @override
   State<TripDetailsScreen> createState() => _TripDetailsScreenState();
@@ -40,11 +47,15 @@ class TripDetailsScreen extends StatefulWidget {
 
 class _TripDetailsScreenState extends State<TripDetailsScreen> {
   late TripUiModel _trip;
+  late final TripActionsController _actions;
+  final _mapper = const TripUiMapper();
 
   @override
   void initState() {
     super.initState();
     _trip = widget.trip.copy();
+    _actions =
+        widget.actionsController ?? TripsInjector.tripActionsController();
   }
 
   void _emit() {
@@ -89,10 +100,25 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     );
     if (!mounted) return;
 
-    _trip.status = TripUiStatus.ongoing;
-    _trip.startedAtLabel = '10:34 AM'; // PHASE1-DUMMY
-    _emit();
-    AppSnackBar.success(context, TripsStrings.tripStarted);
+    final started = await _actions.startTrip(
+      trip: _trip,
+      selfiePath: file.path,
+      timestamp: DateTime.now().toUtc(),
+    );
+    if (!mounted) return;
+
+    started.fold(
+      (failure) => AppSnackBar.error(context, failure.message),
+      (trip) {
+        _trip.status = TripUiStatus.ongoing;
+        _trip.startedAtLabel = _mapper.formatStartedLabel(
+          trip.startedAt,
+          DateTime.now().timeZoneOffset,
+        );
+        _emit();
+        AppSnackBar.success(context, TripsStrings.tripStarted);
+      },
+    );
   }
 
   Future<void> _onAddExpense() async {
@@ -102,6 +128,18 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       ),
     );
     if (!mounted || result == null) return;
+
+    final outcome = await _actions.persistExpenses(
+      trip: _trip,
+      expenses: result.expenses,
+      hadNoExpenses: result.hadNoExpenses,
+    );
+    if (!mounted) return;
+    final failed = outcome.fold((f) => f.message, (_) => null);
+    if (failed != null) {
+      AppSnackBar.error(context, failed);
+      return;
+    }
 
     _trip.expenses = result.expenses;
     _trip.expensesTotal = result.totalAmount;
@@ -115,26 +153,40 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   Future<void> _onCloseTrip() async {
     if (!_trip.canCloseTrip) return;
 
+    double? creditedAmount;
     final verified = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => OtpVerificationScreen(
           mode: OtpVerificationMode.tripClose,
-          supportPhone: TripDummyData.supportPhone, // PHASE1-DUMMY
+          supportPhone: TripDisplayCatalog.supportPhone,
           onVerify: (otp) async {
-            // PHASE1-DUMMY
-            return otp == TripDummyData.dummyOtp;
+            final outcome = await _actions.verifyCloseOtp(
+              trip: _trip,
+              otp: otp,
+              timestamp: DateTime.now().toUtc(),
+            );
+            return outcome.fold(
+              (_) => false,
+              (close) {
+                creditedAmount = close.walletCreditAmount;
+                return true;
+              },
+            );
           },
         ),
       ),
     );
-    if (!mounted || verified != true) return;
+    if (!mounted || verified != true || creditedAmount == null) return;
 
     _trip.status = TripUiStatus.closed;
     _emit();
 
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => TripCompletedScreen(trip: _trip),
+        builder: (_) => TripCompletedScreen(
+          trip: _trip,
+          walletCreditAmount: creditedAmount!,
+        ),
       ),
     );
     if (mounted) {
@@ -142,8 +194,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     }
   }
 
-  void _showStub(String title) {
-    showModalBottomSheet<void>(
+  Future<void> _onRaiseConcern() async {
+    final reason = await showModalBottomSheet<ConcernReason>(
       context: context,
       backgroundColor: AppColors.surfaceCard,
       shape: const RoundedRectangleBorder(
@@ -152,26 +204,120 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
         ),
       ),
       builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.all(AppDimensions.screenPaddingH),
+        return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(title, style: AppTextStyles.titleMedium()),
-              const SizedBox(height: AppDimensions.space8),
-              Text(
-                'Phase 1 UI stub — full flow comes later.',
-                style: AppTextStyles.bodySmall(color: AppColors.textSecondary),
-                textAlign: TextAlign.center,
+              Padding(
+                padding: const EdgeInsets.all(AppDimensions.space16),
+                child: Text(
+                  TripsStrings.raiseConcern,
+                  style: AppTextStyles.titleMedium(),
+                ),
               ),
-              const SizedBox(height: AppDimensions.space16),
-              FilledButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('OK'),
-              ),
-              SizedBox(height: MediaQuery.paddingOf(context).bottom),
+              for (final entry in TripsStrings.concernOptions)
+                ListTile(
+                  title: Text(entry.$1),
+                  onTap: () => Navigator.pop(context, entry.$2),
+                ),
             ],
           ),
+        );
+      },
+    );
+    if (!mounted || reason == null) return;
+
+    String? description;
+    if (reason == ConcernReason.other) {
+      description = await _promptText(
+        title: 'Describe the issue',
+        hint: 'Required for Other',
+      );
+      if (!mounted || description == null || description.trim().isEmpty) return;
+    }
+
+    final outcome = await _actions.raiseConcern(
+      trip: _trip,
+      reason: reason,
+      description: description,
+    );
+    if (!mounted) return;
+    outcome.fold(
+      (failure) => AppSnackBar.error(context, failure.message),
+      (_) => AppSnackBar.success(context, TripsStrings.concernSubmitted),
+    );
+  }
+
+  Future<void> _onReportEmergency() async {
+    final category = await showModalBottomSheet<EmergencyCategory>(
+      context: context,
+      backgroundColor: AppColors.surfaceCard,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.sheetTopRadius),
+        ),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppDimensions.space16),
+                child: Text(
+                  TripsStrings.reportEmergency,
+                  style: AppTextStyles.titleMedium(),
+                ),
+              ),
+              for (final entry in TripsStrings.emergencyOptions)
+                ListTile(
+                  title: Text(entry.$1),
+                  onTap: () => Navigator.pop(context, entry.$2),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (!mounted || category == null) return;
+
+    final outcome = await _actions.reportEmergency(
+      trip: _trip,
+      category: category,
+    );
+    if (!mounted) return;
+    outcome.fold(
+      (failure) => AppSnackBar.error(context, failure.message),
+      (_) => AppSnackBar.success(context, TripsStrings.emergencyReported),
+    );
+  }
+
+  Future<String?> _promptText({
+    required String title,
+    required String hint,
+  }) {
+    final controller = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Text(title),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLines: 3,
+            decoration: InputDecoration(hintText: hint),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              child: const Text('Submit'),
+            ),
+          ],
         );
       },
     );
@@ -203,7 +349,10 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                   centerTitle: true,
                   actions: [
                     IconButton(
-                      onPressed: () => _showStub('Help'),
+                      onPressed: () => callTripContact(
+                        context,
+                        TripDisplayCatalog.supportPhone,
+                      ),
                       icon: const Icon(Icons.help_outline_rounded),
                     ),
                   ],
@@ -278,12 +427,10 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                           TripInfoSection(trip: _trip),
                           const SizedBox(height: AppDimensions.space20),
                           if (_trip.status == TripUiStatus.assigned ||
-                              _trip.status ==
-                                  TripUiStatus.assignedStartLocked)
+                              _trip.status == TripUiStatus.assignedStartLocked)
                             Center(
                               child: TextButton(
-                                onPressed: () =>
-                                    _showStub(TripsStrings.raiseConcern),
+                                onPressed: _onRaiseConcern,
                                 child: Text.rich(
                                   TextSpan(
                                     style: AppTextStyles.bodySmall(
@@ -308,8 +455,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                           else if (_trip.isOngoing)
                             Center(
                               child: TextButton(
-                                onPressed: () =>
-                                    _showStub(TripsStrings.reportEmergency),
+                                onPressed: _onReportEmergency,
                                 child: Text.rich(
                                   TextSpan(
                                     style: AppTextStyles.bodySmall(

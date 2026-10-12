@@ -2,8 +2,8 @@ import 'package:confetti/confetti.dart';
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/trips/data/trip_dummy_data.dart';
-import 'package:driver_app/features/trips/data/trip_ui_models.dart';
+import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
+import 'package:driver_app/features/trips/presentation/models/trip_display_catalog.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_completion/trip_report_screen.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_completion/payout_card.dart';
@@ -11,9 +11,16 @@ import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:flutter/material.dart';
 
 class TripCompletedScreen extends StatefulWidget {
-  const TripCompletedScreen({super.key, required this.trip});
+  const TripCompletedScreen({
+    super.key,
+    required this.trip,
+    required this.walletCreditAmount,
+  });
 
   final TripUiModel trip;
+
+  /// Wallet credit from the close/OTP API response (rule 14).
+  final double walletCreditAmount;
 
   @override
   State<TripCompletedScreen> createState() => _TripCompletedScreenState();
@@ -44,10 +51,8 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
   @override
   Widget build(BuildContext context) {
     final trip = widget.trip;
-    // PHASE1-DUMMY
-    const payout = TripDummyData.walletCreditRupees;
-    // PHASE1-DUMMY
-    const balance = TripDummyData.newWalletBalanceRupees;
+    final payout = widget.walletCreditAmount;
+    const balance = TripDisplayCatalog.newWalletBalanceRupees;
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
@@ -116,7 +121,10 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                   onPressed: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => TripReportScreen(trip: trip),
+                        builder: (_) => TripReportScreen(
+                          trip: trip,
+                          walletCreditAmount: payout,
+                        ),
                       ),
                     );
                   },
@@ -194,7 +202,11 @@ class _SummaryCard extends StatelessWidget {
             subtitle: 'Not part of the split',
           ),
           const Divider(height: AppDimensions.space24),
-          _row('Duration', '52 min', valueBold: true), // PHASE1-DUMMY
+          _row(
+            'Duration',
+            TripDisplayCatalog.mockDurationLabel,
+            valueBold: true,
+          ),
         ],
       ),
     );

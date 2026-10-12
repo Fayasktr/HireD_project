@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/trips/domain/services/trip_time_formatter.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/widgets/selfie/selfie_checklist.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,15 @@ class SelfiePreviewScreen extends StatelessWidget {
   const SelfiePreviewScreen({super.key, required this.imageFile});
 
   final File imageFile;
+
+  static String _selfieStamp() {
+    const formatter = TripTimeFormatter();
+    final now = DateTime.now();
+    return formatter.formatForDisplay(
+      now.toUtc(),
+      deviceTimeZoneOffset: now.timeZoneOffset,
+    );
+  }
 
   /// Shows a centered dialog. Returns `true` when the user confirms the photo,
   /// `false` on Retake / back, or `null` if dismissed via the barrier.
@@ -95,7 +105,7 @@ class SelfiePreviewScreen extends StatelessWidget {
                             ),
                           ),
                           child: Text(
-                            'TODAY • 10:34 AM', // PHASE1-DUMMY
+                            'TODAY • ${_selfieStamp()}',
                             style: AppTextStyles.caption(
                               color: AppColors.snackbarText,
                             ),

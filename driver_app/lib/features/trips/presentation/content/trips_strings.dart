@@ -1,3 +1,6 @@
+import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
+import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
+
 /// Copy for the Trips (home) tab and trip flow screens.
 class TripsStrings {
   TripsStrings._();
@@ -61,6 +64,25 @@ class TripsStrings {
   static const String expensesLoggedPrefix = 'Expenses logged:';
   static const String cannotMakeTrip = 'Cannot make this trip?';
   static const String emergencyPrefix = 'Emergency?';
+  static const String concernSubmitted = 'Concern submitted for review';
+  static const String emergencyReported = 'Emergency reported to admin';
+
+  static const List<(String, ConcernReason)> concernOptions = [
+    ('Schedule Conflict', ConcernReason.scheduleConflict),
+    ('Family Emergency', ConcernReason.familyEmergency),
+    ('Vehicle Issue', ConcernReason.vehicleIssue),
+    ('Unable To Reach Pickup Location', ConcernReason.unableToReachPickup),
+    ('Other', ConcernReason.other),
+  ];
+
+  static const List<(String, EmergencyCategory)> emergencyOptions = [
+    ('Accident', EmergencyCategory.accident),
+    ('Flat Tire', EmergencyCategory.flatTire),
+    ('Vehicle Breakdown', EmergencyCategory.vehicleBreakdown),
+    ('Medical Emergency', EmergencyCategory.medicalEmergency),
+    ('Police Issue', EmergencyCategory.policeIssue),
+    ('Other', EmergencyCategory.other),
+  ];
 
   static String greetingForHour(int hour) {
     if (hour < 12) return 'Good morning,';

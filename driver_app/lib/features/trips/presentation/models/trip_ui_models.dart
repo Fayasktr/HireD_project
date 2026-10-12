@@ -1,5 +1,4 @@
-/// Plain UI models for Trip Management Phase 1. Not domain entities.
-library;
+// Presentation models for Trip Management. Not domain entities.
 
 /// Driver-facing trip status used to switch card and details layouts.
 enum TripUiStatus {
@@ -39,7 +38,7 @@ class TripContactUi {
   }
 }
 
-/// One expense line shown after logging (Phase 1 local list).
+/// One expense line shown after logging.
 class TripExpenseUi {
   const TripExpenseUi({
     required this.id,
@@ -54,7 +53,7 @@ class TripExpenseUi {
   final String? note;
 }
 
-/// Mutable Phase-1 trip row for list + details.
+/// Mutable trip row for list + details.
 class TripUiModel {
   TripUiModel({
     required this.id,

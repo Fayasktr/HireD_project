@@ -2,7 +2,7 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/expenses/presentation/content/expenses_strings.dart';
-import 'package:driver_app/features/trips/data/trip_ui_models.dart';
+import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
 import 'package:flutter/material.dart';
 
 class ExpenseListSection extends StatelessWidget {

@@ -1,4 +1,4 @@
-import 'package:driver_app/features/trips/data/trip_ui_models.dart';
+import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';

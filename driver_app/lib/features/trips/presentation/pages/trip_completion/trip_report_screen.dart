@@ -1,20 +1,24 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/trips/data/trip_dummy_data.dart';
-import 'package:driver_app/features/trips/data/trip_ui_models.dart';
+import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
+import 'package:driver_app/features/trips/presentation/models/trip_display_catalog.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:flutter/material.dart';
 
 class TripReportScreen extends StatelessWidget {
-  const TripReportScreen({super.key, required this.trip});
+  const TripReportScreen({
+    super.key,
+    required this.trip,
+    required this.walletCreditAmount,
+  });
 
   final TripUiModel trip;
+  final double walletCreditAmount;
 
   @override
   Widget build(BuildContext context) {
-    // PHASE1-DUMMY
-    const payout = TripDummyData.walletCreditRupees;
+    final payout = walletCreditAmount;
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
@@ -102,7 +106,7 @@ class TripReportScreen extends StatelessWidget {
                   _Endpoint(
                     color: AppColors.primary,
                     title: trip.dropAddress,
-                    subtitle: 'Closed 11:26 AM', // PHASE1-DUMMY
+                    subtitle: 'Closed ${trip.startedAtLabel ?? '—'}',
                   ),
                   const SizedBox(height: AppDimensions.space12),
                   Container(
@@ -125,7 +129,7 @@ class TripReportScreen extends StatelessWidget {
                         ),
                         const SizedBox(width: AppDimensions.space16),
                         Text(
-                          '52 min', // PHASE1-DUMMY
+                          TripDisplayCatalog.mockDurationLabel,
                           style: AppTextStyles.caption(
                             color: AppColors.primaryDark,
                             fontWeight: FontWeight.w600,
@@ -252,7 +256,7 @@ class TripReportScreen extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                'Credited today, 11:26 AM', // PHASE1-DUMMY
+                                'Credited to your wallet',
                                 style: AppTextStyles.caption(
                                   color: AppColors.textSecondary,
                                 ),

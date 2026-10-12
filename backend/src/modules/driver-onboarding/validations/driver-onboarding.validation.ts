@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DRIVER_DOCUMENT_SIDES, DRIVER_DOCUMENT_TYPES, DRIVER_VEHICLE_TYPES } from './driver-onboarding.types.js';
+import { DRIVER_DOCUMENT_SIDES, DRIVER_DOCUMENT_TYPES, DRIVER_VEHICLE_TYPES } from '../types/driver-onboarding.types.js';
 
 export const documentTypeSchema = z.enum(DRIVER_DOCUMENT_TYPES);
 const documentSideSchema = z.enum(DRIVER_DOCUMENT_SIDES);

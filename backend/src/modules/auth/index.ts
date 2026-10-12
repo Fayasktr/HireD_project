@@ -5,20 +5,20 @@
 
 import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
-import { IAuthRepository, PrismaAuthRepository } from './auth.repository.js';
-import { IAuthService, AuthService } from './auth.service.js';
-import { IAuthController, AuthController } from './auth.controller.js';
-import { createAuthRouter } from './auth.routes.js';
+import { IAuthRepository, PrismaAuthRepository } from './repositories/auth.repository.js';
+import { IAuthService, AuthService } from './services/auth.service.js';
+import { IAuthController, AuthController } from './controllers/auth.controller.js';
+import { createAuthRouter } from './routes/auth.routes.js';
 import { Router } from 'express';
 
-export * from './auth.types.js';
-export * from './auth.repository.js';
-export * from './auth.service.js';
-export * from './auth.controller.js';
-export * from './auth.routes.js';
-export * from './auth.schemas.js';
-export * from './auth.validation.js';
-export * from './auth.middleware.js';
+export * from './types/auth.types.js';
+export * from './repositories/auth.repository.js';
+export * from './services/auth.service.js';
+export * from './controllers/auth.controller.js';
+export * from './routes/auth.routes.js';
+export * from './validations/auth.schemas.js';
+export * from './validations/auth.validation.js';
+export * from './middlewares/auth.middleware.js';
 
 export interface AuthModule {
   repository: IAuthRepository;

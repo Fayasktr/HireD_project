@@ -7,7 +7,7 @@
  */
 
 import { z } from 'zod';
-import { UserRole } from './auth.types.js';
+import { UserRole } from '../types/auth.types.js';
 
 /**
  * Zod validation schema for US-001 Admin Secure Login

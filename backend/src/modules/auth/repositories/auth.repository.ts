@@ -4,8 +4,8 @@
 // ==============================================================================
 
 import { PrismaClient, User as PrismaUser, RefreshToken as PrismaRefreshToken, Role as PrismaRole, UserStatus as PrismaUserStatus } from '@prisma/client';
-import { IBaseRepository, BasePrismaRepository } from '../../shared/database/base.repository.js';
-import { UserEntity, RefreshTokenEntity, UserRole, UserStatus, CreateUserDto } from './auth.types.js';
+import { IBaseRepository, BasePrismaRepository } from '../../../shared/database/base.repository.js';
+import { UserEntity, RefreshTokenEntity, UserRole, UserStatus, CreateUserDto } from '../types/auth.types.js';
 
 export interface LockoutStatus {
   locked: boolean;

@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { asyncHandler } from '../../shared/utils/async.handler.util.js';
-import { DriverOnboardingController } from './driver-onboarding.controller.js';
-import { createOnboardingTokenMiddleware } from './driver-onboarding.middleware.js';
+import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
+import { DriverOnboardingController } from '../controllers/driver-onboarding.controller.js';
+import { createOnboardingTokenMiddleware } from '../middlewares/driver-onboarding.middleware.js';
 
 export function createDriverOnboardingRouter(controller: DriverOnboardingController): Router {
   const router = Router();

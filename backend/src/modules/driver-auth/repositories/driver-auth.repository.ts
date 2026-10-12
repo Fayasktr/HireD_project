@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { DriverAuthStatus, DriverProfile, RegisterDriverDto } from './driver-auth.types.js';
+import { DriverAuthStatus, DriverProfile, RegisterDriverDto } from '../types/driver-auth.types.js';
 
 export interface DriverRecord { id: string; email: string | null; phone: string; passwordHash: string; status: DriverAuthStatus; }
 export interface DriverRefreshTokenRecord {

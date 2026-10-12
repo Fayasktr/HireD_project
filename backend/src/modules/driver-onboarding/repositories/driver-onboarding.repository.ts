@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { DriverDocumentRecord, DriverDocumentSide, DriverDocumentType, DriverOnboardingRecord, UpdateDriverLocationDto, UpdateDriverVehicleDto } from './driver-onboarding.types.js';
+import { DriverDocumentRecord, DriverDocumentSide, DriverDocumentType, DriverOnboardingRecord, UpdateDriverLocationDto, UpdateDriverVehicleDto } from '../types/driver-onboarding.types.js';
 
 export interface IDriverOnboardingRepository {
   findDriver(driverId: string): Promise<DriverOnboardingRecord | null>;

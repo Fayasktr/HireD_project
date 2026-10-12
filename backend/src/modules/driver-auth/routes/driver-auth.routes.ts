@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { asyncHandler } from '../../shared/utils/async.handler.util.js';
-import { DriverAuthController } from './driver-auth.controller.js';
-import { createDriverAccessTokenMiddleware } from './driver-auth.middleware.js';
+import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
+import { DriverAuthController } from '../controllers/driver-auth.controller.js';
+import { createDriverAccessTokenMiddleware } from '../middlewares/driver-auth.middleware.js';
 export function createDriverAuthRouter(controller: DriverAuthController): Router {
   const router = Router();
   router.post('/send-otp', asyncHandler(controller.sendOtp.bind(controller)));

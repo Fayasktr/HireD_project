@@ -9,7 +9,7 @@
 import { randomUUID, createHash } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { IAuthRepository } from './auth.repository.js';
+import { IAuthRepository } from '../repositories/auth.repository.js';
 import {
   UserEntity,
   UserRole,
@@ -22,7 +22,7 @@ import {
   InvalidCredentialsError,
   AccountLockedError,
   AccountSuspendedError,
-} from './auth.types.js';
+} from '../types/auth.types.js';
 
 export interface IAuthService {
   loginAdmin(input: AdminLoginInput, ip?: string, userAgent?: string): Promise<AdminAuthResult>;

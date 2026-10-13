@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import {
   Mail,
   Lock,
@@ -12,80 +15,49 @@ import {
 import { InputField, Button, InfoNotice } from './ui';
 import { HeaderLogo } from './HeaderLogo';
 
+// Zod Schema with strict RFC-compliant email & password constraints
+export const loginSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, 'Email address is required.')
+    .email('Please enter a valid email address (e.g. partner@example.com).'),
+  password: z
+    .string()
+    .min(1, 'Password is required.'),
+});
+
+export type LoginFormValues = z.infer<typeof loginSchema>;
+
 export const PartnerActivationForm: React.FC = () => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [emailError, setEmailError] = useState<string | null>(null);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
-  const [emailTouched, setEmailTouched] = useState(false);
-  const [passwordTouched, setPasswordTouched] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [submittedEmail, setSubmittedEmail] = useState('');
 
-  // Robust RFC 5322 compatible email validation
-  const validateEmail = (value: string): string | null => {
-    const trimmed = value.trim();
-    if (!trimmed) {
-      return 'Email address is required.';
-    }
-    const emailRegex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
-    if (!emailRegex.test(trimmed)) {
-      return 'Please enter a valid email address (e.g. partner@example.com).';
-    }
-    return null;
-  };
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    mode: 'onTouched',
+    defaultValues: {
+      email: '',
+      password: '',
+    },
+  });
 
-  const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setEmail(value);
-    if (emailTouched) {
-      setEmailError(validateEmail(value));
-    }
-  };
-
-  const handleEmailBlur = () => {
-    setEmailTouched(true);
-    setEmailError(validateEmail(email));
-  };
-
-  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setPassword(value);
-    if (passwordTouched) {
-      setPasswordError(!value ? 'Password is required.' : null);
-    }
-  };
-
-  const handlePasswordBlur = () => {
-    setPasswordTouched(true);
-    setPasswordError(!password ? 'Password is required.' : null);
-  };
-
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setErrorMessage(null);
-
-    const emailValidationErr = validateEmail(email);
-    const passwordValidationErr = !password ? 'Please enter your password.' : null;
-
-    setEmailTouched(true);
-    setPasswordTouched(true);
-    setEmailError(emailValidationErr);
-    setPasswordError(passwordValidationErr);
-
-    if (emailValidationErr || passwordValidationErr) {
-      return;
-    }
-
-    setIsLoading(true);
-
-    // Simulated login authentication
-    setTimeout(() => {
-      setIsLoading(false);
+  const onSubmit = async (data: LoginFormValues) => {
+    try {
+      // Simulated login authentication
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      setSubmittedEmail(data.email);
       setIsSuccess(true);
-    }, 1000);
+    } catch {
+      setError('root', { message: 'Authentication failed. Please verify your credentials.' });
+    }
   };
 
   return (
@@ -99,7 +71,7 @@ export const PartnerActivationForm: React.FC = () => {
             <h2 className="success-title">Login Successful!</h2>
             <p className="success-desc">
               Welcome back! Redirecting you to the HireD operations dashboard for{' '}
-              <strong>{email}</strong>.
+              <strong>{submittedEmail}</strong>.
             </p>
             <Button
               type="button"
@@ -107,9 +79,7 @@ export const PartnerActivationForm: React.FC = () => {
               rightIcon={<ArrowRight size={16} />}
               onClick={() => {
                 setIsSuccess(false);
-                setPassword('');
-                setEmailTouched(false);
-                setPasswordTouched(false);
+                reset();
               }}
             >
               Go to Dashboard
@@ -127,27 +97,24 @@ export const PartnerActivationForm: React.FC = () => {
               </p>
             </header>
 
-            {errorMessage && (
+            {errors.root?.message && (
               <div className="form-alert-error" role="alert">
                 <AlertCircle size={16} className="alert-icon" />
-                <span>{errorMessage}</span>
+                <span>{errors.root.message}</span>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="activation-form" noValidate>
+            <form onSubmit={handleSubmit(onSubmit)} className="activation-form" noValidate>
               {/* Field 1: Email ID */}
               <InputField
                 id="partner-email"
                 label="Email ID"
                 type="email"
-                value={email}
-                onChange={handleEmailChange}
-                onBlur={handleEmailBlur}
-                error={emailTouched ? emailError : null}
                 placeholder="partner@example.com"
                 prefixIcon={<Mail size={18} />}
                 autoComplete="email"
-                required
+                error={errors.email?.message}
+                {...register('email')}
               />
 
               {/* Field 2: Password with inline Forgot Password in label row */}
@@ -167,12 +134,10 @@ export const PartnerActivationForm: React.FC = () => {
                   </a>
                 }
                 type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={handlePasswordChange}
-                onBlur={handlePasswordBlur}
-                error={passwordTouched ? passwordError : null}
                 placeholder="Enter your password"
                 prefixIcon={<Lock size={18} />}
+                autoComplete="current-password"
+                error={errors.password?.message}
                 suffixAction={
                   <button
                     type="button"
@@ -183,15 +148,14 @@ export const PartnerActivationForm: React.FC = () => {
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 }
-                autoComplete="current-password"
-                required
+                {...register('password')}
               />
 
               {/* Action Button: Sign In / Log In */}
               <Button
                 type="submit"
                 variant="primary"
-                isLoading={isLoading}
+                isLoading={isSubmitting}
                 rightIcon={<ArrowRight size={16} />}
               >
                 Sign In

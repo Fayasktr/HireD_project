@@ -4,7 +4,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/availability/presentation/content/availability_strings.dart';
 import 'package:flutter/material.dart';
 
-/// Today, unavailable, and trip-assigned key shown under the calendar.
+/// Today, unavailable, selected, and trip-assigned key under the calendar.
 class AvailabilityLegend extends StatelessWidget {
   const AvailabilityLegend({super.key});
 
@@ -19,6 +19,10 @@ class AvailabilityLegend extends StatelessWidget {
         _LegendItem(
           marker: _UnavailableMarker(),
           label: AvailabilityStrings.unavailable,
+        ),
+        _LegendItem(
+          marker: _SelectedMarker(),
+          label: AvailabilityStrings.selected,
         ),
         _LegendItem(
           marker: _TripMarker(),
@@ -73,11 +77,38 @@ class _UnavailableMarker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: AppDimensions.space8,
-      height: AppDimensions.space8,
+      width: AppDimensions.space16,
+      height: AppDimensions.space16,
       decoration: const BoxDecoration(
-        color: AppColors.error,
+        color: AppColors.errorContainer,
         shape: BoxShape.circle,
+      ),
+      child: Center(
+        child: Container(
+          width: AppDimensions.space6,
+          height: AppDimensions.space6,
+          decoration: const BoxDecoration(
+            color: AppColors.error,
+            shape: BoxShape.circle,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SelectedMarker extends StatelessWidget {
+  const _SelectedMarker();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: AppDimensions.space16,
+      height: AppDimensions.space16,
+      decoration: BoxDecoration(
+        color: AppColors.brandLight,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.primary, width: AppDimensions.space2),
       ),
     );
   }

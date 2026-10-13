@@ -11,9 +11,10 @@ class AvailabilityStrings {
 
   static const String today = 'Today';
   static const String unavailable = 'Unavailable';
+  static const String selected = 'Selected';
   static const String tripAssigned = 'Trip assigned';
 
-  static const String markedEmpty = 'No days marked unavailable.';
+  static const String markedEmpty = 'No days selected yet.';
 
   static const String notSavedYet = 'Not saved yet';
   static const String saved = 'Saved';
@@ -81,8 +82,7 @@ class AvailabilityStrings {
   static String chipLabel(DateTime date) =>
       '${_weekdaysShort[date.weekday - 1]}, ${date.day} ${_monthsShort[date.month - 1]}';
 
-  static String markedUnavailableTitle(int count) =>
-      'Marked unavailable ($count)';
+  static String markedUnavailableTitle(int count) => 'Selected ($count)';
 
   static String daysSelected(int count) {
     if (count == 1) return '1 day selected';

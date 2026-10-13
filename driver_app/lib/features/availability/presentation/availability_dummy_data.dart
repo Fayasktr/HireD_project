@@ -1,7 +1,7 @@
 /// Hard-coded Availability values for the Phase 1 walkthrough.
 ///
 /// Opening the screen matches the October 2026 design: 14, 15 and 21 October
-/// are selected and not yet saved. Trip dots stay on 3 and 5 October.
+/// are already saved as unavailable. Trip dots stay on 3 and 5 October.
 class AvailabilityDummyData {
   AvailabilityDummyData._();
 
@@ -18,7 +18,11 @@ class AvailabilityDummyData {
   ];
 
   // PHASE1-DUMMY
-  static final List<DateTime> savedDates = [];
+  static final List<DateTime> savedDates = [
+    DateTime(2026, 10, 14),
+    DateTime(2026, 10, 15),
+    DateTime(2026, 10, 21),
+  ];
 
   // PHASE1-DUMMY
   static final List<DateTime> selectedDates = [

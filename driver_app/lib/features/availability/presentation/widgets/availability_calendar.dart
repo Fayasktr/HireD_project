@@ -172,7 +172,12 @@ class AvailabilityDayCell extends StatelessWidget {
 
   String get _label {
     final date = AvailabilityStrings.chipLabel(day.date);
-    if (day.isUnavailable) return '$date, ${AvailabilityStrings.unavailable}';
+    if (day.isPendingUnavailable) {
+      return '$date, ${AvailabilityStrings.selected}';
+    }
+    if (day.isSavedUnavailable) {
+      return '$date, ${AvailabilityStrings.unavailable}';
+    }
     if (day.isTripAssigned) {
       return '$date, ${AvailabilityStrings.tripAssigned}';
     }
@@ -202,9 +207,7 @@ class _DayMarker extends StatelessWidget {
           Text(
             '${day.date.day}',
             style: AppTextStyles.bodyMedium(
-              color: day.isUnavailable
-                  ? AppColors.error
-                  : AppColors.textPrimary,
+              color: _textColor,
               fontWeight: FontWeight.w600,
               height: 1,
             ),
@@ -225,8 +228,27 @@ class _DayMarker extends StatelessWidget {
     );
   }
 
+  Color get _textColor {
+    if (day.isPendingUnavailable) return AppColors.primary;
+    if (day.isSavedUnavailable) return AppColors.error;
+    if (day.isPastOrToday && !day.isToday) return AppColors.textMuted;
+    return AppColors.textPrimary;
+  }
+
   BoxDecoration? get _decoration {
-    if (day.isUnavailable) {
+    // Pending (unsaved) selection — purple ring + soft brand fill.
+    if (day.isPendingUnavailable) {
+      return BoxDecoration(
+        color: AppColors.brandLight,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: AppColors.primary,
+          width: AppDimensions.space2,
+        ),
+      );
+    }
+    // Already saved unavailable — soft red fill, no purple ring.
+    if (day.isSavedUnavailable) {
       return const BoxDecoration(
         color: AppColors.errorContainer,
         shape: BoxShape.circle,

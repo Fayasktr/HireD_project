@@ -53,6 +53,11 @@
   z-index: 1;
 }
 
+/* Hide mobile-only layout on desktop/tablet */
+.mobile-layout {
+  display: none !important;
+}
+
 
 /* ==========================================================================
    LEFT COLUMN - HERO & FEATURES
@@ -854,101 +859,174 @@
     display: none;
   }
 
-  .portal-grid-container {
-    height: auto;
-    max-height: none;
-    display: flex;
+  /* Desktop Grid completely hidden on mobile (< 769px) */
+  .desktop-layout {
+    display: none !important;
+  }
+
+  /* Dedicated Mobile Flow */
+  .mobile-layout {
+    display: flex !important;
     flex-direction: column;
-    gap: 32px;
+    align-items: stretch;
     width: 100%;
     max-width: 440px;
     margin: 0 auto;
+    gap: 16px;
   }
 
-  /* 1. LOGIN FORM FIRST - IMMEDIATELY VISIBLE IN INITIAL VIEW */
-  .activation-card-container {
-    order: 1;
-    width: 100%;
+  /* 1. TOP BLOCK: HeroHeader (HeroFeatures.tsx:L10-L21) */
+  .mobile-layout .hero-header {
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    width: 100%;
+    padding: 4px 2px 0;
   }
 
-  .mobile-brand-logo {
+  .mobile-layout .hero-header .brand-logo-card {
     display: inline-flex;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }
 
-  .activation-card {
-    width: 100%;
-    max-width: 100%;
-    padding: 24px 20px 22px;
-    border-radius: var(--radius-lg);
-  }
-
-  /* 2. HERO FEATURES & ROADMAP SECOND - DISCOVERABLE BELOW THE FORM */
-  .hero-section {
-    order: 2;
-    width: 100%;
-    height: auto;
-    max-height: none;
-    align-items: flex-start;
-    text-align: left;
-    padding: 8px 4px 0;
-    gap: 0;
-  }
-
-  /* Hide duplicate logo inside hero section on mobile view */
-  .hero-section .brand-logo-card {
-    display: none;
-  }
-
-  .hero-content {
-    align-items: flex-start;
-    text-align: left;
-    width: 100%;
-  }
-
-  .hero-heading {
-    font-size: 26px;
+  .mobile-layout .hero-heading {
+    font-size: 28px;
     line-height: 1.18;
     text-align: left;
     margin-bottom: 8px;
+    font-weight: 800;
   }
 
-  .hero-subheading {
+  .mobile-layout .hero-subheading {
     font-size: 13.5px;
     line-height: 1.45;
     text-align: left;
     max-width: 100%;
-    margin-bottom: 18px;
+    margin-bottom: 4px;
+    color: var(--color-text-muted);
   }
 
-  .snake-roadmap-container {
-    width: 330px;
-    max-width: 100%;
-    height: 216px;
-    margin-bottom: 24px;
-  }
-
-  .snake-milestone-1 {
-    top: 5px;
-    left: 3px;
-  }
-
-  .snake-milestone-2 {
-    top: 83px;
-    left: 146px;
-  }
-
-  .snake-milestone-3 {
-    top: 161px;
-    left: 13px;
-  }
-
-  .hero-illustration-container {
+  /* 2. MIDDLE BLOCK: Form wrapped with Road Snake starting top-left and ending bottom-right */
+  .mobile-form-snake-wrap {
+    position: relative;
     width: 100%;
-    max-width: 340px;
-    margin: 0 0 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-top: 4px;
+  }
+
+  .mobile-snake-wrap {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .mobile-snake-road-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .mobile-milestone {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    border-radius: var(--radius-md);
+    box-shadow: 0 4px 14px -3px rgba(15, 23, 42, 0.08);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 4;
+    cursor: default;
+    pointer-events: auto;
+    transition: all var(--transition-fast);
+  }
+
+  .mobile-milestone:hover {
+    transform: translateY(-2px);
+    border-color: rgba(59, 80, 240, 0.35);
+    box-shadow: 0 6px 18px -3px rgba(59, 80, 240, 0.2);
+    background: #FFFFFF;
+  }
+
+  .mobile-milestone-top-left {
+    top: -10px;
+    left: 2px;
+  }
+
+  .mobile-milestone-mid {
+    bottom: -6px;
+    left: 2px;
+  }
+
+  .mobile-milestone-bottom-right {
+    bottom: -6px;
+    right: 2px;
+  }
+
+  .mobile-milestone .milestone-node {
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
+  }
+
+  .mobile-milestone .milestone-title {
+    font-size: 11px;
+    margin-bottom: 0px;
+  }
+
+  .mobile-milestone .milestone-desc {
+    font-size: 9.5px;
+  }
+
+  /* Form Container & Card inside the wrapper */
+  .mobile-form-snake-wrap .activation-card-container {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    position: relative;
+    z-index: 2;
+    margin: 28px 0 34px 0;
+  }
+
+  .mobile-form-snake-wrap .activation-card {
+    width: 100%;
+    max-width: 100%;
+    padding: 22px 18px 20px;
+    border-radius: var(--radius-lg);
+    background: rgba(255, 255, 255, 0.95);
+    border: 1px solid rgba(226, 232, 240, 0.85);
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  /* Prevent duplicate brand logo inside form card on mobile */
+  .mobile-form-snake-wrap .mobile-brand-logo {
+    display: none !important;
+  }
+
+  /* 3. BOTTOM BLOCK: Car illustration below the form */
+  .mobile-illustration-wrap {
+    width: 100%;
+    max-width: 350px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: center;
+  }
+
+  .mobile-illustration-wrap .driver-dropoff-svg {
+    width: 100%;
+    max-height: 140px;
   }
 }
 

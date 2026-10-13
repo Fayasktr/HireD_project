@@ -406,6 +406,30 @@
   border-color: var(--color-error) !important;
 }
 
+.input-has-error:focus-within {
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15) !important;
+}
+
+.form-helper-text {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+  margin-top: 5px;
+  line-height: 1.35;
+}
+
+.form-helper-error {
+  color: var(--color-error);
+  font-weight: 500;
+}
+
+.helper-error-icon {
+  flex-shrink: 0;
+  color: var(--color-error);
+}
+
 .input-prefix-icon {
   position: absolute;
   left: 14px;

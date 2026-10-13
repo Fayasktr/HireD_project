@@ -1,4 +1,5 @@
 import React from 'react';
+import { AlertCircle } from 'lucide-react';
 
 export interface InputFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -44,7 +45,13 @@ export const InputField: React.FC<InputFieldProps> = ({
           id={inputId}
           className="form-input"
           aria-invalid={!!error}
-          aria-describedby={helperText ? `${inputId}-hint` : undefined}
+          aria-describedby={
+            error
+              ? `${inputId}-error`
+              : helperText
+              ? `${inputId}-hint`
+              : undefined
+          }
           {...props}
         />
         {suffixAction && <span className="input-suffix-action">{suffixAction}</span>}
@@ -58,7 +65,8 @@ export const InputField: React.FC<InputFieldProps> = ({
       )}
 
       {error && (
-        <div id={`${inputId}-error`} className="form-helper-text form-helper-error">
+        <div id={`${inputId}-error`} className="form-helper-text form-helper-error" role="alert">
+          <AlertCircle size={13} className="helper-error-icon" />
           <span>{error}</span>
         </div>
       )}

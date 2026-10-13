@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/availability/presentation/controllers/availability_ui_controller.dart';
+import 'package:driver_app/features/availability/di/availability_injector.dart';
+import 'package:driver_app/features/availability/presentation/controllers/availability_controller.dart';
 import 'package:driver_app/features/availability/presentation/content/availability_strings.dart';
 import 'package:driver_app/features/availability/presentation/widgets/availability_calendar.dart';
 import 'package:driver_app/features/availability/presentation/widgets/availability_footer.dart';
@@ -11,26 +12,27 @@ import 'package:driver_app/features/availability/presentation/widgets/availabili
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
 
-/// Availability tab. Renders [AvailabilityUiController] and forwards taps.
+/// Availability tab. Loads via [AvailabilityController] and forwards taps.
 class AvailabilityScreen extends StatefulWidget {
   const AvailabilityScreen({super.key, this.controller});
 
-  final AvailabilityUiController? controller;
+  final AvailabilityController? controller;
 
   @override
   State<AvailabilityScreen> createState() => _AvailabilityScreenState();
 }
 
 class _AvailabilityScreenState extends State<AvailabilityScreen> {
-  late final AvailabilityUiController _controller;
+  late final AvailabilityController _controller;
   late final bool _ownsController;
 
   @override
   void initState() {
     super.initState();
     _ownsController = widget.controller == null;
-    _controller = widget.controller ?? AvailabilityUiController();
+    _controller = widget.controller ?? AvailabilityInjector.controller();
     _controller.addListener(_onChanged);
+    _controller.load();
   }
 
   @override
@@ -47,9 +49,16 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
     setState(() {});
   }
 
-  void _save() {
-    _controller.save();
+  Future<void> _save() async {
+    await _controller.save();
     if (!mounted) return;
+    if (_controller.hasUnsavedChanges) {
+      final message = _controller.errorMessage;
+      if (message != null && message.isNotEmpty) {
+        AppSnackBar.error(context, message);
+      }
+      return;
+    }
     AppSnackBar.success(context, AvailabilityStrings.changesSaved);
   }
 
@@ -60,12 +69,12 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
       body: SafeArea(
         bottom: false,
         child: switch (_controller.status) {
-          AvailabilityScreenStatus.loading => const AvailabilityLoadingView(),
-          AvailabilityScreenStatus.error => AvailabilityErrorView(
-              message: _controller.errorMessage,
+          AvailabilityLoadStatus.loading => const AvailabilityLoadingView(),
+          AvailabilityLoadStatus.error => AvailabilityErrorView(
+              message: _controller.errorMessage ?? AvailabilityStrings.loadError,
               onRetry: _controller.retry,
             ),
-          AvailabilityScreenStatus.ready => _AvailabilityContent(
+          AvailabilityLoadStatus.ready => _AvailabilityContent(
               controller: _controller,
               onSave: _save,
             ),
@@ -81,7 +90,7 @@ class _AvailabilityContent extends StatelessWidget {
     required this.onSave,
   });
 
-  final AvailabilityUiController controller;
+  final AvailabilityController controller;
   final VoidCallback onSave;
 
   @override

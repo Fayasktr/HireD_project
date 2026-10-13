@@ -13,6 +13,7 @@ import { errorHandlerMiddleware } from './shared/middleware/error.handler.middle
 import { createAuthModule, AuthModule } from './modules/auth/index.js';
 import { createDriverAuthModule } from './modules/driver-auth/index.js';
 import { createDriverOnboardingModule } from './modules/driver-onboarding/index.js';
+import { createCompaniesModule } from './modules/companies/index.js';
 
 export function createApp(customAuthModule?: AuthModule): express.Application {
   const app = express();
@@ -32,6 +33,7 @@ export function createApp(customAuthModule?: AuthModule): express.Application {
   app.use(requestLoggerMiddleware);
   app.use('/api/v1/driver-auth', createDriverAuthModule().router);
   app.use('/api/v1/driver-onboarding', createDriverOnboardingModule().router);
+  app.use('/api/v1/companies', createCompaniesModule().router);
 
   // Scaffolding Health Check Endpoint (Verifies Database Liveness)
   app.get('/health', async (_req: Request, res: Response) => {

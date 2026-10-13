@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { useLogout } from '@/features/auth/hooks/useLogout'
-import { Spinner } from '@/components/ui'
+import { Modal, Button } from '@/components/ui'
 import { ChangePasswordModal } from '@/features/auth/components/ChangePasswordModal'
 import { DASHBOARD, ORDERS, ADMINS } from '@/lib/constants'
 import { cn } from '@/lib/utils'
@@ -66,6 +66,7 @@ export function AppShell() {
   const admin = useAuthStore((state) => state.admin)
   const logoutMutation = useLogout()
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false)
+  const [isSignOutModalOpen, setIsSignOutModalOpen] = useState(false)
 
   const navSections: NavSection[] = [
     ...baseNavSections,
@@ -169,31 +170,24 @@ export function AppShell() {
 
           <button
             type="button"
-            onClick={() => setIsChangePasswordOpen(true)}
-            className="w-full mt-2 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-text-muted hover:text-text hover:bg-page transition-colors cursor-pointer"
+            disabled
+            title="Password change endpoint pending backend development"
+            className="w-full mt-2 flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-text-muted/50 bg-page/40 cursor-not-allowed"
           >
-            <KeyRound className="h-4 w-4 shrink-0" />
-            <span>Change password</span>
+            <div className="flex items-center gap-2">
+              <KeyRound className="h-4 w-4 shrink-0" />
+              <span>Change password</span>
+            </div>
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface border border-border text-text-muted/60">Soon</span>
           </button>
 
           <button
             type="button"
-            onClick={() => logoutMutation.mutate()}
-            disabled={logoutMutation.isPending}
-            aria-busy={logoutMutation.isPending || undefined}
-            className="w-full mt-1 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-text-muted hover:text-danger-text hover:bg-danger-bg transition-colors cursor-pointer disabled:opacity-50"
+            onClick={() => setIsSignOutModalOpen(true)}
+            className="w-full mt-1 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-text-muted hover:text-danger-text hover:bg-danger-bg transition-colors cursor-pointer"
           >
-            {logoutMutation.isPending ? (
-              <>
-                <Spinner size="sm" className="text-current shrink-0" />
-                <span>Signing out...</span>
-              </>
-            ) : (
-              <>
-                <LogOut className="h-4 w-4 shrink-0" />
-                <span>Sign out</span>
-              </>
-            )}
+            <LogOut className="h-4 w-4 shrink-0" />
+            <span>Sign out</span>
           </button>
         </div>
       </aside>
@@ -207,6 +201,48 @@ export function AppShell() {
         isOpen={isChangePasswordOpen}
         onClose={() => setIsChangePasswordOpen(false)}
       />
+
+      <Modal
+        isOpen={isSignOutModalOpen}
+        onClose={() => {
+          if (!logoutMutation.isPending) {
+            setIsSignOutModalOpen(false)
+          }
+        }}
+        title="Sign Out Confirmation"
+        description="Are you sure you want to sign out?"
+      >
+        <div className="space-y-4 pt-2">
+          <p className="text-sm text-text-muted">
+            You will need to sign in again to access the operations dashboard.
+          </p>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setIsSignOutModalOpen(false)}
+              disabled={logoutMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={() => {
+                logoutMutation.mutate(undefined, {
+                  onSettled: () => {
+                    setIsSignOutModalOpen(false)
+                  },
+                })
+              }}
+              loading={logoutMutation.isPending}
+            >
+              Confirm Sign Out
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }

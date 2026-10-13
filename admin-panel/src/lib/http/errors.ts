@@ -54,9 +54,39 @@ export function toApiError(error: unknown): ApiError {
     }
 
     const { status, data, headers } = error.response
-    const body = data as { code?: string; message?: string; error?: { code?: string; message?: string } } | undefined
-    const bodyCode = body?.code || body?.error?.code
-    const rawMessage = body?.message || body?.error?.message
+    const body = data as
+      | {
+          code?: string
+          message?: string
+          error?:
+            | {
+                code?: string
+                message?: string
+                details?: Array<{ field?: string; message?: string }> | string | null
+              }
+            | string
+        }
+      | undefined
+    const bodyCode =
+      body?.code || (typeof body?.error === 'object' ? body.error?.code : undefined)
+
+    const details = typeof body?.error === 'object' ? body.error?.details : undefined
+    let detailMsg: string | undefined
+    if (Array.isArray(details) && details.length > 0) {
+      detailMsg = details
+        .map((d: unknown) => (d && typeof d === 'object' ? (d as { message?: string; msg?: string }).message || (d as { msg?: string }).msg : String(d)))
+        .filter(Boolean)
+        .join(', ')
+    } else if (typeof details === 'string') {
+      detailMsg = details
+    }
+
+    const rawMessage =
+      detailMsg ||
+      (typeof body?.error === 'object' ? body.error?.message : undefined) ||
+      (typeof body?.error === 'string' ? body.error : undefined) ||
+      body?.message ||
+      (typeof data === 'string' ? data : undefined)
 
     let code: ApiErrorCode = 'UNKNOWN'
     let retryAfterSeconds: number | undefined
@@ -109,13 +139,22 @@ export function toApiError(error: unknown): ApiError {
       CANNOT_DEACTIVATE_LAST_SUPER_ADMIN: 'Cannot deactivate the last active Super Admin.',
       NOT_FOUND: 'The requested resource was not found.',
       VALIDATION_ERROR: 'Please check your inputs and try again.',
-      UNKNOWN: 'Something went wrong. Please try again.',
+      UNKNOWN: 'Something went wrong',
+    }
+
+    let message: string
+    if (status >= 500) {
+      message = 'Something went wrong'
+    } else if (status === 400) {
+      message = rawMessage || defaultMessages[code] || 'Something went wrong'
+    } else {
+      message = rawMessage || defaultMessages[code] || 'Something went wrong'
     }
 
     return new ApiError({
       status,
       code,
-      message: rawMessage || defaultMessages[code] || 'Something went wrong. Please try again.',
+      message,
       retryAfterSeconds,
     })
   }
@@ -123,6 +162,6 @@ export function toApiError(error: unknown): ApiError {
   return new ApiError({
     status: 0,
     code: 'UNKNOWN',
-    message: error instanceof Error ? error.message : 'Something went wrong. Please try again.',
+    message: error instanceof Error ? error.message : 'Something went wrong',
   })
 }

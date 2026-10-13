@@ -3,6 +3,7 @@ import { AUTH_ENDPOINTS } from '@/features/auth/api/endpoints'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { queryClient } from '@/app/queryClient'
 import { LOGIN } from '@/lib/constants'
+import { decodeJwtAdmin } from '@/features/auth/utils/jwt'
 import type { AuthAdmin } from '@/features/auth/types'
 
 export const httpClient = axios.create({
@@ -24,13 +25,22 @@ async function doSilentRefresh(): Promise<string> {
   let adminData = data?.admin || data?.user
 
   if (!adminData) {
-    const meRes = await httpClient.get(AUTH_ENDPOINTS.ME, {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    })
-    const meData = meRes.data?.data || meRes.data
-    adminData = meData?.admin || meData?.user || meData
+    const decoded = decodeJwtAdmin(accessToken)
+    if (decoded) {
+      adminData = decoded
+    } else {
+      try {
+        const meRes = await httpClient.get(AUTH_ENDPOINTS.ME, {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        })
+        const meData = meRes.data?.data || meRes.data
+        adminData = meData?.admin || meData?.user || meData
+      } catch {
+        // Fallback gracefully if /me endpoint is not mounted or fails
+      }
+    }
   }
 
   const admin: AuthAdmin = {

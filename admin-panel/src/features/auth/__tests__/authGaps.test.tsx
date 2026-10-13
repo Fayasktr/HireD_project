@@ -148,8 +148,10 @@ describe('Auth Gaps Verification Suite', () => {
 
     const { router } = renderApp('/dashboard')
 
-    const signOutBtn = screen.getByRole('button', { name: /sign out/i })
+    const signOutBtn = screen.getByRole('button', { name: /^sign out$/i })
     await user.click(signOutBtn)
+    const confirmBtn = screen.getByRole('button', { name: /confirm sign out/i })
+    await user.click(confirmBtn)
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 1, name: 'Admin Sign In' })).toBeInTheDocument()

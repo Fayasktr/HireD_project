@@ -36,6 +36,15 @@ export function LoginPage() {
 
   function getErrorMessage(error: ApiError | null): string | null {
     if (!error) return null
+
+    if (error.status === 400) {
+      return error.message
+    }
+
+    if (error.status >= 500) {
+      return 'Something went wrong'
+    }
+
     switch (error.code) {
       case 'INVALID_CREDENTIALS':
         return 'Incorrect email or password.'
@@ -51,7 +60,7 @@ export function LoginPage() {
       case 'NETWORK_ERROR':
         return "Can't reach the server. Check your connection and try again."
       default:
-        return 'Something went wrong. Please try again.'
+        return error.message || 'Something went wrong'
     }
   }
 

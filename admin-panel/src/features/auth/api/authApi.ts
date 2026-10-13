@@ -1,6 +1,7 @@
 import { httpClient } from '@/lib/http/client'
 import { toApiError, ApiError } from '@/lib/http/errors'
 import { AUTH_ENDPOINTS } from '@/features/auth/api/endpoints'
+import { decodeJwtAdmin } from '@/features/auth/utils/jwt'
 import type { AuthAdmin, LoginPayload, Session, SetPasswordPayload, ChangePasswordPayload } from '@/features/auth/types'
 
 
@@ -45,10 +46,11 @@ function mapRawSession(raw: unknown): Session {
   const resp = raw as RawResponse
   const data = (resp?.data ? resp.data : resp) as RawAuthData
   const rawAdmin = data?.admin || data?.user
+  const accessToken = String(data?.accessToken || data?.token || '')
   return {
-    accessToken: String(data?.accessToken || data?.token || ''),
+    accessToken,
     expiresIn: Number(data?.expiresIn || 900),
-    admin: mapRawAdmin(rawAdmin),
+    admin: mapRawAdmin(rawAdmin) || (accessToken ? decodeJwtAdmin(accessToken) : undefined),
   }
 }
 

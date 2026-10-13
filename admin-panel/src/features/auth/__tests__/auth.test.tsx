@@ -307,8 +307,10 @@ describe('Admin Authentication System - Automated Test Suite', () => {
 
     const { queryClient } = renderApp('/dashboard')
 
-    const signOutBtn = screen.getByRole('button', { name: /sign out/i })
+    const signOutBtn = screen.getByRole('button', { name: /^sign out$/i })
     await user.click(signOutBtn)
+    const confirmBtn = screen.getByRole('button', { name: /confirm sign out/i })
+    await user.click(confirmBtn)
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 1, name: 'Admin Sign In' })).toBeInTheDocument()
@@ -337,8 +339,10 @@ describe('Admin Authentication System - Automated Test Suite', () => {
 
     renderApp('/dashboard')
 
-    const signOutBtn = screen.getByRole('button', { name: /sign out/i })
+    const signOutBtn = screen.getByRole('button', { name: /^sign out$/i })
     await user.click(signOutBtn)
+    const confirmBtn = screen.getByRole('button', { name: /confirm sign out/i })
+    await user.click(confirmBtn)
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 1, name: 'Admin Sign In' })).toBeInTheDocument()
@@ -562,5 +566,98 @@ describe('Admin Authentication System - Automated Test Suite', () => {
 
     localSetItemSpy.mockRestore()
     sessionSetItemSpy.mockRestore()
+  })
+
+  // 15. Sign out confirmation modal can be canceled, keeping the admin logged in
+  it('canceling sign out in confirmation modal keeps the admin signed in', async () => {
+    const user = userEvent.setup()
+    useAuthStore.getState().setSession({
+      accessToken: 'valid_access_token',
+      expiresIn: 900,
+      admin: { id: 'admin-1', email: 'admin@hired.com', name: 'Operations Admin', isSuperAdmin: false },
+    })
+
+    renderApp('/dashboard')
+
+    const signOutBtn = screen.getByRole('button', { name: /^sign out$/i })
+    await user.click(signOutBtn)
+
+    expect(screen.getByRole('dialog', { name: /sign out confirmation/i })).toBeInTheDocument()
+
+    const cancelBtn = screen.getByRole('button', { name: /cancel/i })
+    await user.click(cancelBtn)
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: /sign out confirmation/i })).not.toBeInTheDocument()
+    })
+
+    expect(useAuthStore.getState().status).toBe('authenticated')
+    expect(screen.getByText('Operations Admin')).toBeInTheDocument()
+  })
+
+  // 16. Status 400 displays exact backend message
+  it('status 400 displays exact message returned from backend on login failure', async () => {
+    const user = userEvent.setup()
+    useAuthStore.getState().setStatus('unauthenticated')
+
+    server.use(
+      http.post(AUTH_ENDPOINTS.LOGIN, () => {
+        return HttpResponse.json(
+          {
+            success: false,
+            statusCode: 400,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Password must be at least 8 characters long',
+            },
+          },
+          { status: 400 }
+        )
+      })
+    )
+
+    renderApp('/login')
+    simulatedTime += 2000
+
+    await user.type(getEmailInput(), 'admin@hired.com')
+    await user.type(getPasswordInput(), 'Admin@123')
+    await user.click(getSubmitButton())
+
+    await waitFor(() => {
+      expect(screen.getByText('Password must be at least 8 characters long')).toBeInTheDocument()
+    })
+  })
+
+  // 17. Status 500 displays "Something went wrong"
+  it('status 500 displays "Something went wrong" on login failure', async () => {
+    const user = userEvent.setup()
+    useAuthStore.getState().setStatus('unauthenticated')
+
+    server.use(
+      http.post(AUTH_ENDPOINTS.LOGIN, () => {
+        return HttpResponse.json(
+          {
+            success: false,
+            statusCode: 500,
+            error: {
+              code: 'INTERNAL_SERVER_ERROR',
+              message: 'Database connection failed',
+            },
+          },
+          { status: 500 }
+        )
+      })
+    )
+
+    renderApp('/login')
+    simulatedTime += 2000
+
+    await user.type(getEmailInput(), 'admin@hired.com')
+    await user.type(getPasswordInput(), 'Admin@123')
+    await user.click(getSubmitButton())
+
+    await waitFor(() => {
+      expect(screen.getByText('Something went wrong')).toBeInTheDocument()
+    })
   })
 })

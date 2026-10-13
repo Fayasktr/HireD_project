@@ -1,0 +1,237 @@
+# Driver Auth API
+
+For the complete frontend implementation flow—including token refresh, `/me`, logout, navigation,
+and onboarding handoff—see the [Driver App Integration Guide](./driver-frontend-integration.md).
+
+Base URL:
+
+```text
+/api/v1/driver-auth
+```
+
+OTP is handled by Twilio Verify. The API does not generate or store OTP codes.
+Driver document endpoints are documented separately in
+[Driver Onboarding API](./driver-onboarding.md).
+
+## Send phone OTP
+
+```http
+POST /api/v1/driver-auth/send-otp
+Content-Type: application/json
+```
+
+### Request
+
+```json
+{
+  "phone": "+919999999999"
+}
+```
+
+The phone number must use international format, including the country code.
+
+Before Twilio is called, the API checks whether the phone number is already assigned to a driver.
+This endpoint is for registration, so it sends an OTP only to a phone number that is not yet
+registered.
+
+### Success response
+
+```json
+{
+  "success": true,
+  "message": "OTP sent",
+  "data": null,
+  "timestamp": "2026-10-08T00:00:00.000Z"
+}
+```
+
+### Registered phone number
+
+If a driver already exists with the submitted phone number, the API returns HTTP `409` and does
+not send an SMS:
+
+```json
+{
+  "success": false,
+  "error": "ConflictError",
+  "message": "A driver with this phone already exists"
+}
+```
+
+## Register driver
+
+Call this endpoint after the driver receives the SMS and enters the OTP.
+
+```http
+POST /api/v1/driver-auth/register
+Content-Type: application/json
+```
+
+### Request
+
+```json
+{
+  "name": "Driver Name",
+  "email": "driver@example.com",
+  "phone": "+919999999999",
+  "password": "password123",
+  "otp": "123456"
+}
+```
+
+### Success response
+
+```json
+{
+  "success": true,
+  "data": {
+    "driverId": "driver-id",
+    "status": "PENDING",
+    "nextStep": "VEHICLE",
+    "onboardingToken": "eyJ..."
+  },
+  "message": "Driver registration submitted",
+  "timestamp": "2026-10-08T00:00:00.000Z"
+}
+```
+
+Use the returned onboarding token to save vehicle details, then the preferred driving location,
+before uploading documents. See the [Driver Onboarding API](./driver-onboarding.md).
+
+### Validation errors
+
+Invalid input returns HTTP `422`.
+
+Examples:
+
+- `name` is required.
+- `email` must be a valid email address.
+- `phone` is required.
+- `password` must contain at least 8 characters.
+- `otp` must contain exactly 6 digits.
+
+### Duplicate driver
+
+If the email or phone already exists, the API returns HTTP `409`:
+
+```json
+{
+  "success": false,
+  "error": "ConflictError",
+  "message": "A driver with this email or phone already exists"
+}
+```
+
+### Invalid or expired OTP
+
+If Twilio rejects the OTP, the API returns HTTP `409`:
+
+```json
+{
+  "success": false,
+  "error": "ConflictError",
+  "message": "Invalid or expired phone OTP"
+}
+```
+
+## Backend configuration
+
+The backend requires these environment variables:
+
+```env
+TWILIO_ACCOUNT_SID=your_account_sid
+TWILIO_AUTH_TOKEN=your_auth_token
+TWILIO_VERIFY_SERVICE_SID=VAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+The Twilio Auth Token must remain on the backend and must not be sent to Flutter or a web client.
+
+## Driver login and sessions
+
+Registered drivers sign in with the email and password supplied during registration. Login
+does not use OTP and does not create a new driver.
+
+### Login
+
+```http
+POST /api/v1/driver-auth/login
+Content-Type: application/json
+```
+
+```json
+{
+  "email": "driver@example.com",
+  "password": "password123"
+}
+```
+
+Successful responses include a short-lived access token and a refresh token. Drivers in
+`PENDING_ONBOARDING` or `PENDING_REVIEW` also receive an `onboardingToken`, which is the bearer
+token for the document-onboarding endpoints.
+
+```json
+{
+  "success": true,
+  "message": "Driver login successful",
+  "data": {
+    "driver": {
+      "id": "driver-id",
+      "phone": "+919999999999",
+      "status": "PENDING_ONBOARDING"
+    },
+    "accessToken": "eyJ...",
+    "refreshToken": "eyJ...",
+    "onboardingToken": "eyJ..."
+  }
+}
+```
+
+Unknown email addresses and incorrect passwords return HTTP `401` with the same message. Suspended
+drivers return HTTP `403` and cannot obtain or refresh sessions.
+
+### Refresh a session
+
+```http
+POST /api/v1/driver-auth/refresh
+Content-Type: application/json
+```
+
+```json
+{ "refreshToken": "eyJ..." }
+```
+
+The endpoint returns a replacement access/refresh pair (and an onboarding token while applicable).
+Refresh tokens are single-use: a successful refresh revokes the supplied token.
+
+Pending drivers receive a seven-day onboarding token. If it expires, call the refresh endpoint
+with a valid refresh token to receive a new onboarding token without registering again.
+
+### Logout
+
+```http
+POST /api/v1/driver-auth/logout
+Content-Type: application/json
+```
+
+```json
+{ "refreshToken": "eyJ..." }
+```
+
+Logout revokes that refresh token. Clients must remove both tokens locally. Access tokens remain
+valid until their normal expiry.
+
+### Current driver profile
+
+Use the access token returned by login or refresh to retrieve the currently authenticated driver's
+basic profile:
+
+```http
+GET /api/v1/driver-auth/me
+Authorization: Bearer <accessToken>
+```
+
+The response contains safe driver details, such as the driver's ID, code, name, email, phone,
+account status, saved location, and vehicle details. It never includes a password hash, access
+token, refresh token, or onboarding token.
+
+Missing, invalid, or expired access tokens return HTTP `401`. Suspended drivers return HTTP `403`.

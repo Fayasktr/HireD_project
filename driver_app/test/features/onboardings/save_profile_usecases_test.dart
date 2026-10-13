@@ -1,0 +1,114 @@
+import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
+import 'package:driver_app/features/onboardings/domain/entities/vehicle_details.dart';
+import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
+import 'package:driver_app/features/onboardings/domain/repositories/onboarding_profile_repository.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/save_operating_location_usecase.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/save_vehicle_details_usecase.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart';
+
+class _FakeProfileRepository implements OnboardingProfileRepository {
+  VehicleDetails? lastVehicle;
+  OperatingLocation? lastLocation;
+  Either<Failure, Unit> vehicleResult = const Right(unit);
+  Either<Failure, Unit> locationResult = const Right(unit);
+
+  @override
+  Future<Either<Failure, Unit>> saveVehicleDetails(
+    VehicleDetails details,
+  ) async {
+    lastVehicle = details;
+    return vehicleResult;
+  }
+
+  @override
+  Future<Either<Failure, Unit>> saveOperatingLocation(
+    OperatingLocation location,
+  ) async {
+    lastLocation = location;
+    return locationResult;
+  }
+}
+
+void main() {
+  group('SaveVehicleDetailsUseCase', () {
+    late _FakeProfileRepository repository;
+    late SaveVehicleDetailsUseCase useCase;
+
+    setUp(() {
+      repository = _FakeProfileRepository();
+      useCase = SaveVehicleDetailsUseCase(repository);
+    });
+
+    test('trims fields and omits empty vehicleModel', () async {
+      final result = await useCase(
+        const VehicleDetails(
+          vehicleType: VehicleType.suvXl,
+          vehicleNumber: '  KL-07-AB-1234  ',
+          vehicleModel: '   ',
+        ),
+      );
+
+      expect(result.isRight(), isTrue);
+      expect(repository.lastVehicle?.vehicleNumber, 'KL-07-AB-1234');
+      expect(repository.lastVehicle?.vehicleModel, isNull);
+      expect(repository.lastVehicle?.vehicleType.apiValue, 'SUV_XL');
+    });
+
+    test('rejects empty vehicle number', () async {
+      final result = await useCase(
+        const VehicleDetails(
+          vehicleType: VehicleType.sedan,
+          vehicleNumber: '   ',
+        ),
+      );
+
+      expect(result, isA<Left<Failure, Unit>>());
+      expect(
+        result.fold((f) => f, (_) => null),
+        isA<ValidationFailure>(),
+      );
+      expect(repository.lastVehicle, isNull);
+    });
+  });
+
+  group('SaveOperatingLocationUseCase', () {
+    late _FakeProfileRepository repository;
+    late SaveOperatingLocationUseCase useCase;
+
+    setUp(() {
+      repository = _FakeProfileRepository();
+      useCase = SaveOperatingLocationUseCase(repository);
+    });
+
+    test('trims fields and omits empty locality', () async {
+      final result = await useCase(
+        const OperatingLocation(
+          district: ' Ernakulam ',
+          pincode: '682030',
+          locality: '  ',
+        ),
+      );
+
+      expect(result.isRight(), isTrue);
+      expect(repository.lastLocation?.district, 'Ernakulam');
+      expect(repository.lastLocation?.locality, isNull);
+    });
+
+    test('rejects non-six-digit pincode', () async {
+      final result = await useCase(
+        const OperatingLocation(
+          district: 'Ernakulam',
+          pincode: '68203',
+        ),
+      );
+
+      expect(
+        result.fold((f) => f, (_) => null),
+        isA<ValidationFailure>(),
+      );
+      expect(repository.lastLocation, isNull);
+    });
+  });
+}

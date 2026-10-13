@@ -1,0 +1,45 @@
+/**
+ * ==============================================================================
+ * Shared Honeypot Bot Trap Middleware
+ * Location: src/shared/middleware/honeypot.middleware.ts
+ * Adheres to Section 19 of architecture.md and agent.md
+ * ==============================================================================
+ */
+
+import { Request, Response, NextFunction } from 'express';
+import { sendError } from '../utils/response.util.js';
+
+export async function honeypotTrap(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const honeypotFields = ['_hp_company_url', '_hp_website', '_hp_fax_number'];
+  let isBot = false;
+
+  if (req.body && typeof req.body === 'object') {
+    for (const field of honeypotFields) {
+      if (req.body[field] && typeof req.body[field] === 'string' && req.body[field].trim().length > 0) {
+        isBot = true;
+        break;
+      }
+    }
+  }
+
+  if (isBot) {
+    // Artificial 2,500ms tarpit delay to exhaust malicious bot thread pools
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+
+    console.warn(
+      `[SECURITY] BOT_HONEYPOT_TRIGGERED: IP=${req.ip || req.socket.remoteAddress} Path=${req.originalUrl}`
+    );
+
+    sendError(res, 'INVALID_CREDENTIALS', 'Invalid email or password.', 401);
+    return;
+  }
+
+  // Clean honeypot fields from req.body before reaching domain controllers
+  if (req.body && typeof req.body === 'object') {
+    for (const field of honeypotFields) {
+      delete req.body[field];
+    }
+  }
+
+  next();
+}

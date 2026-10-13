@@ -1,0 +1,158 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+vi.hoisted(() => {
+  process.env.TWILIO_ACCOUNT_SID = 'test-account';
+  process.env.TWILIO_AUTH_TOKEN = 'test-token';
+  process.env.TWILIO_VERIFY_SERVICE_SID = 'test-service';
+  process.env.ONBOARDING_JWT_SECRET = 'test-onboarding-secret-at-least-16-chars';
+  process.env.JWT_ACCESS_SECRET = 'test-access-secret-at-least-16-chars';
+  process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-at-least-16-chars';
+});
+const { createVerification } = vi.hoisted(() => ({
+  createVerification: vi.fn().mockResolvedValue({ status: 'pending' }),
+}));
+vi.mock('../src/config/twilio.config.js', () => ({ twilioClient: { verify: { v2: { services: () => ({ verifications: { create: createVerification }, verificationChecks: { create: vi.fn().mockResolvedValue({ status: 'approved' }) } }) } } } }));
+import argon2 from 'argon2';
+import { ConflictError, ForbiddenError, UnauthorizedError } from '../src/shared/errors/app.error.js';
+import { DriverAuthService } from '../src/modules/driver-auth/driver-auth.service.js';
+import type { DriverRecord, IDriverAuthRepository } from '../src/modules/driver-auth/driver-auth.repository.js';
+import type { DriverProfile } from '../src/modules/driver-auth/driver-auth.types.js';
+import { onboardingTokenService } from '../src/modules/driver-onboarding/onboarding-token.service.js';
+
+function makeRepository(existing = false): IDriverAuthRepository {
+  const driver: DriverRecord = { id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash: 'hash', status: 'PENDING_ONBOARDING' };
+  const repository: IDriverAuthRepository = {
+    findByEmailOrPhone: vi.fn().mockResolvedValue(existing ? { ...driver, id: 'existing' } : null),
+    findByEmail: vi.fn().mockResolvedValue(null),
+    findByPhone: vi.fn().mockResolvedValue(existing ? { ...driver, id: 'existing' } : null),
+    findProfileById: vi.fn().mockResolvedValue(null),
+    createDriver: vi.fn().mockResolvedValue(driver),
+    createRefreshToken: vi.fn().mockResolvedValue(undefined),
+    findRefreshToken: vi.fn().mockResolvedValue(null),
+    revokeRefreshToken: vi.fn().mockResolvedValue(true),
+  };
+  return repository;
+}
+
+function makeSessionRepository(driver: DriverRecord): IDriverAuthRepository {
+  const refreshTokens = new Map<string, any>();
+  return {
+    findByEmailOrPhone: vi.fn().mockResolvedValue(null),
+    findByEmail: vi.fn().mockResolvedValue(driver),
+    findByPhone: vi.fn().mockResolvedValue(null),
+    findProfileById: vi.fn().mockResolvedValue(null),
+    createDriver: vi.fn().mockResolvedValue(driver),
+    createRefreshToken: vi.fn(async (driverId, tokenHash, expiresAt) => {
+      refreshTokens.set(tokenHash, { driverId, tokenHash, expiresAt, isRevoked: false, driver: { id: driverId, email: driver.email, phone: driver.phone, status: driver.status } });
+    }),
+    findRefreshToken: vi.fn(async (tokenHash) => refreshTokens.get(tokenHash) ?? null),
+    revokeRefreshToken: vi.fn(async (tokenHash) => {
+      const token = refreshTokens.get(tokenHash);
+      if (!token || token.isRevoked) return false;
+      token.isRevoked = true;
+      return true;
+    }),
+  };
+}
+
+describe('Driver authentication', () => {
+  beforeEach(() => {
+    createVerification.mockClear();
+  });
+
+  it('sends an OTP only when the phone is not already registered', async () => {
+    const repository = makeRepository();
+    await new DriverAuthService(repository).sendOtp(' +919999999999 ');
+
+    expect(repository.findByPhone).toHaveBeenCalledWith('+919999999999');
+    expect(createVerification).toHaveBeenCalledWith({ to: '+919999999999', channel: 'sms' });
+  });
+
+  it('does not send an OTP to an already registered phone', async () => {
+    const repository = makeRepository(true);
+    await expect(new DriverAuthService(repository).sendOtp('+919999999999')).rejects.toBeInstanceOf(ConflictError);
+    expect(createVerification).not.toHaveBeenCalled();
+  });
+
+  it('registers a driver after Firebase phone verification', async () => {
+    const repository = makeRepository();
+    const result = await new DriverAuthService(repository).register({
+      name: 'Driver Name', email: 'DRIVER@example.com', phone: '+91XXXXXXXXXX', password: 'password123', otp: '123456',
+    });
+
+    expect(result).toMatchObject({ driverId: 'driver-1', status: 'PENDING', nextStep: 'VEHICLE' });
+    expect(result.onboardingToken).toEqual(expect.any(String));
+    await expect(onboardingTokenService.verify(result.onboardingToken)).resolves.toBe('driver-1');
+    expect(repository.createDriver).toHaveBeenCalledWith(expect.objectContaining({ email: 'driver@example.com', passwordHash: expect.stringContaining('$argon2id$') }));
+  });
+
+  it('verifies a phone OTP', async () => {
+    const service = new DriverAuthService(makeRepository());
+    await expect(service.verifyOtp({ phone: ' +91XXXXXXXXXX ', otp: '123456' })).resolves.toBeUndefined();
+  });
+
+  it('rejects an invalid onboarding token', async () => {
+    await expect(onboardingTokenService.verify('not-a-jwt')).rejects.toBeInstanceOf(UnauthorizedError);
+  });
+
+  it('rejects duplicate email or phone details', async () => {
+    const repository = makeRepository(true);
+    await expect(new DriverAuthService(repository).register({
+      name: 'Driver Name', email: 'driver@example.com', phone: '+91XXXXXXXXXX', password: 'password123', otp: '123456',
+    })).rejects.toBeInstanceOf(ConflictError);
+    expect(repository.createDriver).not.toHaveBeenCalled();
+  });
+
+  it.each(['PENDING_ONBOARDING', 'PENDING_REVIEW', 'ACTIVE'] as const)('logs in a %s driver and issues the expected session', async (status) => {
+    const passwordHash = await argon2.hash('password123', { type: argon2.argon2id });
+    const service = new DriverAuthService(makeSessionRepository({ id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash, status }));
+    const session = await service.login({ email: ' DRIVER@EXAMPLE.COM ', password: 'password123' });
+
+    expect(session.driver).toEqual({ id: 'driver-1', phone: '+919999999999', status });
+    expect(session.accessToken).toEqual(expect.any(String));
+    expect(session.refreshToken).toEqual(expect.any(String));
+    expect(Boolean(session.onboardingToken)).toBe(status !== 'ACTIVE');
+  });
+
+  it('uses a generic error for an unknown email or incorrect password', async () => {
+    const service = new DriverAuthService(makeRepository());
+    await expect(service.login({ email: 'driver@example.com', password: 'wrong' })).rejects.toMatchObject({
+      statusCode: 401, message: 'Invalid email or password',
+    });
+  });
+
+  it('does not allow suspended drivers to log in', async () => {
+    const passwordHash = await argon2.hash('password123', { type: argon2.argon2id });
+    const service = new DriverAuthService(makeSessionRepository({ id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash, status: 'SUSPENDED' }));
+    await expect(service.login({ email: 'driver@example.com', password: 'password123' })).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it('rotates refresh tokens and rejects the consumed token', async () => {
+    const passwordHash = await argon2.hash('password123', { type: argon2.argon2id });
+    const service = new DriverAuthService(makeSessionRepository({ id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash, status: 'ACTIVE' }));
+    const session = await service.login({ email: 'driver@example.com', password: 'password123' });
+    const refreshed = await service.refresh({ refreshToken: session.refreshToken });
+
+    expect(refreshed.refreshToken).not.toBe(session.refreshToken);
+    await expect(service.refresh({ refreshToken: session.refreshToken })).rejects.toBeInstanceOf(UnauthorizedError);
+  });
+
+  it('revokes refresh tokens on logout', async () => {
+    const passwordHash = await argon2.hash('password123', { type: argon2.argon2id });
+    const service = new DriverAuthService(makeSessionRepository({ id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash, status: 'ACTIVE' }));
+    const session = await service.login({ email: 'driver@example.com', password: 'password123' });
+    await service.logout({ refreshToken: session.refreshToken });
+    await expect(service.refresh({ refreshToken: session.refreshToken })).rejects.toBeInstanceOf(UnauthorizedError);
+  });
+
+  it('returns the authenticated driver profile without authentication secrets', async () => {
+    const profile: DriverProfile = {
+      id: 'driver-1', driverCode: 'DRV-12345678', fullName: 'Driver Name', email: 'driver@example.com', phone: '+919999999999', status: 'ACTIVE',
+      district: 'Pune', pincode: '411001', locality: 'Shivajinagar', vehicleType: 'TRUCK', vehicleNumber: 'MH12AB1234', vehicleModel: 'Tata Ace',
+    };
+    const repository = makeRepository();
+    repository.findProfileById = vi.fn().mockResolvedValue(profile);
+
+    await expect(new DriverAuthService(repository).getProfile('driver-1')).resolves.toEqual(profile);
+    expect(repository.findProfileById).toHaveBeenCalledWith('driver-1');
+  });
+});

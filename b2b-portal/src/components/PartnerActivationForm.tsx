@@ -101,10 +101,11 @@ export const PartnerActivationForm: React.FC = () => {
                 required
               />
 
-              {/* Field 2: Password with Forgot Password row */}
-              <div className="password-field-group">
-                <div className="login-forgot-row">
-                  <span className="form-label-placeholder" />
+              {/* Field 2: Password with inline Forgot Password in label row */}
+              <InputField
+                id="partner-password"
+                label="Password"
+                rightLabel={
                   <a
                     href="#forgot-password"
                     className="forgot-password-link"
@@ -115,29 +116,25 @@ export const PartnerActivationForm: React.FC = () => {
                   >
                     Forgot password?
                   </a>
-                </div>
-                <InputField
-                  id="partner-password"
-                  label="Password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  prefixIcon={<Lock size={18} />}
-                  suffixAction={
-                    <button
-                      type="button"
-                      className="btn-toggle-password"
-                      onClick={() => setShowPassword(!showPassword)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    >
-                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  }
-                  autoComplete="current-password"
-                  required
-                />
-              </div>
+                }
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                prefixIcon={<Lock size={18} />}
+                suffixAction={
+                  <button
+                    type="button"
+                    className="btn-toggle-password"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                }
+                autoComplete="current-password"
+                required
+              />
 
               {/* Action Button: Sign In / Log In */}
               <Button
@@ -150,7 +147,7 @@ export const PartnerActivationForm: React.FC = () => {
               </Button>
             </form>
 
-            <div className="card-divider-line" />
+            <div className="card-divider" />
 
             {/* Info Notice */}
             <InfoNotice icon={<ShieldCheck size={15} />}>

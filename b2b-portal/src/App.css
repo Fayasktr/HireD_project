@@ -365,7 +365,7 @@
 .activation-form {
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 18px;
 }
 
 .form-group {
@@ -373,11 +373,18 @@
   flex-direction: column;
 }
 
+.form-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
 .form-label {
   font-size: 13px;
   font-weight: 600;
   color: var(--color-text-dark);
-  margin-bottom: 6px;
+  margin-bottom: 0;
 }
 
 .input-wrapper {
@@ -445,17 +452,12 @@
   color: var(--color-text-dark);
 }
 
-.login-forgot-row {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 4px;
-}
-
 .forgot-password-link {
   font-size: 12px;
   font-weight: 500;
   color: var(--color-primary);
   text-decoration: none;
+  line-height: 1;
   transition: color var(--transition-fast);
 }
 
@@ -481,7 +483,7 @@
   background: var(--color-primary);
   color: #FFFFFF;
   box-shadow: var(--shadow-btn);
-  margin-top: 2px;
+  margin-top: 6px;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -529,24 +531,25 @@
   to { transform: rotate(360deg); }
 }
 
-/* Divider */
+/* Section Divider - Clean spatial demarcation */
+.card-divider,
 .card-divider-line {
-  width: 40px;
-  height: 2px;
-  background: var(--color-border);
-  border-radius: 2px;
-  margin: 16px auto 14px;
+  width: 100%;
+  height: 1px;
+  background: var(--color-border-subtle);
+  border: none;
+  margin: 20px 0;
 }
 
-/* Reusable Info Notice */
+/* Reusable Info Notice - Soft Trust Badge */
 .ui-info-notice {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: var(--color-bg-subtle);
-  border: 1px solid var(--color-border-subtle);
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
   border-radius: var(--radius-md);
-  padding: 10px 12px;
+  padding: 10px 14px;
   margin-bottom: 16px;
 }
 
@@ -555,18 +558,17 @@
   height: 24px;
   min-width: 24px;
   border-radius: var(--radius-sm);
-  background: #FFFFFF;
-  border: 1px solid var(--color-border);
+  background: rgba(59, 80, 240, 0.08);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-text-muted);
+  color: var(--color-primary);
 }
 
 .ui-info-notice-content {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--color-text-muted);
-  line-height: 1.35;
+  line-height: 1.4;
 }
 
 /* Legal Footer */

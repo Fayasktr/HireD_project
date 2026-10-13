@@ -2,6 +2,7 @@ import React from 'react';
 
 export interface InputFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label: string;
+  rightLabel?: React.ReactNode;
   prefixIcon?: React.ReactNode;
   suffixAction?: React.ReactNode;
   helperText?: string;
@@ -13,6 +14,7 @@ export interface InputFieldProps extends React.InputHTMLAttributes<HTMLInputElem
 export const InputField: React.FC<InputFieldProps> = ({
   id,
   label,
+  rightLabel,
   prefixIcon,
   suffixAction,
   helperText,
@@ -26,9 +28,12 @@ export const InputField: React.FC<InputFieldProps> = ({
 
   return (
     <div className={`form-group ${className}`}>
-      <label htmlFor={inputId} className="form-label">
-        {label}
-      </label>
+      <div className="form-label-row">
+        <label htmlFor={inputId} className="form-label">
+          {label}
+        </label>
+        {rightLabel}
+      </div>
       <div
         className={`input-wrapper ${readOnlyStyle ? 'input-readonly-style' : ''} ${
           error ? 'input-has-error' : ''

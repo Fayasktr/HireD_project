@@ -118,6 +118,10 @@
   margin-bottom: 12px;
 }
 
+.hero-br-desktop {
+  display: inline;
+}
+
 .hero-heading-highlight {
   background: linear-gradient(135deg, #3B50F0 0%, #6366F1 50%, #4F46E5 100%);
   -webkit-background-clip: text;
@@ -621,6 +625,11 @@
    RESPONSIVE MEDIA QUERIES (Redesigned for 1024px & Below)
    ========================================================================== */
 @media (max-width: 1024px) {
+  /* 2 words in a row for screens < 1025px */
+  .hero-br-desktop {
+    display: none !important;
+  }
+
   /* Maintain Desktop/Tablet Viewport Fit with Natural Fallback */
   .portal-app-wrapper {
     min-height: 100vh;

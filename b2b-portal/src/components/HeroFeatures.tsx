@@ -9,9 +9,11 @@ export const HeroHeader: React.FC = () => {
       <HeaderLogo />
 
       <h1 className="hero-heading">
-        Powering<br />
-        smarter<br />
-        <span className="hero-heading-highlight">operations</span><br />
+        Powering <br className="hero-br-desktop" />
+        smarter
+        <br />
+        <span className="hero-heading-highlight">operations</span>{' '}
+        <br className="hero-br-desktop" />
         together.
       </h1>
 

@@ -25,7 +25,9 @@ class RaiseConcernUseCase {
     String? description,
   }) async {
     if (_inFlight) {
-      return const Left(ValidationFailure('Concern submit already in progress'));
+      return const Left(
+        ValidationFailure('Concern submit already in progress'),
+      );
     }
     if (trip.status != TripStatus.assigned) {
       return const Left(

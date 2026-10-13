@@ -112,8 +112,8 @@ class _StartingTripScreenState extends State<StartingTripScreen> {
                       state: _activeStep == 1
                           ? _RowState.active
                           : _activeStep > 1
-                              ? _RowState.done
-                              : _RowState.pending,
+                          ? _RowState.done
+                          : _RowState.pending,
                     ),
                     const Divider(height: AppDimensions.space24),
                     _ProgressRow(
@@ -121,8 +121,8 @@ class _StartingTripScreenState extends State<StartingTripScreen> {
                       state: _activeStep >= 3
                           ? _RowState.done
                           : _activeStep == 2
-                              ? _RowState.active
-                              : _RowState.pending,
+                          ? _RowState.active
+                          : _RowState.pending,
                     ),
                   ],
                 ),
@@ -164,20 +164,16 @@ class _ProgressRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final (trailing, color, icon) = switch (state) {
       _RowState.done => (
-          TripsStrings.done,
-          AppColors.success,
-          Icons.check_circle,
-        ),
-      _RowState.active => (
-          TripsStrings.inProgress,
-          AppColors.primary,
-          null,
-        ),
+        TripsStrings.done,
+        AppColors.success,
+        Icons.check_circle,
+      ),
+      _RowState.active => (TripsStrings.inProgress, AppColors.primary, null),
       _RowState.pending => (
-          TripsStrings.pending,
-          AppColors.textMuted,
-          Icons.circle_outlined,
-        ),
+        TripsStrings.pending,
+        AppColors.textMuted,
+        Icons.circle_outlined,
+      ),
     };
 
     return Row(

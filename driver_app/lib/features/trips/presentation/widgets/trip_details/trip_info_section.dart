@@ -1,13 +1,13 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
+import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:flutter/material.dart';
 
 class TripInfoSection extends StatelessWidget {
   const TripInfoSection({super.key, required this.trip});
 
-  final TripUiModel trip;
+  final Trip trip;
 
   @override
   Widget build(BuildContext context) {
@@ -68,11 +68,7 @@ class TripInfoSection extends StatelessWidget {
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.label,
-    required this.value,
-    this.leading,
-  });
+  const _InfoRow({required this.label, required this.value, this.leading});
 
   final String label;
   final String value;

@@ -1,13 +1,13 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
+import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:flutter/material.dart';
 
 class TripRouteCard extends StatelessWidget {
   const TripRouteCard({super.key, required this.trip});
 
-  final TripUiModel trip;
+  final Trip trip;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +24,7 @@ class TripRouteCard extends StatelessWidget {
         children: [
           _StopRow(
             color: AppColors.success,
-            label: trip.pickupLabel,
+            label: 'PICKUP',
             address: trip.pickupAddress,
             isPin: false,
           ),
@@ -41,7 +41,7 @@ class TripRouteCard extends StatelessWidget {
           ),
           _StopRow(
             color: AppColors.primary,
-            label: trip.dropLabel,
+            label: 'DROP',
             address: trip.dropAddress,
             isPin: true,
           ),

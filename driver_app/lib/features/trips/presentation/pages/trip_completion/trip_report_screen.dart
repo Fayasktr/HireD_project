@@ -1,8 +1,9 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
-import 'package:driver_app/features/trips/presentation/models/trip_display_catalog.dart';
+import 'package:driver_app/features/expenses/presentation/models/logged_expense.dart';
+import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/services/trip_time_formatter.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:flutter/material.dart';
 
@@ -11,14 +12,35 @@ class TripReportScreen extends StatelessWidget {
     super.key,
     required this.trip,
     required this.walletCreditAmount,
+    this.durationLabel,
+    this.expensesTotal = 0,
+    this.expenses = const [],
+    this.hadNoExpenses = false,
   });
 
-  final TripUiModel trip;
+  final Trip trip;
   final double walletCreditAmount;
+  final String? durationLabel;
+  final double expensesTotal;
+  final List<LoggedExpense> expenses;
+  final bool hadNoExpenses;
+
+  static const _timeFormatter = TripTimeFormatter();
+
+  String? _startedAtLabel(Trip trip) {
+    final startedAt = trip.startedAt;
+    if (startedAt == null) return null;
+    return _timeFormatter.formatForDisplay(
+      startedAt,
+      deviceTimeZoneOffset: DateTime.now().timeZoneOffset,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final payout = walletCreditAmount;
+    final startedLabel = _startedAtLabel(trip) ?? '10:34 AM';
+    final duration = durationLabel ?? '—';
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
@@ -74,8 +96,9 @@ class TripReportScreen extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.successLight,
-                      borderRadius:
-                          BorderRadius.circular(AppDimensions.radiusMd),
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.radiusMd,
+                      ),
                     ),
                     child: Text(
                       '● Closed',
@@ -94,7 +117,7 @@ class TripReportScreen extends StatelessWidget {
                   _Endpoint(
                     color: AppColors.success,
                     title: trip.pickupAddress,
-                    subtitle: 'Started ${trip.startedAtLabel ?? '10:34 AM'}',
+                    subtitle: 'Started $startedLabel',
                   ),
                   const Padding(
                     padding: EdgeInsets.only(left: 6),
@@ -106,7 +129,7 @@ class TripReportScreen extends StatelessWidget {
                   _Endpoint(
                     color: AppColors.primary,
                     title: trip.dropAddress,
-                    subtitle: 'Closed ${trip.startedAtLabel ?? '—'}',
+                    subtitle: 'Closed $startedLabel',
                   ),
                   const SizedBox(height: AppDimensions.space12),
                   Container(
@@ -114,8 +137,9 @@ class TripReportScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(AppDimensions.space8),
                     decoration: BoxDecoration(
                       color: AppColors.brandLight,
-                      borderRadius:
-                          BorderRadius.circular(AppDimensions.radiusMd),
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.radiusMd,
+                      ),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -129,7 +153,7 @@ class TripReportScreen extends StatelessWidget {
                         ),
                         const SizedBox(width: AppDimensions.space16),
                         Text(
-                          TripDisplayCatalog.mockDurationLabel,
+                          duration,
                           style: AppTextStyles.caption(
                             color: AppColors.primaryDark,
                             fontWeight: FontWeight.w600,
@@ -154,7 +178,7 @@ class TripReportScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '₹${trip.expensesTotal.toStringAsFixed(0)}',
+                        '₹${expensesTotal.toStringAsFixed(0)}',
                         style: AppTextStyles.titleSmall(
                           fontWeight: FontWeight.w700,
                         ),
@@ -162,9 +186,9 @@ class TripReportScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: AppDimensions.space12),
-                  if (trip.expenses.isEmpty)
+                  if (expenses.isEmpty)
                     Text(
-                      trip.hadNoExpenses
+                      hadNoExpenses
                           ? 'No expenses on this trip'
                           : 'No expenses logged',
                       style: AppTextStyles.bodySmall(
@@ -172,7 +196,7 @@ class TripReportScreen extends StatelessWidget {
                       ),
                     )
                   else
-                    ...trip.expenses.map(
+                    ...expenses.map(
                       (e) => Padding(
                         padding: const EdgeInsets.only(
                           bottom: AppDimensions.space8,
@@ -222,8 +246,9 @@ class TripReportScreen extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.successLight,
-                          borderRadius:
-                              BorderRadius.circular(AppDimensions.radiusMd),
+                          borderRadius: BorderRadius.circular(
+                            AppDimensions.radiusMd,
+                          ),
                         ),
                         child: Text(
                           'CREDITED',
@@ -240,8 +265,9 @@ class TripReportScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(AppDimensions.space16),
                     decoration: BoxDecoration(
                       color: AppColors.successLight,
-                      borderRadius:
-                          BorderRadius.circular(AppDimensions.radiusMd),
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.radiusMd,
+                      ),
                     ),
                     child: Row(
                       children: [

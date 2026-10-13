@@ -5,14 +5,10 @@ import 'package:driver_app/features/trips/presentation/content/trips_strings.dar
 import 'package:flutter/material.dart';
 
 class PayoutCard extends StatelessWidget {
-  const PayoutCard({
-    super.key,
-    required this.amount,
-    required this.newBalance,
-  });
+  const PayoutCard({super.key, required this.amount, this.newBalance});
 
   final double amount;
-  final double newBalance;
+  final double? newBalance;
 
   @override
   Widget build(BuildContext context) {
@@ -59,11 +55,13 @@ class PayoutCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: AppDimensions.space12),
-          Text(
-            'New balance ₹${newBalance.toStringAsFixed(0)}',
-            style: AppTextStyles.bodySmall(color: AppColors.textSecondary),
-          ),
+          if (newBalance != null) ...[
+            const SizedBox(height: AppDimensions.space12),
+            Text(
+              'New balance ₹${newBalance!.toStringAsFixed(0)}',
+              style: AppTextStyles.bodySmall(color: AppColors.textSecondary),
+            ),
+          ],
         ],
       ),
     );

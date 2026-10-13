@@ -2,8 +2,9 @@ import 'package:confetti/confetti.dart';
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
-import 'package:driver_app/features/trips/presentation/models/trip_display_catalog.dart';
+import 'package:driver_app/features/expenses/presentation/models/logged_expense.dart';
+import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/services/trip_time_formatter.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_completion/trip_report_screen.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_completion/payout_card.dart';
@@ -15,12 +16,22 @@ class TripCompletedScreen extends StatefulWidget {
     super.key,
     required this.trip,
     required this.walletCreditAmount,
+    this.newWalletBalance,
+    this.durationLabel,
+    this.expensesTotal = 0,
+    this.expenses = const [],
+    this.hadNoExpenses = false,
   });
 
-  final TripUiModel trip;
+  final Trip trip;
 
   /// Wallet credit from the close/OTP API response (rule 14).
   final double walletCreditAmount;
+  final double? newWalletBalance;
+  final String? durationLabel;
+  final double expensesTotal;
+  final List<LoggedExpense> expenses;
+  final bool hadNoExpenses;
 
   @override
   State<TripCompletedScreen> createState() => _TripCompletedScreenState();
@@ -52,7 +63,6 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
   Widget build(BuildContext context) {
     final trip = widget.trip;
     final payout = widget.walletCreditAmount;
-    const balance = TripDisplayCatalog.newWalletBalanceRupees;
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
@@ -108,10 +118,15 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                         const SizedBox(height: AppDimensions.space24),
                         PayoutCard(
                           amount: payout,
-                          newBalance: balance,
+                          newBalance: widget.newWalletBalance,
                         ),
                         const SizedBox(height: AppDimensions.space16),
-                        _SummaryCard(trip: trip, payout: payout),
+                        _SummaryCard(
+                          trip: trip,
+                          payout: payout,
+                          expensesTotal: widget.expensesTotal,
+                          durationLabel: widget.durationLabel,
+                        ),
                       ],
                     ),
                   ),
@@ -124,6 +139,10 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                         builder: (_) => TripReportScreen(
                           trip: trip,
                           walletCreditAmount: payout,
+                          durationLabel: widget.durationLabel,
+                          expensesTotal: widget.expensesTotal,
+                          expenses: widget.expenses,
+                          hadNoExpenses: widget.hadNoExpenses,
                         ),
                       ),
                     );
@@ -164,13 +183,33 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.trip, required this.payout});
+  const _SummaryCard({
+    required this.trip,
+    required this.payout,
+    required this.expensesTotal,
+    this.durationLabel,
+  });
 
-  final TripUiModel trip;
+  final Trip trip;
   final double payout;
+  final double expensesTotal;
+  final String? durationLabel;
+
+  static const _timeFormatter = TripTimeFormatter();
+
+  String? get _startedAtLabel {
+    final startedAt = trip.startedAt;
+    if (startedAt == null) return null;
+    return _timeFormatter.formatForDisplay(
+      startedAt,
+      deviceTimeZoneOffset: DateTime.now().timeZoneOffset,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final duration = durationLabel ?? '—';
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppDimensions.space16),
@@ -198,15 +237,15 @@ class _SummaryCard extends StatelessWidget {
           const Divider(height: AppDimensions.space24),
           _row(
             'Expenses logged',
-            '₹${trip.expensesTotal.toStringAsFixed(0)}',
+            '₹${expensesTotal.toStringAsFixed(0)}',
             subtitle: 'Not part of the split',
           ),
+          if (_startedAtLabel != null) ...[
+            const Divider(height: AppDimensions.space24),
+            _row('Started', _startedAtLabel!, valueBold: true),
+          ],
           const Divider(height: AppDimensions.space24),
-          _row(
-            'Duration',
-            TripDisplayCatalog.mockDurationLabel,
-            valueBold: true,
-          ),
+          _row('Duration', duration, valueBold: true),
         ],
       ),
     );

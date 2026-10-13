@@ -1,7 +1,10 @@
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/expenses/presentation/content/expenses_strings.dart';
+import 'package:driver_app/features/expenses/presentation/models/logged_expense.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
 import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
 import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
+import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/usecases/add_trip_expense_usecase.dart';
@@ -9,11 +12,25 @@ import 'package:driver_app/features/trips/domain/usecases/raise_concern_usecase.
 import 'package:driver_app/features/trips/domain/usecases/report_emergency_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/start_trip_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/verify_trip_otp_usecase.dart';
-import 'package:driver_app/features/trips/presentation/mappers/trip_ui_mapper.dart';
-import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
 import 'package:fpdart/fpdart.dart';
 
-/// Presentation orchestrator for trip mutations (SRP: screens stay UI-only).
+/// Local expense draft kept while the trip is Ongoing (not yet on the server list).
+class TripExpenseDraft {
+  const TripExpenseDraft({
+    this.expenses = const [],
+    this.hadNoExpenses = false,
+  });
+
+  final List<LoggedExpense> expenses;
+  final bool hadNoExpenses;
+
+  double get totalAmount =>
+      hadNoExpenses ? 0 : expenses.fold<double>(0, (s, e) => s + e.amount);
+
+  bool get isReady => hadNoExpenses || expenses.isNotEmpty;
+}
+
+/// Presentation orchestrator for trip mutations (screens stay UI-only).
 class TripActionsController {
   TripActionsController({
     required this.startTripUseCase,
@@ -21,8 +38,6 @@ class TripActionsController {
     required this.raiseConcernUseCase,
     required this.reportEmergencyUseCase,
     required this.verifyTripOtpUseCase,
-    this.mapper = const TripUiMapper(),
-    this.currentDriverId = 'driver-1',
   });
 
   final StartTripUseCase startTripUseCase;
@@ -30,63 +45,53 @@ class TripActionsController {
   final RaiseConcernUseCase raiseConcernUseCase;
   final ReportEmergencyUseCase reportEmergencyUseCase;
   final VerifyTripOtpUseCase verifyTripOtpUseCase;
-  final TripUiMapper mapper;
-  final String currentDriverId;
 
-  /// Latest domain snapshot per trip id (preserves status for use cases).
-  final Map<String, Trip> _domainById = {};
+  final Map<String, TripExpenseDraft> _expenseDrafts = {};
 
-  void syncDomainTrips(Iterable<Trip> trips) {
-    for (final trip in trips) {
-      _domainById[trip.id] = trip;
-    }
+  TripExpenseDraft expenseDraftFor(String tripId) {
+    return _expenseDrafts[tripId] ?? const TripExpenseDraft();
   }
 
-  void rememberDomainTrip(Trip trip) {
-    _domainById[trip.id] = trip;
+  void setExpenseDraft(String tripId, TripExpenseDraft draft) {
+    _expenseDrafts[tripId] = draft;
   }
 
-  Trip _domainFor(TripUiModel ui) {
-    final known = _domainById[ui.id];
-    if (known != null) {
-      return known.copyWith(status: mapper.toDomainStatus(ui.status));
-    }
-    return mapper.toDomain(ui, driverId: currentDriverId);
+  bool canCloseTrip(Trip trip) {
+    if (!trip.isOngoing) return false;
+    return expenseDraftFor(trip.id).isReady;
   }
 
   Future<Either<Failure, Trip>> startTrip({
-    required TripUiModel trip,
+    required Trip trip,
     required String selfiePath,
     required DateTime timestamp,
     TripLocation? location,
-  }) async {
-    final result = await startTripUseCase(
-      trip: _domainFor(trip),
+  }) {
+    return startTripUseCase(
+      trip: trip,
       selfiePath: selfiePath,
       timestamp: timestamp,
       location: location,
     );
-    result.fold((_) {}, rememberDomainTrip);
-    return result;
   }
 
   Future<Either<Failure, Unit>> persistExpenses({
-    required TripUiModel trip,
-    required List<TripExpenseUi> expenses,
+    required Trip trip,
+    required List<LoggedExpense> expenses,
     required bool hadNoExpenses,
   }) async {
-    if (hadNoExpenses) return const Right(unit);
+    if (hadNoExpenses) {
+      setExpenseDraft(trip.id, const TripExpenseDraft(hadNoExpenses: true));
+      return const Right(unit);
+    }
 
-    final domain = _domainFor(trip);
     for (final expense in expenses) {
-      final type = mapper.expenseTypeFromLabel(expense.type);
+      final type = _expenseTypeFromLabel(expense.type);
       if (type == null) {
-        return Left(
-          ValidationFailure('Unknown expense type: ${expense.type}'),
-        );
+        return Left(ValidationFailure('Unknown expense type: ${expense.type}'));
       }
       final outcome = await addExpenseUseCase(
-        trip: domain,
+        trip: trip,
         type: type,
         amount: expense.amount,
         description: expense.note,
@@ -94,46 +99,64 @@ class TripActionsController {
       final failure = outcome.fold((f) => f, (_) => null);
       if (failure != null) return Left(failure);
     }
+
+    setExpenseDraft(
+      trip.id,
+      TripExpenseDraft(expenses: expenses, hadNoExpenses: false),
+    );
     return const Right(unit);
   }
 
   Future<Either<Failure, CloseTripResult>> verifyCloseOtp({
-    required TripUiModel trip,
+    required Trip trip,
     required String otp,
     required DateTime timestamp,
     TripLocation? location,
-  }) async {
-    final result = await verifyTripOtpUseCase(
-      trip: _domainFor(trip),
+  }) {
+    return verifyTripOtpUseCase(
+      trip: trip,
       otp: otp,
       timestamp: timestamp,
       location: location,
     );
-    result.fold((_) {}, (close) => rememberDomainTrip(close.trip));
-    return result;
   }
 
   Future<Either<Failure, Unit>> raiseConcern({
-    required TripUiModel trip,
+    required Trip trip,
     required ConcernReason reason,
     String? description,
   }) {
     return raiseConcernUseCase(
-      trip: _domainFor(trip),
+      trip: trip,
       reason: reason,
       description: description,
     );
   }
 
   Future<Either<Failure, Unit>> reportEmergency({
-    required TripUiModel trip,
+    required Trip trip,
     required EmergencyCategory category,
     TripLocation? location,
   }) {
     return reportEmergencyUseCase(
-      trip: _domainFor(trip),
+      trip: trip,
       category: category,
       location: location,
     );
+  }
+
+  ExpenseType? _expenseTypeFromLabel(String label) {
+    switch (label) {
+      case ExpensesStrings.fuel:
+        return ExpenseType.fuel;
+      case ExpensesStrings.toll:
+        return ExpenseType.toll;
+      case ExpensesStrings.parking:
+        return ExpenseType.parking;
+      case ExpensesStrings.other:
+        return ExpenseType.food;
+      default:
+        return null;
+    }
   }
 }

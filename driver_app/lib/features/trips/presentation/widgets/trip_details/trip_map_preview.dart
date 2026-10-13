@@ -1,7 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -17,8 +17,8 @@ class TripMapPreview extends StatelessWidget {
     this.height = 220,
   });
 
-  final TripLatLng pickup;
-  final TripLatLng drop;
+  final TripLocation pickup;
+  final TripLocation drop;
   final VoidCallback onOpenInMaps;
   final double height;
 

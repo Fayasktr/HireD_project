@@ -6,8 +6,6 @@ import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 
 /// Remote API for trip management.
-///
-/// Phase 2 stub — implement in Phase 3.
 abstract class TripRemoteDataSource {
   Future<List<Trip>> fetchDriverTrips();
 

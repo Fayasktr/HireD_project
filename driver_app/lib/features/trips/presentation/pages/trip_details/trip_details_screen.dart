@@ -7,15 +7,15 @@ import 'package:driver_app/features/expenses/presentation/pages/log_expenses_scr
 import 'package:driver_app/features/trips/di/trips_injector.dart';
 import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
 import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
+import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
+import 'package:driver_app/features/trips/domain/services/trip_time_formatter.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
-import 'package:driver_app/features/trips/presentation/mappers/trip_ui_mapper.dart';
-import 'package:driver_app/features/trips/presentation/models/trip_display_catalog.dart';
-import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
 import 'package:driver_app/features/trips/presentation/pages/selfie/selfie_preview_screen.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_completion/trip_completed_screen.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_modals/starting_trip_screen.dart';
-import 'package:driver_app/features/trips/presentation/utils/trip_launchers.dart';
+import 'package:driver_app/features/trips/presentation/trip_launchers.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_contact_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_details_bottom_bar.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_info_section.dart';
@@ -37,8 +37,8 @@ class TripDetailsScreen extends StatefulWidget {
     this.actionsController,
   });
 
-  final TripUiModel trip;
-  final ValueChanged<TripUiModel> onTripUpdated;
+  final Trip trip;
+  final ValueChanged<Trip> onTripUpdated;
   final TripActionsController? actionsController;
 
   @override
@@ -46,37 +46,49 @@ class TripDetailsScreen extends StatefulWidget {
 }
 
 class _TripDetailsScreenState extends State<TripDetailsScreen> {
-  late TripUiModel _trip;
+  late Trip _trip;
   late final TripActionsController _actions;
-  final _mapper = const TripUiMapper();
+  static const _timeFormatter = TripTimeFormatter();
 
   @override
   void initState() {
     super.initState();
-    _trip = widget.trip.copy();
+    _trip = widget.trip;
     _actions =
         widget.actionsController ?? TripsInjector.tripActionsController();
   }
 
-  void _emit() {
-    widget.onTripUpdated(_trip.copy());
+  TripExpenseDraft get _draft => _actions.expenseDraftFor(_trip.id);
+
+  String? get _startedAtLabel {
+    final startedAt = _trip.startedAt;
+    if (startedAt == null) return null;
+    return _timeFormatter.formatForDisplay(
+      startedAt,
+      deviceTimeZoneOffset: DateTime.now().timeZoneOffset,
+    );
+  }
+
+  void _emit(Trip updated) {
+    _trip = updated;
+    widget.onTripUpdated(updated);
     setState(() {});
   }
 
   Future<void> _openMaps() {
     return openTripInGoogleMaps(
       context,
-      origin: _trip.pickupCoord,
-      destination: _trip.dropCoord,
+      origin: _trip.pickup,
+      destination: _trip.destination,
     );
   }
 
   Future<void> _callContact() {
-    return callTripContact(context, _trip.contact.phone);
+    return callTripContact(context, _trip.contactPhone);
   }
 
   Future<void> _onStartTrip() async {
-    if (_trip.isStartLocked) return;
+    if (_trip.startLocked) return;
 
     final picker = ImagePicker();
     final file = await picker.pickImage(
@@ -107,24 +119,23 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     );
     if (!mounted) return;
 
-    started.fold(
-      (failure) => AppSnackBar.error(context, failure.message),
-      (trip) {
-        _trip.status = TripUiStatus.ongoing;
-        _trip.startedAtLabel = _mapper.formatStartedLabel(
-          trip.startedAt,
-          DateTime.now().timeZoneOffset,
-        );
-        _emit();
-        AppSnackBar.success(context, TripsStrings.tripStarted);
-      },
-    );
+    started.fold((failure) => AppSnackBar.error(context, failure.message), (
+      trip,
+    ) {
+      _emit(trip);
+      AppSnackBar.success(context, TripsStrings.tripStarted);
+    });
   }
 
   Future<void> _onAddExpense() async {
+    final draft = _draft;
     final result = await Navigator.of(context).push<LogExpensesResult>(
       MaterialPageRoute(
-        builder: (_) => LogExpensesScreen(trip: _trip),
+        builder: (_) => LogExpensesScreen(
+          trip: _trip,
+          initialExpenses: draft.expenses,
+          initialHadNoExpenses: draft.hadNoExpenses,
+        ),
       ),
     );
     if (!mounted || result == null) return;
@@ -141,56 +152,61 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       return;
     }
 
-    _trip.expenses = result.expenses;
-    _trip.expensesTotal = result.totalAmount;
-    _trip.hadNoExpenses = result.hadNoExpenses;
-    if (_trip.expensesReady) {
-      _trip.status = TripUiStatus.ongoingExpensesLogged;
-    }
-    _emit();
+    setState(() {});
   }
 
   Future<void> _onCloseTrip() async {
-    if (!_trip.canCloseTrip) return;
+    if (!_actions.canCloseTrip(_trip)) return;
 
+    final draft = _draft;
     double? creditedAmount;
+    double? newWalletBalance;
+    String? durationLabel;
     final verified = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => OtpVerificationScreen(
           mode: OtpVerificationMode.tripClose,
-          supportPhone: TripDisplayCatalog.supportPhone,
+          supportPhone: _trip.contactPhone,
           onVerify: (otp) async {
             final outcome = await _actions.verifyCloseOtp(
               trip: _trip,
               otp: otp,
               timestamp: DateTime.now().toUtc(),
             );
-            return outcome.fold(
-              (_) => false,
-              (close) {
-                creditedAmount = close.walletCreditAmount;
-                return true;
-              },
-            );
+            return outcome.fold((_) => false, (close) {
+              creditedAmount = close.walletCreditAmount;
+              newWalletBalance = close.newWalletBalance;
+              durationLabel = close.durationLabel;
+              return true;
+            });
           },
         ),
       ),
     );
     if (!mounted || verified != true || creditedAmount == null) return;
 
-    _trip.status = TripUiStatus.closed;
-    _emit();
+    final closed = _trip.copyWith(
+      status: TripStatus.closed,
+      walletCreditAmount: creditedAmount,
+      completedAt: DateTime.now().toUtc(),
+    );
+    _emit(closed);
 
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => TripCompletedScreen(
-          trip: _trip,
+          trip: closed,
           walletCreditAmount: creditedAmount!,
+          newWalletBalance: newWalletBalance,
+          durationLabel: durationLabel,
+          expensesTotal: draft.totalAmount,
+          expenses: draft.expenses,
+          hadNoExpenses: draft.hadNoExpenses,
         ),
       ),
     );
     if (mounted) {
-      Navigator.of(context).pop(_trip);
+      Navigator.of(context).pop(closed);
     }
   }
 
@@ -292,10 +308,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     );
   }
 
-  Future<String?> _promptText({
-    required String title,
-    required String hint,
-  }) {
+  Future<String?> _promptText({required String title, required String hint}) {
     final controller = TextEditingController();
     return showDialog<String>(
       context: context,
@@ -325,6 +338,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final draft = _draft;
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
       body: Column(
@@ -349,18 +363,16 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                   centerTitle: true,
                   actions: [
                     IconButton(
-                      onPressed: () => callTripContact(
-                        context,
-                        TripDisplayCatalog.supportPhone,
-                      ),
+                      onPressed: () =>
+                          callTripContact(context, _trip.contactPhone),
                       icon: const Icon(Icons.help_outline_rounded),
                     ),
                   ],
                 ),
                 SliverToBoxAdapter(
                   child: TripMapPreview(
-                    pickup: _trip.pickupCoord,
-                    drop: _trip.dropCoord,
+                    pickup: _trip.pickup,
+                    drop: _trip.destination,
                     onOpenInMaps: _openMaps,
                   ),
                 ),
@@ -414,20 +426,26 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                           ),
                           if (_trip.isOngoing) ...[
                             const SizedBox(height: AppDimensions.space16),
-                            TripProgressStepper(trip: _trip),
+                            TripProgressStepper(
+                              trip: _trip,
+                              expensesReady: draft.isReady,
+                              expensesTotal: draft.totalAmount,
+                              startedAtLabel: _startedAtLabel,
+                            ),
                           ],
                           const SizedBox(height: AppDimensions.space16),
                           TripRouteCard(trip: _trip),
                           const SizedBox(height: AppDimensions.space16),
                           TripContactCard(
-                            contact: _trip.contact,
+                            name: _trip.contactName,
+                            companyLabel: _trip.contactCompanyLabel,
+                            initials: _trip.contactInitials,
                             onCall: _callContact,
                           ),
                           const SizedBox(height: AppDimensions.space16),
                           TripInfoSection(trip: _trip),
                           const SizedBox(height: AppDimensions.space20),
-                          if (_trip.status == TripUiStatus.assigned ||
-                              _trip.status == TripUiStatus.assignedStartLocked)
+                          if (_trip.isAssigned)
                             Center(
                               child: TextButton(
                                 onPressed: _onRaiseConcern,
@@ -488,6 +506,9 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           ),
           TripDetailsBottomBar(
             trip: _trip,
+            canCloseTrip: _actions.canCloseTrip(_trip),
+            expensesReady: draft.isReady,
+            expensesTotal: draft.totalAmount,
             onStartTrip: _onStartTrip,
             onAddExpense: _onAddExpense,
             onCloseTrip: _onCloseTrip,

@@ -1,4 +1,4 @@
-import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
@@ -7,8 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 /// Opens Google Maps directions or shows a snackbar on failure.
 Future<void> openTripInGoogleMaps(
   BuildContext context, {
-  required TripLatLng origin,
-  required TripLatLng destination,
+  required TripLocation origin,
+  required TripLocation destination,
 }) async {
   final uri = Uri.parse(
     'https://www.google.com/maps/dir/?api=1'

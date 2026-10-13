@@ -5,12 +5,11 @@ import 'package:driver_app/features/expenses/presentation/pages/log_expenses_scr
 import 'package:driver_app/features/home/presentation/widgets/trip_card.dart';
 import 'package:driver_app/features/trips/di/trips_injector.dart';
 import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
+import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_list_controller.dart';
-import 'package:driver_app/features/trips/presentation/mappers/trip_ui_mapper.dart';
-import 'package:driver_app/features/trips/presentation/models/trip_display_catalog.dart';
-import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_completion/trip_completed_screen.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_details/trip_details_screen.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_filter_chips.dart';
@@ -27,11 +26,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// Trips tab — list driven by [TripListController] and mutations via [TripActionsController].
 class TripsScreen extends StatefulWidget {
-  const TripsScreen({
-    super.key,
-    this.listController,
-    this.actionsController,
-  });
+  const TripsScreen({super.key, this.listController, this.actionsController});
 
   final TripListController? listController;
   final TripActionsController? actionsController;
@@ -45,15 +40,12 @@ class _TripsScreenState extends State<TripsScreen> {
   TripFilter _filter = TripFilter.all;
   late final TripListController _list;
   late final TripActionsController _actions;
-  late List<TripUiModel> _trips;
-  final _mapper = const TripUiMapper();
   bool _bootstrapped = false;
   bool _ownsList = false;
 
   @override
   void initState() {
     super.initState();
-    _trips = const [];
     _ownsList = widget.listController == null;
     _list = widget.listController ?? TripsInjector.tripListController();
     _actions =
@@ -79,16 +71,14 @@ class _TripsScreenState extends State<TripsScreen> {
   Future<void> _loadTrips() async {
     await _list.load();
     if (!mounted) return;
-    _actions.syncDomainTrips(_list.trips);
     setState(() {
-      _trips = _list.trips.map(_mapper.fromDomain).toList();
       _bootstrapped = true;
     });
   }
 
-  List<TripUiModel> get _visibleTrips {
-    final open = _trips
-        .where((t) => t.status != TripUiStatus.closed)
+  List<Trip> get _visibleTrips {
+    final open = _list.trips
+        .where((t) => t.status != TripStatus.closed)
         .toList(growable: false);
 
     switch (_filter) {
@@ -98,12 +88,7 @@ class _TripsScreenState extends State<TripsScreen> {
         return open.where((t) => t.isToday).toList(growable: false);
       case TripFilter.upcoming:
         return open
-            .where(
-              (t) =>
-                  !t.isToday &&
-                  (t.status == TripUiStatus.assigned ||
-                      t.status == TripUiStatus.assignedStartLocked),
-            )
+            .where((t) => !t.isToday && t.status == TripStatus.assigned)
             .toList(growable: false);
       case TripFilter.ongoing:
         return open.where((t) => t.isOngoing).toList(growable: false);
@@ -112,23 +97,14 @@ class _TripsScreenState extends State<TripsScreen> {
     }
   }
 
-  void _upsertTrip(TripUiModel updated) {
+  void _upsertTrip(Trip updated) {
     setState(() {
-      final index = _trips.indexWhere((t) => t.id == updated.id);
-      if (index < 0) return;
-      if (updated.status == TripUiStatus.closed) {
-        _trips.removeAt(index);
-      } else {
-        _trips[index] = updated;
-      }
-      _list.applyRealtimeTripUpdate(
-        _mapper.toDomain(updated, driverId: _actions.currentDriverId),
-      );
+      _list.applyRealtimeTripUpdate(updated);
     });
   }
 
-  Future<void> _openDetails(TripUiModel trip) async {
-    final result = await Navigator.of(context).push<TripUiModel>(
+  Future<void> _openDetails(Trip trip) async {
+    final result = await Navigator.of(context).push<Trip>(
       MaterialPageRoute(
         builder: (_) => TripDetailsScreen(
           trip: trip,
@@ -142,10 +118,15 @@ class _TripsScreenState extends State<TripsScreen> {
     }
   }
 
-  Future<void> _addExpenseFromCard(TripUiModel trip) async {
+  Future<void> _addExpenseFromCard(Trip trip) async {
+    final draft = _actions.expenseDraftFor(trip.id);
     final result = await Navigator.of(context).push<LogExpensesResult>(
       MaterialPageRoute(
-        builder: (_) => LogExpensesScreen(trip: trip),
+        builder: (_) => LogExpensesScreen(
+          trip: trip,
+          initialExpenses: draft.expenses,
+          initialHadNoExpenses: draft.hadNoExpenses,
+        ),
       ),
     );
     if (!mounted || result == null) return;
@@ -162,17 +143,10 @@ class _TripsScreenState extends State<TripsScreen> {
       return;
     }
 
-    final updated = trip.copy()
-      ..expenses = result.expenses
-      ..expensesTotal = result.totalAmount
-      ..hadNoExpenses = result.hadNoExpenses;
-    if (updated.expensesReady) {
-      updated.status = TripUiStatus.ongoingExpensesLogged;
-    }
-    _upsertTrip(updated);
+    setState(() {});
   }
 
-  Future<void> _raiseConcernFromCard(TripUiModel trip) async {
+  Future<void> _raiseConcernFromCard(Trip trip) async {
     final reason = await showModalBottomSheet<ConcernReason>(
       context: context,
       backgroundColor: AppColors.surfaceCard,
@@ -251,40 +225,51 @@ class _TripsScreenState extends State<TripsScreen> {
     );
   }
 
-  Future<void> _closeFromCard(TripUiModel trip) async {
-    if (!trip.canCloseTrip) return;
+  Future<void> _closeFromCard(Trip trip) async {
+    if (!_actions.canCloseTrip(trip)) return;
 
+    final draft = _actions.expenseDraftFor(trip.id);
     double? creditedAmount;
+    double? newWalletBalance;
+    String? durationLabel;
     final verified = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => OtpVerificationScreen(
           mode: OtpVerificationMode.tripClose,
-          supportPhone: TripDisplayCatalog.supportPhone,
+          supportPhone: trip.contactPhone,
           onVerify: (otp) async {
             final outcome = await _actions.verifyCloseOtp(
               trip: trip,
               otp: otp,
               timestamp: DateTime.now().toUtc(),
             );
-            return outcome.fold(
-              (_) => false,
-              (close) {
-                creditedAmount = close.walletCreditAmount;
-                return true;
-              },
-            );
+            return outcome.fold((_) => false, (close) {
+              creditedAmount = close.walletCreditAmount;
+              newWalletBalance = close.newWalletBalance;
+              durationLabel = close.durationLabel;
+              return true;
+            });
           },
         ),
       ),
     );
     if (!mounted || verified != true || creditedAmount == null) return;
 
-    final closed = trip.copy()..status = TripUiStatus.closed;
+    final closed = trip.copyWith(
+      status: TripStatus.closed,
+      walletCreditAmount: creditedAmount,
+      completedAt: DateTime.now().toUtc(),
+    );
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => TripCompletedScreen(
           trip: closed,
           walletCreditAmount: creditedAmount!,
+          newWalletBalance: newWalletBalance,
+          durationLabel: durationLabel,
+          expensesTotal: draft.totalAmount,
+          expenses: draft.expenses,
+          hadNoExpenses: draft.hadNoExpenses,
         ),
       ),
     );
@@ -311,9 +296,9 @@ class _TripsScreenState extends State<TripsScreen> {
                   Expanded(
                     child: _ErrorState(
                       message: state.message,
-                      onRetry: () => context
-                          .read<AuthUserBloc>()
-                          .add(const AuthUserRefreshRequested()),
+                      onRetry: () => context.read<AuthUserBloc>().add(
+                        const AuthUserRefreshRequested(),
+                      ),
                     ),
                   )
                 else ...[
@@ -337,11 +322,8 @@ class _TripsScreenState extends State<TripsScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (_list.errorMessage != null && _trips.isEmpty) {
-      return _ErrorState(
-        message: _list.errorMessage!,
-        onRetry: _loadTrips,
-      );
+    if (_list.errorMessage != null && _list.trips.isEmpty) {
+      return _ErrorState(message: _list.errorMessage!, onRetry: _loadTrips);
     }
 
     final trips = _visibleTrips;
@@ -377,11 +359,12 @@ class _TripsScreenState extends State<TripsScreen> {
     );
   }
 
-  Widget _cardFor(TripUiModel trip) {
+  Widget _cardFor(Trip trip) {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppDimensions.space12),
       child: TripCard(
         trip: trip,
+        canCloseTrip: _actions.canCloseTrip(trip),
         onTap: () => _openDetails(trip),
         onRaiseConcern: () => _raiseConcernFromCard(trip),
         onAddExpense: () => _addExpenseFromCard(trip),

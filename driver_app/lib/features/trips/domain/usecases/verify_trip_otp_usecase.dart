@@ -35,9 +35,7 @@ class VerifyTripOtpUseCase {
       );
     }
     if (!otpValidator.canSubmit(otp)) {
-      return const Left(
-        ValidationFailure('OTP must be exactly 6 digits'),
-      );
+      return const Left(ValidationFailure('OTP must be exactly 6 digits'));
     }
 
     _inFlight = true;

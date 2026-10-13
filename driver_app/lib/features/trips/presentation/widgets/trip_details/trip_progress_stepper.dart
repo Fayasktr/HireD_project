@@ -1,32 +1,37 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
+import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:flutter/material.dart';
 
 /// Horizontal Started → Expenses → Completed stepper for ongoing trips.
 class TripProgressStepper extends StatelessWidget {
-  const TripProgressStepper({super.key, required this.trip});
+  const TripProgressStepper({
+    super.key,
+    required this.trip,
+    required this.expensesReady,
+    required this.expensesTotal,
+    this.startedAtLabel,
+  });
 
-  final TripUiModel trip;
+  final Trip trip;
+  final bool expensesReady;
+  final double expensesTotal;
+  final String? startedAtLabel;
 
   @override
   Widget build(BuildContext context) {
-    if (!trip.isOngoing && trip.status != TripUiStatus.closed) {
+    if (!trip.isOngoing && trip.status != TripStatus.closed) {
       return const SizedBox.shrink();
     }
 
-    final expensesDone = trip.expensesReady;
-    final pending = trip.status == TripUiStatus.closePending;
-    final completed = trip.status == TripUiStatus.closed;
+    final expensesDone = expensesReady;
+    final completed = trip.status == TripStatus.closed;
     final expensesLabel = expensesDone
-        ? 'Expenses ₹${trip.expensesTotal.toStringAsFixed(0)}'
+        ? 'Expenses ₹${expensesTotal.toStringAsFixed(0)}'
         : 'Expenses';
-    final thirdLabel = pending
-        ? 'Pending approval'
-        : completed
-            ? 'Completed'
-            : 'Completed';
+    const thirdLabel = 'Completed';
 
     return Container(
       width: double.infinity,
@@ -51,9 +56,9 @@ class TripProgressStepper extends StatelessWidget {
                   ),
                 ),
               ),
-              if (trip.startedAtLabel != null)
+              if (startedAtLabel != null)
                 Text(
-                  'Started ${trip.startedAtLabel}',
+                  'Started $startedAtLabel',
                   style: AppTextStyles.caption(color: AppColors.textSecondary),
                 ),
             ],
@@ -61,16 +66,8 @@ class TripProgressStepper extends StatelessWidget {
           const SizedBox(height: AppDimensions.space12),
           Row(
             children: [
-              _StepNode(
-                label: 'Started',
-                state: _StepState.done,
-              ),
-              Expanded(
-                child: Container(
-                  height: 2,
-                  color: AppColors.success,
-                ),
-              ),
+              _StepNode(label: 'Started', state: _StepState.done),
+              Expanded(child: Container(height: 2, color: AppColors.success)),
               _StepNode(
                 label: expensesLabel,
                 state: expensesDone ? _StepState.done : _StepState.active,
@@ -78,55 +75,19 @@ class TripProgressStepper extends StatelessWidget {
               Expanded(
                 child: Container(
                   height: 2,
-                  color: pending
-                      ? AppColors.warning
-                      : expensesDone
-                          ? AppColors.info
-                          : AppColors.borderStrong,
+                  color: expensesDone ? AppColors.info : AppColors.borderStrong,
                 ),
               ),
               _StepNode(
                 label: thirdLabel,
                 state: completed
                     ? _StepState.done
-                    : pending
-                        ? _StepState.pending
-                        : expensesDone
-                            ? _StepState.active
-                            : _StepState.idle,
+                    : expensesDone
+                    ? _StepState.active
+                    : _StepState.idle,
               ),
             ],
           ),
-          if (pending) ...[
-            const SizedBox(height: AppDimensions.space12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(AppDimensions.space12),
-              decoration: BoxDecoration(
-                color: AppColors.warningLight,
-                borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(
-                    Icons.schedule_rounded,
-                    size: 18,
-                    color: AppColors.warningText,
-                  ),
-                  const SizedBox(width: AppDimensions.space8),
-                  Expanded(
-                    child: Text(
-                      'Close request sent to HireD. An admin will review it and close the trip if it is valid.',
-                      style: AppTextStyles.bodySmall(
-                        color: AppColors.warningText,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ],
       ),
     );

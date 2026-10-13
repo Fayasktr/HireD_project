@@ -27,7 +27,9 @@ class AddTripExpenseUseCase {
     String? receiptPath,
   }) async {
     if (_inFlight) {
-      return const Left(ValidationFailure('Expense submit already in progress'));
+      return const Left(
+        ValidationFailure('Expense submit already in progress'),
+      );
     }
     if (trip.status != TripStatus.ongoing) {
       return const Left(

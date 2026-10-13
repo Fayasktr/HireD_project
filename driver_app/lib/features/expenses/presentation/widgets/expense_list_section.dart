@@ -2,7 +2,7 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/expenses/presentation/content/expenses_strings.dart';
-import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
+import 'package:driver_app/features/expenses/presentation/models/logged_expense.dart';
 import 'package:flutter/material.dart';
 
 class ExpenseListSection extends StatelessWidget {
@@ -13,7 +13,7 @@ class ExpenseListSection extends StatelessWidget {
     required this.onDelete,
   });
 
-  final List<TripExpenseUi> expenses;
+  final List<LoggedExpense> expenses;
   final double total;
   final ValueChanged<String> onDelete;
 
@@ -69,9 +69,7 @@ class ExpenseListSection extends StatelessWidget {
                 const SizedBox(height: AppDimensions.space8),
                 Text(
                   ExpensesStrings.emptyTitle,
-                  style: AppTextStyles.bodyMedium(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: AppTextStyles.bodyMedium(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: AppDimensions.space4),
                 Text(
@@ -100,7 +98,7 @@ class ExpenseListSection extends StatelessWidget {
 class _ExpenseRow extends StatelessWidget {
   const _ExpenseRow({required this.expense, required this.onDelete});
 
-  final TripExpenseUi expense;
+  final LoggedExpense expense;
   final VoidCallback onDelete;
 
   @override

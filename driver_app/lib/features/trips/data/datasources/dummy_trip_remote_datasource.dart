@@ -1,5 +1,6 @@
 import 'package:driver_app/features/trips/data/datasources/trip_remote_datasource.dart';
 import 'package:driver_app/features/trips/data/exceptions/trip_remote_exceptions.dart';
+import 'package:driver_app/features/trips/data/models/trip_model.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
 import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
 import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
@@ -8,59 +9,107 @@ import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 
-/// In-memory trip API for Phase 3 (no real backend yet).
+/// In-memory trip API (dummy responses until the real backend is wired).
 class DummyTripRemoteDataSource implements TripRemoteDataSource {
   DummyTripRemoteDataSource({
-    List<Trip>? seedTrips,
+    List<TripModel>? seedTrips,
     this.validOtp = '123456',
     this.walletCreditOnClose = 855,
+    this.newWalletBalanceOnClose = 4105,
+    this.durationLabelOnClose = '52 min',
     this.simulateNetworkFailure = false,
-  }) : _trips = List<Trip>.from(seedTrips ?? _defaultSeed());
+  }) : _trips = List<TripModel>.from(seedTrips ?? _defaultSeed());
 
   static const String defaultDriverId = 'driver-1';
+  static const String supportPhone = '+919847012345';
 
   final String validOtp;
   final double walletCreditOnClose;
+  final double newWalletBalanceOnClose;
+  final String durationLabelOnClose;
   bool simulateNetworkFailure;
 
-  final List<Trip> _trips;
+  final List<TripModel> _trips;
   final Map<String, String> _selfiesByTripId = {};
 
-  List<Trip> get trips => List.unmodifiable(_trips);
+  List<TripModel> get tripModels => List.unmodifiable(_trips);
 
-  static List<Trip> _defaultSeed() {
-    const pickupMarine = TripLocation(latitude: 9.9772, longitude: 76.2756);
-    const dropInfopark = TripLocation(latitude: 10.0067, longitude: 76.3626);
-    const pickupInfopark = TripLocation(latitude: 10.0067, longitude: 76.3626);
-    const dropAirport = TripLocation(latitude: 10.1518, longitude: 76.4019);
-
+  static List<TripModel> _defaultSeed() {
     return [
-      Trip(
+      TripModel(
         id: 'hd-1024',
         code: 'HD-1024',
         driverId: defaultDriverId,
         status: TripStatus.assigned,
         scheduledAt: DateTime.utc(2026, 10, 12, 5, 0),
-        pickup: pickupMarine,
-        destination: dropInfopark,
+        pickupLat: 9.9772,
+        pickupLng: 76.2756,
+        dropLat: 10.0067,
+        dropLng: 76.3626,
+        scheduledLabel: 'Today · 10:30 AM',
+        isToday: true,
+        startLocked: false,
+        pickupAddress: 'Marine Drive, Ernakulam',
+        dropAddress: 'Infopark, Kakkanad',
+        company: 'Sharma Travels',
+        vehicleNeeded: 'Sedan (AC)',
+        distanceKm: 14,
+        etaMinutes: 35,
+        contactName: 'Nikhil Menon',
+        contactPhone: supportPhone,
+        contactCompanyLabel: 'On-site contact · Sharma Travels',
+        notes: 'Pickup from main lobby. Passenger has 2 suitcases.',
+        routeShortLabel: 'Marine Drive → Infopark',
       ),
-      Trip(
+      TripModel(
         id: 'hd-1031',
         code: 'HD-1031',
         driverId: defaultDriverId,
         status: TripStatus.assigned,
         scheduledAt: DateTime.utc(2026, 10, 12, 10, 30),
-        pickup: pickupInfopark,
-        destination: dropAirport,
+        pickupLat: 10.0067,
+        pickupLng: 76.3626,
+        dropLat: 10.1518,
+        dropLng: 76.4019,
+        scheduledLabel: 'Today · 4:00 PM',
+        isToday: true,
+        startLocked: false,
+        pickupAddress: 'Infopark Phase 1, Kakkanad',
+        dropAddress: 'Cochin International Airport',
+        company: 'Nair Logistics',
+        vehicleNeeded: 'Sedan (AC)',
+        distanceKm: 34,
+        etaMinutes: 45,
+        contactName: 'Nikhil Menon',
+        contactPhone: supportPhone,
+        contactCompanyLabel: 'On-site contact · Nair Logistics',
+        notes: null,
+        routeShortLabel: 'Infopark → Airport',
       ),
-      Trip(
+      TripModel(
         id: 'hd-1033',
         code: 'HD-1033',
         driverId: defaultDriverId,
         status: TripStatus.assigned,
         scheduledAt: DateTime.utc(2026, 10, 5, 5, 0),
-        pickup: pickupInfopark,
-        destination: dropAirport,
+        pickupLat: 10.0067,
+        pickupLng: 76.3626,
+        dropLat: 10.1518,
+        dropLng: 76.4019,
+        scheduledLabel: 'Mon, 5 Oct, 10:30 AM',
+        isToday: false,
+        startLocked: true,
+        pickupAddress: 'Infopark Phase 1, Kakkanad, Kochi',
+        dropAddress: 'Cochin International Airport, Nedumbassery',
+        company: 'Sharma Travels',
+        vehicleNeeded: 'Sedan (AC)',
+        distanceKm: 34,
+        etaMinutes: 45,
+        contactName: 'Nikhil Menon',
+        contactPhone: supportPhone,
+        contactCompanyLabel: 'On-site contact · Sharma Travels',
+        notes: 'Pickup from main lobby. Passenger has 2 suitcases.',
+        routeShortLabel: 'Infopark → Airport',
       ),
     ];
   }
@@ -77,7 +126,7 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
   Future<List<Trip>> fetchDriverTrips() async {
     _ensureNetwork();
     await Future<void>.delayed(const Duration(milliseconds: 10));
-    return List<Trip>.from(_trips);
+    return _trips.map((m) => m.toEntity()).toList(growable: false);
   }
 
   @override
@@ -102,7 +151,7 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
       startedAt: timestamp,
     );
     _trips[index] = updated;
-    return updated;
+    return updated.toEntity();
   }
 
   @override
@@ -175,8 +224,10 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
     );
     _trips[index] = updated;
     return CloseTripResult(
-      trip: updated,
+      trip: updated.toEntity(),
       walletCreditAmount: walletCreditOnClose,
+      newWalletBalance: newWalletBalanceOnClose,
+      durationLabel: durationLabelOnClose,
     );
   }
 }

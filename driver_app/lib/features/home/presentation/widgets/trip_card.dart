@@ -1,7 +1,8 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
+import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:flutter/material.dart';
 
@@ -10,13 +11,15 @@ class TripCard extends StatelessWidget {
   const TripCard({
     super.key,
     required this.trip,
+    required this.canCloseTrip,
     required this.onTap,
     this.onRaiseConcern,
     this.onAddExpense,
     this.onCloseTrip,
   });
 
-  final TripUiModel trip;
+  final Trip trip;
+  final bool canCloseTrip;
   final VoidCallback onTap;
   final VoidCallback? onRaiseConcern;
   final VoidCallback? onAddExpense;
@@ -74,10 +77,7 @@ class TripCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: AppDimensions.space12),
-                _RouteLine(
-                  pickup: trip.pickupAddress,
-                  drop: trip.dropAddress,
-                ),
+                _RouteLine(pickup: trip.pickupAddress, drop: trip.dropAddress),
                 const SizedBox(height: AppDimensions.space12),
                 Text(
                   trip.company,
@@ -110,123 +110,113 @@ class TripCard extends StatelessWidget {
   }
 
   List<Widget> _buildActions() {
-    switch (trip.status) {
-      case TripUiStatus.assigned:
-        return [
-          const SizedBox(height: AppDimensions.space12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: onRaiseConcern,
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.error,
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(48, 48),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: Text(
-                TripsStrings.raiseConcern,
-                style: AppTextStyles.bodySmall(
-                  color: AppColors.error,
-                  fontWeight: FontWeight.w600,
-                ),
+    if (trip.status == TripStatus.assigned && !trip.startLocked) {
+      return [
+        const SizedBox(height: AppDimensions.space12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: onRaiseConcern,
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.error,
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(48, 48),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              TripsStrings.raiseConcern,
+              style: AppTextStyles.bodySmall(
+                color: AppColors.error,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
-        ];
-      case TripUiStatus.assignedStartLocked:
-        return [
-          const SizedBox(height: AppDimensions.space12),
-          Row(
-            children: [
-              const Icon(
-                Icons.lock_outline_rounded,
-                size: AppDimensions.iconSm,
-                color: AppColors.textMuted,
-              ),
-              const SizedBox(width: AppDimensions.space6),
-              Expanded(
-                child: Text(
-                  'Starts on ${trip.scheduledLabel}',
-                  style: AppTextStyles.caption(color: AppColors.textMuted),
-                ),
-              ),
-            ],
-          ),
-        ];
-      case TripUiStatus.ongoing:
-      case TripUiStatus.ongoingExpensesLogged:
-        final closeEnabled = trip.canCloseTrip;
-        return [
-          const SizedBox(height: AppDimensions.space16),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onAddExpense,
-                  icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                  label: const Text(TripsStrings.addExpense),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    foregroundColor: AppColors.textPrimary,
-                    side: const BorderSide(color: AppColors.borderDefault),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppDimensions.space8),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: closeEnabled ? onCloseTrip : null,
-                  icon: Icon(
-                    closeEnabled
-                        ? Icons.check_circle_outline
-                        : Icons.lock_outline_rounded,
-                    size: 18,
-                  ),
-                  label: const Text(TripsStrings.closeTrip),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ];
-      case TripUiStatus.closePending:
-      case TripUiStatus.closed:
-        return const [];
+        ),
+      ];
     }
+    if (trip.status == TripStatus.assigned && trip.startLocked) {
+      return [
+        const SizedBox(height: AppDimensions.space12),
+        Row(
+          children: [
+            const Icon(
+              Icons.lock_outline_rounded,
+              size: AppDimensions.iconSm,
+              color: AppColors.textMuted,
+            ),
+            const SizedBox(width: AppDimensions.space6),
+            Expanded(
+              child: Text(
+                'Starts on ${trip.scheduledLabel}',
+                style: AppTextStyles.caption(color: AppColors.textMuted),
+              ),
+            ),
+          ],
+        ),
+      ];
+    }
+    if (trip.isOngoing) {
+      return [
+        const SizedBox(height: AppDimensions.space16),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: onAddExpense,
+                icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                label: const Text(TripsStrings.addExpense),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  foregroundColor: AppColors.textPrimary,
+                  side: const BorderSide(color: AppColors.borderDefault),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppDimensions.space8),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: canCloseTrip ? onCloseTrip : null,
+                icon: Icon(
+                  canCloseTrip
+                      ? Icons.check_circle_outline
+                      : Icons.lock_outline_rounded,
+                  size: 18,
+                ),
+                label: const Text(TripsStrings.closeTrip),
+                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+              ),
+            ),
+          ],
+        ),
+      ];
+    }
+    return const [];
   }
 }
 
 class _StatusBadge extends StatelessWidget {
   const _StatusBadge({required this.status});
 
-  final TripUiStatus status;
+  final TripStatus status;
 
   @override
   Widget build(BuildContext context) {
     final (bg, fg, label) = switch (status) {
-      TripUiStatus.assigned || TripUiStatus.assignedStartLocked => (
-          AppColors.warningLight,
-          AppColors.warningText,
-          'ASSIGNED',
-        ),
-      TripUiStatus.ongoing || TripUiStatus.ongoingExpensesLogged => (
-          AppColors.infoLight,
-          AppColors.infoText,
-          'ONGOING',
-        ),
-      TripUiStatus.closePending => (
-          AppColors.warningLight,
-          AppColors.warningText,
-          'PENDING',
-        ),
-      TripUiStatus.closed => (
-          AppColors.successLight,
-          AppColors.successText,
-          'CLOSED',
-        ),
+      TripStatus.assigned => (
+        AppColors.warningLight,
+        AppColors.warningText,
+        'ASSIGNED',
+      ),
+      TripStatus.ongoing => (
+        AppColors.infoLight,
+        AppColors.infoText,
+        'ONGOING',
+      ),
+      TripStatus.closed => (
+        AppColors.successLight,
+        AppColors.successText,
+        'CLOSED',
+      ),
     };
 
     return Container(
@@ -238,10 +228,7 @@ class _StatusBadge extends StatelessWidget {
         color: bg,
         borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
       ),
-      child: Text(
-        label,
-        style: AppTextStyles.statusBadge(color: fg),
-      ),
+      child: Text(label, style: AppTextStyles.statusBadge(color: fg)),
     );
   }
 }

@@ -2,9 +2,10 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/expenses/presentation/content/expenses_strings.dart';
+import 'package:driver_app/features/expenses/presentation/models/logged_expense.dart';
 import 'package:driver_app/features/expenses/presentation/widgets/expense_type_grid.dart';
 import 'package:driver_app/features/expenses/presentation/widgets/expense_list_section.dart';
-import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
+import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/shared/widgets/app_text_field.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:flutter/material.dart';
@@ -21,13 +22,20 @@ class LogExpensesResult {
 
   final double totalAmount;
   final bool hadNoExpenses;
-  final List<TripExpenseUi> expenses;
+  final List<LoggedExpense> expenses;
 }
 
 class LogExpensesScreen extends StatefulWidget {
-  const LogExpensesScreen({super.key, required this.trip});
+  const LogExpensesScreen({
+    super.key,
+    required this.trip,
+    this.initialExpenses = const [],
+    this.initialHadNoExpenses = false,
+  });
 
-  final TripUiModel trip;
+  final Trip trip;
+  final List<LoggedExpense> initialExpenses;
+  final bool initialHadNoExpenses;
 
   @override
   State<LogExpensesScreen> createState() => _LogExpensesScreenState();
@@ -37,21 +45,20 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
   final _amountController = TextEditingController();
   final _noteController = TextEditingController();
   String _selectedType = ExpensesStrings.toll;
-  final List<TripExpenseUi> _expenses = [];
+  final List<LoggedExpense> _expenses = [];
   bool _hadNoExpenses = false;
   String? _receiptPath;
   int _idCounter = 0;
 
-  double get _total =>
-      _expenses.fold<double>(0, (sum, e) => sum + e.amount);
+  double get _total => _expenses.fold<double>(0, (sum, e) => sum + e.amount);
 
   bool get _canContinue => _hadNoExpenses || _expenses.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
-    _expenses.addAll(widget.trip.expenses);
-    _hadNoExpenses = widget.trip.hadNoExpenses;
+    _expenses.addAll(widget.initialExpenses);
+    _hadNoExpenses = widget.initialHadNoExpenses;
   }
 
   @override
@@ -69,7 +76,7 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
     setState(() {
       _hadNoExpenses = false;
       _expenses.add(
-        TripExpenseUi(
+        LoggedExpense(
           id: 'local-${_idCounter++}',
           type: _selectedType,
           amount: amount,
@@ -97,7 +104,7 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
       LogExpensesResult(
         totalAmount: _hadNoExpenses ? 0 : _total,
         hadNoExpenses: _hadNoExpenses,
-        expenses: List<TripExpenseUi>.from(_expenses),
+        expenses: List<LoggedExpense>.from(_expenses),
       ),
     );
   }
@@ -117,10 +124,7 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
             size: AppDimensions.iconSm,
           ),
         ),
-        title: Text(
-          ExpensesStrings.title,
-          style: AppTextStyles.titleMedium(),
-        ),
+        title: Text(ExpensesStrings.title, style: AppTextStyles.titleMedium()),
         centerTitle: true,
       ),
       body: Column(
@@ -141,8 +145,9 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
                     padding: const EdgeInsets.all(AppDimensions.space16),
                     decoration: BoxDecoration(
                       color: AppColors.surfaceCard,
-                      borderRadius:
-                          BorderRadius.circular(AppDimensions.radiusXl),
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.radiusXl,
+                      ),
                       border: Border.all(color: AppColors.borderSubtle),
                     ),
                     child: Column(
@@ -217,7 +222,8 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
                             style: FilledButton.styleFrom(
                               backgroundColor: AppColors.brandLight,
                               foregroundColor: AppColors.primaryDark,
-                              disabledBackgroundColor: AppColors.buttonDisabledFill,
+                              disabledBackgroundColor:
+                                  AppColors.buttonDisabledFill,
                               minimumSize: const Size.fromHeight(48),
                             ),
                             child: const Text(ExpensesStrings.addExpense),
@@ -242,8 +248,9 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
                     padding: const EdgeInsets.all(AppDimensions.space12),
                     decoration: BoxDecoration(
                       color: AppColors.brandLight,
-                      borderRadius:
-                          BorderRadius.circular(AppDimensions.radiusMd),
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.radiusMd,
+                      ),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -299,7 +306,7 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
 class _TripSummaryCard extends StatelessWidget {
   const _TripSummaryCard({required this.trip});
 
-  final TripUiModel trip;
+  final Trip trip;
 
   @override
   Widget build(BuildContext context) {
@@ -350,7 +357,9 @@ class _TripSummaryCard extends StatelessWidget {
                 child: Text(
                   trip.routeShortLabel ??
                       '${trip.pickupAddress} → ${trip.dropAddress}',
-                  style: AppTextStyles.bodySmall(color: AppColors.textSecondary),
+                  style: AppTextStyles.bodySmall(
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ),
             ],

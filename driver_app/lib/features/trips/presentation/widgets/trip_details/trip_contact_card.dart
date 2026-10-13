@@ -1,17 +1,20 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/trips/presentation/models/trip_ui_models.dart';
 import 'package:flutter/material.dart';
 
 class TripContactCard extends StatelessWidget {
   const TripContactCard({
     super.key,
-    required this.contact,
+    required this.name,
+    required this.companyLabel,
+    required this.initials,
     required this.onCall,
   });
 
-  final TripContactUi contact;
+  final String name;
+  final String companyLabel;
+  final String initials;
   final VoidCallback onCall;
 
   @override
@@ -30,7 +33,7 @@ class TripContactCard extends StatelessWidget {
             radius: 22,
             backgroundColor: AppColors.brandLight,
             child: Text(
-              contact.initials,
+              initials,
               style: AppTextStyles.titleSmall(
                 color: AppColors.primary,
                 fontWeight: FontWeight.w700,
@@ -43,15 +46,17 @@ class TripContactCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  contact.name,
+                  name,
                   style: AppTextStyles.bodyLarge(
                     color: AppColors.textPrimary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
-                  contact.companyLabel,
-                  style: AppTextStyles.bodySmall(color: AppColors.textSecondary),
+                  companyLabel,
+                  style: AppTextStyles.bodySmall(
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ],
             ),

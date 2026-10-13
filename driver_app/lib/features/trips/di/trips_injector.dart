@@ -69,16 +69,13 @@ class TripsInjector {
     );
   }
 
-  static TripActionsController tripActionsController({
-    String currentDriverId = defaultDriverId,
-  }) {
+  static TripActionsController tripActionsController() {
     return _actions ??= TripActionsController(
       startTripUseCase: startTripUseCase(),
       addExpenseUseCase: addTripExpenseUseCase(),
       raiseConcernUseCase: raiseConcernUseCase(),
       reportEmergencyUseCase: reportEmergencyUseCase(),
       verifyTripOtpUseCase: verifyTripOtpUseCase(),
-      currentDriverId: currentDriverId,
     );
   }
 

@@ -112,19 +112,20 @@ class _AvailabilityContent extends StatelessWidget {
                 const AvailabilityLegend(),
                 const SizedBox(height: AppDimensions.space16),
                 AvailabilityMarkedSection(
-                  dates: controller.selectedDates,
+                  dates: controller.pendingDates,
                   onRemove: controller.removeDate,
                 ),
               ],
             ),
           ),
         ),
-        AvailabilityFooter(
-          selectedCount: controller.selectedDates.length,
-          hasUnsavedChanges: controller.hasUnsavedChanges,
-          onDiscard: controller.discard,
-          onSave: onSave,
-        ),
+        if (controller.hasUnsavedChanges)
+          AvailabilityFooter(
+            selectedCount: controller.pendingDates.length,
+            hasUnsavedChanges: controller.hasUnsavedChanges,
+            onDiscard: controller.discard,
+            onSave: onSave,
+          ),
       ],
     );
   }

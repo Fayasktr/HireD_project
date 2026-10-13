@@ -35,7 +35,7 @@ export const HeroFeatures: React.FC = () => {
       </div>
 
       <div className="hero-illustration-container">
-        <DriverDropoffIllustration />
+        <DriverDropoffIllustration idPrefix="desktop" />
       </div>
     </section>
   );

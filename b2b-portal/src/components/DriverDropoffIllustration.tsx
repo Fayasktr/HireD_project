@@ -1,6 +1,13 @@
-import React from 'react';
+import React, { useId } from 'react';
 
-export const DriverDropoffIllustration: React.FC = () => {
+export interface DriverDropoffIllustrationProps {
+  idPrefix?: string;
+}
+
+export const DriverDropoffIllustration: React.FC<DriverDropoffIllustrationProps> = ({ idPrefix }) => {
+  const reactId = useId().replace(/:/g, '');
+  const prefix = idPrefix ? `${idPrefix}-` : `lux-${reactId}-`;
+
   return (
     <div className="driver-dropoff-illustration-wrapper" aria-hidden="true">
       <svg
@@ -11,43 +18,43 @@ export const DriverDropoffIllustration: React.FC = () => {
       >
         <defs>
           {/* Luxury Metallic Obsidian Gradient */}
-          <linearGradient id="luxuryBodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#252D3D" />
-            <stop offset="40%" stopColor="#181F2C" />
-            <stop offset="85%" stopColor="#0B0F19" />
-            <stop offset="100%" stopColor="#1E2638" />
+          <linearGradient id={`${prefix}luxuryBodyGrad`} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#2A3447" />
+            <stop offset="35%" stopColor="#1E2638" />
+            <stop offset="75%" stopColor="#111827" />
+            <stop offset="100%" stopColor="#1E293B" />
           </linearGradient>
 
           {/* Chrome Trim Accent Gradient */}
-          <linearGradient id="chromeTrimGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <linearGradient id={`${prefix}chromeTrimGrad`} x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor="#CBD5E1" />
             <stop offset="50%" stopColor="#FFFFFF" />
             <stop offset="100%" stopColor="#94A3B8" />
           </linearGradient>
 
           {/* Luxury Privacy Glass Gradient */}
-          <linearGradient id="privacyGlassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.45" />
-            <stop offset="40%" stopColor="#1E293B" stopOpacity="0.85" />
+          <linearGradient id={`${prefix}privacyGlassGrad`} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.55" />
+            <stop offset="40%" stopColor="#1E293B" stopOpacity="0.88" />
             <stop offset="100%" stopColor="#0F172A" stopOpacity="0.95" />
           </linearGradient>
 
           {/* LED Laser Headlight Glow */}
-          <linearGradient id="laserBeamGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <linearGradient id={`${prefix}laserBeamGrad`} x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.5" />
             <stop offset="60%" stopColor="#818CF8" stopOpacity="0.15" />
             <stop offset="100%" stopColor="#3B82F6" stopOpacity="0" />
           </linearGradient>
 
           {/* Luxury Welcome Light Carpet (Puddle light projection on ground) */}
-          <radialGradient id="welcomeCarpetGlow" cx="50%" cy="50%" r="50%">
+          <radialGradient id={`${prefix}welcomeCarpetGlow`} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#60A5FA" stopOpacity="0.35" />
             <stop offset="60%" stopColor="#3B82F6" stopOpacity="0.1" />
             <stop offset="100%" stopColor="#3B82F6" stopOpacity="0" />
           </radialGradient>
 
           {/* Destination Pin Ambient Pulse */}
-          <radialGradient id="luxPinPulse" cx="50%" cy="50%" r="50%">
+          <radialGradient id={`${prefix}luxPinPulse`} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#3B50F0" stopOpacity="0.4" />
             <stop offset="70%" stopColor="#6366F1" stopOpacity="0.08" />
             <stop offset="100%" stopColor="#3B50F0" stopOpacity="0" />
@@ -70,14 +77,14 @@ export const DriverDropoffIllustration: React.FC = () => {
         />
 
         {/* Welcome Light Carpet Projection (Puddle Light between door and curb) */}
-        <ellipse cx="250" cy="188" rx="60" ry="12" fill="url(#welcomeCarpetGlow)" />
+        <ellipse cx="250" cy="188" rx="60" ry="12" fill={`url(#${prefix}welcomeCarpetGlow)`} />
         {/* Subtle illuminated chevron lines inside welcome light carpet */}
         <path d="M 230 187 L 245 184 L 260 187" stroke="#93C5FD" strokeWidth="1" opacity="0.6" fill="none" />
         <path d="M 240 190 L 255 187 L 270 190" stroke="#93C5FD" strokeWidth="1" opacity="0.5" fill="none" />
 
         {/* Drop-off Destination Pin on the right */}
-        <g id="destination-pin">
-          <ellipse cx="455" cy="166" rx="42" ry="11" fill="url(#luxPinPulse)" />
+        <g id={`${prefix}destination-pin`}>
+          <ellipse cx="455" cy="166" rx="42" ry="11" fill={`url(#${prefix}luxPinPulse)`} />
           <ellipse cx="455" cy="166" rx="22" ry="6" stroke="#3B50F0" strokeWidth="1" strokeDasharray="3 3" opacity="0.7" />
           <ellipse cx="455" cy="166" rx="6" ry="2.5" fill="#3B50F0" />
 
@@ -98,14 +105,14 @@ export const DriverDropoffIllustration: React.FC = () => {
         {/* LED Laser Headlight Beam */}
         <polygon
           points="272,156 505,120 515,148 272,168"
-          fill="url(#laserBeamGrad)"
+          fill={`url(#${prefix}laserBeamGrad)`}
         />
 
         {/* Soft Under-Car Shadow */}
         <ellipse cx="160" cy="191" rx="130" ry="8" fill="rgba(15, 23, 42, 0.4)" />
 
         {/* ================= Client VIP / Passenger ================= */}
-        <g id="vip-client">
+        <g id={`${prefix}vip-client`}>
           {/* Shadow beneath client */}
           <ellipse cx="320" cy="189" rx="15" ry="4" fill="rgba(15, 23, 42, 0.35)" />
 
@@ -141,7 +148,7 @@ export const DriverDropoffIllustration: React.FC = () => {
         </g>
 
         {/* ================= Professional Chauffeur / Driver ================= */}
-        <g id="chauffeur-driver">
+        <g id={`${prefix}chauffeur-driver`}>
           {/* Standing politely near driver side door / open door stance */}
           <ellipse cx="236" cy="188" rx="11" ry="3.5" fill="rgba(15, 23, 42, 0.25)" />
           {/* Chauffeur Head with Cap */}
@@ -168,7 +175,7 @@ export const DriverDropoffIllustration: React.FC = () => {
         </g>
 
         {/* ================= Luxury Executive Car (Sedan Silhouette) ================= */}
-        <g id="luxury-car">
+        <g id={`${prefix}luxury-car`}>
           {/* Aerodynamic Luxury Body (Sleek low hood, elongated wheelbase) */}
           <path
             d="M 38 168 
@@ -184,8 +191,8 @@ export const DriverDropoffIllustration: React.FC = () => {
                L 48 176 
                C 42 176, 38 173, 38 168 
                Z"
-            fill="url(#luxuryBodyGrad)"
-            stroke="#475569"
+            fill={`url(#${prefix}luxuryBodyGrad)`}
+            stroke="#1E293B"
             strokeWidth="1.2"
           />
 
@@ -193,7 +200,7 @@ export const DriverDropoffIllustration: React.FC = () => {
           <path
             d="M 52 152 
                C 110 150, 210 148, 276 150"
-            stroke="url(#chromeTrimGrad)"
+            stroke={`url(#${prefix}chromeTrimGrad)`}
             strokeWidth="1.2"
           />
 
@@ -205,7 +212,7 @@ export const DriverDropoffIllustration: React.FC = () => {
                C 236 111, 248 123, 257 141 
                L 103 145 
                Z"
-            fill="url(#privacyGlassGrad)"
+            fill={`url(#${prefix}privacyGlassGrad)`}
           />
 
           {/* Chrome Window Surround Frame */}
@@ -214,7 +221,7 @@ export const DriverDropoffIllustration: React.FC = () => {
                C 115 128, 134 112, 160 110 
                L 216 110 
                C 237 110, 249 122, 258 141"
-            stroke="url(#chromeTrimGrad)"
+            stroke={`url(#${prefix}chromeTrimGrad)`}
             strokeWidth="1.4"
             fill="none"
           />
@@ -230,8 +237,8 @@ export const DriverDropoffIllustration: React.FC = () => {
           />
 
           {/* Flush Chrome Door Handles */}
-          <rect x="134" y="150" width="10" height="2.2" rx="1" fill="url(#chromeTrimGrad)" />
-          <rect x="186" y="150" width="10" height="2.2" rx="1" fill="url(#chromeTrimGrad)" />
+          <rect x="134" y="150" width="10" height="2.2" rx="1" fill={`url(#${prefix}chromeTrimGrad)`} />
+          <rect x="186" y="150" width="10" height="2.2" rx="1" fill={`url(#${prefix}chromeTrimGrad)`} />
 
           {/* Aerodynamic Side Mirror */}
           <path
@@ -257,41 +264,41 @@ export const DriverDropoffIllustration: React.FC = () => {
           {/* Front Chrome Grille / Bumper Trim */}
           <path
             d="M 279 164 L 282 170"
-            stroke="url(#chromeTrimGrad)"
+            stroke={`url(#${prefix}chromeTrimGrad)`}
             strokeWidth="1.5"
           />
 
           {/* Lower Chrome Side Sill Accent */}
-          <line x1="102" y1="174" x2="218" y2="174" stroke="url(#chromeTrimGrad)" strokeWidth="1.4" />
+          <line x1="102" y1="174" x2="218" y2="174" stroke={`url(#${prefix}chromeTrimGrad)`} strokeWidth="1.4" />
 
           {/* ================= Front Luxury Alloy Wheel ================= */}
-          <g id="front-wheel">
+          <g id={`${prefix}front-wheel`}>
             <circle cx="236" cy="174" r="15" fill="#020617" />
             <circle cx="236" cy="174" r="12" fill="#1E293B" />
             {/* Diamond Cut Multi-spoke Rim */}
-            <circle cx="236" cy="174" r="10" stroke="url(#chromeTrimGrad)" strokeWidth="1.5" fill="none" />
+            <circle cx="236" cy="174" r="10" stroke={`url(#${prefix}chromeTrimGrad)`} strokeWidth="1.5" fill="none" />
             <circle cx="236" cy="174" r="5" fill="#0F172A" />
             <circle cx="236" cy="174" r="2.5" fill="#3B50F0" />
             {/* Spokes */}
-            <line x1="236" y1="164" x2="236" y2="184" stroke="url(#chromeTrimGrad)" strokeWidth="1" />
-            <line x1="226" y1="174" x2="246" y2="174" stroke="url(#chromeTrimGrad)" strokeWidth="1" />
-            <line x1="229" y1="167" x2="243" y2="181" stroke="url(#chromeTrimGrad)" strokeWidth="1" />
-            <line x1="243" y1="167" x2="229" y2="181" stroke="url(#chromeTrimGrad)" strokeWidth="1" />
+            <line x1="236" y1="164" x2="236" y2="184" stroke={`url(#${prefix}chromeTrimGrad)`} strokeWidth="1" />
+            <line x1="226" y1="174" x2="246" y2="174" stroke={`url(#${prefix}chromeTrimGrad)`} strokeWidth="1" />
+            <line x1="229" y1="167" x2="243" y2="181" stroke={`url(#${prefix}chromeTrimGrad)`} strokeWidth="1" />
+            <line x1="243" y1="167" x2="229" y2="181" stroke={`url(#${prefix}chromeTrimGrad)`} strokeWidth="1" />
           </g>
 
           {/* ================= Rear Luxury Alloy Wheel ================= */}
-          <g id="rear-wheel">
+          <g id={`${prefix}rear-wheel`}>
             <circle cx="78" cy="174" r="15" fill="#020617" />
             <circle cx="78" cy="174" r="12" fill="#1E293B" />
             {/* Diamond Cut Multi-spoke Rim */}
-            <circle cx="78" cy="174" r="10" stroke="url(#chromeTrimGrad)" strokeWidth="1.5" fill="none" />
+            <circle cx="78" cy="174" r="10" stroke={`url(#${prefix}chromeTrimGrad)`} strokeWidth="1.5" fill="none" />
             <circle cx="78" cy="174" r="5" fill="#0F172A" />
             <circle cx="78" cy="174" r="2.5" fill="#3B50F0" />
             {/* Spokes */}
-            <line x1="78" y1="164" x2="78" y2="184" stroke="url(#chromeTrimGrad)" strokeWidth="1" />
-            <line x1="68" y1="174" x2="88" y2="174" stroke="url(#chromeTrimGrad)" strokeWidth="1" />
-            <line x1="71" y1="167" x2="85" y2="181" stroke="url(#chromeTrimGrad)" strokeWidth="1" />
-            <line x1="85" y1="167" x2="71" y2="181" stroke="url(#chromeTrimGrad)" strokeWidth="1" />
+            <line x1="78" y1="164" x2="78" y2="184" stroke={`url(#${prefix}chromeTrimGrad)`} strokeWidth="1" />
+            <line x1="68" y1="174" x2="88" y2="174" stroke={`url(#${prefix}chromeTrimGrad)`} strokeWidth="1" />
+            <line x1="71" y1="167" x2="85" y2="181" stroke={`url(#${prefix}chromeTrimGrad)`} strokeWidth="1" />
+            <line x1="85" y1="167" x2="71" y2="181" stroke={`url(#${prefix}chromeTrimGrad)`} strokeWidth="1" />
           </g>
         </g>
       </svg>

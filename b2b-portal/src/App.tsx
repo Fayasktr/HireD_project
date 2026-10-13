@@ -28,7 +28,7 @@ export const App: React.FC = () => {
 
         {/* 3. Luxury Car Drop-off Illustration below the form */}
         <div className="mobile-illustration-wrap">
-          <DriverDropoffIllustration />
+          <DriverDropoffIllustration idPrefix="mobile" />
         </div>
       </div>
     </main>

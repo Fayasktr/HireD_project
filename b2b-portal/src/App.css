@@ -315,6 +315,10 @@
   margin-bottom: 20px;
 }
 
+.mobile-brand-logo {
+  display: none;
+}
+
 .card-title {
   font-family: var(--font-heading);
   font-size: 24px;
@@ -832,7 +836,7 @@
 }
 
 /* ==========================================================================
-   MOBILE PHONES (< 768px)
+   MOBILE PHONES & SCREENS LESS THAN 769px (< 769px)
    ========================================================================== */
 @media (max-width: 768px) {
   .portal-app-wrapper {
@@ -840,8 +844,10 @@
     min-height: 100vh;
     max-height: none;
     overflow-y: auto;
-    padding: 24px 16px;
-    display: block;
+    padding: 20px 16px 36px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
   }
 
   .portal-flow-divider {
@@ -851,19 +857,49 @@
   .portal-grid-container {
     height: auto;
     max-height: none;
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
     gap: 32px;
+    width: 100%;
     max-width: 440px;
-    margin: 12px auto;
+    margin: 0 auto;
   }
 
+  /* 1. LOGIN FORM FIRST - IMMEDIATELY VISIBLE IN INITIAL VIEW */
+  .activation-card-container {
+    order: 1;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+
+  .mobile-brand-logo {
+    display: inline-flex;
+    margin-bottom: 14px;
+  }
+
+  .activation-card {
+    width: 100%;
+    max-width: 100%;
+    padding: 24px 20px 22px;
+    border-radius: var(--radius-lg);
+  }
+
+  /* 2. HERO FEATURES & ROADMAP SECOND - DISCOVERABLE BELOW THE FORM */
   .hero-section {
+    order: 2;
+    width: 100%;
     height: auto;
     max-height: none;
     align-items: flex-start;
     text-align: left;
-    padding: 0;
+    padding: 8px 4px 0;
     gap: 0;
+  }
+
+  /* Hide duplicate logo inside hero section on mobile view */
+  .hero-section .brand-logo-card {
+    display: none;
   }
 
   .hero-content {
@@ -873,15 +909,18 @@
   }
 
   .hero-heading {
-    font-size: 27px;
+    font-size: 26px;
+    line-height: 1.18;
     text-align: left;
+    margin-bottom: 8px;
   }
 
   .hero-subheading {
     font-size: 13.5px;
+    line-height: 1.45;
     text-align: left;
     max-width: 100%;
-    margin-bottom: 16px;
+    margin-bottom: 18px;
   }
 
   .snake-roadmap-container {
@@ -907,13 +946,9 @@
   }
 
   .hero-illustration-container {
+    width: 100%;
     max-width: 340px;
     margin: 0 0 4px;
-  }
-
-  .activation-card {
-    max-width: 100%;
-    padding: 26px 20px;
   }
 }
 

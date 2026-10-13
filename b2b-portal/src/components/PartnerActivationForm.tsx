@@ -10,6 +10,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { InputField, Button, InfoNotice } from './ui';
+import { HeaderLogo } from './HeaderLogo';
 
 export const PartnerActivationForm: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -70,6 +71,9 @@ export const PartnerActivationForm: React.FC = () => {
         ) : (
           <>
             <header className="card-header">
+              <div className="mobile-brand-logo">
+                <HeaderLogo />
+              </div>
               <h2 className="card-title">Welcome, HireD Partner</h2>
               <p className="card-subtitle">
                 Enter your credentials to access your B2B partner portal operations.

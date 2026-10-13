@@ -1,0 +1,32 @@
+import React from 'react';
+import { HeaderLogo } from './HeaderLogo';
+import { DriverDropoffIllustration } from './DriverDropoffIllustration';
+import { SnakeRoadmap } from './SnakeRoadmap';
+
+export const HeroFeatures: React.FC = () => {
+  return (
+    <section className="hero-section" aria-label="HireD B2B Portal Overview">
+      <div className="hero-content">
+        <HeaderLogo />
+
+        <h1 className="hero-heading">
+          Powering<br />
+          smarter<br />
+          <span className="hero-heading-highlight">operations</span><br />
+          together.
+        </h1>
+
+        <p className="hero-subheading">
+          Access real-time trips, manage your operations, and grow with HireD.
+        </p>
+
+        {/* Curvy Snake Driver Route Roadmap */}
+        <SnakeRoadmap />
+      </div>
+
+      <div className="hero-illustration-container">
+        <DriverDropoffIllustration />
+      </div>
+    </section>
+  );
+};

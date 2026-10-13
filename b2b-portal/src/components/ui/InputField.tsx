@@ -1,0 +1,62 @@
+import React from 'react';
+
+export interface InputFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
+  label: string;
+  prefixIcon?: React.ReactNode;
+  suffixAction?: React.ReactNode;
+  helperText?: string;
+  helperIcon?: React.ReactNode;
+  error?: string | null;
+  readOnlyStyle?: boolean;
+}
+
+export const InputField: React.FC<InputFieldProps> = ({
+  id,
+  label,
+  prefixIcon,
+  suffixAction,
+  helperText,
+  helperIcon,
+  error,
+  readOnlyStyle = false,
+  className = '',
+  ...props
+}) => {
+  const inputId = id || `input-${label.toLowerCase().replace(/\s+/g, '-')}`;
+
+  return (
+    <div className={`form-group ${className}`}>
+      <label htmlFor={inputId} className="form-label">
+        {label}
+      </label>
+      <div
+        className={`input-wrapper ${readOnlyStyle ? 'input-readonly-style' : ''} ${
+          error ? 'input-has-error' : ''
+        }`}
+      >
+        {prefixIcon && <span className="input-prefix-icon">{prefixIcon}</span>}
+        <input
+          id={inputId}
+          className="form-input"
+          aria-invalid={!!error}
+          aria-describedby={helperText ? `${inputId}-hint` : undefined}
+          {...props}
+        />
+        {suffixAction && <span className="input-suffix-action">{suffixAction}</span>}
+      </div>
+
+      {helperText && !error && (
+        <div id={`${inputId}-hint`} className="form-helper-text">
+          {helperIcon && <span className="helper-icon">{helperIcon}</span>}
+          <span>{helperText}</span>
+        </div>
+      )}
+
+      {error && (
+        <div id={`${inputId}-error`} className="form-helper-text form-helper-error">
+          <span>{error}</span>
+        </div>
+      )}
+    </div>
+  );
+};

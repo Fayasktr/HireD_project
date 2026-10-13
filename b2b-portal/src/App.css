@@ -1,184 +1,919 @@
-.counter {
-  font-size: 16px;
-  padding: 5px 10px;
-  border-radius: 5px;
-  color: var(--accent);
-  background: var(--accent-bg);
-  border: 2px solid transparent;
-  transition: border-color 0.3s;
-  margin-bottom: 24px;
-
-  &:hover {
-    border-color: var(--accent-border);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
+/* ==========================================================================
+   APP WRAPPER - FIXED SCREEN HEIGHT & NON-SCROLLABLE ON DESKTOP
+   ========================================================================== */
+.portal-app-wrapper {
+  height: 100vh;
+  max-height: 100vh;
+  width: 100vw;
+  max-width: 100vw;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background-color: var(--color-bg-page);
+  background-image: 
+    radial-gradient(circle at 10% 12%, rgba(59, 80, 240, 0.08) 0%, transparent 45%),
+    radial-gradient(circle at 90% 85%, rgba(99, 102, 241, 0.05) 0%, transparent 40%);
+  position: relative;
+  overflow: hidden; /* Screen-height fit: strictly non-scrollable on desktop */
+  padding: 20px clamp(28px, 4.5vw, 64px);
+  box-sizing: border-box;
 }
 
-.hero {
-  position: relative;
+.portal-flow-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 45%;
+  width: 55%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
 
-  .base,
-  .framework,
-  .vite {
-    inset-inline: 0;
+.flow-divider-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.portal-grid-container {
+  width: 100%;
+  max-width: 1240px;
+  height: 100%;
+  max-height: 94vh;
+  display: grid;
+  grid-template-columns: minmax(480px, 1.15fr) minmax(400px, 460px);
+  gap: clamp(32px, 4vw, 56px);
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 auto;
+  position: relative;
+  z-index: 1;
+}
+
+
+/* ==========================================================================
+   LEFT COLUMN - HERO & FEATURES
+   ========================================================================== */
+.hero-section {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  height: auto;
+  max-height: none;
+  padding: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 480px;
+}
+
+.hero-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+}
+
+/* Brand Logo */
+.brand-logo-card {
+  display: inline-flex;
+  align-items: center;
+  background: var(--color-bg-surface);
+  padding: 6px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 4px 12px -3px rgba(15, 23, 42, 0.04);
+  margin-bottom: 20px;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.brand-logo-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.08);
+}
+
+.brand-logo-img {
+  height: 32px;
+  width: auto;
+  max-width: 125px;
+  object-fit: contain;
+  display: block;
+}
+
+/* Headings */
+.hero-heading {
+  font-family: var(--font-heading);
+  font-size: clamp(32px, 3.2vw, 44px);
+  font-weight: 800;
+  line-height: 1.14;
+  letter-spacing: -0.03em;
+  color: var(--color-text-dark);
+  margin-bottom: 12px;
+}
+
+.hero-heading-highlight {
+  background: linear-gradient(135deg, #3B50F0 0%, #6366F1 50%, #4F46E5 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  display: inline-block;
+}
+
+.hero-subheading {
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+  max-width: 440px;
+  margin-bottom: 20px;
+}
+
+/* ==========================================================================
+   CURVY SNAKE DRIVER ROADMAP (Downward flow for all screens)
+   ========================================================================== */
+.snake-roadmap-container {
+  position: relative;
+  width: 340px;
+  max-width: 100%;
+  height: 216px;
+  margin-bottom: 24px; /* Standard 24px gap under 8pt spatial theory directly above car illustration */
+}
+
+.snake-road-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Floating Milestone Cards along the curve */
+.snake-milestone {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 14px -3px rgba(15, 23, 42, 0.05);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 1;
+  transition: all var(--transition-fast);
+  cursor: default;
+}
+
+.snake-milestone:hover {
+  transform: translateY(-2px);
+  border-color: rgba(59, 80, 240, 0.35);
+  box-shadow: 0 6px 20px -3px rgba(59, 80, 240, 0.18);
+  background: #FFFFFF;
+}
+
+/* Positions anchored along the downward curve */
+.snake-milestone-1 {
+  top: 5px;
+  left: 3px;
+}
+
+.snake-milestone-2 {
+  top: 83px;
+  left: 154px;
+}
+
+.snake-milestone-3 {
+  top: 161px;
+  left: 13px;
+}
+
+/* Milestone Nodes */
+.milestone-node {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--transition-fast);
+}
+
+.snake-milestone:hover .milestone-node {
+  transform: scale(1.12);
+}
+
+.milestone-node-start {
+  background: linear-gradient(135deg, #EEF2FF 0%, #E0E7FF 100%);
+  border: 1.5px solid #3B50F0;
+  color: #3B50F0;
+  box-shadow: 0 0 0 2px rgba(59, 80, 240, 0.15);
+}
+
+.milestone-node-mid {
+  background: linear-gradient(135deg, #EEF2FF 0%, #E0E7FF 100%);
+  border: 1.5px solid #6366F1;
+  color: #4F46E5;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
+}
+
+.milestone-node-dest {
+  background: linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%);
+  border: 1.5px solid #10B981;
+  color: #059669;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.15);
+}
+
+/* Milestone Typography */
+.milestone-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.milestone-title {
+  font-family: var(--font-heading);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--color-text-dark);
+  line-height: 1.2;
+  margin-bottom: 1px;
+  white-space: nowrap;
+  transition: color var(--transition-fast);
+}
+
+.snake-milestone:hover .milestone-title {
+  color: var(--color-primary);
+}
+
+.milestone-desc {
+  font-size: 10px;
+  color: var(--color-text-muted);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+
+
+
+
+/* Driver Dropoff / Car Illustration */
+.hero-illustration-container {
+  width: 100%;
+  max-width: 440px;
+  max-height: 165px;
+  margin-top: 0; /* Flows seamlessly right below the 24px roadmap margin */
+  display: flex;
+  align-items: flex-end;
+}
+
+.driver-dropoff-illustration-wrapper,
+.truck-illustration-wrapper {
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.driver-dropoff-svg,
+.truck-svg {
+  width: 100%;
+  max-height: 165px;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 3px 8px rgba(148, 163, 184, 0.12));
+}
+
+
+/* ==========================================================================
+   RIGHT COLUMN - LOGIN FORM CARD
+   ========================================================================== */
+.activation-card-container {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  width: 100%;
+}
+
+.activation-card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--color-bg-surface);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--color-border-subtle);
+  box-shadow: var(--shadow-card);
+  padding: 34px 34px 30px;
+  box-sizing: border-box;
+  transition: box-shadow var(--transition-smooth);
+}
+
+.activation-card:hover {
+  box-shadow: var(--shadow-card-hover);
+}
+
+.card-header {
+  margin-bottom: 20px;
+}
+
+.card-title {
+  font-family: var(--font-heading);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--color-text-dark);
+  letter-spacing: -0.025em;
+  margin-bottom: 6px;
+}
+
+.card-subtitle {
+  font-size: 13.5px;
+  color: var(--color-text-muted);
+  line-height: 1.45;
+}
+
+/* Alerts */
+.form-alert-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--color-error-bg);
+  border: 1px solid #FECACA;
+  color: var(--color-error);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  margin-bottom: 14px;
+}
+
+.alert-icon {
+  flex-shrink: 0;
+}
+
+/* Reusable Form Groups & Inputs */
+.activation-form {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.form-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-dark);
+  margin-bottom: 6px;
+}
+
+.input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.input-wrapper:focus-within {
+  border-color: var(--color-border-focus);
+  box-shadow: 0 0 0 3px var(--color-primary-glow);
+}
+
+.input-has-error {
+  border-color: var(--color-error) !important;
+}
+
+.input-prefix-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--color-text-subtle);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+}
+
+.input-suffix-action {
+  position: absolute;
+  right: 8px;
+  display: flex;
+  align-items: center;
+}
+
+.form-input {
+  width: 100%;
+  padding: 10px 40px 10px 42px;
+  font-size: 14px;
+  height: 42px;
+  color: var(--color-text-dark);
+  background: transparent;
+  border: none;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.form-input::placeholder {
+  color: #94A3B8;
+}
+
+.btn-toggle-password {
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-subtle);
+  border-radius: var(--radius-sm);
+  transition: color var(--transition-fast);
+}
+
+.btn-toggle-password:hover {
+  color: var(--color-text-dark);
+}
+
+.login-forgot-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 4px;
+}
+
+.forgot-password-link {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-primary);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+.forgot-password-link:hover {
+  text-decoration: underline;
+}
+
+/* Reusable Button UI */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  font-size: 14.5px;
+  font-weight: 600;
+  transition: background var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.btn-primary {
+  width: 100%;
+  background: var(--color-primary);
+  color: #FFFFFF;
+  box-shadow: var(--shadow-btn);
+  margin-top: 2px;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  box-shadow: var(--shadow-btn-hover);
+  transform: translateY(-1px);
+}
+
+.btn-primary:active:not(:disabled) {
+  background: var(--color-primary-active);
+  transform: translateY(0);
+}
+
+.btn-primary:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+.btn-arrow-icon {
+  transition: transform var(--transition-fast);
+  display: flex;
+  align-items: center;
+}
+
+.btn-primary:hover:not(:disabled) .btn-arrow-icon {
+  transform: translateX(3px);
+}
+
+.btn-loading-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #FFFFFF;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Divider */
+.card-divider-line {
+  width: 40px;
+  height: 2px;
+  background: var(--color-border);
+  border-radius: 2px;
+  margin: 16px auto 14px;
+}
+
+/* Reusable Info Notice */
+.ui-info-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  margin-bottom: 16px;
+}
+
+.ui-info-notice-icon {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border-radius: var(--radius-sm);
+  background: #FFFFFF;
+  border: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+}
+
+.ui-info-notice-content {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  line-height: 1.35;
+}
+
+/* Legal Footer */
+.card-footer {
+  text-align: center;
+}
+
+.legal-disclaimer {
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+  line-height: 1.45;
+}
+
+.legal-link {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+/* Success State Screen inside Card */
+.activation-success-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 16px 0;
+  gap: 12px;
+}
+
+.success-icon-wrapper {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--color-success-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-success);
+  margin-bottom: 6px;
+}
+
+.success-title {
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-text-dark);
+}
+
+.success-desc {
+  font-size: 13.5px;
+  color: var(--color-text-muted);
+  line-height: 1.45;
+  margin-bottom: 10px;
+}
+
+/* ==========================================================================
+   RESPONSIVE MEDIA QUERIES (Redesigned for 1024px & Below)
+   ========================================================================== */
+@media (max-width: 1024px) {
+  /* Maintain Desktop/Tablet Viewport Fit with Natural Fallback */
+  .portal-app-wrapper {
+    min-height: 100vh;
+    height: auto;
+    overflow-y: auto;
+    padding: 24px 20px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  /* Two-column side-by-side: Hero on Left, Form on Right */
+  .portal-grid-container {
+    width: 100%;
+    max-width: 960px;
+    height: auto;
+    max-height: none;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 28px;
+    align-items: center;
     margin: 0 auto;
   }
 
-  .base {
-    width: 170px;
-    position: relative;
-    z-index: 0;
+  /* Flow divider kept subtle behind the form */
+  .portal-flow-divider {
+    display: block;
+    left: 42%;
+    width: 58%;
+    opacity: 0.45;
   }
 
-  .framework,
-  .vite {
+  /* Left Column: Hero Features strictly left-aligned with natural vertical flow */
+  .hero-section {
+    height: auto;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: flex-start;
+    text-align: left;
+    padding: 0;
+    gap: 0;
+  }
+
+  .hero-content {
+    align-items: flex-start;
+    text-align: left;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .brand-logo-card {
+    padding: 5px 14px;
+    margin-bottom: 12px;
+  }
+
+  .brand-logo-img {
+    height: 28px;
+    max-width: 115px;
+  }
+
+  .hero-heading {
+    font-size: clamp(23px, 2.7vw, 29px);
+    line-height: 1.15;
+    text-align: left;
+    margin-bottom: 8px;
+  }
+
+  .hero-subheading {
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: left;
+    max-width: 360px;
+    margin-bottom: 16px;
+  }
+
+  .snake-roadmap-container {
+    width: 340px;
+    max-width: 100%;
+    height: 216px;
+    margin-bottom: 24px; /* Standard 24px gap under 8pt spatial theory directly above car illustration */
+    position: relative;
+  }
+
+  .snake-milestone {
+    padding: 4px 8px;
+    gap: 6px;
     position: absolute;
   }
 
-  .framework {
-    z-index: 1;
-    top: 34px;
-    height: 28px;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(44deg) rotateY(39deg)
-      scale(1.4);
+  /* Milestone 1: Top-Left (Real-Time Visibility) */
+  .snake-milestone-1 {
+    top: 5px;
+    left: 3px;
+    bottom: auto;
+    right: auto;
   }
 
-  .vite {
-    z-index: 0;
-    top: 107px;
-    height: 26px;
-    width: auto;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(40deg) rotateY(39deg)
-      scale(0.8);
-  }
-}
-
-#center {
-  display: flex;
-  flex-direction: column;
-  gap: 25px;
-  place-content: center;
-  place-items: center;
-  flex-grow: 1;
-
-  @media (max-width: 1024px) {
-    padding: 32px 20px 24px;
-    gap: 18px;
-  }
-}
-
-#next-steps {
-  display: flex;
-  border-top: 1px solid var(--border);
-  text-align: left;
-
-  & > div {
-    flex: 1 1 0;
-    padding: 32px;
-    @media (max-width: 1024px) {
-      padding: 24px 20px;
-    }
+  /* Milestone 2: Middle-Right (Faster Coordination) */
+  .snake-milestone-2 {
+    top: 83px;
+    left: 154px;
+    bottom: auto;
+    right: auto;
   }
 
-  .icon {
-    margin-bottom: 16px;
+  /* Milestone 3: Bottom-Left (Secure & Reliable) */
+  .snake-milestone-3 {
+    top: 161px;
+    left: 13px;
+    bottom: auto;
+    right: auto;
+  }
+
+  .milestone-node {
     width: 22px;
     height: 22px;
+    min-width: 22px;
   }
 
-  @media (max-width: 1024px) {
-    flex-direction: column;
-    text-align: center;
-  }
-}
-
-#docs {
-  border-right: 1px solid var(--border);
-
-  @media (max-width: 1024px) {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-}
-
-#next-steps ul {
-  list-style: none;
-  padding: 0;
-  display: flex;
-  gap: 8px;
-  margin: 32px 0 0;
-
-  .logo {
-    height: 18px;
+  .milestone-title {
+    font-size: 10.5px;
   }
 
-  a {
-    color: var(--text-h);
-    font-size: 16px;
-    border-radius: 6px;
-    background: var(--social-bg);
+  .milestone-desc {
+    font-size: 9px;
+  }
+
+  /* Luxury Car illustration sized down and placed with standard gap */
+  .hero-illustration-container {
+    width: 100%;
+    max-width: 360px;
+    max-height: 140px;
+    margin-top: 0; /* Directly under the standard 24px gap without extra distance */
+    margin-bottom: 0;
+  }
+
+  .driver-dropoff-svg {
+    max-height: 135px;
+    width: 100%;
+  }
+
+  /* Right Column: Login Form Card on the right side */
+  .activation-card-container {
+    width: 100%;
     display: flex;
-    padding: 6px 12px;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
-    transition: box-shadow 0.3s;
-
-    &:hover {
-      box-shadow: var(--shadow);
-    }
-    .button-icon {
-      height: 18px;
-      width: 18px;
-    }
-  }
-
-  @media (max-width: 1024px) {
-    margin-top: 20px;
-    flex-wrap: wrap;
     justify-content: center;
+  }
 
-    li {
-      flex: 1 1 calc(50% - 8px);
-    }
+  .activation-card {
+    max-width: 390px;
+    padding: 24px 22px 20px;
+    border-radius: var(--radius-lg);
+  }
 
-    a {
-      width: 100%;
-      justify-content: center;
-      box-sizing: border-box;
-    }
+  .card-header {
+    margin-bottom: 14px;
+  }
+
+  .card-title {
+    font-size: 21px;
+    margin-bottom: 4px;
+  }
+
+  .card-subtitle {
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+
+  .activation-form {
+    gap: 12px;
+  }
+
+  .form-label {
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+
+  .form-input {
+    height: 38px;
+    padding: 8px 34px 8px 36px;
+    font-size: 13px;
+  }
+
+  .input-prefix-icon {
+    left: 12px;
+  }
+
+  .btn {
+    height: 40px;
+    font-size: 14px;
+  }
+
+  .card-divider-line {
+    margin: 12px auto 10px;
+  }
+
+  .ui-info-notice {
+    padding: 8px 10px;
+    margin-bottom: 12px;
+    gap: 8px;
+  }
+
+  .ui-info-notice-icon {
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+  }
+
+  .ui-info-notice-content {
+    font-size: 11.5px;
+  }
+
+  .legal-disclaimer {
+    font-size: 10.5px;
   }
 }
 
-#spacer {
-  height: 88px;
-  border-top: 1px solid var(--border);
-  @media (max-width: 1024px) {
-    height: 48px;
+/* ==========================================================================
+   MOBILE PHONES (< 768px)
+   ========================================================================== */
+@media (max-width: 768px) {
+  .portal-app-wrapper {
+    height: auto;
+    min-height: 100vh;
+    max-height: none;
+    overflow-y: auto;
+    padding: 24px 16px;
+    display: block;
+  }
+
+  .portal-flow-divider {
+    display: none;
+  }
+
+  .portal-grid-container {
+    height: auto;
+    max-height: none;
+    grid-template-columns: 1fr;
+    gap: 32px;
+    max-width: 440px;
+    margin: 12px auto;
+  }
+
+  .hero-section {
+    height: auto;
+    max-height: none;
+    align-items: flex-start;
+    text-align: left;
+    padding: 0;
+    gap: 0;
+  }
+
+  .hero-content {
+    align-items: flex-start;
+    text-align: left;
+    width: 100%;
+  }
+
+  .hero-heading {
+    font-size: 27px;
+    text-align: left;
+  }
+
+  .hero-subheading {
+    font-size: 13.5px;
+    text-align: left;
+    max-width: 100%;
+    margin-bottom: 16px;
+  }
+
+  .snake-roadmap-container {
+    width: 330px;
+    max-width: 100%;
+    height: 216px;
+    margin-bottom: 24px;
+  }
+
+  .snake-milestone-1 {
+    top: 5px;
+    left: 3px;
+  }
+
+  .snake-milestone-2 {
+    top: 83px;
+    left: 146px;
+  }
+
+  .snake-milestone-3 {
+    top: 161px;
+    left: 13px;
+  }
+
+  .hero-illustration-container {
+    max-width: 340px;
+    margin: 0 0 4px;
+  }
+
+  .activation-card {
+    max-width: 100%;
+    padding: 26px 20px;
   }
 }
 
-.ticks {
-  position: relative;
-  width: 100%;
-
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    top: -4.5px;
-    border: 5px solid transparent;
-  }
-
-  &::before {
-    left: 0;
-    border-left-color: var(--border);
-  }
-  &::after {
-    right: 0;
-    border-right-color: var(--border);
-  }
-}

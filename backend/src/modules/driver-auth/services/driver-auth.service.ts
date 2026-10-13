@@ -1,11 +1,11 @@
 import argon2 from 'argon2';
 import { randomUUID } from 'node:crypto';
-import { twilioClient } from '../../config/twilio.config.js';
-import { env } from '../../config/env.config.js';
-import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../shared/errors/app.error.js';
-import { DriverRecord, IDriverAuthRepository } from './driver-auth.repository.js';
-import { DriverLoginDto, DriverProfile, DriverRegistrationResult, DriverSessionResult, RefreshDriverTokenDto, RegisterDriverDto, VerifyOtpDto } from './driver-auth.types.js';
-import { OnboardingTokenIssuer, onboardingTokenService } from '../driver-onboarding/onboarding-token.service.js';
+import { twilioClient } from '../../../config/twilio.config.js';
+import { env } from '../../../config/env.config.js';
+import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { DriverRecord, IDriverAuthRepository } from '../repositories/driver-auth.repository.js';
+import { DriverLoginDto, DriverProfile, DriverRegistrationResult, DriverSessionResult, RefreshDriverTokenDto, RegisterDriverDto, VerifyOtpDto } from '../types/driver-auth.types.js';
+import { OnboardingTokenIssuer, onboardingTokenService } from '../../driver-onboarding/services/onboarding-token.service.js';
 import { DriverTokenService, driverTokenService } from './driver-token.service.js';
 
 export interface IDriverAuthService {

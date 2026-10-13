@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestError, ConflictError, NotFoundError } from '../../shared/errors/app.error.js';
-import { IDriverOnboardingRepository } from './driver-onboarding.repository.js';
+import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/errors/app.error.js';
+import { IDriverOnboardingRepository } from '../repositories/driver-onboarding.repository.js';
 import { DriverDocumentStorage } from './s3-document-storage.service.js';
-import { CompleteDocumentUploadDto, DriverDocumentSide, DriverOnboardingStatus, REQUIRED_DOCUMENTS, UpdateDriverLocationDto, UpdateDriverVehicleDto, UploadUrlRequest, UploadUrlResult } from './driver-onboarding.types.js';
-import { DriverSessionIssuer } from '../driver-auth/driver-session.service.js';
+import { CompleteDocumentUploadDto, DriverDocumentSide, DriverOnboardingStatus, REQUIRED_DOCUMENTS, UpdateDriverLocationDto, UpdateDriverVehicleDto, UploadUrlRequest, UploadUrlResult } from '../types/driver-onboarding.types.js';
+import { DriverSessionIssuer } from '../../driver-auth/services/driver-session.service.js';
 
 const ALLOWED_CONTENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
 const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;

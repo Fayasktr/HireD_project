@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
-import { sendSuccess } from '../../shared/utils/response.util.js';
-import { driverLoginSchema, refreshDriverTokenSchema, registerDriverSchema, sendOtpSchema, verifyOtpSchema } from './driver-auth.validation.js';
-import { IDriverAuthService } from './driver-auth.service.js';
+import { sendSuccess } from '../../../shared/utils/response.util.js';
+import { driverLoginSchema, refreshDriverTokenSchema, registerDriverSchema, sendOtpSchema, verifyOtpSchema } from '../validations/driver-auth.validation.js';
+import { IDriverAuthService } from '../services/driver-auth.service.js';
 export class DriverAuthController {
   constructor(private readonly service: IDriverAuthService) {}
   async sendOtp(req: Request, res: Response): Promise<void> {

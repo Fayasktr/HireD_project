@@ -8,8 +8,8 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { ZodSchema, ZodError } from 'zod';
-import { sendError } from '../../shared/utils/response.util.js';
-import { honeypotTrap } from '../../shared/middleware/honeypot.middleware.js';
+import { sendError } from '../../../shared/utils/response.util.js';
+import { honeypotTrap } from '../../../shared/middleware/honeypot.middleware.js';
 
 export { honeypotTrap };
 

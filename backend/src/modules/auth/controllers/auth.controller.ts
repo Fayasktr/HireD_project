@@ -8,9 +8,9 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { IAuthService } from './auth.service.js';
-import { DomainError, AccountLockedError } from './auth.types.js';
-import { sendSuccess, sendError } from '../../shared/utils/response.util.js';
+import { IAuthService } from '../services/auth.service.js';
+import { DomainError, AccountLockedError } from '../types/auth.types.js';
+import { sendSuccess, sendError } from '../../../shared/utils/response.util.js';
 
 export interface IAuthController {
   loginAdmin(req: Request, res: Response, next?: NextFunction): Promise<void>;

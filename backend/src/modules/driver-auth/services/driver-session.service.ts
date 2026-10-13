@@ -1,5 +1,5 @@
-import { IDriverAuthRepository } from './driver-auth.repository.js';
-import { DriverAuthStatus } from './driver-auth.types.js';
+import { IDriverAuthRepository } from '../repositories/driver-auth.repository.js';
+import { DriverAuthStatus } from '../types/driver-auth.types.js';
 import { DriverTokenService, driverTokenService } from './driver-token.service.js';
 
 export interface DriverSessionIssuer {

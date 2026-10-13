@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
-import { UnauthorizedError } from '../../shared/errors/app.error.js';
-import { OnboardingTokenVerifier, onboardingTokenService } from './onboarding-token.service.js';
+import { UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { OnboardingTokenVerifier, onboardingTokenService } from '../services/onboarding-token.service.js';
 
 export function createOnboardingTokenMiddleware(verifier: OnboardingTokenVerifier = onboardingTokenService) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {

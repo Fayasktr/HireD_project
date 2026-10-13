@@ -7,9 +7,9 @@
  */
 
 import { Router } from 'express';
-import { IAuthController } from './auth.controller.js';
-import { honeypotTrap, validateBody } from './auth.middleware.js';
-import { adminLoginSchema, loginSchema, registerSchema } from './auth.validation.js';
+import { IAuthController } from '../controllers/auth.controller.js';
+import { honeypotTrap, validateBody } from '../middlewares/auth.middleware.js';
+import { adminLoginSchema, loginSchema, registerSchema } from '../validations/auth.validation.js';
 
 export function createAuthRouter(controller: IAuthController): Router {
   const router = Router();

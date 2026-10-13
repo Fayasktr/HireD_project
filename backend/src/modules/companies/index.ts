@@ -33,10 +33,14 @@ export interface CompaniesModule {
 }
 
 export function createCompaniesModule(
-  dbClient: PrismaClient = defaultPrisma,
+  dbClientOrRepository: PrismaClient | ICompaniesRepository = defaultPrisma,
   emailService: IEmailService = brevoEmailService
 ): CompaniesModule {
-  const repository = new PrismaCompaniesRepository(dbClient);
+  const repository =
+    typeof (dbClientOrRepository as ICompaniesRepository).create === 'function'
+      ? (dbClientOrRepository as ICompaniesRepository)
+      : new PrismaCompaniesRepository(dbClientOrRepository as PrismaClient);
+
   const service = new CompaniesService(repository, emailService);
   const controller = new CompaniesController(service);
   const router = createCompaniesRouter(controller);

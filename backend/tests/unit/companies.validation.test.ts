@@ -34,6 +34,22 @@ describe('createCompanySchema Validation Tests', () => {
     expect(result.success).toBe(true);
   });
 
+  it('passes validation for boundary split extremes (0% driver / 100% company and 100% driver / 0% company)', () => {
+    const zeroDriver = createCompanySchema.safeParse({
+      ...validData,
+      driverSplitPercent: 0,
+      companySplitPercent: 100,
+    });
+    expect(zeroDriver.success).toBe(true);
+
+    const fullDriver = createCompanySchema.safeParse({
+      ...validData,
+      driverSplitPercent: 100,
+      companySplitPercent: 0,
+    });
+    expect(fullDriver.success).toBe(true);
+  });
+
   it('fails validation when split percents do not sum to 100.00%', () => {
     const result = createCompanySchema.safeParse({
       ...validData,

@@ -1,25 +1,25 @@
 # B2B Company Management API
 
-This document details the REST API endpoints for administrative management of B2B Companies within the HireD platform.
+This document details the REST API endpoints for administrative onboarding and management of B2B Companies within the HireD platform.
 
 ---
 
 ## Overview
 
-The B2B Company Management module enables administrators to onboard fleet partner companies, establish revenue split configurations, and securely issue temporary credentials via Brevo transactional emails.
+The B2B Company Management module enables platform administrators to onboard fleet partner organizations, establish revenue split configurations, and securely issue temporary credentials via Brevo transactional emails and the administrative creation response.
 
-### Architecture Highlights
+### Architectural Highlights
 - **Domain Module:** `backend/src/modules/companies/`
-- **Architecture Pattern:** Modular MVCS (Controllers, Middlewares, Repositories, Routes, Services, Types, Validations)
+- **Pattern:** Clean Modular MVCS (Controllers, Middlewares, Repositories, Routes, Services, Types, Validations)
 - **Database Engine:** PostgreSQL via Prisma (`Company` model)
-- **Credential Dispatch:** Brevo Transactional Email API (REST v3)
-- **Security Protections:**
+- **Email Gateway:** Brevo Transactional Email API (REST v3)
+- **Security Invariants:**
   - Strict payload validation with Zod.
-  - Percentage split equality invariant ($driverSplit + companySplit = 100.00\%$).
-  - Bot protection via silent Honeypot tarpit delay.
+  - Revenue split invariant: $\text{driverSplitPercent} + \text{companySplitPercent} = 100.00\%$.
+  - Bot protection via Honeypot trap with artificial 2,500ms tarpit delay.
   - Argon2id password hashing.
-  - Total exclusion of `passwordHash` from all HTTP responses.
-  - Default inactive status (`isActive = false`) on initial registration.
+  - Total exclusion of `passwordHash` from domain entity serialization (`CompanyEntity.toJSON()`).
+  - Inactive initial state (`isActive = false`) on creation.
 
 ---
 
@@ -55,12 +55,14 @@ Content-Type: application/json
 | `contactEmail` | `string` | **Yes** | Valid RFC 5322 email | Primary login and notification email (unique) |
 | `contactPhone` | `string` | **Yes** | 7 - 30 characters | Primary phone number (digits, `+`, `-`, spaces) |
 | `address` | `string` | **Yes** | Min 5 characters | Registered office or operational address |
-| `notes` | `string` | No | Optional notes/metadata | Internal administrative remarks |
+| `notes` | `string` | No | Optional remarks | Internal administrative notes |
 | `driverSplitPercent` | `number` | **Yes** | $0.00 \le x \le 100.00$ | Driver revenue share percentage (max 2 decimals) |
 | `companySplitPercent` | `number` | **Yes** | $0.00 \le x \le 100.00$ | Company revenue share percentage (max 2 decimals) |
-| `hp_website` | `string` | No | Must be omitted or empty | **Honeypot Trap:** Automated bots populating this field receive an immediate tarpit delay and `401 Unauthorized` |
+| `_hp_company_url` | `string` | No | Must be omitted / empty | **Honeypot Trap:** Bots filling this field trigger a 2,500ms tarpit delay and silent 401 |
+| `_hp_website` | `string` | No | Must be omitted / empty | **Honeypot Trap:** Secondary bot trap field |
+| `_hp_fax_number` | `string` | No | Must be omitted / empty | **Honeypot Trap:** Tertiary bot trap field |
 
-> **Validation Invariant:** The sum of `driverSplitPercent` and `companySplitPercent` must equal exactly `100.00%`. Payloads violating this invariant are rejected with HTTP `400 VALIDATION_ERROR`.
+> **Validation Invariant:** The sum of `driverSplitPercent` and `companySplitPercent` must equal exactly `100.00%`. Boundary splits such as `0% / 100%` and `100% / 0%` are supported. Payloads violating this invariant are rejected with HTTP `400 VALIDATION_ERROR`.
 
 #### Example Request
 
@@ -77,87 +79,107 @@ Content-Type: application/json
 }
 ```
 
-#### Password Generation & Hashing Specification
-1. A temporary password is automatically generated conforming to the format:
+#### Credential Lifecycle & Password Delivery
+1. **Password Generation:** A temporary password is generated using CSPRNG (`crypto.randomInt(1000, 10000)`):
    ```text
    <SanitizedCompanyName>@<Random4Digits>
    ```
-   *Example:* `ApexLogistics@7429` (alphanumeric name characters + `@` + cryptographically secure 4-digit number between 1000 and 9999).
-2. The password is cryptographically hashed with Argon2id prior to database insertion.
-3. The plain password is never stored or returned in any API response.
-
-#### Brevo Email Notification
-Upon successful database transaction:
-- An onboarding email is dispatched to `contactEmail` using Brevo SMTP REST API.
-- Sender: Configured operations address (`BREVO_SENDER_EMAIL`).
-- Subject: `Welcome to HireD - Your B2B Company Account Credentials`
-- Content includes: Platform portal URL, login email, and the temporary generated password with a prompt to reset credentials on first login.
+   *Example:* `ApexLogisticsKerala@7429`.
+2. **Storage:** Hashed using **Argon2id** before saving to PostgreSQL. The hash is stored in `password_hash`, and is never exposed in responses or entity objects.
+3. **Out-of-Band Notification:** Brevo transactional email dispatches credentials to `contactEmail`.
+4. **Administrative Hand-off:** The plain `generatedPassword` is returned once in the HTTP 201 response data to allow the administrator to display a one-time copy modal.
 
 #### Success Response (`201 Created`)
 
 ```json
 {
   "success": true,
-  "message": "Company registered successfully. Credentials sent to contact email.",
+  "statusCode": 201,
+  "message": "Company created successfully.",
   "data": {
-    "id": "0a122c11-b2ee-421c-8077-09844bedc9ad",
-    "companyName": "Apex Logistics Kerala",
-    "contactPerson": "Fayas A.",
-    "contactEmail": "fayas@apexlogistics.com",
-    "contactPhone": "+919876543210",
-    "address": "Infopark Phase 2, SmartCity Kochi, Kerala 682042",
-    "notes": "Exclusive district fleet partner",
-    "driverSplitPercent": 70,
-    "companySplitPercent": 30,
-    "isActive": false,
-    "createdAt": "2026-10-13T15:55:51.479Z",
-    "updatedAt": "2026-10-13T15:55:51.479Z"
+    "company": {
+      "id": "0a122c11-b2ee-421c-8077-09844bedc9ad",
+      "companyName": "Apex Logistics Kerala",
+      "contactPerson": "Fayas A.",
+      "contactEmail": "fayas@apexlogistics.com",
+      "contactPhone": "+919876543210",
+      "address": "Infopark Phase 2, SmartCity Kochi, Kerala 682042",
+      "notes": "Exclusive district fleet partner",
+      "driverSplitPercent": 70,
+      "companySplitPercent": 30,
+      "isActive": false,
+      "createdAt": "2026-10-13T15:55:51.479Z",
+      "updatedAt": "2026-10-13T15:55:51.479Z"
+    },
+    "emailDispatched": true,
+    "generatedPassword": "ApexLogisticsKerala@7429"
   },
-  "timestamp": "2026-10-13T15:55:52.534Z"
+  "meta": {
+    "timestamp": "2026-10-13T15:55:52.534Z",
+    "requestId": "afbebc3f-ce19-4802-8510-ec5172d1fbd3"
+  }
 }
 ```
 
 #### Error Responses
 
 ##### 1. Validation Error (`400 Bad Request`)
-Returned when required fields are missing, invalid, or revenue splits do not sum to 100%:
+Returned when schema rules fail or splits do not total 100%:
 
 ```json
 {
   "success": false,
+  "statusCode": 400,
   "error": {
     "code": "VALIDATION_ERROR",
-    "message": "driverSplitPercent and companySplitPercent must sum to exactly 100.00%"
+    "message": "driverSplitPercent and companySplitPercent must sum to exactly 100.00%",
+    "details": [
+      {
+        "field": "companySplitPercent",
+        "message": "driverSplitPercent and companySplitPercent must sum to exactly 100.00%"
+      }
+    ]
   },
-  "timestamp": "2026-10-13T15:55:52.632Z"
+  "meta": {
+    "timestamp": "2026-10-13T15:55:52.632Z",
+    "requestId": "25cbdec1-c47e-4e55-b45c-b9310e3587cb"
+  }
 }
 ```
 
 ##### 2. Honeypot Bot Trap (`401 Unauthorized`)
-Returned if `hp_website` is populated (after a 2500ms security tarpit delay):
+Returned if `_hp_company_url`, `_hp_website`, or `_hp_fax_number` is populated (after 2,500ms tarpit delay):
 
 ```json
 {
   "success": false,
+  "statusCode": 401,
   "error": {
-    "code": "UNAUTHORIZED",
-    "message": "Authentication failed"
+    "code": "INVALID_CREDENTIALS",
+    "message": "Invalid email or password."
   },
-  "timestamp": "2026-10-13T15:55:55.180Z"
+  "meta": {
+    "timestamp": "2026-10-13T15:55:55.180Z",
+    "requestId": "2199dce6-1502-40d1-8eb9-e2207fc8d718"
+  }
 }
 ```
 
-##### 3. Duplicate Email Conflict (`409 Conflict`)
-Returned if a company with `contactEmail` already exists in the database:
+##### 3. Duplicate Contact Email (`409 Conflict`)
+Returned if `contactEmail` already exists:
 
 ```json
 {
   "success": false,
+  "statusCode": 409,
   "error": {
-    "code": "CONFLICT_ERROR",
-    "message": "A company with this contact email already exists."
+    "code": "DUPLICATE_ENTITY",
+    "message": "A company with email 'fayas@apexlogistics.com' already exists."
   },
-  "timestamp": "2026-10-13T15:55:52.652Z"
+  "meta": {
+    "timestamp": "2026-10-13T15:55:52.652Z",
+    "requestId": "bed4dfbd-287b-4edc-8cb6-365de794ffdb"
+  }
 }
 ```
 
@@ -181,22 +203,28 @@ GET /api/v1/companies/:id
 ```json
 {
   "success": true,
+  "statusCode": 200,
   "message": "Company retrieved successfully.",
   "data": {
-    "id": "0a122c11-b2ee-421c-8077-09844bedc9ad",
-    "companyName": "Apex Logistics Kerala",
-    "contactPerson": "Fayas A.",
-    "contactEmail": "fayas@apexlogistics.com",
-    "contactPhone": "+919876543210",
-    "address": "Infopark Phase 2, SmartCity Kochi, Kerala 682042",
-    "notes": "Exclusive district fleet partner",
-    "driverSplitPercent": 70,
-    "companySplitPercent": 30,
-    "isActive": false,
-    "createdAt": "2026-10-13T15:55:51.479Z",
-    "updatedAt": "2026-10-13T15:55:51.479Z"
+    "company": {
+      "id": "0a122c11-b2ee-421c-8077-09844bedc9ad",
+      "companyName": "Apex Logistics Kerala",
+      "contactPerson": "Fayas A.",
+      "contactEmail": "fayas@apexlogistics.com",
+      "contactPhone": "+919876543210",
+      "address": "Infopark Phase 2, SmartCity Kochi, Kerala 682042",
+      "notes": "Exclusive district fleet partner",
+      "driverSplitPercent": 70,
+      "companySplitPercent": 30,
+      "isActive": false,
+      "createdAt": "2026-10-13T15:55:51.479Z",
+      "updatedAt": "2026-10-13T15:55:51.479Z"
+    }
   },
-  "timestamp": "2026-10-13T15:55:52.613Z"
+  "meta": {
+    "timestamp": "2026-10-13T15:55:52.613Z",
+    "requestId": "0c9bbbe5-e20a-44a1-a4c0-408c613b2d9e"
+  }
 }
 ```
 
@@ -207,19 +235,23 @@ GET /api/v1/companies/:id
 ```json
 {
   "success": false,
+  "statusCode": 404,
   "error": {
     "code": "NOT_FOUND",
-    "message": "Company not found."
+    "message": "Company with ID 00000000-0000-0000-0000-000000000000 not found."
   },
-  "timestamp": "2026-10-13T15:55:55.201Z"
+  "meta": {
+    "timestamp": "2026-10-13T15:55:55.201Z",
+    "requestId": "1a64d96a-308b-4509-b903-b5fa39481694"
+  }
 }
 ```
 
 ---
 
-## Environment Configuration
+## Environment & Resilience Configuration
 
-The following environment variables are required in `backend/.env` for Brevo email dispatch:
+The following environment variables in `backend/.env` govern Brevo integration:
 
 ```bash
 # Brevo Email Configuration
@@ -228,4 +260,8 @@ BREVO_SENDER_EMAIL="software.venkitesh.in@gmail.com"
 BREVO_SENDER_NAME="HireD Operations Desk"
 ```
 
-If `BREVO_API_KEY` is absent or the external email request encounters a network error, the company record remains safely created in PostgreSQL, an internal warning log is emitted, and the API responds with `emailDispatched: false` internally without failing the HTTP request.
+### Fault Tolerance Invariant
+If Brevo API encounters rate limits, invalid keys, or network failures:
+1. The company record remains **safely committed** in PostgreSQL.
+2. The error is logged internally via `logger.warn`.
+3. The API response returns `emailDispatched: false` without throwing HTTP 500 or rolling back the database transaction.

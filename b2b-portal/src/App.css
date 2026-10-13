@@ -907,110 +907,39 @@
     color: var(--color-text-muted);
   }
 
-  /* 2. MIDDLE BLOCK: Form wrapped with Road Snake starting top-left and ending bottom-right (OUTSIDE the form component) */
-  .mobile-form-snake-wrap {
-    position: relative;
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    margin-top: 4px;
-  }
-
+  /* Hide any road elements on screens less than 769px */
+  .snake-roadmap-container,
   .mobile-snake-wrap {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 1;
+    display: none !important;
   }
 
-  .mobile-snake-road-svg {
-    position: absolute;
-    inset: 0;
+  /* 2. MIDDLE BLOCK: Login Form (Clean, full width, no road on < 769px) */
+  .mobile-form-container {
     width: 100%;
-    height: 100%;
-    pointer-events: none;
-    z-index: 1;
-  }
-
-  .mobile-milestone {
-    position: absolute;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 8px;
-    background: #FFFFFF;
-    border: 1px solid rgba(226, 232, 240, 0.95);
-    border-radius: var(--radius-md);
-    box-shadow: 0 4px 14px -3px rgba(15, 23, 42, 0.08);
-    z-index: 4;
-    cursor: default;
-    pointer-events: auto;
-    transition: all var(--transition-fast);
-  }
-
-  .mobile-milestone:hover {
-    transform: translateY(-2px);
-    border-color: rgba(59, 80, 240, 0.35);
-    box-shadow: 0 6px 18px -3px rgba(59, 80, 240, 0.2);
-    background: #FFFFFF;
-  }
-
-  /* Milestones placed strictly in outer margins outside the card boundaries */
-  .mobile-milestone-top-left {
-    top: 2px;
-    left: 2px;
-  }
-
-  .mobile-milestone-mid {
-    bottom: 4px;
-    left: 2px;
-  }
-
-  .mobile-milestone-bottom-right {
-    bottom: 4px;
-    right: 2px;
-  }
-
-  .mobile-milestone .milestone-node {
-    width: 22px;
-    height: 22px;
-    min-width: 22px;
-  }
-
-  .mobile-milestone .milestone-title {
-    font-size: 11px;
-    margin-bottom: 0px;
-  }
-
-  .mobile-milestone .milestone-desc {
-    font-size: 9.5px;
-  }
-
-  /* Form Container & Card - Sits with left margin for road corridor and top/bottom margins */
-  .mobile-form-snake-wrap .activation-card-container {
-    width: calc(100% - 26px);
-    margin-left: 26px;
-    margin-top: 42px;    /* Clear margin above: Milestone 1 & road start */
-    margin-bottom: 56px; /* Clear margin below: Milestones 2 & 3 & road sweep */
     display: flex;
     justify-content: center;
-    position: relative;
-    z-index: 2;
+    margin: 4px 0 8px;
   }
 
-  .mobile-form-snake-wrap .activation-card {
+  .mobile-form-container .activation-card-container {
+    width: 100%;
+    margin: 0;
+    display: flex;
+    justify-content: center;
+  }
+
+  .mobile-form-container .activation-card {
     width: 100%;
     max-width: 100%;
-    padding: 22px 18px 20px;
+    padding: 24px 20px 22px;
     border-radius: var(--radius-lg);
-    background: #FFFFFF; /* 100% solid white card surface: zero overlap from road */
+    background: #FFFFFF;
     border: 1px solid var(--color-border);
     box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -3px rgba(15, 23, 42, 0.04);
   }
 
   /* Prevent duplicate brand logo inside form card on mobile */
-  .mobile-form-snake-wrap .mobile-brand-logo {
+  .mobile-form-container .mobile-brand-logo {
     display: none !important;
   }
 

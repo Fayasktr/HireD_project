@@ -9,9 +9,14 @@ export const SnakeRoadmap: React.FC<SnakeRoadmapProps> = ({ variant = 'desktop' 
   if (variant === 'mobile-wrap') {
     return (
       <div className="mobile-snake-wrap" aria-label="Partner Operations Roadmap">
-        {/* Curvy Road SVG connecting top-left of form to bottom-right */}
+        {/* Curvy Road SVG running strictly OUTSIDE the form:
+            - Starts at top-left margin (x: 12, y: 16)
+            - Snakes down the dedicated left corridor (x: 10-14, outside card left edge)
+            - Sweeps across the bottom margin (y: 548, outside card bottom edge)
+            - Ends at bottom-right margin (x: 356, y: 548, outside card right edge)
+        */}
         <svg
-          viewBox="0 0 380 540"
+          viewBox="0 0 380 570"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
           className="mobile-snake-road-svg"
@@ -19,9 +24,9 @@ export const SnakeRoadmap: React.FC<SnakeRoadmapProps> = ({ variant = 'desktop' 
         >
           <defs>
             <linearGradient id="mobRoadTrackGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#3B50F0" stopOpacity="0.22" />
-              <stop offset="50%" stopColor="#6366F1" stopOpacity="0.2" />
-              <stop offset="100%" stopColor="#10B981" stopOpacity="0.22" />
+              <stop offset="0%" stopColor="#3B50F0" stopOpacity="0.25" />
+              <stop offset="50%" stopColor="#6366F1" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#10B981" stopOpacity="0.25" />
             </linearGradient>
 
             <linearGradient id="mobRoadDashGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -31,60 +36,60 @@ export const SnakeRoadmap: React.FC<SnakeRoadmapProps> = ({ variant = 'desktop' 
             </linearGradient>
           </defs>
 
-          {/* Ambient road glow track: from top-left (28, 20), down left side, sweeping to bottom-right (348, 510) */}
+          {/* Ambient road glow track - strictly outside the form component */}
           <path
-            d="M 28 22 C 8 130, 10 260, 28 350 C 40 410, 80 470, 190 495 C 255 510, 305 512, 348 512"
+            d="M 12 16 C 4 120, 16 240, 8 360 C 4 440, 14 505, 24 532 C 60 550, 160 552, 260 552 C 300 552, 335 550, 356 548"
             stroke="url(#mobRoadTrackGrad)"
-            strokeWidth="18"
+            strokeWidth="16"
             strokeLinecap="round"
             fill="none"
           />
 
           {/* Outer Road Pavement / Curbs */}
           <path
-            d="M 28 22 C 8 130, 10 260, 28 350 C 40 410, 80 470, 190 495 C 255 510, 305 512, 348 512"
+            d="M 12 16 C 4 120, 16 240, 8 360 C 4 440, 14 505, 24 532 C 60 550, 160 552, 260 552 C 300 552, 335 550, 356 548"
             stroke="#CBD5E1"
-            strokeWidth="8"
+            strokeWidth="7"
             strokeLinecap="round"
             fill="none"
           />
 
           {/* Inner Asphalt Surface */}
           <path
-            d="M 28 22 C 8 130, 10 260, 28 350 C 40 410, 80 470, 190 495 C 255 510, 305 512, 348 512"
+            d="M 12 16 C 4 120, 16 240, 8 360 C 4 440, 14 505, 24 532 C 60 550, 160 552, 260 552 C 300 552, 335 550, 356 548"
             stroke="#F8FAFC"
-            strokeWidth="6"
+            strokeWidth="5"
             strokeLinecap="round"
             fill="none"
           />
 
           {/* Center Dashed Navigation Line (Driver's Lane) */}
           <path
-            d="M 28 22 C 8 130, 10 260, 28 350 C 40 410, 80 470, 190 495 C 255 510, 305 512, 348 512"
+            d="M 12 16 C 4 120, 16 240, 8 360 C 4 440, 14 505, 24 532 C 60 550, 160 552, 260 552 C 300 552, 335 550, 356 548"
             stroke="url(#mobRoadDashGrad)"
-            strokeWidth="2"
-            strokeDasharray="5 5"
+            strokeWidth="1.8"
+            strokeDasharray="4 4"
             strokeLinecap="round"
             fill="none"
           />
 
-          {/* Waypoint 1 Pulse (Start: Top-Left of Form) */}
-          <circle cx="28" cy="22" r="10" fill="rgba(59, 80, 240, 0.16)" />
-          <circle cx="28" cy="22" r="4.5" fill="#3B50F0" />
+          {/* Waypoint 1 Pulse (Start: Top-Left of Form outside card) */}
+          <circle cx="12" cy="16" r="9" fill="rgba(59, 80, 240, 0.18)" />
+          <circle cx="12" cy="16" r="4" fill="#3B50F0" />
 
-          {/* Waypoint 2 Pulse (Mid-Turn: Faster Coordination) */}
-          <circle cx="28" cy="350" r="10" fill="rgba(99, 102, 241, 0.16)" />
-          <circle cx="28" cy="350" r="4.5" fill="#6366F1" />
+          {/* Waypoint 2 Pulse (Mid-Turn: Faster Coordination outside card) */}
+          <circle cx="24" cy="532" r="9" fill="rgba(99, 102, 241, 0.18)" />
+          <circle cx="24" cy="532" r="4" fill="#6366F1" />
 
-          {/* Waypoint 3 Pulse (Destination: Bottom-Right of Form) */}
-          <circle cx="348" cy="512" r="11" fill="rgba(16, 185, 129, 0.18)" />
-          <circle cx="348" cy="512" r="5" fill="#10B981" />
+          {/* Waypoint 3 Pulse (Destination: Bottom-Right of Form outside card) */}
+          <circle cx="356" cy="548" r="10" fill="rgba(16, 185, 129, 0.2)" />
+          <circle cx="356" cy="548" r="4.5" fill="#10B981" />
 
           {/* Forward Route Trail towards Car Illustration */}
-          <circle cx="348" cy="528" r="4" fill="rgba(16, 185, 129, 0.25)" />
+          <circle cx="356" cy="562" r="3.5" fill="rgba(16, 185, 129, 0.3)" />
         </svg>
 
-        {/* Milestone 1: Start at Top-Left of the Form */}
+        {/* Milestone 1: Start at Top-Left of the Form (Outside card in top margin) */}
         <div className="mobile-milestone mobile-milestone-top-left">
           <div className="milestone-node milestone-node-start">
             <BarChart3 size={13} />
@@ -95,7 +100,7 @@ export const SnakeRoadmap: React.FC<SnakeRoadmapProps> = ({ variant = 'desktop' 
           </div>
         </div>
 
-        {/* Milestone 2: Mid-way along the road curve */}
+        {/* Milestone 2: Mid-way along the road curve (Outside card in bottom margin) */}
         <div className="mobile-milestone mobile-milestone-mid">
           <div className="milestone-node milestone-node-mid">
             <Clock size={13} />
@@ -106,7 +111,7 @@ export const SnakeRoadmap: React.FC<SnakeRoadmapProps> = ({ variant = 'desktop' 
           </div>
         </div>
 
-        {/* Milestone 3: End at Bottom-Right of the Form */}
+        {/* Milestone 3: End at Bottom-Right of the Form (Outside card in bottom margin) */}
         <div className="mobile-milestone mobile-milestone-bottom-right">
           <div className="milestone-node milestone-node-dest">
             <ShieldCheck size={13} />

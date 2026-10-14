@@ -1,7 +1,7 @@
 import 'package:driver_app/features/availability/domain/entities/driver_availability.dart';
 import 'package:driver_app/features/availability/domain/services/availability_selection_policy.dart';
 
-/// Wire format for availability API responses.
+/// Wire format for availability API request/response bodies.
 class AvailabilityDto {
   const AvailabilityDto({
     required this.driverId,
@@ -19,10 +19,11 @@ class AvailabilityDto {
 
   static final RegExp _isoDate = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
-  factory AvailabilityDto.fromJson(Map<String, dynamic> json) {
-    final driverId = json['driverId'] as String? ?? '';
-    final unavailable = _readIsoDates(json['unavailableDates']);
-    final trips = _readIsoDates(json['tripAssignedDates']);
+  /// Parses an API JSON object (map) into a DTO.
+  factory AvailabilityDto.fromMap(Map<String, dynamic> map) {
+    final driverId = map['driverId'] as String? ?? '';
+    final unavailable = _readIsoDates(map['unavailableDates']);
+    final trips = _readIsoDates(map['tripAssignedDates']);
     return AvailabilityDto(
       driverId: driverId,
       unavailableDates: unavailable,
@@ -30,12 +31,42 @@ class AvailabilityDto {
     );
   }
 
-  Map<String, dynamic> toJson() {
+  /// Serializes this DTO to an API JSON object (map).
+  Map<String, dynamic> toMap() {
     return {
       'driverId': driverId,
-      'unavailableDates': unavailableDates,
-      if (tripAssignedDates.isNotEmpty) 'tripAssignedDates': tripAssignedDates,
+      'unavailableDates': List<String>.from(unavailableDates),
+      if (tripAssignedDates.isNotEmpty)
+        'tripAssignedDates': List<String>.from(tripAssignedDates),
     };
+  }
+
+  /// Alias for [fromMap] (existing tests / callers).
+  factory AvailabilityDto.fromJson(Map<String, dynamic> json) =>
+      AvailabilityDto.fromMap(json);
+
+  /// Alias for [toMap] (existing tests / callers).
+  Map<String, dynamic> toJson() => toMap();
+
+  /// Request body for `PUT /driver/availability`.
+  static Map<String, dynamic> saveRequestMap({
+    required List<String> unavailableDates,
+  }) {
+    return {
+      'unavailableDates': List<String>.from(unavailableDates),
+    };
+  }
+
+  AvailabilityDto copyWith({
+    String? driverId,
+    List<String>? unavailableDates,
+    List<String>? tripAssignedDates,
+  }) {
+    return AvailabilityDto(
+      driverId: driverId ?? this.driverId,
+      unavailableDates: unavailableDates ?? this.unavailableDates,
+      tripAssignedDates: tripAssignedDates ?? this.tripAssignedDates,
+    );
   }
 
   DriverAvailability toEntity() {
@@ -67,7 +98,6 @@ class AvailabilityDto {
     if (!_isoDate.hasMatch(value)) {
       throw FormatException('Invalid availability date: $value');
     }
-    // Ensure the calendar day is real (rejects 2026-13-40, etc.).
     _parseIsoDate(value);
     return value;
   }

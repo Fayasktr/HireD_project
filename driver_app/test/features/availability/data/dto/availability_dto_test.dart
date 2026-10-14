@@ -74,12 +74,26 @@ void main() {
         unavailableDates: ['2026-10-14', '2026-10-15', '2026-10-16'],
       );
 
-      expect(dto.toJson()['unavailableDates'], [
+      expect(dto.toMap()['unavailableDates'], [
         '2026-10-14',
         '2026-10-15',
         '2026-10-16',
       ]);
-      expect(dto.toJson().containsKey('unavailableRange'), isFalse);
+      expect(dto.toMap().containsKey('unavailableRange'), isFalse);
+    });
+
+    test('should round-trip through toMap and fromMap', () {
+      const original = AvailabilityDto(
+        driverId: 'DRV-001',
+        unavailableDates: ['2026-10-14', '2026-10-21'],
+        tripAssignedDates: ['2026-10-05'],
+      );
+
+      final restored = AvailabilityDto.fromMap(original.toMap());
+
+      expect(restored.driverId, original.driverId);
+      expect(restored.unavailableDates, original.unavailableDates);
+      expect(restored.tripAssignedDates, original.tripAssignedDates);
     });
   });
 }

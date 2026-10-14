@@ -15,7 +15,7 @@ class AvailabilityInjector {
   static AvailabilityRepository? _repository;
 
   static AvailabilityRemoteDataSource remoteDataSource() {
-    return _remote ??= InMemoryAvailabilityRemoteDataSource();
+    return _remote ??= DummyAvailabilityRemoteDataSource();
   }
 
   static AvailabilityRepository repository() {

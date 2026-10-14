@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BadRequestError } from '../../shared/errors/app.error.js';
-import { AddTripExpenseDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartTripDto } from './driver-trips.types.js';
+import { AddTripExpenseDto, RaiseTripConcernDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartTripDto } from './driver-trips.types.js';
 
 const coordinatesSchema = z.object({
   latitude: z.number().finite().min(-90).max(90),
@@ -30,6 +30,14 @@ const addTripExpenseSchema = z.object({
 const requestExpenseReceiptUploadSchema = z.object({
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
 }).strict();
+const raiseTripConcernSchema = z.object({
+  reason: z.enum(['scheduleConflict', 'familyEmergency', 'vehicleIssue', 'unableToReachPickup', 'other']),
+  description: z.string().trim().min(1).max(2000).nullable(),
+}).strict().superRefine((value, context) => {
+  if (value.reason === 'other' && value.description === null) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['description'], message: 'Description is required when reason is other' });
+  }
+});
 
 export function parseStartTripRequest(tripId: string, body: unknown): { tripId: string; dto: StartTripDto } {
   const result = z.object({ tripId: tripIdSchema, body: startTripSchema }).safeParse({ tripId, body });
@@ -72,6 +80,10 @@ function parseTripRequest<T>(tripId: string, body: unknown, schema: z.ZodType<T>
 
 export function parseAddTripExpenseRequest(tripId: string, body: unknown): { tripId: string; dto: AddTripExpenseDto } {
   return parseTripRequest(tripId, body, addTripExpenseSchema);
+}
+
+export function parseRaiseTripConcernRequest(tripId: string, body: unknown): { tripId: string; dto: RaiseTripConcernDto } {
+  return parseTripRequest(tripId, body, raiseTripConcernSchema);
 }
 
 export function parseExpenseReceiptUploadRequest(

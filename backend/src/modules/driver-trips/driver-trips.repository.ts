@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { RaiseTripConcernDto } from './driver-trips.types.js';
 
 type DecimalLike = number | string | { toString(): string };
 
@@ -33,6 +34,7 @@ export interface TripRecord {
 export interface IDriverTripsRepository {
   findActiveByDriverId(driverId: string): Promise<TripRecord[]>;
   findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null>;
+  markConcernPending(tripId: string, driverId: string, concern: RaiseTripConcernDto): Promise<boolean>;
   setPendingStartSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
   startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null>;
   createExpenseReceiptUpload(tripId: string, driverId: string, objectKey: string, contentType: string): Promise<void>;
@@ -77,6 +79,20 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
   async findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null> {
     const db = this.prisma as any;
     return db.trip.findFirst({ where: { id: tripId, driverId } });
+  }
+
+  async markConcernPending(tripId: string, driverId: string, concern: RaiseTripConcernDto): Promise<boolean> {
+    const db = this.prisma as any;
+    const result = await db.trip.updateMany({
+      where: { id: tripId, driverId, status: 'ASSIGNED' },
+      data: {
+        concernPending: true,
+        concernReason: concern.reason,
+        concernDescription: concern.description,
+        concernRaisedAt: new Date(),
+      },
+    });
+    return result.count === 1;
   }
 
   async setPendingStartSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean> {

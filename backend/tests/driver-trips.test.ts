@@ -8,7 +8,7 @@ import {
   TripRecord,
 } from '../src/modules/driver-trips/driver-trips.repository.js';
 import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-trips/driver-trips.service.js';
-import { parseAddTripExpenseRequest, parseStartTripRequest } from '../src/modules/driver-trips/driver-trips.validation.js';
+import { parseAddTripExpenseRequest, parseRaiseTripConcernRequest, parseStartTripRequest } from '../src/modules/driver-trips/driver-trips.validation.js';
 import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/driver-trips.validation.js';
 import { PrivateObjectStorage } from '../src/modules/driver-onboarding/s3-document-storage.service.js';
 
@@ -44,6 +44,7 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
   return {
     findActiveByDriverId: vi.fn().mockResolvedValue([]),
     findByIdForDriver: vi.fn().mockResolvedValue(null),
+    markConcernPending: vi.fn().mockResolvedValue(true),
     setPendingStartSelfiePath: vi.fn().mockResolvedValue(true),
     startAssignedTrip: vi.fn().mockResolvedValue(null),
     createExpenseReceiptUpload: vi.fn().mockResolvedValue(undefined),
@@ -149,6 +150,60 @@ describe('Get my trips', () => {
       message: 'Trips retrieved successfully',
       data: { trips: [] },
     }));
+  });
+});
+
+describe('Raise trip concern', () => {
+  const dto = { reason: 'vehicleIssue' as const, description: null };
+
+  it('marks an owned assigned trip as pending review without changing its status', async () => {
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip) });
+
+    await new DriverTripsService(repository, makeStorage()).raiseConcern(assignedTrip.driverId, assignedTrip.id, dto);
+
+    expect(repository.markConcernPending).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, dto);
+  });
+
+  it('uses an atomic assigned-trip update', async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const repository = new PrismaDriverTripsRepository({ trip: { updateMany } } as any);
+
+    await repository.markConcernPending(assignedTrip.id, assignedTrip.driverId, dto);
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: assignedTrip.id, driverId: assignedTrip.driverId, status: 'ASSIGNED' },
+      data: expect.objectContaining({
+        concernPending: true,
+        concernReason: dto.reason,
+        concernDescription: dto.description,
+        concernRaisedAt: expect.any(Date),
+      }),
+    });
+  });
+
+  it('rejects concerns for non-assigned trips and other drivers', async () => {
+    await expect(new DriverTripsService(makeRepository(), makeStorage()).raiseConcern('other-driver', assignedTrip.id, dto))
+      .rejects.toBeInstanceOf(NotFoundError);
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue({ ...assignedTrip, status: 'ONGOING' }) });
+    await expect(new DriverTripsService(repository, makeStorage()).raiseConcern(assignedTrip.driverId, assignedTrip.id, dto))
+      .rejects.toMatchObject({ statusCode: 409, message: 'Concerns can only be raised while a trip is assigned' });
+  });
+
+  it('validates concern reasons and requires a description for other', () => {
+    expect(() => parseRaiseTripConcernRequest(assignedTrip.id, { reason: 'other', description: null })).toThrowError();
+    expect(() => parseRaiseTripConcernRequest(assignedTrip.id, { reason: 'vehicleIssue', description: null })).not.toThrowError();
+    expect(() => parseRaiseTripConcernRequest(assignedTrip.id, { reason: 'unrecognized', description: null })).toThrowError();
+  });
+
+  it('returns the success response expected by the client', async () => {
+    const service = { raiseConcern: vi.fn().mockResolvedValue(undefined) } as unknown as IDriverTripsService;
+    const response = { locals: { driverId: assignedTrip.driverId }, status: vi.fn().mockReturnThis(), json: vi.fn() } as unknown as Response;
+    const request = { params: { tripId: assignedTrip.id }, body: dto } as unknown as Request;
+
+    await new DriverTripsController(service).raiseConcern(request, response);
+
+    expect(service.raiseConcern).toHaveBeenCalledWith(assignedTrip.driverId, assignedTrip.id, dto);
+    expect(response.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: { ok: true } }));
   });
 });
 

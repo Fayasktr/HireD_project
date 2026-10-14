@@ -43,6 +43,13 @@ export interface StartTripDto {
   location?: Coordinates | null;
 }
 
+export type TripConcernReason = 'scheduleConflict' | 'familyEmergency' | 'vehicleIssue' | 'unableToReachPickup' | 'other';
+
+export interface RaiseTripConcernDto {
+  reason: TripConcernReason;
+  description: string | null;
+}
+
 export interface RequestStartSelfieUploadDto {
   contentType: 'image/jpeg' | 'image/png' | 'image/webp';
 }

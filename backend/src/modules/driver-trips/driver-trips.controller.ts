@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { sendSuccess } from '../../shared/utils/response.util.js';
 import { IDriverTripsService } from './driver-trips.service.js';
-import { parseAddTripExpenseRequest, parseExpenseReceiptUploadRequest, parseStartSelfieUploadRequest, parseStartTripRequest } from './driver-trips.validation.js';
+import { parseAddTripExpenseRequest, parseExpenseReceiptUploadRequest, parseRaiseTripConcernRequest, parseStartSelfieUploadRequest, parseStartTripRequest } from './driver-trips.validation.js';
 
 export class DriverTripsController {
   constructor(private readonly service: IDriverTripsService) {}
@@ -15,6 +15,12 @@ export class DriverTripsController {
     const { tripId, dto } = parseStartTripRequest(req.params.tripId, req.body);
     const trip = await this.service.startTrip(res.locals.driverId as string, tripId, dto);
     sendSuccess(res, trip, 'Trip started successfully');
+  }
+
+  async raiseConcern(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseRaiseTripConcernRequest(req.params.tripId, req.body);
+    await this.service.raiseConcern(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, { ok: true }, 'Concern raised successfully');
   }
 
   async requestStartSelfieUpload(req: Request, res: Response): Promise<void> {

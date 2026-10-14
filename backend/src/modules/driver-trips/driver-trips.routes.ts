@@ -7,6 +7,7 @@ export function createDriverTripsRouter(controller: DriverTripsController): Rout
   const router = Router();
   router.use(createDriverAccessTokenMiddleware());
   router.get('/', asyncHandler(controller.getMyTrips.bind(controller)));
+  router.post('/:tripId/concerns', asyncHandler(controller.raiseConcern.bind(controller)));
   router.post('/:tripId/start-selfie/upload-url', asyncHandler(controller.requestStartSelfieUpload.bind(controller)));
   router.post('/:tripId/start', asyncHandler(controller.startTrip.bind(controller)));
   router.post('/:tripId/expenses/receipt/upload-url', asyncHandler(controller.requestExpenseReceiptUpload.bind(controller)));

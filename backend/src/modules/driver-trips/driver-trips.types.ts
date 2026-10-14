@@ -1,0 +1,38 @@
+export type TripStatus = 'assigned' | 'ongoing' | 'closed';
+
+export interface Coordinates {
+  latitude: number;
+  longitude: number;
+}
+
+export interface DriverTrip {
+  id: string;
+  code: string;
+  driverId: string;
+  status: TripStatus;
+  scheduledAt: string;
+  scheduledLabel: string;
+  isToday: boolean;
+  startLocked: boolean;
+  concernPending: boolean;
+  pickup: Coordinates;
+  destination: Coordinates;
+  pickupAddress: string;
+  dropAddress: string;
+  routeShortLabel: string | null;
+  company: string;
+  vehicleNeeded: string;
+  distanceKm: number;
+  etaMinutes: number;
+  contactName: string;
+  contactPhone: string;
+  contactCompanyLabel: string;
+  notes: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  walletCreditAmount: number | null;
+}
+
+export interface DriverTripsResult {
+  trips: DriverTrip[];
+}

@@ -31,6 +31,8 @@ Every path below is relative to this origin. The currently available driver rout
 | Load active trips | `GET /api/v1/driver/trips` | Access token |
 | Request start-selfie upload | `POST /api/v1/driver/trips/:tripId/start-selfie/upload-url` | Access token |
 | Start a trip | `POST /api/v1/driver/trips/:tripId/start` | Access token |
+| Request expense-receipt upload | `POST /api/v1/driver/trips/:tripId/expenses/receipt/upload-url` | Access token |
+| Add trip expense | `POST /api/v1/driver/trips/:tripId/expenses` | Access token |
 | Save vehicle | `PUT /api/v1/driver-onboarding/profile/vehicle` | Onboarding token |
 | Save driving location | `PUT /api/v1/driver-onboarding/profile/location` | Onboarding token |
 | Start document upload | `POST /api/v1/driver-onboarding/documents/:type/upload-url` | Onboarding token |

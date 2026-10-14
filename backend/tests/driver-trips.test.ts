@@ -8,7 +8,7 @@ import {
   TripRecord,
 } from '../src/modules/driver-trips/driver-trips.repository.js';
 import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-trips/driver-trips.service.js';
-import { parseStartTripRequest } from '../src/modules/driver-trips/driver-trips.validation.js';
+import { parseAddTripExpenseRequest, parseStartTripRequest } from '../src/modules/driver-trips/driver-trips.validation.js';
 import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/driver-trips.validation.js';
 import { PrivateObjectStorage } from '../src/modules/driver-onboarding/s3-document-storage.service.js';
 
@@ -46,6 +46,8 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
     findByIdForDriver: vi.fn().mockResolvedValue(null),
     setPendingStartSelfiePath: vi.fn().mockResolvedValue(true),
     startAssignedTrip: vi.fn().mockResolvedValue(null),
+    createExpenseReceiptUpload: vi.fn().mockResolvedValue(undefined),
+    createTripExpense: vi.fn().mockResolvedValue(true),
     ...overrides,
   };
 }
@@ -330,5 +332,76 @@ describe('Start trip', () => {
       message: 'Trip started successfully',
       data: startedTrip,
     }));
+  });
+});
+
+describe('Trip expenses', () => {
+  const ongoingTrip: TripRecord = { ...assignedTrip, status: 'ONGOING' };
+
+  it('issues a private S3 receipt upload key for an ongoing trip', async () => {
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip) });
+    const storage = makeStorage();
+    const result = await new DriverTripsService(repository, storage).requestExpenseReceiptUpload(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      { contentType: 'image/png' },
+    );
+
+    expect(result.objectKey).toMatch(new RegExp(`^trip-expense-receipts/${assignedTrip.driverId}/${assignedTrip.id}/`));
+    expect(storage.createUploadUrl).toHaveBeenCalledWith(result.objectKey, 'image/png');
+    expect(repository.createExpenseReceiptUpload).toHaveBeenCalledWith(
+      assignedTrip.id,
+      assignedTrip.driverId,
+      result.objectKey,
+      'image/png',
+    );
+  });
+
+  it('records an expense without requiring a receipt', async () => {
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip) });
+    const storage = makeStorage();
+
+    await new DriverTripsService(repository, storage).addExpense(assignedTrip.driverId, assignedTrip.id, {
+      type: 'fuel', amount: 1250.5, description: 'Diesel refill', receiptPath: null,
+    });
+
+    expect(repository.createTripExpense).toHaveBeenCalledWith({
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      type: 'FUEL',
+      amount: 1250.5,
+      description: 'Diesel refill',
+      receiptPath: null,
+    });
+    expect(storage.getObjectMetadata).not.toHaveBeenCalled();
+  });
+
+  it('verifies an S3 receipt and rejects reused or unissued receipt keys', async () => {
+    const repository = makeRepository({
+      findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip),
+      createTripExpense: vi.fn().mockResolvedValue(false),
+    });
+
+    await expect(new DriverTripsService(repository, makeStorage()).addExpense(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      { type: 'toll', amount: 45.5, receiptPath: 'trip-expense-receipts/key' },
+    )).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it('rejects expenses on a trip that is not ongoing', async () => {
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip) });
+
+    await expect(new DriverTripsService(repository, makeStorage()).addExpense(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      { type: 'parking', amount: 20 },
+    )).rejects.toMatchObject({ statusCode: 409, message: 'Expenses can only be added while a trip is ongoing' });
+    expect(repository.createTripExpense).not.toHaveBeenCalled();
+  });
+
+  it('validates expense amounts and receipt upload types', () => {
+    expect(() => parseAddTripExpenseRequest(assignedTrip.id, { type: 'fuel', amount: 10.123 })).toThrowError();
+    expect(() => parseAddTripExpenseRequest(assignedTrip.id, { type: 'other', amount: 10 })).toThrowError();
   });
 });

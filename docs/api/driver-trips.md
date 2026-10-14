@@ -1,8 +1,8 @@
 # Driver Trips API
 
-This document describes the currently implemented driver trip endpoints. Active-trip listing and
-trip start are available; closing, expenses, concerns, emergencies, and realtime updates are not
-yet implemented.
+This document describes the currently implemented driver trip endpoints. Active-trip listing,
+trip start, and in-trip expenses are available; closing, concerns, emergencies, and realtime
+updates are not yet implemented.
 
 Base URL:
 
@@ -267,6 +267,80 @@ Errors use the backend's standard error envelope:
 | `401` | Access token is missing, invalid, or expired. Refresh the session and retry once. |
 | `500` | Unexpected backend or database failure. Show a retry state. |
 
+## Add an expense
+
+Expenses can only be recorded while the authenticated driver's trip is `ongoing`. Supported types
+are `fuel`, `toll`, `parking`, `food`, and `accommodation`. A receipt is optional.
+
+### Optional: request a private receipt upload URL
+
+```http
+POST /api/v1/driver/trips/:tripId/expenses/receipt/upload-url
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+```
+
+```json
+{ "contentType": "image/jpeg" }
+```
+
+The API accepts `image/jpeg`, `image/png`, and `image/webp`, then returns a private, server-issued
+S3 key and signed PUT URL. Upload the raw image directly to the URL using the same content type;
+do not send the application Bearer token to S3.
+
+```json
+{
+  "success": true,
+  "data": {
+    "objectKey": "trip-expense-receipts/driver-id/trip-id/uuid",
+    "uploadUrl": "https://private-bucket.s3...",
+    "expiresAt": "2026-10-12T06:20:00.000Z"
+  }
+}
+```
+
+### Record the expense
+
+```http
+POST /api/v1/driver/trips/:tripId/expenses
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "type": "toll",
+  "amount": 45.5,
+  "description": "Vyttila toll plaza",
+  "receiptPath": "trip-expense-receipts/driver-id/trip-id/uuid"
+}
+```
+
+`amount` must be positive and have at most two decimal places. `description` and `receiptPath`
+may be omitted or `null`. If a receipt is supplied, it must be the exact server-issued key for
+this driver and trip; the backend verifies that its private S3 object is a JPEG, PNG, or WebP image
+between 1 byte and 10 MiB. A receipt key can be used for one expense only.
+
+### Success response
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Expense added successfully",
+  "data": { "ok": true }
+}
+```
+
+## Expense errors
+
+| HTTP status | When |
+| --- | --- |
+| `400` | Invalid expense type, amount, request field, receipt key, or S3 receipt metadata. |
+| `401` | Driver access token is missing, invalid, or expired. |
+| `404` | Trip does not exist or is not owned by the authenticated driver. |
+| `409` | Trip is not ongoing, it changed state during the request, or the receipt key was already consumed. |
+
 ## Curl example
 
 ```bash
@@ -278,7 +352,8 @@ curl http://localhost:3000/api/v1/driver/trips \
 
 The endpoints require the Trips migrations, including `20261014100000_add_trips`,
 `20261014110000_add_trip_start_details`, and `20261014120000_add_pending_trip_selfie_upload`.
-Deploy pending migrations before calling them in a new environment:
+`20261014130000_add_trip_expenses` is also required for expenses. Deploy pending migrations before
+calling the APIs in a new environment:
 
 ```bash
 cd backend

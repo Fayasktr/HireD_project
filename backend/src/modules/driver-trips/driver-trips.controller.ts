@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { sendSuccess } from '../../shared/utils/response.util.js';
 import { IDriverTripsService } from './driver-trips.service.js';
-import { parseStartSelfieUploadRequest, parseStartTripRequest } from './driver-trips.validation.js';
+import { parseAddTripExpenseRequest, parseExpenseReceiptUploadRequest, parseStartSelfieUploadRequest, parseStartTripRequest } from './driver-trips.validation.js';
 
 export class DriverTripsController {
   constructor(private readonly service: IDriverTripsService) {}
@@ -21,5 +21,17 @@ export class DriverTripsController {
     const { tripId, dto } = parseStartSelfieUploadRequest(req.params.tripId, req.body);
     const upload = await this.service.requestStartSelfieUpload(res.locals.driverId as string, tripId, dto);
     sendSuccess(res, upload, 'Start selfie upload URL created');
+  }
+
+  async requestExpenseReceiptUpload(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseExpenseReceiptUploadRequest(req.params.tripId, req.body);
+    const upload = await this.service.requestExpenseReceiptUpload(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, upload, 'Expense receipt upload URL created');
+  }
+
+  async addExpense(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseAddTripExpenseRequest(req.params.tripId, req.body);
+    await this.service.addExpense(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, { ok: true }, 'Expense added successfully');
   }
 }

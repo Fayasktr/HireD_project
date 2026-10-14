@@ -52,3 +52,22 @@ export interface StartSelfieUploadResult {
   uploadUrl: string;
   expiresAt: string;
 }
+
+export type TripExpenseType = 'fuel' | 'toll' | 'parking' | 'food' | 'accommodation';
+
+export interface AddTripExpenseDto {
+  type: TripExpenseType;
+  amount: number;
+  description?: string | null;
+  receiptPath?: string | null;
+}
+
+export interface RequestExpenseReceiptUploadDto {
+  contentType: 'image/jpeg' | 'image/png' | 'image/webp';
+}
+
+export interface ExpenseReceiptUploadResult {
+  objectKey: string;
+  uploadUrl: string;
+  expiresAt: string;
+}

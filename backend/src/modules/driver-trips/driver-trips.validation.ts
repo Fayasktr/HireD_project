@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BadRequestError } from '../../shared/errors/app.error.js';
-import { RequestStartSelfieUploadDto, StartTripDto } from './driver-trips.types.js';
+import { AddTripExpenseDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartTripDto } from './driver-trips.types.js';
 
 const coordinatesSchema = z.object({
   latitude: z.number().finite().min(-90).max(90),
@@ -15,6 +15,19 @@ const startTripSchema = z.object({
 
 const tripIdSchema = z.string().uuid();
 const requestStartSelfieUploadSchema = z.object({
+  contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+}).strict();
+const amountSchema = z.number().finite().positive().max(9_999_999_999.99).refine(
+  (amount) => Math.abs(amount * 100 - Math.round(amount * 100)) < Number.EPSILON,
+  'Amount must have at most 2 decimal places',
+);
+const addTripExpenseSchema = z.object({
+  type: z.enum(['fuel', 'toll', 'parking', 'food', 'accommodation']),
+  amount: amountSchema,
+  description: z.string().trim().min(1).max(1000).nullish(),
+  receiptPath: z.string().trim().min(1).max(512).nullish(),
+}).strict();
+const requestExpenseReceiptUploadSchema = z.object({
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
 }).strict();
 
@@ -43,4 +56,27 @@ export function parseStartSelfieUploadRequest(
     throw new BadRequestError('Request payload validation failed', details);
   }
   return { tripId: result.data.tripId, dto: result.data.body };
+}
+
+function parseTripRequest<T>(tripId: string, body: unknown, schema: z.ZodType<T>): { tripId: string; dto: T } {
+  const result = z.object({ tripId: tripIdSchema, body: schema }).safeParse({ tripId, body });
+  if (!result.success) {
+    const details = result.error.errors.map((issue) => ({
+      field: issue.path.join('.').replace(/^body\.?/, ''),
+      message: issue.message,
+    }));
+    throw new BadRequestError('Request payload validation failed', details);
+  }
+  return { tripId: result.data.tripId, dto: result.data.body as T };
+}
+
+export function parseAddTripExpenseRequest(tripId: string, body: unknown): { tripId: string; dto: AddTripExpenseDto } {
+  return parseTripRequest(tripId, body, addTripExpenseSchema);
+}
+
+export function parseExpenseReceiptUploadRequest(
+  tripId: string,
+  body: unknown,
+): { tripId: string; dto: RequestExpenseReceiptUploadDto } {
+  return parseTripRequest(tripId, body, requestExpenseReceiptUploadSchema);
 }

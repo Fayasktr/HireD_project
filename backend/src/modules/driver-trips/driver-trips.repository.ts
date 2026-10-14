@@ -35,6 +35,17 @@ export interface IDriverTripsRepository {
   findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null>;
   setPendingStartSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
   startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null>;
+  createExpenseReceiptUpload(tripId: string, driverId: string, objectKey: string, contentType: string): Promise<void>;
+  createTripExpense(input: CreateTripExpenseInput): Promise<boolean>;
+}
+
+export interface CreateTripExpenseInput {
+  tripId: string;
+  driverId: string;
+  type: 'FUEL' | 'TOLL' | 'PARKING' | 'FOOD' | 'ACCOMMODATION';
+  amount: number;
+  description: string | null;
+  receiptPath: string | null;
 }
 
 export interface StartAssignedTripInput {
@@ -100,6 +111,37 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       });
       if (result.count !== 1) return null;
       return tx.trip.findFirst({ where: { id: input.tripId, driverId: input.driverId } });
+    });
+  }
+
+  async createExpenseReceiptUpload(tripId: string, driverId: string, objectKey: string, contentType: string): Promise<void> {
+    const db = this.prisma as any;
+    await db.tripExpenseReceiptUpload.create({ data: { tripId, driverId, objectKey, contentType } });
+  }
+
+  async createTripExpense(input: CreateTripExpenseInput): Promise<boolean> {
+    const db = this.prisma as any;
+    return db.$transaction(async (tx: any) => {
+      const trip = await tx.trip.findFirst({ where: { id: input.tripId, driverId: input.driverId, status: 'ONGOING' } });
+      if (!trip) return false;
+      if (input.receiptPath) {
+        const receipt = await tx.tripExpenseReceiptUpload.updateMany({
+          where: { tripId: input.tripId, driverId: input.driverId, objectKey: input.receiptPath, consumedAt: null },
+          data: { consumedAt: new Date() },
+        });
+        if (receipt.count !== 1) return false;
+      }
+      await tx.tripExpense.create({
+        data: {
+          tripId: input.tripId,
+          driverId: input.driverId,
+          type: input.type,
+          amount: input.amount,
+          description: input.description,
+          receiptPath: input.receiptPath,
+        },
+      });
+      return true;
     });
   }
 }

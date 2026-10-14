@@ -14,6 +14,10 @@ import { AppError } from '../../../shared/errors/app.error.js';
 export interface ICompaniesController {
   createCompany(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getCompanyById(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  updateStatus(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  updateDetails(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  updateSplits(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  listCompanies(req: Request, res: Response, next?: NextFunction): Promise<void>;
 }
 
 export class CompaniesController implements ICompaniesController {
@@ -59,6 +63,117 @@ export class CompaniesController implements ICompaniesController {
         res,
         { company: company.toJSON() },
         'Company retrieved successfully.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
+  /**
+   * PATCH /api/v1/companies/:id/status
+   * Activates or deactivates a corporate account (US-014)
+   */
+  public async updateStatus(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const company = await this.companiesService.updateCompanyStatus(id, req.body);
+
+      sendSuccess(
+        res,
+        { company },
+        'Company status updated successfully.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
+  /**
+   * PATCH /api/v1/companies/:id
+   * Updates company profile details (US-013)
+   */
+  public async updateDetails(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const company = await this.companiesService.updateCompanyDetails(id, req.body);
+
+      sendSuccess(
+        res,
+        { company },
+        'Company details updated successfully.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
+  /**
+   * PATCH /api/v1/companies/:id/splits
+   * Updates commission split rates (US-016 / US-ADM-12)
+   */
+  public async updateSplits(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const company = await this.companiesService.updateCompanySplits(id, req.body);
+
+      sendSuccess(
+        res,
+        { company },
+        'Company splits updated successfully.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
+  /**
+   * GET /api/v1/companies
+   * Lists companies with pagination and optional filtering
+   */
+  public async listCompanies(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const result = await this.companiesService.listCompanies(req.query as any);
+
+      sendSuccess(
+        res,
+        result,
+        'Companies retrieved successfully.',
         200
       );
     } catch (error) {

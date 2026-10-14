@@ -9,7 +9,7 @@
 import crypto from 'node:crypto';
 import argon2 from 'argon2';
 import { logger } from '../../../shared/utils/logger.util.js';
-import { DuplicateError, NotFoundError } from '../../../shared/errors/app.error.js';
+import { DuplicateError, NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
 import { IEmailService } from '../../../shared/services/email/email.types.js';
 import { brevoEmailService } from '../../../shared/services/email/brevo.email.service.js';
 import {
@@ -18,6 +18,12 @@ import {
   CreateCompanyDto,
   CreateCompanyResult,
   CompanyEntity,
+  CompanyPublicDto,
+  UpdateCompanyStatusDto,
+  UpdateCompanyDetailsDto,
+  UpdateCompanySplitsDto,
+  ListCompaniesQueryDto,
+  PaginatedResult,
 } from '../types/companies.types.js';
 
 export class CompaniesService implements ICompaniesService {
@@ -125,5 +131,117 @@ export class CompaniesService implements ICompaniesService {
       throw new NotFoundError('Company', id);
     }
     return company;
+  }
+
+  /**
+   * Updates company active status (Point A: US-014)
+   */
+  public async updateCompanyStatus(id: string, dto: UpdateCompanyStatusDto): Promise<CompanyPublicDto> {
+    const company = await this.companiesRepository.findById(id);
+    if (!company) {
+      throw new NotFoundError('Company', id);
+    }
+
+    const updated = await this.companiesRepository.updateStatus(id, dto.isActive);
+
+    logger.info(
+      {
+        companyId: id,
+        previousStatus: company.isActive,
+        newStatus: dto.isActive,
+        reason: dto.reason,
+      },
+      'Company status updated successfully'
+    );
+
+    return updated.toJSON();
+  }
+
+  /**
+   * Updates company profile details (Point B: US-013)
+   */
+  public async updateCompanyDetails(id: string, dto: UpdateCompanyDetailsDto): Promise<CompanyPublicDto> {
+    const company = await this.companiesRepository.findById(id);
+    if (!company) {
+      throw new NotFoundError('Company', id);
+    }
+
+    if (dto.companyName && dto.companyName.trim().toLowerCase() !== company.companyName.toLowerCase()) {
+      const existing = await this.companiesRepository.findByName(dto.companyName.trim());
+      if (existing && existing.id !== id) {
+        throw new DuplicateError('Company', 'companyName', dto.companyName.trim());
+      }
+    }
+
+    const updated = await this.companiesRepository.update(id, dto);
+
+    logger.info(
+      {
+        companyId: id,
+        updatedFields: Object.keys(dto),
+      },
+      'Company details updated successfully'
+    );
+
+    return updated.toJSON();
+  }
+
+  /**
+   * Updates company commission split percentages (Point C: US-016 / US-ADM-12)
+   */
+  public async updateCompanySplits(id: string, dto: UpdateCompanySplitsDto): Promise<CompanyPublicDto> {
+    const company = await this.companiesRepository.findById(id);
+    if (!company) {
+      throw new NotFoundError('Company', id);
+    }
+
+    if (!CompanyEntity.validateSplitPercentages(dto.driverSplitPercent, dto.companySplitPercent)) {
+      throw new BadRequestError('The sum of driverSplitPercent and companySplitPercent must equal 100.00');
+    }
+
+    const updated = await this.companiesRepository.updateSplits(
+      id,
+      dto.driverSplitPercent,
+      dto.companySplitPercent
+    );
+
+    logger.info(
+      {
+        companyId: id,
+        driverSplitPercent: dto.driverSplitPercent,
+        companySplitPercent: dto.companySplitPercent,
+      },
+      'Company commission splits updated successfully'
+    );
+
+    return updated.toJSON();
+  }
+
+  /**
+   * Lists companies with pagination and optional filtering by isActive and search term
+   */
+  public async listCompanies(query: ListCompaniesQueryDto): Promise<PaginatedResult<CompanyPublicDto>> {
+    const page = query.page && query.page > 0 ? Number(query.page) : 1;
+    const limit = query.limit && query.limit > 0 ? Math.min(Number(query.limit), 100) : 10;
+    const skip = (page - 1) * limit;
+
+    const { items, total } = await this.companiesRepository.findAndCountAll({
+      skip,
+      take: limit,
+      search: query.search,
+      isActive: query.isActive,
+    });
+
+    const totalPages = Math.ceil(total / limit) || 0;
+
+    return {
+      items: items.map((c) => c.toJSON()),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+      },
+    };
   }
 }

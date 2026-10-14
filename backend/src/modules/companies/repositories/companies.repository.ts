@@ -6,11 +6,13 @@
  * ==============================================================================
  */
 
-import { PrismaClient, Company as PrismaCompany } from '@prisma/client';
+import { PrismaClient, Prisma, Company as PrismaCompany } from '@prisma/client';
 import { BasePrismaRepository } from '../../../shared/database/base.repository.js';
 import {
   CompanyEntity,
+  CompanyProps,
   CreateCompanyRepoInput,
+  FindCompaniesQueryOptions,
   ICompaniesRepository,
 } from '../types/companies.types.js';
 
@@ -85,6 +87,43 @@ export class PrismaCompaniesRepository
     }
   }
 
+  public async findAndCountAll(
+    options: FindCompaniesQueryOptions
+  ): Promise<{ items: CompanyEntity[]; total: number }> {
+    try {
+      const where: Prisma.CompanyWhereInput = {};
+      if (options.isActive !== undefined) {
+        where.isActive = options.isActive;
+      }
+      if (options.search && options.search.trim().length > 0) {
+        const term = options.search.trim();
+        where.OR = [
+          { companyName: { contains: term, mode: 'insensitive' } },
+          { contactPerson: { contains: term, mode: 'insensitive' } },
+          { contactEmail: { contains: term, mode: 'insensitive' } },
+          { contactPhone: { contains: term, mode: 'insensitive' } },
+        ];
+      }
+
+      const [records, total] = await this.prisma.$transaction([
+        this.prisma.company.findMany({
+          where,
+          skip: options.skip,
+          take: options.take,
+          orderBy: { createdAt: 'desc' },
+        }),
+        this.prisma.company.count({ where }),
+      ]);
+
+      return {
+        items: records.map((r) => this.toDomain(r)),
+        total,
+      };
+    } catch (error) {
+      this.handleError(error);
+    }
+  }
+
   public async existsByEmail(email: string): Promise<boolean> {
     try {
       const count = await this.prisma.company.count({
@@ -118,18 +157,54 @@ export class PrismaCompaniesRepository
     }
   }
 
-  public async update(id: string, item: Partial<CompanyEntity>): Promise<CompanyEntity> {
+  public async update(
+    id: string,
+    item: Partial<CompanyProps> | Partial<CompanyEntity>
+  ): Promise<CompanyEntity> {
     try {
       const record = await this.prisma.company.update({
         where: { id },
         data: {
-          companyName: item.companyName ? item.companyName.trim() : undefined,
-          contactPerson: item.contactPerson ? item.contactPerson.trim() : undefined,
-          contactEmail: item.contactEmail ? item.contactEmail.toLowerCase().trim() : undefined,
-          contactPhone: item.contactPhone ? item.contactPhone.trim() : undefined,
-          address: item.address ? item.address.trim() : undefined,
-          notes: item.notes !== undefined ? item.notes : undefined,
+          companyName: item.companyName !== undefined ? item.companyName.trim() : undefined,
+          contactPerson: item.contactPerson !== undefined ? item.contactPerson.trim() : undefined,
+          contactEmail: item.contactEmail !== undefined ? item.contactEmail.toLowerCase().trim() : undefined,
+          contactPhone: item.contactPhone !== undefined ? item.contactPhone.trim() : undefined,
+          address: item.address !== undefined ? item.address.trim() : undefined,
+          notes: item.notes !== undefined ? (item.notes ? item.notes.trim() : null) : undefined,
+          driverSplitPercent: item.driverSplitPercent !== undefined ? item.driverSplitPercent : undefined,
+          companySplitPercent: item.companySplitPercent !== undefined ? item.companySplitPercent : undefined,
           isActive: item.isActive !== undefined ? item.isActive : undefined,
+        },
+      });
+      return this.toDomain(record);
+    } catch (error) {
+      this.handleError(error, id);
+    }
+  }
+
+  public async updateStatus(id: string, isActive: boolean): Promise<CompanyEntity> {
+    try {
+      const record = await this.prisma.company.update({
+        where: { id },
+        data: { isActive },
+      });
+      return this.toDomain(record);
+    } catch (error) {
+      this.handleError(error, id);
+    }
+  }
+
+  public async updateSplits(
+    id: string,
+    driverSplitPercent: number,
+    companySplitPercent: number
+  ): Promise<CompanyEntity> {
+    try {
+      const record = await this.prisma.company.update({
+        where: { id },
+        data: {
+          driverSplitPercent,
+          companySplitPercent,
         },
       });
       return this.toDomain(record);

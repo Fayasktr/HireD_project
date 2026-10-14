@@ -12,11 +12,13 @@ import {
   CompaniesService,
   ICompaniesRepository,
   CompanyEntity,
+  CompanyProps,
   CreateCompanyRepoInput,
   CreateCompanyDto,
+  FindCompaniesQueryOptions,
 } from '../../src/modules/companies/index.js';
 import { IEmailService, SendCompanyWelcomeEmailInput, SendEmailResult } from '../../src/shared/services/email/email.types.js';
-import { DuplicateError, NotFoundError } from '../../src/shared/errors/app.error.js';
+import { DuplicateError, NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
 
 class InMemoryCompaniesRepository implements ICompaniesRepository {
   public companies = new Map<string, CompanyEntity>();
@@ -45,6 +47,28 @@ class InMemoryCompaniesRepository implements ICompaniesRepository {
     return Array.from(this.companies.values());
   }
 
+  public async findAndCountAll(
+    options: FindCompaniesQueryOptions
+  ): Promise<{ items: CompanyEntity[]; total: number }> {
+    let list = Array.from(this.companies.values());
+    if (options.isActive !== undefined) {
+      list = list.filter((c) => c.isActive === options.isActive);
+    }
+    if (options.search && options.search.trim().length > 0) {
+      const q = options.search.trim().toLowerCase();
+      list = list.filter(
+        (c) =>
+          c.companyName.toLowerCase().includes(q) ||
+          c.contactPerson.toLowerCase().includes(q) ||
+          c.contactEmail.toLowerCase().includes(q) ||
+          c.contactPhone.toLowerCase().includes(q)
+      );
+    }
+    const total = list.length;
+    const items = list.slice(options.skip, options.skip + options.take);
+    return { items, total };
+  }
+
   public async existsByEmail(email: string): Promise<boolean> {
     return (await this.findByEmail(email)) !== null;
   }
@@ -68,6 +92,61 @@ class InMemoryCompaniesRepository implements ICompaniesRepository {
     });
     this.companies.set(id, entity);
     return entity;
+  }
+
+  public async update(
+    id: string,
+    data: Partial<CompanyProps> | Partial<CompanyEntity>
+  ): Promise<CompanyEntity> {
+    const existing = this.companies.get(id);
+    if (!existing) {
+      throw new NotFoundError('Company', id);
+    }
+    const updated = new CompanyEntity({
+      id: existing.id,
+      companyName: data.companyName ?? existing.companyName,
+      contactPerson: data.contactPerson ?? existing.contactPerson,
+      contactEmail: data.contactEmail ?? existing.contactEmail,
+      contactPhone: data.contactPhone ?? existing.contactPhone,
+      address: data.address ?? existing.address,
+      notes: data.notes !== undefined ? data.notes : existing.notes,
+      passwordHash: existing.passwordHash,
+      driverSplitPercent: data.driverSplitPercent ?? existing.driverSplitPercent,
+      companySplitPercent: data.companySplitPercent ?? existing.companySplitPercent,
+      isActive: data.isActive !== undefined ? data.isActive : existing.isActive,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+    });
+    this.companies.set(id, updated);
+    return updated;
+  }
+
+  public async updateStatus(id: string, isActive: boolean): Promise<CompanyEntity> {
+    const existing = this.companies.get(id);
+    if (!existing) {
+      throw new NotFoundError('Company', id);
+    }
+    const updated = existing.withUpdatedStatus(isActive);
+    this.companies.set(id, updated);
+    return updated;
+  }
+
+  public async updateSplits(
+    id: string,
+    driverSplitPercent: number,
+    companySplitPercent: number
+  ): Promise<CompanyEntity> {
+    const existing = this.companies.get(id);
+    if (!existing) {
+      throw new NotFoundError('Company', id);
+    }
+    const updated = existing.withUpdatedSplits(driverSplitPercent, companySplitPercent);
+    this.companies.set(id, updated);
+    return updated;
+  }
+
+  public async exists(id: string): Promise<boolean> {
+    return this.companies.has(id);
   }
 }
 
@@ -195,6 +274,279 @@ describe('CompaniesService Unit Tests', () => {
 
     it('throws NotFoundError for non-existent company ID', async () => {
       await expect(service.getCompanyById(randomUUID())).rejects.toThrow(NotFoundError);
+    });
+  });
+
+  describe('updateCompanyStatus (US-014)', () => {
+    it('activates an inactive company successfully', async () => {
+      const created = await service.createCompany({
+        companyName: 'Fleet Dynamics',
+        contactPerson: 'Alice',
+        contactEmail: 'alice@fleet.com',
+        contactPhone: '+919876543210',
+        address: '123 Harbor Rd, Kochi',
+        driverSplitPercent: 80,
+        companySplitPercent: 20,
+      });
+
+      expect(created.company.isActive).toBe(false);
+
+      const updated = await service.updateCompanyStatus(created.company.id, {
+        isActive: true,
+        reason: 'KYC verified and approved',
+      });
+
+      expect(updated.id).toBe(created.company.id);
+      expect(updated.isActive).toBe(true);
+
+      const fetched = await service.getCompanyById(created.company.id);
+      expect(fetched.isActive).toBe(true);
+    });
+
+    it('deactivates an active company', async () => {
+      const created = await service.createCompany({
+        companyName: 'Cargo One',
+        contactPerson: 'Bob',
+        contactEmail: 'bob@cargo.com',
+        contactPhone: '+919876543211',
+        address: '456 Freight Ave, Kozhikode',
+        driverSplitPercent: 80,
+        companySplitPercent: 20,
+      });
+
+      await service.updateCompanyStatus(created.company.id, { isActive: true });
+      const deactivated = await service.updateCompanyStatus(created.company.id, {
+        isActive: false,
+        reason: 'Payment compliance issue',
+      });
+
+      expect(deactivated.isActive).toBe(false);
+    });
+
+    it('throws NotFoundError when updating non-existent company status', async () => {
+      await expect(
+        service.updateCompanyStatus(randomUUID(), { isActive: true })
+      ).rejects.toThrow(NotFoundError);
+    });
+  });
+
+  describe('updateCompanyDetails (US-013)', () => {
+    it('updates company name, contact person, phone, and address', async () => {
+      const created = await service.createCompany({
+        companyName: 'Old Fleet Name',
+        contactPerson: 'Old Contact',
+        contactEmail: 'contact@oldfleet.com',
+        contactPhone: '+919876543212',
+        address: 'Old Address, Trivandrum',
+        driverSplitPercent: 75,
+        companySplitPercent: 25,
+      });
+
+      const updated = await service.updateCompanyDetails(created.company.id, {
+        companyName: 'New Fleet Brand',
+        contactPerson: 'New Contact Person',
+        contactPhone: '+919999999999',
+        address: 'New HQ, Infopark, Kochi',
+        notes: 'Upgraded to premium tier',
+      });
+
+      expect(updated.companyName).toBe('New Fleet Brand');
+      expect(updated.contactPerson).toBe('New Contact Person');
+      expect(updated.contactPhone).toBe('+919999999999');
+      expect(updated.address).toBe('New HQ, Infopark, Kochi');
+      expect(updated.notes).toBe('Upgraded to premium tier');
+    });
+
+    it('throws DuplicateError when company name conflicts with another company', async () => {
+      await service.createCompany({
+        companyName: 'Unique Logistics Co',
+        contactPerson: 'Leader',
+        contactEmail: 'leader@unique.com',
+        contactPhone: '+919876543213',
+        address: 'Address 1',
+        driverSplitPercent: 70,
+        companySplitPercent: 30,
+      });
+
+      const second = await service.createCompany({
+        companyName: 'Second Logistics Co',
+        contactPerson: 'Leader 2',
+        contactEmail: 'leader2@unique.com',
+        contactPhone: '+919876543214',
+        address: 'Address 2',
+        driverSplitPercent: 70,
+        companySplitPercent: 30,
+      });
+
+      await expect(
+        service.updateCompanyDetails(second.company.id, {
+          companyName: 'Unique Logistics Co',
+        })
+      ).rejects.toThrow(DuplicateError);
+    });
+
+    it('allows updating other details without error when company name remains identical', async () => {
+      const created = await service.createCompany({
+        companyName: 'Unchanged Name Co',
+        contactPerson: 'Person',
+        contactEmail: 'person@unchanged.com',
+        contactPhone: '+919876543215',
+        address: 'Old Address',
+        driverSplitPercent: 70,
+        companySplitPercent: 30,
+      });
+
+      const updated = await service.updateCompanyDetails(created.company.id, {
+        companyName: 'Unchanged Name Co',
+        address: 'Updated Address Only',
+      });
+
+      expect(updated.address).toBe('Updated Address Only');
+    });
+
+    it('throws NotFoundError when updating details for non-existent company', async () => {
+      await expect(
+        service.updateCompanyDetails(randomUUID(), { companyName: 'Ghost Co' })
+      ).rejects.toThrow(NotFoundError);
+    });
+  });
+
+  describe('updateCompanySplits (US-016 / US-ADM-12)', () => {
+    it('successfully updates commission splits summing exactly to 100.00', async () => {
+      const created = await service.createCompany({
+        companyName: 'Split Test Co',
+        contactPerson: 'Manager',
+        contactEmail: 'manager@split.com',
+        contactPhone: '+919876543216',
+        address: 'Split Address',
+        driverSplitPercent: 70,
+        companySplitPercent: 30,
+      });
+
+      const updated = await service.updateCompanySplits(created.company.id, {
+        driverSplitPercent: 85,
+        companySplitPercent: 15,
+      });
+
+      expect(updated.driverSplitPercent).toBe(85);
+      expect(updated.companySplitPercent).toBe(15);
+    });
+
+    it('throws BadRequestError when splits do not sum to 100', async () => {
+      const created = await service.createCompany({
+        companyName: 'Invalid Split Co',
+        contactPerson: 'Manager',
+        contactEmail: 'invalid@split.com',
+        contactPhone: '+919876543217',
+        address: 'Split Address',
+        driverSplitPercent: 70,
+        companySplitPercent: 30,
+      });
+
+      await expect(
+        service.updateCompanySplits(created.company.id, {
+          driverSplitPercent: 60,
+          companySplitPercent: 30, // 90%
+        })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it('throws NotFoundError when company does not exist', async () => {
+      await expect(
+        service.updateCompanySplits(randomUUID(), {
+          driverSplitPercent: 80,
+          companySplitPercent: 20,
+        })
+      ).rejects.toThrow(NotFoundError);
+    });
+  });
+
+  describe('listCompanies', () => {
+    it('returns paginated companies with default pagination metadata', async () => {
+      for (let i = 1; i <= 15; i++) {
+        await repo.create({
+          companyName: `Batch Company ${i}`,
+          contactPerson: `Contact ${i}`,
+          contactEmail: `batch${i}@test.com`,
+          contactPhone: `+9198765432${i < 10 ? '0' + i : i}`,
+          address: `Address ${i}`,
+          notes: null,
+          passwordHash: 'dummy-hashed-password',
+          driverSplitPercent: 70,
+          companySplitPercent: 30,
+          isActive: false,
+        });
+      }
+
+      const page1 = await service.listCompanies({ page: 1, limit: 10 });
+      expect(page1.items).toHaveLength(10);
+      expect(page1.pagination.page).toBe(1);
+      expect(page1.pagination.limit).toBe(10);
+      expect(page1.pagination.total).toBe(15);
+      expect(page1.pagination.totalPages).toBe(2);
+
+      const page2 = await service.listCompanies({ page: 2, limit: 10 });
+      expect(page2.items).toHaveLength(5);
+      expect(page2.pagination.page).toBe(2);
+    });
+
+    it('filters companies by isActive status', async () => {
+      const c1 = await service.createCompany({
+        companyName: 'Active Alpha',
+        contactPerson: 'C1',
+        contactEmail: 'c1@filter.com',
+        contactPhone: '+919876540001',
+        address: 'A1',
+        driverSplitPercent: 70,
+        companySplitPercent: 30,
+      });
+      await service.updateCompanyStatus(c1.company.id, { isActive: true });
+
+      await service.createCompany({
+        companyName: 'Inactive Beta',
+        contactPerson: 'C2',
+        contactEmail: 'c2@filter.com',
+        contactPhone: '+919876540002',
+        address: 'A2',
+        driverSplitPercent: 70,
+        companySplitPercent: 30,
+      });
+
+      const activeOnly = await service.listCompanies({ isActive: true });
+      expect(activeOnly.items.every((c) => c.isActive === true)).toBe(true);
+
+      const inactiveOnly = await service.listCompanies({ isActive: false });
+      expect(inactiveOnly.items.every((c) => c.isActive === false)).toBe(true);
+    });
+
+    it('filters companies by search query', async () => {
+      await service.createCompany({
+        companyName: 'Malabar Express Logistics',
+        contactPerson: 'Mammootty',
+        contactEmail: 'malabar@express.com',
+        contactPhone: '+919876540003',
+        address: 'Calicut, Kerala',
+        driverSplitPercent: 80,
+        companySplitPercent: 20,
+      });
+
+      const searchResult = await service.listCompanies({ search: 'Malabar' });
+      expect(searchResult.items.length).toBeGreaterThanOrEqual(1);
+      expect(searchResult.items.some((c) => c.companyName === 'Malabar Express Logistics')).toBe(true);
+    });
+  });
+
+  describe('CompanyEntity domain validation helpers', () => {
+    it('validates splits that sum to 100.00 accurately', () => {
+      expect(CompanyEntity.validateSplitPercentages(70, 30)).toBe(true);
+      expect(CompanyEntity.validateSplitPercentages(100, 0)).toBe(true);
+      expect(CompanyEntity.validateSplitPercentages(0, 100)).toBe(true);
+      expect(CompanyEntity.validateSplitPercentages(65.5, 34.5)).toBe(true);
+
+      expect(CompanyEntity.validateSplitPercentages(50, 40)).toBe(false);
+      expect(CompanyEntity.validateSplitPercentages(-10, 110)).toBe(false);
+      expect(CompanyEntity.validateSplitPercentages(110, -10)).toBe(false);
+      expect(CompanyEntity.validateSplitPercentages(NaN, 50)).toBe(false);
     });
   });
 });

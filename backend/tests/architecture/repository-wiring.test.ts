@@ -4,8 +4,8 @@
 // ==============================================================================
 
 import { describe, it, expect, vi } from 'vitest';
-import { PrismaAuthRepository } from '../../src/modules/auth/auth.repository.js';
-import { UserEntity, UserRole, UserStatus } from '../../src/modules/auth/auth.types.js';
+import { PrismaAuthRepository } from '../../src/modules/auth/repositories/auth.repository.js';
+import { UserEntity, UserRole, UserStatus } from '../../src/modules/auth/types/auth.types.js';
 import { createApp } from '../../src/app.js';
 import { createAuthModule } from '../../src/modules/auth/index.js';
 

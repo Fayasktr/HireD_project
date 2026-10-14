@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BadRequestError, ConflictError } from '../src/shared/errors/app.error.js';
-import { IDriverOnboardingRepository } from '../src/modules/driver-onboarding/driver-onboarding.repository.js';
-import { DriverOnboardingService } from '../src/modules/driver-onboarding/driver-onboarding.service.js';
-import { DriverDocumentStorage } from '../src/modules/driver-onboarding/s3-document-storage.service.js';
-import { DriverSessionIssuer } from '../src/modules/driver-auth/driver-session.service.js';
+import { IDriverOnboardingRepository } from '../src/modules/driver-onboarding/repositories/driver-onboarding.repository.js';
+import { DriverOnboardingService } from '../src/modules/driver-onboarding/services/driver-onboarding.service.js';
+import { DriverDocumentStorage } from '../src/modules/driver-onboarding/services/s3-document-storage.service.js';
+import { DriverSessionIssuer } from '../src/modules/driver-auth/services/driver-session.service.js';
 
 const driver = {
   id: 'driver-1',

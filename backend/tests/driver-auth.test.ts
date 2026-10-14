@@ -13,10 +13,10 @@ const { createVerification } = vi.hoisted(() => ({
 vi.mock('../src/config/twilio.config.js', () => ({ twilioClient: { verify: { v2: { services: () => ({ verifications: { create: createVerification }, verificationChecks: { create: vi.fn().mockResolvedValue({ status: 'approved' }) } }) } } } }));
 import argon2 from 'argon2';
 import { ConflictError, ForbiddenError, UnauthorizedError } from '../src/shared/errors/app.error.js';
-import { DriverAuthService } from '../src/modules/driver-auth/driver-auth.service.js';
-import type { DriverRecord, IDriverAuthRepository } from '../src/modules/driver-auth/driver-auth.repository.js';
-import type { DriverProfile } from '../src/modules/driver-auth/driver-auth.types.js';
-import { onboardingTokenService } from '../src/modules/driver-onboarding/onboarding-token.service.js';
+import { DriverAuthService } from '../src/modules/driver-auth/services/driver-auth.service.js';
+import type { DriverRecord, IDriverAuthRepository } from '../src/modules/driver-auth/repositories/driver-auth.repository.js';
+import type { DriverProfile } from '../src/modules/driver-auth/types/driver-auth.types.js';
+import { onboardingTokenService } from '../src/modules/driver-onboarding/services/onboarding-token.service.js';
 
 function makeRepository(existing = false): IDriverAuthRepository {
   const driver: DriverRecord = { id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash: 'hash', status: 'PENDING_ONBOARDING' };

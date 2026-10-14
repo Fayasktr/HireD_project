@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Request, Response } from 'express';
 import { ConflictError, NotFoundError } from '../src/shared/errors/app.error.js';
-import { DriverTripsController } from '../src/modules/driver-trips/driver-trips.controller.js';
+import { DriverTripsController } from '../src/modules/driver-trips/controllers/driver-trips.controller.js';
 import {
   IDriverTripsRepository,
   PrismaDriverTripsRepository,
   TripRecord,
-} from '../src/modules/driver-trips/driver-trips.repository.js';
-import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-trips/driver-trips.service.js';
-import { parseAddTripExpenseRequest, parseRaiseTripConcernRequest, parseStartTripRequest } from '../src/modules/driver-trips/driver-trips.validation.js';
-import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/driver-trips.validation.js';
-import { PrivateObjectStorage } from '../src/modules/driver-onboarding/s3-document-storage.service.js';
+} from '../src/modules/driver-trips/repositories/driver-trips.repository.js';
+import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-trips/services/driver-trips.service.js';
+import { parseAddTripExpenseRequest, parseRaiseTripConcernRequest, parseStartTripRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
+import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
+import { PrivateObjectStorage } from '../src/modules/driver-onboarding/services/s3-document-storage.service.js';
 
 const assignedTrip: TripRecord = {
   id: '1d52b7b5-4595-47b2-a31d-4b53f2503e89',

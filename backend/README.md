@@ -118,7 +118,8 @@ admin module.
 
 Authenticated drivers can load their assigned and ongoing trips with
 `GET /api/v1/driver/trips`. Send the normal driver access token as a Bearer token. Closed trips
-and trips owned by another driver are excluded. See the
+and trips owned by another driver are excluded. Assigned trips can be started with
+`POST /api/v1/driver/trips/:tripId/start`. See the
 [Driver Trips API](../docs/api/driver-trips.md) for the complete response contract and field
 behavior.
 

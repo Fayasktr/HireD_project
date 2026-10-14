@@ -31,6 +31,17 @@ export interface TripRecord {
 
 export interface IDriverTripsRepository {
   findActiveByDriverId(driverId: string): Promise<TripRecord[]>;
+  findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null>;
+  startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null>;
+}
+
+export interface StartAssignedTripInput {
+  tripId: string;
+  driverId: string;
+  selfiePath: string;
+  clientTimestamp: Date;
+  startedAt: Date;
+  location?: { latitude: number; longitude: number } | null;
 }
 
 export class PrismaDriverTripsRepository implements IDriverTripsRepository {
@@ -47,6 +58,35 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         { status: 'desc' },
         { scheduledAt: 'asc' },
       ],
+    });
+  }
+
+  async findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null> {
+    const db = this.prisma as any;
+    return db.trip.findFirst({ where: { id: tripId, driverId } });
+  }
+
+  async startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null> {
+    const db = this.prisma as any;
+    return db.$transaction(async (tx: any) => {
+      const result = await tx.trip.updateMany({
+        where: {
+          id: input.tripId,
+          driverId: input.driverId,
+          status: 'ASSIGNED',
+          scheduledAt: { lte: input.startedAt },
+        },
+        data: {
+          status: 'ONGOING',
+          startSelfiePath: input.selfiePath,
+          startClientTimestamp: input.clientTimestamp,
+          startLatitude: input.location?.latitude ?? null,
+          startLongitude: input.location?.longitude ?? null,
+          startedAt: input.startedAt,
+        },
+      });
+      if (result.count !== 1) return null;
+      return tx.trip.findFirst({ where: { id: input.tripId, driverId: input.driverId } });
     });
   }
 }

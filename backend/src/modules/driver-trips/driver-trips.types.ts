@@ -36,3 +36,9 @@ export interface DriverTrip {
 export interface DriverTripsResult {
   trips: DriverTrip[];
 }
+
+export interface StartTripDto {
+  selfiePath: string;
+  timestamp: string;
+  location?: Coordinates | null;
+}

@@ -1,8 +1,8 @@
 # Driver Trips API
 
-This document describes the currently implemented driver trip endpoint. Only the active-trip list
-is available; starting, closing, expenses, concerns, emergencies, and realtime updates are not yet
-implemented.
+This document describes the currently implemented driver trip endpoints. Active-trip listing and
+trip start are available; closing, expenses, concerns, emergencies, and realtime updates are not
+yet implemented.
 
 Base URL:
 
@@ -110,6 +110,102 @@ When the driver has no active trips, `data.trips` is an empty array.
 The client should render the returned display fields rather than rebuilding company, route,
 contact, or schedule labels locally.
 
+## Start a trip
+
+Starts an assigned trip owned by the authenticated driver.
+
+```http
+POST /api/v1/driver/trips/:tripId/start
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+```
+
+### Request
+
+```json
+{
+  "selfiePath": "uploads/selfies/hd-1024.jpg",
+  "timestamp": "2026-10-12T05:04:30.000Z",
+  "location": {
+    "latitude": 9.9772,
+    "longitude": 76.2756
+  }
+}
+```
+
+| Field | Requirements |
+| --- | --- |
+| `selfiePath` | Required non-empty upload reference, at most 512 characters. |
+| `timestamp` | Required ISO-8601 UTC timestamp ending in `Z`. It records the device confirmation time for audit. |
+| `location` | Optional or `null`. Starting must not be blocked when GPS is unavailable. |
+| `location.latitude` | Number from `-90` through `90`. |
+| `location.longitude` | Number from `-180` through `180`. |
+
+Unknown request fields are rejected. Do not send `driverId`; ownership always comes from the
+access token.
+
+### Start rules
+
+- The trip must exist and belong to the authenticated driver.
+- Its current status must be `assigned`.
+- Its scheduled time must be at or before the server's current time.
+- The transition is conditional and atomic, so concurrent or retried requests cannot start the
+  same trip twice.
+- `startedAt` is the server timestamp. The client-provided `timestamp` does not control it.
+
+### Success response
+
+HTTP `200` returns the same complete Trip object used by the active-trip list, now with
+`status: "ongoing"`, `startLocked: false`, and a server-set `startedAt`:
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Trip started successfully",
+  "data": {
+    "id": "1d52b7b5-4595-47b2-a31d-4b53f2503e89",
+    "code": "HD-1024",
+    "driverId": "3a15a7da-3dc1-4772-b218-150e6376fc88",
+    "status": "ongoing",
+    "scheduledAt": "2026-10-12T05:00:00.000Z",
+    "scheduledLabel": "Today · 10:30 AM",
+    "isToday": true,
+    "startLocked": false,
+    "concernPending": false,
+    "pickup": { "latitude": 9.9772, "longitude": 76.2756 },
+    "destination": { "latitude": 10.0067, "longitude": 76.3626 },
+    "pickupAddress": "Marine Drive, Ernakulam",
+    "dropAddress": "Infopark, Kakkanad",
+    "routeShortLabel": "Marine Drive → Infopark",
+    "company": "Sharma Travels",
+    "vehicleNeeded": "Sedan (AC)",
+    "distanceKm": 14,
+    "etaMinutes": 35,
+    "contactName": "Nikhil Menon",
+    "contactPhone": "+919847012345",
+    "contactCompanyLabel": "On-site contact · Sharma Travels",
+    "notes": "Pickup from main lobby. Passenger has 2 suitcases.",
+    "startedAt": "2026-10-12T05:05:00.000Z",
+    "completedAt": null,
+    "walletCreditAmount": null
+  },
+  "meta": {
+    "timestamp": "2026-10-12T05:05:00.000Z",
+    "requestId": "optional-request-id"
+  }
+}
+```
+
+### Start errors
+
+| HTTP status | When |
+| --- | --- |
+| `400` | Invalid trip UUID, missing/invalid selfie reference, non-UTC timestamp, invalid coordinates, or unknown fields. |
+| `401` | Driver access token is missing, invalid, or expired. |
+| `404` | Trip does not exist or is not owned by the authenticated driver. |
+| `409` | Trip is not assigned, is scheduled for the future, or another request changed its state first. |
+
 ## Errors
 
 Errors use the backend's standard error envelope:
@@ -142,8 +238,9 @@ curl http://localhost:3000/api/v1/driver/trips \
 
 ## Database deployment
 
-The endpoint requires migration `20261014100000_add_trips`. Deploy pending migrations before
-calling it in a new environment:
+The endpoints require the Trips migrations, including `20261014100000_add_trips` and
+`20261014110000_add_trip_start_details`. Deploy pending migrations before calling them in a new
+environment:
 
 ```bash
 cd backend

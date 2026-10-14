@@ -7,5 +7,6 @@ export function createDriverTripsRouter(controller: DriverTripsController): Rout
   const router = Router();
   router.use(createDriverAccessTokenMiddleware());
   router.get('/', asyncHandler(controller.getMyTrips.bind(controller)));
+  router.post('/:tripId/start', asyncHandler(controller.startTrip.bind(controller)));
   return router;
 }

@@ -1,10 +1,12 @@
 import { IDriverTripsRepository, TripRecord } from './driver-trips.repository.js';
-import { DriverTrip, DriverTripsResult, TripStatus } from './driver-trips.types.js';
+import { ConflictError, NotFoundError } from '../../shared/errors/app.error.js';
+import { DriverTrip, DriverTripsResult, StartTripDto, TripStatus } from './driver-trips.types.js';
 
 const DISPLAY_TIME_ZONE = 'Asia/Kolkata';
 
 export interface IDriverTripsService {
   getMyTrips(driverId: string): Promise<DriverTripsResult>;
+  startTrip(driverId: string, tripId: string, dto: StartTripDto): Promise<DriverTrip>;
 }
 
 export class DriverTripsService implements IDriverTripsService {
@@ -17,6 +19,28 @@ export class DriverTripsService implements IDriverTripsService {
     const now = this.now();
     const records = await this.repository.findActiveByDriverId(driverId);
     return { trips: records.map((record) => this.toDriverTrip(record, now)) };
+  }
+
+  async startTrip(driverId: string, tripId: string, dto: StartTripDto): Promise<DriverTrip> {
+    const trip = await this.repository.findByIdForDriver(tripId, driverId);
+    if (!trip) throw new NotFoundError('Trip', tripId);
+    if (trip.status !== 'ASSIGNED') throw new ConflictError('Only an assigned trip can be started');
+
+    const startedAt = this.now();
+    if (trip.scheduledAt.getTime() > startedAt.getTime()) {
+      throw new ConflictError('Trip cannot be started before its scheduled time');
+    }
+
+    const startedTrip = await this.repository.startAssignedTrip({
+      tripId,
+      driverId,
+      selfiePath: dto.selfiePath,
+      clientTimestamp: new Date(dto.timestamp),
+      startedAt,
+      location: dto.location,
+    });
+    if (!startedTrip) throw new ConflictError('Trip is no longer available to start');
+    return this.toDriverTrip(startedTrip, startedAt);
   }
 
   private toDriverTrip(record: TripRecord, now: Date): DriverTrip {

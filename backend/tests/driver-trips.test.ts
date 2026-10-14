@@ -9,6 +9,8 @@ import {
 } from '../src/modules/driver-trips/driver-trips.repository.js';
 import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-trips/driver-trips.service.js';
 import { parseStartTripRequest } from '../src/modules/driver-trips/driver-trips.validation.js';
+import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/driver-trips.validation.js';
+import { PrivateObjectStorage } from '../src/modules/driver-onboarding/s3-document-storage.service.js';
 
 const assignedTrip: TripRecord = {
   id: '1d52b7b5-4595-47b2-a31d-4b53f2503e89',
@@ -32,6 +34,7 @@ const assignedTrip: TripRecord = {
   contactCompanyLabel: 'On-site contact · Sharma Travels',
   notes: 'Pickup from main lobby.',
   concernPending: false,
+  pendingStartSelfiePath: null,
   startedAt: null,
   completedAt: null,
   walletCreditAmount: null,
@@ -41,7 +44,16 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
   return {
     findActiveByDriverId: vi.fn().mockResolvedValue([]),
     findByIdForDriver: vi.fn().mockResolvedValue(null),
+    setPendingStartSelfiePath: vi.fn().mockResolvedValue(true),
     startAssignedTrip: vi.fn().mockResolvedValue(null),
+    ...overrides,
+  };
+}
+
+function makeStorage(overrides: Partial<PrivateObjectStorage> = {}): PrivateObjectStorage {
+  return {
+    createUploadUrl: vi.fn().mockResolvedValue({ uploadUrl: 'https://s3.example.test/upload', expiresAt: '2026-10-12T05:15:00.000Z' }),
+    getObjectMetadata: vi.fn().mockResolvedValue({ contentType: 'image/jpeg', sizeBytes: 1024 }),
     ...overrides,
   };
 }
@@ -68,6 +80,7 @@ describe('Get my trips', () => {
     });
     const service = new DriverTripsService(
       repository,
+      makeStorage(),
       () => new Date('2026-10-12T04:00:00.000Z'),
     );
 
@@ -108,13 +121,14 @@ describe('Get my trips', () => {
   it('returns an empty list when the driver has no active trips', async () => {
     const repository = makeRepository();
 
-    await expect(new DriverTripsService(repository).getMyTrips('driver-with-no-trips'))
+    await expect(new DriverTripsService(repository, makeStorage()).getMyTrips('driver-with-no-trips'))
       .resolves.toEqual({ trips: [] });
   });
 
   it('uses the authenticated driver and standard response envelope', async () => {
     const service = {
       getMyTrips: vi.fn().mockResolvedValue({ trips: [] }),
+      requestStartSelfieUpload: vi.fn(),
       startTrip: vi.fn(),
     } as IDriverTripsService;
     const response = {
@@ -145,12 +159,14 @@ describe('Start trip', () => {
   };
 
   it('atomically changes an owned assigned trip to ongoing', async () => {
-    const ongoingTrip: TripRecord = { ...assignedTrip, status: 'ONGOING', startedAt: serverTime };
+    const pendingTrip: TripRecord = { ...assignedTrip, pendingStartSelfiePath: dto.selfiePath };
+    const ongoingTrip: TripRecord = { ...pendingTrip, status: 'ONGOING', pendingStartSelfiePath: null, startedAt: serverTime };
     const repository = makeRepository({
-      findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip),
+      findByIdForDriver: vi.fn().mockResolvedValue(pendingTrip),
       startAssignedTrip: vi.fn().mockResolvedValue(ongoingTrip),
     });
-    const service = new DriverTripsService(repository, () => serverTime);
+    const storage = makeStorage();
+    const service = new DriverTripsService(repository, storage, () => serverTime);
 
     const result = await service.startTrip(assignedTrip.driverId, assignedTrip.id, dto);
 
@@ -169,6 +185,7 @@ describe('Start trip', () => {
       startedAt: serverTime.toISOString(),
       startLocked: false,
     });
+    expect(storage.getObjectMetadata).toHaveBeenCalledWith(dto.selfiePath);
   });
 
   it('uses a conditional update and stores null coordinates when GPS is unavailable', async () => {
@@ -191,10 +208,12 @@ describe('Start trip', () => {
         id: assignedTrip.id,
         driverId: assignedTrip.driverId,
         status: 'ASSIGNED',
+        pendingStartSelfiePath: dto.selfiePath,
         scheduledAt: { lte: serverTime },
       },
       data: {
         status: 'ONGOING',
+        pendingStartSelfiePath: null,
         startSelfiePath: dto.selfiePath,
         startClientTimestamp: new Date(dto.timestamp),
         startLatitude: null,
@@ -205,7 +224,7 @@ describe('Start trip', () => {
   });
 
   it('does not expose a trip owned by another driver', async () => {
-    const service = new DriverTripsService(makeRepository(), () => serverTime);
+    const service = new DriverTripsService(makeRepository(), makeStorage(), () => serverTime);
 
     await expect(service.startTrip('other-driver', assignedTrip.id, dto))
       .rejects.toBeInstanceOf(NotFoundError);
@@ -216,7 +235,7 @@ describe('Start trip', () => {
       findByIdForDriver: vi.fn().mockResolvedValue({ ...assignedTrip, status: 'ONGOING' }),
     });
 
-    await expect(new DriverTripsService(repository, () => serverTime)
+    await expect(new DriverTripsService(repository, makeStorage(), () => serverTime)
       .startTrip(assignedTrip.driverId, assignedTrip.id, dto))
       .rejects.toBeInstanceOf(ConflictError);
     expect(repository.startAssignedTrip).not.toHaveBeenCalled();
@@ -228,7 +247,7 @@ describe('Start trip', () => {
     });
     const beforeSchedule = new Date('2026-10-12T04:59:59.999Z');
 
-    await expect(new DriverTripsService(repository, () => beforeSchedule)
+    await expect(new DriverTripsService(repository, makeStorage(), () => beforeSchedule)
       .startTrip(assignedTrip.driverId, assignedTrip.id, dto))
       .rejects.toMatchObject({ statusCode: 409, message: 'Trip cannot be started before its scheduled time' });
     expect(repository.startAssignedTrip).not.toHaveBeenCalled();
@@ -244,10 +263,52 @@ describe('Start trip', () => {
     })).toThrowError();
   });
 
+  it('issues a server-owned S3 upload key for an assigned trip', async () => {
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip) });
+    const storage = makeStorage();
+    const result = await new DriverTripsService(repository, storage).requestStartSelfieUpload(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      { contentType: 'image/jpeg' },
+    );
+
+    expect(result).toMatchObject({ uploadUrl: 'https://s3.example.test/upload', expiresAt: '2026-10-12T05:15:00.000Z' });
+    expect(result.objectKey).toMatch(new RegExp(`^trip-selfies/${assignedTrip.driverId}/${assignedTrip.id}/`));
+    expect(storage.createUploadUrl).toHaveBeenCalledWith(result.objectKey, 'image/jpeg');
+    expect(repository.setPendingStartSelfiePath).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, result.objectKey);
+  });
+
+  it('rejects a selfie key that was not issued for this trip', async () => {
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip) });
+
+    await expect(new DriverTripsService(repository, makeStorage(), () => serverTime).startTrip(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      dto,
+    )).rejects.toMatchObject({ statusCode: 400, message: 'Selfie upload does not match the pending trip upload' });
+  });
+
+  it('rejects a pending selfie that cannot be verified in S3', async () => {
+    const pendingTrip = { ...assignedTrip, pendingStartSelfiePath: dto.selfiePath };
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(pendingTrip) });
+    const storage = makeStorage({ getObjectMetadata: vi.fn().mockRejectedValue(new Error('NotFound')) });
+
+    await expect(new DriverTripsService(repository, storage, () => serverTime).startTrip(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      dto,
+    )).rejects.toMatchObject({ statusCode: 400, message: 'Selfie upload could not be verified' });
+  });
+
+  it('validates the selfie upload content type', () => {
+    expect(() => parseStartSelfieUploadRequest(assignedTrip.id, { contentType: 'application/pdf' })).toThrowError();
+  });
+
   it('returns the updated trip through the standard response envelope', async () => {
     const startedTrip = { status: 'ongoing', startedAt: serverTime.toISOString() };
     const service = {
       getMyTrips: vi.fn(),
+      requestStartSelfieUpload: vi.fn(),
       startTrip: vi.fn().mockResolvedValue(startedTrip),
     } as unknown as IDriverTripsService;
     const response = {

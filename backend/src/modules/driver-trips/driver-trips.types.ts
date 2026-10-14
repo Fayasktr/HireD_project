@@ -42,3 +42,13 @@ export interface StartTripDto {
   timestamp: string;
   location?: Coordinates | null;
 }
+
+export interface RequestStartSelfieUploadDto {
+  contentType: 'image/jpeg' | 'image/png' | 'image/webp';
+}
+
+export interface StartSelfieUploadResult {
+  objectKey: string;
+  uploadUrl: string;
+  expiresAt: string;
+}

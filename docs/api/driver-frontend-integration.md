@@ -29,6 +29,7 @@ Every path below is relative to this origin. The currently available driver rout
 | Log out | `POST /api/v1/driver-auth/logout` | Refresh token in JSON body |
 | Load current driver | `GET /api/v1/driver-auth/me` | Access token |
 | Load active trips | `GET /api/v1/driver/trips` | Access token |
+| Request start-selfie upload | `POST /api/v1/driver/trips/:tripId/start-selfie/upload-url` | Access token |
 | Start a trip | `POST /api/v1/driver/trips/:tripId/start` | Access token |
 | Save vehicle | `PUT /api/v1/driver-onboarding/profile/vehicle` | Onboarding token |
 | Save driving location | `PUT /api/v1/driver-onboarding/profile/location` | Onboarding token |

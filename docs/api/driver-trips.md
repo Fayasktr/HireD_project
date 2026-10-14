@@ -114,6 +114,41 @@ contact, or schedule labels locally.
 
 Starts an assigned trip owned by the authenticated driver.
 
+### 1. Request a private selfie upload URL
+
+```http
+POST /api/v1/driver/trips/:tripId/start-selfie/upload-url
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+```
+
+```json
+{ "contentType": "image/jpeg" }
+```
+
+Allowed values are `image/jpeg`, `image/png`, and `image/webp`. The server generates an
+unpredictable S3 key for this driver and trip, records it as the pending selfie, and returns a
+short-lived signed URL:
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Start selfie upload URL created",
+  "data": {
+    "objectKey": "trip-selfies/driver-id/trip-id/uuid",
+    "uploadUrl": "https://private-bucket.s3...",
+    "expiresAt": "2026-10-12T05:15:00.000Z"
+  }
+}
+```
+
+Upload the raw image with HTTP `PUT` directly to `uploadUrl`, using the exact requested
+`Content-Type`. Do not send the app's Bearer token to S3. Keep the returned `objectKey` for the
+start request; it is not a public URL.
+
+### 2. Start with the returned object key
+
 ```http
 POST /api/v1/driver/trips/:tripId/start
 Authorization: Bearer <accessToken>
@@ -124,7 +159,7 @@ Content-Type: application/json
 
 ```json
 {
-  "selfiePath": "uploads/selfies/hd-1024.jpg",
+  "selfiePath": "trip-selfies/driver-id/trip-id/uuid",
   "timestamp": "2026-10-12T05:04:30.000Z",
   "location": {
     "latitude": 9.9772,
@@ -135,7 +170,7 @@ Content-Type: application/json
 
 | Field | Requirements |
 | --- | --- |
-| `selfiePath` | Required non-empty upload reference, at most 512 characters. |
+| `selfiePath` | Required object key returned by the selfie-upload endpoint, at most 512 characters. |
 | `timestamp` | Required ISO-8601 UTC timestamp ending in `Z`. It records the device confirmation time for audit. |
 | `location` | Optional or `null`. Starting must not be blocked when GPS is unavailable. |
 | `location.latitude` | Number from `-90` through `90`. |
@@ -149,6 +184,9 @@ access token.
 - The trip must exist and belong to the authenticated driver.
 - Its current status must be `assigned`.
 - Its scheduled time must be at or before the server's current time.
+- The selfie key must be the exact pending key issued for this driver and trip. Before starting,
+  the backend reads the private S3 object's metadata and accepts only JPEG, PNG, or WebP images
+  from 1 byte through 10 MiB.
 - The transition is conditional and atomic, so concurrent or retried requests cannot start the
   same trip twice.
 - `startedAt` is the server timestamp. The client-provided `timestamp` does not control it.
@@ -201,7 +239,7 @@ HTTP `200` returns the same complete Trip object used by the active-trip list, n
 
 | HTTP status | When |
 | --- | --- |
-| `400` | Invalid trip UUID, missing/invalid selfie reference, non-UTC timestamp, invalid coordinates, or unknown fields. |
+| `400` | Invalid trip UUID, invalid selfie-upload request, missing/invalid selfie key, absent or invalid S3 selfie, non-UTC timestamp, invalid coordinates, or unknown fields. |
 | `401` | Driver access token is missing, invalid, or expired. |
 | `404` | Trip does not exist or is not owned by the authenticated driver. |
 | `409` | Trip is not assigned, is scheduled for the future, or another request changed its state first. |
@@ -238,9 +276,9 @@ curl http://localhost:3000/api/v1/driver/trips \
 
 ## Database deployment
 
-The endpoints require the Trips migrations, including `20261014100000_add_trips` and
-`20261014110000_add_trip_start_details`. Deploy pending migrations before calling them in a new
-environment:
+The endpoints require the Trips migrations, including `20261014100000_add_trips`,
+`20261014110000_add_trip_start_details`, and `20261014120000_add_pending_trip_selfie_upload`.
+Deploy pending migrations before calling them in a new environment:
 
 ```bash
 cd backend

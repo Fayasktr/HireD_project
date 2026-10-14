@@ -1,17 +1,23 @@
+import { randomUUID } from 'node:crypto';
 import { IDriverTripsRepository, TripRecord } from './driver-trips.repository.js';
-import { ConflictError, NotFoundError } from '../../shared/errors/app.error.js';
-import { DriverTrip, DriverTripsResult, StartTripDto, TripStatus } from './driver-trips.types.js';
+import { BadRequestError, ConflictError, NotFoundError } from '../../shared/errors/app.error.js';
+import { PrivateObjectStorage } from '../driver-onboarding/s3-document-storage.service.js';
+import { DriverTrip, DriverTripsResult, RequestStartSelfieUploadDto, StartSelfieUploadResult, StartTripDto, TripStatus } from './driver-trips.types.js';
 
 const DISPLAY_TIME_ZONE = 'Asia/Kolkata';
+const ALLOWED_SELFIE_CONTENT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_SELFIE_SIZE_BYTES = 10 * 1024 * 1024;
 
 export interface IDriverTripsService {
   getMyTrips(driverId: string): Promise<DriverTripsResult>;
+  requestStartSelfieUpload(driverId: string, tripId: string, dto: RequestStartSelfieUploadDto): Promise<StartSelfieUploadResult>;
   startTrip(driverId: string, tripId: string, dto: StartTripDto): Promise<DriverTrip>;
 }
 
 export class DriverTripsService implements IDriverTripsService {
   constructor(
     private readonly repository: IDriverTripsRepository,
+    private readonly storage: PrivateObjectStorage,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -19,6 +25,23 @@ export class DriverTripsService implements IDriverTripsService {
     const now = this.now();
     const records = await this.repository.findActiveByDriverId(driverId);
     return { trips: records.map((record) => this.toDriverTrip(record, now)) };
+  }
+
+  async requestStartSelfieUpload(
+    driverId: string,
+    tripId: string,
+    dto: RequestStartSelfieUploadDto,
+  ): Promise<StartSelfieUploadResult> {
+    const trip = await this.repository.findByIdForDriver(tripId, driverId);
+    if (!trip) throw new NotFoundError('Trip', tripId);
+    if (trip.status !== 'ASSIGNED') throw new ConflictError('Only an assigned trip can receive a start selfie');
+
+    const objectKey = `trip-selfies/${driverId}/${tripId}/${randomUUID()}`;
+    const upload = await this.storage.createUploadUrl(objectKey, dto.contentType);
+    if (!(await this.repository.setPendingStartSelfiePath(tripId, driverId, objectKey))) {
+      throw new ConflictError('Trip is no longer available to start');
+    }
+    return { objectKey, ...upload };
   }
 
   async startTrip(driverId: string, tripId: string, dto: StartTripDto): Promise<DriverTrip> {
@@ -29,6 +52,21 @@ export class DriverTripsService implements IDriverTripsService {
     const startedAt = this.now();
     if (trip.scheduledAt.getTime() > startedAt.getTime()) {
       throw new ConflictError('Trip cannot be started before its scheduled time');
+    }
+    if (trip.pendingStartSelfiePath !== dto.selfiePath) {
+      throw new BadRequestError('Selfie upload does not match the pending trip upload');
+    }
+    let selfieMetadata: Awaited<ReturnType<PrivateObjectStorage['getObjectMetadata']>>;
+    try {
+      selfieMetadata = await this.storage.getObjectMetadata(dto.selfiePath);
+    } catch {
+      throw new BadRequestError('Selfie upload could not be verified');
+    }
+    if (!selfieMetadata.contentType || !ALLOWED_SELFIE_CONTENT_TYPES.has(selfieMetadata.contentType)) {
+      throw new BadRequestError('Selfie must be a JPEG, PNG, or WebP image');
+    }
+    if (!selfieMetadata.sizeBytes || selfieMetadata.sizeBytes > MAX_SELFIE_SIZE_BYTES) {
+      throw new BadRequestError('Selfie must be between 1 byte and 10 MiB');
     }
 
     const startedTrip = await this.repository.startAssignedTrip({

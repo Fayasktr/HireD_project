@@ -24,6 +24,7 @@ export interface TripRecord {
   contactCompanyLabel: string;
   notes: string | null;
   concernPending: boolean;
+  pendingStartSelfiePath: string | null;
   startedAt: Date | null;
   completedAt: Date | null;
   walletCreditAmount: DecimalLike | null;
@@ -32,6 +33,7 @@ export interface TripRecord {
 export interface IDriverTripsRepository {
   findActiveByDriverId(driverId: string): Promise<TripRecord[]>;
   findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null>;
+  setPendingStartSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
   startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null>;
 }
 
@@ -66,6 +68,15 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
     return db.trip.findFirst({ where: { id: tripId, driverId } });
   }
 
+  async setPendingStartSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean> {
+    const db = this.prisma as any;
+    const result = await db.trip.updateMany({
+      where: { id: tripId, driverId, status: 'ASSIGNED' },
+      data: { pendingStartSelfiePath: objectKey },
+    });
+    return result.count === 1;
+  }
+
   async startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null> {
     const db = this.prisma as any;
     return db.$transaction(async (tx: any) => {
@@ -74,10 +85,12 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           id: input.tripId,
           driverId: input.driverId,
           status: 'ASSIGNED',
+          pendingStartSelfiePath: input.selfiePath,
           scheduledAt: { lte: input.startedAt },
         },
         data: {
           status: 'ONGOING',
+          pendingStartSelfiePath: null,
           startSelfiePath: input.selfiePath,
           startClientTimestamp: input.clientTimestamp,
           startLatitude: input.location?.latitude ?? null,

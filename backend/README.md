@@ -114,6 +114,17 @@ object keys and file metadata; it does not store document numbers or permanent p
 driver to `PENDING_REVIEW`; review/approval endpoints are intentionally deferred to the future
 admin module.
 
+## Driver trips
+
+Authenticated drivers can load their assigned and ongoing trips with
+`GET /api/v1/driver/trips`. Send the normal driver access token as a Bearer token. Closed trips
+and trips owned by another driver are excluded. Assigned trips can be started with
+`POST /api/v1/driver/trips/:tripId/start`; first request a private S3 selfie upload URL from
+`POST /api/v1/driver/trips/:tripId/start-selfie/upload-url`. Ongoing trips can record fuel,
+toll, parking, food, or accommodation expenses, with optional private S3 receipt uploads. See the
+[Driver Trips API](../docs/api/driver-trips.md) for the complete response contract and field
+behavior.
+
 ### Curl example
 
 ```bash

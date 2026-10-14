@@ -8,18 +8,20 @@ export interface StoredObjectMetadata {
   sizeBytes: number | undefined;
 }
 
-export interface DriverDocumentStorage {
+export interface PrivateObjectStorage {
   createUploadUrl(objectKey: string, contentType: string): Promise<{ uploadUrl: string; expiresAt: string }>;
   getObjectMetadata(objectKey: string): Promise<StoredObjectMetadata>;
 }
 
+export type DriverDocumentStorage = PrivateObjectStorage;
+
 function bucket(): string {
-  if (!env.S3_DRIVER_DOCUMENTS_BUCKET) throw new Error('S3_DRIVER_DOCUMENTS_BUCKET is required to use driver onboarding');
+  if (!env.S3_DRIVER_DOCUMENTS_BUCKET) throw new Error('S3_DRIVER_DOCUMENTS_BUCKET is required to use private driver uploads');
   return env.S3_DRIVER_DOCUMENTS_BUCKET;
 }
 
 function client(): S3Client {
-  if (!env.AWS_REGION) throw new Error('AWS_REGION is required to use driver onboarding');
+  if (!env.AWS_REGION) throw new Error('AWS_REGION is required to use private driver uploads');
   return new S3Client({ region: env.AWS_REGION });
 }
 

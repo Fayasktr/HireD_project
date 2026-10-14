@@ -1,0 +1,270 @@
+/**
+ * ==============================================================================
+ * Shared Email Utility
+ * File: src/shared/utils/email.util.ts (Full Dot Notation per agent.md)
+ * Unified transactional email utility using Brevo REST API v3
+ * Accessible across all backend modules for customer, driver, and company emails
+ * ==============================================================================
+ */
+
+import { env } from '../../config/env.config.js';
+import { logger } from './logger.util.js';
+
+export interface SendEmailOptions {
+  toEmail: string;
+  toName?: string;
+  subject: string;
+  htmlContent: string;
+  textContent?: string;
+  senderEmail?: string;
+  senderName?: string;
+}
+
+export interface SendCompanyWelcomeEmailInput {
+  toEmail: string;
+  toName: string;
+  companyName: string;
+  password: string;
+  driverSplitPercent?: number | string;
+  companySplitPercent?: number | string;
+}
+
+export interface SendEmailResult {
+  success: boolean;
+  messageId?: string;
+  error?: string;
+}
+
+export interface IEmailService {
+  sendEmail(options: SendEmailOptions): Promise<SendEmailResult>;
+  sendCompanyWelcomeEmail(input: SendCompanyWelcomeEmailInput): Promise<SendEmailResult>;
+}
+
+export class EmailUtil implements IEmailService {
+  private readonly apiUrl = 'https://api.brevo.com/v3/smtp/email';
+  private readonly apiKey: string;
+  private readonly defaultSenderEmail: string;
+  private readonly defaultSenderName: string;
+
+  constructor(
+    apiKey: string = env.BREVO_API_KEY,
+    defaultSenderEmail: string = env.BREVO_SENDER_EMAIL,
+    defaultSenderName: string = env.BREVO_SENDER_NAME
+  ) {
+    this.apiKey = apiKey;
+    this.defaultSenderEmail = defaultSenderEmail;
+    this.defaultSenderName = defaultSenderName;
+  }
+
+  /**
+   * Generates modern responsive HTML email for new corporate company partners
+   */
+  private generateWelcomeHtml(input: SendCompanyWelcomeEmailInput): string {
+    const { companyName, toName, toEmail, password, driverSplitPercent, companySplitPercent } = input;
+    const splitInfo =
+      driverSplitPercent !== undefined && companySplitPercent !== undefined
+        ? `<div style="background-color: #f3f4f6; padding: 12px 16px; border-radius: 6px; margin: 16px 0;">
+            <p style="margin: 0; color: #4b5563; font-size: 14px;"><strong>Agreed Revenue Split:</strong></p>
+            <p style="margin: 4px 0 0; color: #111827; font-size: 15px;">Driver: <strong>${driverSplitPercent}%</strong> | Company: <strong>${companySplitPercent}%</strong></p>
+          </div>`
+        : '';
+
+    return `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Welcome to HireD</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f9fafb;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f9fafb; padding: 40px 20px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" style="max-width: 600px; background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); overflow: hidden;" cellspacing="0" cellpadding="0">
+          <!-- Header -->
+          <tr>
+            <td style="background-color: #1e3a8a; padding: 28px 32px; text-align: left;">
+              <h1 style="margin: 0; color: #ffffff; font-size: 22px; font-weight: 700; letter-spacing: 0.5px;">HireD Logistics Platform</h1>
+              <p style="margin: 6px 0 0; color: #bfdbfe; font-size: 14px;">Enterprise B2B Partner Portal</p>
+            </td>
+          </tr>
+
+          <!-- Content Body -->
+          <tr>
+            <td style="padding: 32px 32px 24px 32px;">
+              <h2 style="margin: 0 0 16px 0; color: #111827; font-size: 18px; font-weight: 600;">Welcome, ${toName}!</h2>
+              <p style="margin: 0 0 16px 0; color: #374151; font-size: 15px; line-height: 1.6;">
+                Your corporate fleet account for <strong>${companyName}</strong> has been created on the HireD platform.
+              </p>
+
+              ${splitInfo}
+
+              <!-- Credentials Card -->
+              <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin: 24px 0;">
+                <h3 style="margin: 0 0 12px 0; color: #1e293b; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Account Credentials</h3>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size: 14px;">
+                  <tr>
+                    <td style="padding: 6px 0; color: #64748b; width: 120px;">Login Email:</td>
+                    <td style="padding: 6px 0; color: #0f172a; font-weight: 600;">${toEmail}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding: 6px 0; color: #64748b;">Temporary Password:</td>
+                    <td style="padding: 6px 0; color: #0f172a; font-family: monospace; font-size: 15px; font-weight: 700; background-color: #f1f5f9; padding-left: 8px; border-radius: 4px;">${password}</td>
+                  </tr>
+                </table>
+              </div>
+
+              <!-- Security Notice -->
+              <div style="background-color: #fffbeb; border-left: 4px solid #f59e0b; padding: 12px 16px; border-radius: 0 6px 6px 0; margin-bottom: 24px;">
+                <p style="margin: 0; color: #92400e; font-size: 13px; line-height: 1.5;">
+                  <strong>Important Security Notice:</strong> Please sign in to your B2B Partner Portal and change your temporary password immediately upon your first login.
+                </p>
+              </div>
+
+              <!-- Button CTA -->
+              <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 28px 0;">
+                <tr>
+                  <td align="center" style="border-radius: 6px; background-color: #2563eb;">
+                    <a href="https://portal.hiredlogistics.com/login" target="_blank" style="font-size: 15px; font-family: sans-serif; font-weight: 600; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; display: inline-block;">
+                      Access B2B Partner Portal &rarr;
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin: 24px 0 0 0; color: #6b7280; font-size: 14px; line-height: 1.5;">
+                If you have any questions or require dedicated fleet support, reply directly to this email or contact your assigned account manager.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color: #f9fafb; padding: 20px 32px; border-top: 1px solid #e5e7eb; text-align: center;">
+              <p style="margin: 0; color: #9ca3af; font-size: 12px;">
+                &copy; 2026 HireD Logistics Platform. All rights reserved.
+              </p>
+              <p style="margin: 4px 0 0 0; color: #9ca3af; font-size: 12px;">
+                Automated Transactional Dispatch &bull; Please do not share credentials with unauthorized parties.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+    `.trim();
+  }
+
+  /**
+   * Sends a generic transactional email using Brevo REST API v3
+   */
+  public async sendEmail(options: SendEmailOptions): Promise<SendEmailResult> {
+    const {
+      toEmail,
+      toName,
+      subject,
+      htmlContent,
+      textContent,
+      senderEmail = this.defaultSenderEmail,
+      senderName = this.defaultSenderName,
+    } = options;
+
+    try {
+      const payload = {
+        sender: {
+          name: senderName,
+          email: senderEmail,
+        },
+        to: [
+          {
+            email: toEmail,
+            name: toName || toEmail,
+          },
+        ],
+        subject,
+        htmlContent,
+        ...(textContent ? { textContent } : {}),
+      };
+
+      const response = await fetch(this.apiUrl, {
+        method: 'POST',
+        headers: {
+          'accept': 'application/json',
+          'api-key': this.apiKey,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        logger.warn(
+          { statusCode: response.status, error: errorText, recipient: toEmail },
+          'Brevo email dispatch returned non-2xx response'
+        );
+        return {
+          success: false,
+          error: `Brevo API returned status ${response.status}: ${errorText}`,
+        };
+      }
+
+      const result = (await response.json()) as { messageId?: string };
+      logger.info(
+        { messageId: result.messageId, recipient: toEmail, subject },
+        'Brevo email dispatched successfully'
+      );
+
+      return {
+        success: true,
+        messageId: result.messageId,
+      };
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      logger.error(
+        { error: errorMessage, recipient: toEmail },
+        'Unexpected error during Brevo email dispatch'
+      );
+      return {
+        success: false,
+        error: errorMessage,
+      };
+    }
+  }
+
+  /**
+   * Specialized helper to send company welcome credentials email
+   */
+  public async sendCompanyWelcomeEmail(input: SendCompanyWelcomeEmailInput): Promise<SendEmailResult> {
+    const htmlContent = this.generateWelcomeHtml(input);
+    const subject = 'Welcome to HireD - Your B2B Company Account Credentials';
+
+    const result = await this.sendEmail({
+      toEmail: input.toEmail,
+      toName: input.toName,
+      subject,
+      htmlContent,
+    });
+
+    if (result.success) {
+      logger.info(
+        { messageId: result.messageId, recipient: input.toEmail, companyName: input.companyName },
+        'Brevo company welcome email dispatched successfully'
+      );
+    }
+
+    return result;
+  }
+}
+
+// Global shared singleton instance
+export const emailUtil = new EmailUtil();
+export const brevoEmailService = emailUtil; // Backwards compatible alias
+
+// Standalone functional exports
+export const sendEmail = (options: SendEmailOptions) => emailUtil.sendEmail(options);
+export const sendCompanyWelcomeEmail = (input: SendCompanyWelcomeEmailInput) =>
+  emailUtil.sendCompanyWelcomeEmail(input);

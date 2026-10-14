@@ -10,8 +10,7 @@ import crypto from 'node:crypto';
 import argon2 from 'argon2';
 import { logger } from '../../../shared/utils/logger.util.js';
 import { DuplicateError, NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
-import { IEmailService } from '../../../shared/services/email/email.types.js';
-import { brevoEmailService } from '../../../shared/services/email/brevo.email.service.js';
+import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
 import {
   ICompaniesService,
   ICompaniesRepository,
@@ -29,7 +28,7 @@ import {
 export class CompaniesService implements ICompaniesService {
   constructor(
     private readonly companiesRepository: ICompaniesRepository,
-    private readonly emailService: IEmailService = brevoEmailService
+    private readonly emailService: IEmailService = emailUtil
   ) {}
 
   /**

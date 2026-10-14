@@ -5,8 +5,9 @@ available driver endpoint, which token to send, the expected state transitions, 
 from failures. It is intentionally framework-independent: the same contract applies to Flutter,
 React Native, web, or any other client.
 
-For field-level onboarding examples, see [Driver Onboarding API](./driver-onboarding.md). For the
-individual authentication endpoint reference, see [Driver Auth API](./driver-auth.md).
+For field-level onboarding examples, see [Driver Onboarding API](./driver-onboarding.md). See
+[Driver Auth API](./driver-auth.md) for authentication and [Driver Trips API](./driver-trips.md)
+for the active-trip payload.
 
 ## 1. Configure the API client
 
@@ -27,6 +28,7 @@ Every path below is relative to this origin. The currently available driver rout
 | Refresh a session | `POST /api/v1/driver-auth/refresh` | Refresh token in JSON body |
 | Log out | `POST /api/v1/driver-auth/logout` | Refresh token in JSON body |
 | Load current driver | `GET /api/v1/driver-auth/me` | Access token |
+| Load active trips | `GET /api/v1/driver/trips` | Access token |
 | Save vehicle | `PUT /api/v1/driver-onboarding/profile/vehicle` | Onboarding token |
 | Save driving location | `PUT /api/v1/driver-onboarding/profile/location` | Onboarding token |
 | Start document upload | `POST /api/v1/driver-onboarding/documents/:type/upload-url` | Onboarding token |
@@ -85,7 +87,7 @@ The backend has three different JWTs. They are not interchangeable.
 
 | Token | Returned by | Send it to | Lifetime / behavior |
 | --- | --- | --- | --- |
-| `accessToken` | Login, refresh, first approved onboarding status | Driver authenticated endpoints, currently `/driver-auth/me` | Short-lived (default: 15 minutes) |
+| `accessToken` | Login, refresh, first approved onboarding status | Driver authenticated endpoints, including `/driver-auth/me` and `/driver/trips` | Short-lived (default: 15 minutes) |
 | `refreshToken` | Login, refresh, first approved onboarding status | Only `/driver-auth/refresh` and `/driver-auth/logout`, in JSON body | Default: 7 days; rotated after a successful refresh |
 | `onboardingToken` | Registration, login/refresh while pending | Only `/driver-onboarding/*` as a bearer token | Default: 7 days |
 

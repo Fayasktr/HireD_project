@@ -114,6 +114,14 @@ object keys and file metadata; it does not store document numbers or permanent p
 driver to `PENDING_REVIEW`; review/approval endpoints are intentionally deferred to the future
 admin module.
 
+## Driver trips
+
+Authenticated drivers can load their assigned and ongoing trips with
+`GET /api/v1/driver/trips`. Send the normal driver access token as a Bearer token. Closed trips
+and trips owned by another driver are excluded. See the
+[Driver Trips API](../docs/api/driver-trips.md) for the complete response contract and field
+behavior.
+
 ### Curl example
 
 ```bash

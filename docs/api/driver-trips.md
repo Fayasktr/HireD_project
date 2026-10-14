@@ -1,0 +1,151 @@
+# Driver Trips API
+
+This document describes the currently implemented driver trip endpoint. Only the active-trip list
+is available; starting, closing, expenses, concerns, emergencies, and realtime updates are not yet
+implemented.
+
+Base URL:
+
+```text
+/api/v1/driver/trips
+```
+
+## Authentication
+
+Send the driver access token returned by login or token refresh:
+
+```http
+Authorization: Bearer <accessToken>
+```
+
+The backend takes the driver ID exclusively from the verified token. The client cannot request
+another driver's trips by supplying a driver ID.
+
+## Get my active trips
+
+```http
+GET /api/v1/driver/trips
+Authorization: Bearer <accessToken>
+```
+
+The endpoint has no request body or query parameters. It returns only trips owned by the
+authenticated driver whose status is `assigned` or `ongoing`. Closed trips are omitted.
+
+Ongoing trips are returned first. Within the same status, trips are ordered by `scheduledAt` in
+ascending order. The endpoint is not paginated.
+
+### Success response
+
+HTTP `200`:
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Trips retrieved successfully",
+  "data": {
+    "trips": [
+      {
+        "id": "1d52b7b5-4595-47b2-a31d-4b53f2503e89",
+        "code": "HD-1024",
+        "driverId": "3a15a7da-3dc1-4772-b218-150e6376fc88",
+        "status": "assigned",
+        "scheduledAt": "2026-10-12T05:00:00.000Z",
+        "scheduledLabel": "Today · 10:30 AM",
+        "isToday": true,
+        "startLocked": true,
+        "concernPending": false,
+        "pickup": {
+          "latitude": 9.9772,
+          "longitude": 76.2756
+        },
+        "destination": {
+          "latitude": 10.0067,
+          "longitude": 76.3626
+        },
+        "pickupAddress": "Marine Drive, Ernakulam",
+        "dropAddress": "Infopark, Kakkanad",
+        "routeShortLabel": "Marine Drive → Infopark",
+        "company": "Sharma Travels",
+        "vehicleNeeded": "Sedan (AC)",
+        "distanceKm": 14,
+        "etaMinutes": 35,
+        "contactName": "Nikhil Menon",
+        "contactPhone": "+919847012345",
+        "contactCompanyLabel": "On-site contact · Sharma Travels",
+        "notes": "Pickup from main lobby. Passenger has 2 suitcases.",
+        "startedAt": null,
+        "completedAt": null,
+        "walletCreditAmount": null
+      }
+    ]
+  },
+  "meta": {
+    "timestamp": "2026-10-12T04:00:00.000Z",
+    "requestId": "optional-request-id"
+  }
+}
+```
+
+When the driver has no active trips, `data.trips` is an empty array.
+
+### Field behavior
+
+| Field | Behavior |
+| --- | --- |
+| `id` | Internal stable trip UUID. Use this for future trip-specific API routes. |
+| `code` | Human-facing trip reference. |
+| `driverId` | Internal UUID of the authenticated trip owner. |
+| `status` | `assigned` or `ongoing` from this endpoint. |
+| `scheduledAt` | ISO-8601 UTC timestamp. |
+| `scheduledLabel` | Server-generated display label in `Asia/Kolkata`, such as `Today · 10:30 AM`, `Tomorrow · 10:30 AM`, or `Oct 14 · 10:30 AM`. |
+| `isToday` | Whether the schedule falls on today's date in `Asia/Kolkata`. |
+| `startLocked` | `true` when an assigned trip's scheduled time is still in the future; always `false` for an ongoing trip. |
+| `concernPending` | Whether a pre-trip concern is awaiting review. |
+| `pickup`, `destination` | Decimal-degree latitude and longitude values. |
+| `routeShortLabel`, `notes` | Nullable display fields. |
+| `startedAt`, `completedAt` | ISO-8601 UTC timestamps when present. |
+| `walletCreditAmount` | Nullable decimal amount; normally `null` for active trips. |
+
+The client should render the returned display fields rather than rebuilding company, route,
+contact, or schedule labels locally.
+
+## Errors
+
+Errors use the backend's standard error envelope:
+
+```json
+{
+  "success": false,
+  "statusCode": 401,
+  "error": {
+    "code": "UNAUTHORIZED",
+    "message": "A driver access token is required",
+    "details": null
+  },
+  "timestamp": "2026-10-12T04:00:00.000Z",
+  "requestId": "optional-request-id"
+}
+```
+
+| HTTP status | Meaning |
+| --- | --- |
+| `401` | Access token is missing, invalid, or expired. Refresh the session and retry once. |
+| `500` | Unexpected backend or database failure. Show a retry state. |
+
+## Curl example
+
+```bash
+curl http://localhost:3000/api/v1/driver/trips \
+  -H 'Authorization: Bearer <accessToken>'
+```
+
+## Database deployment
+
+The endpoint requires migration `20261014100000_add_trips`. Deploy pending migrations before
+calling it in a new environment:
+
+```bash
+cd backend
+npm run prisma:migrate:deploy
+```

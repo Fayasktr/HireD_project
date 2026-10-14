@@ -9,8 +9,7 @@
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
-import { IEmailService } from '../../shared/services/email/email.types.js';
-import { brevoEmailService } from '../../shared/services/email/brevo.email.service.js';
+import { IEmailService, emailUtil } from '../../shared/utils/email.util.js';
 import { ICompaniesRepository, ICompaniesService } from './types/companies.types.js';
 import { PrismaCompaniesRepository } from './repositories/companies.repository.js';
 import { CompaniesService } from './services/companies.service.js';
@@ -34,7 +33,7 @@ export interface CompaniesModule {
 
 export function createCompaniesModule(
   dbClientOrRepository: PrismaClient | ICompaniesRepository = defaultPrisma,
-  emailService: IEmailService = brevoEmailService
+  emailService: IEmailService = emailUtil
 ): CompaniesModule {
   const repository =
     typeof (dbClientOrRepository as ICompaniesRepository).create === 'function'

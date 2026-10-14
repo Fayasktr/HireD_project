@@ -15,7 +15,7 @@ import {
   CreateCompanyRepoInput,
   CreateCompanyDto,
 } from '../../src/modules/companies/index.js';
-import { IEmailService, SendCompanyWelcomeEmailInput, SendEmailResult } from '../../src/shared/services/email/email.types.js';
+import { IEmailService, SendCompanyWelcomeEmailInput, SendEmailResult } from '../../src/shared/utils/email.util.js';
 import { DuplicateError, NotFoundError } from '../../src/shared/errors/app.error.js';
 
 class InMemoryCompaniesRepository implements ICompaniesRepository {

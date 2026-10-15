@@ -1,0 +1,40 @@
+/// Central place for Trip Management HTTP paths.
+///
+/// Change a path here when the backend renames a route — nowhere else.
+class TripManagementEndpointManager {
+  TripManagementEndpointManager._();
+
+  static const String _base = '/driver/trips';
+
+  /// `GET /api/v1/driver/trips`
+  static String get tripsGettingApiEndpoint => _base;
+
+  /// `POST /api/v1/driver/trips/:tripId/start-selfie/upload-url`
+  static String tripStartSelfieUploadUrlApiEndpoint(String tripId) =>
+      '$_base/$tripId/start-selfie/upload-url';
+
+  /// `POST /api/v1/driver/trips/:tripId/start`
+  static String tripStartingApiEndpoint(String tripId) =>
+      '$_base/$tripId/start';
+
+  /// `POST /api/v1/driver/trips/:tripId/expenses/receipt/upload-url`
+  static String tripExpenseReceiptUploadUrlApiEndpoint(String tripId) =>
+      '$_base/$tripId/expenses/receipt/upload-url';
+
+  /// `POST /api/v1/driver/trips/:tripId/expenses`
+  static String tripExpenseAddingApiEndpoint(String tripId) =>
+      '$_base/$tripId/expenses';
+
+  /// `POST /api/v1/driver/trips/:tripId/emergencies`
+  static String tripEmergencyReportingApiEndpoint(String tripId) =>
+      '$_base/$tripId/emergencies';
+
+  /// `POST /api/v1/driver/trips/:tripId/close`
+  static String tripClosingApiEndpoint(String tripId) =>
+      '$_base/$tripId/close';
+
+  /// Reserved for when concerns ship on the backend.
+  /// `POST /api/v1/driver/trips/:tripId/concerns`
+  static String tripConcernRaisingApiEndpoint(String tripId) =>
+      '$_base/$tripId/concerns';
+}

@@ -1,3 +1,4 @@
+import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/trips/data/datasources/trip_remote_datasource.dart';
 import 'package:driver_app/features/trips/data/exceptions/trip_remote_exceptions.dart';
@@ -21,6 +22,14 @@ class TripRepositoryImpl implements TripRepository {
       return Right(await run());
     } on WrongOtpException catch (e) {
       return Left(ValidationFailure(e.message));
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on ConflictException catch (e) {
+      return Left(ConflictFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
     } on Exception catch (e) {
       final message = e.toString().toLowerCase();
       if (message.contains('network') ||

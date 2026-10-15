@@ -1,0 +1,360 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:driver_app/core/constants/api_constants.dart';
+import 'package:driver_app/core/error/exceptions.dart';
+import 'package:driver_app/core/storage/token_manager.dart';
+import 'package:driver_app/features/trips/data/datasources/trip_remote_datasource.dart';
+import 'package:driver_app/features/trips/data/exceptions/trip_remote_exceptions.dart';
+import 'package:driver_app/features/trips/data/models/trip_model.dart';
+import 'package:driver_app/features/trips/data/models/trip_upload_url_model.dart';
+import 'package:driver_app/features/trips/data/trip_management_endpoint_manager.dart';
+import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
+import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
+import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
+import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
+import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
+import 'package:http/http.dart' as http;
+
+/// Live [TripRemoteDataSource] against `/api/v1/driver/trips`.
+///
+/// [selfiePath] / [receiptPath] arguments from the app are **local file paths**.
+/// This class requests a signed upload URL, PUTs the file to S3, then sends the
+/// returned `objectKey` to the trip APIs.
+class TripRemoteDataSourceImpl implements TripRemoteDataSource {
+  TripRemoteDataSourceImpl({
+    required this._tokens,
+    http.Client? client,
+  }) : _client = client ?? http.Client();
+
+  final TokenManager _tokens;
+  final http.Client _client;
+
+  @override
+  Future<List<Trip>> fetchDriverTrips() async {
+    final decoded = await _sendJson(
+      method: 'GET',
+      path: TripManagementEndpointManager.tripsGettingApiEndpoint,
+      fallbackMessage: 'Failed to load trips',
+    );
+    final data = _dataMap(decoded);
+    final rawTrips = data['trips'];
+    if (rawTrips is! List) return const [];
+
+    return rawTrips
+        .whereType<Map<String, dynamic>>()
+        .map(TripModel.fromJson)
+        .map((m) => m.toEntity())
+        .toList(growable: false);
+  }
+
+  @override
+  Future<Trip> startTrip({
+    required String tripId,
+    required String selfiePath,
+    required DateTime timestamp,
+    TripLocation? location,
+  }) async {
+    final contentType = _contentTypeForPath(selfiePath);
+    final upload = await _requestUploadUrl(
+      path: TripManagementEndpointManager.tripStartSelfieUploadUrlApiEndpoint(
+        tripId,
+      ),
+      contentType: contentType,
+      fallbackMessage: 'Failed to create selfie upload URL',
+    );
+
+    await _uploadFileToS3(
+      uploadUrl: upload.uploadUrl,
+      file: File(selfiePath),
+      contentType: contentType,
+    );
+
+    final decoded = await _sendJson(
+      method: 'POST',
+      path: TripManagementEndpointManager.tripStartingApiEndpoint(tripId),
+      body: {
+        'selfiePath': upload.objectKey,
+        'timestamp': _utcIso(timestamp),
+        'location': _locationJson(location),
+      },
+      fallbackMessage: 'Failed to start trip',
+    );
+
+    return TripModel.fromJson(_dataMap(decoded)).toEntity();
+  }
+
+  @override
+  Future<void> addExpense({
+    required String tripId,
+    required ExpenseType type,
+    required double amount,
+    String? description,
+    String? receiptPath,
+  }) async {
+    String? receiptObjectKey;
+    final localReceipt = receiptPath?.trim();
+    if (localReceipt != null && localReceipt.isNotEmpty) {
+      final contentType = _contentTypeForPath(localReceipt);
+      final upload = await _requestUploadUrl(
+        path: TripManagementEndpointManager
+            .tripExpenseReceiptUploadUrlApiEndpoint(tripId),
+        contentType: contentType,
+        fallbackMessage: 'Failed to create receipt upload URL',
+      );
+      await _uploadFileToS3(
+        uploadUrl: upload.uploadUrl,
+        file: File(localReceipt),
+        contentType: contentType,
+      );
+      receiptObjectKey = upload.objectKey;
+    }
+
+    await _sendJson(
+      method: 'POST',
+      path: TripManagementEndpointManager.tripExpenseAddingApiEndpoint(tripId),
+      body: {
+        'type': type.name,
+        'amount': amount,
+        'description': description,
+        'receiptPath': receiptObjectKey,
+      },
+      fallbackMessage: 'Failed to add expense',
+    );
+  }
+
+  @override
+  Future<void> raiseConcern({
+    required String tripId,
+    required ConcernReason reason,
+    String? description,
+  }) async {
+    // Backend has not shipped concerns yet (see Driver Trips API intro).
+    throw const ServerException(
+      'Raise concern is not available on the server yet',
+    );
+  }
+
+  @override
+  Future<void> reportEmergency({
+    required String tripId,
+    required EmergencyCategory category,
+    TripLocation? location,
+  }) async {
+    await _sendJson(
+      method: 'POST',
+      path: TripManagementEndpointManager.tripEmergencyReportingApiEndpoint(
+        tripId,
+      ),
+      body: {
+        'category': category.name,
+        'location': _locationJson(location),
+      },
+      fallbackMessage: 'Failed to report emergency',
+    );
+  }
+
+  @override
+  Future<CloseTripResult> verifyTripOtp({
+    required String tripId,
+    required String otp,
+    required DateTime timestamp,
+    TripLocation? location,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'POST',
+      path: TripManagementEndpointManager.tripClosingApiEndpoint(tripId),
+      body: {
+        'otp': otp,
+        'timestamp': _utcIso(timestamp),
+        'location': _locationJson(location),
+      },
+      fallbackMessage: 'Unable to verify trip closure',
+      mapBadRequestToWrongOtp: true,
+    );
+
+    final data = _dataMap(decoded);
+    final tripJson = data['trip'];
+    if (tripJson is! Map<String, dynamic>) {
+      throw const ServerException('Invalid close-trip response');
+    }
+
+    final trip = TripModel.fromJson(tripJson).toEntity();
+    final credit = _asDouble(data['walletCreditAmount']) ??
+        trip.walletCreditAmount ??
+        0;
+
+    return CloseTripResult(
+      trip: trip,
+      walletCreditAmount: credit,
+      newWalletBalance: _asDouble(data['newWalletBalance']),
+      durationLabel: data['durationLabel'] as String?,
+    );
+  }
+
+  Future<TripUploadUrlModel> _requestUploadUrl({
+    required String path,
+    required String contentType,
+    required String fallbackMessage,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'POST',
+      path: path,
+      body: {'contentType': contentType},
+      fallbackMessage: fallbackMessage,
+    );
+    final model = TripUploadUrlModel.fromJson(_dataMap(decoded));
+    if (model.objectKey.isEmpty || model.uploadUrl.isEmpty) {
+      throw const ServerException('Invalid upload URL response');
+    }
+    return model;
+  }
+
+  Future<void> _uploadFileToS3({
+    required String uploadUrl,
+    required File file,
+    required String contentType,
+  }) async {
+    try {
+      if (!await file.exists()) {
+        throw const ServerException('Image file is missing');
+      }
+      final length = await file.length();
+      final request = http.StreamedRequest('PUT', Uri.parse(uploadUrl))
+        ..headers['Content-Type'] = contentType
+        ..contentLength = length;
+
+      file.openRead().listen(
+        request.sink.add,
+        onError: request.sink.addError,
+        onDone: request.sink.close,
+        cancelOnError: true,
+      );
+
+      final streamed = await _client.send(request);
+      final response = await http.Response.fromStream(streamed);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw const ServerException('Failed to upload file to storage');
+      }
+    } on ServerException {
+      rethrow;
+    } on SocketException {
+      throw const NetworkException();
+    } on http.ClientException {
+      throw const NetworkException();
+    } catch (_) {
+      throw const NetworkException();
+    }
+  }
+
+  Future<Map<String, dynamic>> _sendJson({
+    required String method,
+    required String path,
+    Map<String, dynamic>? body,
+    required String fallbackMessage,
+    bool mapBadRequestToWrongOtp = false,
+  }) async {
+    final token = await _tokens.readAccessBearer();
+    if (token == null || token.isEmpty) {
+      throw const UnauthorizedException();
+    }
+
+    final uri = Uri.parse('${ApiConstants.baseUrl}$path');
+
+    try {
+      final request = http.Request(method, uri)
+        ..headers.addAll({
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        });
+      if (method != 'GET' && body != null) {
+        request.body = jsonEncode(body);
+      }
+
+      final streamed = await _client.send(request);
+      final response = await http.Response.fromStream(streamed);
+      final decoded = response.body.isNotEmpty
+          ? jsonDecode(response.body) as Map<String, dynamic>
+          : <String, dynamic>{};
+
+      final message = _errorMessage(decoded) ??
+          decoded['message'] as String? ??
+          fallbackMessage;
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return decoded;
+      }
+      if (response.statusCode == 401) {
+        throw UnauthorizedException(message);
+      }
+      if (response.statusCode == 409) {
+        throw ConflictException(message);
+      }
+      if (response.statusCode == 400 || response.statusCode == 422) {
+        if (mapBadRequestToWrongOtp) {
+          throw WrongOtpException(message);
+        }
+        throw ServerException(message);
+      }
+      throw ServerException(message);
+    } on UnauthorizedException {
+      rethrow;
+    } on ConflictException {
+      rethrow;
+    } on WrongOtpException {
+      rethrow;
+    } on ServerException {
+      rethrow;
+    } on FormatException {
+      throw const ServerException('Invalid response from server');
+    } on SocketException {
+      throw const NetworkException();
+    } on http.ClientException {
+      throw const NetworkException();
+    } catch (_) {
+      throw const NetworkException();
+    }
+  }
+
+  Map<String, dynamic> _dataMap(Map<String, dynamic> decoded) {
+    final data = decoded['data'];
+    if (data is Map<String, dynamic>) return data;
+    return decoded;
+  }
+
+  String? _errorMessage(Map<String, dynamic> decoded) {
+    final error = decoded['error'];
+    if (error is Map<String, dynamic>) {
+      return error['message'] as String?;
+    }
+    return null;
+  }
+
+  Map<String, dynamic>? _locationJson(TripLocation? location) {
+    if (location == null) return null;
+    return {
+      'latitude': location.latitude,
+      'longitude': location.longitude,
+    };
+  }
+
+  String _utcIso(DateTime value) {
+    final utc = value.toUtc();
+    final iso = utc.toIso8601String();
+    return iso.endsWith('Z') ? iso : '${iso}Z';
+  }
+
+  String _contentTypeForPath(String path) {
+    final lower = path.toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    return 'image/jpeg';
+  }
+
+  double? _asDouble(Object? value) {
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
+  }
+}

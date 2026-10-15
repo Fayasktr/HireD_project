@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BadRequestError } from '../../../shared/errors/app.error.js';
-import { AddTripExpenseDto, RaiseTripConcernDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartTripDto } from '../types/driver-trips.types.js';
+import { AddTripExpenseDto, CloseTripDto, RaiseTripConcernDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartTripDto } from '../types/driver-trips.types.js';
 
 const coordinatesSchema = z.object({
   latitude: z.number().finite().min(-90).max(90),
@@ -11,6 +11,9 @@ const startTripSchema = z.object({
   selfiePath: z.string().trim().min(1).max(512),
   timestamp: z.string().datetime({ offset: false }),
   location: coordinatesSchema.nullish(),
+}).strict();
+const closeTripSchema = z.object({
+  otp: z.string().regex(/^\d{6}$/, 'OTP must be exactly 6 digits'),
 }).strict();
 
 const tripIdSchema = z.string().uuid();
@@ -49,6 +52,10 @@ export function parseStartTripRequest(tripId: string, body: unknown): { tripId: 
     throw new BadRequestError('Request payload validation failed', details);
   }
   return { tripId: result.data.tripId, dto: result.data.body };
+}
+
+export function parseCloseTripRequest(tripId: string, body: unknown): { tripId: string; dto: CloseTripDto } {
+  return parseTripRequest(tripId, body, closeTripSchema);
 }
 
 export function parseStartSelfieUploadRequest(

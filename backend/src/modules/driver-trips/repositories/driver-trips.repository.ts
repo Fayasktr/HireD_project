@@ -25,6 +25,7 @@ export interface TripRecord {
   contactCompanyLabel: string;
   notes: string | null;
   concernPending: boolean;
+  dropOtp?: string | null;
   pendingStartSelfiePath: string | null;
   startedAt: Date | null;
   completedAt: Date | null;
@@ -37,6 +38,7 @@ export interface IDriverTripsRepository {
   markConcernPending(tripId: string, driverId: string, concern: RaiseTripConcernDto): Promise<boolean>;
   setPendingStartSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
   startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null>;
+  closeOngoingTrip(input: CloseOngoingTripInput): Promise<TripRecord | null>;
   createExpenseReceiptUpload(tripId: string, driverId: string, objectKey: string, contentType: string): Promise<void>;
   createTripExpense(input: CreateTripExpenseInput): Promise<boolean>;
 }
@@ -57,6 +59,13 @@ export interface StartAssignedTripInput {
   clientTimestamp: Date;
   startedAt: Date;
   location?: { latitude: number; longitude: number } | null;
+}
+
+export interface CloseOngoingTripInput {
+  tripId: string;
+  driverId: string;
+  otp: string;
+  completedAt: Date;
 }
 
 export class PrismaDriverTripsRepository implements IDriverTripsRepository {
@@ -124,6 +133,23 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           startLongitude: input.location?.longitude ?? null,
           startedAt: input.startedAt,
         },
+      });
+      if (result.count !== 1) return null;
+      return tx.trip.findFirst({ where: { id: input.tripId, driverId: input.driverId } });
+    });
+  }
+
+  async closeOngoingTrip(input: CloseOngoingTripInput): Promise<TripRecord | null> {
+    const db = this.prisma as any;
+    return db.$transaction(async (tx: any) => {
+      const result = await tx.trip.updateMany({
+        where: {
+          id: input.tripId,
+          driverId: input.driverId,
+          status: 'ONGOING',
+          dropOtp: input.otp,
+        },
+        data: { status: 'CLOSED', completedAt: input.completedAt },
       });
       if (result.count !== 1) return null;
       return tx.trip.findFirst({ where: { id: input.tripId, driverId: input.driverId } });

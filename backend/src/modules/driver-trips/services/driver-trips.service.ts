@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { IDriverTripsRepository, TripRecord } from '../repositories/driver-trips.repository.js';
 import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/errors/app.error.js';
 import { PrivateObjectStorage } from '../../driver-onboarding/services/s3-document-storage.service.js';
-import { AddTripExpenseDto, DriverTrip, DriverTripsResult, ExpenseReceiptUploadResult, RaiseTripConcernDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartSelfieUploadResult, StartTripDto, TripStatus } from '../types/driver-trips.types.js';
+import { AddTripExpenseDto, CloseTripDto, DriverTrip, DriverTripsResult, ExpenseReceiptUploadResult, RaiseTripConcernDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartSelfieUploadResult, StartTripDto, TripStatus } from '../types/driver-trips.types.js';
 
 const DISPLAY_TIME_ZONE = 'Asia/Kolkata';
 const ALLOWED_SELFIE_CONTENT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -15,6 +15,7 @@ export interface IDriverTripsService {
   raiseConcern(driverId: string, tripId: string, dto: RaiseTripConcernDto): Promise<void>;
   requestStartSelfieUpload(driverId: string, tripId: string, dto: RequestStartSelfieUploadDto): Promise<StartSelfieUploadResult>;
   startTrip(driverId: string, tripId: string, dto: StartTripDto): Promise<DriverTrip>;
+  closeTrip(driverId: string, tripId: string, dto: CloseTripDto): Promise<DriverTrip>;
   requestExpenseReceiptUpload(driverId: string, tripId: string, dto: RequestExpenseReceiptUploadDto): Promise<ExpenseReceiptUploadResult>;
   addExpense(driverId: string, tripId: string, dto: AddTripExpenseDto): Promise<void>;
 }
@@ -93,6 +94,18 @@ export class DriverTripsService implements IDriverTripsService {
     });
     if (!startedTrip) throw new ConflictError('Trip is no longer available to start');
     return this.toDriverTrip(startedTrip, startedAt);
+  }
+
+  async closeTrip(driverId: string, tripId: string, dto: CloseTripDto): Promise<DriverTrip> {
+    const trip = await this.repository.findByIdForDriver(tripId, driverId);
+    if (!trip) throw new NotFoundError('Trip', tripId);
+    if (trip.status !== 'ONGOING') throw new ConflictError('Only an ongoing trip can be closed');
+    if (trip.dropOtp !== dto.otp) throw new BadRequestError('Invalid drop-off OTP');
+
+    const completedAt = this.now();
+    const closedTrip = await this.repository.closeOngoingTrip({ tripId, driverId, otp: dto.otp, completedAt });
+    if (!closedTrip) throw new ConflictError('Trip is no longer available to close');
+    return this.toDriverTrip(closedTrip, completedAt);
   }
 
   async requestExpenseReceiptUpload(

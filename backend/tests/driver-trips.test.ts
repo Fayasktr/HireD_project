@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Request, Response } from 'express';
-import { ConflictError, NotFoundError } from '../src/shared/errors/app.error.js';
+import { BadRequestError, ConflictError, NotFoundError } from '../src/shared/errors/app.error.js';
 import { DriverTripsController } from '../src/modules/driver-trips/controllers/driver-trips.controller.js';
 import {
   IDriverTripsRepository,
@@ -8,7 +8,7 @@ import {
   TripRecord,
 } from '../src/modules/driver-trips/repositories/driver-trips.repository.js';
 import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-trips/services/driver-trips.service.js';
-import { parseAddTripExpenseRequest, parseRaiseTripConcernRequest, parseStartTripRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
+import { parseAddTripExpenseRequest, parseCloseTripRequest, parseRaiseTripConcernRequest, parseStartTripRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
 import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
 import { PrivateObjectStorage } from '../src/modules/driver-onboarding/services/s3-document-storage.service.js';
 
@@ -47,6 +47,7 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
     markConcernPending: vi.fn().mockResolvedValue(true),
     setPendingStartSelfiePath: vi.fn().mockResolvedValue(true),
     startAssignedTrip: vi.fn().mockResolvedValue(null),
+    closeOngoingTrip: vi.fn().mockResolvedValue(null),
     createExpenseReceiptUpload: vi.fn().mockResolvedValue(undefined),
     createTripExpense: vi.fn().mockResolvedValue(true),
     ...overrides,
@@ -458,5 +459,86 @@ describe('Trip expenses', () => {
   it('validates expense amounts and receipt upload types', () => {
     expect(() => parseAddTripExpenseRequest(assignedTrip.id, { type: 'fuel', amount: 10.123 })).toThrowError();
     expect(() => parseAddTripExpenseRequest(assignedTrip.id, { type: 'other', amount: 10 })).toThrowError();
+  });
+});
+
+describe('Close trip', () => {
+  const serverTime = new Date('2026-10-16T00:55:00.000Z');
+  const dto = { otp: '482193' };
+  const ongoingTrip: TripRecord = { ...assignedTrip, status: 'ONGOING', dropOtp: dto.otp, startedAt: serverTime };
+
+  it('closes an owned ongoing trip when the six-digit OTP matches', async () => {
+    const closedTrip: TripRecord = { ...ongoingTrip, status: 'CLOSED', completedAt: serverTime };
+    const repository = makeRepository({
+      findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip),
+      closeOngoingTrip: vi.fn().mockResolvedValue(closedTrip),
+    });
+
+    const result = await new DriverTripsService(repository, makeStorage(), () => serverTime)
+      .closeTrip(assignedTrip.driverId, assignedTrip.id, dto);
+
+    expect(repository.closeOngoingTrip).toHaveBeenCalledWith({
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      otp: dto.otp,
+      completedAt: serverTime,
+    });
+    expect(result).toMatchObject({ status: 'closed', completedAt: serverTime.toISOString() });
+  });
+
+  it('rejects invalid OTPs and non-ongoing trips', async () => {
+    const wrongOtpRepository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip) });
+    await expect(new DriverTripsService(wrongOtpRepository, makeStorage()).closeTrip(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      { otp: '000000' },
+    )).rejects.toBeInstanceOf(BadRequestError);
+    expect(wrongOtpRepository.closeOngoingTrip).not.toHaveBeenCalled();
+
+    const assignedRepository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip) });
+    await expect(new DriverTripsService(assignedRepository, makeStorage()).closeTrip(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      dto,
+    )).rejects.toMatchObject({ statusCode: 409, message: 'Only an ongoing trip can be closed' });
+  });
+
+  it('uses an atomic ongoing-trip update with the supplied OTP', async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const findFirst = vi.fn().mockResolvedValue({ ...ongoingTrip, status: 'CLOSED', completedAt: serverTime });
+    const transaction = vi.fn(async (operation) => operation({ trip: { updateMany, findFirst } }));
+    const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
+
+    await repository.closeOngoingTrip({
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      otp: dto.otp,
+      completedAt: serverTime,
+    });
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: assignedTrip.id, driverId: assignedTrip.driverId, status: 'ONGOING', dropOtp: dto.otp },
+      data: { status: 'CLOSED', completedAt: serverTime },
+    });
+  });
+
+  it('validates a six-digit OTP and returns the closed trip response', async () => {
+    expect(() => parseCloseTripRequest(assignedTrip.id, { otp: '48219' })).toThrowError();
+    expect(() => parseCloseTripRequest(assignedTrip.id, { otp: '482193', extra: true })).toThrowError();
+    expect(() => parseCloseTripRequest(assignedTrip.id, dto)).not.toThrowError();
+
+    const closedTrip = { id: assignedTrip.id, status: 'closed' };
+    const service = { closeTrip: vi.fn().mockResolvedValue(closedTrip) } as unknown as IDriverTripsService;
+    const response = { locals: { driverId: assignedTrip.driverId }, status: vi.fn().mockReturnThis(), json: vi.fn() } as unknown as Response;
+    const request = { params: { tripId: assignedTrip.id }, body: dto } as unknown as Request;
+
+    await new DriverTripsController(service).closeTrip(request, response);
+
+    expect(service.closeTrip).toHaveBeenCalledWith(assignedTrip.driverId, assignedTrip.id, dto);
+    expect(response.json).toHaveBeenCalledWith(expect.objectContaining({
+      success: true,
+      message: 'Trip closed successfully',
+      data: closedTrip,
+    }));
   });
 });

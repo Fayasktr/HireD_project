@@ -43,6 +43,10 @@ export interface StartTripDto {
   location?: Coordinates | null;
 }
 
+export interface CloseTripDto {
+  otp: string;
+}
+
 export type TripConcernReason = 'scheduleConflict' | 'familyEmergency' | 'vehicleIssue' | 'unableToReachPickup' | 'other';
 
 export interface RaiseTripConcernDto {

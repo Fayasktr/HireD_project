@@ -1,7 +1,7 @@
 # Driver Trips API
 
 This document describes the currently implemented driver trip endpoints. Active-trip listing,
-trip start, and in-trip expenses are available; closing, concerns, emergencies, and realtime
+trip start, trip closure, and in-trip expenses are available; concerns, emergencies, and realtime
 updates are not yet implemented.
 
 Base URL:
@@ -243,6 +243,37 @@ HTTP `200` returns the same complete Trip object used by the active-trip list, n
 | `401` | Driver access token is missing, invalid, or expired. |
 | `404` | Trip does not exist or is not owned by the authenticated driver. |
 | `409` | Trip is not assigned, is scheduled for the future, or another request changed its state first. |
+
+## Close a trip
+
+Closes an ongoing trip owned by the authenticated driver after verifying its six-digit drop-off OTP.
+
+```http
+POST /api/v1/driver/trips/:tripId/close
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+```
+
+```json
+{ "otp": "482193" }
+```
+
+The OTP must contain exactly six digits. The client must not send a `driverId`; ownership always
+comes from the access token.
+
+### Success response
+
+HTTP `200` returns the completed Trip object with `status: "closed"` and a server-set
+`completedAt`. Closed trips no longer appear in `GET /api/v1/driver/trips`.
+
+### Close errors
+
+| HTTP status | When |
+| --- | --- |
+| `400` | Invalid request body or invalid drop-off OTP. |
+| `401` | Driver access token is missing, invalid, or expired. |
+| `404` | Trip does not exist or is not owned by the authenticated driver. |
+| `409` | Trip is not ongoing or another request already closed it. |
 
 ## Errors
 

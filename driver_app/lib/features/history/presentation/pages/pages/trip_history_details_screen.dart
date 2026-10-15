@@ -50,6 +50,7 @@ class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
   @override
   void initState() {
     super.initState();
+    // PHASE1-DUMMY: defaults to FakeTripHistoryRepository via HistoryInjector.
     _getDetails =
         widget.getTripHistoryDetails ?? HistoryInjector.createGetTripHistoryDetails();
     if (widget.listSummary != null) {

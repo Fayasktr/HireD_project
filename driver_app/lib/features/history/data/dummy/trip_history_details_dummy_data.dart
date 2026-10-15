@@ -7,9 +7,11 @@ import 'package:driver_app/features/history/domain/entities/trip_issue_summary.d
 import 'package:driver_app/features/history/domain/entities/trip_payout.dart';
 import 'package:driver_app/features/history/domain/value_objects/trip_outcome.dart';
 
-/// Phase 1 dummy data — all 12 details variants for driver Ramesh Kumar.
+/// PHASE1-DUMMY — single hard-coded data source for Trip History UI.
 ///
-/// Spec: `trip_history_details_feature_description.md` §10.
+/// All 12 details variants for driver Ramesh Kumar (details §10).
+/// Also backs the list via [asListSummaries] + [FakeTripHistoryRepository].
+/// Remove or replace when Phase 3 wires the live API.
 class TripHistoryDetailsDummyData {
   TripHistoryDetailsDummyData._();
 

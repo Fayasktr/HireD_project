@@ -9,7 +9,7 @@ import 'package:driver_app/features/history/domain/value_objects/history_period.
 import 'package:driver_app/features/history/domain/value_objects/trip_outcome.dart';
 import 'package:fpdart/fpdart.dart';
 
-/// In-memory repository backed by section-10 dummy data (Phase 1 UI).
+/// PHASE1-DUMMY — in-memory repository backed by [TripHistoryDetailsDummyData].
 class FakeTripHistoryRepository implements TripHistoryRepository {
   const FakeTripHistoryRepository({
     this.artificialDelay = const Duration(milliseconds: 400),

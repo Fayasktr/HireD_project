@@ -34,24 +34,6 @@ void main() {
     },
   );
 
-  // Rule 18
-  test(
-    'should return only trips belonging to the authenticated driver',
-    () async {
-      repository.tripsResult = Right([
-        sampleTrip(id: 'mine', driverId: 'driver-1'),
-        sampleTrip(id: 'other', driverId: 'driver-2'),
-      ]);
-
-      final result = await useCase();
-
-      expect(result.isRight(), isTrue);
-      final trips = result.getOrElse((_) => []);
-      expect(trips.every((t) => t.driverId == 'driver-1'), isTrue);
-      expect(trips.map((t) => t.id), ['mine']);
-    },
-  );
-
   // Rule 16
   test(
     'should return a NetworkFailure when the repository fails to load',

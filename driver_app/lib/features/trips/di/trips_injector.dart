@@ -49,13 +49,8 @@ class TripsInjector {
     return _repository ??= TripRepositoryImpl(remoteDataSource());
   }
 
-  static GetDriverTripsUseCase getDriverTripsUseCase({
-    String currentDriverId = defaultDriverId,
-  }) {
-    return GetDriverTripsUseCase(
-      repository(),
-      currentDriverId: currentDriverId,
-    );
+  static GetDriverTripsUseCase getDriverTripsUseCase() {
+    return GetDriverTripsUseCase(repository());
   }
 
   static StartTripUseCase startTripUseCase() => StartTripUseCase(repository());
@@ -72,12 +67,8 @@ class TripsInjector {
   static VerifyTripOtpUseCase verifyTripOtpUseCase() =>
       VerifyTripOtpUseCase(repository());
 
-  static TripListController tripListController({
-    String currentDriverId = defaultDriverId,
-  }) {
-    return TripListController(
-      getDriverTripsUseCase(currentDriverId: currentDriverId),
-    );
+  static TripListController tripListController() {
+    return TripListController(getDriverTripsUseCase());
   }
 
   static TripActionsController tripActionsController() {

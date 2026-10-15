@@ -176,7 +176,7 @@ model Trip {
   concernRaisedAt        DateTime?  @map("concern_raised_at") @db.Timestamptz(6)
   pendingStartSelfiePath String?    @map("pending_start_selfie_path") @db.VarChar(512)
   startSelfiePath        String?    @map("start_selfie_path") @db.VarChar(512)
-  dropOtp                String?    @map("drop_otp") @db.VarChar(4)
+  dropOtp                String?    @map("drop_otp") @db.VarChar(6)
   startClientTimestamp   DateTime?  @map("start_client_timestamp") @db.Timestamptz(6)
   startLatitude          Decimal?   @map("start_latitude") @db.Decimal(9, 6)
   startLongitude         Decimal?   @map("start_longitude") @db.Decimal(9, 6)

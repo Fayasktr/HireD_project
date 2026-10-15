@@ -143,7 +143,7 @@ Start the database:
 docker compose up -d postgres
 ```
 
-The default local database is exposed only on `127.0.0.1:5432`, with user/database name `hired`.
+The default local database is exposed only on `127.0.0.1:5433`, with user/database name `hired`.
 The connection string in `backend/.env` must use the same password.
 
 ### 2. Configure backend environment variables
@@ -154,7 +154,7 @@ minimum configure the following:
 ```env
 PORT=3000
 NODE_ENV=development
-DATABASE_URL="postgresql://hired:choose_a_local_password@localhost:5432/hired?schema=public"
+DATABASE_URL="postgresql://hired:choose_a_local_password@127.0.0.1:5433/hired?schema=public"
 CORS_ORIGIN="http://localhost:5173"
 
 JWT_ACCESS_SECRET="a-long-unique-access-secret"

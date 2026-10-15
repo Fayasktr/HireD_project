@@ -39,4 +39,11 @@ class ApiConstants {
 
   /// `POST /driver-onboarding/submit`
   static const String onboardingSubmit = '$driverOnboarding/submit';
+
+  /// `GET /drivers/me/trips/history`
+  static const String tripHistory = '/drivers/me/trips/history';
+
+  /// `GET /drivers/me/trips/{id}/history-details`
+  static String tripHistoryDetails(String tripId) =>
+      '/drivers/me/trips/$tripId/history-details';
 }

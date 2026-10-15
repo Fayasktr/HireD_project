@@ -1,11 +1,11 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/history/di/history_injector.dart';
 import 'package:driver_app/features/history/domain/entities/history_trip.dart';
 import 'package:driver_app/features/history/domain/usecases/get_trip_history_details.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
+import 'package:driver_app/features/history/presentation/controllers/trip_history_details_controller.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/details/closure_note_card.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/details/details_skeleton.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/details/expenses_card.dart';
@@ -22,6 +22,7 @@ class TripHistoryDetailsScreen extends StatefulWidget {
     super.key,
     required this.tripId,
     this.listSummary,
+    this.controller,
     this.getTripHistoryDetails,
   });
 
@@ -30,7 +31,10 @@ class TripHistoryDetailsScreen extends StatefulWidget {
   /// Optional list-row summary for immediate header while details load.
   final HistoryTrip? listSummary;
 
-  /// Injectable for tests; defaults to [HistoryInjector].
+  /// Injectable controller for tests.
+  final TripHistoryDetailsController? controller;
+
+  /// Used when [controller] is null.
   final GetTripHistoryDetails? getTripHistoryDetails;
 
   @override
@@ -38,69 +42,52 @@ class TripHistoryDetailsScreen extends StatefulWidget {
       _TripHistoryDetailsScreenState();
 }
 
-enum _DetailsLoadState { loading, loaded, error, notFound, noInternet }
-
 class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
-  late final GetTripHistoryDetails _getDetails;
-  _DetailsLoadState _state = _DetailsLoadState.loading;
-  TripDetailsViewModel? _viewModel;
-  String? _requestId;
-  Failure? _failure;
+  late final TripHistoryDetailsController _controller;
+  late final bool _ownsController;
 
   @override
   void initState() {
     super.initState();
-    // PHASE1-DUMMY: defaults to FakeTripHistoryRepository via HistoryInjector.
-    _getDetails =
-        widget.getTripHistoryDetails ?? HistoryInjector.createGetTripHistoryDetails();
-    if (widget.listSummary != null) {
-      _viewModel = TripDetailsViewModel.fromListSummary(widget.listSummary!);
+    if (widget.controller != null) {
+      _controller = widget.controller!;
+      _ownsController = false;
+    } else {
+      _controller = TripHistoryDetailsController(
+        getTripHistoryDetails: widget.getTripHistoryDetails ??
+            HistoryInjector.createGetTripHistoryDetails(),
+      );
+      _ownsController = true;
     }
-    _load();
+    _controller.addListener(_onControllerChanged);
+    _controller.load(
+      tripId: widget.tripId,
+      listSummary: widget.listSummary,
+    );
+  }
+
+  void _onControllerChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void didUpdateWidget(covariant TripHistoryDetailsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.tripId != widget.tripId) {
-      _viewModel = widget.listSummary == null
-          ? null
-          : TripDetailsViewModel.fromListSummary(widget.listSummary!);
-      _load();
+      _controller.load(
+        tripId: widget.tripId,
+        listSummary: widget.listSummary,
+      );
     }
   }
 
-  Future<void> _load() async {
-    final tripId = widget.tripId;
-    _requestId = tripId;
-    setState(() {
-      _state = _DetailsLoadState.loading;
-      _failure = null;
-    });
-
-    final result = await _getDetails(tripId);
-    if (!mounted || _requestId != tripId) return;
-
-    result.fold(
-      (failure) {
-        setState(() {
-          _failure = failure;
-          if (failure is NotFoundFailure) {
-            _state = _DetailsLoadState.notFound;
-          } else if (failure is NetworkFailure) {
-            _state = _DetailsLoadState.noInternet;
-          } else {
-            _state = _DetailsLoadState.error;
-          }
-        });
-      },
-      (details) {
-        setState(() {
-          _viewModel = TripDetailsViewModel.fromDetails(details);
-          _state = _DetailsLoadState.loaded;
-        });
-      },
-    );
+  @override
+  void dispose() {
+    _controller.removeListener(_onControllerChanged);
+    if (_ownsController) {
+      _controller.dispose();
+    }
+    super.dispose();
   }
 
   @override
@@ -140,37 +127,40 @@ class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
   }
 
   Widget _buildBody() {
-    switch (_state) {
-      case _DetailsLoadState.loading:
+    switch (_controller.phase) {
+      case TripHistoryDetailsPhase.loading:
         return _buildLoading();
-      case _DetailsLoadState.loaded:
-        return _buildLoaded(_viewModel!);
-      case _DetailsLoadState.notFound:
+      case TripHistoryDetailsPhase.loaded:
+        final vm = _controller.viewModel;
+        if (vm == null) return _buildLoading();
+        return _buildLoaded(vm);
+      case TripHistoryDetailsPhase.notFound:
         return _ErrorState(
           title: HistoryStrings.notFoundTitle,
           body: HistoryStrings.notFoundBody,
           actionLabel: HistoryStrings.backToHistory,
           onAction: () => Navigator.of(context).maybePop(),
         );
-      case _DetailsLoadState.noInternet:
+      case TripHistoryDetailsPhase.noInternet:
         return _ErrorState(
           title: HistoryStrings.errorTitle,
           body: HistoryStrings.errorNoInternet,
           actionLabel: HistoryStrings.tryAgain,
-          onAction: _load,
+          onAction: _controller.retry,
         );
-      case _DetailsLoadState.error:
+      case TripHistoryDetailsPhase.error:
         return _ErrorState(
           title: HistoryStrings.errorTitle,
-          body: _failure?.message ?? HistoryStrings.errorBody,
+          body: HistoryStrings.errorBody,
           actionLabel: HistoryStrings.tryAgain,
-          onAction: _load,
+          onAction: _controller.retry,
         );
     }
   }
 
   Widget _buildLoading() {
-    final hasHeader = _viewModel != null;
+    final vm = _controller.viewModel;
+    final hasHeader = vm != null;
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppDimensions.screenPaddingH,
@@ -180,7 +170,7 @@ class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
       ),
       children: [
         if (hasHeader) ...[
-          TripHeaderCard(data: _viewModel!.header),
+          TripHeaderCard(data: vm.header),
           const SizedBox(height: AppDimensions.space12),
           const DetailsSkeleton(includeHeader: false, cardCount: 4),
         ] else

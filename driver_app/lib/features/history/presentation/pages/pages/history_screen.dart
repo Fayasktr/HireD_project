@@ -1,13 +1,14 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/history/di/history_injector.dart';
 import 'package:driver_app/features/history/domain/entities/history_trip.dart';
 import 'package:driver_app/features/history/domain/usecases/get_trip_history.dart';
+import 'package:driver_app/features/history/domain/usecases/observe_trip_history_changes.dart';
 import 'package:driver_app/features/history/domain/value_objects/history_filter.dart';
 import 'package:driver_app/features/history/domain/value_objects/history_period.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
+import 'package:driver_app/features/history/presentation/controllers/trip_history_list_controller.dart';
 import 'package:driver_app/features/history/presentation/pages/pages/trip_history_details_screen.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/history_filter_chips.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/history_screen_header.dart';
@@ -17,48 +18,58 @@ import 'package:driver_app/features/history/presentation/view_models/history_tri
 import 'package:flutter/material.dart';
 
 /// Trip history tab — filterable list of past trips.
-///
-/// Phase 1 loads from [FakeTripHistoryRepository] via [HistoryInjector]
-/// (`// PHASE1-DUMMY`).
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({
     super.key,
+    this.controller,
     this.getTripHistory,
   });
 
-  /// Injectable for tests; defaults to [HistoryInjector].
+  /// Injectable controller for tests; defaults to injector-backed instance.
+  final TripHistoryListController? controller;
+
+  /// Used when [controller] is null.
   final GetTripHistory? getTripHistory;
 
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
 }
 
-enum _ListPhase { loading, loaded, error }
-
 class _HistoryScreenState extends State<HistoryScreen> {
-  late final GetTripHistory _getHistory;
+  late final TripHistoryListController _controller;
+  late final bool _ownsController;
   final ScrollController _scrollController = ScrollController();
 
-  HistoryFilter _filter = HistoryFilter.all;
-  _ListPhase _phase = _ListPhase.loading;
   late _PeriodOption _period;
   late List<_PeriodOption> _periodOptions;
-
-  final List<HistoryTrip> _items = [];
-  String? _nextCursor;
-  bool _loadingMore = false;
-  bool _loadMoreError = false;
-  int _requestSerial = 0;
 
   @override
   void initState() {
     super.initState();
-    // PHASE1-DUMMY: fake repository (see HistoryInjector.useFakeRepository).
-    _getHistory = widget.getTripHistory ?? HistoryInjector.createGetTripHistory();
     _periodOptions = _PeriodOption.buildOptions(DateTime.now());
     _period = _periodOptions.first;
+    if (widget.controller != null) {
+      _controller = widget.controller!;
+      _ownsController = false;
+    } else {
+      final getHistory =
+          widget.getTripHistory ?? HistoryInjector.createGetTripHistory();
+      _controller = TripHistoryListController(
+        getTripHistory: getHistory,
+        observeTripHistoryChanges:
+            ObserveTripHistoryChanges(HistoryInjector.createRepository()),
+      );
+      _ownsController = true;
+    }
+    _controller.addListener(_onControllerChanged);
     _scrollController.addListener(_onScroll);
-    _reload(showSkeleton: true);
+    _controller
+      ..startListening()
+      ..load();
+  }
+
+  void _onControllerChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -66,102 +77,30 @@ class _HistoryScreenState extends State<HistoryScreen> {
     _scrollController
       ..removeListener(_onScroll)
       ..dispose();
+    _controller
+      ..removeListener(_onControllerChanged)
+      ..stopListening();
+    if (_ownsController) {
+      _controller.dispose();
+    }
     super.dispose();
   }
 
-  HistoryPeriod get _domainPeriod => _period.toDomain();
-
   void _onScroll() {
     if (!_scrollController.hasClients) return;
-    if (_loadingMore || _nextCursor == null || _loadMoreError) return;
+    if (_controller.isLoadingMore ||
+        _controller.nextCursor == null ||
+        _controller.loadMoreError) {
+      return;
+    }
     final pos = _scrollController.position;
     if (pos.pixels >= pos.maxScrollExtent - 120) {
-      _loadMore();
+      _controller.loadMore();
     }
-  }
-
-  Future<void> _reload({bool showSkeleton = true}) async {
-    final serial = ++_requestSerial;
-    if (showSkeleton) {
-      setState(() {
-        _phase = _ListPhase.loading;
-        _loadMoreError = false;
-      });
-    }
-
-    // PHASE1-DUMMY: smaller page size so load-more is walkable with 12 trips.
-    final result = await _getHistory(
-      filter: _filter,
-      period: _domainPeriod,
-      limit: 5,
-    );
-
-    if (!mounted || serial != _requestSerial) return;
-
-    result.fold(
-      (Failure _) {
-        setState(() {
-          _phase = _ListPhase.error;
-          _items.clear();
-          _nextCursor = null;
-        });
-      },
-      (page) {
-        setState(() {
-          _phase = _ListPhase.loaded;
-          _items
-            ..clear()
-            ..addAll(page.items);
-          _nextCursor = page.nextCursor;
-          _loadMoreError = false;
-        });
-      },
-    );
-  }
-
-  Future<void> _loadMore() async {
-    final cursor = _nextCursor;
-    if (cursor == null || _loadingMore) return;
-
-    final serial = _requestSerial;
-    setState(() {
-      _loadingMore = true;
-      _loadMoreError = false;
-    });
-
-    final result = await _getHistory(
-      filter: _filter,
-      period: _domainPeriod,
-      cursor: cursor,
-      limit: 5, // PHASE1-DUMMY
-    );
-
-    if (!mounted || serial != _requestSerial) return;
-
-    result.fold(
-      (Failure _) {
-        setState(() {
-          _loadingMore = false;
-          _loadMoreError = true;
-        });
-      },
-      (page) {
-        setState(() {
-          _loadingMore = false;
-          final seen = _items.map((t) => t.id).toSet();
-          for (final trip in page.items) {
-            if (seen.add(trip.id)) _items.add(trip);
-          }
-          _nextCursor = page.nextCursor;
-        });
-      },
-    );
   }
 
   void _onFilterSelected(HistoryFilter filter) {
-    if (filter == _filter) return;
-    setState(() => _filter = filter);
-    _reload();
+    _controller.setFilter(filter);
   }
 
   Future<void> _openPeriodSheet() async {
@@ -183,7 +122,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (selected == null || !mounted) return;
     if (selected.id == _period.id) return;
     setState(() => _period = selected);
-    await _reload();
+    await _controller.setPeriod(selected.toDomain());
   }
 
   void _openDetails(HistoryTrip trip) {
@@ -197,12 +136,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  void _clearFilters() {
-    setState(() {
-      _filter = HistoryFilter.all;
-      _period = _periodOptions.first;
-    });
-    _reload();
+  Future<void> _clearFilters() async {
+    setState(() => _period = _periodOptions.first);
+    await _controller.setFilter(HistoryFilter.all);
+    await _controller.setPeriod(_period.toDomain());
   }
 
   @override
@@ -220,7 +157,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
             const SizedBox(height: AppDimensions.space12),
             HistoryFilterChips(
-              selected: _filter,
+              selected: _controller.filter,
               onSelected: _onFilterSelected,
             ),
             const SizedBox(height: AppDimensions.space16),
@@ -232,19 +169,21 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Widget _buildBody() {
-    switch (_phase) {
-      case _ListPhase.loading:
+    switch (_controller.phase) {
+      case TripHistoryListPhase.initial:
+      case TripHistoryListPhase.loading:
         return const _HistoryListSkeleton();
-      case _ListPhase.error:
-        return _HistoryErrorState(onRetry: () => _reload());
-      case _ListPhase.loaded:
-        if (_items.isEmpty) {
+      case TripHistoryListPhase.error:
+        return _HistoryErrorState(onRetry: () => _controller.load());
+      case TripHistoryListPhase.loaded:
+        final items = _controller.items;
+        if (items.isEmpty) {
           return _HistoryEmptyState(
-            filter: _filter,
+            filter: _controller.filter,
             onClearFilters: _clearFilters,
           );
         }
-        final groups = HistoryDateGroup.group(_items);
+        final groups = HistoryDateGroup.group(items);
         final rows = <_ListRow>[];
         for (final group in groups) {
           for (var i = 0; i < group.trips.length; i++) {
@@ -259,7 +198,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
         return RefreshIndicator(
           color: AppColors.primary,
-          onRefresh: () => _reload(showSkeleton: false),
+          onRefresh: _controller.refresh,
           child: ListView.separated(
             controller: _scrollController,
             physics: const AlwaysScrollableScrollPhysics(),
@@ -279,10 +218,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
             itemBuilder: (context, index) {
               if (index == rows.length) {
                 return _LoadMoreFooter(
-                  loading: _loadingMore,
-                  error: _loadMoreError,
-                  hasMore: _nextCursor != null,
-                  onRetry: _loadMore,
+                  loading: _controller.isLoadingMore,
+                  error: _controller.loadMoreError,
+                  hasMore: _controller.nextCursor != null,
+                  onRetry: _controller.loadMore,
                 );
               }
               final row = rows[index];

@@ -175,8 +175,15 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
     );
 
     final data = _dataMap(decoded);
-    final tripJson = data['trip'];
-    if (tripJson is! Map<String, dynamic>) {
+    // Live API returns the closed trip as `data` itself; older/dummy shape used
+    // `data.trip` plus optional payout fields beside it.
+    final nested = data['trip'];
+    final Map<String, dynamic> tripJson;
+    if (nested is Map<String, dynamic>) {
+      tripJson = nested;
+    } else if (data['id'] is String) {
+      tripJson = data;
+    } else {
       throw const ServerException('Invalid close-trip response');
     }
 

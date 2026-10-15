@@ -65,6 +65,18 @@ enum TripStatus {
   CLOSED
 }
 
+enum OrderStatus {
+  RECEIVED
+  ACCEPTED
+  REJECTED
+  CANCELLED
+}
+
+enum OrderSource {
+  B2B_PORTAL
+  PHONE_WHATSAPP
+}
+
 enum TripExpenseType {
   FUEL
   TOLL
@@ -139,6 +151,7 @@ model Driver {
 model Trip {
   id                     String     @id @default(uuid()) @db.Uuid
   code                   String     @unique @db.VarChar(30)
+  orderId                String?    @unique @map("order_id") @db.Uuid
   driverId               String     @map("driver_id") @db.Uuid
   status                 TripStatus @default(ASSIGNED)
   scheduledAt            DateTime   @map("scheduled_at") @db.Timestamptz(6)
@@ -173,11 +186,39 @@ model Trip {
   updatedAt              DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   driver                Driver                     @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  order                 Order?                     @relation(fields: [orderId], references: [id], onDelete: SetNull)
   expenses              TripExpense[]
   expenseReceiptUploads TripExpenseReceiptUpload[]
 
   @@index([driverId, status, scheduledAt])
   @@map("trips")
+}
+
+model Order {
+  id              String      @id @default(uuid()) @db.Uuid
+  code            String      @unique @db.VarChar(30)
+  status          OrderStatus @default(ACCEPTED)
+  source          OrderSource @default(B2B_PORTAL)
+  pickupAddress   String      @map("pickup_address") @db.VarChar(500)
+  pickupLatitude  Decimal?    @map("pickup_latitude") @db.Decimal(9, 6)
+  pickupLongitude Decimal?    @map("pickup_longitude") @db.Decimal(9, 6)
+  dropAddress     String      @map("drop_address") @db.VarChar(500)
+  dropLatitude    Decimal?    @map("drop_latitude") @db.Decimal(9, 6)
+  dropLongitude   Decimal?    @map("drop_longitude") @db.Decimal(9, 6)
+  scheduledAt     DateTime    @map("scheduled_at") @db.Timestamptz(6)
+  vehicleNeeded   String?     @map("vehicle_needed") @db.VarChar(100)
+  contactName     String?     @map("contact_name") @db.VarChar(150)
+  contactPhone    String?     @map("contact_phone") @db.VarChar(30)
+  notes           String?     @db.VarChar(2000)
+  distanceKm      Decimal?    @map("distance_km") @db.Decimal(10, 2)
+  etaMinutes      Int?        @map("eta_minutes")
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  trip Trip?
+
+  @@index([status, scheduledAt])
+  @@map("orders")
 }
 
 model TripExpense {

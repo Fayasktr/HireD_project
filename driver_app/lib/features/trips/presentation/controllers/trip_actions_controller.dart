@@ -81,7 +81,12 @@ class TripActionsController {
     required bool hadNoExpenses,
   }) async {
     if (hadNoExpenses) {
-      setExpenseDraft(trip.id, const TripExpenseDraft(hadNoExpenses: true));
+      // Keep local lines so unchecking "no expenses" can restore them; do not
+      // POST them while the driver opted out.
+      setExpenseDraft(
+        trip.id,
+        TripExpenseDraft(expenses: expenses, hadNoExpenses: true),
+      );
       return const Right(unit);
     }
 
@@ -95,6 +100,7 @@ class TripActionsController {
         type: type,
         amount: expense.amount,
         description: expense.note,
+        receiptPath: expense.receiptPath,
       );
       final failure = outcome.fold((f) => f, (_) => null);
       if (failure != null) return Left(failure);

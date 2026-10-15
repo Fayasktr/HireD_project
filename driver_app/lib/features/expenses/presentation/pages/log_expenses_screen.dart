@@ -5,6 +5,8 @@ import 'package:driver_app/features/expenses/presentation/content/expenses_strin
 import 'package:driver_app/features/expenses/presentation/models/logged_expense.dart';
 import 'package:driver_app/features/expenses/presentation/widgets/expense_type_grid.dart';
 import 'package:driver_app/features/expenses/presentation/widgets/expense_list_section.dart';
+import 'package:driver_app/features/onboardings/domain/entities/image_pick_source.dart';
+import 'package:driver_app/features/onboardings/presentation/widgets/image_source_sheet.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/shared/widgets/app_text_field.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
@@ -22,6 +24,9 @@ class LogExpensesResult {
 
   final double totalAmount;
   final bool hadNoExpenses;
+
+  /// Local draft lines. Ignored for submit when [hadNoExpenses] is true, but
+  /// kept so the driver can restore them by unchecking the box later.
   final List<LoggedExpense> expenses;
 }
 
@@ -44,6 +49,7 @@ class LogExpensesScreen extends StatefulWidget {
 class _LogExpensesScreenState extends State<LogExpensesScreen> {
   final _amountController = TextEditingController();
   final _noteController = TextEditingController();
+  final _imagePicker = ImagePicker();
   String _selectedType = ExpensesStrings.toll;
   final List<LoggedExpense> _expenses = [];
   bool _hadNoExpenses = false;
@@ -53,6 +59,8 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
   double get _total => _expenses.fold<double>(0, (sum, e) => sum + e.amount);
 
   bool get _canContinue => _hadNoExpenses || _expenses.isNotEmpty;
+
+  bool get _formEnabled => !_hadNoExpenses;
 
   @override
   void initState() {
@@ -69,12 +77,13 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
   }
 
   void _addExpense() {
+    if (!_formEnabled) return;
+
     final raw = _amountController.text.trim().replaceAll(',', '');
     final amount = double.tryParse(raw);
     if (amount == null || amount <= 0) return;
 
     setState(() {
-      _hadNoExpenses = false;
       _expenses.add(
         LoggedExpense(
           id: 'local-${_idCounter++}',
@@ -83,6 +92,7 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
           note: _noteController.text.trim().isEmpty
               ? null
               : _noteController.text.trim(),
+          receiptPath: _receiptPath,
         ),
       );
       _amountController.clear();
@@ -92,8 +102,18 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
   }
 
   Future<void> _pickReceipt() async {
-    final file = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (file != null) {
+    if (!_formEnabled) return;
+
+    final source = await ImageSourceSheet.show(context);
+    if (source == null || !mounted) return;
+
+    final file = await _imagePicker.pickImage(
+      source: source == ImagePickSource.camera
+          ? ImageSource.camera
+          : ImageSource.gallery,
+      imageQuality: 85,
+    );
+    if (file != null && mounted) {
       setState(() => _receiptPath = file.path);
     }
   }
@@ -140,103 +160,113 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
                 children: [
                   _TripSummaryCard(trip: trip),
                   const SizedBox(height: AppDimensions.space16),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(AppDimensions.space16),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceCard,
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusXl,
-                      ),
-                      border: Border.all(color: AppColors.borderSubtle),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          ExpensesStrings.expenseType,
-                          style: AppTextStyles.bodySmall(
-                            color: AppColors.textSecondary,
+                  Opacity(
+                    opacity: _formEnabled ? 1 : 0.45,
+                    child: IgnorePointer(
+                      ignoring: !_formEnabled,
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(AppDimensions.space16),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceCard,
+                          borderRadius: BorderRadius.circular(
+                            AppDimensions.radiusXl,
                           ),
+                          border: Border.all(color: AppColors.borderSubtle),
                         ),
-                        const SizedBox(height: AppDimensions.space8),
-                        ExpenseTypeGrid(
-                          selected: _selectedType,
-                          onSelected: (type) =>
-                              setState(() => _selectedType = type),
-                        ),
-                        const SizedBox(height: AppDimensions.space16),
-                        Text(
-                          ExpensesStrings.amount,
-                          style: AppTextStyles.bodySmall(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: AppDimensions.space6),
-                        AppTextField(
-                          controller: _amountController,
-                          hintText: '₹ 0.00',
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(
-                              RegExp(r'[0-9.]'),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              ExpensesStrings.expenseType,
+                              style: AppTextStyles.bodySmall(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: AppDimensions.space8),
+                            ExpenseTypeGrid(
+                              selected: _selectedType,
+                              enabled: _formEnabled,
+                              onSelected: (type) =>
+                                  setState(() => _selectedType = type),
+                            ),
+                            const SizedBox(height: AppDimensions.space16),
+                            Text(
+                              ExpensesStrings.amount,
+                              style: AppTextStyles.bodySmall(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: AppDimensions.space6),
+                            AppTextField(
+                              controller: _amountController,
+                              hintText: '₹ 0.00',
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                  RegExp(r'[0-9.]'),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: AppDimensions.space16),
+                            Text(
+                              ExpensesStrings.noteOptional,
+                              style: AppTextStyles.bodySmall(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: AppDimensions.space6),
+                            AppTextField(
+                              controller: _noteController,
+                              hintText: ExpensesStrings.noteHint,
+                            ),
+                            const SizedBox(height: AppDimensions.space16),
+                            OutlinedButton.icon(
+                              onPressed: _formEnabled ? _pickReceipt : null,
+                              icon: const Icon(Icons.photo_camera_outlined),
+                              label: Text(
+                                _receiptPath == null
+                                    ? ExpensesStrings.addReceipt
+                                    : 'Receipt added',
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size.fromHeight(48),
+                                foregroundColor: AppColors.primary,
+                                side: const BorderSide(
+                                  color: AppColors.uploadSlotBorder,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: AppDimensions.space12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton(
+                                onPressed: _formEnabled ? _addExpense : null,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.brandLight,
+                                  foregroundColor: AppColors.primaryDark,
+                                  disabledBackgroundColor:
+                                      AppColors.buttonDisabledFill,
+                                  minimumSize: const Size.fromHeight(48),
+                                ),
+                                child: const Text(ExpensesStrings.addExpense),
+                              ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: AppDimensions.space16),
-                        Text(
-                          ExpensesStrings.noteOptional,
-                          style: AppTextStyles.bodySmall(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: AppDimensions.space6),
-                        AppTextField(
-                          controller: _noteController,
-                          hintText: ExpensesStrings.noteHint,
-                        ),
-                        const SizedBox(height: AppDimensions.space16),
-                        OutlinedButton.icon(
-                          onPressed: _pickReceipt,
-                          icon: const Icon(Icons.photo_camera_outlined),
-                          label: Text(
-                            _receiptPath == null
-                                ? ExpensesStrings.addReceipt
-                                : 'Receipt added',
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size.fromHeight(48),
-                            foregroundColor: AppColors.primary,
-                            side: const BorderSide(
-                              color: AppColors.uploadSlotBorder,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppDimensions.space12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton(
-                            onPressed: _hadNoExpenses ? null : _addExpense,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.brandLight,
-                              foregroundColor: AppColors.primaryDark,
-                              disabledBackgroundColor:
-                                  AppColors.buttonDisabledFill,
-                              minimumSize: const Size.fromHeight(48),
-                            ),
-                            child: const Text(ExpensesStrings.addExpense),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: AppDimensions.space16),
                   ExpenseListSection(
                     expenses: _expenses,
                     total: _total,
+                    enabled: _formEnabled,
                     onDelete: (id) {
+                      if (!_formEnabled) return;
                       setState(() {
                         _expenses.removeWhere((e) => e.id == id);
                       });
@@ -278,7 +308,6 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
                     onChanged: (value) {
                       setState(() {
                         _hadNoExpenses = value ?? false;
-                        if (_hadNoExpenses) _expenses.clear();
                       });
                     },
                     controlAffinity: ListTileControlAffinity.leading,

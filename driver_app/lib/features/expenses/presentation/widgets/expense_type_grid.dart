@@ -9,10 +9,12 @@ class ExpenseTypeGrid extends StatelessWidget {
     super.key,
     required this.selected,
     required this.onSelected,
+    this.enabled = true,
   });
 
   final String selected;
   final ValueChanged<String> onSelected;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +34,7 @@ class ExpenseTypeGrid extends StatelessWidget {
               label: types[i].$1,
               icon: types[i].$2,
               selected: selected == types[i].$1,
+              enabled: enabled,
               onTap: () => onSelected(types[i].$1),
             ),
           ),
@@ -46,21 +49,26 @@ class _TypeTile extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.selected,
+    required this.enabled,
     required this.onTap,
   });
 
   final String label;
   final IconData icon;
   final bool selected;
+  final bool enabled;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final iconColor = enabled ? AppColors.primaryDark : AppColors.textMuted;
+    final labelColor = enabled ? AppColors.primaryDark : AppColors.textMuted;
+
     return Material(
-      color: AppColors.brandLight,
+      color: enabled ? AppColors.brandLight : AppColors.buttonDisabledFill,
       borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
       child: InkWell(
-        onTap: onTap,
+        onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
         child: Container(
           constraints: const BoxConstraints(minHeight: 72),
@@ -68,19 +76,19 @@ class _TypeTile extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
             border: Border.all(
-              color: selected ? AppColors.primary : Colors.transparent,
+              color: selected && enabled ? AppColors.primary : Colors.transparent,
               width: 2,
             ),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: AppColors.primaryDark, size: 22),
+              Icon(icon, color: iconColor, size: 22),
               const SizedBox(height: AppDimensions.space4),
               Text(
                 label,
                 style: AppTextStyles.caption(
-                  color: AppColors.primaryDark,
+                  color: labelColor,
                   fontWeight: FontWeight.w600,
                 ),
               ),

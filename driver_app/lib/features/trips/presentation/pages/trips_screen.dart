@@ -76,6 +76,8 @@ class _TripsScreenState extends State<TripsScreen> {
     });
   }
 
+  Future<void> _onRefresh() => _loadTrips();
+
   List<Trip> get _visibleTrips {
     final open = _list.trips
         .where((t) => t.status != TripStatus.closed)
@@ -323,39 +325,64 @@ class _TripsScreenState extends State<TripsScreen> {
     }
 
     if (_list.errorMessage != null && _list.trips.isEmpty) {
-      return _ErrorState(message: _list.errorMessage!, onRetry: _loadTrips);
+      return RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: _onRefresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            SizedBox(height: MediaQuery.sizeOf(context).height * 0.25),
+            _ErrorState(message: _list.errorMessage!, onRetry: _loadTrips),
+          ],
+        ),
+      );
     }
 
     final trips = _visibleTrips;
     if (trips.isEmpty) {
-      return const TripsEmptyState();
+      return RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: _onRefresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            SizedBox(height: MediaQuery.sizeOf(context).height * 0.2),
+            const TripsEmptyState(),
+          ],
+        ),
+      );
     }
 
     final ongoing = trips.where((t) => t.isOngoing).toList();
     final today = trips.where((t) => t.isToday && !t.isOngoing).toList();
     final upcoming = trips.where((t) => !t.isToday && !t.isOngoing).toList();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppDimensions.screenPaddingH,
-        0,
-        AppDimensions.screenPaddingH,
-        AppDimensions.space24,
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: _onRefresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppDimensions.screenPaddingH,
+          0,
+          AppDimensions.screenPaddingH,
+          AppDimensions.space24,
+        ),
+        children: [
+          if (ongoing.isNotEmpty) ...[
+            _SectionTitle(TripsStrings.currentTrip),
+            ...ongoing.map(_cardFor),
+          ],
+          if (today.isNotEmpty) ...[
+            _SectionTitle(TripsStrings.todaySection),
+            ...today.map(_cardFor),
+          ],
+          if (upcoming.isNotEmpty) ...[
+            _SectionTitle(TripsStrings.upcomingSection),
+            ...upcoming.map(_cardFor),
+          ],
+        ],
       ),
-      children: [
-        if (ongoing.isNotEmpty) ...[
-          _SectionTitle(TripsStrings.currentTrip),
-          ...ongoing.map(_cardFor),
-        ],
-        if (today.isNotEmpty) ...[
-          _SectionTitle(TripsStrings.todaySection),
-          ...today.map(_cardFor),
-        ],
-        if (upcoming.isNotEmpty) ...[
-          _SectionTitle(TripsStrings.upcomingSection),
-          ...upcoming.map(_cardFor),
-        ],
-      ],
     );
   }
 

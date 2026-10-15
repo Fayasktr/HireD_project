@@ -176,6 +176,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
             child: ConfettiWidget(
               confettiController: _confetti,
               blastDirectionality: BlastDirectionality.explosive,
+              numberOfParticles: 50,
               shouldLoop: false,
               colors: const [
                 AppColors.primary,

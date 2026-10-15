@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:driver_app/core/constants/api_constants.dart';
 import 'package:driver_app/core/storage/token_manager.dart';
 import 'package:driver_app/features/authentication/data/models/refresh_session_result_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// Calls `POST /driver-auth/refresh` and persists tokens via [TokenManager].
@@ -59,6 +60,10 @@ class SessionRefresher {
         refreshToken: result.refreshToken,
         onboardingToken: result.onboardingToken,
       );
+
+      // Temporary: copy rotated tokens from console for API testing.
+      debugPrint('Refreshed accessToken: ${result.accessToken}');
+      debugPrint('Refreshed refreshToken: ${result.refreshToken}');
 
       return true;
     } catch (_) {

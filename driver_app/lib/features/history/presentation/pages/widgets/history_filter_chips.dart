@@ -1,12 +1,11 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/history/domain/value_objects/history_filter.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
 import 'package:flutter/material.dart';
 
-enum HistoryFilter { all, closed, issues }
-
-/// Horizontal trip-history filter chips (All / Closed / Issues).
+/// Horizontal trip-history filter chips (All / Completed / Issues).
 class HistoryFilterChips extends StatelessWidget {
   const HistoryFilterChips({
     super.key,
@@ -19,7 +18,7 @@ class HistoryFilterChips extends StatelessWidget {
 
   static const _labels = <HistoryFilter, String>{
     HistoryFilter.all: HistoryStrings.filterAll,
-    HistoryFilter.closed: HistoryStrings.filterClosed,
+    HistoryFilter.completed: HistoryStrings.filterCompleted,
     HistoryFilter.issues: HistoryStrings.filterIssues,
   };
 
@@ -69,6 +68,7 @@ class _Chip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
         child: Container(
+          constraints: const BoxConstraints(minHeight: 36),
           padding: const EdgeInsets.symmetric(
             horizontal: AppDimensions.space16,
             vertical: AppDimensions.space8,

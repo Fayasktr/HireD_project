@@ -1,17 +1,33 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/history/di/history_injector.dart';
+import 'package:driver_app/features/history/domain/entities/history_trip.dart';
+import 'package:driver_app/features/history/domain/usecases/get_trip_history.dart';
+import 'package:driver_app/features/history/domain/value_objects/history_filter.dart';
+import 'package:driver_app/features/history/domain/value_objects/history_period.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
 import 'package:driver_app/features/history/presentation/pages/pages/trip_history_details_screen.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/history_filter_chips.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/history_screen_header.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/trip_history_card.dart';
-import 'package:driver_app/features/history/presentation/pages/widgets/trip_history_concern_banner.dart';
+import 'package:driver_app/features/history/presentation/view_models/history_date_group.dart';
+import 'package:driver_app/features/history/presentation/view_models/history_trip_view_model.dart';
 import 'package:flutter/material.dart';
 
-/// Trip history tab — filterable list of past trips (Phase 1, local dummy data).
+/// Trip history tab — filterable list of past trips.
+///
+/// Phase 1 loads from [FakeTripHistoryRepository] via [HistoryInjector]
+/// (`// PHASE1-DUMMY`).
 class HistoryScreen extends StatefulWidget {
-  const HistoryScreen({super.key});
+  const HistoryScreen({
+    super.key,
+    this.getTripHistory,
+  });
+
+  /// Injectable for tests; defaults to [HistoryInjector].
+  final GetTripHistory? getTripHistory;
 
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
@@ -19,58 +35,127 @@ class HistoryScreen extends StatefulWidget {
 
 enum _ListPhase { loading, loaded, error }
 
-/// Outcome used for local filter mapping until shared domain enums land.
-enum _HistoryOutcome {
-  completed,
-  closedByAdmin,
-  released,
-  missed,
-  cancelled,
-}
-
 class _HistoryScreenState extends State<HistoryScreen> {
+  late final GetTripHistory _getHistory;
+  final ScrollController _scrollController = ScrollController();
+
   HistoryFilter _filter = HistoryFilter.all;
-  _ListPhase _phase = _ListPhase.loaded;
+  _ListPhase _phase = _ListPhase.loading;
   late _PeriodOption _period;
   late List<_PeriodOption> _periodOptions;
 
-  static final List<_HistoryListItem> _allItems = _buildDummyItems();
+  final List<HistoryTrip> _items = [];
+  String? _nextCursor;
+  bool _loadingMore = false;
+  bool _loadMoreError = false;
+  int _requestSerial = 0;
 
   @override
   void initState() {
     super.initState();
+    // PHASE1-DUMMY: fake repository (see HistoryInjector.useFakeRepository).
+    _getHistory = widget.getTripHistory ?? HistoryInjector.createGetTripHistory();
     _periodOptions = _PeriodOption.buildOptions(DateTime.now());
     _period = _periodOptions.first;
+    _scrollController.addListener(_onScroll);
+    _reload(showSkeleton: true);
   }
 
-  List<_HistoryListItem> get _filteredItems {
-    final byPeriod = _allItems.where(_period.matches).toList();
-    switch (_filter) {
-      case HistoryFilter.all:
-        return byPeriod;
-      case HistoryFilter.closed:
-        // HistoryFilter.closed stands in for "Completed" until shared enums arrive.
-        return byPeriod
-            .where((item) => item.outcome == _HistoryOutcome.completed)
-            .toList();
-      case HistoryFilter.issues:
-        return byPeriod.where((item) {
-          if (item.hasIssue) return true;
-          return item.outcome == _HistoryOutcome.closedByAdmin ||
-              item.outcome == _HistoryOutcome.missed ||
-              item.outcome == _HistoryOutcome.cancelled;
-        }).toList();
+  @override
+  void dispose() {
+    _scrollController
+      ..removeListener(_onScroll)
+      ..dispose();
+    super.dispose();
+  }
+
+  HistoryPeriod get _domainPeriod => _period.toDomain();
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    if (_loadingMore || _nextCursor == null || _loadMoreError) return;
+    final pos = _scrollController.position;
+    if (pos.pixels >= pos.maxScrollExtent - 120) {
+      _loadMore();
     }
   }
 
   Future<void> _reload({bool showSkeleton = true}) async {
+    final serial = ++_requestSerial;
     if (showSkeleton) {
-      setState(() => _phase = _ListPhase.loading);
+      setState(() {
+        _phase = _ListPhase.loading;
+        _loadMoreError = false;
+      });
     }
-    // Phase 1: local dummy reload chrome only.
-    await Future<void>.delayed(const Duration(milliseconds: 450));
-    if (!mounted) return;
-    setState(() => _phase = _ListPhase.loaded);
+
+    // PHASE1-DUMMY: smaller page size so load-more is walkable with 12 trips.
+    final result = await _getHistory(
+      filter: _filter,
+      period: _domainPeriod,
+      limit: 5,
+    );
+
+    if (!mounted || serial != _requestSerial) return;
+
+    result.fold(
+      (Failure _) {
+        setState(() {
+          _phase = _ListPhase.error;
+          _items.clear();
+          _nextCursor = null;
+        });
+      },
+      (page) {
+        setState(() {
+          _phase = _ListPhase.loaded;
+          _items
+            ..clear()
+            ..addAll(page.items);
+          _nextCursor = page.nextCursor;
+          _loadMoreError = false;
+        });
+      },
+    );
+  }
+
+  Future<void> _loadMore() async {
+    final cursor = _nextCursor;
+    if (cursor == null || _loadingMore) return;
+
+    final serial = _requestSerial;
+    setState(() {
+      _loadingMore = true;
+      _loadMoreError = false;
+    });
+
+    final result = await _getHistory(
+      filter: _filter,
+      period: _domainPeriod,
+      cursor: cursor,
+      limit: 5, // PHASE1-DUMMY
+    );
+
+    if (!mounted || serial != _requestSerial) return;
+
+    result.fold(
+      (Failure _) {
+        setState(() {
+          _loadingMore = false;
+          _loadMoreError = true;
+        });
+      },
+      (page) {
+        setState(() {
+          _loadingMore = false;
+          final seen = _items.map((t) => t.id).toSet();
+          for (final trip in page.items) {
+            if (seen.add(trip.id)) _items.add(trip);
+          }
+          _nextCursor = page.nextCursor;
+        });
+      },
+    );
   }
 
   void _onFilterSelected(HistoryFilter filter) {
@@ -101,10 +186,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
     await _reload();
   }
 
-  void _openDetails(_HistoryListItem item) {
+  void _openDetails(HistoryTrip trip) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => TripHistoryDetailsScreen(tripId: item.tripId),
+        builder: (_) => TripHistoryDetailsScreen(
+          tripId: trip.id,
+          listSummary: trip,
+        ),
       ),
     );
   }
@@ -119,8 +207,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final items = _filteredItems;
-
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
       body: SafeArea(
@@ -138,30 +224,44 @@ class _HistoryScreenState extends State<HistoryScreen> {
               onSelected: _onFilterSelected,
             ),
             const SizedBox(height: AppDimensions.space16),
-            Expanded(child: _buildBody(items)),
+            Expanded(child: _buildBody()),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildBody(List<_HistoryListItem> items) {
+  Widget _buildBody() {
     switch (_phase) {
       case _ListPhase.loading:
         return const _HistoryListSkeleton();
       case _ListPhase.error:
         return _HistoryErrorState(onRetry: () => _reload());
       case _ListPhase.loaded:
-        if (items.isEmpty) {
+        if (_items.isEmpty) {
           return _HistoryEmptyState(
             filter: _filter,
             onClearFilters: _clearFilters,
           );
         }
+        final groups = HistoryDateGroup.group(_items);
+        final rows = <_ListRow>[];
+        for (final group in groups) {
+          for (var i = 0; i < group.trips.length; i++) {
+            rows.add(
+              _ListRow(
+                dateHeader: i == 0 ? group.label : null,
+                trip: group.trips[i],
+              ),
+            );
+          }
+        }
+
         return RefreshIndicator(
           color: AppColors.primary,
           onRefresh: () => _reload(showSkeleton: false),
           child: ListView.separated(
+            controller: _scrollController,
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(
               AppDimensions.screenPaddingH,
@@ -169,246 +269,40 @@ class _HistoryScreenState extends State<HistoryScreen> {
               AppDimensions.screenPaddingH,
               AppDimensions.screenPaddingBottom,
             ),
-            itemCount: items.length,
-            separatorBuilder: (_, _) =>
-                const SizedBox(height: AppDimensions.space12),
+            itemCount: rows.length + 1,
+            separatorBuilder: (_, index) {
+              if (index >= rows.length - 1) {
+                return const SizedBox.shrink();
+              }
+              return const SizedBox(height: AppDimensions.space12);
+            },
             itemBuilder: (context, index) {
-              final item = items[index];
-              final showHeader = index == 0 ||
-                  items[index - 1].dateHeaderKey != item.dateHeaderKey;
+              if (index == rows.length) {
+                return _LoadMoreFooter(
+                  loading: _loadingMore,
+                  error: _loadMoreError,
+                  hasMore: _nextCursor != null,
+                  onRetry: _loadMore,
+                );
+              }
+              final row = rows[index];
               return TripHistoryCard(
-                dateHeader: showHeader ? item.dateHeader : null,
-                tripId: item.displayTripId,
-                scheduleLabel: item.scheduleLabel,
-                origin: item.origin,
-                destination: item.destination,
-                payoutAmount: item.payoutAmount,
-                statusLabel: item.statusLabel,
-                concernStatus: item.concernStatus,
-                concernMessage: item.concernMessage,
-                onDetailsTap: () => _openDetails(item),
+                dateHeader: row.dateHeader,
+                viewModel: HistoryTripViewModel.fromEntity(row.trip),
+                onTap: () => _openDetails(row.trip),
               );
             },
           ),
         );
     }
   }
-
-  static List<_HistoryListItem> _buildDummyItems() {
-    // Align trip codes with trip_history_details_feature_description.md § dummy matrix.
-    return [
-      _HistoryListItem(
-        tripId: 'HD-1024',
-        displayTripId: 'Trip #HD-1024',
-        endedAt: DateTime(2026, 10, 3, 11, 26),
-        dateHeader: 'Today · Sat, 3 Oct',
-        dateHeaderKey: '2026-10-03',
-        scheduleLabel: 'Sat, 3 Oct · 10:30 AM · Sharma Travels',
-        origin: 'Marine Drive',
-        destination: 'Infopark',
-        payoutAmount: '₹855',
-        outcome: _HistoryOutcome.completed,
-        statusLabel: 'Completed',
-      ),
-      _HistoryListItem(
-        tripId: 'HD-1021',
-        displayTripId: 'Trip #HD-1021',
-        endedAt: DateTime(2026, 10, 2, 19, 32),
-        dateHeader: 'Yesterday · Fri, 2 Oct',
-        dateHeaderKey: '2026-10-02',
-        scheduleLabel: 'Fri, 2 Oct · 6:45 PM · Nair Logistics',
-        origin: 'Vytilla',
-        destination: 'Infopark',
-        payoutAmount: '₹780',
-        outcome: _HistoryOutcome.completed,
-        statusLabel: 'Completed',
-        concernStatus: TripConcernStatus.declined,
-        concernMessage:
-            'We could not find another driver. Please complete this trip.',
-      ),
-      _HistoryListItem(
-        tripId: 'HD-1018',
-        displayTripId: 'Trip #HD-1018',
-        endedAt: DateTime(2026, 10, 1, 10, 22),
-        dateHeader: 'Thu, 1 Oct',
-        dateHeaderKey: '2026-10-01',
-        scheduleLabel: 'Thu, 1 Oct · 9:00 AM · Sharma Travels',
-        origin: 'Edappally',
-        destination: 'Fort Kochi',
-        payoutAmount: '₹1,020',
-        outcome: _HistoryOutcome.closedByAdmin,
-        statusLabel: 'Closed by HireD',
-        concernStatus: TripConcernStatus.accepted,
-        concernMessage: 'Checked with the customer. Closed by admin.',
-      ),
-      _HistoryListItem(
-        tripId: 'HD-1019',
-        displayTripId: 'Trip #HD-1019',
-        endedAt: DateTime(2026, 9, 30, 7, 5),
-        dateHeader: 'Tue, 30 Sep',
-        dateHeaderKey: '2026-09-30',
-        scheduleLabel: 'Wed, 30 Sep · 8:00 AM · Nair Logistics',
-        origin: 'Aluva',
-        destination: 'Kakkanad',
-        payoutAmount: '—',
-        outcome: _HistoryOutcome.released,
-        statusLabel: 'Released',
-        concernStatus: TripConcernStatus.accepted,
-        concernMessage: 'Approved. Trip given to another driver.',
-      ),
-      _HistoryListItem(
-        tripId: 'HD-1010',
-        displayTripId: 'Trip #HD-1010',
-        endedAt: DateTime(2026, 9, 28, 9, 22),
-        dateHeader: 'Sun, 28 Sep',
-        dateHeaderKey: '2026-09-28',
-        scheduleLabel: 'Mon, 28 Sep · 8:00 AM · Sharma Travels',
-        origin: 'Kakkanad',
-        destination: 'Cochin International Airport',
-        payoutAmount: '₹1,050',
-        outcome: _HistoryOutcome.completed,
-        statusLabel: 'Completed',
-        concernStatus: TripConcernStatus.declined,
-        concernMessage:
-            'We could not find another driver in time. Please call HireD support.',
-      ),
-      _HistoryListItem(
-        tripId: 'HD-1012',
-        displayTripId: 'Trip #HD-1012',
-        endedAt: DateTime(2026, 9, 24, 20, 30),
-        dateHeader: 'Wed, 24 Sep',
-        dateHeaderKey: '2026-09-24',
-        scheduleLabel: 'Sun, 27 Sep · 9:00 AM · Nair Logistics',
-        origin: 'Thevara',
-        destination: 'Kalamassery',
-        payoutAmount: '—',
-        outcome: _HistoryOutcome.released,
-        statusLabel: 'Released',
-        concernStatus: TripConcernStatus.accepted,
-        concernMessage: 'Approved. Reassigned.',
-      ),
-      _HistoryListItem(
-        tripId: 'HD-1008',
-        displayTripId: 'Trip #HD-1008',
-        endedAt: DateTime(2026, 9, 25, 15, 35),
-        dateHeader: 'Thu, 25 Sep',
-        dateHeaderKey: '2026-09-25',
-        scheduleLabel: 'Fri, 25 Sep · 2:00 PM · Sharma Travels',
-        origin: 'Kakkanad',
-        destination: 'Cochin International Airport',
-        payoutAmount: '₹720',
-        outcome: _HistoryOutcome.completed,
-        statusLabel: 'Completed',
-        concernStatus: TripConcernStatus.declined,
-        concernMessage: 'Please get the OTP from the customer.',
-      ),
-      _HistoryListItem(
-        tripId: 'HD-1006',
-        displayTripId: 'Trip #HD-1006',
-        endedAt: DateTime(2026, 9, 23, 15, 50),
-        dateHeader: 'Tue, 23 Sep',
-        dateHeaderKey: '2026-09-23',
-        scheduleLabel: 'Wed, 23 Sep · 3:00 PM · Nair Logistics',
-        origin: 'Aluva',
-        destination: 'Cochin International Airport',
-        payoutAmount: '—',
-        outcome: _HistoryOutcome.closedByAdmin,
-        statusLabel: 'Closed by HireD',
-        concernStatus: TripConcernStatus.accepted,
-        concernMessage: 'Understood. We have closed the trip. Stay safe.',
-      ),
-      _HistoryListItem(
-        tripId: 'HD-1005',
-        displayTripId: 'Trip #HD-1005',
-        endedAt: DateTime(2026, 9, 22, 19, 30),
-        dateHeader: 'Mon, 22 Sep',
-        dateHeaderKey: '2026-09-22',
-        scheduleLabel: 'Tue, 22 Sep · 9:00 AM · Nair Logistics',
-        origin: 'Kaloor',
-        destination: 'Aluva',
-        payoutAmount: '—',
-        outcome: _HistoryOutcome.closedByAdmin,
-        statusLabel: 'Closed by HireD',
-      ),
-      _HistoryListItem(
-        tripId: 'HD-1003',
-        displayTripId: 'Trip #HD-1003',
-        endedAt: DateTime(2026, 9, 19, 12, 0),
-        dateHeader: 'Fri, 19 Sep',
-        dateHeaderKey: '2026-09-19',
-        scheduleLabel: 'Sat, 19 Sep · 11:00 AM · Sharma Travels',
-        origin: 'Palarivattom',
-        destination: 'Marine Drive',
-        payoutAmount: '—',
-        outcome: _HistoryOutcome.released,
-        statusLabel: 'Released',
-      ),
-      _HistoryListItem(
-        tripId: 'HD-1002',
-        displayTripId: 'Trip #HD-1002',
-        endedAt: DateTime(2026, 9, 18, 8, 0),
-        dateHeader: 'Thu, 18 Sep',
-        dateHeaderKey: '2026-09-18',
-        scheduleLabel: 'Fri, 18 Sep · 7:00 AM · Sharma Travels',
-        origin: 'Kakkanad',
-        destination: 'Cochin International Airport',
-        payoutAmount: '—',
-        outcome: _HistoryOutcome.missed,
-        statusLabel: 'Missed',
-      ),
-      _HistoryListItem(
-        tripId: 'HD-1001',
-        displayTripId: 'Trip #HD-1001',
-        endedAt: DateTime(2026, 9, 17, 17, 0),
-        dateHeader: 'Wed, 17 Sep',
-        dateHeaderKey: '2026-09-17',
-        scheduleLabel: 'Thu, 17 Sep · 5:00 PM · Nair Logistics',
-        origin: 'Vytilla',
-        destination: 'Infopark',
-        payoutAmount: '—',
-        outcome: _HistoryOutcome.cancelled,
-        statusLabel: 'Cancelled',
-      ),
-    ]..sort((a, b) => b.endedAt.compareTo(a.endedAt));
-  }
 }
 
-class _HistoryListItem {
-  const _HistoryListItem({
-    required this.tripId,
-    required this.displayTripId,
-    required this.endedAt,
-    required this.dateHeader,
-    required this.dateHeaderKey,
-    required this.scheduleLabel,
-    required this.origin,
-    required this.destination,
-    required this.payoutAmount,
-    required this.outcome,
-    required this.statusLabel,
-    this.concernStatus,
-    this.concernMessage,
-  });
+class _ListRow {
+  const _ListRow({required this.trip, this.dateHeader});
 
-  /// Opaque id / trip code passed to details (e.g. HD-1024).
-  final String tripId;
-  final String displayTripId;
-  final DateTime endedAt;
-  final String dateHeader;
-  final String dateHeaderKey;
-  final String scheduleLabel;
-  final String origin;
-  final String destination;
-  final String payoutAmount;
-  final _HistoryOutcome outcome;
-  final String statusLabel;
-  final TripConcernStatus? concernStatus;
-  final String? concernMessage;
-
-  bool get hasIssue =>
-      concernStatus != null &&
-      concernMessage != null &&
-      concernMessage!.trim().isNotEmpty;
+  final String? dateHeader;
+  final HistoryTrip trip;
 }
 
 class _PeriodOption {
@@ -424,11 +318,17 @@ class _PeriodOption {
   final int? year;
   final int? month;
 
-  bool get isAllTime => year == null;
-
-  bool matches(_HistoryListItem item) {
-    if (isAllTime) return true;
-    return item.endedAt.year == year && item.endedAt.month == month;
+  HistoryPeriod toDomain() {
+    switch (id) {
+      case 'this_month':
+        return HistoryPeriod.thisMonth;
+      case 'last_month':
+        return HistoryPeriod.lastMonth;
+      case 'all_time':
+        return HistoryPeriod.allTime;
+      default:
+        return HistoryPeriod.month(year!, month!);
+    }
   }
 
   static List<_PeriodOption> buildOptions(DateTime now) {
@@ -485,7 +385,6 @@ class _PeriodOption {
   }
 }
 
-/// Period picker bottom sheet (private to this screen file).
 class _PeriodPickerSheet extends StatefulWidget {
   const _PeriodPickerSheet({
     required this.options,
@@ -638,6 +537,68 @@ class _PeriodRadioRow extends StatelessWidget {
   }
 }
 
+class _LoadMoreFooter extends StatelessWidget {
+  const _LoadMoreFooter({
+    required this.loading,
+    required this.error,
+    required this.hasMore,
+    required this.onRetry,
+  });
+
+  final bool loading;
+  final bool error;
+  final bool hasMore;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (error) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppDimensions.space16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'Could not load more',
+              style: AppTextStyles.bodySmall(
+                color: AppColors.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            TextButton(
+              onPressed: onRetry,
+              child: Text(
+                'Retry',
+                style: AppTextStyles.bodySmall(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: AppDimensions.space16),
+        child: Center(
+          child: SizedBox(
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              color: AppColors.primary,
+            ),
+          ),
+        ),
+      );
+    }
+    // Keep a small scroll extent so near-end load-more can fire when hasMore.
+    return SizedBox(height: hasMore ? 48 : AppDimensions.space8);
+  }
+}
+
 class _HistoryListSkeleton extends StatelessWidget {
   const _HistoryListSkeleton();
 
@@ -730,13 +691,13 @@ class _HistoryEmptyState extends StatelessWidget {
     final isAll = filter == HistoryFilter.all;
     final title = switch (filter) {
       HistoryFilter.all => 'No past trips yet',
-      HistoryFilter.closed => 'No completed trips in this period',
+      HistoryFilter.completed => 'No completed trips in this period',
       HistoryFilter.issues => 'No issues',
     };
     final body = switch (filter) {
       HistoryFilter.all =>
         'Finished trips and any problems you reported will show up here.',
-      HistoryFilter.closed =>
+      HistoryFilter.completed =>
         'Trips you completed with the customer OTP will appear here.',
       HistoryFilter.issues =>
         'Trips where you raised a problem or HireD stepped in will appear here.',
@@ -852,12 +813,13 @@ class _HistoryErrorState extends StatelessWidget {
               ),
               const SizedBox(height: AppDimensions.space20),
               SizedBox(
-                height: AppDimensions.backButtonSize,
+                height: 48,
                 child: FilledButton(
                   onPressed: onRetry,
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: AppColors.onPrimary,
+                    minimumSize: const Size(48, 48),
                     shape: RoundedRectangleBorder(
                       borderRadius:
                           BorderRadius.circular(AppDimensions.radiusMd),

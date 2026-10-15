@@ -7,12 +7,10 @@ class HistoryStrings {
   static const String periodThisMonth = 'This month';
 
   static const String filterAll = 'All';
-  static const String filterClosed = 'Closed';
   static const String filterCompleted = 'Completed';
   static const String filterIssues = 'Issues';
 
-  static const String statusClosed = 'CLOSED';
-  static const String detailsAction = 'Details >';
+  static const String detailsAction = 'Details';
   static const String concernPrefix = 'Concern';
 
   static const String concernStatusDeclined = 'Declined';

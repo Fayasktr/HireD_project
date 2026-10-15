@@ -4,4 +4,5 @@ dist
 *.js.map
 *.d.ts.map
 secrets/
+backend/seed/
 AGENTS.md

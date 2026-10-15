@@ -18,6 +18,10 @@ class TripReportScreen extends StatelessWidget {
     this.hadNoExpenses = false,
   });
 
+  /// Bubbled to [TripCompletedScreen] so the whole close-trip stack can leave
+  /// without [Navigator.popUntil] wiping the main shell.
+  static const Object leaveToTrips = Object();
+
   final Trip trip;
   final double walletCreditAmount;
   final String? durationLabel;
@@ -186,7 +190,7 @@ class TripReportScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: AppDimensions.space12),
-                  if (expenses.isEmpty)
+                  if (hadNoExpenses || expenses.isEmpty)
                     Text(
                       hadNoExpenses
                           ? 'No expenses on this trip'
@@ -307,7 +311,7 @@ class TripReportScreen extends StatelessWidget {
               width: double.infinity,
               child: FilledButton(
                 onPressed: () {
-                  Navigator.of(context).popUntil((route) => route.isFirst);
+                  Navigator.of(context).pop(leaveToTrips);
                 },
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),

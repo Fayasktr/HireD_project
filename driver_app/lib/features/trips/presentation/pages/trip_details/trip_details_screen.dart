@@ -192,8 +192,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     );
     _emit(closed);
 
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
+    await Navigator.of(context).push<Object?>(
+      MaterialPageRoute<Object?>(
         builder: (_) => TripCompletedScreen(
           trip: closed,
           walletCreditAmount: creditedAmount!,
@@ -205,6 +205,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
         ),
       ),
     );
+    // Always leave details after a successful close (whether user tapped
+    // "Back to trips" or only popped the completion screen).
     if (mounted) {
       Navigator.of(context).pop(closed);
     }

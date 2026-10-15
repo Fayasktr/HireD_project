@@ -262,8 +262,8 @@ class _TripsScreenState extends State<TripsScreen> {
       walletCreditAmount: creditedAmount,
       completedAt: DateTime.now().toUtc(),
     );
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
+    await Navigator.of(context).push<Object?>(
+      MaterialPageRoute<Object?>(
         builder: (_) => TripCompletedScreen(
           trip: closed,
           walletCreditAmount: creditedAmount!,
@@ -275,6 +275,7 @@ class _TripsScreenState extends State<TripsScreen> {
         ),
       ),
     );
+    if (!mounted) return;
     _upsertTrip(closed);
   }
 

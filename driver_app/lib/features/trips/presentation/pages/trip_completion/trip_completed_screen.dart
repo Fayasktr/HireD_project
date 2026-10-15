@@ -55,8 +55,30 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
     super.dispose();
   }
 
+  /// Result bubbled to the opener so it can leave the close-trip flow.
+  static const Object leaveToTrips = Object();
+
   void _backToTrips() {
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    Navigator.of(context).pop(leaveToTrips);
+  }
+
+  Future<void> _openReport() async {
+    final result = await Navigator.of(context).push<Object?>(
+      MaterialPageRoute<Object?>(
+        builder: (_) => TripReportScreen(
+          trip: widget.trip,
+          walletCreditAmount: widget.walletCreditAmount,
+          durationLabel: widget.durationLabel,
+          expensesTotal: widget.expensesTotal,
+          expenses: widget.expenses,
+          hadNoExpenses: widget.hadNoExpenses,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (identical(result, TripReportScreen.leaveToTrips)) {
+      Navigator.of(context).pop(leaveToTrips);
+    }
   }
 
   @override
@@ -133,20 +155,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                 ),
                 PrimaryBottomBar(
                   label: TripsStrings.viewTripReport,
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => TripReportScreen(
-                          trip: trip,
-                          walletCreditAmount: payout,
-                          durationLabel: widget.durationLabel,
-                          expensesTotal: widget.expensesTotal,
-                          expenses: widget.expenses,
-                          hadNoExpenses: widget.hadNoExpenses,
-                        ),
-                      ),
-                    );
-                  },
+                  onPressed: _openReport,
                 ),
                 TextButton(
                   onPressed: _backToTrips,
@@ -221,30 +230,45 @@ class _SummaryCard extends StatelessWidget {
       child: Column(
         children: [
           _row('Trip', '#${trip.code}'),
-          const Divider(height: AppDimensions.space24),
+          const Divider(
+            height: AppDimensions.space24,
+            color: AppColors.divider,
+          ),
           _row(
             'Route',
             trip.routeShortLabel ??
                 '${trip.pickupAddress} → ${trip.dropAddress}',
             valueBold: true,
           ),
-          const Divider(height: AppDimensions.space24),
+          const Divider(
+            height: AppDimensions.space24,
+            color: AppColors.divider,
+          ),
           _row(
             'Your share',
             '₹${payout.toStringAsFixed(0)}',
             valueColor: AppColors.primary,
           ),
-          const Divider(height: AppDimensions.space24),
+          const Divider(
+            height: AppDimensions.space24,
+            color: AppColors.divider,
+          ),
           _row(
             'Expenses logged',
             '₹${expensesTotal.toStringAsFixed(0)}',
             subtitle: 'Not part of the split',
           ),
           if (_startedAtLabel != null) ...[
-            const Divider(height: AppDimensions.space24),
+            const Divider(
+              height: AppDimensions.space24,
+              color: AppColors.divider,
+            ),
             _row('Started', _startedAtLabel!, valueBold: true),
           ],
-          const Divider(height: AppDimensions.space24),
+          const Divider(
+            height: AppDimensions.space24,
+            color: AppColors.divider,
+          ),
           _row('Duration', duration, valueBold: true),
         ],
       ),

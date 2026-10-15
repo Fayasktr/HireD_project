@@ -175,10 +175,11 @@ void main() {
     });
 
     test('should stop listening when stopListening is called', () async {
+      // Listening does not change phase by itself; load first, then stop.
+      await controller.load();
       controller.startListening();
       controller.stopListening();
-      // After stop, further stream events must not mutate items.
-      expect(controller.phase, isNot(TripHistoryListPhase.initial));
+      expect(controller.phase, TripHistoryListPhase.loaded);
     });
   });
 }

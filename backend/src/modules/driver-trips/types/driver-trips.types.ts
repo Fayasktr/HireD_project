@@ -45,6 +45,9 @@ export interface StartTripDto {
 
 export interface CloseTripDto {
   otp: string;
+  /** Optional client metadata accepted for compatibility with the driver app. */
+  timestamp?: string;
+  location?: Coordinates | null;
 }
 
 export type TripConcernReason = 'scheduleConflict' | 'familyEmergency' | 'vehicleIssue' | 'unableToReachPickup' | 'other';

@@ -525,6 +525,11 @@ describe('Close trip', () => {
   it('validates a six-digit OTP and returns the closed trip response', async () => {
     expect(() => parseCloseTripRequest(assignedTrip.id, { otp: '48219' })).toThrowError();
     expect(() => parseCloseTripRequest(assignedTrip.id, { otp: '482193', extra: true })).toThrowError();
+    expect(() => parseCloseTripRequest(assignedTrip.id, {
+      otp: '482193',
+      timestamp: '2026-10-16T00:55:00.000Z',
+      location: { latitude: 9.9772, longitude: 76.2756 },
+    })).not.toThrowError();
     expect(() => parseCloseTripRequest(assignedTrip.id, dto)).not.toThrowError();
 
     const closedTrip = { id: assignedTrip.id, status: 'closed' };

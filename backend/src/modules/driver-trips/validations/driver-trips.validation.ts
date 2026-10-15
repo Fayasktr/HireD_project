@@ -14,6 +14,8 @@ const startTripSchema = z.object({
 }).strict();
 const closeTripSchema = z.object({
   otp: z.string().regex(/^\d{6}$/, 'OTP must be exactly 6 digits'),
+  timestamp: z.string().datetime({ offset: false }).optional(),
+  location: coordinatesSchema.nullish(),
 }).strict();
 
 const tripIdSchema = z.string().uuid();

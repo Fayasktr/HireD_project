@@ -255,11 +255,19 @@ Content-Type: application/json
 ```
 
 ```json
-{ "otp": "482193" }
+{
+  "otp": "482193",
+  "timestamp": "2026-10-16T00:55:00.000Z",
+  "location": {
+    "latitude": 9.9772,
+    "longitude": 76.2756
+  }
+}
 ```
 
 The OTP must contain exactly six digits. The client must not send a `driverId`; ownership always
-comes from the access token.
+comes from the access token. `timestamp` and `location` are optional client metadata accepted for
+driver-app compatibility; the backend still sets `completedAt` using its server clock.
 
 ### Success response
 

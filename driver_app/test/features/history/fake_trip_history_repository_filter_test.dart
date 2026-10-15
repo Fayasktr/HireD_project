@@ -5,7 +5,6 @@ import 'package:driver_app/features/history/domain/value_objects/trip_outcome.da
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  // PHASE1-DUMMY backed fake — encodes list filter / period rules for Phase 3.
   const repo = FakeTripHistoryRepository(artificialDelay: Duration.zero);
 
   group('FakeTripHistoryRepository filter rules', () {

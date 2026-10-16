@@ -21,28 +21,21 @@ Authorization: Bearer <accessToken>
 The server derives the driver ID from that verified token. Do not send a driver ID in the path,
 query string, or body; a driver can only access their own credits.
 
-## Date window
+## Current-month calculation
 
-Both endpoints require `from` and `to` query parameters. They must be valid ISO-8601 UTC
-timestamps ending in `Z`. `from` is inclusive and `to` is exclusive; `from` must be before `to`.
-
-For example, the October 2026 window in IST is:
-
-```text
-?from=2026-09-30T18:30:00Z&to=2026-10-31T18:30:00Z
-```
-
-Invalid, missing, non-UTC, or reversed ranges return HTTP `400` with `"Invalid date range"`.
+The client does not send a date range. The server calculates the current calendar month in Indian
+Standard Time (`Asia/Kolkata`) and uses it for monthly earnings and transactions. For example,
+October begins at `2026-09-30T18:30:00.000Z` and ends at `2026-10-31T18:30:00.000Z`.
 
 ## Get earnings summary
 
 ```http
-GET /api/v1/driver/wallet/earnings?from={from}&to={to}
+GET /api/v1/driver/wallet/earnings
 Authorization: Bearer <accessToken>
 ```
 
-`totalEarned` is the driver's lifetime total. `monthEarnings` includes only credits in the supplied
-window. `lastCreditedAt` is the most recent lifetime credit, or `null` when no credit exists.
+`totalEarned` is the driver's lifetime total. `monthEarnings` includes only credits in the current
+IST calendar month. `lastCreditedAt` is the most recent lifetime credit, or `null` when no credit exists.
 
 ### Success response
 
@@ -61,11 +54,11 @@ window. `lastCreditedAt` is the most recent lifetime credit, or `null` when no c
 ## Get wallet transactions
 
 ```http
-GET /api/v1/driver/wallet/transactions?from={from}&to={to}
+GET /api/v1/driver/wallet/transactions
 Authorization: Bearer <accessToken>
 ```
 
-The transaction list includes closed trips with a positive wallet credit in the supplied window,
+The transaction list includes closed trips with a positive wallet credit in the current IST month,
 newest first. `balanceAfter` is the lifetime running balance immediately after that trip's credit.
 
 ### Success response
@@ -99,7 +92,5 @@ an empty transactions array.
 
 | Status | Meaning |
 | --- | --- |
-| `400` | `from` or `to` is missing, not a UTC ISO timestamp, or `from >= to`. |
 | `401` | The driver access token is missing, expired, blank, or invalid. |
 | `403` | The authenticated driver is not allowed to access the resource. |
-

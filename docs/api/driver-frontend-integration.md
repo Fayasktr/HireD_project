@@ -29,8 +29,8 @@ Every path below is relative to this origin. The currently available driver rout
 | Log out | `POST /api/v1/driver-auth/logout` | Refresh token in JSON body |
 | Load current driver | `GET /api/v1/driver-auth/me` | Access token |
 | Load active trips | `GET /api/v1/driver/trips` | Access token |
-| Load wallet earnings | `GET /api/v1/driver/wallet/earnings?from={from}&to={to}` | Access token |
-| Load wallet transactions | `GET /api/v1/driver/wallet/transactions?from={from}&to={to}` | Access token |
+| Load wallet earnings | `GET /api/v1/driver/wallet/earnings` | Access token |
+| Load wallet transactions | `GET /api/v1/driver/wallet/transactions` | Access token |
 | Create a trip concern | `POST /api/v1/driver/trips/:tripId/concerns` | Access token |
 | Load concern history | `GET /api/v1/driver/concerns` | Access token |
 | Load support contact | `GET /api/v1/driver/support-contact` | Access token |

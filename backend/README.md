@@ -130,7 +130,8 @@ behavior.
 Authenticated drivers can retrieve lifetime and month-window earnings from
 `GET /api/v1/driver/wallet/earnings` and credit history from
 `GET /api/v1/driver/wallet/transactions`. Wallet credits are derived from closed trips with a
-positive `wallet_credit_amount`; the current schema does not use a separate wallet table. See the
+positive `wallet_credit_amount`; the server determines the current month in IST, so no date range
+query parameters are required. The current schema does not use a separate wallet table. See the
 [Driver Wallet API](../docs/api/driver-wallet.md) for the complete contract.
 
 ### Curl example

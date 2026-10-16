@@ -15,9 +15,12 @@ export interface WalletTransaction {
   balanceAfter: number;
 }
 
-export interface WalletTransactionsResult {
+export interface WalletEarningsResult {
   totalEarned: number;
   monthEarnings: number;
   lastCreditedAt: string | null;
+}
+
+export interface WalletTransactionsResult extends WalletEarningsResult {
   transactions: WalletTransaction[];
 }

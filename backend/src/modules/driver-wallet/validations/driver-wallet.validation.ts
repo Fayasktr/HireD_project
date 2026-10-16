@@ -6,7 +6,7 @@ export interface WalletDateRange {
 }
 
 function parseIsoTimestamp(value: unknown): Date | null {
-  if (typeof value !== 'string' || value.trim() === '') return null;
+  if (typeof value !== 'string' || value.trim() === '' || !value.endsWith('Z')) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 }

@@ -10,17 +10,17 @@ const from = new Date('2026-10-01T00:00:00.000Z');
 const to = new Date('2026-11-01T00:00:00.000Z');
 
 describe('Driver wallet transactions', () => {
-  it('queries only closed positive credits before the requested end', async () => {
+  it('queries all closed positive credits for the authenticated driver', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const repository = new PrismaDriverWalletRepository({ trip: { findMany } } as any);
 
-    await repository.findCreditsBefore(driverId, to);
+    await repository.findCredits(driverId);
 
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: {
         driverId,
         status: 'CLOSED',
-        completedAt: { not: null, lt: to },
+        completedAt: { not: null },
         walletCreditAmount: { gt: 0 },
       },
       orderBy: [{ completedAt: 'asc' }, { code: 'asc' }],
@@ -29,17 +29,18 @@ describe('Driver wallet transactions', () => {
 
   it('returns newest-first transactions with numeric amounts and running balances', async () => {
     const repository = {
-      findCreditsBefore: vi.fn().mockResolvedValue([
+      findCredits: vi.fn().mockResolvedValue([
         { code: 'HD-1001', pickupAddress: 'A', dropAddress: 'B', routeShortLabel: null, completedAt: new Date('2026-09-30T23:00:00.000Z'), walletCreditAmount: '500' },
         { code: 'HD-1018', pickupAddress: 'Edappally', dropAddress: 'Fort Kochi', routeShortLabel: null, completedAt: new Date('2026-10-01T08:45:00.000Z'), walletCreditAmount: '1020' },
         { code: 'HD-1024', pickupAddress: 'Marine Drive', dropAddress: 'Infopark', routeShortLabel: 'Marine Drive → Infopark', completedAt: new Date('2026-10-13T05:56:00.000Z'), walletCreditAmount: '855' },
+        { code: 'HD-1030', pickupAddress: 'Kochi', dropAddress: 'Aluva', routeShortLabel: null, completedAt: new Date('2026-11-02T05:00:00.000Z'), walletCreditAmount: '600' },
       ]),
     };
 
     await expect(new DriverWalletService(repository).getTransactions(driverId, { from, to })).resolves.toEqual({
-      totalEarned: 2375,
+      totalEarned: 2975,
       monthEarnings: 1875,
-      lastCreditedAt: '2026-10-13T05:56:00.000Z',
+      lastCreditedAt: '2026-11-02T05:00:00.000Z',
       transactions: [
         { tripCode: 'HD-1024', route: 'Marine Drive → Infopark', creditedAt: '2026-10-13T05:56:00.000Z', amount: 855, balanceAfter: 2375 },
         { tripCode: 'HD-1018', route: 'Edappally → Fort Kochi', creditedAt: '2026-10-01T08:45:00.000Z', amount: 1020, balanceAfter: 1520 },
@@ -47,10 +48,26 @@ describe('Driver wallet transactions', () => {
     });
   });
 
+  it('returns lifetime earnings separately from the requested month', async () => {
+    const repository = {
+      findCredits: vi.fn().mockResolvedValue([
+        { code: 'HD-1001', pickupAddress: 'A', dropAddress: 'B', routeShortLabel: null, completedAt: new Date('2026-09-30T23:00:00.000Z'), walletCreditAmount: '500' },
+        { code: 'HD-1018', pickupAddress: 'Edappally', dropAddress: 'Fort Kochi', routeShortLabel: null, completedAt: new Date('2026-10-01T08:45:00.000Z'), walletCreditAmount: '1020' },
+      ]),
+    };
+
+    await expect(new DriverWalletService(repository).getEarnings(driverId, { from, to })).resolves.toEqual({
+      totalEarned: 1520,
+      monthEarnings: 1020,
+      lastCreditedAt: '2026-10-01T08:45:00.000Z',
+    });
+  });
+
   it('rejects missing, malformed, and reversed date ranges', () => {
     expect(() => parseWalletDateRange({ from: '2026-10-01T00:00:00Z' })).toThrow('Invalid date range');
     expect(() => parseWalletDateRange({ from: 'not-a-date', to: '2026-10-02T00:00:00Z' })).toThrow('Invalid date range');
     expect(() => parseWalletDateRange({ from: '2026-10-02T00:00:00Z', to: '2026-10-02T00:00:00Z' })).toThrow('Invalid date range');
+    expect(() => parseWalletDateRange({ from: '2026-10-01T00:00:00+05:30', to: '2026-10-02T00:00:00+05:30' })).toThrow('Invalid date range');
   });
 
   it('emits the documented response envelope', async () => {
@@ -69,6 +86,25 @@ describe('Driver wallet transactions', () => {
       monthEarnings: 0,
       lastCreditedAt: null,
       data: { transactions: [] },
+    });
+  });
+
+  it('emits the earnings response envelope', async () => {
+    const service = {
+      getEarnings: vi.fn().mockResolvedValue({ totalEarned: 0, monthEarnings: 0, lastCreditedAt: null }),
+      getTransactions: vi.fn(),
+    };
+    const controller = new DriverWalletController(service);
+    const response = { locals: { driverId }, status: vi.fn().mockReturnThis(), json: vi.fn() } as unknown as Response;
+    const request = { query: { from: from.toISOString(), to: to.toISOString() } } as unknown as Request;
+
+    await controller.getEarnings(request, response);
+
+    expect(response.status).toHaveBeenCalledWith(200);
+    expect(response.json).toHaveBeenCalledWith({
+      success: true,
+      message: 'Wallet earnings loaded',
+      data: { totalEarned: 0, monthEarnings: 0, lastCreditedAt: null },
     });
   });
 });

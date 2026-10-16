@@ -5,6 +5,15 @@ import { parseWalletDateRange } from '../validations/driver-wallet.validation.js
 export class DriverWalletController {
   constructor(private readonly service: IDriverWalletService) {}
 
+  async getEarnings(req: Request, res: Response): Promise<void> {
+    const result = await this.service.getEarnings(res.locals.driverId as string, parseWalletDateRange(req.query));
+    res.status(200).json({
+      success: true,
+      message: 'Wallet earnings loaded',
+      data: result,
+    });
+  }
+
   async getTransactions(req: Request, res: Response): Promise<void> {
     const result = await this.service.getTransactions(res.locals.driverId as string, parseWalletDateRange(req.query));
     res.status(200).json({

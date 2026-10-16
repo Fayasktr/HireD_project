@@ -138,10 +138,7 @@ void main() {
     );
 
     expect(result.isRight(), isTrue);
-    expect(
-      result.getRight().toNullable()?.status,
-      ConcernStatus.pendingReview,
-    );
+    expect(result.getRight().toNullable()?.status, ConcernStatus.pendingReview);
   });
 
   test('should map reason to API value when calling repository', () async {
@@ -155,5 +152,18 @@ void main() {
 
     expect(repository.lastReason, 'UNABLE_TO_REACH_PICKUP');
     expect(repository.lastDescription, description);
+  });
+
+  test('should reject when trip id is empty', () async {
+    final trip = sampleTrip(id: '   ', status: TripStatus.assigned);
+
+    final result = await useCase(
+      trip: trip,
+      reason: PreTripConcernReason.vehicleIssue,
+      description: description,
+    );
+
+    expect(result.getLeft().toNullable(), isA<ValidationFailure>());
+    expect(repository.createCallCount, 0);
   });
 }

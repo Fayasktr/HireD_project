@@ -31,6 +31,9 @@ class CreateConcernUseCase {
         ValidationFailure('Concern submit already in progress'),
       );
     }
+    if (trip.id.trim().isEmpty) {
+      return const Left(ValidationFailure('A trip id is required'));
+    }
     if (trip.status != TripStatus.assigned) {
       return const Left(
         ValidationFailure('Concerns can only be raised while Assigned'),

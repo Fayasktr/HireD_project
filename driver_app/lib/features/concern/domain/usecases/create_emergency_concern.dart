@@ -38,6 +38,9 @@ class CreateEmergencyConcernUseCase {
         ValidationFailure('Emergency submit already in progress'),
       );
     }
+    if (trip.id.trim().isEmpty) {
+      return const Left(ValidationFailure('A trip id is required'));
+    }
     if (trip.status != TripStatus.ongoing) {
       return const Left(
         ValidationFailure('Emergencies can only be reported while Ongoing'),

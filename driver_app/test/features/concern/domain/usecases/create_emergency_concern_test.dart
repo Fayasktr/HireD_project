@@ -2,6 +2,7 @@ import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/concern/domain/entities/concern_location.dart';
 import 'package:driver_app/features/concern/domain/entities/concern_reason.dart';
 import 'package:driver_app/features/concern/domain/entities/concern_type.dart';
+import 'package:driver_app/features/concern/domain/services/concern_location_service.dart';
 import 'package:driver_app/features/concern/domain/usecases/create_emergency_concern.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -175,4 +176,41 @@ void main() {
     expect(result.getLeft().toNullable(), isA<ValidationFailure>());
     expect(repository.createCallCount, 0);
   });
+
+  test('should submit without location when location service throws', () async {
+    final trip = sampleTrip(status: TripStatus.ongoing);
+    useCase = CreateEmergencyConcernUseCase(
+      repository,
+      locationService: _ThrowingLocationService(),
+    );
+
+    final result = await useCase(
+      trip: trip,
+      reason: EmergencyConcernReason.accident,
+      description: description,
+    );
+
+    expect(result.isRight(), isTrue);
+    expect(repository.lastLocation, isNull);
+  });
+
+  test('should reject when trip id is empty', () async {
+    final trip = sampleTrip(id: '  ', status: TripStatus.ongoing);
+
+    final result = await useCase(
+      trip: trip,
+      reason: EmergencyConcernReason.flatTire,
+      description: description,
+    );
+
+    expect(result.getLeft().toNullable(), isA<ValidationFailure>());
+    expect(repository.createCallCount, 0);
+  });
+}
+
+class _ThrowingLocationService implements ConcernLocationService {
+  @override
+  Future<ConcernLocation?> currentLocation() async {
+    throw Exception('gps unavailable');
+  }
 }

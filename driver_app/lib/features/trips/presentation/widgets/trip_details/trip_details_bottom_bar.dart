@@ -26,7 +26,60 @@ class TripDetailsBottomBar extends StatelessWidget {
   final VoidCallback? onAddExpense;
   final VoidCallback? onCloseTrip;
 
-  Widget _buildActions() {
+  Widget? _buildActions() {
+    // Approved concern: block start (assigned) and add-expense (ongoing).
+    if (trip.concernApproved) {
+      if (trip.status == TripStatus.assigned) {
+        return const _InfoOnlyBar(
+          icon: Icons.block,
+          message: TripsStrings.concernApprovedAssignedHint,
+          color: AppColors.successText,
+          background: AppColors.successLight,
+        );
+      }
+      if (trip.status == TripStatus.ongoing) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const _InfoOnlyBar(
+              icon: Icons.info_outline_rounded,
+              message: TripsStrings.concernApprovedOngoingHint,
+              color: AppColors.successText,
+              background: AppColors.successLight,
+            ),
+            const SizedBox(height: AppDimensions.space8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: canCloseTrip ? onCloseTrip : null,
+                icon: Icon(
+                  canCloseTrip
+                      ? Icons.check_circle_outline
+                      : Icons.lock_outline_rounded,
+                  size: 18,
+                ),
+                label: const Text(TripsStrings.closeTrip),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+              ),
+            ),
+          ],
+        );
+      }
+      return null;
+    }
+
+    // Pending concern on assigned: do not offer Start.
+    if (trip.concernPending && trip.status == TripStatus.assigned) {
+      return const _InfoOnlyBar(
+        icon: Icons.hourglass_top_rounded,
+        message: TripsStrings.concernUnderReview,
+        color: AppColors.warningText,
+        background: AppColors.warningLight,
+      );
+    }
+
     if (trip.status == TripStatus.assigned && !trip.startLocked) {
       return FilledButton.icon(
         onPressed: onStartTrip,
@@ -76,11 +129,14 @@ class TripDetailsBottomBar extends StatelessWidget {
         closeEnabled: canCloseTrip,
       );
     }
-    return const SizedBox.shrink();
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
+    final content = _buildActions();
+    if (content == null) return const SizedBox.shrink();
+
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Container(
@@ -102,7 +158,51 @@ class TripDetailsBottomBar extends StatelessWidget {
           ),
         ],
       ),
-      child: _buildActions(),
+      child: content,
+    );
+  }
+}
+
+class _InfoOnlyBar extends StatelessWidget {
+  const _InfoOnlyBar({
+    required this.icon,
+    required this.message,
+    required this.color,
+    required this.background,
+  });
+
+  final IconData icon;
+  final String message;
+  final Color color;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.space12,
+        vertical: AppDimensions.space12,
+      ),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: AppDimensions.space8),
+          Expanded(
+            child: Text(
+              message,
+              style: AppTextStyles.bodySmall(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

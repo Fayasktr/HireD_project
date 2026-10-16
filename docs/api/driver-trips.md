@@ -53,7 +53,6 @@ HTTP `200`:
         "scheduledLabel": "Today · 10:30 AM",
         "isToday": true,
         "startLocked": true,
-        "concernPending": false,
         "latestConcern": {
           "id": "7e8ebf3f-5d7a-4da1-848d-3cda7f1f783b",
           "tripId": "1d52b7b5-4595-47b2-a31d-4b53f2503e89",
@@ -110,7 +109,6 @@ When the driver has no active trips, `data.trips` is an empty array.
 | `scheduledLabel` | Server-generated display label in `Asia/Kolkata`, such as `Today · 10:30 AM`, `Tomorrow · 10:30 AM`, or `Oct 14 · 10:30 AM`. |
 | `isToday` | Whether the schedule falls on today's date in `Asia/Kolkata`. |
 | `startLocked` | `true` when an assigned trip's scheduled time is still in the future; always `false` for an ongoing trip. |
-| `concernPending` | Whether a pre-trip concern is awaiting review. |
 | `latestConcern` | The latest concern raised for this trip, or `null` when no concern has been raised. It includes the concern type, reason, description, review status, creation time, and optional emergency location. Use `GET /api/v1/driver/concerns?tripId={tripId}` for the full concern history. |
 | `pickup`, `destination` | Decimal-degree latitude and longitude values. |
 | `routeShortLabel`, `notes` | Nullable display fields. |
@@ -347,7 +345,6 @@ HTTP `200` returns the same complete Trip object used by the active-trip list, n
     "scheduledLabel": "Today · 10:30 AM",
     "isToday": true,
     "startLocked": false,
-    "concernPending": false,
     "pickup": { "latitude": 9.9772, "longitude": 76.2756 },
     "destination": { "latitude": 10.0067, "longitude": 76.3626 },
     "pickupAddress": "Marine Drive, Ernakulam",

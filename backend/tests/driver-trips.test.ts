@@ -139,7 +139,6 @@ describe('Get my trips', () => {
         scheduledLabel: 'Today · 10:30 AM',
         isToday: true,
         startLocked: true,
-        concernPending: false,
         latestConcern: null,
         pickup: { latitude: 9.9772, longitude: 76.2756 },
         destination: { latitude: 10.0067, longitude: 76.3626 },

@@ -190,7 +190,6 @@ export class DriverTripsService implements IDriverTripsService {
       scheduledLabel: this.scheduledLabel(record.scheduledAt, now),
       isToday,
       startLocked: record.status === 'ASSIGNED' && record.scheduledAt.getTime() > now.getTime(),
-      concernPending: record.concernPending,
       latestConcern: record.latestConcern,
       pickup: {
         latitude: Number(record.pickupLatitude),

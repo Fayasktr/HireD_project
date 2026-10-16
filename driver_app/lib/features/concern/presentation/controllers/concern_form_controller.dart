@@ -35,10 +35,8 @@ class ConcernFormController extends ChangeNotifier {
   bool get isSubmitting => _isSubmitting;
   String? get errorMessage => _errorMessage;
 
-  bool get canSubmit => validator.canSubmit(
-    reason: _selectedReason,
-    description: _description,
-  );
+  bool get canSubmit =>
+      validator.canSubmit(reason: _selectedReason, description: _description);
 
   void selectReason(String reason) {
     _selectedReason = reason;

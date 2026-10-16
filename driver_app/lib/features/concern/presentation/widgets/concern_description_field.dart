@@ -48,7 +48,9 @@ class ConcernDescriptionField extends StatelessWidget {
           style: AppTextStyles.bodyLarge(),
           decoration: InputDecoration(
             hintText: ConcernStrings.descriptionHint,
-            hintStyle: AppTextStyles.bodyLarge(color: AppColors.textPlaceholder),
+            hintStyle: AppTextStyles.bodyLarge(
+              color: AppColors.textPlaceholder,
+            ),
             counterText: '',
             filled: true,
             fillColor: AppColors.surfaceCard,
@@ -63,7 +65,10 @@ class ConcernDescriptionField extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-              borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+              borderSide: const BorderSide(
+                color: AppColors.primary,
+                width: 1.5,
+              ),
             ),
           ),
         ),

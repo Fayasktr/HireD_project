@@ -47,10 +47,7 @@ class ConcernInfoBanner extends StatelessWidget {
           Icon(icon, size: 18, color: fg),
           const SizedBox(width: AppDimensions.space8),
           Expanded(
-            child: Text(
-              message,
-              style: AppTextStyles.bodySmall(color: fg),
-            ),
+            child: Text(message, style: AppTextStyles.bodySmall(color: fg)),
           ),
         ],
       ),

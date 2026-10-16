@@ -78,7 +78,9 @@ class _ReasonChip extends StatelessWidget {
               Icon(
                 icon,
                 size: 18,
-                color: selected ? AppColors.primaryDark : AppColors.textSecondary,
+                color: selected
+                    ? AppColors.primaryDark
+                    : AppColors.textSecondary,
               ),
               const SizedBox(width: AppDimensions.space6),
               Flexible(

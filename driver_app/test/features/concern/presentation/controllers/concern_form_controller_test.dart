@@ -24,15 +24,18 @@ void main() {
   });
 
   // Rule 1 + 2 — submit gate
-  test('should keep canSubmit false until reason and description are valid', () {
-    expect(controller.canSubmit, isFalse);
+  test(
+    'should keep canSubmit false until reason and description are valid',
+    () {
+      expect(controller.canSubmit, isFalse);
 
-    controller.selectReason('VEHICLE_ISSUE');
-    expect(controller.canSubmit, isFalse);
+      controller.selectReason('VEHICLE_ISSUE');
+      expect(controller.canSubmit, isFalse);
 
-    controller.updateDescription('Vehicle will not start at all.');
-    expect(controller.canSubmit, isTrue);
-  });
+      controller.updateDescription('Vehicle will not start at all.');
+      expect(controller.canSubmit, isTrue);
+    },
+  );
 
   test('should keep canSubmit false when description is too short', () {
     controller.selectReason('VEHICLE_ISSUE');

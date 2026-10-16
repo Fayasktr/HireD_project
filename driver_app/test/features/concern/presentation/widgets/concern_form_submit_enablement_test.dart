@@ -7,29 +7,28 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   const validator = ConcernInputValidator();
 
-  testWidgets(
-    'should keep Submit disabled when reason is missing',
-    (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: _SubmitProbe(
-              enabled: validator.canSubmit(
-                reason: null,
-                description: 'Enough text!!',
-              ),
+  testWidgets('should keep Submit disabled when reason is missing', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: _SubmitProbe(
+            enabled: validator.canSubmit(
+              reason: null,
+              description: 'Enough text!!',
             ),
           ),
         ),
-      );
+      ),
+    );
 
-      expect(
-        validator.canSubmit(reason: null, description: 'Enough text!!'),
-        isFalse,
-      );
-      expect(find.text(ConcernStrings.submitConcern), findsOneWidget);
-    },
-  );
+    expect(
+      validator.canSubmit(reason: null, description: 'Enough text!!'),
+      isFalse,
+    );
+    expect(find.text(ConcernStrings.submitConcern), findsOneWidget);
+  });
 
   testWidgets(
     'should keep Submit disabled when description is under 10 characters',

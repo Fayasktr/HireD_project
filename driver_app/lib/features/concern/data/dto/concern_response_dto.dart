@@ -99,7 +99,8 @@ class ConcernHistoryItemDto {
       reason: reason,
       description: description,
       status: _parseStatus(status),
-      createdAt: DateTime.tryParse(createdAt)?.toUtc() ?? DateTime.now().toUtc(),
+      createdAt:
+          DateTime.tryParse(createdAt)?.toUtc() ?? DateTime.now().toUtc(),
       location: location,
     );
   }

@@ -25,10 +25,8 @@ abstract class ConcernRemoteDataSource {
 
 /// Live [ConcernRemoteDataSource] against `/api/v1/driver/.../concerns`.
 class ConcernRemoteDataSourceImpl implements ConcernRemoteDataSource {
-  ConcernRemoteDataSourceImpl({
-    required this.tokens,
-    http.Client? client,
-  }) : _client = client ?? http.Client();
+  ConcernRemoteDataSourceImpl({required this.tokens, http.Client? client})
+    : _client = client ?? http.Client();
 
   final TokenManager tokens;
   final http.Client _client;
@@ -110,9 +108,8 @@ class ConcernRemoteDataSourceImpl implements ConcernRemoteDataSource {
       final map = decoded is Map<String, dynamic>
           ? decoded
           : <String, dynamic>{'data': decoded};
-      final message = _errorMessage(map) ??
-          map['message'] as String? ??
-          fallbackMessage;
+      final message =
+          _errorMessage(map) ?? map['message'] as String? ?? fallbackMessage;
 
       if (successStatuses.contains(response.statusCode) ||
           (response.statusCode >= 200 && response.statusCode < 300)) {

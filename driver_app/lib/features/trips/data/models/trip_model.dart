@@ -1,4 +1,7 @@
+import 'package:driver_app/features/concern/domain/entities/concern_status.dart';
+import 'package:driver_app/features/concern/domain/entities/concern_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 
@@ -28,7 +31,7 @@ class TripModel {
     required this.contactCompanyLabel,
     this.notes,
     this.routeShortLabel,
-    this.concernPending = false,
+    this.latestConcern,
     this.startedAt,
     this.completedAt,
     this.walletCreditAmount,
@@ -57,10 +60,12 @@ class TripModel {
   final String contactCompanyLabel;
   final String? notes;
   final String? routeShortLabel;
-  final bool concernPending;
+  final TripLatestConcern? latestConcern;
   final DateTime? startedAt;
   final DateTime? completedAt;
   final double? walletCreditAmount;
+
+  bool get concernPending => latestConcern?.isPendingReview ?? false;
 
   factory TripModel.fromJson(Map<String, dynamic> json) {
     final pickup = _coord(json['pickup']);
@@ -90,11 +95,33 @@ class TripModel {
       contactCompanyLabel: json['contactCompanyLabel'] as String? ?? '',
       notes: json['notes'] as String?,
       routeShortLabel: json['routeShortLabel'] as String?,
-      concernPending: json['concernPending'] as bool? ?? false,
+      latestConcern: _latestConcernFromJson(json),
       startedAt: _parseDate(json['startedAt']),
       completedAt: _parseDate(json['completedAt']),
       walletCreditAmount: _asDouble(json['walletCreditAmount']),
     );
+  }
+
+  /// Prefer API `latestConcern`. Fall back to legacy `concernPending` bool.
+  static TripLatestConcern? _latestConcernFromJson(Map<String, dynamic> json) {
+    if (json.containsKey('latestConcern')) {
+      final latest = json['latestConcern'];
+      if (latest is! Map) return null;
+      final map = Map<String, dynamic>.from(latest);
+      return TripLatestConcern(
+        id: map['id'] as String? ?? '',
+        type: _typeFromApi(map['type'] as String?),
+        reason: map['reason'] as String? ?? '',
+        description: map['description'] as String? ?? '',
+        status: _statusFromConcernApi(map['status'] as String?),
+        createdAt: _parseDate(map['createdAt']) ?? DateTime.now().toUtc(),
+        remark: map['remark'] as String?,
+      );
+    }
+    if (json['concernPending'] as bool? ?? false) {
+      return TripLatestConcern.pendingReview();
+    }
+    return null;
   }
 
   Trip toEntity() {
@@ -106,7 +133,7 @@ class TripModel {
       scheduledAt: scheduledAt,
       pickup: TripLocation(latitude: pickupLat, longitude: pickupLng),
       destination: TripLocation(latitude: dropLat, longitude: dropLng),
-      concernPending: concernPending,
+      latestConcern: latestConcern,
       startedAt: startedAt,
       completedAt: completedAt,
       walletCreditAmount: walletCreditAmount,
@@ -129,7 +156,8 @@ class TripModel {
 
   TripModel copyWith({
     TripStatus? status,
-    bool? concernPending,
+    TripLatestConcern? latestConcern,
+    bool clearLatestConcern = false,
     DateTime? startedAt,
     DateTime? completedAt,
     double? walletCreditAmount,
@@ -158,7 +186,9 @@ class TripModel {
       contactCompanyLabel: contactCompanyLabel,
       notes: notes,
       routeShortLabel: routeShortLabel,
-      concernPending: concernPending ?? this.concernPending,
+      latestConcern: clearLatestConcern
+          ? null
+          : (latestConcern ?? this.latestConcern),
       startedAt: startedAt ?? this.startedAt,
       completedAt: completedAt ?? this.completedAt,
       walletCreditAmount: walletCreditAmount ?? this.walletCreditAmount,
@@ -174,6 +204,28 @@ class TripModel {
       case 'assigned':
       default:
         return TripStatus.assigned;
+    }
+  }
+
+  static ConcernType _typeFromApi(String? raw) {
+    switch (raw?.toUpperCase()) {
+      case 'EMERGENCY':
+        return ConcernType.emergency;
+      case 'PRE_TRIP':
+      default:
+        return ConcernType.preTrip;
+    }
+  }
+
+  static ConcernStatus _statusFromConcernApi(String? raw) {
+    switch (raw?.toUpperCase()) {
+      case 'APPROVED':
+        return ConcernStatus.approved;
+      case 'REJECTED':
+        return ConcernStatus.rejected;
+      case 'PENDING_REVIEW':
+      default:
+        return ConcernStatus.pendingReview;
     }
   }
 

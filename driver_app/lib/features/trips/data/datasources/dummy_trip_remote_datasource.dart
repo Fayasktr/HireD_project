@@ -6,6 +6,7 @@ import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
 import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 
@@ -183,7 +184,9 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
     if (current.status != TripStatus.assigned) {
       throw Exception('Trip is not Assigned');
     }
-    _trips[index] = current.copyWith(concernPending: true);
+    _trips[index] = current.copyWith(
+      latestConcern: TripLatestConcern.pendingReview(),
+    );
   }
 
   @override

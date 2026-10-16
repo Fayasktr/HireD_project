@@ -23,7 +23,8 @@ class PreTripConcernSheet extends StatelessWidget {
   ];
 
   /// Opens the form sheet, then the shared success sheet on submit.
-  static Future<void> show(BuildContext context, {required Trip trip}) {
+  /// Returns `true` when the concern was submitted successfully.
+  static Future<bool> show(BuildContext context, {required Trip trip}) {
     return showConcernFormSheet(
       context: context,
       builder: (_) => PreTripConcernSheet(trip: trip),

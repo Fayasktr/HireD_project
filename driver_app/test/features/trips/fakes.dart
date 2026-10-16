@@ -5,6 +5,7 @@ import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
 import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/domain/repositories/trip_repository.dart';
@@ -19,6 +20,7 @@ Trip sampleTrip({
   String driverId = 'driver-1',
   TripStatus status = TripStatus.assigned,
   bool concernPending = false,
+  TripLatestConcern? latestConcern,
   DateTime? scheduledAt,
   double? walletCreditAmount,
 }) {
@@ -30,7 +32,9 @@ Trip sampleTrip({
     scheduledAt: scheduledAt ?? DateTime.utc(2026, 10, 12, 5, 0),
     pickup: samplePickup,
     destination: sampleDrop,
-    concernPending: concernPending,
+    latestConcern:
+        latestConcern ??
+        (concernPending ? TripLatestConcern.pendingReview() : null),
     walletCreditAmount: walletCreditAmount,
   );
 }

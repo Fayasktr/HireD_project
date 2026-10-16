@@ -148,8 +148,11 @@ class _TripsScreenState extends State<TripsScreen> {
     setState(() {});
   }
 
-  Future<void> _raiseConcernFromCard(Trip trip) {
-    return PreTripConcernSheet.show(context, trip: trip);
+  Future<void> _raiseConcernFromCard(Trip trip) async {
+    final submitted = await PreTripConcernSheet.show(context, trip: trip);
+    if (submitted && mounted) {
+      await _loadTrips();
+    }
   }
 
   Future<void> _closeFromCard(Trip trip) async {

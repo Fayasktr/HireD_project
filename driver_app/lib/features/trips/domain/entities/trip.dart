@@ -1,3 +1,4 @@
+import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 
@@ -14,7 +15,7 @@ class Trip {
     required this.scheduledAt,
     required this.pickup,
     required this.destination,
-    this.concernPending = false,
+    this.latestConcern,
     this.startedAt,
     this.completedAt,
     this.walletCreditAmount,
@@ -41,7 +42,7 @@ class Trip {
   final DateTime scheduledAt;
   final TripLocation pickup;
   final TripLocation destination;
-  final bool concernPending;
+  final TripLatestConcern? latestConcern;
   final DateTime? startedAt;
   final DateTime? completedAt;
 
@@ -68,6 +69,15 @@ class Trip {
   bool get isClosed => status == TripStatus.closed;
   bool get canStart => isAssigned && !startLocked;
 
+  /// True while the latest concern awaits admin review.
+  bool get concernPending => latestConcern?.isPendingReview ?? false;
+
+  /// True when ops approved the latest concern — trip actions are blocked in UI.
+  bool get concernApproved => latestConcern?.isApproved ?? false;
+
+  /// True when ops rejected the latest concern.
+  bool get concernRejected => latestConcern?.isRejected ?? false;
+
   String get contactInitials {
     final parts = contactName.trim().split(RegExp(r'\s+'));
     if (parts.isEmpty || parts.first.isEmpty) return '?';
@@ -77,7 +87,8 @@ class Trip {
 
   Trip copyWith({
     TripStatus? status,
-    bool? concernPending,
+    TripLatestConcern? latestConcern,
+    bool clearLatestConcern = false,
     DateTime? startedAt,
     DateTime? completedAt,
     double? walletCreditAmount,
@@ -104,7 +115,9 @@ class Trip {
       scheduledAt: scheduledAt,
       pickup: pickup,
       destination: destination,
-      concernPending: concernPending ?? this.concernPending,
+      latestConcern: clearLatestConcern
+          ? null
+          : (latestConcern ?? this.latestConcern),
       startedAt: startedAt ?? this.startedAt,
       completedAt: completedAt ?? this.completedAt,
       walletCreditAmount: walletCreditAmount ?? this.walletCreditAmount,

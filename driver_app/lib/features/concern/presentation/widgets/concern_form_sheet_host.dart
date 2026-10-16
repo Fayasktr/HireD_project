@@ -16,7 +16,9 @@ import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
 
 /// Shared modal presentation for concern form sheets.
-Future<void> showConcernFormSheet({
+///
+/// Returns `true` when the concern was submitted successfully.
+Future<bool> showConcernFormSheet({
   required BuildContext context,
   required WidgetBuilder builder,
 }) async {
@@ -33,7 +35,9 @@ Future<void> showConcernFormSheet({
   );
   if (submitted == true && context.mounted) {
     await ConcernSuccessSheet.show(context);
+    return true;
   }
+  return false;
 }
 
 /// One selectable reason option for the shared form host.

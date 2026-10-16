@@ -30,6 +30,21 @@ class TripsStrings {
   static const String closeTrip = 'Close trip';
   static const String raiseConcern = 'Raise a concern';
   static const String reportEmergency = 'Report an emergency';
+  static const String concernUnderReview = 'Concern under review';
+  static const String concernApproved = 'Concern approved';
+  static const String concernRejected = 'Concern rejected';
+  static const String concernTypePreTrip = 'Pre-trip';
+  static const String concernTypeEmergency = 'Emergency';
+  static const String concernDetailsTitle = 'Concern details';
+  static const String concernTypeLabelTitle = 'Type';
+  static const String concernReasonLabelTitle = 'Reason';
+  static const String concernDescriptionLabelTitle = 'Description';
+  static const String concernRemarkLabelTitle = 'Review note';
+  static const String concernLocationLabelTitle = 'Location';
+  static const String concernApprovedAssignedHint =
+      'This concern was approved. You cannot start this trip.';
+  static const String concernApprovedOngoingHint =
+      'This concern was approved. Trip expenses are paused.';
   static const String tripStarted = 'Trip started';
   static const String mapsLaunchFailed = 'Could not open Google Maps.';
   static const String dialFailed = 'Could not open the phone dialer.';
@@ -106,6 +121,43 @@ class TripsStrings {
         return 'CLOSED';
       default:
         return status.toUpperCase();
+    }
+  }
+
+  static String concernTypeLabel(String apiType) {
+    switch (apiType.toUpperCase()) {
+      case 'EMERGENCY':
+        return concernTypeEmergency;
+      case 'PRE_TRIP':
+      default:
+        return concernTypePreTrip;
+    }
+  }
+
+  static String concernReasonLabel(String apiReason) {
+    switch (apiReason.toUpperCase()) {
+      case 'SCHEDULE_CONFLICT':
+        return 'Schedule Conflict';
+      case 'FAMILY_EMERGENCY':
+        return 'Family Emergency';
+      case 'VEHICLE_ISSUE':
+        return 'Vehicle Issue';
+      case 'UNABLE_TO_REACH_PICKUP':
+        return 'Unable To Reach Pickup';
+      case 'ACCIDENT':
+        return 'Accident';
+      case 'FLAT_TIRE':
+        return 'Flat Tire';
+      case 'VEHICLE_BREAKDOWN':
+        return 'Vehicle Breakdown';
+      case 'MEDICAL_EMERGENCY':
+        return 'Medical Emergency';
+      case 'POLICE_ISSUE':
+        return 'Police Issue';
+      case 'OTHER':
+        return 'Other';
+      default:
+        return apiReason.replaceAll('_', ' ');
     }
   }
 }

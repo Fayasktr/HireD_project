@@ -1,7 +1,8 @@
 import { Request, Response } from 'express';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
+import { env } from '../../../config/env.config.js';
 import { IDriverTripsService } from '../services/driver-trips.service.js';
-import { parseAddTripExpenseRequest, parseCloseTripRequest, parseExpenseReceiptUploadRequest, parseRaiseTripConcernRequest, parseStartSelfieUploadRequest, parseStartTripRequest } from '../validations/driver-trips.validation.js';
+import { parseAddTripExpenseRequest, parseCloseTripRequest, parseCreateDriverConcernRequest, parseDriverConcernFilters, parseExpenseReceiptUploadRequest, parseRaiseTripConcernRequest, parseStartSelfieUploadRequest, parseStartTripRequest } from '../validations/driver-trips.validation.js';
 
 export class DriverTripsController {
   constructor(private readonly service: IDriverTripsService) {}
@@ -27,6 +28,21 @@ export class DriverTripsController {
     const { tripId, dto } = parseRaiseTripConcernRequest(req.params.tripId, req.body);
     await this.service.raiseConcern(res.locals.driverId as string, tripId, dto);
     sendSuccess(res, { ok: true }, 'Concern raised successfully');
+  }
+
+  async createConcern(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseCreateDriverConcernRequest(req.params.tripId, req.body);
+    const concern = await this.service.createConcern(res.locals.driverId as string, tripId, dto);
+    res.status(201).json({ success: true, message: 'Concern created successfully', concernId: concern.id, status: concern.status });
+  }
+
+  async getConcerns(req: Request, res: Response): Promise<void> {
+    const concerns = await this.service.getConcerns(res.locals.driverId as string, parseDriverConcernFilters(req.query));
+    res.status(200).json(concerns);
+  }
+
+  async getSupportContact(_req: Request, res: Response): Promise<void> {
+    res.status(200).json({ phone: env.SUPPORT_PHONE, ...(env.SUPPORT_EMAIL ? { email: env.SUPPORT_EMAIL } : {}) });
   }
 
   async requestStartSelfieUpload(req: Request, res: Response): Promise<void> {

@@ -57,6 +57,31 @@ export interface RaiseTripConcernDto {
   description: string | null;
 }
 
+export type DriverConcernType = 'PRE_TRIP' | 'EMERGENCY';
+export type DriverConcernReason =
+  | 'SCHEDULE_CONFLICT' | 'FAMILY_EMERGENCY' | 'VEHICLE_ISSUE'
+  | 'UNABLE_TO_REACH_PICKUP' | 'ACCIDENT' | 'FLAT_TIRE'
+  | 'VEHICLE_BREAKDOWN' | 'MEDICAL_EMERGENCY' | 'POLICE_ISSUE' | 'OTHER';
+export type DriverConcernStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
+
+export interface CreateDriverConcernDto {
+  type: DriverConcernType;
+  reason: DriverConcernReason;
+  description: string;
+  location?: Coordinates;
+}
+
+export interface DriverConcern {
+  id: string;
+  tripId: string;
+  type: DriverConcernType;
+  reason: DriverConcernReason;
+  description: string;
+  status: DriverConcernStatus;
+  createdAt: string;
+  location: Coordinates | null;
+}
+
 export interface RequestStartSelfieUploadDto {
   contentType: 'image/jpeg' | 'image/png' | 'image/webp';
 }

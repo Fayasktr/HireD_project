@@ -29,6 +29,9 @@ Every path below is relative to this origin. The currently available driver rout
 | Log out | `POST /api/v1/driver-auth/logout` | Refresh token in JSON body |
 | Load current driver | `GET /api/v1/driver-auth/me` | Access token |
 | Load active trips | `GET /api/v1/driver/trips` | Access token |
+| Create a trip concern | `POST /api/v1/driver/trips/:tripId/concerns` | Access token |
+| Load concern history | `GET /api/v1/driver/concerns` | Access token |
+| Load support contact | `GET /api/v1/driver/support-contact` | Access token |
 | Request start-selfie upload | `POST /api/v1/driver/trips/:tripId/start-selfie/upload-url` | Access token |
 | Start a trip | `POST /api/v1/driver/trips/:tripId/start` | Access token |
 | Request expense-receipt upload | `POST /api/v1/driver/trips/:tripId/expenses/receipt/upload-url` | Access token |

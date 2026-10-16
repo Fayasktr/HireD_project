@@ -19,6 +19,8 @@ const envSchema = z.object({
   S3_DRIVER_DOCUMENTS_BUCKET: z.string().min(3).optional(),
   S3_SIGNED_URL_EXPIRES_IN: z.coerce.number().int().min(60).max(3600).default(900),
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
+  SUPPORT_PHONE: z.string().regex(/^\+[1-9]\d{6,14}$/, 'SUPPORT_PHONE must be an E.164 phone number').default('+919847012345'),
+  SUPPORT_EMAIL: z.string().email().optional(),
   TWILIO_ACCOUNT_SID: z.string().min(1, 'TWILIO_ACCOUNT_SID is required'),
   TWILIO_AUTH_TOKEN: z.string().min(1, 'TWILIO_AUTH_TOKEN is required'),
   TWILIO_VERIFY_SERVICE_SID: z.string().min(1, 'TWILIO_VERIFY_SERVICE_SID is required'),

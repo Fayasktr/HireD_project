@@ -67,5 +67,28 @@ void main() {
         expect(window.toUtc, nextDayStartUtc);
       },
     );
+
+    test('should cover inclusive local days when period is a custom range', () {
+      final window = WalletPeriodWindow.forCustomRange(
+        startLocalDate: DateTime.utc(2026, 10, 1),
+        endLocalDate: DateTime.utc(2026, 10, 5),
+        utcOffset: istOffset,
+      );
+
+      // 1 Oct 00:00 IST → 6 Oct 00:00 IST (exclusive end).
+      expect(window.fromUtc, DateTime.utc(2026, 9, 30, 18, 30));
+      expect(window.toUtc, DateTime.utc(2026, 10, 5, 18, 30));
+    });
+
+    test('should reject forPeriod when period is custom', () {
+      expect(
+        () => WalletPeriodWindow.forPeriod(
+          period: WalletPeriod.custom,
+          nowUtc: nowUtc,
+          utcOffset: istOffset,
+        ),
+        throwsArgumentError,
+      );
+    });
   });
 }

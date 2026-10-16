@@ -15,6 +15,12 @@ class WalletPeriodWindow {
     required DateTime nowUtc,
     required Duration utcOffset,
   }) {
+    if (period == WalletPeriod.custom) {
+      throw ArgumentError(
+        'WalletPeriod.custom requires forCustomRange(start, end).',
+      );
+    }
+
     final localWall = nowUtc.toUtc().add(utcOffset);
     final dayStartLocal = DateTime.utc(
       localWall.year,
@@ -53,9 +59,39 @@ class WalletPeriodWindow {
       case WalletPeriod.allTime:
         return WalletPeriodWindow(
           fromUtc: allTimeFromUtc,
-          toUtc: dayStartLocal.add(const Duration(days: 1)).subtract(utcOffset),
+          toUtc: dayStartLocal
+              .add(const Duration(days: 1))
+              .subtract(utcOffset),
+        );
+      case WalletPeriod.custom:
+        throw ArgumentError(
+          'WalletPeriod.custom requires forCustomRange(start, end).',
         );
     }
+  }
+
+  /// Inclusive local calendar days `[startLocalDate, endLocalDate]`.
+  static WalletPeriodWindow forCustomRange({
+    required DateTime startLocalDate,
+    required DateTime endLocalDate,
+    required Duration utcOffset,
+  }) {
+    final startLocal = DateTime.utc(
+      startLocalDate.year,
+      startLocalDate.month,
+      startLocalDate.day,
+    );
+    final endExclusiveLocal = DateTime.utc(
+      endLocalDate.year,
+      endLocalDate.month,
+      endLocalDate.day,
+    ).add(const Duration(days: 1));
+
+    return _window(
+      startLocal: startLocal,
+      endLocal: endExclusiveLocal,
+      utcOffset: utcOffset,
+    );
   }
 
   static WalletPeriodWindow _window({

@@ -5,16 +5,11 @@ import 'package:driver_app/features/earnings/presentation/content/earnings_strin
 import 'package:driver_app/features/earnings/presentation/earnings_dummy_data.dart';
 import 'package:flutter/material.dart';
 
-/// Purple earnings card: period total, lifetime total, last credit.
+/// Purple earnings card: this month, lifetime total, last credit.
 class WalletSummaryCard extends StatelessWidget {
-  const WalletSummaryCard({
-    super.key,
-    required this.summary,
-    this.periodEarningsLabel = EarningsStrings.thisMonthEarnings,
-  });
+  const WalletSummaryCard({super.key, required this.summary});
 
   final WalletSummaryPreview summary;
-  final String periodEarningsLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +44,7 @@ class WalletSummaryCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _PeriodLabel(label: periodEarningsLabel),
+                  const _PeriodLabel(label: EarningsStrings.thisMonthEarnings),
                   const SizedBox(height: AppDimensions.space12),
                   _AmountRow(amount: summary.monthEarnings),
                   const SizedBox(height: AppDimensions.space20),

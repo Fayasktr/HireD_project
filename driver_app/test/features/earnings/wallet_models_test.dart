@@ -1,3 +1,4 @@
+import 'package:driver_app/features/earnings/data/models/wallet_earnings_response_model.dart';
 import 'package:driver_app/features/earnings/data/models/wallet_summary_model.dart';
 import 'package:driver_app/features/earnings/data/models/wallet_transaction_model.dart';
 import 'package:driver_app/features/earnings/data/models/wallet_transactions_response_model.dart';
@@ -62,6 +63,24 @@ void main() {
     );
   });
 
+  group('WalletEarningsResponseModel.fromJson', () {
+    test('should read summary fields from the data object', () {
+      final model = WalletEarningsResponseModel.fromJson({
+        'success': true,
+        'message': 'Wallet earnings loaded',
+        'data': {
+          'totalEarned': 48750,
+          'monthEarnings': 4105,
+          'lastCreditedAt': '2026-10-13T05:56:00.000Z',
+        },
+      });
+
+      expect(model.summary.totalEarnedRupees, 48750);
+      expect(model.summary.monthEarningsRupees, 4105);
+      expect(model.summary.lastCreditedAtUtc, DateTime.utc(2026, 10, 13, 5, 56));
+    });
+  });
+
   group('WalletTransactionModel.fromJson', () {
     test('should read a credit when the payload is complete', () {
       final model = WalletTransactionModel.fromJson({
@@ -111,12 +130,12 @@ void main() {
   });
 
   group('WalletTransactionsResponseModel.fromJson', () {
-    test('should read summary fields and transactions from one payload', () {
+    test('should read transactions and ignore root-level totals', () {
       final model = WalletTransactionsResponseModel.fromJson({
         'success': true,
         'message': 'Wallet transactions loaded',
-        'totalEarned': 20000,
-        'monthEarnings': 2655,
+        'totalEarned': 99999,
+        'monthEarnings': 1,
         'lastCreditedAt': '2026-10-13T05:56:00.000Z',
         'data': {
           'transactions': [
@@ -131,9 +150,8 @@ void main() {
         },
       });
 
-      expect(model.snapshot.summary.totalEarnedRupees, 20000);
-      expect(model.snapshot.summary.monthEarningsRupees, 2655);
-      expect(model.snapshot.transactions.single.tripCode, 'HD-1024');
+      expect(model.transactions.single.tripCode, 'HD-1024');
+      expect(model.transactions.single.amountRupees, 855);
     });
 
     test('should allow an empty transaction list', () {
@@ -144,8 +162,7 @@ void main() {
         'data': {'transactions': <Object>[]},
       });
 
-      expect(model.snapshot.transactions, isEmpty);
-      expect(model.snapshot.summary.lastCreditedAtUtc, isNull);
+      expect(model.transactions, isEmpty);
     });
   });
 }

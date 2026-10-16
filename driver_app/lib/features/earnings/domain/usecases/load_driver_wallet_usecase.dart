@@ -7,6 +7,9 @@ import 'package:driver_app/features/earnings/domain/services/wallet_period_windo
 import 'package:fpdart/fpdart.dart';
 
 /// Loads wallet totals and recent credits for the signed-in driver.
+///
+/// The purple card always uses `GET /wallet/earnings`. The selected [period]
+/// only chooses which transactions endpoint / range to load.
 class LoadDriverWalletUseCase {
   const LoadDriverWalletUseCase(this._repository);
 
@@ -16,32 +19,126 @@ class LoadDriverWalletUseCase {
     required DateTime nowUtc,
     required Duration utcOffset,
     WalletPeriod period = WalletPeriod.thisMonth,
+    DateTime? customStartLocalDate,
+    DateTime? customEndLocalDate,
   }) async {
-    final window = WalletPeriodWindow.forPeriod(
+    final earningsResult = await _repository.getEarnings();
+    return earningsResult.fold(Left.new, (summary) async {
+      final transactionsResult = await loadTransactions(
+        nowUtc: nowUtc,
+        utcOffset: utcOffset,
+        period: period,
+        customStartLocalDate: customStartLocalDate,
+        customEndLocalDate: customEndLocalDate,
+      );
+      return transactionsResult.fold(Left.new, (transactions) {
+        return _validateSummary(
+          WalletSnapshot(summary: summary, transactions: transactions),
+        );
+      });
+    });
+  }
+
+  /// Loads only the transaction list for [period]. Used when the filter changes
+  /// so the earnings card can stay on screen.
+  Future<Either<Failure, List<WalletTransaction>>> loadTransactions({
+    required DateTime nowUtc,
+    required Duration utcOffset,
+    WalletPeriod period = WalletPeriod.thisMonth,
+    DateTime? customStartLocalDate,
+    DateTime? customEndLocalDate,
+  }) async {
+    final result = await _fetchTransactions(
+      nowUtc: nowUtc,
+      utcOffset: utcOffset,
+      period: period,
+      customStartLocalDate: customStartLocalDate,
+      customEndLocalDate: customEndLocalDate,
+    );
+    return result.fold(Left.new, (transactions) {
+      for (final transaction in transactions) {
+        final failure = _validateTransaction(transaction);
+        if (failure != null) return Left(failure);
+      }
+      return Right(transactions);
+    });
+  }
+
+  Future<Either<Failure, List<WalletTransaction>>> _fetchTransactions({
+    required DateTime nowUtc,
+    required Duration utcOffset,
+    required WalletPeriod period,
+    required DateTime? customStartLocalDate,
+    required DateTime? customEndLocalDate,
+  }) async {
+    if (period == WalletPeriod.thisMonth) {
+      return _repository.getMonthTransactions();
+    }
+
+    final windowResult = _periodWindow(
       period: period,
       nowUtc: nowUtc,
       utcOffset: utcOffset,
+      customStartLocalDate: customStartLocalDate,
+      customEndLocalDate: customEndLocalDate,
     );
-
-    final result = await _repository.getWallet(
-      fromUtc: window.fromUtc,
-      toUtc: window.toUtc,
-    );
-
-    return result.flatMap(_validate);
+    return windowResult.fold(Left.new, (window) {
+      return _repository.getTransactionsInRange(
+        fromUtc: window.fromUtc,
+        toUtc: window.toUtc,
+      );
+    });
   }
 
-  Either<Failure, WalletSnapshot> _validate(WalletSnapshot snapshot) {
+  Either<Failure, WalletPeriodWindow> _periodWindow({
+    required WalletPeriod period,
+    required DateTime nowUtc,
+    required Duration utcOffset,
+    required DateTime? customStartLocalDate,
+    required DateTime? customEndLocalDate,
+  }) {
+    if (period != WalletPeriod.custom) {
+      return Right(
+        WalletPeriodWindow.forPeriod(
+          period: period,
+          nowUtc: nowUtc,
+          utcOffset: utcOffset,
+        ),
+      );
+    }
+
+    if (customStartLocalDate == null || customEndLocalDate == null) {
+      return const Left(ValidationFailure('Choose a custom date range'));
+    }
+
+    final start = DateTime.utc(
+      customStartLocalDate.year,
+      customStartLocalDate.month,
+      customStartLocalDate.day,
+    );
+    final end = DateTime.utc(
+      customEndLocalDate.year,
+      customEndLocalDate.month,
+      customEndLocalDate.day,
+    );
+    if (end.isBefore(start)) {
+      return const Left(ValidationFailure('Invalid date range'));
+    }
+
+    return Right(
+      WalletPeriodWindow.forCustomRange(
+        startLocalDate: start,
+        endLocalDate: end,
+        utcOffset: utcOffset,
+      ),
+    );
+  }
+
+  Either<Failure, WalletSnapshot> _validateSummary(WalletSnapshot snapshot) {
     final summary = snapshot.summary;
     if (summary.totalEarnedRupees < 0 || summary.monthEarningsRupees < 0) {
       return const Left(ValidationFailure('Invalid wallet totals'));
     }
-
-    for (final transaction in snapshot.transactions) {
-      final failure = _validateTransaction(transaction);
-      if (failure != null) return Left(failure);
-    }
-
     return Right(snapshot);
   }
 

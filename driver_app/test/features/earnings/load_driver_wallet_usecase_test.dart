@@ -15,9 +15,6 @@ void main() {
 
   // 13 Oct 2026 02:10 IST.
   final nowUtc = DateTime.utc(2026, 10, 12, 20, 40);
-  // 1 Oct 2026 00:00 IST and 1 Nov 2026 00:00 IST.
-  final octoberStartUtc = DateTime.utc(2026, 9, 30, 18, 30);
-  final novemberStartUtc = DateTime.utc(2026, 10, 31, 18, 30);
 
   setUp(() {
     repository = FakeWalletRepository();
@@ -28,8 +25,6 @@ void main() {
     test(
       'should return the total and recent credits when the wallet load succeeds',
       () async {
-        repository.result = Right(octoberSnapshot);
-
         final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
 
         expect(result.isRight(), isTrue);
@@ -40,13 +35,17 @@ void main() {
         expect(snapshot.summary.monthEarningsRupees, 4105);
         expect(snapshot.transactions.single.tripCode, 'HD-1024');
         expect(snapshot.transactions.single.amountRupees, 855);
+        expect(repository.earningsCalls, 1);
+        expect(repository.monthTransactionCalls, 1);
+        expect(repository.rangeCalls, 0);
       },
     );
 
     test(
       'should succeed with a zero total when the driver has no credits',
       () async {
-        repository.result = const Right(zeroSnapshot);
+        repository.earningsResult = const Right(zeroSummary);
+        repository.monthTransactionsResult = const Right([]);
 
         final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
 
@@ -59,31 +58,116 @@ void main() {
       },
     );
 
-    test('should ask the wallet read for the current local month', () async {
-      repository.result = Right(octoberSnapshot);
+    test(
+      'should load the card from earnings and month credits without a range',
+      () async {
+        await useCase(nowUtc: nowUtc, utcOffset: istOffset);
 
-      await useCase(nowUtc: nowUtc, utcOffset: istOffset);
+        expect(repository.earningsCalls, 1);
+        expect(repository.monthTransactionCalls, 1);
+        expect(repository.rangeCalls, 0);
+      },
+    );
 
-      expect(repository.walletCalls, 1);
-      expect(repository.fromUtc, octoberStartUtc);
-      expect(repository.toUtc, novemberStartUtc);
-    });
+    test(
+      'should keep earnings card totals when period is today',
+      () async {
+        final todayStartUtc = DateTime.utc(2026, 10, 12, 18, 30);
+        final tomorrowStartUtc = DateTime.utc(2026, 10, 13, 18, 30);
+        final todayOnlyCredit = WalletTransaction(
+          tripCode: 'HD-TODAY',
+          routeLabel: 'Vyttila → Infopark',
+          creditedAtUtc: DateTime.utc(2026, 10, 12, 20),
+          amountRupees: 100,
+          balanceAfterRupees: 100,
+        );
 
-    test('should ask the wallet read for today when period is today', () async {
-      repository.result = Right(octoberSnapshot);
+        repository.rangeResultFor = (fromUtc, toUtc) {
+          if (fromUtc == todayStartUtc && toUtc == tomorrowStartUtc) {
+            return Right([todayOnlyCredit]);
+          }
+          return const Left(ServerFailure('unexpected window'));
+        };
 
-      await useCase(
+        final result = await useCase(
+          nowUtc: nowUtc,
+          utcOffset: istOffset,
+          period: WalletPeriod.today,
+        );
+
+        expect(repository.earningsCalls, 1);
+        expect(repository.monthTransactionCalls, 0);
+        expect(repository.rangeCalls, 1);
+        expect(repository.fromUtc, todayStartUtc);
+
+        final snapshot = result.getOrElse(
+          (_) => throw StateError('expected snapshot'),
+        );
+        expect(snapshot.summary.monthEarningsRupees, 4105);
+        expect(snapshot.summary.totalEarnedRupees, 48750);
+        expect(snapshot.transactions.single.tripCode, 'HD-TODAY');
+      },
+    );
+
+    test(
+      'should keep earnings card totals when period is a custom range',
+      () async {
+        final rangeStartUtc = DateTime.utc(2026, 10, 1, 18, 30);
+        final rangeEndUtc = DateTime.utc(2026, 10, 5, 18, 30);
+        final customCredit = WalletTransaction(
+          tripCode: 'HD-CUSTOM',
+          routeLabel: 'Fort → Kakkanad',
+          creditedAtUtc: DateTime.utc(2026, 10, 3, 12),
+          amountRupees: 250,
+          balanceAfterRupees: 250,
+        );
+
+        repository.rangeResultFor = (fromUtc, toUtc) {
+          if (fromUtc == rangeStartUtc && toUtc == rangeEndUtc) {
+            return Right([customCredit]);
+          }
+          return const Left(ServerFailure('unexpected window'));
+        };
+
+        final result = await useCase(
+          nowUtc: nowUtc,
+          utcOffset: istOffset,
+          period: WalletPeriod.custom,
+          customStartLocalDate: DateTime(2026, 10, 2),
+          customEndLocalDate: DateTime(2026, 10, 5),
+        );
+
+        expect(repository.earningsCalls, 1);
+        expect(repository.monthTransactionCalls, 0);
+        expect(repository.rangeCalls, 1);
+        expect(repository.fromUtc, rangeStartUtc);
+        expect(repository.toUtc, rangeEndUtc);
+
+        final snapshot = result.getOrElse(
+          (_) => throw StateError('expected snapshot'),
+        );
+        expect(snapshot.summary.monthEarningsRupees, 4105);
+        expect(snapshot.transactions.single.tripCode, 'HD-CUSTOM');
+      },
+    );
+
+    test('should reject custom period when the date range is missing', () async {
+      final result = await useCase(
         nowUtc: nowUtc,
         utcOffset: istOffset,
-        period: WalletPeriod.today,
+        period: WalletPeriod.custom,
       );
 
-      expect(repository.fromUtc, DateTime.utc(2026, 10, 12, 18, 30));
-      expect(repository.toUtc, DateTime.utc(2026, 10, 13, 18, 30));
+      expect(
+        result.fold((failure) => failure, (_) => null),
+        isA<ValidationFailure>(),
+      );
+      expect(repository.earningsCalls, 1);
+      expect(repository.rangeCalls, 0);
     });
 
-    test('should return the failure when the wallet read fails', () async {
-      repository.result = const Left(NetworkFailure('offline'));
+    test('should return the failure when earnings load fails', () async {
+      repository.earningsResult = const Left(NetworkFailure('offline'));
 
       final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
 
@@ -91,19 +175,18 @@ void main() {
         result.fold((failure) => failure, (_) => null),
         isA<NetworkFailure>(),
       );
+      expect(repository.monthTransactionCalls, 0);
     });
 
     test('should reject a negative total when the payload parsed', () async {
-      repository.result = Right(
-        WalletSnapshot(
-          summary: const WalletSummary(
-            totalEarnedRupees: -1,
-            monthEarningsRupees: 0,
-            lastCreditedAtUtc: null,
-          ),
-          transactions: const [],
+      repository.earningsResult = const Right(
+        WalletSummary(
+          totalEarnedRupees: -1,
+          monthEarningsRupees: 0,
+          lastCreditedAtUtc: null,
         ),
       );
+      repository.monthTransactionsResult = const Right([]);
 
       final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
 
@@ -114,20 +197,15 @@ void main() {
     });
 
     test('should reject a blank trip code when a credit is returned', () async {
-      repository.result = Right(
-        WalletSnapshot(
-          summary: zeroSummary,
-          transactions: [
-            WalletTransaction(
-              tripCode: '   ',
-              routeLabel: 'Marine Drive → Infopark',
-              creditedAtUtc: octoberCreditAt,
-              amountRupees: 100,
-              balanceAfterRupees: 100,
-            ),
-          ],
+      repository.monthTransactionsResult = Right([
+        WalletTransaction(
+          tripCode: '   ',
+          routeLabel: 'Marine Drive → Infopark',
+          creditedAtUtc: octoberCreditAt,
+          amountRupees: 100,
+          balanceAfterRupees: 100,
         ),
-      );
+      ]);
 
       final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
 
@@ -138,20 +216,15 @@ void main() {
     });
 
     test('should reject a negative credit when a transaction parsed', () async {
-      repository.result = Right(
-        WalletSnapshot(
-          summary: zeroSummary,
-          transactions: [
-            WalletTransaction(
-              tripCode: 'HD-1024',
-              routeLabel: 'Marine Drive → Infopark',
-              creditedAtUtc: octoberCreditAt,
-              amountRupees: -1,
-              balanceAfterRupees: 0,
-            ),
-          ],
+      repository.monthTransactionsResult = Right([
+        WalletTransaction(
+          tripCode: 'HD-1024',
+          routeLabel: 'Marine Drive → Infopark',
+          creditedAtUtc: octoberCreditAt,
+          amountRupees: -1,
+          balanceAfterRupees: 0,
         ),
-      );
+      ]);
 
       final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/earnings/data/models/wallet_earnings_response_model.dart';
 import 'package:driver_app/features/earnings/data/models/wallet_transactions_response_model.dart';
 import 'package:driver_app/features/earnings/data/repositories/wallet_repository_impl.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,45 +20,61 @@ void main() {
   setUp(() {
     session = FakeWalletSession('token-1');
     remote = FakeWalletRemote(
-      response: WalletTransactionsResponseModel(octoberSnapshot),
+      earningsResponse: WalletEarningsResponseModel(octoberSummary),
+      monthTransactionsResponse: WalletTransactionsResponseModel([
+        octoberCredit,
+      ]),
+      rangeTransactionsResponse: WalletTransactionsResponseModel([
+        octoberCredit,
+      ]),
     );
     repository = WalletRepositoryImpl(remote: remote, session: session);
   });
 
   group('WalletRepositoryImpl', () {
-    test(
-      'should return the earnings and credits when the driver has a session',
-      () async {
-        final result = await repository.getWallet(
-          fromUtc: fromUtc,
-          toUtc: toUtc,
-        );
+    test('should return earnings when the driver has a session', () async {
+      final result = await repository.getEarnings();
 
-        final loaded = result.getOrElse((_) => throw StateError('wallet'));
-        expect(loaded.summary.totalEarnedRupees, 48750);
-        expect(loaded.summary.monthEarningsRupees, 4105);
-        expect(loaded.summary.lastCreditedAtUtc, octoberCreditAt);
-        expect(loaded.transactions.single.tripCode, 'HD-1024');
-        expect(loaded.transactions.single.amountRupees, 855);
-        expect(remote.tokens, ['token-1']);
-        expect(remote.calls, 1);
-      },
-    );
+      final loaded = result.getOrElse((_) => throw StateError('earnings'));
+      expect(loaded.totalEarnedRupees, 48750);
+      expect(loaded.monthEarningsRupees, 4105);
+      expect(loaded.lastCreditedAtUtc, octoberCreditAt);
+      expect(remote.tokens, ['token-1']);
+      expect(remote.earningsCalls, 1);
+    });
+
+    test('should return month transactions when the driver has a session', () async {
+      final result = await repository.getMonthTransactions();
+
+      final loaded = result.getOrElse((_) => throw StateError('transactions'));
+      expect(loaded.single.tripCode, 'HD-1024');
+      expect(loaded.single.amountRupees, 855);
+      expect(remote.monthTransactionCalls, 1);
+    });
+
+    test('should return ranged transactions when the driver has a session', () async {
+      final result = await repository.getTransactionsInRange(
+        fromUtc: fromUtc,
+        toUtc: toUtc,
+      );
+
+      final loaded = result.getOrElse((_) => throw StateError('range'));
+      expect(loaded.single.tripCode, 'HD-1024');
+      expect(remote.fromUtc, fromUtc);
+      expect(remote.toUtc, toUtc);
+      expect(remote.rangeCalls, 1);
+    });
 
     test(
       'should return an empty credit list when the month has no transactions',
       () async {
-        remote.response = WalletTransactionsResponseModel(emptyOctoberSnapshot);
-
-        final result = await repository.getWallet(
-          fromUtc: fromUtc,
-          toUtc: toUtc,
+        remote.monthTransactionsResponse = const WalletTransactionsResponseModel(
+          [],
         );
 
-        expect(
-          result.getOrElse((_) => throw StateError('wallet')).transactions,
-          isEmpty,
-        );
+        final result = await repository.getMonthTransactions();
+
+        expect(result.getOrElse((_) => throw StateError('wallet')), isEmpty);
       },
     );
 
@@ -66,16 +83,13 @@ void main() {
       () async {
         session.token = null;
 
-        final result = await repository.getWallet(
-          fromUtc: fromUtc,
-          toUtc: toUtc,
-        );
+        final result = await repository.getEarnings();
 
         expect(
           result.fold((failure) => failure, (_) => null),
           isA<UnauthorizedFailure>(),
         );
-        expect(remote.calls, 0);
+        expect(remote.earningsCalls, 0);
       },
     );
 
@@ -84,23 +98,20 @@ void main() {
       () async {
         session.token = '   ';
 
-        final result = await repository.getWallet(
-          fromUtc: fromUtc,
-          toUtc: toUtc,
-        );
+        final result = await repository.getMonthTransactions();
 
         expect(
           result.fold((failure) => failure, (_) => null),
           isA<UnauthorizedFailure>(),
         );
-        expect(remote.calls, 0);
+        expect(remote.monthTransactionCalls, 0);
       },
     );
 
     test('should return a network failure when the connection fails', () async {
       remote.error = const NetworkException('offline');
 
-      final result = await repository.getWallet(fromUtc: fromUtc, toUtc: toUtc);
+      final result = await repository.getEarnings();
 
       expect(
         result.fold((failure) => failure, (_) => null),
@@ -113,7 +124,7 @@ void main() {
       () async {
         remote.error = TimeoutException('timed out');
 
-        final result = await repository.getWallet(
+        final result = await repository.getTransactionsInRange(
           fromUtc: fromUtc,
           toUtc: toUtc,
         );
@@ -130,10 +141,7 @@ void main() {
       () async {
         remote.error = const ServerException('down');
 
-        final result = await repository.getWallet(
-          fromUtc: fromUtc,
-          toUtc: toUtc,
-        );
+        final result = await repository.getEarnings();
 
         expect(result.fold((failure) => failure.message, (_) => null), 'down');
         expect(
@@ -148,10 +156,7 @@ void main() {
       () async {
         remote.error = const UnauthorizedException('expired');
 
-        final result = await repository.getWallet(
-          fromUtc: fromUtc,
-          toUtc: toUtc,
-        );
+        final result = await repository.getMonthTransactions();
 
         expect(
           result.fold((failure) => failure, (_) => null),
@@ -165,10 +170,7 @@ void main() {
       () async {
         remote.error = const FormatException('bad json');
 
-        final result = await repository.getWallet(
-          fromUtc: fromUtc,
-          toUtc: toUtc,
-        );
+        final result = await repository.getEarnings();
 
         expect(
           result.fold((failure) => failure, (_) => null),

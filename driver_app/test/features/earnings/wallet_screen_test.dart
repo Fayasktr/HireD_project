@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
 import 'package:driver_app/features/earnings/domain/usecases/load_driver_wallet_usecase.dart';
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
 import 'package:driver_app/features/earnings/presentation/controllers/wallet_controller.dart';
@@ -53,7 +54,7 @@ void main() {
         find.bySemanticsLabel(EarningsStrings.loadingLabel),
         findsOneWidget,
       );
-      expect(find.byType(PopupMenuButton<String>), findsNothing);
+      expect(find.byType(PopupMenuButton<WalletPeriod>), findsNothing);
 
       pending.ignore();
     });
@@ -70,9 +71,28 @@ void main() {
         expect(find.text('₹4,105'), findsOneWidget);
         expect(find.text('₹48,750'), findsOneWidget);
         expect(find.text('Trip #HD-1024'), findsOneWidget);
-        expect(find.byType(PopupMenuButton<String>), findsOneWidget);
+        expect(find.byType(PopupMenuButton<WalletPeriod>), findsOneWidget);
+        expect(find.text(EarningsStrings.thisMonth), findsOneWidget);
       },
     );
+
+    testWidgets('should offer all period options in the dropdown', (
+      tester,
+    ) async {
+      repository.result = Right(octoberSnapshot);
+
+      await pump(tester);
+      await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
+      await tester.pump();
+
+      await tester.tap(find.byType(PopupMenuButton<WalletPeriod>));
+      await tester.pumpAndSettle();
+
+      expect(find.text(EarningsStrings.today).hitTestable(), findsOneWidget);
+      expect(find.text(EarningsStrings.thisWeek).hitTestable(), findsOneWidget);
+      expect(find.text(EarningsStrings.thisMonth).hitTestable(), findsWidgets);
+      expect(find.text(EarningsStrings.allTime).hitTestable(), findsOneWidget);
+    });
 
     testWidgets(
       'should show the empty message and the lifetime total when there are no credits',

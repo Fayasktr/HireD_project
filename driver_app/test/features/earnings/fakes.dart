@@ -42,10 +42,7 @@ final emptyOctoberSnapshot = WalletSnapshot(
   transactions: const [],
 );
 
-const zeroSnapshot = WalletSnapshot(
-  summary: zeroSummary,
-  transactions: [],
-);
+const zeroSnapshot = WalletSnapshot(summary: zeroSummary, transactions: []);
 
 class FakeWalletRepository implements WalletRepository {
   Either<Failure, WalletSnapshot> result = const Right(

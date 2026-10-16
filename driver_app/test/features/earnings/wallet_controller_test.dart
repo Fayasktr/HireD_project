@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
 import 'package:driver_app/features/earnings/domain/usecases/load_driver_wallet_usecase.dart';
 import 'package:driver_app/features/earnings/presentation/controllers/wallet_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -91,5 +92,18 @@ void main() {
         expect(controller.status, WalletStatus.loaded);
       },
     );
+
+    test('should reload with a new window when the period changes', () async {
+      repository.result = Right(octoberSnapshot);
+      await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
+
+      await controller.selectPeriod(WalletPeriod.today);
+
+      expect(controller.period, WalletPeriod.today);
+      expect(repository.walletCalls, 2);
+      // Local 13 Oct 2026 day bounds in IST.
+      expect(repository.fromUtc, DateTime.utc(2026, 10, 12, 18, 30));
+      expect(repository.toUtc, DateTime.utc(2026, 10, 13, 18, 30));
+    });
   });
 }

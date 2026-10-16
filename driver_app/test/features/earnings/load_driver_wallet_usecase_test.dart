@@ -1,4 +1,5 @@
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_snapshot.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_summary.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_transaction.dart';
@@ -66,6 +67,19 @@ void main() {
       expect(repository.walletCalls, 1);
       expect(repository.fromUtc, octoberStartUtc);
       expect(repository.toUtc, novemberStartUtc);
+    });
+
+    test('should ask the wallet read for today when period is today', () async {
+      repository.result = Right(octoberSnapshot);
+
+      await useCase(
+        nowUtc: nowUtc,
+        utcOffset: istOffset,
+        period: WalletPeriod.today,
+      );
+
+      expect(repository.fromUtc, DateTime.utc(2026, 10, 12, 18, 30));
+      expect(repository.toUtc, DateTime.utc(2026, 10, 13, 18, 30));
     });
 
     test('should return the failure when the wallet read fails', () async {

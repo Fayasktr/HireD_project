@@ -78,6 +78,7 @@ export interface DriverConcern {
   reason: DriverConcernReason;
   description: string;
   status: DriverConcernStatus;
+  remark: string | null;
   createdAt: string;
   location: Coordinates | null;
 }

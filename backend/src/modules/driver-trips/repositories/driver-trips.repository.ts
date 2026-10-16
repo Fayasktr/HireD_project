@@ -132,7 +132,8 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
   private toDriverConcern(record: any): DriverConcern {
     return {
       id: record.id, tripId: record.tripId, type: record.type, reason: record.reason,
-      description: record.description, status: record.status, createdAt: record.createdAt.toISOString(),
+      description: record.description, status: record.status, remark: record.remark,
+      createdAt: record.createdAt.toISOString(),
       location: record.latitude === null || record.longitude === null ? null : { latitude: Number(record.latitude), longitude: Number(record.longitude) },
     };
   }

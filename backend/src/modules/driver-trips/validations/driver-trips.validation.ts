@@ -9,12 +9,10 @@ const coordinatesSchema = z.object({
 
 const startTripSchema = z.object({
   selfiePath: z.string().trim().min(1).max(512),
-  timestamp: z.string().datetime({ offset: false }),
   location: coordinatesSchema.nullish(),
 }).strict();
 const closeTripSchema = z.object({
   otp: z.string().regex(/^\d{6}$/, 'OTP must be exactly 6 digits'),
-  timestamp: z.string().datetime({ offset: false }).optional(),
   location: coordinatesSchema.nullish(),
 }).strict();
 

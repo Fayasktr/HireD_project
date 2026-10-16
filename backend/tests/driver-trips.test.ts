@@ -212,7 +212,6 @@ describe('Start trip', () => {
   const serverTime = new Date('2026-10-12T05:05:00.000Z');
   const dto = {
     selfiePath: 'uploads/selfies/hd-1024.jpg',
-    timestamp: '2026-10-12T05:04:30.000Z',
     location: { latitude: 9.9772, longitude: 76.2756 },
   };
 
@@ -233,7 +232,6 @@ describe('Start trip', () => {
       tripId: assignedTrip.id,
       driverId: assignedTrip.driverId,
       selfiePath: dto.selfiePath,
-      clientTimestamp: new Date(dto.timestamp),
       startedAt: serverTime,
       location: dto.location,
     });
@@ -256,7 +254,6 @@ describe('Start trip', () => {
       tripId: assignedTrip.id,
       driverId: assignedTrip.driverId,
       selfiePath: dto.selfiePath,
-      clientTimestamp: new Date(dto.timestamp),
       startedAt: serverTime,
       location: null,
     });
@@ -273,7 +270,6 @@ describe('Start trip', () => {
         status: 'ONGOING',
         pendingStartSelfiePath: null,
         startSelfiePath: dto.selfiePath,
-        startClientTimestamp: new Date(dto.timestamp),
         startLatitude: null,
         startLongitude: null,
         startedAt: serverTime,
@@ -311,11 +307,10 @@ describe('Start trip', () => {
     expect(repository.startAssignedTrip).not.toHaveBeenCalled();
   });
 
-  it('validates the trip ID, selfie, timestamp, coordinates, and unknown fields', () => {
+  it('validates the trip ID, selfie, coordinates, and unknown fields', () => {
     expect(() => parseStartTripRequest('not-a-uuid', {})).toThrowError();
     expect(() => parseStartTripRequest(assignedTrip.id, {
       selfiePath: '',
-      timestamp: '2026-10-12 05:04:30',
       location: { latitude: 91, longitude: 76.2 },
       driverId: 'untrusted-client-driver',
     })).toThrowError();
@@ -527,7 +522,6 @@ describe('Close trip', () => {
     expect(() => parseCloseTripRequest(assignedTrip.id, { otp: '482193', extra: true })).toThrowError();
     expect(() => parseCloseTripRequest(assignedTrip.id, {
       otp: '482193',
-      timestamp: '2026-10-16T00:55:00.000Z',
       location: { latitude: 9.9772, longitude: 76.2756 },
     })).not.toThrowError();
     expect(() => parseCloseTripRequest(assignedTrip.id, dto)).not.toThrowError();

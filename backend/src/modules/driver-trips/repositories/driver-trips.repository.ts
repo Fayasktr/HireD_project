@@ -56,7 +56,6 @@ export interface StartAssignedTripInput {
   tripId: string;
   driverId: string;
   selfiePath: string;
-  clientTimestamp: Date;
   startedAt: Date;
   location?: { latitude: number; longitude: number } | null;
 }
@@ -128,7 +127,6 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           status: 'ONGOING',
           pendingStartSelfiePath: null,
           startSelfiePath: input.selfiePath,
-          startClientTimestamp: input.clientTimestamp,
           startLatitude: input.location?.latitude ?? null,
           startLongitude: input.location?.longitude ?? null,
           startedAt: input.startedAt,

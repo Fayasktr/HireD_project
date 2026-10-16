@@ -26,7 +26,13 @@ void main() {
 
   Future<void> pump(WidgetTester tester) async {
     await tester.pumpWidget(
-      MaterialApp(home: WalletScreen(controller: controller)),
+      MaterialApp(
+        home: WalletScreen(
+          controller: controller,
+          nowUtc: nowUtc,
+          utcOffset: istOffset,
+        ),
+      ),
     );
   }
 
@@ -55,8 +61,7 @@ void main() {
     testWidgets(
       'should show the total and the recent trip when the load succeeds',
       (tester) async {
-        repository.summaryResult = Right(octoberSummary);
-        repository.transactionsResult = Right([octoberCredit]);
+        repository.result = Right(octoberSnapshot);
 
         await pump(tester);
         await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
@@ -72,8 +77,7 @@ void main() {
     testWidgets(
       'should show the empty message and the lifetime total when there are no credits',
       (tester) async {
-        repository.summaryResult = Right(octoberSummary);
-        repository.transactionsResult = const Right([]);
+        repository.result = Right(emptyOctoberSnapshot);
 
         await pump(tester);
         await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
@@ -88,7 +92,7 @@ void main() {
     testWidgets('should show the error message when the load fails', (
       tester,
     ) async {
-      repository.summaryResult = const Left(NetworkFailure('offline'));
+      repository.result = const Left(NetworkFailure('offline'));
 
       await pump(tester);
       await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
@@ -99,17 +103,16 @@ void main() {
     });
 
     testWidgets('should load again when retry is tapped', (tester) async {
-      repository.summaryResult = const Left(NetworkFailure('offline'));
+      repository.result = const Left(NetworkFailure('offline'));
       await pump(tester);
       await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
       await tester.pump();
 
-      repository.summaryResult = Right(octoberSummary);
-      repository.transactionsResult = Right([octoberCredit]);
+      repository.result = Right(octoberSnapshot);
       await tester.tap(find.text(EarningsStrings.retry));
       await tester.pump();
 
-      expect(repository.summaryCalls, 2);
+      expect(repository.walletCalls, 2);
       expect(find.text('Trip #HD-1024'), findsOneWidget);
     });
   });

@@ -1,4 +1,5 @@
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/earnings/domain/entities/wallet_snapshot.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_summary.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_transaction.dart';
 import 'package:driver_app/features/earnings/domain/usecases/load_driver_wallet_usecase.dart';
@@ -24,10 +25,9 @@ void main() {
 
   group('LoadDriverWalletUseCase', () {
     test(
-      'should return the total and recent credits when both reads succeed',
+      'should return the total and recent credits when the wallet load succeeds',
       () async {
-        repository.summaryResult = Right(octoberSummary);
-        repository.transactionsResult = Right([octoberCredit]);
+        repository.result = Right(octoberSnapshot);
 
         final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
 
@@ -45,8 +45,7 @@ void main() {
     test(
       'should succeed with a zero total when the driver has no credits',
       () async {
-        repository.summaryResult = const Right(zeroSummary);
-        repository.transactionsResult = const Right([]);
+        repository.result = const Right(zeroSnapshot);
 
         final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
 
@@ -59,59 +58,38 @@ void main() {
       },
     );
 
-    test('should ask both reads for the current local month', () async {
-      repository.summaryResult = Right(octoberSummary);
-      repository.transactionsResult = Right([octoberCredit]);
+    test('should ask the wallet read for the current local month', () async {
+      repository.result = Right(octoberSnapshot);
 
       await useCase(nowUtc: nowUtc, utcOffset: istOffset);
 
-      expect(repository.summaryCalls, 1);
-      expect(repository.transactionCalls, 1);
-      expect(repository.earningsFromUtc, octoberStartUtc);
-      expect(repository.earningsToUtc, novemberStartUtc);
-      expect(repository.transactionsFromUtc, octoberStartUtc);
-      expect(repository.transactionsToUtc, novemberStartUtc);
+      expect(repository.walletCalls, 1);
+      expect(repository.fromUtc, octoberStartUtc);
+      expect(repository.toUtc, novemberStartUtc);
     });
 
-    test(
-      'should return the earnings failure when the transaction read succeeds',
-      () async {
-        repository.summaryResult = const Left(NetworkFailure('offline'));
-        repository.transactionsResult = Right([octoberCredit]);
+    test('should return the failure when the wallet read fails', () async {
+      repository.result = const Left(NetworkFailure('offline'));
 
-        final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
+      final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
 
-        expect(
-          result.fold((failure) => failure, (_) => null),
-          isA<NetworkFailure>(),
-        );
-      },
-    );
-
-    test(
-      'should return the transaction failure when the earnings read succeeds',
-      () async {
-        repository.summaryResult = Right(octoberSummary);
-        repository.transactionsResult = const Left(ServerFailure('down'));
-
-        final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
-
-        expect(
-          result.fold((failure) => failure, (_) => null),
-          isA<ServerFailure>(),
-        );
-      },
-    );
+      expect(
+        result.fold((failure) => failure, (_) => null),
+        isA<NetworkFailure>(),
+      );
+    });
 
     test('should reject a negative total when the payload parsed', () async {
-      repository.summaryResult = Right(
-        WalletSummary(
-          totalEarnedRupees: -1,
-          monthEarningsRupees: 0,
-          lastCreditedAtUtc: null,
+      repository.result = Right(
+        WalletSnapshot(
+          summary: const WalletSummary(
+            totalEarnedRupees: -1,
+            monthEarningsRupees: 0,
+            lastCreditedAtUtc: null,
+          ),
+          transactions: const [],
         ),
       );
-      repository.transactionsResult = const Right([]);
 
       final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
 
@@ -122,16 +100,20 @@ void main() {
     });
 
     test('should reject a blank trip code when a credit is returned', () async {
-      repository.summaryResult = const Right(zeroSummary);
-      repository.transactionsResult = Right([
-        WalletTransaction(
-          tripCode: '   ',
-          routeLabel: 'Marine Drive → Infopark',
-          creditedAtUtc: octoberCreditAt,
-          amountRupees: 100,
-          balanceAfterRupees: 100,
+      repository.result = Right(
+        WalletSnapshot(
+          summary: zeroSummary,
+          transactions: [
+            WalletTransaction(
+              tripCode: '   ',
+              routeLabel: 'Marine Drive → Infopark',
+              creditedAtUtc: octoberCreditAt,
+              amountRupees: 100,
+              balanceAfterRupees: 100,
+            ),
+          ],
         ),
-      ]);
+      );
 
       final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
 
@@ -142,16 +124,20 @@ void main() {
     });
 
     test('should reject a negative credit when a transaction parsed', () async {
-      repository.summaryResult = const Right(zeroSummary);
-      repository.transactionsResult = Right([
-        WalletTransaction(
-          tripCode: 'HD-1024',
-          routeLabel: 'Marine Drive → Infopark',
-          creditedAtUtc: octoberCreditAt,
-          amountRupees: -1,
-          balanceAfterRupees: 0,
+      repository.result = Right(
+        WalletSnapshot(
+          summary: zeroSummary,
+          transactions: [
+            WalletTransaction(
+              tripCode: 'HD-1024',
+              routeLabel: 'Marine Drive → Infopark',
+              creditedAtUtc: octoberCreditAt,
+              amountRupees: -1,
+              balanceAfterRupees: 0,
+            ),
+          ],
         ),
-      ]);
+      );
 
       final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
 

@@ -1,5 +1,6 @@
 import 'package:driver_app/features/earnings/data/models/wallet_summary_model.dart';
 import 'package:driver_app/features/earnings/data/models/wallet_transaction_model.dart';
+import 'package:driver_app/features/earnings/data/models/wallet_transactions_response_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -106,6 +107,45 @@ void main() {
         }),
         throwsFormatException,
       );
+    });
+  });
+
+  group('WalletTransactionsResponseModel.fromJson', () {
+    test('should read summary fields and transactions from one payload', () {
+      final model = WalletTransactionsResponseModel.fromJson({
+        'success': true,
+        'message': 'Wallet transactions loaded',
+        'totalEarned': 20000,
+        'monthEarnings': 2655,
+        'lastCreditedAt': '2026-10-13T05:56:00.000Z',
+        'data': {
+          'transactions': [
+            {
+              'tripCode': 'HD-1024',
+              'route': 'Marine Drive → Infopark',
+              'creditedAt': '2026-10-13T05:56:00.000Z',
+              'amount': 855,
+              'balanceAfter': 20000,
+            },
+          ],
+        },
+      });
+
+      expect(model.snapshot.summary.totalEarnedRupees, 20000);
+      expect(model.snapshot.summary.monthEarningsRupees, 2655);
+      expect(model.snapshot.transactions.single.tripCode, 'HD-1024');
+    });
+
+    test('should allow an empty transaction list', () {
+      final model = WalletTransactionsResponseModel.fromJson({
+        'totalEarned': 0,
+        'monthEarnings': 0,
+        'lastCreditedAt': null,
+        'data': {'transactions': <Object>[]},
+      });
+
+      expect(model.snapshot.transactions, isEmpty);
+      expect(model.snapshot.summary.lastCreditedAtUtc, isNull);
     });
   });
 }

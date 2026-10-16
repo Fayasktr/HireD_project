@@ -22,9 +22,8 @@ void main() {
   tearDown(() => controller.dispose());
 
   group('WalletController', () {
-    test('should show the credits when both reads succeed', () async {
-      repository.summaryResult = Right(octoberSummary);
-      repository.transactionsResult = Right([octoberCredit]);
+    test('should show the credits when the wallet load succeeds', () async {
+      repository.result = Right(octoberSnapshot);
 
       await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
 
@@ -35,8 +34,7 @@ void main() {
     });
 
     test('should show the empty state when the month has no credits', () async {
-      repository.summaryResult = Right(octoberSummary);
-      repository.transactionsResult = const Right([]);
+      repository.result = Right(emptyOctoberSnapshot);
 
       await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
 
@@ -46,9 +44,9 @@ void main() {
     });
 
     test(
-      'should show the failure and disable the month filter when a read fails',
+      'should show the failure and disable the month filter when the load fails',
       () async {
-        repository.summaryResult = const Left(NetworkFailure('offline'));
+        repository.result = const Left(NetworkFailure('offline'));
 
         await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
 
@@ -62,26 +60,24 @@ void main() {
     test(
       'should load again and clear the error when retry follows a failure',
       () async {
-        repository.summaryResult = const Left(NetworkFailure('offline'));
+        repository.result = const Left(NetworkFailure('offline'));
         await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
 
-        repository.summaryResult = Right(octoberSummary);
-        repository.transactionsResult = Right([octoberCredit]);
+        repository.result = Right(octoberSnapshot);
         await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
 
         expect(controller.status, WalletStatus.loaded);
         expect(controller.errorMessage, isNull);
-        expect(repository.summaryCalls, 2);
+        expect(repository.walletCalls, 2);
       },
     );
 
     test(
-      'should call the reads once when load is tapped twice while in flight',
+      'should call the wallet once when load is tapped twice while in flight',
       () async {
         final gate = Completer<void>();
         repository.gate = () => gate.future;
-        repository.summaryResult = Right(octoberSummary);
-        repository.transactionsResult = Right([octoberCredit]);
+        repository.result = Right(octoberSnapshot);
 
         final first = controller.load(nowUtc: nowUtc, utcOffset: istOffset);
         final second = controller.load(nowUtc: nowUtc, utcOffset: istOffset);
@@ -91,8 +87,7 @@ void main() {
         gate.complete();
         await Future.wait([first, second]);
 
-        expect(repository.summaryCalls, 1);
-        expect(repository.transactionCalls, 1);
+        expect(repository.walletCalls, 1);
         expect(controller.status, WalletStatus.loaded);
       },
     );

@@ -2,8 +2,7 @@ import 'dart:async';
 
 import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/core/error/failures.dart';
-import 'package:driver_app/features/earnings/data/models/wallet_summary_model.dart';
-import 'package:driver_app/features/earnings/data/models/wallet_transaction_model.dart';
+import 'package:driver_app/features/earnings/data/models/wallet_transactions_response_model.dart';
 import 'package:driver_app/features/earnings/data/repositories/wallet_repository_impl.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,8 +19,7 @@ void main() {
   setUp(() {
     session = FakeWalletSession('token-1');
     remote = FakeWalletRemote(
-      summary: WalletSummaryModel(octoberSummary),
-      transactions: [WalletTransactionModel(octoberCredit)],
+      response: WalletTransactionsResponseModel(octoberSnapshot),
     );
     repository = WalletRepositoryImpl(remote: remote, session: session);
   });
@@ -30,40 +28,34 @@ void main() {
     test(
       'should return the earnings and credits when the driver has a session',
       () async {
-        final summary = await repository.getEarnings(
-          fromUtc: fromUtc,
-          toUtc: toUtc,
-        );
-        final transactions = await repository.getRecentTransactions(
+        final result = await repository.getWallet(
           fromUtc: fromUtc,
           toUtc: toUtc,
         );
 
-        final loaded = summary.getOrElse((_) => throw StateError('summary'));
-        final credits = transactions.getOrElse(
-          (_) => throw StateError('transactions'),
-        );
-        expect(loaded.totalEarnedRupees, 48750);
-        expect(loaded.monthEarningsRupees, 4105);
-        expect(loaded.lastCreditedAtUtc, octoberCreditAt);
-        expect(credits.single.tripCode, 'HD-1024');
-        expect(credits.single.amountRupees, 855);
-        expect(remote.tokens, ['token-1', 'token-1']);
+        final loaded = result.getOrElse((_) => throw StateError('wallet'));
+        expect(loaded.summary.totalEarnedRupees, 48750);
+        expect(loaded.summary.monthEarningsRupees, 4105);
+        expect(loaded.summary.lastCreditedAtUtc, octoberCreditAt);
+        expect(loaded.transactions.single.tripCode, 'HD-1024');
+        expect(loaded.transactions.single.amountRupees, 855);
+        expect(remote.tokens, ['token-1']);
+        expect(remote.calls, 1);
       },
     );
 
     test(
       'should return an empty credit list when the month has no transactions',
       () async {
-        remote.transactions = const [];
+        remote.response = WalletTransactionsResponseModel(emptyOctoberSnapshot);
 
-        final result = await repository.getRecentTransactions(
+        final result = await repository.getWallet(
           fromUtc: fromUtc,
           toUtc: toUtc,
         );
 
         expect(
-          result.getOrElse((_) => throw StateError('transactions')),
+          result.getOrElse((_) => throw StateError('wallet')).transactions,
           isEmpty,
         );
       },
@@ -74,7 +66,7 @@ void main() {
       () async {
         session.token = null;
 
-        final result = await repository.getEarnings(
+        final result = await repository.getWallet(
           fromUtc: fromUtc,
           toUtc: toUtc,
         );
@@ -83,7 +75,7 @@ void main() {
           result.fold((failure) => failure, (_) => null),
           isA<UnauthorizedFailure>(),
         );
-        expect(remote.earningsCalls, 0);
+        expect(remote.calls, 0);
       },
     );
 
@@ -92,7 +84,7 @@ void main() {
       () async {
         session.token = '   ';
 
-        final result = await repository.getEarnings(
+        final result = await repository.getWallet(
           fromUtc: fromUtc,
           toUtc: toUtc,
         );
@@ -101,17 +93,14 @@ void main() {
           result.fold((failure) => failure, (_) => null),
           isA<UnauthorizedFailure>(),
         );
-        expect(remote.earningsCalls, 0);
+        expect(remote.calls, 0);
       },
     );
 
     test('should return a network failure when the connection fails', () async {
-      remote.earningsError = const NetworkException('offline');
+      remote.error = const NetworkException('offline');
 
-      final result = await repository.getEarnings(
-        fromUtc: fromUtc,
-        toUtc: toUtc,
-      );
+      final result = await repository.getWallet(fromUtc: fromUtc, toUtc: toUtc);
 
       expect(
         result.fold((failure) => failure, (_) => null),
@@ -122,9 +111,9 @@ void main() {
     test(
       'should return a network failure when the request times out',
       () async {
-        remote.transactionsError = TimeoutException('timed out');
+        remote.error = TimeoutException('timed out');
 
-        final result = await repository.getRecentTransactions(
+        final result = await repository.getWallet(
           fromUtc: fromUtc,
           toUtc: toUtc,
         );
@@ -139,9 +128,9 @@ void main() {
     test(
       'should return a server failure when the API returns an error',
       () async {
-        remote.earningsError = const ServerException('down');
+        remote.error = const ServerException('down');
 
-        final result = await repository.getEarnings(
+        final result = await repository.getWallet(
           fromUtc: fromUtc,
           toUtc: toUtc,
         );
@@ -157,9 +146,9 @@ void main() {
     test(
       'should return unauthorized when the API rejects the session',
       () async {
-        remote.earningsError = const UnauthorizedException('expired');
+        remote.error = const UnauthorizedException('expired');
 
-        final result = await repository.getEarnings(
+        final result = await repository.getWallet(
           fromUtc: fromUtc,
           toUtc: toUtc,
         );
@@ -174,9 +163,9 @@ void main() {
     test(
       'should return a server failure when the payload is malformed',
       () async {
-        remote.earningsError = const FormatException('bad json');
+        remote.error = const FormatException('bad json');
 
-        final result = await repository.getEarnings(
+        final result = await repository.getWallet(
           fromUtc: fromUtc,
           toUtc: toUtc,
         );

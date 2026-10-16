@@ -25,6 +25,7 @@ export interface TripRecord {
   contactCompanyLabel: string;
   notes: string | null;
   concernPending: boolean;
+  latestConcern: DriverConcern | null;
   dropOtp?: string | null;
   pendingStartSelfiePath: string | null;
   startedAt: Date | null;
@@ -76,7 +77,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
 
   async findActiveByDriverId(driverId: string): Promise<TripRecord[]> {
     const db = this.prisma as any;
-    return db.trip.findMany({
+    const trips = await db.trip.findMany({
       where: {
         driverId,
         status: { in: ['ASSIGNED', 'ONGOING'] },
@@ -85,7 +86,17 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         { status: 'desc' },
         { scheduledAt: 'asc' },
       ],
+      include: {
+        concerns: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+      },
     });
+    return trips.map(({ concerns, ...trip }: any) => ({
+      ...trip,
+      latestConcern: concerns[0] ? this.toDriverConcern(concerns[0]) : null,
+    }));
   }
 
   async findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null> {

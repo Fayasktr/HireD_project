@@ -54,6 +54,16 @@ HTTP `200`:
         "isToday": true,
         "startLocked": true,
         "concernPending": false,
+        "latestConcern": {
+          "id": "7e8ebf3f-5d7a-4da1-848d-3cda7f1f783b",
+          "tripId": "1d52b7b5-4595-47b2-a31d-4b53f2503e89",
+          "type": "PRE_TRIP",
+          "reason": "VEHICLE_ISSUE",
+          "description": "Brake warning light needs inspection.",
+          "status": "PENDING_REVIEW",
+          "createdAt": "2026-10-12T04:05:00.000Z",
+          "location": null
+        },
         "pickup": {
           "latitude": 9.9772,
           "longitude": 76.2756
@@ -101,6 +111,7 @@ When the driver has no active trips, `data.trips` is an empty array.
 | `isToday` | Whether the schedule falls on today's date in `Asia/Kolkata`. |
 | `startLocked` | `true` when an assigned trip's scheduled time is still in the future; always `false` for an ongoing trip. |
 | `concernPending` | Whether a pre-trip concern is awaiting review. |
+| `latestConcern` | The latest concern raised for this trip, or `null` when no concern has been raised. It includes the concern type, reason, description, review status, creation time, and optional emergency location. Use `GET /api/v1/driver/concerns?tripId={tripId}` for the full concern history. |
 | `pickup`, `destination` | Decimal-degree latitude and longitude values. |
 | `routeShortLabel`, `notes` | Nullable display fields. |
 | `startedAt`, `completedAt` | ISO-8601 UTC timestamps when present. |

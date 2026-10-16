@@ -15,6 +15,7 @@ export interface DriverTrip {
   isToday: boolean;
   startLocked: boolean;
   concernPending: boolean;
+  latestConcern: DriverConcern | null;
   pickup: Coordinates;
   destination: Coordinates;
   pickupAddress: string;

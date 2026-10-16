@@ -191,6 +191,7 @@ export class DriverTripsService implements IDriverTripsService {
       isToday,
       startLocked: record.status === 'ASSIGNED' && record.scheduledAt.getTime() > now.getTime(),
       concernPending: record.concernPending,
+      latestConcern: record.latestConcern,
       pickup: {
         latitude: Number(record.pickupLatitude),
         longitude: Number(record.pickupLongitude),

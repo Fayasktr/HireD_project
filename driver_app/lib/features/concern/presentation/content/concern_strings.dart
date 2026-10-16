@@ -1,4 +1,7 @@
-/// Copy for Concern Phase 1 UI (pre-trip + emergency).
+import 'package:driver_app/features/concern/domain/validators/concern_input_validator.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+
+/// Copy for Concern UI (pre-trip + emergency).
 class ConcernStrings {
   ConcernStrings._();
 
@@ -31,11 +34,22 @@ class ConcernStrings {
 
   static const String dialFailed = 'Could not open the phone dialer.';
 
-  /// Phase 1 placeholder until backend/app config supplies support contact.
-  static const String supportPhone = '+919847012345';
+  /// Fallback when `.env` has no `SUPPORT_PHONE`.
+  static const String supportPhoneFallback = '+919847012345';
 
-  static const int descriptionMinLength = 10;
-  static const int descriptionMaxLength = 300;
+  /// Configurable support phone (`SUPPORT_PHONE` in `.env`).
+  static String get supportPhone {
+    if (dotenv.isInitialized) {
+      final fromEnv = dotenv.env['SUPPORT_PHONE']?.trim();
+      if (fromEnv != null && fromEnv.isNotEmpty) return fromEnv;
+    }
+    return supportPhoneFallback;
+  }
+
+  static const int descriptionMinLength =
+      ConcernInputValidator.minDescriptionLength;
+  static const int descriptionMaxLength =
+      ConcernInputValidator.maxDescriptionLength;
 
   // Pre-trip reasons
   static const String scheduleConflict = 'Schedule Conflict';

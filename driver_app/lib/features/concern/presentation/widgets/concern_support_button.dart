@@ -8,17 +8,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// Opens the phone dialer with the configured HireD support number.
 class ConcernSupportButton extends StatelessWidget {
-  const ConcernSupportButton({
-    super.key,
-    this.phone = ConcernStrings.supportPhone,
-    this.filled = false,
-  });
+  const ConcernSupportButton({super.key, this.phone, this.filled = false});
 
-  final String phone;
+  final String? phone;
   final bool filled;
 
   Future<void> _dial(BuildContext context) async {
-    final uri = Uri(scheme: 'tel', path: phone);
+    final uri = Uri(scheme: 'tel', path: phone ?? ConcernStrings.supportPhone);
     try {
       final launched = await launchUrl(uri);
       if (!launched && context.mounted) {

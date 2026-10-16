@@ -11,17 +11,11 @@ import 'package:flutter/material.dart';
 /// Sizes to content so actions stay compact — unlike form sheets that need
 /// a tall scrollable body.
 class ConcernSuccessSheet extends StatelessWidget {
-  const ConcernSuccessSheet({
-    super.key,
-    this.supportPhone = ConcernStrings.supportPhone,
-  });
+  const ConcernSuccessSheet({super.key, this.supportPhone});
 
-  final String supportPhone;
+  final String? supportPhone;
 
-  static Future<void> show(
-    BuildContext context, {
-    String supportPhone = ConcernStrings.supportPhone,
-  }) {
+  static Future<void> show(BuildContext context, {String? supportPhone}) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -31,7 +25,9 @@ class ConcernSuccessSheet extends StatelessWidget {
           top: Radius.circular(AppDimensions.sheetTopRadius),
         ),
       ),
-      builder: (_) => ConcernSuccessSheet(supportPhone: supportPhone),
+      builder: (_) => ConcernSuccessSheet(
+        supportPhone: supportPhone ?? ConcernStrings.supportPhone,
+      ),
     );
   }
 
@@ -105,7 +101,9 @@ class ConcernSuccessSheet extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppDimensions.space20),
-                ConcernSupportButton(phone: supportPhone),
+                ConcernSupportButton(
+                  phone: supportPhone ?? ConcernStrings.supportPhone,
+                ),
                 const SizedBox(height: AppDimensions.space12),
                 SizedBox(
                   width: double.infinity,

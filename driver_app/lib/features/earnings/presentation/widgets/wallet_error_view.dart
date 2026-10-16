@@ -6,9 +6,10 @@ import 'package:flutter/material.dart';
 
 /// Error state with a retry action.
 class WalletErrorView extends StatelessWidget {
-  const WalletErrorView({super.key, required this.onRetry});
+  const WalletErrorView({super.key, required this.onRetry, this.message});
 
   final VoidCallback onRetry;
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +32,9 @@ class WalletErrorView extends StatelessWidget {
             ),
             const SizedBox(height: AppDimensions.space8),
             Text(
-              EarningsStrings.errorBody,
+              message?.isNotEmpty == true
+                  ? message!
+                  : EarningsStrings.errorBody,
               textAlign: TextAlign.center,
               style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
             ),

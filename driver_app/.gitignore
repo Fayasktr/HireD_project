@@ -53,3 +53,6 @@ app.*.map.json
 # Trip management local planning assets (not shipped with the app)
 /lib/features/trips/trip_ui_reference_images/
 /lib/features/trips/phase_*.md
+
+# Concern local planning assets (not shipped with the app)
+/lib/features/concern/presentation/ref_images/

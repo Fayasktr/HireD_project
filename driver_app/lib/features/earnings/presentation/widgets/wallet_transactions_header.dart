@@ -1,24 +1,25 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_period_button.dart';
 import 'package:flutter/material.dart';
 
-/// "Transactions" title, recent-count chip, and month filter.
+/// "Transactions" title, recent-count chip, and period filter.
 class WalletTransactionsHeader extends StatelessWidget {
   const WalletTransactionsHeader({
     super.key,
     required this.recentCount,
-    required this.periodLabel,
+    required this.period,
     required this.periodEnabled,
     required this.onPeriodSelected,
   });
 
   final int recentCount;
-  final String periodLabel;
+  final WalletPeriod period;
   final bool periodEnabled;
-  final ValueChanged<String> onPeriodSelected;
+  final ValueChanged<WalletPeriod> onPeriodSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +43,7 @@ class WalletTransactionsHeader extends StatelessWidget {
         ),
         const SizedBox(width: AppDimensions.space8),
         WalletPeriodButton(
-          label: periodLabel,
+          period: period,
           enabled: periodEnabled,
           onSelected: onPeriodSelected,
         ),

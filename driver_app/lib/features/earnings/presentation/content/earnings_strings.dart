@@ -5,13 +5,19 @@ class EarningsStrings {
   static const String screenTitle = 'Wallet';
   static const String autoSettled = 'Auto-settled';
   static const String thisMonthEarnings = 'This month earnings';
+  static const String todayEarnings = 'Today earnings';
+  static const String thisWeekEarnings = 'This week earnings';
+  static const String allTimeEarnings = 'All-time earnings';
   static const String currencyCode = 'INR';
   static const String totalEarned = 'Total earned';
   static const String lastCredited = 'Last credited';
   static const String shareNotice =
       'Your share is added here automatically when a trip closes. HireD pays out your balance offline.';
   static const String transactions = 'Transactions';
+  static const String today = 'Today';
+  static const String thisWeek = 'This week';
   static const String thisMonth = 'This month';
+  static const String allTime = 'All time';
   static const String settlementTitle = 'Offline Settlement Protocol';
   static const String settlementBody =
       'Ledger reconciles every midnight. For statements or manual cash queries, contact dispatch hub.';

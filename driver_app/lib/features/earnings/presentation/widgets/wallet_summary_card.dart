@@ -5,11 +5,16 @@ import 'package:driver_app/features/earnings/presentation/content/earnings_strin
 import 'package:driver_app/features/earnings/presentation/earnings_dummy_data.dart';
 import 'package:flutter/material.dart';
 
-/// Purple month-earnings card: this month, total earned, last credit.
+/// Purple earnings card: period total, lifetime total, last credit.
 class WalletSummaryCard extends StatelessWidget {
-  const WalletSummaryCard({super.key, required this.summary});
+  const WalletSummaryCard({
+    super.key,
+    required this.summary,
+    this.periodEarningsLabel = EarningsStrings.thisMonthEarnings,
+  });
 
   final WalletSummaryPreview summary;
+  final String periodEarningsLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +49,7 @@ class WalletSummaryCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const _MonthLabel(),
+                  _PeriodLabel(label: periodEarningsLabel),
                   const SizedBox(height: AppDimensions.space12),
                   _AmountRow(amount: summary.monthEarnings),
                   const SizedBox(height: AppDimensions.space20),
@@ -80,8 +85,10 @@ class _Ring extends StatelessWidget {
   }
 }
 
-class _MonthLabel extends StatelessWidget {
-  const _MonthLabel();
+class _PeriodLabel extends StatelessWidget {
+  const _PeriodLabel({required this.label});
+
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +111,7 @@ class _MonthLabel extends StatelessWidget {
         const SizedBox(width: AppDimensions.space12),
         Expanded(
           child: Text(
-            EarningsStrings.thisMonthEarnings,
+            label,
             style: AppTextStyles.bodyLarge(
               color: AppColors.onPrimary,
               fontWeight: FontWeight.w600,

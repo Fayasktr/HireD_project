@@ -1,5 +1,4 @@
 import 'package:driver_app/config/theme/app_colors.dart';
-import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
 import 'package:driver_app/features/earnings/presentation/controllers/wallet_controller.dart';
 import 'package:driver_app/features/earnings/presentation/earnings_dummy_data.dart';
 import 'package:driver_app/features/earnings/presentation/mappers/wallet_presentation_mapper.dart';
@@ -61,13 +60,15 @@ class WalletScreen extends StatelessWidget {
       ),
       WalletStatus.empty => WalletEmptyView(
         summary: _preview(),
-        periodLabel: EarningsStrings.thisMonth,
-        onPeriodSelected: (_) {},
+        period: controller.period,
+        periodEarningsLabel: controller.periodEarningsLabel,
+        onPeriodSelected: controller.selectPeriod,
       ),
       WalletStatus.loaded => WalletLoadedView(
         summary: _preview(),
-        periodLabel: EarningsStrings.thisMonth,
-        onPeriodSelected: (_) {},
+        period: controller.period,
+        periodEarningsLabel: controller.periodEarningsLabel,
+        onPeriodSelected: controller.selectPeriod,
       ),
     };
   }

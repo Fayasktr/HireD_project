@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
 import 'package:driver_app/features/earnings/presentation/earnings_dummy_data.dart';
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_settlement_note.dart';
@@ -14,13 +15,15 @@ class WalletEmptyView extends StatelessWidget {
   const WalletEmptyView({
     super.key,
     required this.summary,
-    required this.periodLabel,
+    required this.period,
+    required this.periodEarningsLabel,
     required this.onPeriodSelected,
   });
 
   final WalletSummaryPreview summary;
-  final String periodLabel;
-  final ValueChanged<String> onPeriodSelected;
+  final WalletPeriod period;
+  final String periodEarningsLabel;
+  final ValueChanged<WalletPeriod> onPeriodSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -32,13 +35,16 @@ class WalletEmptyView extends StatelessWidget {
         AppDimensions.screenPaddingBottom,
       ),
       children: [
-        WalletSummaryCard(summary: summary),
+        WalletSummaryCard(
+          summary: summary,
+          periodEarningsLabel: periodEarningsLabel,
+        ),
         const SizedBox(height: AppDimensions.space16),
         const WalletShareNotice(),
         const SizedBox(height: AppDimensions.space24),
         WalletTransactionsHeader(
           recentCount: summary.transactions.length,
-          periodLabel: periodLabel,
+          period: period,
           periodEnabled: true,
           onPeriodSelected: onPeriodSelected,
         ),

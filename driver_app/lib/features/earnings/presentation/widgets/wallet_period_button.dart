@@ -1,37 +1,40 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
+import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
+import 'package:driver_app/features/earnings/presentation/controllers/wallet_controller.dart';
 import 'package:flutter/material.dart';
 
-/// Month filter. Phase 1 only offers the period shown in the design.
+/// Period filter for the wallet transactions list.
 class WalletPeriodButton extends StatelessWidget {
   const WalletPeriodButton({
     super.key,
-    required this.label,
+    required this.period,
     required this.enabled,
     required this.onSelected,
   });
 
-  final String label;
+  final WalletPeriod period;
   final bool enabled;
-  final ValueChanged<String> onSelected;
+  final ValueChanged<WalletPeriod> onSelected;
 
   @override
   Widget build(BuildContext context) {
+    final label = WalletController.labelFor(period);
     final pill = _PeriodPill(label: label, enabled: enabled);
 
     if (!enabled) return pill;
 
-    return PopupMenuButton<String>(
-      tooltip: EarningsStrings.thisMonth,
+    return PopupMenuButton<WalletPeriod>(
+      tooltip: label,
       onSelected: onSelected,
-      itemBuilder: (context) => const [
-        PopupMenuItem<String>(
-          value: EarningsStrings.thisMonth,
-          height: 48,
-          child: Text(EarningsStrings.thisMonth),
-        ),
+      itemBuilder: (context) => [
+        for (final value in WalletPeriod.values)
+          PopupMenuItem<WalletPeriod>(
+            value: value,
+            height: 48,
+            child: Text(WalletController.labelFor(value)),
+          ),
       ],
       child: pill,
     );

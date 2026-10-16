@@ -1,11 +1,12 @@
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_snapshot.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_transaction.dart';
 import 'package:driver_app/features/earnings/domain/repositories/wallet_repository.dart';
-import 'package:driver_app/features/earnings/domain/services/wallet_month_window.dart';
+import 'package:driver_app/features/earnings/domain/services/wallet_period_window.dart';
 import 'package:fpdart/fpdart.dart';
 
-/// Loads this month's totals and recent credits for the signed-in driver.
+/// Loads wallet totals and recent credits for the signed-in driver.
 class LoadDriverWalletUseCase {
   const LoadDriverWalletUseCase(this._repository);
 
@@ -14,8 +15,10 @@ class LoadDriverWalletUseCase {
   Future<Either<Failure, WalletSnapshot>> call({
     required DateTime nowUtc,
     required Duration utcOffset,
+    WalletPeriod period = WalletPeriod.thisMonth,
   }) async {
-    final window = WalletMonthWindow.forInstant(
+    final window = WalletPeriodWindow.forPeriod(
+      period: period,
       nowUtc: nowUtc,
       utcOffset: utcOffset,
     );

@@ -1,4 +1,9 @@
+import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
+import 'package:driver_app/features/earnings/domain/services/wallet_period_window.dart';
+
 /// Inclusive-exclusive UTC bounds for the driver's local calendar month.
+///
+/// Prefer [WalletPeriodWindow.forPeriod]. Kept for existing month-focused tests.
 class WalletMonthWindow {
   const WalletMonthWindow({required this.fromUtc, required this.toUtc});
 
@@ -9,16 +14,11 @@ class WalletMonthWindow {
     required DateTime nowUtc,
     required Duration utcOffset,
   }) {
-    final localWall = nowUtc.toUtc().add(utcOffset);
-    final monthStartLocal = DateTime.utc(localWall.year, localWall.month);
-    final nextMonthStartLocal = DateTime.utc(
-      localWall.year,
-      localWall.month + 1,
+    final window = WalletPeriodWindow.forPeriod(
+      period: WalletPeriod.thisMonth,
+      nowUtc: nowUtc,
+      utcOffset: utcOffset,
     );
-
-    return WalletMonthWindow(
-      fromUtc: monthStartLocal.subtract(utcOffset),
-      toUtc: nextMonthStartLocal.subtract(utcOffset),
-    );
+    return WalletMonthWindow(fromUtc: window.fromUtc, toUtc: window.toUtc);
   }
 }

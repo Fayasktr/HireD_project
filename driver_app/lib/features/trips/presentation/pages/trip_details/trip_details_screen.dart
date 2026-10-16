@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/concern/presentation/widgets/emergency_concern_sheet.dart';
+import 'package:driver_app/features/concern/presentation/widgets/pre_trip_concern_sheet.dart';
 import 'package:driver_app/features/expenses/presentation/pages/log_expenses_screen.dart';
 import 'package:driver_app/features/trips/di/trips_injector.dart';
-import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
-import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/domain/services/trip_time_formatter.dart';
@@ -212,130 +212,12 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     }
   }
 
-  Future<void> _onRaiseConcern() async {
-    final reason = await showModalBottomSheet<ConcernReason>(
-      context: context,
-      backgroundColor: AppColors.surfaceCard,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppDimensions.sheetTopRadius),
-        ),
-      ),
-      builder: (context) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(AppDimensions.space16),
-                child: Text(
-                  TripsStrings.raiseConcern,
-                  style: AppTextStyles.titleMedium(),
-                ),
-              ),
-              for (final entry in TripsStrings.concernOptions)
-                ListTile(
-                  title: Text(entry.$1),
-                  onTap: () => Navigator.pop(context, entry.$2),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-    if (!mounted || reason == null) return;
-
-    String? description;
-    if (reason == ConcernReason.other) {
-      description = await _promptText(
-        title: 'Describe the issue',
-        hint: 'Required for Other',
-      );
-      if (!mounted || description == null || description.trim().isEmpty) return;
-    }
-
-    final outcome = await _actions.raiseConcern(
-      trip: _trip,
-      reason: reason,
-      description: description,
-    );
-    if (!mounted) return;
-    outcome.fold(
-      (failure) => AppSnackBar.error(context, failure.message),
-      (_) => AppSnackBar.success(context, TripsStrings.concernSubmitted),
-    );
+  Future<void> _onRaiseConcern() {
+    return PreTripConcernSheet.show(context, trip: _trip);
   }
 
-  Future<void> _onReportEmergency() async {
-    final category = await showModalBottomSheet<EmergencyCategory>(
-      context: context,
-      backgroundColor: AppColors.surfaceCard,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppDimensions.sheetTopRadius),
-        ),
-      ),
-      builder: (context) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(AppDimensions.space16),
-                child: Text(
-                  TripsStrings.reportEmergency,
-                  style: AppTextStyles.titleMedium(),
-                ),
-              ),
-              for (final entry in TripsStrings.emergencyOptions)
-                ListTile(
-                  title: Text(entry.$1),
-                  onTap: () => Navigator.pop(context, entry.$2),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-    if (!mounted || category == null) return;
-
-    final outcome = await _actions.reportEmergency(
-      trip: _trip,
-      category: category,
-    );
-    if (!mounted) return;
-    outcome.fold(
-      (failure) => AppSnackBar.error(context, failure.message),
-      (_) => AppSnackBar.success(context, TripsStrings.emergencyReported),
-    );
-  }
-
-  Future<String?> _promptText({required String title, required String hint}) {
-    final controller = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(title),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            maxLines: 3,
-            decoration: InputDecoration(hintText: hint),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, controller.text),
-              child: const Text('Submit'),
-            ),
-          ],
-        );
-      },
-    );
+  Future<void> _onReportEmergency() {
+    return EmergencyConcernSheet.show(context, trip: _trip);
   }
 
   @override

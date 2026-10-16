@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/shared/utils/tel_uri.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/otp_input_row.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
@@ -102,9 +103,13 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   Future<void> _contactSupport() async {
     final phone = widget.supportPhone;
     if (phone == null || phone.isEmpty) return;
-    final uri = Uri(scheme: 'tel', path: phone);
+    final uri = telUri(phone);
+    if (uri == null) return;
     try {
-      final launched = await launchUrl(uri);
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
       if (!launched && mounted) {
         AppSnackBar.error(context, 'Could not open the phone dialer.');
       }

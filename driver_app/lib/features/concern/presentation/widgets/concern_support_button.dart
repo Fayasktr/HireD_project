@@ -2,6 +2,7 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/concern/presentation/content/concern_strings.dart';
+import 'package:driver_app/shared/utils/tel_uri.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -14,9 +15,18 @@ class ConcernSupportButton extends StatelessWidget {
   final bool filled;
 
   Future<void> _dial(BuildContext context) async {
-    final uri = Uri(scheme: 'tel', path: phone ?? ConcernStrings.supportPhone);
+    final uri = telUri(phone ?? ConcernStrings.supportPhone);
+    if (uri == null) {
+      if (context.mounted) {
+        AppSnackBar.error(context, ConcernStrings.dialFailed);
+      }
+      return;
+    }
     try {
-      final launched = await launchUrl(uri);
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
       if (!launched && context.mounted) {
         AppSnackBar.error(context, ConcernStrings.dialFailed);
       }

@@ -1,0 +1,17 @@
+import { Router } from 'express';
+import { createDriverAccessTokenMiddleware } from '../../driver-auth/middlewares/driver-auth.middleware.js';
+import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
+import { DriverTripsController } from '../controllers/driver-trips.controller.js';
+
+export function createDriverTripsRouter(controller: DriverTripsController): Router {
+  const router = Router();
+  router.use(createDriverAccessTokenMiddleware());
+  router.get('/', asyncHandler(controller.getMyTrips.bind(controller)));
+  router.post('/:tripId/concerns', asyncHandler(controller.raiseConcern.bind(controller)));
+  router.post('/:tripId/start-selfie/upload-url', asyncHandler(controller.requestStartSelfieUpload.bind(controller)));
+  router.post('/:tripId/start', asyncHandler(controller.startTrip.bind(controller)));
+  router.post('/:tripId/close', asyncHandler(controller.closeTrip.bind(controller)));
+  router.post('/:tripId/expenses/receipt/upload-url', asyncHandler(controller.requestExpenseReceiptUpload.bind(controller)));
+  router.post('/:tripId/expenses', asyncHandler(controller.addExpense.bind(controller)));
+  return router;
+}

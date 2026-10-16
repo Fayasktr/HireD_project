@@ -24,8 +24,6 @@ void main() {
 
   group('WalletController', () {
     test('should show the credits when the wallet load succeeds', () async {
-      repository.result = Right(octoberSnapshot);
-
       await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
 
       expect(controller.status, WalletStatus.loaded);
@@ -35,7 +33,7 @@ void main() {
     });
 
     test('should show the empty state when the month has no credits', () async {
-      repository.result = Right(emptyOctoberSnapshot);
+      repository.monthTransactionsResult = const Right([]);
 
       await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
 
@@ -47,7 +45,7 @@ void main() {
     test(
       'should show the failure and disable the month filter when the load fails',
       () async {
-        repository.result = const Left(NetworkFailure('offline'));
+        repository.earningsResult = const Left(NetworkFailure('offline'));
 
         await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
 
@@ -61,15 +59,16 @@ void main() {
     test(
       'should load again and clear the error when retry follows a failure',
       () async {
-        repository.result = const Left(NetworkFailure('offline'));
+        repository.earningsResult = const Left(NetworkFailure('offline'));
         await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
 
-        repository.result = Right(octoberSnapshot);
+        repository.earningsResult = Right(octoberSummary);
         await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
 
         expect(controller.status, WalletStatus.loaded);
         expect(controller.errorMessage, isNull);
-        expect(repository.walletCalls, 2);
+        expect(repository.earningsCalls, 2);
+        expect(repository.monthTransactionCalls, 1);
       },
     );
 
@@ -78,7 +77,6 @@ void main() {
       () async {
         final gate = Completer<void>();
         repository.gate = () => gate.future;
-        repository.result = Right(octoberSnapshot);
 
         final first = controller.load(nowUtc: nowUtc, utcOffset: istOffset);
         final second = controller.load(nowUtc: nowUtc, utcOffset: istOffset);
@@ -88,22 +86,95 @@ void main() {
         gate.complete();
         await Future.wait([first, second]);
 
-        expect(repository.walletCalls, 1);
+        expect(repository.earningsCalls, 1);
+        expect(repository.monthTransactionCalls, 1);
         expect(controller.status, WalletStatus.loaded);
       },
     );
 
-    test('should reload with a new window when the period changes', () async {
-      repository.result = Right(octoberSnapshot);
+    test('should reload only transactions when the period changes', () async {
       await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
 
+      repository.rangeTransactionsResult = Right([octoberCredit]);
       await controller.selectPeriod(WalletPeriod.today);
 
       expect(controller.period, WalletPeriod.today);
-      expect(repository.walletCalls, 2);
-      // Local 13 Oct 2026 day bounds in IST.
+      expect(controller.status, isNot(WalletStatus.loading));
+      expect(controller.isTransactionsLoading, isFalse);
+      expect(repository.earningsCalls, 1);
+      expect(repository.monthTransactionCalls, 1);
+      expect(repository.rangeCalls, 1);
       expect(repository.fromUtc, DateTime.utc(2026, 10, 12, 18, 30));
       expect(repository.toUtc, DateTime.utc(2026, 10, 13, 18, 30));
+      expect(controller.snapshot?.summary.monthEarningsRupees, 4105);
     });
+
+    test(
+      'should keep the earnings card status while transactions reload',
+      () async {
+        await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
+
+        final gate = Completer<void>();
+        repository.gate = () => gate.future;
+        repository.rangeTransactionsResult = Right([octoberCredit]);
+
+        final pending = controller.selectPeriod(WalletPeriod.today);
+        expect(controller.status, WalletStatus.loaded);
+        expect(controller.isTransactionsLoading, isTrue);
+        expect(controller.snapshot?.summary.monthEarningsRupees, 4105);
+        expect(controller.periodSelectionEnabled, isFalse);
+
+        gate.complete();
+        await pending;
+
+        expect(controller.isTransactionsLoading, isFalse);
+        expect(controller.status, WalletStatus.loaded);
+      },
+    );
+
+    test('should reload only transactions when a custom range is chosen', () async {
+      await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
+
+      repository.rangeTransactionsResult = Right([octoberCredit]);
+      await controller.selectCustomRange(
+        startLocalDate: DateTime(2026, 10, 2),
+        endLocalDate: DateTime(2026, 10, 5),
+      );
+
+      expect(controller.period, WalletPeriod.custom);
+      expect(controller.periodLabel, '02 Oct – 05 Oct');
+      expect(repository.earningsCalls, 1);
+      expect(repository.rangeCalls, 1);
+      expect(repository.fromUtc, DateTime.utc(2026, 10, 1, 18, 30));
+      expect(repository.toUtc, DateTime.utc(2026, 10, 5, 18, 30));
+    });
+
+    test(
+      'should reload earnings and transactions without full-screen loading',
+      () async {
+        await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
+
+        await controller.refresh(nowUtc: nowUtc, utcOffset: istOffset);
+
+        expect(controller.status, WalletStatus.loaded);
+        expect(repository.earningsCalls, 2);
+        expect(repository.monthTransactionCalls, 2);
+        expect(controller.snapshot?.summary.monthEarningsRupees, 4105);
+      },
+    );
+
+    test(
+      'should keep the last snapshot when pull-to-refresh fails',
+      () async {
+        await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
+
+        repository.earningsResult = const Left(NetworkFailure('offline'));
+        await controller.refresh(nowUtc: nowUtc, utcOffset: istOffset);
+
+        expect(controller.status, WalletStatus.loaded);
+        expect(controller.snapshot?.summary.totalEarnedRupees, 48750);
+        expect(controller.transactionsErrorMessage, 'offline');
+      },
+    );
   });
 }

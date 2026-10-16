@@ -9,18 +9,17 @@ import 'package:flutter/material.dart';
 class WalletPeriodButton extends StatelessWidget {
   const WalletPeriodButton({
     super.key,
-    required this.period,
+    required this.label,
     required this.enabled,
     required this.onSelected,
   });
 
-  final WalletPeriod period;
+  final String label;
   final bool enabled;
   final ValueChanged<WalletPeriod> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    final label = WalletController.labelFor(period);
     final pill = _PeriodPill(label: label, enabled: enabled);
 
     if (!enabled) return pill;
@@ -66,7 +65,14 @@ class _PeriodPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(label, style: AppTextStyles.chipLabel(color: color)),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.chipLabel(color: color),
+                ),
+              ),
               const SizedBox(width: AppDimensions.space4),
               Icon(
                 Icons.keyboard_arrow_down_rounded,

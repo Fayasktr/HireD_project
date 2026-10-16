@@ -15,14 +15,12 @@ class WalletEmptyView extends StatelessWidget {
   const WalletEmptyView({
     super.key,
     required this.summary,
-    required this.period,
-    required this.periodEarningsLabel,
+    required this.periodLabel,
     required this.onPeriodSelected,
   });
 
   final WalletSummaryPreview summary;
-  final WalletPeriod period;
-  final String periodEarningsLabel;
+  final String periodLabel;
   final ValueChanged<WalletPeriod> onPeriodSelected;
 
   @override
@@ -35,16 +33,13 @@ class WalletEmptyView extends StatelessWidget {
         AppDimensions.screenPaddingBottom,
       ),
       children: [
-        WalletSummaryCard(
-          summary: summary,
-          periodEarningsLabel: periodEarningsLabel,
-        ),
+        WalletSummaryCard(summary: summary),
         const SizedBox(height: AppDimensions.space16),
         const WalletShareNotice(),
         const SizedBox(height: AppDimensions.space24),
         WalletTransactionsHeader(
           recentCount: summary.transactions.length,
-          period: period,
+          periodLabel: periodLabel,
           periodEnabled: true,
           onPeriodSelected: onPeriodSelected,
         ),

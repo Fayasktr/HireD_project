@@ -62,8 +62,6 @@ void main() {
     testWidgets(
       'should show the total and the recent trip when the load succeeds',
       (tester) async {
-        repository.result = Right(octoberSnapshot);
-
         await pump(tester);
         await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
         await tester.pump();
@@ -79,8 +77,6 @@ void main() {
     testWidgets('should offer all period options in the dropdown', (
       tester,
     ) async {
-      repository.result = Right(octoberSnapshot);
-
       await pump(tester);
       await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
       await tester.pump();
@@ -92,12 +88,32 @@ void main() {
       expect(find.text(EarningsStrings.thisWeek).hitTestable(), findsOneWidget);
       expect(find.text(EarningsStrings.thisMonth).hitTestable(), findsWidgets);
       expect(find.text(EarningsStrings.allTime).hitTestable(), findsOneWidget);
+      expect(find.text(EarningsStrings.custom).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('should open the date range dialog when Custom is chosen', (
+      tester,
+    ) async {
+      await pump(tester);
+      await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
+      await tester.pump();
+
+      await tester.tap(find.byType(PopupMenuButton<WalletPeriod>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(EarningsStrings.custom).hitTestable());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DateRangePickerDialog), findsOneWidget);
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.text(EarningsStrings.customRangeHelp), findsOneWidget);
+      expect(find.text(EarningsStrings.customRangeApply), findsOneWidget);
+      expect(find.byType(CloseButton), findsOneWidget);
     });
 
     testWidgets(
       'should show the empty message and the lifetime total when there are no credits',
       (tester) async {
-        repository.result = Right(emptyOctoberSnapshot);
+        repository.monthTransactionsResult = const Right([]);
 
         await pump(tester);
         await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
@@ -112,7 +128,7 @@ void main() {
     testWidgets('should show the error message when the load fails', (
       tester,
     ) async {
-      repository.result = const Left(NetworkFailure('offline'));
+      repository.earningsResult = const Left(NetworkFailure('offline'));
 
       await pump(tester);
       await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
@@ -123,17 +139,74 @@ void main() {
     });
 
     testWidgets('should load again when retry is tapped', (tester) async {
-      repository.result = const Left(NetworkFailure('offline'));
+      repository.earningsResult = const Left(NetworkFailure('offline'));
       await pump(tester);
       await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
       await tester.pump();
 
-      repository.result = Right(octoberSnapshot);
+      repository.earningsResult = Right(octoberSummary);
       await tester.tap(find.text(EarningsStrings.retry));
       await tester.pump();
 
-      expect(repository.walletCalls, 2);
+      expect(repository.earningsCalls, 2);
+      expect(repository.monthTransactionCalls, 1);
       expect(find.text('Trip #HD-1024'), findsOneWidget);
     });
+
+    testWidgets('should expose pull-to-refresh on the loaded wallet', (
+      tester,
+    ) async {
+      await pump(tester);
+      await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
+      await tester.pump();
+
+      expect(find.byType(RefreshIndicator), findsOneWidget);
+
+      await tester.fling(
+        find.byType(RefreshIndicator),
+        const Offset(0, 300),
+        1000,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(repository.earningsCalls, greaterThanOrEqualTo(2));
+      expect(repository.monthTransactionCalls, greaterThanOrEqualTo(2));
+      expect(find.text('₹4,105'), findsOneWidget);
+    });
+
+    testWidgets(
+      'should keep the earnings card when the period filter reloads',
+      (tester) async {
+        await pump(tester);
+        await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
+        await tester.pump();
+
+        final gate = Completer<void>();
+        repository.gate = () => gate.future;
+        repository.rangeTransactionsResult = Right([octoberCredit]);
+
+        final pending = controller.selectPeriod(WalletPeriod.today);
+        await tester.pump();
+
+        expect(find.text('₹4,105'), findsOneWidget);
+        expect(find.text('₹48,750'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(EarningsStrings.loadingLabel),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsLabel(EarningsStrings.loadingTransactionsLabel),
+          findsOneWidget,
+        );
+
+        gate.complete();
+        await pending;
+        await tester.pump();
+
+        expect(find.text('Trip #HD-1024'), findsOneWidget);
+        expect(repository.earningsCalls, 1);
+      },
+    );
   });
 }

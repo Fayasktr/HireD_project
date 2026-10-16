@@ -11,13 +11,13 @@ class WalletTransactionsHeader extends StatelessWidget {
   const WalletTransactionsHeader({
     super.key,
     required this.recentCount,
-    required this.period,
+    required this.periodLabel,
     required this.periodEnabled,
     required this.onPeriodSelected,
   });
 
   final int recentCount;
-  final WalletPeriod period;
+  final String periodLabel;
   final bool periodEnabled;
   final ValueChanged<WalletPeriod> onPeriodSelected;
 
@@ -43,7 +43,7 @@ class WalletTransactionsHeader extends StatelessWidget {
         ),
         const SizedBox(width: AppDimensions.space8),
         WalletPeriodButton(
-          period: period,
+          label: periodLabel,
           enabled: periodEnabled,
           onSelected: onPeriodSelected,
         ),

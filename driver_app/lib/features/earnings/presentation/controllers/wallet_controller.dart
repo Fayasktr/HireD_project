@@ -15,10 +15,14 @@ class WalletController extends ChangeNotifier {
   WalletStatus _status = WalletStatus.loading;
   WalletSnapshot? _snapshot;
   String? _errorMessage;
+  String? _transactionsErrorMessage;
   bool _loadInFlight = false;
+  bool _transactionsLoading = false;
   DateTime? _lastNowUtc;
   Duration? _lastUtcOffset;
   WalletPeriod _period = WalletPeriod.thisMonth;
+  DateTime? _customStartLocalDate;
+  DateTime? _customEndLocalDate;
 
   WalletStatus get status => _status;
 
@@ -26,15 +30,33 @@ class WalletController extends ChangeNotifier {
 
   String? get errorMessage => _errorMessage;
 
+  /// Set when a filter reload fails; the earnings card stays visible.
+  String? get transactionsErrorMessage => _transactionsErrorMessage;
+
+  bool get isTransactionsLoading => _transactionsLoading;
+
   WalletPeriod get period => _period;
 
-  String get periodLabel => labelFor(_period);
+  /// Inclusive local start day for [WalletPeriod.custom], else null.
+  DateTime? get customStartLocalDate => _customStartLocalDate;
 
-  String get periodEarningsLabel => earningsLabelFor(_period);
+  /// Inclusive local end day for [WalletPeriod.custom], else null.
+  DateTime? get customEndLocalDate => _customEndLocalDate;
+
+  String get periodLabel {
+    final start = _customStartLocalDate;
+    final end = _customEndLocalDate;
+    if (_period == WalletPeriod.custom && start != null && end != null) {
+      return formatCustomRangeLabel(start, end);
+    }
+    return labelFor(_period);
+  }
 
   /// True only while a successful load is on screen (including an empty month).
   bool get periodSelectionEnabled =>
-      _status == WalletStatus.loaded || _status == WalletStatus.empty;
+      (_status == WalletStatus.loaded || _status == WalletStatus.empty) &&
+      !_transactionsLoading &&
+      !_loadInFlight;
 
   static String labelFor(WalletPeriod period) {
     return switch (period) {
@@ -42,16 +64,38 @@ class WalletController extends ChangeNotifier {
       WalletPeriod.thisWeek => EarningsStrings.thisWeek,
       WalletPeriod.thisMonth => EarningsStrings.thisMonth,
       WalletPeriod.allTime => EarningsStrings.allTime,
+      WalletPeriod.custom => EarningsStrings.custom,
     };
   }
 
-  static String earningsLabelFor(WalletPeriod period) {
-    return switch (period) {
-      WalletPeriod.today => EarningsStrings.todayEarnings,
-      WalletPeriod.thisWeek => EarningsStrings.thisWeekEarnings,
-      WalletPeriod.thisMonth => EarningsStrings.thisMonthEarnings,
-      WalletPeriod.allTime => EarningsStrings.allTimeEarnings,
-    };
+  /// Short range label for the period pill, e.g. `01 Oct – 13 Oct`.
+  static String formatCustomRangeLabel(DateTime start, DateTime end) {
+    const months = <String>[
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+
+    String dayMonth(DateTime date, {required bool includeYear}) {
+      final day = date.day.toString().padLeft(2, '0');
+      final month = months[date.month - 1];
+      if (!includeYear) return '$day $month';
+      return '$day $month ${date.year}';
+    }
+
+    final includeYear = start.year != end.year;
+    return '${dayMonth(start, includeYear: includeYear)}'
+        ' – '
+        '${dayMonth(end, includeYear: includeYear)}';
   }
 
   Future<void> load({
@@ -59,14 +103,21 @@ class WalletController extends ChangeNotifier {
     required Duration utcOffset,
     WalletPeriod? period,
   }) async {
-    if (_loadInFlight) return;
+    if (_loadInFlight || _transactionsLoading) return;
 
-    if (period != null) _period = period;
+    if (period != null) {
+      _period = period;
+      if (period != WalletPeriod.custom) {
+        _customStartLocalDate = null;
+        _customEndLocalDate = null;
+      }
+    }
     _lastNowUtc = nowUtc;
     _lastUtcOffset = utcOffset;
     _loadInFlight = true;
     _status = WalletStatus.loading;
     _errorMessage = null;
+    _transactionsErrorMessage = null;
     notifyListeners();
 
     try {
@@ -74,6 +125,8 @@ class WalletController extends ChangeNotifier {
         nowUtc: nowUtc,
         utcOffset: utcOffset,
         period: _period,
+        customStartLocalDate: _customStartLocalDate,
+        customEndLocalDate: _customEndLocalDate,
       );
 
       result.fold(
@@ -97,23 +150,145 @@ class WalletController extends ChangeNotifier {
   }
 
   Future<void> selectPeriod(WalletPeriod period) {
+    if (period == WalletPeriod.custom) {
+      // Custom needs a date range; the screen opens the picker first.
+      return Future.value();
+    }
     if (_period == period &&
+        !_transactionsLoading &&
         (_status == WalletStatus.loaded || _status == WalletStatus.empty)) {
       return Future.value();
     }
 
-    return load(
-      nowUtc: _lastNowUtc ?? DateTime.now().toUtc(),
-      utcOffset: _lastUtcOffset ?? Duration.zero,
-      period: period,
-    );
+    _period = period;
+    _customStartLocalDate = null;
+    _customEndLocalDate = null;
+    return _reloadTransactions();
   }
+
+  Future<void> selectCustomRange({
+    required DateTime startLocalDate,
+    required DateTime endLocalDate,
+  }) {
+    _period = WalletPeriod.custom;
+    _customStartLocalDate = DateTime(
+      startLocalDate.year,
+      startLocalDate.month,
+      startLocalDate.day,
+    );
+    _customEndLocalDate = DateTime(
+      endLocalDate.year,
+      endLocalDate.month,
+      endLocalDate.day,
+    );
+
+    return _reloadTransactions();
+  }
+
+  Future<void> retryTransactions() => _reloadTransactions();
 
   Future<void> retry() {
     return load(
       nowUtc: _lastNowUtc ?? DateTime.now().toUtc(),
       utcOffset: _lastUtcOffset ?? Duration.zero,
-      period: _period,
     );
+  }
+
+  /// Reloads earnings and the current period's transactions without replacing
+  /// the screen with the full-page loading skeleton.
+  Future<void> refresh({
+    DateTime? nowUtc,
+    Duration? utcOffset,
+  }) async {
+    final resolvedNow = nowUtc ?? _lastNowUtc ?? DateTime.now().toUtc();
+    final resolvedOffset = utcOffset ?? _lastUtcOffset ?? Duration.zero;
+
+    if (_snapshot == null) {
+      return load(nowUtc: resolvedNow, utcOffset: resolvedOffset);
+    }
+    if (_loadInFlight || _transactionsLoading) return;
+
+    _lastNowUtc = resolvedNow;
+    _lastUtcOffset = resolvedOffset;
+    _loadInFlight = true;
+    _transactionsErrorMessage = null;
+    notifyListeners();
+
+    try {
+      final result = await _loadWallet(
+        nowUtc: resolvedNow,
+        utcOffset: resolvedOffset,
+        period: _period,
+        customStartLocalDate: _customStartLocalDate,
+        customEndLocalDate: _customEndLocalDate,
+      );
+
+      result.fold(
+        (failure) {
+          // Keep the last successful card + list visible after a pull fails.
+          _transactionsErrorMessage = failure.message;
+        },
+        (snapshot) {
+          _snapshot = snapshot;
+          _errorMessage = null;
+          _transactionsErrorMessage = null;
+          _status = snapshot.transactions.isEmpty
+              ? WalletStatus.empty
+              : WalletStatus.loaded;
+        },
+      );
+    } finally {
+      _loadInFlight = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _reloadTransactions() async {
+    if (_loadInFlight || _transactionsLoading) return;
+
+    final summary = _snapshot?.summary;
+    if (summary == null) {
+      return load(
+        nowUtc: _lastNowUtc ?? DateTime.now().toUtc(),
+        utcOffset: _lastUtcOffset ?? Duration.zero,
+      );
+    }
+
+    final nowUtc = _lastNowUtc ?? DateTime.now().toUtc();
+    final utcOffset = _lastUtcOffset ?? Duration.zero;
+    _lastNowUtc = nowUtc;
+    _lastUtcOffset = utcOffset;
+    _transactionsLoading = true;
+    _transactionsErrorMessage = null;
+    notifyListeners();
+
+    try {
+      final result = await _loadWallet.loadTransactions(
+        nowUtc: nowUtc,
+        utcOffset: utcOffset,
+        period: _period,
+        customStartLocalDate: _customStartLocalDate,
+        customEndLocalDate: _customEndLocalDate,
+      );
+
+      result.fold(
+        (failure) {
+          _transactionsErrorMessage = failure.message;
+        },
+        (transactions) {
+          _snapshot = WalletSnapshot(
+            summary: summary,
+            transactions: transactions,
+          );
+          _transactionsErrorMessage = null;
+          _status = transactions.isEmpty
+              ? WalletStatus.empty
+              : WalletStatus.loaded;
+        },
+      );
+    } finally {
+      _transactionsLoading = false;
+      notifyListeners();
+    }
   }
 }

@@ -5,9 +5,6 @@ class EarningsStrings {
   static const String screenTitle = 'Wallet';
   static const String autoSettled = 'Auto-settled';
   static const String thisMonthEarnings = 'This month earnings';
-  static const String todayEarnings = 'Today earnings';
-  static const String thisWeekEarnings = 'This week earnings';
-  static const String allTimeEarnings = 'All-time earnings';
   static const String currencyCode = 'INR';
   static const String totalEarned = 'Total earned';
   static const String lastCredited = 'Last credited';
@@ -18,6 +15,14 @@ class EarningsStrings {
   static const String thisWeek = 'This week';
   static const String thisMonth = 'This month';
   static const String allTime = 'All time';
+  static const String custom = 'Custom';
+  static const String customRangeHelp = 'Choose a date range';
+  static const String customRangeApply = 'Apply';
+  static const String customRangeCancel = 'Cancel';
+  static const String customRangeStartLabel = 'Start date';
+  static const String customRangeEndLabel = 'End date';
+  static const String customRangeStartHint = 'Start';
+  static const String customRangeEndHint = 'End';
   static const String settlementTitle = 'Offline Settlement Protocol';
   static const String settlementBody =
       'Ledger reconciles every midnight. For statements or manual cash queries, contact dispatch hub.';
@@ -31,6 +36,7 @@ class EarningsStrings {
   static const String disabledTitle = 'Wallet unavailable';
   static const String disabledBody = 'Earnings cannot be viewed right now.';
   static const String loadingLabel = 'Loading wallet';
+  static const String loadingTransactionsLabel = 'Loading transactions';
 
   static String recentCount(int count) => '$count recent';
 

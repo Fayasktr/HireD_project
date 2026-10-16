@@ -90,7 +90,7 @@ Creates a concern tied to a trip. Used when the driver taps **Submit concern** o
 POST /api/v1/driver/trips/{tripId}/concerns
 ```
 
-`tripId` is the path param (same id used elsewhere in trip APIs). Do **not** also require `tripId` in the body; if you prefer a body field for consistency, it must match the path.
+`tripId` is the path param (same id used elsewhere in trip APIs). The app sends `type`, `reason`, `description`, and optional `location` in the body only — not a duplicate `tripId` field.
 
 ### Request headers
 

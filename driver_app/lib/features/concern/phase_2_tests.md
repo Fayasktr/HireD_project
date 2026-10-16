@@ -4,9 +4,9 @@
 
 | Item | Value |
 |------|-------|
-| Test count | **53** (unit + widget) — run result: `+0 -53` |
+| Test count | See Phase 4 report (suite is green after Phase 3/4) |
 | Suite command | `flutter test test/features/concern` |
-| Expected result | All fail with `UnimplementedError` (behavior missing), suite compiles |
+| Phase 2 result (historical) | Initially red (`UnimplementedError`); implemented in Phase 3 |
 
 ### Test file locations
 

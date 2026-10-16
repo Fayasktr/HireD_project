@@ -9,6 +9,16 @@ class WalletMonthWindow {
     required DateTime nowUtc,
     required Duration utcOffset,
   }) {
-    throw UnimplementedError();
+    final localWall = nowUtc.toUtc().add(utcOffset);
+    final monthStartLocal = DateTime.utc(localWall.year, localWall.month);
+    final nextMonthStartLocal = DateTime.utc(
+      localWall.year,
+      localWall.month + 1,
+    );
+
+    return WalletMonthWindow(
+      fromUtc: monthStartLocal.subtract(utcOffset),
+      toUtc: nextMonthStartLocal.subtract(utcOffset),
+    );
   }
 }

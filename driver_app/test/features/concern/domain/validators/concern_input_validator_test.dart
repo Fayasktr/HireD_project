@@ -35,30 +35,21 @@ void main() {
 
     test('should return true when description is exactly 10 chars', () {
       expect(
-        validator.canSubmit(
-          reason: 'VEHICLE_ISSUE',
-          description: '1234567890',
-        ),
+        validator.canSubmit(reason: 'VEHICLE_ISSUE', description: '1234567890'),
         isTrue,
       );
     });
 
     test('should return true when description is exactly 300 chars', () {
       expect(
-        validator.canSubmit(
-          reason: 'VEHICLE_ISSUE',
-          description: 'a' * 300,
-        ),
+        validator.canSubmit(reason: 'VEHICLE_ISSUE', description: 'a' * 300),
         isTrue,
       );
     });
 
     test('should return false when description is longer than 300 chars', () {
       expect(
-        validator.canSubmit(
-          reason: 'VEHICLE_ISSUE',
-          description: 'a' * 301,
-        ),
+        validator.canSubmit(reason: 'VEHICLE_ISSUE', description: 'a' * 301),
         isFalse,
       );
     });
@@ -125,6 +116,24 @@ void main() {
         description: 'Minor collision, everyone is safe.',
       );
       expect(result.isRight(), isTrue);
+    });
+
+    test('should fail when pre-trip reason is used for emergency', () {
+      final result = validator.validate(
+        type: ConcernType.emergency,
+        reason: 'SCHEDULE_CONFLICT',
+        description: 'Enough detail for validation.',
+      );
+      expect(result.getLeft().toNullable(), isA<ValidationFailure>());
+    });
+
+    test('should fail when emergency reason is used for pre-trip', () {
+      final result = validator.validate(
+        type: ConcernType.preTrip,
+        reason: 'FLAT_TIRE',
+        description: 'Enough detail for validation.',
+      );
+      expect(result.getLeft().toNullable(), isA<ValidationFailure>());
     });
   });
 }

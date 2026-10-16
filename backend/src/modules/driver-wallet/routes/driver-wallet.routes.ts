@@ -7,6 +7,7 @@ export function createDriverWalletRouter(controller: DriverWalletController): Ro
   const router = Router();
   router.use(createDriverAccessTokenMiddleware());
   router.get('/earnings', asyncHandler(controller.getEarnings.bind(controller)));
+  router.get('/transactions/range', asyncHandler(controller.getTransactionsForRange.bind(controller)));
   router.get('/transactions', asyncHandler(controller.getTransactions.bind(controller)));
   return router;
 }

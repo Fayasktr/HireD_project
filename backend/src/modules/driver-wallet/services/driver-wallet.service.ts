@@ -4,6 +4,7 @@ import { WalletEarningsResult, WalletTransactionsResult } from '../types/driver-
 export interface IDriverWalletService {
   getEarnings(driverId: string): Promise<WalletEarningsResult>;
   getTransactions(driverId: string): Promise<WalletTransactionsResult>;
+  getTransactionsForRange(driverId: string, range: { from: Date; to: Date }): Promise<WalletTransactionsResult>;
 }
 
 export class DriverWalletService implements IDriverWalletService {
@@ -25,8 +26,15 @@ export class DriverWalletService implements IDriverWalletService {
     return this.walletForCurrentMonth(driverId);
   }
 
+  async getTransactionsForRange(driverId: string, range: { from: Date; to: Date }): Promise<WalletTransactionsResult> {
+    return this.walletForRange(driverId, range);
+  }
+
   private async walletForCurrentMonth(driverId: string): Promise<WalletTransactionsResult> {
-    const range = this.currentIstMonthRange();
+    return this.walletForRange(driverId, this.currentIstMonthRange());
+  }
+
+  private async walletForRange(driverId: string, range: { from: Date; to: Date }): Promise<WalletTransactionsResult> {
     const credits = await this.repository.findCredits(driverId);
     let balance = 0;
     let monthEarnings = 0;

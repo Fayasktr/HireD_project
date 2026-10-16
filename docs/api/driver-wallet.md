@@ -61,6 +61,20 @@ Authorization: Bearer <accessToken>
 The transaction list includes closed trips with a positive wallet credit in the current IST month,
 newest first. `balanceAfter` is the lifetime running balance immediately after that trip's credit.
 
+## Filter transactions by date
+
+For a custom transaction date range, use the separate endpoint below. It does not change the
+current-month earnings endpoint.
+
+```http
+GET /api/v1/driver/wallet/transactions/range?from={from}&to={to}
+Authorization: Bearer <accessToken>
+```
+
+`from` and `to` must be ISO-8601 UTC timestamps ending in `Z`. `from` is inclusive, `to` is
+exclusive, and `from` must be before `to`. This response has the same shape as the regular
+transactions endpoint, but its transaction list and `monthEarnings` reflect the selected range.
+
 ### Success response
 
 ```json
@@ -92,5 +106,6 @@ an empty transactions array.
 
 | Status | Meaning |
 | --- | --- |
+| `400` | The transaction-range request has missing, invalid, or reversed `from` / `to` values. |
 | `401` | The driver access token is missing, expired, blank, or invalid. |
 | `403` | The authenticated driver is not allowed to access the resource. |

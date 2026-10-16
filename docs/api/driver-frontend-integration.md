@@ -31,6 +31,7 @@ Every path below is relative to this origin. The currently available driver rout
 | Load active trips | `GET /api/v1/driver/trips` | Access token |
 | Load wallet earnings | `GET /api/v1/driver/wallet/earnings` | Access token |
 | Load wallet transactions | `GET /api/v1/driver/wallet/transactions` | Access token |
+| Filter wallet transactions | `GET /api/v1/driver/wallet/transactions/range?from={from}&to={to}` | Access token |
 | Create a trip concern | `POST /api/v1/driver/trips/:tripId/concerns` | Access token |
 | Load concern history | `GET /api/v1/driver/concerns` | Access token |
 | Load support contact | `GET /api/v1/driver/support-contact` | Access token |

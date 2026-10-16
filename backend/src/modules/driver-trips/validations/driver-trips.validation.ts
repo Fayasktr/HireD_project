@@ -114,14 +114,10 @@ export function parseCreateDriverConcernRequest(tripId: string, body: unknown): 
   return parseTripRequest(tripId, body, createDriverConcernSchema);
 }
 
-export function parseDriverConcernFilters(query: unknown): { tripId?: string; type?: string; status?: string } {
-  const result = z.object({
-    tripId: tripIdSchema.optional(),
-    type: z.enum(['PRE_TRIP', 'EMERGENCY']).optional(),
-    status: z.enum(['PENDING_REVIEW', 'APPROVED', 'REJECTED']).optional(),
-  }).strict().safeParse(query);
+export function parseConcernId(concernId: unknown): string {
+  const result = tripIdSchema.safeParse(concernId);
   if (!result.success) {
-    throw new BadRequestError('Invalid concern filters', result.error.errors.map((issue) => ({ field: issue.path.join('.'), message: issue.message })));
+    throw new BadRequestError('Invalid concern ID', result.error.errors.map((issue) => ({ field: issue.path.join('.'), message: issue.message })));
   }
   return result.data;
 }

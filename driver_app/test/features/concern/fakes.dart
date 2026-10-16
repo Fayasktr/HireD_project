@@ -123,6 +123,7 @@ class FakeConcernRemoteDataSource implements ConcernRemoteDataSource {
     this.shouldThrowNetwork = false,
     this.shouldThrowUnauthorized = false,
     this.shouldThrowServer = false,
+    this.shouldThrowConflict = false,
   });
 
   CreateConcernResponseDto? createResponse;
@@ -130,6 +131,7 @@ class FakeConcernRemoteDataSource implements ConcernRemoteDataSource {
   bool shouldThrowNetwork;
   bool shouldThrowUnauthorized;
   bool shouldThrowServer;
+  bool shouldThrowConflict;
 
   int createCallCount = 0;
   ConcernRequestDto? lastRequest;
@@ -148,6 +150,9 @@ class FakeConcernRemoteDataSource implements ConcernRemoteDataSource {
     }
     if (shouldThrowUnauthorized) {
       throw const UnauthorizedException();
+    }
+    if (shouldThrowConflict) {
+      throw const ConflictException();
     }
     if (shouldThrowServer) {
       throw const ServerException();

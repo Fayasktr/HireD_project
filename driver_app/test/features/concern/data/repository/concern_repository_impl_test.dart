@@ -27,10 +27,7 @@ void main() {
 
     expect(result.isRight(), isTrue);
     expect(result.getRight().toNullable()?.concernId, 'CON-001');
-    expect(
-      result.getRight().toNullable()?.status,
-      ConcernStatus.pendingReview,
-    );
+    expect(result.getRight().toNullable()?.status, ConcernStatus.pendingReview);
     expect(remote.createCallCount, 1);
     expect(remote.lastTripId, 'trip-1024');
   });
@@ -83,6 +80,19 @@ void main() {
     );
 
     expect(result.getLeft().toNullable(), isA<UnauthorizedFailure>());
+  });
+
+  test('should map conflict errors to ConflictFailure', () async {
+    remote.shouldThrowConflict = true;
+
+    final result = await repository.createConcern(
+      tripId: 'trip-1024',
+      type: ConcernType.preTrip,
+      reason: 'OTHER',
+      description: 'Need clarification on schedule.',
+    );
+
+    expect(result.getLeft().toNullable(), isA<ConflictFailure>());
   });
 
   test('should return concern history from remote', () async {

@@ -66,13 +66,17 @@ class FakeConcernRepository implements ConcernRepository {
       ),
     ),
     this.historyResult = const Right([]),
+    this.getByIdResult,
   });
 
   Either<Failure, CreateConcernResult> createResult;
   Either<Failure, List<Concern>> historyResult;
+  Either<Failure, Concern>? getByIdResult;
 
   int createCallCount = 0;
   int historyCallCount = 0;
+  int getByIdCallCount = 0;
+  String? lastGetById;
 
   String? lastTripId;
   ConcernType? lastType;
@@ -114,12 +118,20 @@ class FakeConcernRepository implements ConcernRepository {
     lastHistoryType = type;
     return historyResult;
   }
+
+  @override
+  Future<Either<Failure, Concern>> getConcernById(String concernId) async {
+    getByIdCallCount++;
+    lastGetById = concernId;
+    return getByIdResult ?? Right(sampleConcern(id: concernId));
+  }
 }
 
 class FakeConcernRemoteDataSource implements ConcernRemoteDataSource {
   FakeConcernRemoteDataSource({
     this.createResponse,
     this.history = const [],
+    this.byId,
     this.shouldThrowNetwork = false,
     this.shouldThrowUnauthorized = false,
     this.shouldThrowServer = false,
@@ -128,14 +140,17 @@ class FakeConcernRemoteDataSource implements ConcernRemoteDataSource {
 
   CreateConcernResponseDto? createResponse;
   List<ConcernHistoryItemDto> history;
+  ConcernHistoryItemDto? byId;
   bool shouldThrowNetwork;
   bool shouldThrowUnauthorized;
   bool shouldThrowServer;
   bool shouldThrowConflict;
 
   int createCallCount = 0;
+  int getByIdCallCount = 0;
   ConcernRequestDto? lastRequest;
   String? lastTripId;
+  String? lastGetById;
 
   @override
   Future<CreateConcernResponseDto> createConcern({
@@ -175,6 +190,28 @@ class FakeConcernRemoteDataSource implements ConcernRemoteDataSource {
       throw const NetworkException();
     }
     return history;
+  }
+
+  @override
+  Future<ConcernHistoryItemDto> fetchConcernById(String concernId) async {
+    getByIdCallCount++;
+    lastGetById = concernId;
+    if (shouldThrowNetwork) {
+      throw const NetworkException();
+    }
+    if (shouldThrowServer) {
+      throw const ServerException();
+    }
+    return byId ??
+        ConcernHistoryItemDto(
+          id: concernId,
+          tripId: 'trip-1024',
+          type: 'PRE_TRIP',
+          reason: 'VEHICLE_ISSUE',
+          description: 'Vehicle is not starting properly.',
+          status: 'PENDING_REVIEW',
+          createdAt: '2026-10-05T10:00:00Z',
+        );
   }
 }
 

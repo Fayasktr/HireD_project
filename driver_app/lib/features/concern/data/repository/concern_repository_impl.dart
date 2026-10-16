@@ -77,4 +77,12 @@ class ConcernRepositoryImpl implements ConcernRepository {
       return items.map((e) => e.toDomain()).toList(growable: false);
     });
   }
+
+  @override
+  Future<Either<Failure, Concern>> getConcernById(String concernId) {
+    return _guard(() async {
+      final item = await _remote.fetchConcernById(concernId);
+      return item.toDomain();
+    });
+  }
 }

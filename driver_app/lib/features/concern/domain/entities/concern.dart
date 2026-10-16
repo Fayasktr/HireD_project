@@ -12,6 +12,7 @@ class Concern {
     required this.description,
     required this.status,
     required this.createdAt,
+    this.remark,
     this.location,
   });
 
@@ -22,5 +23,8 @@ class Concern {
   final String description;
   final ConcernStatus status;
   final DateTime createdAt;
+
+  /// Ops review note. Null until reviewed; read-only for drivers.
+  final String? remark;
   final ConcernLocation? location;
 }

@@ -38,7 +38,7 @@ class CreateConcernResponseDto {
   }
 }
 
-/// History list item DTO.
+/// Concern detail / history list item DTO.
 class ConcernHistoryItemDto {
   const ConcernHistoryItemDto({
     required this.id,
@@ -48,6 +48,7 @@ class ConcernHistoryItemDto {
     required this.description,
     required this.status,
     required this.createdAt,
+    this.remark,
     this.latitude,
     this.longitude,
   });
@@ -59,6 +60,7 @@ class ConcernHistoryItemDto {
   final String description;
   final String status;
   final String createdAt;
+  final String? remark;
   final double? latitude;
   final double? longitude;
 
@@ -82,6 +84,7 @@ class ConcernHistoryItemDto {
       description: json['description'] as String? ?? '',
       status: json['status'] as String? ?? 'PENDING_REVIEW',
       createdAt: json['createdAt'] as String? ?? '',
+      remark: json['remark'] as String?,
       latitude: lat,
       longitude: lng,
     );
@@ -101,6 +104,7 @@ class ConcernHistoryItemDto {
       status: _parseStatus(status),
       createdAt:
           DateTime.tryParse(createdAt)?.toUtc() ?? DateTime.now().toUtc(),
+      remark: remark,
       location: location,
     );
   }

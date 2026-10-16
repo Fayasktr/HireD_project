@@ -10,4 +10,7 @@ class ConcernEndpointManager {
 
   /// `GET /api/v1/driver/concerns`
   static String get concernHistory => _concernsBase;
+
+  /// `GET /api/v1/driver/concerns/:concernId`
+  static String getConcern(String concernId) => '$_concernsBase/$concernId';
 }

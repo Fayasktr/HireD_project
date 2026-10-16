@@ -19,4 +19,6 @@ abstract class ConcernRepository {
     String? tripId,
     ConcernType? type,
   });
+
+  Future<Either<Failure, Concern>> getConcernById(String concernId);
 }

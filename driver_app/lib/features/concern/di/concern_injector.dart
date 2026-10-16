@@ -5,6 +5,7 @@ import 'package:driver_app/features/concern/domain/repositories/concern_reposito
 import 'package:driver_app/features/concern/domain/services/concern_location_service.dart';
 import 'package:driver_app/features/concern/domain/usecases/create_concern.dart';
 import 'package:driver_app/features/concern/domain/usecases/create_emergency_concern.dart';
+import 'package:driver_app/features/concern/domain/usecases/get_concern_by_id.dart';
 import 'package:driver_app/features/concern/domain/usecases/get_concern_history.dart';
 import 'package:driver_app/features/concern/presentation/controllers/concern_form_controller.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
@@ -57,6 +58,9 @@ class ConcernInjector {
 
   static GetConcernHistoryUseCase getConcernHistoryUseCase() =>
       GetConcernHistoryUseCase(repository());
+
+  static GetConcernByIdUseCase getConcernByIdUseCase() =>
+      GetConcernByIdUseCase(repository());
 
   static ConcernFormController formController({
     required Trip trip,

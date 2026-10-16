@@ -21,6 +21,8 @@ abstract class ConcernRemoteDataSource {
     String? tripId,
     ConcernType? type,
   });
+
+  Future<ConcernHistoryItemDto> fetchConcernById(String concernId);
 }
 
 /// Live [ConcernRemoteDataSource] against `/api/v1/driver/.../concerns`.
@@ -73,6 +75,18 @@ class ConcernRemoteDataSourceImpl implements ConcernRemoteDataSource {
         .whereType<Map<String, dynamic>>()
         .map(ConcernHistoryItemDto.fromJson)
         .toList(growable: false);
+  }
+
+  @override
+  Future<ConcernHistoryItemDto> fetchConcernById(String concernId) async {
+    final decoded = await _sendJson(
+      method: 'GET',
+      path: ConcernEndpointManager.getConcern(concernId),
+      fallbackMessage: 'Failed to load concern',
+    );
+    final data = decoded['data'];
+    final map = data is Map<String, dynamic> ? data : decoded;
+    return ConcernHistoryItemDto.fromJson(map);
   }
 
   Future<Map<String, dynamic>> _sendJson({

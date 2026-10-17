@@ -7,6 +7,7 @@ import 'package:driver_app/features/history/domain/usecases/observe_trip_history
 import 'package:driver_app/features/history/domain/value_objects/history_filter.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
 import 'package:driver_app/features/history/presentation/controllers/trip_history_list_controller.dart';
+import 'package:driver_app/features/history/presentation/pages/pages/history_screen.dart';
 import 'package:driver_app/features/history/presentation/pages/pages/trip_history_details_screen.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/history_filter_chips.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/outcome_badge.dart';
@@ -82,7 +83,7 @@ void main() {
     });
   });
 
-  group('TripHistoryListController driven list (Phase 3)', () {
+  group('HistoryScreen list', () {
     testWidgets(
         'should expose loaded trips from controller after successful load',
         (tester) async {
@@ -103,6 +104,75 @@ void main() {
 
       expect(controller.phase, TripHistoryListPhase.loaded);
       expect(controller.items.single.tripCode, 'HD-1024');
+    });
+
+    testWidgets(
+        'should request next page with cursor when scrolled near the end',
+        (tester) async {
+      final firstPage = List.generate(
+        8,
+        (i) => historyTrip(
+          id: 't$i',
+          tripCode: 'HD-$i',
+          endedAt: DateTime(2026, 10, 10 - i),
+        ),
+      );
+      final repo = FakeTripHistoryRepository(
+        historyResult: Right(
+          HistoryPage(items: firstPage, nextCursor: 'cursor-2'),
+        ),
+      );
+      final controller = TripHistoryListController(
+        getTripHistory: GetTripHistory(repo),
+        observeTripHistoryChanges: ObserveTripHistoryChanges(repo),
+      );
+
+      await _pump(tester, HistoryScreen(controller: controller));
+      await tester.pumpAndSettle();
+      expect(controller.items, hasLength(8));
+      expect(repo.lastCursor, isNull);
+
+      repo.historyResult = Right(
+        HistoryPage(
+          items: [
+            historyTrip(
+              id: 't99',
+              tripCode: 'HD-99',
+              endedAt: DateTime(2026, 9, 1),
+            ),
+          ],
+          nextCursor: null,
+        ),
+      );
+
+      final tripList = find.byWidgetPredicate(
+        (widget) =>
+            widget is ListView &&
+            widget.scrollDirection == Axis.vertical,
+      );
+      await tester.drag(tripList, const Offset(0, -4000));
+      await tester.pumpAndSettle();
+
+      expect(repo.lastCursor, 'cursor-2');
+      expect(controller.items.any((t) => t.id == 't99'), isTrue);
+    });
+
+    testWidgets('should show network error state with retry on list failure',
+        (tester) async {
+      final repo = FakeTripHistoryRepository(
+        historyResult: const Left(NetworkFailure()),
+      );
+      final controller = TripHistoryListController(
+        getTripHistory: GetTripHistory(repo),
+        observeTripHistoryChanges: ObserveTripHistoryChanges(repo),
+      );
+
+      await _pump(tester, HistoryScreen(controller: controller));
+      await tester.pumpAndSettle();
+
+      expect(find.text(HistoryStrings.errorNoInternet), findsOneWidget);
+      expect(find.text(HistoryStrings.listErrorBody), findsOneWidget);
+      expect(find.text(HistoryStrings.tryAgain), findsOneWidget);
     });
   });
 

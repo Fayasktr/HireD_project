@@ -55,6 +55,8 @@ void main() {
 
       expect(controller.phase, TripHistoryListPhase.error);
       expect(controller.items, isEmpty);
+      expect(controller.isNoInternet, isTrue);
+      expect(controller.lastFailure, isA<NetworkFailure>());
     });
 
     test('should replace list from page 1 when refresh succeeds', () async {

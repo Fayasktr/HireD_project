@@ -9,6 +9,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
+import { IEmailService, emailUtil } from '../../shared/utils/email.util.js';
 import { PrismaCompanyAuthRepository } from './repositories/company-auth.repository.js';
 import { CompanyAuthService } from './services/company-auth.service.js';
 import { CompanyPasskeyService } from './services/company-passkey.service.js';
@@ -19,13 +20,15 @@ import { CompanyAuthModule } from './types/company-auth.types.js';
 
 export function createCompanyAuthModule(
   prismaClient: PrismaClient = defaultPrisma,
-  tokenService: CompanyTokenService = companyTokenService
+  tokenService: CompanyTokenService = companyTokenService,
+  emailService: IEmailService = emailUtil
 ): CompanyAuthModule {
   const repository = new PrismaCompanyAuthRepository(prismaClient);
-  const authService = new CompanyAuthService(repository, tokenService);
+  const authService = new CompanyAuthService(repository, tokenService, emailService);
   const passkeyService = new CompanyPasskeyService(repository, tokenService);
   const controller = new CompanyAuthController(authService, passkeyService);
   const router = createCompanyAuthRouter(controller, tokenService);
+
 
   return {
     repository,

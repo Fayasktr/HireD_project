@@ -10,10 +10,13 @@ import { Router } from 'express';
 import {
   companyLoginSchema,
   companySetupPasswordSchema,
+  forgotPasswordSchema,
   passkeyIdParamSchema,
   passkeyLoginOptionsSchema,
   passkeyLoginVerifySchema,
   passkeyRegisterVerifySchema,
+  resetPasswordSchema,
+  verifyResetTokenSchema,
 } from '../validations/company-auth.validation.js';
 import {
   createCompanyAuthMiddleware,
@@ -102,5 +105,28 @@ export function createCompanyAuthRouter(
     (req, res, next) => controller.revokePasskey(req, res, next)
   );
 
+  // 12. Password Reset: Request Reset Link (Blind/Zero-Enumeration)
+  router.post(
+    '/forgot-password',
+    honeypotTrap,
+    validateBody(forgotPasswordSchema),
+    (req, res, next) => controller.forgotPassword(req, res, next)
+  );
+
+  // 13. Password Reset: Verify Reset Token
+  router.post(
+    '/verify-reset-token',
+    validateBody(verifyResetTokenSchema),
+    (req, res, next) => controller.verifyResetToken(req, res, next)
+  );
+
+  // 14. Password Reset: Execute Password Reset
+  router.post(
+    '/reset-password',
+    validateBody(resetPasswordSchema),
+    (req, res, next) => controller.resetPassword(req, res, next)
+  );
+
   return router;
 }
+

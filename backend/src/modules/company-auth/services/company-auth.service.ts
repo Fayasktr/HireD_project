@@ -8,30 +8,39 @@
  * ==============================================================================
  */
 
+import crypto from 'node:crypto';
 import argon2 from 'argon2';
 import { CompanyLoginMethod } from '@prisma/client';
+import { env } from '../../../config/env.config.js';
 import {
   AccountSuspendedError,
+  BadRequestError,
   InvalidCredentialsError,
   NotFoundError,
   UnauthorizedError,
 } from '../../../shared/errors/app.error.js';
+import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
 import {
   CompanyAuthResult,
   CompanyLoginInput,
   CompanyLoginResult,
   CompanyProfileDto,
   CompanySetupPasswordInput,
+  ForgotPasswordInput,
   ICompanyAuthRepository,
   ICompanyAuthService,
+  ResetPasswordInput,
+  VerifyResetTokenResult,
 } from '../types/company-auth.types.js';
 import { CompanyTokenService, companyTokenService } from './company-token.service.js';
 
 export class CompanyAuthService implements ICompanyAuthService {
   constructor(
     private readonly repository: ICompanyAuthRepository,
-    private readonly tokenService: CompanyTokenService = companyTokenService
+    private readonly tokenService: CompanyTokenService = companyTokenService,
+    private readonly emailService: IEmailService = emailUtil
   ) {}
+
 
   /**
    * Traditional email and password login flow
@@ -247,4 +256,146 @@ export class CompanyAuthService implements ICompanyAuthService {
       lastLogin: lastLogin ? lastLogin.toISOString() : null,
     };
   }
+
+  /**
+   * Helper to mask email for user confirmation without leaking full address
+   * e.g. "operations@company.com" -> "o*********s@company.com"
+   */
+  private maskEmail(email: string): string {
+    const parts = email.split('@');
+    if (parts.length !== 2) return '***@***';
+    const [local, domain] = parts;
+    if (local.length <= 2) {
+      return `${local.charAt(0)}***@${domain}`;
+    }
+    return `${local.charAt(0)}${'*'.repeat(Math.max(local.length - 2, 3))}${local.charAt(local.length - 1)}@${domain}`;
+  }
+
+  /**
+   * Zero-enumeration password reset request:
+   * Always returns 200 OK with identical confirmation message regardless of whether
+   * the email exists, with timing jitter to prevent side-channel timing analysis.
+   */
+  public async requestPasswordReset(
+    input: ForgotPasswordInput,
+    ip?: string,
+    ua?: string
+  ): Promise<{ message: string }> {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const company = await this.repository.findCompanyByEmail(normalizedEmail);
+
+    const blindResponseMessage =
+      'If an account is associated with this email, password reset instructions have been sent.';
+
+    // Timing jitter defense: 100ms - 250ms
+    const jitter = Math.floor(Math.random() * 150) + 100;
+
+    if (!company || !company.isActive) {
+      await new Promise((resolve) => setTimeout(resolve, jitter));
+      return { message: blindResponseMessage };
+    }
+
+    // Generate 256-bit CSPRNG token (64 hex characters)
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+    // Invalidate any existing pending reset tokens for this company
+    await this.repository.invalidatePendingResetTokens(company.id);
+
+    // Persist hashed token with 15-minute TTL
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+    await this.repository.createPasswordResetToken(
+      company.id,
+      tokenHash,
+      expiresAt,
+      ip,
+      ua
+    );
+
+    // Build reset URL pointing to frontend reset password page
+    const resetUrl = `${env.WEBAUTHN_ORIGIN}/reset-password?token=${rawToken}`;
+
+    // Dispatch transactional email via Brevo
+    await this.emailService.sendCompanyPasswordResetEmail({
+      toEmail: company.contactEmail,
+      toName: company.contactPerson,
+      companyName: company.companyName,
+      resetUrl,
+      expiresInMinutes: 15,
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, jitter));
+    return { message: blindResponseMessage };
+  }
+
+  /**
+   * Verifies the cryptographic token without consuming it.
+   * Returns validity status and masked email address.
+   */
+  public async verifyResetToken(rawToken: string): Promise<VerifyResetTokenResult> {
+    if (!rawToken || typeof rawToken !== 'string') {
+      return { valid: false, message: 'Invalid or missing reset token.' };
+    }
+
+    const tokenHash = crypto.createHash('sha256').update(rawToken.trim()).digest('hex');
+    const tokenRecord = await this.repository.findResetTokenByHash(tokenHash);
+
+    if (!tokenRecord || !tokenRecord.isValid()) {
+      return { valid: false, message: 'Invalid or expired password reset link.' };
+    }
+
+    const company = await this.repository.findCompanyById(tokenRecord.companyId);
+    if (!company || !company.isActive) {
+      return { valid: false, message: 'Company account is inactive or not found.' };
+    }
+
+    return {
+      valid: true,
+      maskedEmail: this.maskEmail(company.contactEmail),
+    };
+  }
+
+  /**
+   * Consumes the reset token, verifies password complexity, enforces password difference,
+   * hashes new password with Argon2id, activates account if previously pending,
+   * and revokes all active refresh tokens across all devices.
+   */
+  public async resetPassword(
+    input: ResetPasswordInput,
+    ip?: string,
+    ua?: string
+  ): Promise<{ message: string }> {
+    if (input.newPassword !== input.confirmPassword) {
+      throw new BadRequestError('Passwords do not match');
+    }
+
+    const tokenHash = crypto.createHash('sha256').update(input.token.trim()).digest('hex');
+    const tokenRecord = await this.repository.findResetTokenByHash(tokenHash);
+
+    if (!tokenRecord || !tokenRecord.isValid()) {
+      throw new BadRequestError('Invalid or expired password reset link.');
+    }
+
+    const company = await this.repository.findCompanyById(tokenRecord.companyId);
+    if (!company || !company.isActive) {
+      throw new BadRequestError('Company account is inactive or not found.');
+    }
+
+    // Enforce difference from current password
+    const isSamePassword = await argon2.verify(company.passwordHash, input.newPassword);
+    if (isSamePassword) {
+      throw new BadRequestError('New password cannot be the same as the previous password.');
+    }
+
+    // Hash with Argon2id
+    const newPasswordHash = await argon2.hash(input.newPassword, { type: argon2.argon2id });
+
+    // Execute atomic PostgreSQL transaction (token consumption + password update + session revocation + audit)
+    await this.repository.executeAtomicPasswordReset(tokenHash, newPasswordHash, ip, ua);
+
+    return {
+      message: 'Password has been reset successfully. Please log in with your new password.',
+    };
+  }
 }
+

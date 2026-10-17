@@ -288,4 +288,62 @@ export class CompanyAuthController implements ICompanyAuthController {
       next(error);
     }
   }
+
+  /**
+   * POST /api/v1/company/auth/forgot-password
+   */
+  public async forgotPassword(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await this.authService.requestPasswordReset(
+        req.body,
+        req.ip,
+        req.headers['user-agent']
+      );
+
+      sendSuccess(res, null, result.message, 200);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * POST /api/v1/company/auth/verify-reset-token
+   */
+  public async verifyResetToken(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await this.authService.verifyResetToken(req.body.token);
+
+      if (!result.valid) {
+        sendSuccess(res, { valid: false }, result.message || 'Invalid or expired password reset link.', 200);
+        return;
+      }
+
+      sendSuccess(res, result, 'Reset token verified successfully.', 200);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * POST /api/v1/company/auth/reset-password
+   */
+  public async resetPassword(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await this.authService.resetPassword(
+        req.body,
+        req.ip,
+        req.headers['user-agent']
+      );
+
+      res.clearCookie(REFRESH_COOKIE_NAME, {
+        httpOnly: true,
+        path: '/api/v1/company/auth',
+      });
+
+      sendSuccess(res, null, result.message, 200);
+    } catch (error) {
+      next(error);
+    }
+  }
 }
+

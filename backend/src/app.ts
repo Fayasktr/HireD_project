@@ -13,6 +13,7 @@ import { errorHandlerMiddleware } from './shared/middleware/error.handler.middle
 import { createAuthModule, AuthModule } from './modules/auth/index.js';
 import { createDriverAuthModule } from './modules/driver-auth/index.js';
 import { createDriverOnboardingModule } from './modules/driver-onboarding/index.js';
+import { createDriverAvailabilityModule } from './modules/driver-availability/index.js';
 import { createDriverTripsModule } from './modules/driver-trips/index.js';
 import { createDriverWalletModule } from './modules/driver-wallet/index.js';
 
@@ -34,6 +35,7 @@ export function createApp(customAuthModule?: AuthModule): express.Application {
   app.use(requestLoggerMiddleware);
   app.use('/api/v1/driver-auth', createDriverAuthModule().router);
   app.use('/api/v1/driver-onboarding', createDriverOnboardingModule().router);
+  app.use('/api/v1/driver', createDriverAvailabilityModule().router);
   const driverTripsModule = createDriverTripsModule();
   app.use('/api/v1/driver/trips', driverTripsModule.router);
   app.use('/api/v1/driver', driverTripsModule.driverRouter);

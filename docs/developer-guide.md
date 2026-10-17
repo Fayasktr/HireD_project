@@ -13,6 +13,9 @@ HireD is a logistics and fleet-management project. The repository currently cont
 | Backend API | `backend/` | Active Node.js/TypeScript service |
 | Driver authentication | `backend/src/modules/driver-auth/` | Active and mounted |
 | Driver onboarding/documents | `backend/src/modules/driver-onboarding/` | Active and mounted |
+| Admin company management | `backend/src/modules/admin-company-management/` | Active and mounted |
+| Driver trips | `backend/src/modules/driver-trips/` | Active and mounted; list and start endpoints |
+| Driver wallet | `backend/src/modules/driver-wallet/` | Active and mounted |
 | Database schema and migrations | `backend/prisma/` | Active PostgreSQL/Prisma schema |
 | Static driver-app prototype | `driver-app/index.js` | Prototype; not built by the backend package |
 | Static admin and B2B prototypes | `admin-panel/index.html`, `b2b-portal/index.html` | Prototype files; no configured frontend build pipeline |
@@ -67,7 +70,8 @@ CodeCrew/
 │   │   ├── modules/               # Feature modules
 │   │   │   ├── driver-auth/       # Registration, login, sessions, /me
 │   │   │   ├── driver-onboarding/ # Profile, signed uploads, review status
-│   │   │   └── auth/              # Generic auth scaffold; not mounted yet
+│   │   │   ├── companies/         # B2B company onboarding, revenue split, Brevo email
+│   │   │   └── auth/              # Admin and customer authentication module
 │   │   └── shared/                # Prisma lifecycle, errors, logging, response helpers
 │   └── tests/                     # Vitest unit and architecture tests
 ├── docs/
@@ -113,6 +117,7 @@ errors, `shared/middleware` handles logging/errors, `shared/database` owns Prism
 | --- | --- | --- |
 | `/api/v1/driver-auth` | `driver-auth` | OTP registration, password login, token refresh/logout, current driver profile |
 | `/api/v1/driver-onboarding` | `driver-onboarding` | Vehicle/location, document upload, submission, review status |
+| `/api/v1/companies` | `companies` | B2B Company onboarding, revenue split config, Brevo welcome email |
 | `/health` | Application | Database liveness and process health |
 
 The generic `modules/auth` directory is an architectural scaffold. Its routes are not mounted and
@@ -142,7 +147,7 @@ Start the database:
 docker compose up -d postgres
 ```
 
-The default local database is exposed only on `127.0.0.1:5432`, with user/database name `hired`.
+The default local database is exposed only on `127.0.0.1:5433`, with user/database name `hired`.
 The connection string in `backend/.env` must use the same password.
 
 ### 2. Configure backend environment variables
@@ -153,7 +158,7 @@ minimum configure the following:
 ```env
 PORT=3000
 NODE_ENV=development
-DATABASE_URL="postgresql://hired:choose_a_local_password@localhost:5432/hired?schema=public"
+DATABASE_URL="postgresql://hired:choose_a_local_password@127.0.0.1:5433/hired?schema=public"
 CORS_ORIGIN="http://localhost:5173"
 
 JWT_ACCESS_SECRET="a-long-unique-access-secret"

@@ -1,0 +1,104 @@
+import { useState, type FormEvent } from 'react'
+import { Modal, Button, Textarea, Alert } from '@/components/ui'
+import { useUpdateAdminStatus } from '@/features/admin-management/hooks/useAdmins'
+import type { AdminUser } from '@/features/admin-management/types'
+import type { ApiError } from '@/lib/http/errors'
+
+export interface DeactivateAdminModalProps {
+  isOpen: boolean
+  onClose: () => void
+  admin: AdminUser | null
+}
+
+interface DeactivateAdminFormProps {
+  admin: AdminUser
+  onClose: () => void
+}
+
+function DeactivateAdminForm({ admin, onClose }: DeactivateAdminFormProps) {
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  const statusMutation = useUpdateAdminStatus()
+
+  const isConfirmDisabled = !reason.trim() || statusMutation.isPending
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (!reason.trim() || statusMutation.isPending) return
+
+    setError(null)
+    statusMutation.mutate(
+      {
+        id: admin.id,
+        payload: {
+          isActive: false,
+          deactivationReason: reason.trim(),
+        },
+      },
+      {
+        onSuccess: () => {
+          onClose()
+        },
+        onError: (err) => {
+          const apiErr = err as ApiError
+          setError(apiErr.message || 'Failed to deactivate admin.')
+        },
+      }
+    )
+  }
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-1">
+      <div className="rounded-xl bg-danger-bg p-3.5 border border-danger-border text-xs text-danger-text">
+        <p className="font-semibold mb-0.5">Warning</p>
+        <p>{admin.fullName} will lose access immediately and be signed out.</p>
+      </div>
+
+      {error && <Alert variant="error">{error}</Alert>}
+
+      <Textarea
+        label="Deactivation Reason (Required)"
+        placeholder="Please explain why this administrator account is being deactivated..."
+        value={reason}
+        onChange={(e) => {
+          setReason(e.target.value)
+          if (error) setError(null)
+        }}
+        helperText="This reason will be recorded for compliance audit logs."
+      />
+
+      <div className="flex items-center justify-end gap-3 pt-3 border-t border-border mt-5">
+        <Button variant="secondary" onClick={onClose} disabled={statusMutation.isPending}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          variant="danger"
+          disabled={isConfirmDisabled}
+          loading={statusMutation.isPending}
+        >
+          Deactivate Admin
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+export function DeactivateAdminModal({
+  isOpen,
+  onClose,
+  admin,
+}: DeactivateAdminModalProps) {
+  if (!isOpen || !admin) return null
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Deactivate Admin"
+    >
+      <DeactivateAdminForm key={admin.id} admin={admin} onClose={onClose} />
+    </Modal>
+  )
+}

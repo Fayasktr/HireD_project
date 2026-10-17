@@ -114,6 +114,27 @@ object keys and file metadata; it does not store document numbers or permanent p
 driver to `PENDING_REVIEW`; review/approval endpoints are intentionally deferred to the future
 admin module.
 
+## Driver trips
+
+Authenticated drivers can load their assigned and ongoing trips with
+`GET /api/v1/driver/trips`. Send the normal driver access token as a Bearer token. Closed trips
+and trips owned by another driver are excluded. Assigned trips can be started with
+`POST /api/v1/driver/trips/:tripId/start`; first request a private S3 selfie upload URL from
+`POST /api/v1/driver/trips/:tripId/start-selfie/upload-url`. Ongoing trips can record fuel,
+toll, parking, food, or accommodation expenses, with optional private S3 receipt uploads. See the
+[Driver Trips API](../docs/api/driver-trips.md) for the complete response contract and field
+behavior.
+
+## Driver wallet
+
+Authenticated drivers can retrieve lifetime and month-window earnings from
+`GET /api/v1/driver/wallet/earnings` and credit history from
+`GET /api/v1/driver/wallet/transactions`. Wallet credits are derived from closed trips with a
+positive `wallet_credit_amount`; the server determines the current month in IST, so no date range
+query parameters are required. The current schema does not use a separate wallet table. See the
+[Driver Wallet API](../docs/api/driver-wallet.md) for the complete contract, including the separate
+transaction date-filter endpoint.
+
 ### Curl example
 
 ```bash

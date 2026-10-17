@@ -5,9 +5,9 @@
 
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { IAuthRepository } from '../../src/modules/auth/auth.repository.js';
-import { UserEntity, RefreshTokenEntity, UserRole, UserStatus, CreateUserDto } from '../../src/modules/auth/auth.types.js';
-import { AuthService } from '../../src/modules/auth/auth.service.js';
+import { IAuthRepository } from '../../src/modules/auth/repositories/auth.repository.js';
+import { UserEntity, RefreshTokenEntity, UserRole, UserStatus, CreateUserDto } from '../../src/modules/auth/types/auth.types.js';
+import { AuthService } from '../../src/modules/auth/services/auth.service.js';
 import { NotFoundError } from '../../src/shared/errors/app.error.js';
 
 /**
@@ -55,7 +55,8 @@ class InMemoryAuthRepository implements IAuthRepository {
   }
 
   public async create(item: Partial<UserEntity> | CreateUserDto): Promise<UserEntity> {
-    const id = item.id || randomUUID();
+    const userItem = item as Partial<UserEntity>;
+    const id = userItem.id || randomUUID();
     const user = new UserEntity({
       id,
       email: item.email || 'test@example.com',
@@ -63,8 +64,8 @@ class InMemoryAuthRepository implements IAuthRepository {
       passwordHash: item.passwordHash || 'hashed_pw',
       role: item.role || UserRole.DRIVER,
       status: item.status || UserStatus.ACTIVE,
-      createdAt: item.createdAt || new Date(),
-      updatedAt: item.updatedAt || new Date(),
+      createdAt: userItem.createdAt || new Date(),
+      updatedAt: userItem.updatedAt || new Date(),
     });
     this.users.set(id, user);
     return user;

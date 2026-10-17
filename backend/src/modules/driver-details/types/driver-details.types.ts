@@ -17,23 +17,25 @@ export interface DriverDetailsRecord {
   updatedAt: Date;
 }
 
-export interface DriverDetails {
-  personal: Pick<DriverDetailsRecord, 'id' | 'driverCode' | 'fullName' | 'email' | 'phone' | 'status' | 'createdAt' | 'updatedAt'>;
+export type DriverPersonalInfo = Pick<DriverDetailsRecord, 'id' | 'driverCode' | 'fullName' | 'email' | 'phone' | 'status' | 'createdAt' | 'updatedAt'>;
+
+export interface DriverVehicleInfo {
   location: Pick<DriverDetailsRecord, 'district' | 'pincode' | 'locality'>;
   vehicle: Pick<DriverDetailsRecord, 'vehicleType' | 'vehicleNumber' | 'vehicleModel'>;
-  documents: Array<{
-    documentType: DriverDocumentType;
-    side: DriverDocumentSide;
-    status: DriverDocumentStatus;
-    originalFileName: string | null;
-    contentType: string | null;
-    sizeBytes: number | null;
-    submittedAt: Date | null;
-    reviewedAt: Date | null;
-    rejectionReason: string | null;
-    viewUrl: string | null;
-    viewUrlExpiresAt: string | null;
-  }>;
+}
+
+export interface DriverDocumentDetails {
+  documentType: DriverDocumentType;
+  side: DriverDocumentSide;
+  status: DriverDocumentStatus | 'MISSING';
+  originalFileName: string | null;
+  contentType: string | null;
+  sizeBytes: number | null;
+  submittedAt: Date | null;
+  reviewedAt: Date | null;
+  rejectionReason: string | null;
+  viewUrl: string | null;
+  viewUrlExpiresAt: string | null;
 }
 
 export type DriverDetailsDocument = Pick<DriverDocumentRecord,

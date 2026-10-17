@@ -5,6 +5,10 @@ import { DriverDetailsController } from '../controllers/driver-details.controlle
 
 export function createDriverDetailsRouter(controller: DriverDetailsController): Router {
   const router = Router();
-  router.get('/me', createDriverAccessTokenMiddleware(), asyncHandler(controller.getMyDetails.bind(controller)));
+  router.use(createDriverAccessTokenMiddleware());
+  router.get('/me/personal-info', asyncHandler(controller.getPersonalInfo.bind(controller)));
+  router.get('/me/vehicle', asyncHandler(controller.getVehicleInfo.bind(controller)));
+  router.get('/me/documents', asyncHandler(controller.getDocuments.bind(controller)));
+  router.get('/me/documents/:type', asyncHandler(controller.getDocument.bind(controller)));
   return router;
 }

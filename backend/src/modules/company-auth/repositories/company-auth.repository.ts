@@ -11,10 +11,14 @@ import {
   PrismaClient,
   Company as PrismaCompany,
   CompanyPasskey as PrismaPasskey,
+  CompanyPasswordResetToken as PrismaCompanyPasswordResetToken,
+  CompanyLoginMethod,
 } from '@prisma/client';
+import { BadRequestError } from '../../../shared/errors/app.error.js';
 import {
   CompanyEntity,
   CompanyPasskeyEntity,
+  CompanyPasswordResetTokenEntity,
   CreateCompanyLoginLogRepoInput,
   CreateCompanyPasskeyRepoInput,
   ICompanyAuthRepository,
@@ -57,6 +61,22 @@ export class PrismaCompanyAuthRepository implements ICompanyAuthRepository {
       transports: raw.transports,
       createdAt: raw.createdAt,
       lastUsedAt: raw.lastUsedAt,
+    });
+  }
+
+  private toResetTokenDomain(
+    raw: PrismaCompanyPasswordResetToken
+  ): CompanyPasswordResetTokenEntity {
+    return new CompanyPasswordResetTokenEntity({
+      id: raw.id,
+      companyId: raw.companyId,
+      tokenHash: raw.tokenHash,
+      isUsed: raw.isUsed,
+      expiresAt: raw.expiresAt,
+      ipAddress: raw.ipAddress,
+      userAgent: raw.userAgent,
+      createdAt: raw.createdAt,
+      usedAt: raw.usedAt,
     });
   }
 
@@ -217,4 +237,118 @@ export class PrismaCompanyAuthRepository implements ICompanyAuthRepository {
     });
     return last ? last.serverTimestamp : null;
   }
+
+  public async createPasswordResetToken(
+    companyId: string,
+    tokenHash: string,
+    expiresAt: Date,
+    ip?: string,
+    ua?: string
+  ): Promise<CompanyPasswordResetTokenEntity> {
+    const record = await this.prisma.companyPasswordResetToken.create({
+      data: {
+        companyId,
+        tokenHash,
+        expiresAt,
+        ipAddress: ip ?? null,
+        userAgent: ua ?? null,
+        isUsed: false,
+      },
+    });
+    return this.toResetTokenDomain(record);
+  }
+
+  public async findResetTokenByHash(
+    tokenHash: string
+  ): Promise<CompanyPasswordResetTokenEntity | null> {
+    const record = await this.prisma.companyPasswordResetToken.findUnique({
+      where: { tokenHash },
+    });
+    return record ? this.toResetTokenDomain(record) : null;
+  }
+
+  public async invalidatePendingResetTokens(companyId: string): Promise<void> {
+    await this.prisma.companyPasswordResetToken.updateMany({
+      where: {
+        companyId,
+        isUsed: false,
+      },
+      data: {
+        isUsed: true,
+      },
+    });
+  }
+
+  public async executeAtomicPasswordReset(
+    tokenHash: string,
+    newPasswordHash: string,
+    ip?: string,
+    ua?: string
+  ): Promise<CompanyEntity> {
+    return this.prisma.$transaction(async (tx) => {
+      const tokenRecord = await tx.companyPasswordResetToken.findUnique({
+        where: { tokenHash },
+      });
+
+      if (!tokenRecord || tokenRecord.isUsed || tokenRecord.expiresAt < new Date()) {
+        throw new BadRequestError('Invalid or expired password reset link');
+      }
+
+      const now = new Date();
+
+      // Mark this token as consumed
+      await tx.companyPasswordResetToken.update({
+        where: { id: tokenRecord.id },
+        data: {
+          isUsed: true,
+          usedAt: now,
+        },
+      });
+
+      // Invalidate any other pending reset tokens for this company
+      await tx.companyPasswordResetToken.updateMany({
+        where: {
+          companyId: tokenRecord.companyId,
+          isUsed: false,
+        },
+        data: {
+          isUsed: true,
+        },
+      });
+
+      // Update company password, clear mustChangePassword flag, ensure isActive = true
+      const updatedCompany = await tx.company.update({
+        where: { id: tokenRecord.companyId },
+        data: {
+          passwordHash: newPasswordHash,
+          mustChangePassword: false,
+          isActive: true,
+        },
+      });
+
+      // Global session revocation: revoke all active refresh tokens across all devices
+      await tx.companyRefreshToken.updateMany({
+        where: {
+          companyId: tokenRecord.companyId,
+          isRevoked: false,
+        },
+        data: {
+          isRevoked: true,
+        },
+      });
+
+      // Audit log the password reset
+      await tx.companyLoginLog.create({
+        data: {
+          companyId: tokenRecord.companyId,
+          loginMethod: CompanyLoginMethod.PASSWORD_RESET,
+          ipAddress: ip ?? null,
+          userAgent: ua ?? null,
+        },
+      });
+
+      return this.toCompanyDomain(updatedCompany);
+    });
+  }
 }
+

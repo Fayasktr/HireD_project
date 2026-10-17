@@ -62,38 +62,47 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
 
       {/* Slide-over panel */}
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-xl bg-white border-l border-gray-200 shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
+        <div className="w-screen max-w-2xl bg-white border-l border-gray-200 shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
           {/* Drawer Header */}
-          <div className="p-7 border-b border-gray-100 flex items-start justify-between bg-gradient-to-b from-gray-50/80 to-white">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2.5">
-                <span
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
-                    !isSuspended
-                      ? 'bg-emerald-50 text-emerald-600 border border-emerald-100/60'
-                      : 'bg-gray-100 text-gray-500 border border-gray-200/60'
-                  }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      !isSuspended ? 'bg-emerald-500' : 'bg-gray-400'
-                    }`}
-                  />
-                  <span>{isSuspended ? 'Suspended' : 'Active'}</span>
-                </span>
-                <span className="font-mono text-xs font-semibold text-gray-400 bg-gray-100 px-2 py-0.5 rounded-md">
-                  {company.id}
-                </span>
+          <div className="p-7 sm:p-8 border-b border-gray-100 flex items-start justify-between bg-gradient-to-b from-gray-50/80 to-white">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center font-extrabold text-[#4F46E5] text-base shrink-0 shadow-2xs">
+                {company.name
+                  .split(' ')
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((w) => w[0].toUpperCase())
+                  .join('') || <Building2 className="w-6 h-6" />}
               </div>
-              <h2 className="text-xl font-extrabold text-gray-900 tracking-tight flex items-center gap-2">
-                <Building2 className="w-5 h-5 text-[#4F46E5] shrink-0" />
-                <span>{company.name}</span>
-              </h2>
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-semibold ${
+                      !isSuspended
+                        ? 'bg-emerald-50 text-emerald-600 border border-emerald-100/60'
+                        : 'bg-gray-100 text-gray-500 border border-gray-200/60'
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        !isSuspended ? 'bg-emerald-500' : 'bg-gray-400'
+                      }`}
+                    />
+                    <span>{isSuspended ? 'Suspended' : 'Active'}</span>
+                  </span>
+                  <span className="font-mono text-xs font-medium text-gray-500 bg-gray-100/80 px-2 py-0.5 rounded-md">
+                    {company.id}
+                  </span>
+                </div>
+                <h2 className="text-xl sm:text-2xl font-extrabold text-gray-900 tracking-tight">
+                  {company.name}
+                </h2>
+              </div>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="text-gray-400 hover:text-gray-700 p-2 rounded-xl hover:bg-gray-100 transition-colors cursor-pointer"
+              className="text-gray-400 hover:text-gray-700 p-2 rounded-xl hover:bg-gray-100 transition-colors cursor-pointer shrink-0 ml-4"
               aria-label="Close drawer"
             >
               <X className="w-5 h-5" />
@@ -101,7 +110,7 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
           </div>
 
           {/* Drawer Body Content */}
-          <div className="flex-1 overflow-y-auto p-7 space-y-7">
+          <div className="flex-1 overflow-y-auto p-7 sm:p-8 space-y-7">
             {/* Operational Status Notice if Suspended */}
             {isSuspended && (
               <div className="p-5 bg-rose-50/80 border border-rose-200/80 rounded-2xl space-y-1.5">

@@ -162,19 +162,44 @@ function CommissionConfigContent({
           </div>
 
           {/* Split Adjustment Controls */}
-          <div className="p-6 bg-gray-50/70 border border-gray-200/70 rounded-2xl space-y-5">
-            <div className="flex items-center justify-between">
+          <div className="p-6 sm:p-7 bg-indigo-50/30 border border-indigo-100 rounded-2xl space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <span className="text-xs font-bold uppercase tracking-wider text-gray-500">
                 Payout Allocation Constraint
               </span>
-              <span className="font-mono text-xs font-bold px-3 py-1 rounded-md bg-indigo-100 text-indigo-700">
+              <span className="font-mono text-xs font-bold px-3 py-1.5 rounded-lg bg-indigo-100 text-indigo-700 self-start sm:self-auto">
                 Total: {(driverSharePct + hiredSharePct).toFixed(2)}%
               </span>
             </div>
 
+            {/* Quick Presets */}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="text-xs text-gray-500 font-semibold mr-1">Quick Presets:</span>
+              {[
+                { label: '20 / 80', driver: 20 },
+                { label: '30 / 70', driver: 30 },
+                { label: '35 / 65', driver: 35 },
+                { label: '40 / 60', driver: 40 },
+                { label: '50 / 50', driver: 50 },
+              ].map((preset) => (
+                <button
+                  key={preset.driver}
+                  type="button"
+                  onClick={() => handleDriverChange(preset.driver)}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    driverSharePct === preset.driver
+                      ? 'bg-[#4F46E5] text-white shadow-2xs'
+                      : 'bg-white border border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-2xs">
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
+              <div className="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-2xs space-y-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-gray-500">
                   Driver Share (%)
                 </label>
                 <div className="relative">
@@ -185,14 +210,14 @@ function CommissionConfigContent({
                     step="0.5"
                     value={driverSharePct}
                     onChange={(e) => handleDriverChange(parseFloat(e.target.value) || 0)}
-                    className="w-full px-4 py-2 text-lg font-bold rounded-lg border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                    className="w-full px-4 py-2.5 text-xl font-bold rounded-xl border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                   />
-                  <span className="absolute right-4 top-2.5 text-sm text-gray-400 font-bold">%</span>
+                  <span className="absolute right-4 top-3 text-sm text-gray-400 font-bold">%</span>
                 </div>
               </div>
 
-              <div className="bg-gray-100/70 p-4 rounded-xl border border-gray-200/70">
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
+              <div className="bg-gray-50/80 p-5 rounded-2xl border border-gray-200/70 space-y-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-gray-400">
                   HireD Platform Share (%)
                 </label>
                 <div className="relative">
@@ -203,9 +228,9 @@ function CommissionConfigContent({
                     step="0.5"
                     value={hiredSharePct}
                     disabled
-                    className="w-full px-4 py-2 text-lg font-bold rounded-lg border border-gray-200 bg-gray-100 text-gray-500 cursor-not-allowed"
+                    className="w-full px-4 py-2.5 text-xl font-bold rounded-xl border border-gray-200 bg-gray-100/70 text-gray-500 cursor-not-allowed"
                   />
-                  <span className="absolute right-4 top-2.5 text-sm text-gray-400 font-bold">%</span>
+                  <span className="absolute right-4 top-3 text-sm text-gray-400 font-bold">%</span>
                 </div>
               </div>
             </div>
@@ -215,24 +240,44 @@ function CommissionConfigContent({
             )}
 
             {/* Slider */}
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="0.5"
-              value={driverSharePct}
-              onChange={(e) => handleDriverChange(parseFloat(e.target.value))}
-              className="w-full h-2.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-[#4F46E5]"
-            />
+            <div className="space-y-2.5">
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="0.5"
+                value={driverSharePct}
+                onChange={(e) => handleDriverChange(parseFloat(e.target.value))}
+                className="w-full h-2.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-[#4F46E5]"
+              />
+              <div className="flex justify-between text-xs font-semibold text-gray-400 px-1">
+                <span>0% (Driver)</span>
+                <span>50 / 50</span>
+                <span>100% (Driver)</span>
+              </div>
+            </div>
 
             {/* Order Settlement Simulation */}
-            <div className="p-4 bg-white rounded-xl border border-gray-200/80 shadow-2xs space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                Simulated Sample Order Settlement (₹10,000 Gross)
-              </p>
-              <div className="flex justify-between text-xs font-semibold">
-                <span className="text-emerald-700">Driver Share ({driverSharePct}%): ₹{(10000 * (driverSharePct / 100)).toLocaleString('en-IN')}</span>
-                <span className="text-indigo-700">HireD Share ({hiredSharePct}%): ₹{(10000 * (hiredSharePct / 100)).toLocaleString('en-IN')}</span>
+            <div className="p-5 bg-white rounded-2xl border border-indigo-100/90 shadow-2xs space-y-3.5">
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                  Simulated Sample Order Settlement (₹10,000 Gross)
+                </p>
+                <span className="text-xs text-gray-400 font-medium">Automatic Net Split</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-100">
+                  <span className="text-xs font-medium text-emerald-700">Driver Share ({driverSharePct}%)</span>
+                  <p className="text-2xl font-extrabold text-emerald-900 mt-1">
+                    ₹{(10000 * (driverSharePct / 100)).toLocaleString('en-IN')}
+                  </p>
+                </div>
+                <div className="p-4 rounded-xl bg-indigo-50/80 border border-indigo-100">
+                  <span className="text-xs font-medium text-indigo-700">HireD Share ({hiredSharePct}%)</span>
+                  <p className="text-2xl font-extrabold text-indigo-900 mt-1">
+                    ₹{(10000 * (hiredSharePct / 100)).toLocaleString('en-IN')}
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -388,7 +433,7 @@ export const CommissionConfigModal: React.FC<CommissionConfigModalProps> = ({
       onClose={onClose}
       title="Commercial Commission & Payout Split"
       description={`Manage payout splits and forward-looking rates for ${company.name}.`}
-      className="max-w-2xl"
+      className="max-w-3xl"
     >
       <CommissionConfigContent
         key={company.id}

@@ -83,6 +83,8 @@ export function Modal({
 
   if (!isOpen) return null
 
+  const hasCustomMaxWidth = className && /\bmax-w-/.test(className)
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150"
@@ -99,28 +101,29 @@ export function Modal({
         aria-label={title}
         tabIndex={-1}
         className={cn(
-          'w-full max-w-lg bg-surface rounded-2xl shadow-xl border border-border p-6 relative focus:outline-none max-h-[90vh] flex flex-col',
+          'w-full bg-surface rounded-2xl shadow-xl border border-border p-6 sm:p-8 relative focus:outline-none max-h-[90vh] flex flex-col',
+          !hasCustomMaxWidth && 'max-w-lg',
           className
         )}
       >
-        <div className="flex items-start justify-between mb-4">
+        <div className="flex items-start justify-between mb-5">
           <div>
-            <h2 className="text-lg font-bold text-text">{title}</h2>
+            <h2 className="text-xl font-bold text-text tracking-tight">{title}</h2>
             {description && (
-              <p className="text-xs text-text-muted mt-1">{description}</p>
+              <p className="text-xs sm:text-sm text-text-muted mt-1 leading-relaxed">{description}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="text-text-muted hover:text-text p-1.5 rounded-lg hover:bg-page transition-colors cursor-pointer"
+            className="text-text-muted hover:text-text p-2 rounded-xl hover:bg-page transition-colors cursor-pointer shrink-0 ml-4"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto">{children}</div>
+        <div className="flex-1 overflow-y-auto pr-1">{children}</div>
       </div>
     </div>
   )

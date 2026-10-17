@@ -71,9 +71,9 @@ export const SuspendCompanyModal: React.FC<SuspendCompanyModalProps> = ({
           ? `Suspend ${company.name} and freeze new commercial fleet order placement.`
           : `Reactivate ${company.name} and restore platform dispatch permissions.`
       }
-      className="max-w-lg"
+      className="max-w-xl"
     >
-      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="space-y-6">
         {apiError && (
           <Alert variant="error" className="mb-2">
             {apiError}
@@ -82,7 +82,7 @@ export const SuspendCompanyModal: React.FC<SuspendCompanyModalProps> = ({
 
         {/* Operational Impact Notice */}
         {isSuspending ? (
-          <div className="p-4 bg-rose-50 border border-rose-200/80 rounded-2xl space-y-1.5">
+          <div className="p-5 bg-rose-50/90 border border-rose-200/90 rounded-2xl space-y-2">
             <div className="flex items-center gap-2 text-xs font-bold text-rose-800 uppercase tracking-wide">
               <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
               <span>Operational Suspension Impact</span>
@@ -92,7 +92,7 @@ export const SuspendCompanyModal: React.FC<SuspendCompanyModalProps> = ({
             </p>
           </div>
         ) : (
-          <div className="p-4 bg-emerald-50 border border-emerald-200/80 rounded-2xl space-y-1.5">
+          <div className="p-5 bg-emerald-50/90 border border-emerald-200/90 rounded-2xl space-y-2">
             <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 uppercase tracking-wide">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>Restoration of Service</span>

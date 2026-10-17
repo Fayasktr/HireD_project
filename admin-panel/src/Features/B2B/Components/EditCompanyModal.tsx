@@ -158,11 +158,20 @@ function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) 
       />
 
       {/* SPOC Information Card */}
-      <div className="p-6 bg-gray-50/70 border border-gray-200/70 rounded-2xl space-y-4">
-        <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 flex items-center gap-2">
-          <UserCheck className="w-4 h-4 text-[#4F46E5]" />
-          <span>Primary Single Point of Contact (SPOC)</span>
-        </h4>
+      <div className="p-6 bg-slate-50/60 border border-gray-200/80 rounded-2xl space-y-4.5">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-[#4F46E5] shrink-0">
+            <UserCheck className="w-4 h-4" />
+          </div>
+          <div>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-gray-700">
+              Primary Single Point of Contact (SPOC)
+            </h4>
+            <p className="text-[11px] text-gray-400 font-normal">
+              Official communications and invoice recipient
+            </p>
+          </div>
+        </div>
 
         <Input
           label="SPOC Full Name"
@@ -197,7 +206,7 @@ function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) 
 
       {/* Sensitive Identity Change Compliance Warning & Audit Reason */}
       {isLegalIdentityChanged && (
-        <div className="p-5 bg-amber-50 border border-amber-200/80 rounded-2xl space-y-3.5">
+        <div className="p-6 bg-amber-50/90 border border-amber-200/90 rounded-2xl space-y-4">
           <div className="flex items-center gap-2.5 text-xs font-bold text-amber-900 uppercase tracking-wide">
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
             <span>Sensitive Commercial Entity Modification</span>

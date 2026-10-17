@@ -1,0 +1,77 @@
+import { Request, Response } from 'express';
+import { sendSuccess } from '../../../shared/utils/response.util.js';
+import { env } from '../../../config/env.config.js';
+import { IDriverTripsService } from '../services/driver-trips.service.js';
+import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseCreateDriverConcernRequest, parseExpenseReceiptUploadRequest, parseRaiseTripConcernRequest, parseStartSelfieUploadRequest, parseStartTripRequest, parseVerifyCloseSelfieRequest } from '../validations/driver-trips.validation.js';
+
+export class DriverTripsController {
+  constructor(private readonly service: IDriverTripsService) {}
+
+  async getMyTrips(_req: Request, res: Response): Promise<void> {
+    const trips = await this.service.getMyTrips(res.locals.driverId as string);
+    sendSuccess(res, trips, 'Trips retrieved successfully');
+  }
+
+  async startTrip(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseStartTripRequest(req.params.tripId, req.body);
+    const trip = await this.service.startTrip(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, trip, 'Trip started successfully');
+  }
+
+  async closeTrip(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseCloseTripRequest(req.params.tripId, req.body);
+    const trip = await this.service.closeTrip(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, trip, 'Trip closed successfully');
+  }
+
+  async raiseConcern(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseRaiseTripConcernRequest(req.params.tripId, req.body);
+    await this.service.raiseConcern(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, { ok: true }, 'Concern raised successfully');
+  }
+
+  async createConcern(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseCreateDriverConcernRequest(req.params.tripId, req.body);
+    const concern = await this.service.createConcern(res.locals.driverId as string, tripId, dto);
+    res.status(201).json({ success: true, message: 'Concern created successfully', concernId: concern.id, status: concern.status });
+  }
+
+  async getConcern(req: Request, res: Response): Promise<void> {
+    const concern = await this.service.getConcern(res.locals.driverId as string, parseConcernId(req.params.concernId));
+    sendSuccess(res, concern, 'Concern retrieved successfully');
+  }
+
+  async getSupportContact(_req: Request, res: Response): Promise<void> {
+    res.status(200).json({ phone: env.SUPPORT_PHONE, ...(env.SUPPORT_EMAIL ? { email: env.SUPPORT_EMAIL } : {}) });
+  }
+
+  async requestStartSelfieUpload(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseStartSelfieUploadRequest(req.params.tripId, req.body);
+    const upload = await this.service.requestStartSelfieUpload(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, upload, 'Start selfie upload URL created');
+  }
+
+  async requestCloseSelfieUpload(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseCloseSelfieUploadRequest(req.params.tripId, req.body);
+    const upload = await this.service.requestCloseSelfieUpload(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, upload, 'End selfie upload URL created');
+  }
+
+  async verifyCloseSelfie(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseVerifyCloseSelfieRequest(req.params.tripId, req.body);
+    await this.service.verifyCloseSelfie(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, { ok: true }, 'End selfie verified successfully');
+  }
+
+  async requestExpenseReceiptUpload(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseExpenseReceiptUploadRequest(req.params.tripId, req.body);
+    const upload = await this.service.requestExpenseReceiptUpload(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, upload, 'Expense receipt upload URL created');
+  }
+
+  async addExpense(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseAddTripExpenseRequest(req.params.tripId, req.body);
+    await this.service.addExpense(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, { ok: true }, 'Expense added successfully');
+  }
+}

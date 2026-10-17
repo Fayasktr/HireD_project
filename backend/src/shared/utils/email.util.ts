@@ -29,6 +29,14 @@ export interface SendCompanyWelcomeEmailInput {
   companySplitPercent?: number | string;
 }
 
+export interface SendCompanyPasswordResetEmailInput {
+  toEmail: string;
+  toName: string;
+  companyName: string;
+  resetUrl: string;
+  expiresInMinutes?: number;
+}
+
 export interface SendEmailResult {
   success: boolean;
   messageId?: string;
@@ -38,6 +46,7 @@ export interface SendEmailResult {
 export interface IEmailService {
   sendEmail(options: SendEmailOptions): Promise<SendEmailResult>;
   sendCompanyWelcomeEmail(input: SendCompanyWelcomeEmailInput): Promise<SendEmailResult>;
+  sendCompanyPasswordResetEmail(input: SendCompanyPasswordResetEmailInput): Promise<SendEmailResult>;
 }
 
 export class EmailUtil implements IEmailService {
@@ -258,6 +267,78 @@ export class EmailUtil implements IEmailService {
 
     return result;
   }
+
+  /**
+   * Generates modern responsive HTML email for B2B password reset
+   */
+  private generatePasswordResetHtml(input: SendCompanyPasswordResetEmailInput): string {
+    const expiry = input.expiresInMinutes ?? 15;
+    return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Reset Your HireD Corporate Password</title>
+</head>
+<body style="margin: 0; padding: 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; color: #1e293b;">
+  <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
+    <div style="background-color: #0f172a; padding: 24px; text-align: center;">
+      <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.5px;">HireD B2B Portal</h1>
+      <p style="color: #94a3b8; margin: 4px 0 0 0; font-size: 14px;">Enterprise Freight & Logistics Management</p>
+    </div>
+    <div style="padding: 32px 24px;">
+      <h2 style="color: #0f172a; margin-top: 0; font-size: 20px;">Corporate Password Reset Request</h2>
+      <p style="font-size: 15px; line-height: 1.6; color: #334155;">
+        Hello <strong>${input.toName}</strong> (${input.companyName}),
+      </p>
+      <p style="font-size: 15px; line-height: 1.6; color: #334155;">
+        We received a request to reset the password for your HireD B2B Company account. Click the button below to establish a new corporate password:
+      </p>
+      <div style="text-align: center; margin: 32px 0;">
+        <a href="${input.resetUrl}" target="_blank" style="background-color: #2563eb; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 15px; display: inline-block; box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2);">Reset Corporate Password</a>
+      </div>
+      <div style="background-color: #fffbeb; border: 1px solid #fef3c7; border-radius: 6px; padding: 16px; margin: 24px 0;">
+        <p style="margin: 0; font-size: 13px; color: #92400e; line-height: 1.5;">
+          <strong>Security Notice:</strong> This link is valid for <strong>${expiry} minutes</strong> and can only be used once. If you did not initiate this request, please disregard this email or inform the HireD Security Desk immediately.
+        </p>
+      </div>
+      <p style="font-size: 13px; color: #64748b; line-height: 1.5;">
+        If the button above does not work, copy and paste the following URL into your browser:<br>
+        <span style="color: #2563eb; word-break: break-all;">${input.resetUrl}</span>
+      </p>
+    </div>
+    <div style="background-color: #f1f5f9; padding: 16px 24px; text-align: center; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b;">
+      <p style="margin: 0;">&copy; ${new Date().getFullYear()} HireD Logistics Network. All rights reserved.</p>
+    </div>
+  </div>
+</body>
+</html>`;
+  }
+
+  /**
+   * Specialized helper to send company password reset email
+   */
+  public async sendCompanyPasswordResetEmail(
+    input: SendCompanyPasswordResetEmailInput
+  ): Promise<SendEmailResult> {
+    const htmlContent = this.generatePasswordResetHtml(input);
+    const subject = 'Reset Your HireD Corporate Password';
+
+    const result = await this.sendEmail({
+      toEmail: input.toEmail,
+      toName: input.toName,
+      subject,
+      htmlContent,
+    });
+
+    if (result.success) {
+      logger.info(
+        { messageId: result.messageId, recipient: input.toEmail, companyName: input.companyName },
+        'Brevo company password reset email dispatched successfully'
+      );
+    }
+
+    return result;
+  }
 }
 
 // Global shared singleton instance
@@ -268,3 +349,6 @@ export const brevoEmailService = emailUtil; // Backwards compatible alias
 export const sendEmail = (options: SendEmailOptions) => emailUtil.sendEmail(options);
 export const sendCompanyWelcomeEmail = (input: SendCompanyWelcomeEmailInput) =>
   emailUtil.sendCompanyWelcomeEmail(input);
+export const sendCompanyPasswordResetEmail = (input: SendCompanyPasswordResetEmailInput) =>
+  emailUtil.sendCompanyPasswordResetEmail(input);
+

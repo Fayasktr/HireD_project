@@ -5,7 +5,10 @@ import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/authentication/presentation/pages/sign_in_screen.dart';
 import 'package:driver_app/features/home/presentation/content/home_strings.dart';
 import 'package:driver_app/features/home/presentation/providers/onboarding_status_provider.dart';
-import 'package:driver_app/features/profile/presentation/pages/driver_documents_screen.dart';
+import 'package:driver_app/features/profile/di/profile_injector.dart';
+import 'package:driver_app/features/profile/presentation/pages/personal_info_screen.dart';
+import 'package:driver_app/features/profile/presentation/pages/profile_documents_screen.dart';
+import 'package:driver_app/features/profile/presentation/pages/vehicle_profile_screen.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_menu_section.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
@@ -92,8 +95,17 @@ class DriverProfileScreen extends ConsumerWidget {
                     ProfileMenuItem(
                       icon: Icons.person_outline_rounded,
                       label: HomeStrings.personalInfo,
-                      onTap: () =>
-                          AppSnackBar.info(context, HomeStrings.comingSoon),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => PersonalInfoScreen(
+                              controller: ProfileInjector
+                                  .createPersonalInfoController(),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                     ProfileMenuItem(
                       icon: Icons.description_outlined,
@@ -103,7 +115,10 @@ class DriverProfileScreen extends ConsumerWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute<void>(
-                            builder: (_) => const DriverDocumentsScreen(),
+                            builder: (_) => ProfileDocumentsScreen(
+                              controller: ProfileInjector
+                                  .createProfileDocumentsController(),
+                            ),
                           ),
                         );
                       },
@@ -111,8 +126,17 @@ class DriverProfileScreen extends ConsumerWidget {
                     ProfileMenuItem(
                       icon: Icons.directions_car_outlined,
                       label: HomeStrings.vehicleDetails,
-                      onTap: () =>
-                          AppSnackBar.info(context, HomeStrings.comingSoon),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => VehicleProfileScreen(
+                              controller: ProfileInjector
+                                  .createVehicleProfileController(),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),

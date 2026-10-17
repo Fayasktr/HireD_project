@@ -6,23 +6,12 @@ import { SnakeRoadmap } from './SnakeRoadmap';
 export const HeroHeader: React.FC = () => {
   return (
     <div className="hero-header">
-      {/* Top-Right Vehicle Fleet Hero Graphic (Mobile) */}
-      <div className="mobile-hero-illustration" aria-hidden="true">
-        <img
-          src="/mobile-hero-fleet.webp"
-          alt=""
-          className="mobile-hero-fleet-img"
-          loading="eager"
-        />
-      </div>
-
       <div className="hero-header-text">
         <HeaderLogo />
 
         <h1 className="hero-heading">
           Powering <br className="hero-br-desktop" />
-          smarter
-          <br />
+          smarter <br className="hero-br-desktop" />
           <span className="hero-heading-highlight">operations</span>{' '}
           <br className="hero-br-desktop" />
           together.
@@ -31,6 +20,16 @@ export const HeroHeader: React.FC = () => {
         <p className="hero-subheading">
           Access real-time trips, manage your operations, and grow with HireD.
         </p>
+      </div>
+
+      {/* Vehicle Fleet Transport Illustration in normal document flow below text */}
+      <div className="mobile-hero-illustration" aria-hidden="true">
+        <img
+          src="/mobile-hero-fleet.webp"
+          alt="HireD smart transport fleet operations"
+          className="mobile-hero-fleet-img"
+          loading="eager"
+        />
       </div>
     </div>
   );

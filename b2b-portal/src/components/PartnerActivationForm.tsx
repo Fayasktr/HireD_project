@@ -124,11 +124,11 @@ export const PartnerActivationForm: React.FC = () => {
               </div>
               <h2 className="card-title">
                 <span className="title-desktop">Welcome, HireD Partner</span>
-                <span className="title-mobile">Welcome, HireD Partner</span>
+                <span className="title-mobile">Welcome back</span>
               </h2>
               <p className="card-subtitle">
                 <span className="subtitle-desktop">Enter your credentials to access your B2B partner portal operations.</span>
-                <span className="subtitle-mobile">Enter your credentials</span>
+                <span className="subtitle-mobile">Sign in to your HireD Partner account</span>
               </p>
             </header>
 

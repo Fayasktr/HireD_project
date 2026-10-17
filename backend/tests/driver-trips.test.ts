@@ -8,7 +8,7 @@ import {
   TripRecord,
 } from '../src/modules/driver-trips/repositories/driver-trips.repository.js';
 import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-trips/services/driver-trips.service.js';
-import { parseAddTripExpenseRequest, parseCloseTripRequest, parseRaiseTripConcernRequest, parseStartTripRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
+import { parseAddTripExpenseRequest, parseCloseTripRequest, parseConcernId, parseRaiseTripConcernRequest, parseStartTripRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
 import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
 import { PrivateObjectStorage } from '../src/modules/driver-onboarding/services/s3-document-storage.service.js';
 
@@ -34,6 +34,7 @@ const assignedTrip: TripRecord = {
   contactCompanyLabel: 'On-site contact · Sharma Travels',
   notes: 'Pickup from main lobby.',
   concernPending: false,
+  latestConcern: null,
   pendingStartSelfiePath: null,
   startedAt: null,
   completedAt: null,
@@ -48,6 +49,7 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
     setPendingStartSelfiePath: vi.fn().mockResolvedValue(true),
     startAssignedTrip: vi.fn().mockResolvedValue(null),
     closeOngoingTrip: vi.fn().mockResolvedValue(null),
+    findDriverConcernById: vi.fn().mockResolvedValue(null),
     createExpenseReceiptUpload: vi.fn().mockResolvedValue(undefined),
     createTripExpense: vi.fn().mockResolvedValue(true),
     ...overrides,
@@ -62,12 +64,60 @@ function makeStorage(overrides: Partial<PrivateObjectStorage> = {}): PrivateObje
   };
 }
 
+describe('Get a concern', () => {
+  const concern = {
+    id: '7e8ebf3f-5d7a-4da1-848d-3cda7f1f783b',
+    tripId: assignedTrip.id,
+    type: 'PRE_TRIP' as const,
+    reason: 'VEHICLE_ISSUE' as const,
+    description: 'Brake warning light needs inspection.',
+    status: 'APPROVED' as const,
+    remark: 'Reviewed and approved by operations.',
+    createdAt: '2026-10-12T04:05:00.000Z',
+    location: null,
+  };
+
+  it('retrieves a concern only for its owning driver', async () => {
+    const findDriverConcernById = vi.fn().mockResolvedValue(concern);
+    const service = new DriverTripsService(makeRepository({ findDriverConcernById }), makeStorage());
+
+    await expect(service.getConcern(assignedTrip.driverId, concern.id)).resolves.toEqual(concern);
+    expect(findDriverConcernById).toHaveBeenCalledWith(concern.id, assignedTrip.driverId);
+  });
+
+  it('does not expose a concern owned by another driver', async () => {
+    const service = new DriverTripsService(makeRepository(), makeStorage());
+
+    await expect(service.getConcern('other-driver', concern.id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('uses a driver-scoped repository query and returns the review remark', async () => {
+    const record = {
+      ...concern,
+      driverId: assignedTrip.driverId,
+      latitude: null,
+      longitude: null,
+      createdAt: new Date(concern.createdAt),
+    };
+    const findFirst = vi.fn().mockResolvedValue(record);
+    const repository = new PrismaDriverTripsRepository({ concern: { findFirst } } as any);
+
+    await expect(repository.findDriverConcernById(concern.id, assignedTrip.driverId)).resolves.toEqual(concern);
+    expect(findFirst).toHaveBeenCalledWith({ where: { id: concern.id, driverId: assignedTrip.driverId } });
+  });
+
+  it('validates the concern ID', () => {
+    expect(() => parseConcernId('not-a-uuid')).toThrowError(BadRequestError);
+    expect(parseConcernId(concern.id)).toBe(concern.id);
+  });
+});
+
 describe('Get my trips', () => {
   it('requests active trips for only the authenticated driver', async () => {
-    const findMany = vi.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([{ ...assignedTrip, concerns: [] }]);
     const repository = new PrismaDriverTripsRepository({ trip: { findMany } } as any);
 
-    await repository.findActiveByDriverId(assignedTrip.driverId);
+    await expect(repository.findActiveByDriverId(assignedTrip.driverId)).resolves.toEqual([assignedTrip]);
 
     expect(findMany).toHaveBeenCalledWith({
       where: {
@@ -75,7 +125,46 @@ describe('Get my trips', () => {
         status: { in: ['ASSIGNED', 'ONGOING'] },
       },
       orderBy: [{ status: 'desc' }, { scheduledAt: 'asc' }],
+      include: {
+        concerns: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+      },
     });
+  });
+
+  it('includes the latest concern details for each active trip', async () => {
+    const latestConcern = {
+      id: '7e8ebf3f-5d7a-4da1-848d-3cda7f1f783b',
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      type: 'PRE_TRIP',
+      reason: 'VEHICLE_ISSUE',
+      description: 'Brake warning light needs inspection.',
+      status: 'PENDING_REVIEW',
+      remark: 'Reviewed and approved by operations.',
+      latitude: null,
+      longitude: null,
+      createdAt: new Date('2026-10-12T04:05:00.000Z'),
+    };
+    const findMany = vi.fn().mockResolvedValue([{ ...assignedTrip, concerns: [latestConcern] }]);
+    const repository = new PrismaDriverTripsRepository({ trip: { findMany } } as any);
+
+    await expect(repository.findActiveByDriverId(assignedTrip.driverId)).resolves.toEqual([{
+      ...assignedTrip,
+      latestConcern: {
+        id: latestConcern.id,
+        tripId: assignedTrip.id,
+        type: 'PRE_TRIP',
+        reason: 'VEHICLE_ISSUE',
+        description: 'Brake warning light needs inspection.',
+        status: 'PENDING_REVIEW',
+        remark: 'Reviewed and approved by operations.',
+        createdAt: '2026-10-12T04:05:00.000Z',
+        location: null,
+      },
+    }]);
   });
 
   it('returns the complete app payload with computed display fields', async () => {
@@ -101,7 +190,7 @@ describe('Get my trips', () => {
         scheduledLabel: 'Today · 10:30 AM',
         isToday: true,
         startLocked: true,
-        concernPending: false,
+        latestConcern: null,
         pickup: { latitude: 9.9772, longitude: 76.2756 },
         destination: { latitude: 10.0067, longitude: 76.3626 },
         pickupAddress: 'Marine Drive, Ernakulam',

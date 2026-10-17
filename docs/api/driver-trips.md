@@ -53,7 +53,17 @@ HTTP `200`:
         "scheduledLabel": "Today · 10:30 AM",
         "isToday": true,
         "startLocked": true,
-        "concernPending": false,
+        "latestConcern": {
+          "id": "7e8ebf3f-5d7a-4da1-848d-3cda7f1f783b",
+          "tripId": "1d52b7b5-4595-47b2-a31d-4b53f2503e89",
+          "type": "PRE_TRIP",
+          "reason": "VEHICLE_ISSUE",
+          "description": "Brake warning light needs inspection.",
+          "status": "PENDING_REVIEW",
+          "remark": null,
+          "createdAt": "2026-10-12T04:05:00.000Z",
+          "location": null
+        },
         "pickup": {
           "latitude": 9.9772,
           "longitude": 76.2756
@@ -100,7 +110,8 @@ When the driver has no active trips, `data.trips` is an empty array.
 | `scheduledLabel` | Server-generated display label in `Asia/Kolkata`, such as `Today · 10:30 AM`, `Tomorrow · 10:30 AM`, or `Oct 14 · 10:30 AM`. |
 | `isToday` | Whether the schedule falls on today's date in `Asia/Kolkata`. |
 | `startLocked` | `true` when an assigned trip's scheduled time is still in the future; always `false` for an ongoing trip. |
-| `concernPending` | Whether a pre-trip concern is awaiting review. |
+| `latestConcern` | The latest concern raised for this trip, or `null` when no concern has been raised. It includes the concern type, reason, description, review status, reviewer remark, creation time, and optional emergency location. Use `GET /api/v1/driver/concerns/{concernId}` to retrieve one concern directly. |
+| `latestConcern.remark` | A read-only operations remark for the concern, or `null` while it has not been reviewed. |
 | `pickup`, `destination` | Decimal-degree latitude and longitude values. |
 | `routeShortLabel`, `notes` | Nullable display fields. |
 | `startedAt`, `completedAt` | ISO-8601 UTC timestamps when present. |
@@ -174,21 +185,12 @@ HTTP `201`:
 | `404` | The trip does not exist. |
 | `409` | The trip is in the wrong state: pre-trip requires `assigned`; emergency requires `ongoing`. |
 
-## Get concern history
+## Get a concern
 
-Returns only concerns created by the authenticated driver, newest first. The response is a raw JSON
-array rather than the standard success envelope.
-
-```http
-GET /api/v1/driver/concerns
-Authorization: Bearer <accessToken>
-```
-
-Optional filters are `tripId`, `type` (`PRE_TRIP` or `EMERGENCY`), and `status`
-(`PENDING_REVIEW`, `APPROVED`, or `REJECTED`).
+Returns the reason and full review details for one concern created by the authenticated driver.
 
 ```http
-GET /api/v1/driver/concerns?type=EMERGENCY&status=PENDING_REVIEW
+GET /api/v1/driver/concerns/:concernId
 Authorization: Bearer <accessToken>
 ```
 
@@ -197,25 +199,31 @@ Authorization: Bearer <accessToken>
 HTTP `200`:
 
 ```json
-[
-  {
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Concern retrieved successfully",
+  "data": {
     "id": "1d52b7b5-4595-47b2-a31d-4b53f2503e89",
     "tripId": "8f6d2e1b-55b2-4e6d-8fc9-6e8c3c2f30a1",
     "type": "EMERGENCY",
     "reason": "FLAT_TIRE",
     "description": "Rear tire punctured near pickup.",
     "status": "PENDING_REVIEW",
+    "remark": null,
     "createdAt": "2026-10-16T06:45:00.000Z",
     "location": {
       "latitude": 9.9816,
       "longitude": 76.2999
     }
   }
-]
+}
 ```
 
-`location` is `null` when no location was captured. The list supports the same `401` authentication
-error as other driver endpoints and returns `400` for invalid filters.
+`location` is `null` when no location was captured. `remark` is `null` until operations reviews the
+concern; once set, it is returned in both this endpoint and the trip's `latestConcern` object. The
+remark is read-only for drivers. The endpoint returns `400` for an invalid concern ID and `404` when
+the concern does not exist or is owned by a different driver.
 
 ## Get support contact
 
@@ -334,7 +342,6 @@ HTTP `200` returns the same complete Trip object used by the active-trip list, n
     "scheduledLabel": "Today · 10:30 AM",
     "isToday": true,
     "startLocked": false,
-    "concernPending": false,
     "pickup": { "latitude": 9.9772, "longitude": 76.2756 },
     "destination": { "latitude": 10.0067, "longitude": 76.3626 },
     "pickupAddress": "Marine Drive, Ernakulam",

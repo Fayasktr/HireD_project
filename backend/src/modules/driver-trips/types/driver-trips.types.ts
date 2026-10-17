@@ -14,7 +14,7 @@ export interface DriverTrip {
   scheduledLabel: string;
   isToday: boolean;
   startLocked: boolean;
-  concernPending: boolean;
+  latestConcern: DriverConcern | null;
   pickup: Coordinates;
   destination: Coordinates;
   pickupAddress: string;
@@ -75,6 +75,7 @@ export interface DriverConcern {
   reason: DriverConcernReason;
   description: string;
   status: DriverConcernStatus;
+  remark: string | null;
   createdAt: string;
   location: Coordinates | null;
 }

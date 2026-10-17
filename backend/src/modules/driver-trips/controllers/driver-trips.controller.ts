@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
 import { env } from '../../../config/env.config.js';
 import { IDriverTripsService } from '../services/driver-trips.service.js';
-import { parseAddTripExpenseRequest, parseCloseTripRequest, parseCreateDriverConcernRequest, parseDriverConcernFilters, parseExpenseReceiptUploadRequest, parseRaiseTripConcernRequest, parseStartSelfieUploadRequest, parseStartTripRequest } from '../validations/driver-trips.validation.js';
+import { parseAddTripExpenseRequest, parseCloseTripRequest, parseConcernId, parseCreateDriverConcernRequest, parseExpenseReceiptUploadRequest, parseRaiseTripConcernRequest, parseStartSelfieUploadRequest, parseStartTripRequest } from '../validations/driver-trips.validation.js';
 
 export class DriverTripsController {
   constructor(private readonly service: IDriverTripsService) {}
@@ -36,9 +36,9 @@ export class DriverTripsController {
     res.status(201).json({ success: true, message: 'Concern created successfully', concernId: concern.id, status: concern.status });
   }
 
-  async getConcerns(req: Request, res: Response): Promise<void> {
-    const concerns = await this.service.getConcerns(res.locals.driverId as string, parseDriverConcernFilters(req.query));
-    res.status(200).json(concerns);
+  async getConcern(req: Request, res: Response): Promise<void> {
+    const concern = await this.service.getConcern(res.locals.driverId as string, parseConcernId(req.params.concernId));
+    sendSuccess(res, concern, 'Concern retrieved successfully');
   }
 
   async getSupportContact(_req: Request, res: Response): Promise<void> {

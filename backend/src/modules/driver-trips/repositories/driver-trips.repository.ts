@@ -25,6 +25,7 @@ export interface TripRecord {
   contactCompanyLabel: string;
   notes: string | null;
   concernPending: boolean;
+  latestConcern: DriverConcern | null;
   dropOtp?: string | null;
   pendingStartSelfiePath: string | null;
   startedAt: Date | null;
@@ -43,7 +44,7 @@ export interface IDriverTripsRepository {
   createTripExpense(input: CreateTripExpenseInput): Promise<boolean>;
   findById?(tripId: string): Promise<Pick<TripRecord, 'id' | 'driverId' | 'status'> | null>;
   createDriverConcern(tripId: string, driverId: string, concern: CreateDriverConcernDto): Promise<DriverConcern>;
-  findDriverConcerns(driverId: string, filters?: { tripId?: string; type?: string; status?: string }): Promise<DriverConcern[]>;
+  findDriverConcernById(concernId: string, driverId: string): Promise<DriverConcern | null>;
 }
 
 export interface CreateTripExpenseInput {
@@ -75,7 +76,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
 
   async findActiveByDriverId(driverId: string): Promise<TripRecord[]> {
     const db = this.prisma as any;
-    return db.trip.findMany({
+    const trips = await db.trip.findMany({
       where: {
         driverId,
         status: { in: ['ASSIGNED', 'ONGOING'] },
@@ -84,7 +85,17 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         { status: 'desc' },
         { scheduledAt: 'asc' },
       ],
+      include: {
+        concerns: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+      },
     });
+    return trips.map(({ concerns, ...trip }: any) => ({
+      ...trip,
+      latestConcern: concerns[0] ? this.toDriverConcern(concerns[0]) : null,
+    }));
   }
 
   async findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null> {
@@ -108,19 +119,19 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
     return this.toDriverConcern(created);
   }
 
-  async findDriverConcerns(driverId: string, filters: { tripId?: string; type?: string; status?: string } = {}): Promise<DriverConcern[]> {
+  async findDriverConcernById(concernId: string, driverId: string): Promise<DriverConcern | null> {
     const db = this.prisma as any;
-    const records = await db.concern.findMany({
-      where: { driverId, ...(filters.tripId ? { tripId: filters.tripId } : {}), ...(filters.type ? { type: filters.type } : {}), ...(filters.status ? { status: filters.status } : {}) },
-      orderBy: { createdAt: 'desc' },
+    const record = await db.concern.findFirst({
+      where: { id: concernId, driverId },
     });
-    return records.map((record: any) => this.toDriverConcern(record));
+    return record ? this.toDriverConcern(record) : null;
   }
 
   private toDriverConcern(record: any): DriverConcern {
     return {
       id: record.id, tripId: record.tripId, type: record.type, reason: record.reason,
-      description: record.description, status: record.status, createdAt: record.createdAt.toISOString(),
+      description: record.description, status: record.status, remark: record.remark,
+      createdAt: record.createdAt.toISOString(),
       location: record.latitude === null || record.longitude === null ? null : { latitude: Number(record.latitude), longitude: Number(record.longitude) },
     };
   }

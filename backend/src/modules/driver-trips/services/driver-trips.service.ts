@@ -19,7 +19,7 @@ export interface IDriverTripsService {
   requestExpenseReceiptUpload(driverId: string, tripId: string, dto: RequestExpenseReceiptUploadDto): Promise<ExpenseReceiptUploadResult>;
   addExpense(driverId: string, tripId: string, dto: AddTripExpenseDto): Promise<void>;
   createConcern(driverId: string, tripId: string, dto: CreateDriverConcernDto): Promise<DriverConcern>;
-  getConcerns(driverId: string, filters?: { tripId?: string; type?: string; status?: string }): Promise<DriverConcern[]>;
+  getConcern(driverId: string, concernId: string): Promise<DriverConcern>;
 }
 
 export class DriverTripsService implements IDriverTripsService {
@@ -60,8 +60,10 @@ export class DriverTripsService implements IDriverTripsService {
     return this.repository.createDriverConcern(tripId, driverId, dto);
   }
 
-  async getConcerns(driverId: string, filters?: { tripId?: string; type?: string; status?: string }): Promise<DriverConcern[]> {
-    return this.repository.findDriverConcerns(driverId, filters);
+  async getConcern(driverId: string, concernId: string): Promise<DriverConcern> {
+    const concern = await this.repository.findDriverConcernById(concernId, driverId);
+    if (!concern) throw new NotFoundError('Concern', concernId);
+    return concern;
   }
 
   async requestStartSelfieUpload(
@@ -189,7 +191,7 @@ export class DriverTripsService implements IDriverTripsService {
       scheduledLabel: this.scheduledLabel(record.scheduledAt, now),
       isToday,
       startLocked: record.status === 'ASSIGNED' && record.scheduledAt.getTime() > now.getTime(),
-      concernPending: record.concernPending,
+      latestConcern: record.latestConcern,
       pickup: {
         latitude: Number(record.pickupLatitude),
         longitude: Number(record.pickupLongitude),

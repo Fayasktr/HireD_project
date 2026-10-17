@@ -229,6 +229,7 @@ model Concern {
   reason      ConcernReason
   description String         @db.VarChar(300)
   status      ConcernStatus  @default(PENDING_REVIEW)
+  remark      String?        @db.VarChar(2000)
   latitude    Decimal?       @db.Decimal(9, 6)
   longitude   Decimal?       @db.Decimal(9, 6)
   createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)

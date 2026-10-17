@@ -54,6 +54,7 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
     verifyPendingCloseSelfie: vi.fn().mockResolvedValue(true),
     startAssignedTrip: vi.fn().mockResolvedValue(null),
     closeOngoingTrip: vi.fn().mockResolvedValue(null),
+    hasPendingConcernOfType: vi.fn().mockResolvedValue(false),
     findDriverConcernById: vi.fn().mockResolvedValue(null),
     createExpenseReceiptUpload: vi.fn().mockResolvedValue(undefined),
     createTripExpense: vi.fn().mockResolvedValue(true),
@@ -145,6 +146,52 @@ describe('Get a concern', () => {
   it('validates the concern ID', () => {
     expect(() => parseConcernId('not-a-uuid')).toThrowError(BadRequestError);
     expect(parseConcernId(concern.id)).toBe(concern.id);
+  });
+});
+
+describe('Create a concern', () => {
+  const preTripConcern = {
+    type: 'PRE_TRIP' as const,
+    reason: 'VEHICLE_ISSUE' as const,
+    description: 'Brake warning light needs inspection.',
+  };
+
+  it('rejects another pending concern of the same type for a trip', async () => {
+    const createDriverConcern = vi.fn();
+    const hasPendingConcernOfType = vi.fn().mockResolvedValue(true);
+    const repository = makeRepository({
+      findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip),
+      hasPendingConcernOfType,
+      createDriverConcern,
+    });
+
+    await expect(new DriverTripsService(repository, makeStorage()).createConcern(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      preTripConcern,
+    )).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'A pre-trip concern is already pending review',
+    });
+
+    expect(hasPendingConcernOfType).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, 'PRE_TRIP');
+    expect(createDriverConcern).not.toHaveBeenCalled();
+  });
+
+  it('checks pending concerns by trip, driver, type, and review status', async () => {
+    const findFirst = vi.fn().mockResolvedValue({ id: '7e8ebf3f-5d7a-4da1-848d-3cda7f1f783b' });
+    const repository = new PrismaDriverTripsRepository({ concern: { findFirst } } as any);
+
+    await expect(repository.hasPendingConcernOfType(assignedTrip.id, assignedTrip.driverId, 'PRE_TRIP')).resolves.toBe(true);
+    expect(findFirst).toHaveBeenCalledWith({
+      where: {
+        tripId: assignedTrip.id,
+        driverId: assignedTrip.driverId,
+        type: 'PRE_TRIP',
+        status: 'PENDING_REVIEW',
+      },
+      select: { id: true },
+    });
   });
 });
 

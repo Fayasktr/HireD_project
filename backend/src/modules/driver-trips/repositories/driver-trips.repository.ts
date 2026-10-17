@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { CreateDriverConcernDto, DriverConcern, RaiseTripConcernDto, TripHistoryQuery } from '../types/driver-trips.types.js';
+import { CreateDriverConcernDto, DriverConcern, DriverConcernType, RaiseTripConcernDto, TripHistoryQuery } from '../types/driver-trips.types.js';
 
 type DecimalLike = number | string | { toString(): string };
 
@@ -48,6 +48,7 @@ export interface IDriverTripsRepository {
   createTripExpense(input: CreateTripExpenseInput): Promise<boolean>;
   findById?(tripId: string): Promise<Pick<TripRecord, 'id' | 'driverId' | 'status'> | null>;
   createDriverConcern(tripId: string, driverId: string, concern: CreateDriverConcernDto): Promise<DriverConcern>;
+  hasPendingConcernOfType(tripId: string, driverId: string, type: DriverConcernType): Promise<boolean>;
   findDriverConcernById(concernId: string, driverId: string): Promise<DriverConcern | null>;
   findHistoryByDriverId(driverId: string, query: TripHistoryQuery): Promise<any[]>;
   findHistoryDetailsById(tripId: string, driverId: string): Promise<any | null>;
@@ -166,6 +167,15 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       },
     });
     return this.toDriverConcern(created);
+  }
+
+  async hasPendingConcernOfType(tripId: string, driverId: string, type: DriverConcernType): Promise<boolean> {
+    const db = this.prisma as any;
+    const concern = await db.concern.findFirst({
+      where: { tripId, driverId, type, status: 'PENDING_REVIEW' },
+      select: { id: true },
+    });
+    return concern !== null;
   }
 
   async findDriverConcernById(concernId: string, driverId: string): Promise<DriverConcern | null> {

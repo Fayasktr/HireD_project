@@ -99,6 +99,9 @@ export class DriverTripsService implements IDriverTripsService {
         ? 'Pre-trip concerns can only be reported on assigned trips'
         : 'Emergency concerns can only be reported on ongoing trips');
     }
+    if (await this.repository.hasPendingConcernOfType(tripId, driverId, dto.type)) {
+      throw new ConflictError(`A ${dto.type === 'PRE_TRIP' ? 'pre-trip' : 'emergency'} concern is already pending review`);
+    }
     return this.repository.createDriverConcern(tripId, driverId, dto);
   }
 

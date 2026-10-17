@@ -1,6 +1,27 @@
-/// Copy for Profile personal info / vehicle / documents screens.
+/// Copy for Profile tab and detail screens.
 class ProfileStrings {
   ProfileStrings._();
+
+  static const String screenTitle = 'Profile';
+  static const String onlineBadge = 'Online';
+  static const String activeBadge = 'Active';
+  static const String pendingBadge = 'Pending';
+  static const String driverIdLabel = 'Driver ID';
+
+  static const String accountSection = 'ACCOUNT';
+  static const String supportSection = 'SUPPORT';
+  static const String personalInformation = 'Personal information';
+  static const String documents = 'Documents';
+  static const String vehicleDetails = 'Vehicle details';
+  static const String helpSupport = 'Help and support';
+  static const String privacyConsent = 'Privacy and consent';
+  static const String aboutHired = 'About HireD';
+  static const String logOut = 'Log out';
+  static const String aboutVersion = 'v1.0.0';
+  static const String comingSoon = 'Coming soon';
+
+  static String documentsUploadedTrailing(int uploaded, int total) =>
+      '$uploaded of $total uploaded';
 
   static const String personalInfoTitle = 'Personal info';
   static const String vehicleDetailsTitle = 'Vehicle details';

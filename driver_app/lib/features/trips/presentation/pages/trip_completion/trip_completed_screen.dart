@@ -7,7 +7,6 @@ import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/services/trip_time_formatter.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_completion/trip_report_screen.dart';
-import 'package:driver_app/features/trips/presentation/widgets/trip_completion/payout_card.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:flutter/material.dart';
 
@@ -101,51 +100,33 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                     ),
                     child: Column(
                       children: [
-                        Container(
-                          width: 72,
-                          height: 72,
-                          decoration: const BoxDecoration(
-                            color: AppColors.successDark,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.check_rounded,
-                            color: AppColors.onPrimary,
-                            size: 40,
-                          ),
+                        const Icon(
+                          Icons.check_circle_rounded,
+                          color: AppColors.success,
+                          size: 40,
                         ),
-                        const SizedBox(height: AppDimensions.space16),
+                        const SizedBox(height: AppDimensions.space8),
                         Text(
                           TripsStrings.tripCompletedTitle,
-                          style: AppTextStyles.titleLarge(),
+                          style: AppTextStyles.titleMedium(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                        const SizedBox(height: AppDimensions.space6),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(
-                              Icons.check_circle,
-                              size: 16,
-                              color: AppColors.success,
-                            ),
-                            const SizedBox(width: AppDimensions.space6),
-                            Text(
-                              TripsStrings.otpVerified,
-                              style: AppTextStyles.bodySmall(
-                                color: AppColors.successText,
-                              ),
-                            ),
-                          ],
+                        const SizedBox(height: AppDimensions.space4),
+                        Text(
+                          TripsStrings.otpVerified,
+                          style: AppTextStyles.caption(
+                            color: AppColors.successText,
+                          ),
                         ),
                         const SizedBox(height: AppDimensions.space24),
-                        PayoutCard(
+                        _PayoutHero(
                           amount: payout,
                           newBalance: widget.newWalletBalance,
                         ),
-                        const SizedBox(height: AppDimensions.space16),
-                        _SummaryCard(
+                        const SizedBox(height: AppDimensions.space20),
+                        _CompactTripMeta(
                           trip: trip,
-                          payout: payout,
                           expensesTotal: widget.expensesTotal,
                           durationLabel: widget.durationLabel,
                         ),
@@ -192,16 +173,89 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
   }
 }
 
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({
+/// Dominant payout — the primary thing the driver looks for.
+class _PayoutHero extends StatelessWidget {
+  const _PayoutHero({required this.amount, this.newBalance});
+
+  final double amount;
+  final double? newBalance;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.space20,
+        vertical: AppDimensions.space24,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.brandLight,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
+      ),
+      child: Column(
+        children: [
+          Text(
+            TripsStrings.yourPayout,
+            style: AppTextStyles.bodyMedium(
+              color: AppColors.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppDimensions.space8),
+          Text(
+            '₹${amount.toStringAsFixed(0)}',
+            style: AppTextStyles.displayLarge(
+              color: AppColors.primaryDark,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: AppDimensions.space12),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.space10,
+              vertical: AppDimensions.space6,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.successLight,
+              borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.circle, size: 8, color: AppColors.success),
+                const SizedBox(width: AppDimensions.space6),
+                Text(
+                  TripsStrings.addedToWallet,
+                  style: AppTextStyles.caption(
+                    color: AppColors.successText,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (newBalance != null) ...[
+            const SizedBox(height: AppDimensions.space10),
+            Text(
+              'New balance ₹${newBalance!.toStringAsFixed(0)}',
+              style: AppTextStyles.caption(color: AppColors.textSecondary),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Secondary trip context — compact, not competing with payout.
+class _CompactTripMeta extends StatelessWidget {
+  const _CompactTripMeta({
     required this.trip,
-    required this.payout,
     required this.expensesTotal,
     this.durationLabel,
   });
 
   final Trip trip;
-  final double payout;
   final double expensesTotal;
   final String? durationLabel;
 
@@ -218,101 +272,104 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final duration = durationLabel ?? '—';
+    final pickup = trip.pickupAddress.trim().isEmpty
+        ? 'Pickup'
+        : trip.pickupAddress;
+    final drop =
+        trip.dropAddress.trim().isEmpty ? 'Drop-off' : trip.dropAddress;
+    final metaParts = <String>[
+      '#${trip.code}',
+      if (expensesTotal > 0) 'Expenses ₹${expensesTotal.toStringAsFixed(0)}',
+      if (_startedAtLabel != null) 'Started ${_startedAtLabel!}',
+      if (durationLabel != null && durationLabel!.isNotEmpty)
+        durationLabel!
+      else
+        '',
+    ].where((p) => p.isNotEmpty).toList();
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppDimensions.space16),
+      padding: const EdgeInsets.all(AppDimensions.space12),
       decoration: BoxDecoration(
         color: AppColors.surfaceCard,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
         border: Border.all(color: AppColors.borderSubtle),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _row('Trip', '#${trip.code}'),
-          const Divider(
-            height: AppDimensions.space24,
-            color: AppColors.divider,
-          ),
-          _row(
-            'Route',
-            trip.routeShortLabel ??
-                '${trip.pickupAddress} → ${trip.dropAddress}',
-            valueBold: true,
-          ),
-          const Divider(
-            height: AppDimensions.space24,
-            color: AppColors.divider,
-          ),
-          _row(
-            'Your share',
-            '₹${payout.toStringAsFixed(0)}',
-            valueColor: AppColors.primary,
-          ),
-          const Divider(
-            height: AppDimensions.space24,
-            color: AppColors.divider,
-          ),
-          _row(
-            'Expenses logged',
-            '₹${expensesTotal.toStringAsFixed(0)}',
-            subtitle: 'Not part of the split',
-          ),
-          if (_startedAtLabel != null) ...[
-            const Divider(
-              height: AppDimensions.space24,
-              color: AppColors.divider,
+          Text(
+            'Trip details',
+            style: AppTextStyles.caption(
+              color: AppColors.textMuted,
+              fontWeight: FontWeight.w600,
             ),
-            _row('Started', _startedAtLabel!, valueBold: true),
-          ],
-          const Divider(
-            height: AppDimensions.space24,
-            color: AppColors.divider,
           ),
-          _row('Duration', duration, valueBold: true),
-        ],
-      ),
-    );
-  }
-
-  Widget _row(
-    String label,
-    String value, {
-    Color? valueColor,
-    bool valueBold = false,
-    String? subtitle,
-  }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
+          const SizedBox(height: AppDimensions.space8),
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                label,
-                style: AppTextStyles.bodySmall(color: AppColors.textSecondary),
-              ),
-              if (subtitle != null)
-                Text(
-                  subtitle,
-                  style: AppTextStyles.caption(color: AppColors.textMuted),
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Icon(
+                  Icons.circle,
+                  size: 8,
+                  color: AppColors.success,
                 ),
+              ),
+              const SizedBox(width: AppDimensions.space8),
+              Expanded(
+                child: Text(
+                  pickup,
+                  style: AppTextStyles.bodySmall(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
             ],
           ),
-        ),
-        Flexible(
-          child: Text(
-            value,
-            textAlign: TextAlign.right,
-            style: AppTextStyles.bodyMedium(
-              color: valueColor ?? AppColors.textPrimary,
-              fontWeight: valueBold ? FontWeight.w700 : FontWeight.w600,
+          const Padding(
+            padding: EdgeInsets.only(left: 3),
+            child: SizedBox(
+              height: 12,
+              child: VerticalDivider(
+                width: 2,
+                thickness: 1,
+                color: AppColors.divider,
+              ),
             ),
           ),
-        ),
-      ],
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Icon(
+                  Icons.location_on,
+                  size: 12,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: AppDimensions.space6),
+              Expanded(
+                child: Text(
+                  drop,
+                  style: AppTextStyles.bodySmall(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (metaParts.isNotEmpty) ...[
+            const SizedBox(height: AppDimensions.space8),
+            Text(
+              metaParts.join(' · '),
+              style: AppTextStyles.caption(color: AppColors.textMuted),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

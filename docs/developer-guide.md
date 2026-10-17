@@ -13,7 +13,7 @@ HireD is a logistics and fleet-management project. The repository currently cont
 | Backend API | `backend/` | Active Node.js/TypeScript service |
 | Driver authentication | `backend/src/modules/driver-auth/` | Active and mounted |
 | Driver onboarding/documents | `backend/src/modules/driver-onboarding/` | Active and mounted |
-| B2B Company management | `backend/src/modules/companies/` | Active and mounted |
+| Admin company management | `backend/src/modules/admin-company-management/` | Active and mounted |
 | Driver trips | `backend/src/modules/driver-trips/` | Active and mounted; list and start endpoints |
 | Driver wallet | `backend/src/modules/driver-wallet/` | Active and mounted |
 | Database schema and migrations | `backend/prisma/` | Active PostgreSQL/Prisma schema |

@@ -13,7 +13,7 @@ import {
   updateCompanySplitsSchema,
   companyIdParamSchema,
   listCompaniesQuerySchema,
-} from '../../src/modules/companies/index.js';
+} from '../../src/modules/admin-company-management/index.js';
 
 describe('createCompanySchema Validation Tests', () => {
   const validData = {

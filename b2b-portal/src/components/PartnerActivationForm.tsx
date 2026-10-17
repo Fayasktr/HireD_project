@@ -17,7 +17,7 @@ import {
 import { InputField, Button, InfoNotice } from './ui';
 import { HeaderLogo } from './HeaderLogo';
 import { useAuthStore } from '../store/useAuthStore';
-import { loginCompanyApi } from '../services/authService';
+import { loginCompanyApi, AuthApiError } from '../services/authService';
 
 // Strict RFC-compliant email regex: requires valid local-part, @, domain, and top-level domain (.com, .org, etc.)
 const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
@@ -42,12 +42,14 @@ export const PartnerActivationForm: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState('');
+  const [successMessage, setSuccessMessage] = useState('Login Successful!');
 
   const {
     register,
     handleSubmit,
     reset,
     setError,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -62,28 +64,48 @@ export const PartnerActivationForm: React.FC = () => {
   const loginMutation = useMutation({
     mutationFn: (credentials: LoginFormValues) => loginCompanyApi(credentials),
     onSuccess: (data, variables) => {
-      const email = data.user?.email || variables.email;
+      const email = data.user?.email || data.data?.user?.email || variables.email;
+      const userName = data.user?.name || data.data?.user?.name || 'Company Partner Admin';
+      const companyName =
+        data.user?.companyName || data.data?.user?.companyName || 'HireD Enterprise Partner';
+      const role = data.user?.role || data.data?.user?.role || 'Operations Lead';
+      const responseMsg = data.message || 'Login Successful!';
+
       setSubmittedEmail(email);
+      setSuccessMessage(responseMsg);
       setAuthUser({
         email,
-        name: data.user?.name || 'Company Partner Admin',
-        companyName: data.user?.companyName || 'HireD Enterprise Partner',
-        role: data.user?.role || 'Operations Lead',
+        name: userName,
+        companyName,
+        role,
       });
       setIsSuccess(true);
     },
-    onError: (error: Error) => {
+    onError: (error: unknown) => {
+      const authErr = error as AuthApiError;
+      const message =
+        authErr?.message || 'Authentication failed. Please verify your credentials.';
+
       setError('root', {
-        message: error.message || 'Authentication failed. Please verify your credentials.',
+        message,
       });
+
+      // Map backend validation field errors to corresponding form fields
+      if (authErr?.fieldErrors) {
+        if (authErr.fieldErrors.email) {
+          setError('email', { message: authErr.fieldErrors.email });
+        }
+        if (authErr.fieldErrors.password) {
+          setError('password', { message: authErr.fieldErrors.password });
+        }
+      }
     },
   });
 
   const onSubmit = (data: LoginFormValues) => {
-    // Console.log submitted data on the browser side as requested
-    console.log('[Company Login] Submitted form data on browser:', {
+    clearErrors('root');
+    console.log('[Company Login] Submitting credentials to login endpoint:', {
       email: data.email,
-      password: data.password,
       submittedAt: new Date().toISOString(),
     });
 
@@ -98,7 +120,7 @@ export const PartnerActivationForm: React.FC = () => {
             <div className="success-icon-wrapper">
               <CheckCircle2 className="success-icon" size={48} />
             </div>
-            <h2 className="success-title">Login Successful!</h2>
+            <h2 className="success-title">{successMessage || 'Login Successful!'}</h2>
             <p className="success-desc">
               Welcome back! Redirecting you to the HireD operations dashboard for{' '}
               <strong>{submittedEmail}</strong>.

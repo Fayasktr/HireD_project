@@ -46,4 +46,20 @@ class ApiConstants {
   /// `GET /drivers/me/trips/{id}/history-details`
   static String tripHistoryDetails(String tripId) =>
       '/drivers/me/trips/$tripId/history-details';
+
+  /// Profile read APIs under `/driver/me/*` (signed-in driver only).
+  static const String driverMe = '/driver/me';
+
+  /// `GET /driver/me/personal-info`
+  static const String driverPersonalInfo = '$driverMe/personal-info';
+
+  /// `GET /driver/me/vehicle`
+  static const String driverVehicle = '$driverMe/vehicle';
+
+  /// `GET /driver/me/documents`
+  static const String driverDocuments = '$driverMe/documents';
+
+  /// `GET /driver/me/documents/{type}` — `PCC` | `PAN` | `AADHAAR` | `DRIVING_LICENCE`
+  static String driverDocumentByType(String documentType) =>
+      '$driverDocuments/$documentType';
 }

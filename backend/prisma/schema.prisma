@@ -396,3 +396,23 @@ model DriverDocument {
   @@index([driverId, status])
   @@map("driver_documents")
 }
+
+model Company {
+  id                  String   @id @default(uuid()) @db.Uuid
+  companyName         String   @map("company_name") @db.VarChar(200)
+  contactPerson       String   @map("contact_person") @db.VarChar(150)
+  contactEmail        String   @unique @map("contact_email") @db.VarChar(255)
+  contactPhone        String   @map("contact_phone") @db.VarChar(30)
+  address             String   @db.Text
+  notes               String?  @db.Text
+  passwordHash        String   @map("password_hash") @db.VarChar(255)
+  driverSplitPercent  Decimal  @map("driver_split_percent") @db.Decimal(5, 2)
+  companySplitPercent Decimal  @map("company_split_percent") @db.Decimal(5, 2)
+  isActive            Boolean  @default(false) @map("is_active")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([companyName])
+  @@index([isActive])
+  @@map("companies")
+}

@@ -1,0 +1,246 @@
+/**
+ * ==============================================================================
+ * Companies Service: Domain Business Logic & Security Invariants (S in MVCS)
+ * File: companies.service.ts (Full Dot Notation per agent.md)
+ * Strict Dependency Inversion: Depends on ICompaniesRepository and IEmailService
+ * ==============================================================================
+ */
+
+import crypto from 'node:crypto';
+import argon2 from 'argon2';
+import { logger } from '../../../shared/utils/logger.util.js';
+import { DuplicateError, NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
+import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
+import {
+  ICompaniesService,
+  ICompaniesRepository,
+  CreateCompanyDto,
+  CreateCompanyResult,
+  CompanyEntity,
+  CompanyPublicDto,
+  UpdateCompanyStatusDto,
+  UpdateCompanyDetailsDto,
+  UpdateCompanySplitsDto,
+  ListCompaniesQueryDto,
+  PaginatedResult,
+} from '../types/companies.types.js';
+
+export class CompaniesService implements ICompaniesService {
+  constructor(
+    private readonly companiesRepository: ICompaniesRepository,
+    private readonly emailService: IEmailService = emailUtil
+  ) {}
+
+  /**
+   * Generates a temporary default password for newly registered corporate companies
+   * Format: <cleanName>@<4Digits> where 4Digits is from crypto.randomInt(1000, 10000)
+   */
+  public generateCompanyPassword(companyName: string): string {
+    const cleanName = companyName.replace(/[^a-zA-Z0-9]/g, '') || 'Company';
+    const fourDigits = crypto.randomInt(1000, 10000);
+    return `${cleanName}@${fourDigits}`;
+  }
+
+  /**
+   * Registers a new B2B company, generates initial credentials, hashes using Argon2id,
+   * creates account in inactive status (isActive: false), and dispatches welcome email via Brevo.
+   */
+  public async createCompany(dto: CreateCompanyDto): Promise<CreateCompanyResult> {
+    // 1. Guard against duplicate contact email
+    const existing = await this.companiesRepository.findByEmail(dto.contactEmail);
+    if (existing) {
+      throw new DuplicateError('Company', 'contactEmail', dto.contactEmail);
+    }
+
+    // 2. Generate temporary password and hash using Argon2id
+    const generatedPassword = this.generateCompanyPassword(dto.companyName);
+    const passwordHash = await argon2.hash(generatedPassword, {
+      type: argon2.argon2id,
+    });
+
+    // 3. Persist company entity with isActive = false enforced
+    const company = await this.companiesRepository.create({
+      companyName: dto.companyName,
+      contactPerson: dto.contactPerson,
+      contactEmail: dto.contactEmail,
+      contactPhone: dto.contactPhone,
+      address: dto.address,
+      notes: dto.notes ?? null,
+      passwordHash,
+      driverSplitPercent: dto.driverSplitPercent,
+      companySplitPercent: dto.companySplitPercent,
+      isActive: false, // Invariant: must be false on initial creation
+    });
+
+    logger.info(
+      {
+        companyId: company.id,
+        companyName: company.companyName,
+        contactEmail: company.contactEmail,
+      },
+      'Company entity successfully persisted'
+    );
+
+    // 4. Send welcome email with credentials via Brevo
+    let emailDispatched = false;
+    try {
+      const emailResult = await this.emailService.sendCompanyWelcomeEmail({
+        toEmail: company.contactEmail,
+        toName: company.contactPerson,
+        companyName: company.companyName,
+        password: generatedPassword,
+        driverSplitPercent: company.driverSplitPercent,
+        companySplitPercent: company.companySplitPercent,
+      });
+
+      emailDispatched = emailResult.success;
+      if (!emailResult.success) {
+        logger.warn(
+          {
+            companyId: company.id,
+            error: emailResult.error,
+          },
+          'Company registered, but Brevo welcome email failed to dispatch'
+        );
+      }
+    } catch (err: unknown) {
+      logger.warn(
+        {
+          companyId: company.id,
+          err,
+        },
+        'Company registered, but an error occurred during welcome email dispatch'
+      );
+      emailDispatched = false;
+    }
+
+    return {
+      company: company.toJSON(),
+      emailDispatched,
+      generatedPassword,
+    };
+  }
+
+  /**
+   * Retrieves company by primary UUID identifier
+   */
+  public async getCompanyById(id: string): Promise<CompanyEntity> {
+    const company = await this.companiesRepository.findById(id);
+    if (!company) {
+      throw new NotFoundError('Company', id);
+    }
+    return company;
+  }
+
+  /**
+   * Updates company active status (Point A: US-014)
+   */
+  public async updateCompanyStatus(id: string, dto: UpdateCompanyStatusDto): Promise<CompanyPublicDto> {
+    const company = await this.companiesRepository.findById(id);
+    if (!company) {
+      throw new NotFoundError('Company', id);
+    }
+
+    const updated = await this.companiesRepository.updateStatus(id, dto.isActive);
+
+    logger.info(
+      {
+        companyId: id,
+        previousStatus: company.isActive,
+        newStatus: dto.isActive,
+        reason: dto.reason,
+      },
+      'Company status updated successfully'
+    );
+
+    return updated.toJSON();
+  }
+
+  /**
+   * Updates company profile details (Point B: US-013)
+   */
+  public async updateCompanyDetails(id: string, dto: UpdateCompanyDetailsDto): Promise<CompanyPublicDto> {
+    const company = await this.companiesRepository.findById(id);
+    if (!company) {
+      throw new NotFoundError('Company', id);
+    }
+
+    if (dto.companyName && dto.companyName.trim().toLowerCase() !== company.companyName.toLowerCase()) {
+      const existing = await this.companiesRepository.findByName(dto.companyName.trim());
+      if (existing && existing.id !== id) {
+        throw new DuplicateError('Company', 'companyName', dto.companyName.trim());
+      }
+    }
+
+    const updated = await this.companiesRepository.update(id, dto);
+
+    logger.info(
+      {
+        companyId: id,
+        updatedFields: Object.keys(dto),
+      },
+      'Company details updated successfully'
+    );
+
+    return updated.toJSON();
+  }
+
+  /**
+   * Updates company commission split percentages (Point C: US-016 / US-ADM-12)
+   */
+  public async updateCompanySplits(id: string, dto: UpdateCompanySplitsDto): Promise<CompanyPublicDto> {
+    const company = await this.companiesRepository.findById(id);
+    if (!company) {
+      throw new NotFoundError('Company', id);
+    }
+
+    if (!CompanyEntity.validateSplitPercentages(dto.driverSplitPercent, dto.companySplitPercent)) {
+      throw new BadRequestError('The sum of driverSplitPercent and companySplitPercent must equal 100.00');
+    }
+
+    const updated = await this.companiesRepository.updateSplits(
+      id,
+      dto.driverSplitPercent,
+      dto.companySplitPercent
+    );
+
+    logger.info(
+      {
+        companyId: id,
+        driverSplitPercent: dto.driverSplitPercent,
+        companySplitPercent: dto.companySplitPercent,
+      },
+      'Company commission splits updated successfully'
+    );
+
+    return updated.toJSON();
+  }
+
+  /**
+   * Lists companies with pagination and optional filtering by isActive and search term
+   */
+  public async listCompanies(query: ListCompaniesQueryDto): Promise<PaginatedResult<CompanyPublicDto>> {
+    const page = query.page && query.page > 0 ? Number(query.page) : 1;
+    const limit = query.limit && query.limit > 0 ? Math.min(Number(query.limit), 100) : 10;
+    const skip = (page - 1) * limit;
+
+    const { items, total } = await this.companiesRepository.findAndCountAll({
+      skip,
+      take: limit,
+      search: query.search,
+      isActive: query.isActive,
+    });
+
+    const totalPages = Math.ceil(total / limit) || 0;
+
+    return {
+      items: items.map((c) => c.toJSON()),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+      },
+    };
+  }
+}

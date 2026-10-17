@@ -194,36 +194,18 @@ class _DayMarker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showTripDot = day.isTripAssigned && !day.isUnavailable;
-
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: _decoration,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            '${day.date.day}',
-            style: AppTextStyles.bodyMedium(
-              color: _textColor,
-              fontWeight: FontWeight.w600,
-              height: 1,
-            ),
-          ),
-          if (showTripDot) ...[
-            const SizedBox(height: AppDimensions.space2),
-            Container(
-              width: AppDimensions.space6,
-              height: AppDimensions.space6,
-              decoration: const BoxDecoration(
-                color: AppColors.primary,
-                shape: BoxShape.circle,
-              ),
-            ),
-          ],
-        ],
+      child: Text(
+        '${day.date.day}',
+        style: AppTextStyles.bodyMedium(
+          color: _textColor,
+          fontWeight: FontWeight.w600,
+          height: 1,
+        ),
       ),
     );
   }
@@ -231,6 +213,7 @@ class _DayMarker extends StatelessWidget {
   Color get _textColor {
     if (day.isPendingUnavailable) return AppColors.primary;
     if (day.isSavedUnavailable) return AppColors.error;
+    if (day.isTripAssigned) return AppColors.successDark;
     if (day.isPastOrToday && !day.isToday) return AppColors.textMuted;
     return AppColors.textPrimary;
   }
@@ -251,6 +234,13 @@ class _DayMarker extends StatelessWidget {
     if (day.isSavedUnavailable) {
       return const BoxDecoration(
         color: AppColors.errorContainer,
+        shape: BoxShape.circle,
+      );
+    }
+    // Trip-assigned — soft green fill (same shape language as unavailable).
+    if (day.isTripAssigned) {
+      return const BoxDecoration(
+        color: AppColors.successLight,
         shape: BoxShape.circle,
       );
     }

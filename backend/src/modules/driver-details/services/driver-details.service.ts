@@ -4,8 +4,6 @@ import { DriverDocumentType, REQUIRED_DOCUMENTS } from '../../driver-onboarding/
 import { IDriverDetailsRepository } from '../repositories/driver-details.repository.js';
 import { DriverDetailsDocument, DriverDocumentDetails, DriverPersonalInfo, DriverVehicleInfo } from '../types/driver-details.types.js';
 
-const VIEWABLE_DOCUMENT_STATUSES = new Set(['UPLOADED', 'PENDING_REVIEW', 'APPROVED', 'REJECTED']);
-
 export interface IDriverDetailsService {
   getPersonalInfo(driverId: string): Promise<DriverPersonalInfo>;
   getVehicleInfo(driverId: string): Promise<DriverVehicleInfo>;
@@ -49,7 +47,9 @@ export class DriverDetailsService implements IDriverDetailsService {
 
   private async toDocumentDetails(documentType: DriverDocumentType, side: DriverDocumentDetails['side'], document?: DriverDetailsDocument): Promise<DriverDocumentDetails> {
     if (!document) return { documentType, side, status: 'MISSING', originalFileName: null, contentType: null, sizeBytes: null, submittedAt: null, reviewedAt: null, rejectionReason: null, viewUrl: null, viewUrlExpiresAt: null };
-    const view = VIEWABLE_DOCUMENT_STATUSES.has(document.status) ? await this.storage.createDownloadUrl(document.objectKey) : null;
+    // A pending-upload record already has a driver-owned object key. Signing it lets a driver
+    // view a file that reached S3 before the client completed its metadata confirmation.
+    const view = await this.storage.createDownloadUrl(document.objectKey);
     return {
       documentType, side, status: document.status, originalFileName: document.originalFileName,
       contentType: document.contentType, sizeBytes: document.sizeBytes, submittedAt: document.submittedAt,

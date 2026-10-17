@@ -39,16 +39,17 @@ describe('Driver details', () => {
     expect(vehicle.vehicle).toEqual({ vehicleType: 'SUV_XL', vehicleNumber: 'KL-07-AB-1234', vehicleModel: 'Toyota Innova Crysta' });
   });
 
-  it('returns all required document slots and fresh signed URLs only for uploaded documents', async () => {
+  it('returns all required document slots and fresh signed URLs for every stored document', async () => {
     const storage = makeStorage();
     const result = await new DriverDetailsService(makeRepository(), storage).getDocuments('driver-1');
 
     expect(result).toHaveLength(6);
     expect(result.find((document) => document.documentType === 'PAN')).toMatchObject({ viewUrl: 'https://s3.example.test/view', viewUrlExpiresAt: '2026-10-20T00:00:00.000Z' });
-    expect(result.find((document) => document.documentType === 'PCC')).toMatchObject({ status: 'PENDING_UPLOAD', viewUrl: null, viewUrlExpiresAt: null });
+    expect(result.find((document) => document.documentType === 'PCC')).toMatchObject({ status: 'PENDING_UPLOAD', viewUrl: 'https://s3.example.test/view', viewUrlExpiresAt: '2026-10-20T00:00:00.000Z' });
     expect(result.find((document) => document.documentType === 'AADHAAR' && document.side === 'FRONT')).toMatchObject({ status: 'MISSING', viewUrl: null });
-    expect(storage.createDownloadUrl).toHaveBeenCalledTimes(1);
+    expect(storage.createDownloadUrl).toHaveBeenCalledTimes(2);
     expect(storage.createDownloadUrl).toHaveBeenCalledWith('driver-documents/driver-1/PAN/SINGLE/file');
+    expect(storage.createDownloadUrl).toHaveBeenCalledWith('driver-documents/driver-1/PCC/SINGLE/file');
   });
 
   it('returns both Aadhaar sides when only Aadhaar is requested', async () => {

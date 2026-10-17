@@ -70,6 +70,8 @@ and driving licence responses contain their `FRONT` and `BACK` entries.
 }
 ```
 
-Each documents request creates fresh short-lived `viewUrl` values for uploaded or reviewed files.
-`viewUrl` is `null` for `MISSING` or `PENDING_UPLOAD` records. The API never returns S3 object
-keys. Invalid/missing tokens return `401`; unsupported document types return `422`.
+Each documents request creates fresh short-lived `viewUrl` values for every stored document,
+including a `PENDING_UPLOAD` record. `viewUrl` is `null` only for a `MISSING` document slot. A
+pending-upload URL can return S3's not-found response until the direct upload finishes. The API
+never returns S3 object keys. Invalid/missing tokens return `401`; unsupported document types
+return `422`.

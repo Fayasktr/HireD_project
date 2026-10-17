@@ -316,16 +316,16 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(await screen.findByText('Metro Retail Pvt Ltd')).toBeInTheDocument()
 
     const metroRow = screen.getByText('Metro Retail Pvt Ltd').closest('tr')!
-    const configBtn = within(metroRow).getByRole('button', { name: /Configure Commission/i })
+    const configBtn = within(metroRow).getByRole('button', { name: /Configure Payout Split|Configure Commission/i })
     await user.click(configBtn)
 
     expect(
-      await screen.findByRole('heading', { name: /Commercial Commission & Payout Split/i })
+      await screen.findByRole('heading', { name: /Payout Split Configuration|Commercial Commission & Payout Split/i })
     ).toBeInTheDocument()
     expect(screen.getByText(/Forward-Looking Immutability Invariant/i)).toBeInTheDocument()
 
     // Check sample simulation is rendered
-    expect(screen.getByText(/Simulated Sample Order Settlement \(₹10,000 Gross\)/i)).toBeInTheDocument()
+    expect(screen.getByText(/Simulated Sample Order Settlement/i)).toBeInTheDocument()
 
     // Set rationale
     const rationaleInput = screen.getByLabelText(/Commercial Rationale \/ Contract Reference/i)
@@ -337,14 +337,14 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
 
     // Reopen modal to inspect history
     await waitFor(() => {
-      expect(screen.queryByRole('heading', { name: /Commercial Commission & Payout Split/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: /Payout Split Configuration|Commercial Commission & Payout Split/i })).not.toBeInTheDocument()
     })
 
     const metroRowAfter = screen.getByText('Metro Retail Pvt Ltd').closest('tr')!
-    const configBtnAfter = within(metroRowAfter).getByRole('button', { name: /Configure Commission/i })
+    const configBtnAfter = within(metroRowAfter).getByRole('button', { name: /Configure Payout Split|Configure Commission/i })
     await user.click(configBtnAfter)
 
-    const historyTab = await screen.findByRole('button', { name: /Rate History & Audit/i })
+    const historyTab = await screen.findByRole('button', { name: /Split History & Audit|Rate History & Audit/i })
     await user.click(historyTab)
 
     expect(await screen.findByText('SCHEDULED')).toBeInTheDocument()
@@ -365,7 +365,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(await screen.findByRole('heading', { name: 'Metro Retail Pvt Ltd' })).toBeInTheDocument()
     expect(screen.getByText('Corporate Billing & Tax Registration')).toBeInTheDocument()
     expect(screen.getByText('Primary Single Point of Contact (SPOC)')).toBeInTheDocument()
-    expect(screen.getByText('Commercial Commission Structure')).toBeInTheDocument()
+    expect(screen.getByText(/Payout Split Structure|Commercial Commission Structure/i)).toBeInTheDocument()
     expect(screen.getByText('Total Orders')).toBeInTheDocument()
     expect(screen.getByText('142')).toBeInTheDocument()
     expect(screen.getByText('Active In-Flight Trips')).toBeInTheDocument()

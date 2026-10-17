@@ -219,10 +219,10 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
                   <Percent className="w-4 h-4 text-[#4F46E5]" />
-                  <span>Commercial Commission Structure</span>
+                  <span>Payout Split Structure</span>
                 </h3>
                 <span className="text-[11px] font-semibold text-indigo-700 bg-indigo-100/80 px-2.5 py-0.5 rounded-full">
-                  Active Contract
+                  Active Payout Split
                 </span>
               </div>
 
@@ -271,7 +271,7 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
               onClick={() => onConfigCommission(company)}
             >
               <SlidersHorizontal className="w-4 h-4 mr-2" />
-              <span>Update Split</span>
+              <span>Payout Split</span>
             </Button>
 
             <Button

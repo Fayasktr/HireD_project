@@ -183,15 +183,15 @@ export const B2BTable: React.FC<B2BTableProps> = ({
 
                     <button
                       type="button"
-                      aria-label="Configure Commission"
-                      title="Configure Commission & Rates"
+                      aria-label="Configure Payout Split"
+                      title="Configure Payout Split & Rates"
                       onClick={(e) => {
                         e.stopPropagation()
                         onConfigCommission(company)
                       }}
-                      className="p-2 text-gray-400 hover:text-indigo-600 rounded-xl hover:bg-indigo-50 transition-colors cursor-pointer"
+                      className="p-1.5 text-gray-400 hover:text-indigo-600 rounded-lg hover:bg-indigo-50 transition-colors cursor-pointer"
                     >
-                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <SlidersHorizontal className="w-4 h-4" />
                     </button>
 
                     <button

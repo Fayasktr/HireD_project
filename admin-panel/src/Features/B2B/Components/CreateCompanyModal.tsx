@@ -21,6 +21,7 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
   onSuccess,
 }) => {
   const [step, setStep] = useState<1 | 2>(1)
+  const [simulationAmount, setSimulationAmount] = useState<number>(10000)
   const [formData, setFormData] = useState<CreateCompanyFormValues>({
     name: '',
     gstin: '',
@@ -39,6 +40,7 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
 
   const resetForm = () => {
     setStep(1)
+    setSimulationAmount(10000)
     setFormData({
       name: '',
       gstin: '',
@@ -271,10 +273,15 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
 
                 <Input
                   label="Phone Number"
-                  placeholder="e.g. +919876543201"
+                  placeholder="e.g. 9876543201"
                   value={formData.spocPhone}
-                  onChange={(e) => setFormData({ ...formData, spocPhone: e.target.value })}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, '').slice(0, 10)
+                    setFormData({ ...formData, spocPhone: digits })
+                  }}
                   error={errors.spocPhone}
+                  maxLength={10}
+                  helperText="10-digit mobile number"
                   required
                 />
               </div>
@@ -402,23 +409,44 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
 
               {/* Sample Order Simulation Preview */}
               <div className="p-5 bg-white rounded-2xl border border-indigo-100/90 shadow-2xs space-y-3.5">
-                <div className="flex items-center justify-between">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                    Simulated Sample Order Settlement (Order: ₹10,000 Gross)
-                  </p>
-                  <span className="text-xs text-gray-400 font-medium">Automatic Net Split</span>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                      Simulated Sample Order Settlement (Order: ₹{simulationAmount.toLocaleString('en-IN')} Gross)
+                    </p>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Illustrative benchmark. Actual order payouts are dynamically calculated based on the specific freight fare.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 self-start sm:self-auto">
+                    <span className="text-[11px] text-gray-400 font-medium">Test Value:</span>
+                    {[5000, 10000, 25000].map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => setSimulationAmount(amt)}
+                        className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all cursor-pointer ${
+                          simulationAmount === amt
+                            ? 'bg-indigo-100 text-indigo-700'
+                            : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                        }`}
+                      >
+                        ₹{amt / 1000}k
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-100">
                     <span className="text-xs font-medium text-emerald-700">Driver Payout ({formData.driverSharePct}%)</span>
                     <p className="text-2xl font-extrabold text-emerald-900 mt-1">
-                      ₹{(10000 * (formData.driverSharePct / 100)).toLocaleString('en-IN')}
+                      ₹{Math.round(simulationAmount * (formData.driverSharePct / 100)).toLocaleString('en-IN')}
                     </p>
                   </div>
                   <div className="p-4 rounded-xl bg-indigo-50/80 border border-indigo-100">
                     <span className="text-xs font-medium text-indigo-700">HireD Revenue ({formData.hiredSharePct}%)</span>
                     <p className="text-2xl font-extrabold text-indigo-900 mt-1">
-                      ₹{(10000 * (formData.hiredSharePct / 100)).toLocaleString('en-IN')}
+                      ₹{Math.round(simulationAmount * (formData.hiredSharePct / 100)).toLocaleString('en-IN')}
                     </p>
                   </div>
                 </div>

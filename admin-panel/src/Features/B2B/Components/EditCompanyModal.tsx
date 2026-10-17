@@ -195,10 +195,15 @@ function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) 
 
           <Input
             label="Phone Number"
-            placeholder="Operational contact phone"
+            placeholder="e.g. 9876543201"
             value={formData.spocPhone}
-            onChange={(e) => handleInputChange('spocPhone', e.target.value)}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, '').slice(0, 10)
+              handleInputChange('spocPhone', digits)
+            }}
             error={errors.spocPhone}
+            maxLength={10}
+            helperText="10-digit mobile number"
             required
           />
         </div>

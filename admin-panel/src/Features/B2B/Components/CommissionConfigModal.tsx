@@ -124,7 +124,7 @@ function CommissionConfigContent({
           }`}
         >
           <TrendingUp className="w-4 h-4" />
-          <span>Configure Rates</span>
+          <span>Configure Split & Rates</span>
         </button>
         <button
           type="button"
@@ -136,7 +136,7 @@ function CommissionConfigContent({
           }`}
         >
           <History className="w-4 h-4" />
-          <span>Rate History & Audit ({historyList.length})</span>
+          <span>Split History & Audit ({historyList.length})</span>
         </button>
       </div>
 
@@ -431,7 +431,7 @@ export const CommissionConfigModal: React.FC<CommissionConfigModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Commercial Commission & Payout Split"
+      title="Payout Split Configuration"
       description={`Manage payout splits and forward-looking rates for ${company.name}.`}
       className="max-w-3xl"
     >

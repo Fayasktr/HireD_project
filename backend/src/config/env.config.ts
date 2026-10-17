@@ -27,6 +27,9 @@ const envSchema = z.object({
   BREVO_API_KEY: z.string().default('mock_brevo_api_key_for_testing'),
   BREVO_SENDER_EMAIL: z.string().email().default('software.venkitesh.in@gmail.com'),
   BREVO_SENDER_NAME: z.string().default('HireD Operations Desk'),
+  WEBAUTHN_RP_ID: z.string().default('localhost'),
+  WEBAUTHN_RP_NAME: z.string().default('HireD B2B Portal'),
+  WEBAUTHN_ORIGIN: z.string().default('http://localhost:3000'),
 }).superRefine((value, context) => {
   if (value.NODE_ENV !== 'production') return;
   for (const field of ['ONBOARDING_JWT_SECRET', 'AWS_REGION', 'S3_DRIVER_DOCUMENTS_BUCKET'] as const) {

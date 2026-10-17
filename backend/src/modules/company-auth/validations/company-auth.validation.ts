@@ -1,0 +1,88 @@
+/**
+ * ==============================================================================
+ * Company Auth Zod Validation Schemas
+ * File: company-auth.validation.ts (Full Dot Notation per agent.md)
+ * Fail-Fast Input Sanitization & Invariants at HTTP Boundary
+ * ==============================================================================
+ */
+
+import { z } from 'zod';
+
+export const companyLoginSchema = z
+  .object({
+    email: z
+      .string({ required_error: 'Corporate email is required' })
+      .trim()
+      .toLowerCase()
+      .email('Invalid email address format'),
+    password: z
+      .string({ required_error: 'Password is required' })
+      .min(1, 'Password cannot be empty'),
+    clientTimestamp: z.string().datetime({ message: 'clientTimestamp must be a valid ISO 8601 string' }).optional(),
+    website_url_hp: z.string().optional(),
+  })
+  .strict();
+
+export const companySetupPasswordSchema = z
+  .object({
+    currentPassword: z
+      .string({ required_error: 'Current password is required' })
+      .min(1, 'Current password cannot be empty'),
+    newPassword: z
+      .string({ required_error: 'New password is required' })
+      .min(10, 'New password must be at least 10 characters')
+      .regex(/[A-Z]/, 'New password must contain at least one uppercase letter')
+      .regex(/[a-z]/, 'New password must contain at least one lowercase letter')
+      .regex(/[0-9]/, 'New password must contain at least one number')
+      .regex(/[^A-Za-z0-9]/, 'New password must contain at least one special character'),
+    confirmPassword: z.string({ required_error: 'Confirm password is required' }),
+    clientTimestamp: z.string().datetime({ message: 'clientTimestamp must be a valid ISO 8601 string' }).optional(),
+  })
+  .strict()
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'New password and confirm password do not match',
+    path: ['confirmPassword'],
+  })
+  .refine((data) => data.newPassword !== data.currentPassword, {
+    message: 'New password must be different from current temporary password',
+    path: ['newPassword'],
+  });
+
+export const passkeyLoginOptionsSchema = z
+  .object({
+    email: z
+      .string({ required_error: 'Email is required for passkey login' })
+      .trim()
+      .toLowerCase()
+      .email('Invalid email address format'),
+  })
+  .strict();
+
+export const passkeyRegisterVerifySchema = z
+  .object({
+    response: z.record(z.any(), { required_error: 'WebAuthn registration response is required' }),
+    deviceName: z
+      .string({ required_error: 'Device name is required' })
+      .trim()
+      .min(2, 'Device name must be at least 2 characters')
+      .max(150, 'Device name cannot exceed 150 characters'),
+  })
+  .strict();
+
+export const passkeyLoginVerifySchema = z
+  .object({
+    email: z
+      .string({ required_error: 'Email is required' })
+      .trim()
+      .toLowerCase()
+      .email('Invalid email address format'),
+    response: z.record(z.any(), { required_error: 'WebAuthn authentication response is required' }),
+    clientTimestamp: z.string().datetime({ message: 'clientTimestamp must be a valid ISO 8601 string' }).optional(),
+  })
+  .strict();
+
+export const passkeyIdParamSchema = z
+  .object({
+    id: z.string().uuid('Invalid passkey ID format. Must be a valid UUID'),
+  })
+  .strict();

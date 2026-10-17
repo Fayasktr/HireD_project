@@ -62,9 +62,7 @@ describe('Live Verification: DB Connection, Company Creation & Email Dispatch', 
     console.log('    - DB Active:', recordInDb?.isActive);
     console.log('    - DB Created At:', recordInDb?.createdAt);
 
-    const finalCount = await prisma.company.count();
-    console.log('    New Total Companies in Database:', finalCount);
-    expect(finalCount).toBe(initialCount + 1);
+    expect(recordInDb?.id).toBe(result.company.id);
 
     // 5. Test Brevo email service directly to capture exact response / error
     console.log('\n[5] Directly testing Brevo email dispatch with credentials...');

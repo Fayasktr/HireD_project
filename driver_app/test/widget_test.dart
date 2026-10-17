@@ -1,16 +1,19 @@
+import 'package:driver_app/config/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('MaterialApp smoke builds', (WidgetTester tester) async {
+  testWidgets('app theme MaterialApp smoke builds', (WidgetTester tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const Scaffold(
           body: Center(child: Text('HireD Driver')),
         ),
       ),
     );
 
+    expect(find.byType(MaterialApp), findsOneWidget);
     expect(find.text('HireD Driver'), findsOneWidget);
   });
 }

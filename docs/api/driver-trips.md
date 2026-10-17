@@ -1,8 +1,7 @@
 # Driver Trips API
 
-This document describes the currently implemented driver trip endpoints. Active-trip listing,
-trip start, trip closure, and in-trip expenses are available; concerns, emergencies, and realtime
-updates are not yet implemented.
+This document describes the currently implemented driver trip endpoints, including concern
+submission and concern history. Realtime updates and concern attachments are not implemented.
 
 Base URL:
 
@@ -109,6 +108,133 @@ When the driver has no active trips, `data.trips` is an empty array.
 
 The client should render the returned display fields rather than rebuilding company, route,
 contact, or schedule labels locally.
+
+## Report a concern
+
+Creates a concern for a trip owned by the authenticated driver. Creating a concern does not cancel,
+reassign, start, or close the trip. New concerns always have status `PENDING_REVIEW`.
+
+```http
+POST /api/v1/driver/trips/:tripId/concerns
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+```
+
+### Request
+
+```json
+{
+  "type": "EMERGENCY",
+  "reason": "FLAT_TIRE",
+  "description": "Rear tire punctured near pickup.",
+  "location": {
+    "latitude": 9.9816,
+    "longitude": 76.2999
+  }
+}
+```
+
+For a pre-trip concern, use an assigned trip and one of these reasons:
+`SCHEDULE_CONFLICT`, `FAMILY_EMERGENCY`, `VEHICLE_ISSUE`, `UNABLE_TO_REACH_PICKUP`, or `OTHER`.
+For an emergency, use an ongoing trip and one of these reasons: `ACCIDENT`, `FLAT_TIRE`,
+`VEHICLE_BREAKDOWN`, `MEDICAL_EMERGENCY`, `POLICE_ISSUE`, or `OTHER`.
+
+| Field | Requirements |
+| --- | --- |
+| `type` | Required: `PRE_TRIP` or `EMERGENCY`. |
+| `reason` | Required and must belong to the selected type. |
+| `description` | Required after trimming; 10–300 characters. |
+| `location` | Optional and accepted only for `EMERGENCY`. Omit it when GPS is unavailable. |
+| `location.latitude` | Number from `-90` through `90`. |
+| `location.longitude` | Number from `-180` through `180`. |
+
+The path `tripId` is the only trip identifier required. Unknown fields and a trip UUID that is not
+owned by the authenticated driver are rejected.
+
+### Success response
+
+HTTP `201`:
+
+```json
+{
+  "success": true,
+  "message": "Concern created successfully",
+  "concernId": "1d52b7b5-4595-47b2-a31d-4b53f2503e89",
+  "status": "PENDING_REVIEW"
+}
+```
+
+### Concern errors
+
+| HTTP status | When |
+| --- | --- |
+| `400` | Invalid type, reason, description, location, trip UUID, or unknown field. |
+| `401` | Driver access token is missing, invalid, or expired. |
+| `403` | The trip exists but is assigned to another driver. |
+| `404` | The trip does not exist. |
+| `409` | The trip is in the wrong state: pre-trip requires `assigned`; emergency requires `ongoing`. |
+
+## Get concern history
+
+Returns only concerns created by the authenticated driver, newest first. The response is a raw JSON
+array rather than the standard success envelope.
+
+```http
+GET /api/v1/driver/concerns
+Authorization: Bearer <accessToken>
+```
+
+Optional filters are `tripId`, `type` (`PRE_TRIP` or `EMERGENCY`), and `status`
+(`PENDING_REVIEW`, `APPROVED`, or `REJECTED`).
+
+```http
+GET /api/v1/driver/concerns?type=EMERGENCY&status=PENDING_REVIEW
+Authorization: Bearer <accessToken>
+```
+
+### Success response
+
+HTTP `200`:
+
+```json
+[
+  {
+    "id": "1d52b7b5-4595-47b2-a31d-4b53f2503e89",
+    "tripId": "8f6d2e1b-55b2-4e6d-8fc9-6e8c3c2f30a1",
+    "type": "EMERGENCY",
+    "reason": "FLAT_TIRE",
+    "description": "Rear tire punctured near pickup.",
+    "status": "PENDING_REVIEW",
+    "createdAt": "2026-10-16T06:45:00.000Z",
+    "location": {
+      "latitude": 9.9816,
+      "longitude": 76.2999
+    }
+  }
+]
+```
+
+`location` is `null` when no location was captured. The list supports the same `401` authentication
+error as other driver endpoints and returns `400` for invalid filters.
+
+## Get support contact
+
+Returns the configured contact details used by the app's Contact Support action. The phone number is
+configured with the backend `SUPPORT_PHONE` environment variable and is returned in E.164 format.
+
+```http
+GET /api/v1/driver/support-contact
+Authorization: Bearer <accessToken>
+```
+
+HTTP `200`:
+
+```json
+{
+  "phone": "+919847012345",
+  "email": "support@hired.example"
+}
+```
 
 ## Start a trip
 
@@ -388,8 +514,9 @@ curl http://localhost:3000/api/v1/driver/trips \
 
 The endpoints require the Trips migrations, including `20261014100000_add_trips`,
 `20261014110000_add_trip_start_details`, and `20261014120000_add_pending_trip_selfie_upload`.
-`20261014130000_add_trip_expenses` is also required for expenses. Deploy pending migrations before
-calling the APIs in a new environment:
+`20261014130000_add_trip_expenses` is also required for expenses. Concern endpoints additionally
+require `20261016030000_add_driver_concerns`. Deploy pending migrations before calling the APIs in
+a new environment:
 
 ```bash
 cd backend

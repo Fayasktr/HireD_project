@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BadRequestError } from '../../../shared/errors/app.error.js';
-import { AddTripExpenseDto, CloseTripDto, RaiseTripConcernDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartTripDto } from '../types/driver-trips.types.js';
+import { AddTripExpenseDto, CloseTripDto, CreateDriverConcernDto, RaiseTripConcernDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartTripDto } from '../types/driver-trips.types.js';
 
 const coordinatesSchema = z.object({
   latitude: z.number().finite().min(-90).max(90),
@@ -40,6 +40,21 @@ const raiseTripConcernSchema = z.object({
   if (value.reason === 'other' && value.description === null) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ['description'], message: 'Description is required when reason is other' });
   }
+});
+const createDriverConcernSchema = z.object({
+  type: z.enum(['PRE_TRIP', 'EMERGENCY']),
+  reason: z.enum([
+    'SCHEDULE_CONFLICT', 'FAMILY_EMERGENCY', 'VEHICLE_ISSUE', 'UNABLE_TO_REACH_PICKUP',
+    'ACCIDENT', 'FLAT_TIRE', 'VEHICLE_BREAKDOWN', 'MEDICAL_EMERGENCY', 'POLICE_ISSUE', 'OTHER',
+  ]),
+  description: z.string().trim().min(10).max(300),
+  location: coordinatesSchema.optional(),
+}).strict().superRefine((value, context) => {
+  const preTripReasons = new Set(['SCHEDULE_CONFLICT', 'FAMILY_EMERGENCY', 'VEHICLE_ISSUE', 'UNABLE_TO_REACH_PICKUP', 'OTHER']);
+  const emergencyReasons = new Set(['ACCIDENT', 'FLAT_TIRE', 'VEHICLE_BREAKDOWN', 'MEDICAL_EMERGENCY', 'POLICE_ISSUE', 'OTHER']);
+  const allowed = value.type === 'PRE_TRIP' ? preTripReasons : emergencyReasons;
+  if (!allowed.has(value.reason)) context.addIssue({ code: z.ZodIssueCode.custom, path: ['reason'], message: 'Reason does not belong to the selected concern type' });
+  if (value.type === 'PRE_TRIP' && value.location) context.addIssue({ code: z.ZodIssueCode.custom, path: ['location'], message: 'Location is only supported for emergency concerns' });
 });
 
 export function parseStartTripRequest(tripId: string, body: unknown): { tripId: string; dto: StartTripDto } {
@@ -91,6 +106,22 @@ export function parseAddTripExpenseRequest(tripId: string, body: unknown): { tri
 
 export function parseRaiseTripConcernRequest(tripId: string, body: unknown): { tripId: string; dto: RaiseTripConcernDto } {
   return parseTripRequest(tripId, body, raiseTripConcernSchema);
+}
+
+export function parseCreateDriverConcernRequest(tripId: string, body: unknown): { tripId: string; dto: CreateDriverConcernDto } {
+  return parseTripRequest(tripId, body, createDriverConcernSchema);
+}
+
+export function parseDriverConcernFilters(query: unknown): { tripId?: string; type?: string; status?: string } {
+  const result = z.object({
+    tripId: tripIdSchema.optional(),
+    type: z.enum(['PRE_TRIP', 'EMERGENCY']).optional(),
+    status: z.enum(['PENDING_REVIEW', 'APPROVED', 'REJECTED']).optional(),
+  }).strict().safeParse(query);
+  if (!result.success) {
+    throw new BadRequestError('Invalid concern filters', result.error.errors.map((issue) => ({ field: issue.path.join('.'), message: issue.message })));
+  }
+  return result.data;
 }
 
 export function parseExpenseReceiptUploadRequest(

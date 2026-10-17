@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { IDriverTripsRepository, TripRecord } from '../repositories/driver-trips.repository.js';
-import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/errors/app.error.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../../shared/errors/app.error.js';
 import { PrivateObjectStorage } from '../../driver-onboarding/services/s3-document-storage.service.js';
-import { AddTripExpenseDto, CloseTripDto, DriverTrip, DriverTripsResult, ExpenseReceiptUploadResult, RaiseTripConcernDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartSelfieUploadResult, StartTripDto, TripStatus } from '../types/driver-trips.types.js';
+import { AddTripExpenseDto, CloseTripDto, CreateDriverConcernDto, DriverConcern, DriverTrip, DriverTripsResult, ExpenseReceiptUploadResult, RaiseTripConcernDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartSelfieUploadResult, StartTripDto, TripStatus } from '../types/driver-trips.types.js';
 
 const DISPLAY_TIME_ZONE = 'Asia/Kolkata';
 const ALLOWED_SELFIE_CONTENT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -18,6 +18,8 @@ export interface IDriverTripsService {
   closeTrip(driverId: string, tripId: string, dto: CloseTripDto): Promise<DriverTrip>;
   requestExpenseReceiptUpload(driverId: string, tripId: string, dto: RequestExpenseReceiptUploadDto): Promise<ExpenseReceiptUploadResult>;
   addExpense(driverId: string, tripId: string, dto: AddTripExpenseDto): Promise<void>;
+  createConcern(driverId: string, tripId: string, dto: CreateDriverConcernDto): Promise<DriverConcern>;
+  getConcerns(driverId: string, filters?: { tripId?: string; type?: string; status?: string }): Promise<DriverConcern[]>;
 }
 
 export class DriverTripsService implements IDriverTripsService {
@@ -40,6 +42,26 @@ export class DriverTripsService implements IDriverTripsService {
     if (!(await this.repository.markConcernPending(tripId, driverId, dto))) {
       throw new ConflictError('Trip is no longer assigned');
     }
+  }
+
+  async createConcern(driverId: string, tripId: string, dto: CreateDriverConcernDto): Promise<DriverConcern> {
+    const trip = await this.repository.findByIdForDriver(tripId, driverId);
+    if (!trip) {
+      const unscopedTrip = this.repository.findById ? await this.repository.findById(tripId) : null;
+      if (!unscopedTrip) throw new NotFoundError('Trip', tripId);
+      throw new ForbiddenError('Trip is not assigned to this driver');
+    }
+    const expectedStatus = dto.type === 'PRE_TRIP' ? 'ASSIGNED' : 'ONGOING';
+    if (trip.status !== expectedStatus) {
+      throw new ConflictError(dto.type === 'PRE_TRIP'
+        ? 'Pre-trip concerns can only be reported on assigned trips'
+        : 'Emergency concerns can only be reported on ongoing trips');
+    }
+    return this.repository.createDriverConcern(tripId, driverId, dto);
+  }
+
+  async getConcerns(driverId: string, filters?: { tripId?: string; type?: string; status?: string }): Promise<DriverConcern[]> {
+    return this.repository.findDriverConcerns(driverId, filters);
   }
 
   async requestStartSelfieUpload(

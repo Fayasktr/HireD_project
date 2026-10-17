@@ -6,8 +6,8 @@ from failures. It is intentionally framework-independent: the same contract appl
 React Native, web, or any other client.
 
 For field-level onboarding examples, see [Driver Onboarding API](./driver-onboarding.md). See
-[Driver Auth API](./driver-auth.md) for authentication and [Driver Trips API](./driver-trips.md)
-for the active-trip payload.
+[Driver Auth API](./driver-auth.md) for authentication, [Driver Trips API](./driver-trips.md)
+for the active-trip payload, and [Driver Wallet API](./driver-wallet.md) for earnings and credits.
 
 ## 1. Configure the API client
 
@@ -29,6 +29,12 @@ Every path below is relative to this origin. The currently available driver rout
 | Log out | `POST /api/v1/driver-auth/logout` | Refresh token in JSON body |
 | Load current driver | `GET /api/v1/driver-auth/me` | Access token |
 | Load active trips | `GET /api/v1/driver/trips` | Access token |
+| Load wallet earnings | `GET /api/v1/driver/wallet/earnings` | Access token |
+| Load wallet transactions | `GET /api/v1/driver/wallet/transactions` | Access token |
+| Filter wallet transactions | `GET /api/v1/driver/wallet/transactions/range?from={from}&to={to}` | Access token |
+| Create a trip concern | `POST /api/v1/driver/trips/:tripId/concerns` | Access token |
+| Load concern history | `GET /api/v1/driver/concerns` | Access token |
+| Load support contact | `GET /api/v1/driver/support-contact` | Access token |
 | Request start-selfie upload | `POST /api/v1/driver/trips/:tripId/start-selfie/upload-url` | Access token |
 | Start a trip | `POST /api/v1/driver/trips/:tripId/start` | Access token |
 | Request expense-receipt upload | `POST /api/v1/driver/trips/:tripId/expenses/receipt/upload-url` | Access token |

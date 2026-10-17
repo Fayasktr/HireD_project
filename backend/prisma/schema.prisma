@@ -85,6 +85,30 @@ enum TripExpenseType {
   ACCOMMODATION
 }
 
+enum ConcernType {
+  PRE_TRIP
+  EMERGENCY
+}
+
+enum ConcernReason {
+  SCHEDULE_CONFLICT
+  FAMILY_EMERGENCY
+  VEHICLE_ISSUE
+  UNABLE_TO_REACH_PICKUP
+  ACCIDENT
+  FLAT_TIRE
+  VEHICLE_BREAKDOWN
+  MEDICAL_EMERGENCY
+  POLICE_ISSUE
+  OTHER
+}
+
+enum ConcernStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
 model User {
   id           String     @id @default(uuid()) @db.Uuid
   email        String     @unique @db.VarChar(255)
@@ -144,6 +168,7 @@ model Driver {
   trips                 Trip[]
   tripExpenses          TripExpense[]
   expenseReceiptUploads TripExpenseReceiptUpload[]
+  concerns              Concern[]
 
   @@map("drivers")
 }
@@ -190,9 +215,30 @@ model Trip {
   order                 Order?                     @relation(fields: [orderId], references: [id], onDelete: SetNull)
   expenses              TripExpense[]
   expenseReceiptUploads TripExpenseReceiptUpload[]
+  concerns              Concern[]
 
   @@index([driverId, status, scheduledAt])
   @@map("trips")
+}
+
+model Concern {
+  id          String         @id @default(uuid()) @db.Uuid
+  tripId      String         @map("trip_id") @db.Uuid
+  driverId    String         @map("driver_id") @db.Uuid
+  type        ConcernType
+  reason      ConcernReason
+  description String         @db.VarChar(300)
+  status      ConcernStatus  @default(PENDING_REVIEW)
+  latitude    Decimal?       @db.Decimal(9, 6)
+  longitude   Decimal?       @db.Decimal(9, 6)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  trip   Trip   @relation(fields: [tripId], references: [id], onDelete: Restrict)
+  driver Driver @relation(fields: [driverId], references: [id], onDelete: Restrict)
+
+  @@index([driverId, createdAt])
+  @@index([tripId, createdAt])
+  @@map("concerns")
 }
 
 model Order {

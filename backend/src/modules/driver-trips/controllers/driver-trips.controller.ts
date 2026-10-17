@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
 import { env } from '../../../config/env.config.js';
 import { IDriverTripsService } from '../services/driver-trips.service.js';
-import { parseAddTripExpenseRequest, parseCloseTripRequest, parseConcernId, parseCreateDriverConcernRequest, parseExpenseReceiptUploadRequest, parseRaiseTripConcernRequest, parseStartSelfieUploadRequest, parseStartTripRequest } from '../validations/driver-trips.validation.js';
+import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseCreateDriverConcernRequest, parseExpenseReceiptUploadRequest, parseRaiseTripConcernRequest, parseStartSelfieUploadRequest, parseStartTripRequest, parseVerifyCloseSelfieRequest } from '../validations/driver-trips.validation.js';
 
 export class DriverTripsController {
   constructor(private readonly service: IDriverTripsService) {}
@@ -49,6 +49,18 @@ export class DriverTripsController {
     const { tripId, dto } = parseStartSelfieUploadRequest(req.params.tripId, req.body);
     const upload = await this.service.requestStartSelfieUpload(res.locals.driverId as string, tripId, dto);
     sendSuccess(res, upload, 'Start selfie upload URL created');
+  }
+
+  async requestCloseSelfieUpload(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseCloseSelfieUploadRequest(req.params.tripId, req.body);
+    const upload = await this.service.requestCloseSelfieUpload(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, upload, 'End selfie upload URL created');
+  }
+
+  async verifyCloseSelfie(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseVerifyCloseSelfieRequest(req.params.tripId, req.body);
+    await this.service.verifyCloseSelfie(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, { ok: true }, 'End selfie verified successfully');
   }
 
   async requestExpenseReceiptUpload(req: Request, res: Response): Promise<void> {

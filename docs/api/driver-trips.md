@@ -270,7 +270,7 @@ short-lived signed URL:
   "statusCode": 200,
   "message": "Start selfie upload URL created",
   "data": {
-    "objectKey": "trip-selfies/driver-id/trip-id/uuid",
+    "objectKey": "trip-start-selfies/driver-id/trip-id/uuid",
     "uploadUrl": "https://private-bucket.s3...",
     "expiresAt": "2026-10-12T05:15:00.000Z"
   }
@@ -293,7 +293,7 @@ Content-Type: application/json
 
 ```json
 {
-  "selfiePath": "trip-selfies/driver-id/trip-id/uuid",
+  "selfiePath": "trip-start-selfies/driver-id/trip-id/uuid",
   "location": {
     "latitude": 9.9772,
     "longitude": 76.2756
@@ -377,7 +377,70 @@ HTTP `200` returns the same complete Trip object used by the active-trip list, n
 
 ## Close a trip
 
-Closes an ongoing trip owned by the authenticated driver after verifying its six-digit drop-off OTP.
+Closes an ongoing trip owned by the authenticated driver through separate end-selfie and OTP steps.
+The end selfie must be verified before the six-digit drop-off OTP can close the trip.
+
+### 1. Request a private end-selfie upload URL
+
+```http
+POST /api/v1/driver/trips/:tripId/end-selfie/upload-url
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+```
+
+```json
+{ "contentType": "image/jpeg" }
+```
+
+Allowed values are `image/jpeg`, `image/png`, and `image/webp`. For an ongoing trip owned by the
+authenticated driver, the server generates and records an unpredictable private S3 key, then
+returns a short-lived signed upload URL:
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "End selfie upload URL created",
+  "data": {
+    "objectKey": "trip-end-selfies/driver-id/trip-id/uuid",
+    "uploadUrl": "https://private-bucket.s3...",
+    "expiresAt": "2026-10-12T05:15:00.000Z"
+  }
+}
+```
+
+Upload the raw image with HTTP `PUT` directly to `uploadUrl`, using the exact requested
+`Content-Type`. Do not send the app's Bearer token to S3. Keep the returned `objectKey`; it is not
+a public URL and is required by the close request.
+
+### 2. Verify the uploaded end selfie
+
+```http
+POST /api/v1/driver/trips/:tripId/end-selfie/verify
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "selfiePath": "trip-end-selfies/driver-id/trip-id/uuid"
+}
+```
+
+The backend confirms that `selfiePath` is the pending key issued for this ongoing trip, then reads
+its private S3 metadata and accepts only JPEG, PNG, or WebP images from 1 byte through 10 MiB.
+On success it records the selfie as verified for the trip:
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "End selfie verified successfully",
+  "data": { "ok": true }
+}
+```
+
+### 3. Close with the OTP
 
 ```http
 POST /api/v1/driver/trips/:tripId/close
@@ -395,9 +458,17 @@ Content-Type: application/json
 }
 ```
 
-The OTP must contain exactly six digits. The client must not send a `driverId`; ownership always
-comes from the access token. `location` is optional. The backend always sets `completedAt` using
-its server clock; the client does not send a completion timestamp.
+| Field | Requirements |
+| --- | --- |
+| `otp` | Required six-digit drop-off OTP. |
+| `location` | Optional or `null`. |
+| `location.latitude` | Number from `-90` through `90`. |
+| `location.longitude` | Number from `-180` through `180`. |
+
+The client must not send a `driverId`; ownership always comes from the access token. This endpoint
+rejects an OTP until an end selfie has already been verified. The close transition atomically
+consumes the verified selfie, persists the supplied end coordinates when available, and sets
+`completedAt` from the server clock.
 
 ### Success response
 
@@ -408,7 +479,7 @@ HTTP `200` returns the completed Trip object with `status: "closed"` and a serve
 
 | HTTP status | When |
 | --- | --- |
-| `400` | Invalid request body or invalid drop-off OTP. |
+| `400` | Invalid upload, selfie verification, or close body; missing/unissued/invalid selfie; an OTP submitted before selfie verification; or invalid drop-off OTP. |
 | `401` | Driver access token is missing, invalid, or expired. |
 | `404` | Trip does not exist or is not owned by the authenticated driver. |
 | `409` | Trip is not ongoing or another request already closed it. |

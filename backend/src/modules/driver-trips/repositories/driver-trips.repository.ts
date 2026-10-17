@@ -28,6 +28,8 @@ export interface TripRecord {
   latestConcern: DriverConcern | null;
   dropOtp?: string | null;
   pendingStartSelfiePath: string | null;
+  pendingCloseSelfiePath: string | null;
+  verifiedCloseSelfiePath: string | null;
   startedAt: Date | null;
   completedAt: Date | null;
   walletCreditAmount: DecimalLike | null;
@@ -38,6 +40,8 @@ export interface IDriverTripsRepository {
   findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null>;
   markConcernPending(tripId: string, driverId: string, concern: RaiseTripConcernDto): Promise<boolean>;
   setPendingStartSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
+  setPendingCloseSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
+  verifyPendingCloseSelfie(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
   startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null>;
   closeOngoingTrip(input: CloseOngoingTripInput): Promise<TripRecord | null>;
   createExpenseReceiptUpload(tripId: string, driverId: string, objectKey: string, contentType: string): Promise<void>;
@@ -68,7 +72,9 @@ export interface CloseOngoingTripInput {
   tripId: string;
   driverId: string;
   otp: string;
+  selfiePath: string;
   completedAt: Date;
+  location?: { latitude: number; longitude: number } | null;
 }
 
 export class PrismaDriverTripsRepository implements IDriverTripsRepository {
@@ -159,6 +165,24 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
     return result.count === 1;
   }
 
+  async setPendingCloseSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean> {
+    const db = this.prisma as any;
+    const result = await db.trip.updateMany({
+      where: { id: tripId, driverId, status: 'ONGOING' },
+      data: { pendingCloseSelfiePath: objectKey, verifiedCloseSelfiePath: null },
+    });
+    return result.count === 1;
+  }
+
+  async verifyPendingCloseSelfie(tripId: string, driverId: string, objectKey: string): Promise<boolean> {
+    const db = this.prisma as any;
+    const result = await db.trip.updateMany({
+      where: { id: tripId, driverId, status: 'ONGOING', pendingCloseSelfiePath: objectKey },
+      data: { pendingCloseSelfiePath: null, verifiedCloseSelfiePath: objectKey },
+    });
+    return result.count === 1;
+  }
+
   async startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null> {
     const db = this.prisma as any;
     return db.$transaction(async (tx: any) => {
@@ -193,8 +217,16 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           driverId: input.driverId,
           status: 'ONGOING',
           dropOtp: input.otp,
+          verifiedCloseSelfiePath: input.selfiePath,
         },
-        data: { status: 'CLOSED', completedAt: input.completedAt },
+        data: {
+          status: 'CLOSED',
+          verifiedCloseSelfiePath: null,
+          closeSelfiePath: input.selfiePath,
+          endLatitude: input.location?.latitude ?? null,
+          endLongitude: input.location?.longitude ?? null,
+          completedAt: input.completedAt,
+        },
       });
       if (result.count !== 1) return null;
       return tx.trip.findFirst({ where: { id: input.tripId, driverId: input.driverId } });

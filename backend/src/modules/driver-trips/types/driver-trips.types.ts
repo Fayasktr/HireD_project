@@ -90,6 +90,20 @@ export interface StartSelfieUploadResult {
   expiresAt: string;
 }
 
+export interface RequestCloseSelfieUploadDto {
+  contentType: 'image/jpeg' | 'image/png' | 'image/webp';
+}
+
+export interface CloseSelfieUploadResult {
+  objectKey: string;
+  uploadUrl: string;
+  expiresAt: string;
+}
+
+export interface VerifyCloseSelfieDto {
+  selfiePath: string;
+}
+
 export type TripExpenseType = 'fuel' | 'toll' | 'parking' | 'food' | 'accommodation';
 
 export interface AddTripExpenseDto {

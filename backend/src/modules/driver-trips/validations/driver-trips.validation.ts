@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BadRequestError } from '../../../shared/errors/app.error.js';
-import { AddTripExpenseDto, CloseTripDto, CreateDriverConcernDto, RaiseTripConcernDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartTripDto } from '../types/driver-trips.types.js';
+import { AddTripExpenseDto, CloseTripDto, CreateDriverConcernDto, RaiseTripConcernDto, RequestCloseSelfieUploadDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartTripDto, VerifyCloseSelfieDto } from '../types/driver-trips.types.js';
 
 const coordinatesSchema = z.object({
   latitude: z.number().finite().min(-90).max(90),
@@ -19,6 +19,12 @@ const closeTripSchema = z.object({
 const tripIdSchema = z.string().uuid();
 const requestStartSelfieUploadSchema = z.object({
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+}).strict();
+const requestCloseSelfieUploadSchema = z.object({
+  contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+}).strict();
+const verifyCloseSelfieSchema = z.object({
+  selfiePath: z.string().trim().min(1).max(512),
 }).strict();
 const amountSchema = z.number().finite().positive().max(9_999_999_999.99).refine(
   (amount) => Math.abs(amount * 100 - Math.round(amount * 100)) < Number.EPSILON,
@@ -86,6 +92,28 @@ export function parseStartSelfieUploadRequest(
     throw new BadRequestError('Request payload validation failed', details);
   }
   return { tripId: result.data.tripId, dto: result.data.body };
+}
+
+export function parseCloseSelfieUploadRequest(
+  tripId: string,
+  body: unknown,
+): { tripId: string; dto: RequestCloseSelfieUploadDto } {
+  const result = z.object({ tripId: tripIdSchema, body: requestCloseSelfieUploadSchema }).safeParse({ tripId, body });
+  if (!result.success) {
+    const details = result.error.errors.map((issue) => ({
+      field: issue.path.join('.').replace(/^body\.?/, ''),
+      message: issue.message,
+    }));
+    throw new BadRequestError('Request payload validation failed', details);
+  }
+  return { tripId: result.data.tripId, dto: result.data.body };
+}
+
+export function parseVerifyCloseSelfieRequest(
+  tripId: string,
+  body: unknown,
+): { tripId: string; dto: VerifyCloseSelfieDto } {
+  return parseTripRequest(tripId, body, verifyCloseSelfieSchema);
 }
 
 function parseTripRequest<T>(tripId: string, body: unknown, schema: z.ZodType<T>): { tripId: string; dto: T } {

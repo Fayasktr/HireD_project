@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { IDriverTripsRepository, TripRecord } from '../repositories/driver-trips.repository.js';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../../shared/errors/app.error.js';
 import { PrivateObjectStorage } from '../../driver-onboarding/services/s3-document-storage.service.js';
-import { AddTripExpenseDto, CloseSelfieUploadResult, CloseTripDto, CreateDriverConcernDto, DriverConcern, DriverTrip, DriverTripsResult, ExpenseReceiptUploadResult, RaiseTripConcernDto, RequestCloseSelfieUploadDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartSelfieUploadResult, StartTripDto, TripStatus, VerifyCloseSelfieDto } from '../types/driver-trips.types.js';
+import { AddTripExpenseDto, CloseSelfieUploadResult, CloseTripDto, CreateDriverConcernDto, DriverConcern, DriverTrip, DriverTripsResult, ExpenseReceiptUploadResult, RaiseTripConcernDto, RequestCloseSelfieUploadDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartSelfieUploadResult, StartTripDto, TripHistoryDetails, TripHistoryItem, TripHistoryPage, TripHistoryQuery, TripStatus, VerifyCloseSelfieDto } from '../types/driver-trips.types.js';
 
 const DISPLAY_TIME_ZONE = 'Asia/Kolkata';
 const ALLOWED_SELFIE_CONTENT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -22,6 +22,8 @@ export interface IDriverTripsService {
   addExpense(driverId: string, tripId: string, dto: AddTripExpenseDto): Promise<void>;
   createConcern(driverId: string, tripId: string, dto: CreateDriverConcernDto): Promise<DriverConcern>;
   getConcern(driverId: string, concernId: string): Promise<DriverConcern>;
+  getHistory(driverId: string, query: TripHistoryQuery): Promise<TripHistoryPage>;
+  getHistoryDetails(driverId: string, tripId: string): Promise<TripHistoryDetails>;
 }
 
 export class DriverTripsService implements IDriverTripsService {
@@ -35,6 +37,44 @@ export class DriverTripsService implements IDriverTripsService {
     const now = this.now();
     const records = await this.repository.findActiveByDriverId(driverId);
     return { trips: records.map((record) => this.toDriverTrip(record, now)) };
+  }
+
+  async getHistory(driverId: string, query: TripHistoryQuery): Promise<TripHistoryPage> {
+    const records = await this.repository.findHistoryByDriverId(driverId, query);
+    const hasNextPage = records.length > query.limit;
+    const page = records.slice(0, query.limit);
+    return {
+      items: page.map((record) => this.toHistoryItem(record)),
+      next_cursor: hasNextPage ? page.at(-1)?.id ?? null : null,
+    };
+  }
+
+  async getHistoryDetails(driverId: string, tripId: string): Promise<TripHistoryDetails> {
+    const record = await this.repository.findHistoryDetailsById(tripId, driverId);
+    if (!record) throw new NotFoundError('Trip history', tripId);
+    const item = this.toHistoryItem(record);
+    const issue = this.toHistoryIssue(record.concerns?.[0], true);
+    const expenses = (record.expenses ?? []).map((expense: any) => ({
+      id: expense.id,
+      type: String(expense.type).toLowerCase(),
+      amount: this.toWholeRupees(expense.amount),
+      description: expense.description ?? null,
+      // Object keys are private implementation details. A signed receipt URL belongs in a later storage contract.
+      receipt_url: null,
+    }));
+    return {
+      ...item,
+      started_at: record.startedAt?.toISOString() ?? null,
+      closed_by: this.toClosedBy(record.closedBy),
+      expenses,
+      total_expenses: expenses.reduce((total: number, expense: { amount: number }) => total + expense.amount, 0),
+      fare: null,
+      driver_rate_percent: null,
+      issue,
+      closure_note: issue || !record.closureNote || !record.closureNotedAt
+        ? null
+        : { text: record.closureNote, at: record.closureNotedAt.toISOString() },
+    };
   }
 
   async raiseConcern(driverId: string, tripId: string, dto: RaiseTripConcernDto): Promise<void> {
@@ -58,6 +98,9 @@ export class DriverTripsService implements IDriverTripsService {
       throw new ConflictError(dto.type === 'PRE_TRIP'
         ? 'Pre-trip concerns can only be reported on assigned trips'
         : 'Emergency concerns can only be reported on ongoing trips');
+    }
+    if (await this.repository.hasPendingConcernOfType(tripId, driverId, dto.type)) {
+      throw new ConflictError(`A ${dto.type === 'PRE_TRIP' ? 'pre-trip' : 'emergency'} concern is already pending review`);
     }
     return this.repository.createDriverConcern(tripId, driverId, dto);
   }
@@ -259,6 +302,71 @@ export class DriverTripsService implements IDriverTripsService {
       completedAt: record.completedAt?.toISOString() ?? null,
       walletCreditAmount: record.walletCreditAmount === null ? null : Number(record.walletCreditAmount),
     };
+  }
+
+  private toHistoryItem(record: any): TripHistoryItem {
+    return {
+      id: record.id,
+      trip_code: record.code,
+      outcome: this.toOutcome(record.outcome),
+      scheduled_at: record.scheduledAt.toISOString(),
+      ended_at: record.endedAt.toISOString(),
+      pickup: record.pickupAddress,
+      destination: record.dropAddress,
+      company_name: record.company,
+      distance_km: record.distanceKm === null || record.distanceKm === undefined ? null : Number(record.distanceKm),
+      payout: record.payoutStatus || record.walletCreditAmount !== null
+        ? {
+          amount: this.toWholeRupees(record.walletCreditAmount ?? 0),
+          status: this.toPayoutStatus(record.payoutStatus, record.walletCreditAmount),
+          credited_at: record.payoutCreditedAt?.toISOString() ?? null,
+        }
+        : null,
+      issue: this.toHistoryIssue(record.concerns?.[0], false),
+    };
+  }
+
+  private toHistoryIssue(concern: any, details: boolean): any {
+    if (!concern) return null;
+    const type = concern.type === 'EMERGENCY' ? 'emergency' : 'concern';
+    const status = concern.status === 'APPROVED' ? 'accepted'
+      : concern.status === 'REJECTED' ? 'declined' : 'closed_by_admin';
+    const summary = { type, status, admin_note: concern.remark ?? null };
+    if (!details) return summary;
+    return {
+      ...summary,
+      reason: String(concern.reason).toLowerCase(),
+      message: concern.description,
+      admin_response: concern.remark ?? null,
+      sent_at: concern.createdAt.toISOString(),
+      reviewed_at: concern.updatedAt?.toISOString() ?? null,
+    };
+  }
+
+  private toOutcome(value: string | null): TripHistoryItem['outcome'] {
+    switch (value) {
+      case 'CLOSED_BY_ADMIN': return 'closed_by_admin';
+      case 'RELEASED': return 'released';
+      case 'MISSED': return 'missed';
+      case 'CANCELLED': return 'cancelled';
+      default: return 'completed';
+    }
+  }
+
+  private toPayoutStatus(value: string | null, amount: unknown): 'credited' | 'none' | 'decided_by_admin' {
+    if (value === 'DECIDED_BY_ADMIN') return 'decided_by_admin';
+    if (value === 'CREDITED' || Number(amount ?? 0) > 0) return 'credited';
+    return 'none';
+  }
+
+  private toClosedBy(value: string | null): 'driver' | 'admin' | 'none' {
+    if (value === 'ADMIN') return 'admin';
+    if (value === 'DRIVER') return 'driver';
+    return 'none';
+  }
+
+  private toWholeRupees(value: unknown): number {
+    return Math.round(Number(value ?? 0));
   }
 
   private scheduledLabel(scheduledAt: Date, now: Date): string {

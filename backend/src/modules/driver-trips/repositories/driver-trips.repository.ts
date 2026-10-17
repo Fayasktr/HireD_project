@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { CreateDriverConcernDto, DriverConcern, RaiseTripConcernDto } from '../types/driver-trips.types.js';
+import { CreateDriverConcernDto, DriverConcern, DriverConcernType, RaiseTripConcernDto, TripHistoryQuery } from '../types/driver-trips.types.js';
 
 type DecimalLike = number | string | { toString(): string };
 
@@ -48,7 +48,10 @@ export interface IDriverTripsRepository {
   createTripExpense(input: CreateTripExpenseInput): Promise<boolean>;
   findById?(tripId: string): Promise<Pick<TripRecord, 'id' | 'driverId' | 'status'> | null>;
   createDriverConcern(tripId: string, driverId: string, concern: CreateDriverConcernDto): Promise<DriverConcern>;
+  hasPendingConcernOfType(tripId: string, driverId: string, type: DriverConcernType): Promise<boolean>;
   findDriverConcernById(concernId: string, driverId: string): Promise<DriverConcern | null>;
+  findHistoryByDriverId(driverId: string, query: TripHistoryQuery): Promise<any[]>;
+  findHistoryDetailsById(tripId: string, driverId: string): Promise<any | null>;
 }
 
 export interface CreateTripExpenseInput {
@@ -114,6 +117,47 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
     return db.trip.findUnique({ where: { id: tripId }, select: { id: true, driverId: true, status: true } });
   }
 
+  async findHistoryByDriverId(driverId: string, query: TripHistoryQuery): Promise<any[]> {
+    const db = this.prisma as any;
+    const resolvedConcernStatuses = ['APPROVED', 'REJECTED', 'CLOSED_BY_ADMIN'];
+    const where: any = {
+      driverId,
+      status: { in: ['CLOSED', 'RELEASED', 'MISSED', 'CANCELLED'] },
+      endedAt: { not: null, ...(query.from ? { gte: query.from } : {}), ...(query.to ? { lte: query.to } : {}) },
+    };
+    if (query.filter === 'completed') where.outcome = 'COMPLETED';
+    if (query.filter === 'issues') {
+      where.OR = [
+        { concerns: { some: { status: { in: resolvedConcernStatuses } } } },
+        { outcome: { in: ['CLOSED_BY_ADMIN', 'MISSED', 'CANCELLED'] } },
+      ];
+    }
+    if (query.cursor) {
+      const cursorExists = await db.trip.findFirst({ where: { ...where, id: query.cursor }, select: { id: true } });
+      if (!cursorExists) return [];
+    }
+    return db.trip.findMany({
+      where,
+      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
+      take: query.limit + 1,
+      orderBy: [{ endedAt: 'desc' }, { id: 'desc' }],
+      include: {
+        concerns: { where: { status: { in: resolvedConcernStatuses } }, orderBy: { createdAt: 'desc' }, take: 1 },
+      },
+    });
+  }
+
+  async findHistoryDetailsById(tripId: string, driverId: string): Promise<any | null> {
+    const db = this.prisma as any;
+    return db.trip.findFirst({
+      where: { id: tripId, driverId, status: { in: ['CLOSED', 'RELEASED', 'MISSED', 'CANCELLED'] }, endedAt: { not: null } },
+      include: {
+        expenses: { orderBy: { createdAt: 'asc' } },
+        concerns: { where: { status: { in: ['APPROVED', 'REJECTED', 'CLOSED_BY_ADMIN'] } }, orderBy: { createdAt: 'desc' }, take: 1 },
+      },
+    });
+  }
+
   async createDriverConcern(tripId: string, driverId: string, concern: CreateDriverConcernDto): Promise<DriverConcern> {
     const db = this.prisma as any;
     const created = await db.concern.create({
@@ -123,6 +167,15 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       },
     });
     return this.toDriverConcern(created);
+  }
+
+  async hasPendingConcernOfType(tripId: string, driverId: string, type: DriverConcernType): Promise<boolean> {
+    const db = this.prisma as any;
+    const concern = await db.concern.findFirst({
+      where: { tripId, driverId, type, status: 'PENDING_REVIEW' },
+      select: { id: true },
+    });
+    return concern !== null;
   }
 
   async findDriverConcernById(concernId: string, driverId: string): Promise<DriverConcern | null> {
@@ -226,6 +279,10 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           endLatitude: input.location?.latitude ?? null,
           endLongitude: input.location?.longitude ?? null,
           completedAt: input.completedAt,
+          endedAt: input.completedAt,
+          outcome: 'COMPLETED',
+          closedBy: 'DRIVER',
+          payoutStatus: 'NONE',
         },
       });
       if (result.count !== 1) return null;

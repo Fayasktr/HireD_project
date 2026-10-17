@@ -19,3 +19,11 @@ export function createDriverTripsRouter(controller: DriverTripsController): Rout
   router.post('/:tripId/expenses', asyncHandler(controller.addExpense.bind(controller)));
   return router;
 }
+
+export function createDriverTripHistoryRouter(controller: DriverTripsController): Router {
+  const router = Router();
+  router.use(createDriverAccessTokenMiddleware());
+  router.get('/history', asyncHandler(controller.getHistory.bind(controller)));
+  router.get('/:tripId/history-details', asyncHandler(controller.getHistoryDetails.bind(controller)));
+  return router;
+}

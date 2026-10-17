@@ -377,7 +377,43 @@ HTTP `200` returns the same complete Trip object used by the active-trip list, n
 
 ## Close a trip
 
-Closes an ongoing trip owned by the authenticated driver after verifying its six-digit drop-off OTP.
+Closes an ongoing trip owned by the authenticated driver after verifying a close selfie and its
+six-digit drop-off OTP. The selfie is validated before the OTP.
+
+### 1. Request a private close-selfie upload URL
+
+```http
+POST /api/v1/driver/trips/:tripId/close-selfie/upload-url
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+```
+
+```json
+{ "contentType": "image/jpeg" }
+```
+
+Allowed values are `image/jpeg`, `image/png`, and `image/webp`. For an ongoing trip owned by the
+authenticated driver, the server generates and records an unpredictable private S3 key, then
+returns a short-lived signed upload URL:
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Close selfie upload URL created",
+  "data": {
+    "objectKey": "trip-close-selfies/driver-id/trip-id/uuid",
+    "uploadUrl": "https://private-bucket.s3...",
+    "expiresAt": "2026-10-12T05:15:00.000Z"
+  }
+}
+```
+
+Upload the raw image with HTTP `PUT` directly to `uploadUrl`, using the exact requested
+`Content-Type`. Do not send the app's Bearer token to S3. Keep the returned `objectKey`; it is not
+a public URL and is required by the close request.
+
+### 2. Close with the returned object key and OTP
 
 ```http
 POST /api/v1/driver/trips/:tripId/close
@@ -387,6 +423,7 @@ Content-Type: application/json
 
 ```json
 {
+  "selfiePath": "trip-close-selfies/driver-id/trip-id/uuid",
   "otp": "482193",
   "location": {
     "latitude": 9.9772,
@@ -395,9 +432,19 @@ Content-Type: application/json
 }
 ```
 
-The OTP must contain exactly six digits. The client must not send a `driverId`; ownership always
-comes from the access token. `location` is optional. The backend always sets `completedAt` using
-its server clock; the client does not send a completion timestamp.
+| Field | Requirements |
+| --- | --- |
+| `selfiePath` | Required object key returned by the close-selfie upload endpoint, at most 512 characters. |
+| `otp` | Required six-digit drop-off OTP. |
+| `location` | Optional or `null`. |
+| `location.latitude` | Number from `-90` through `90`. |
+| `location.longitude` | Number from `-180` through `180`. |
+
+The client must not send a `driverId`; ownership always comes from the access token. The backend
+first confirms that `selfiePath` is the pending key issued for this ongoing trip, then reads its
+private S3 metadata and accepts only JPEG, PNG, or WebP images from 1 byte through 10 MiB. Only
+after that verification does it validate the OTP. The close transition atomically consumes the
+pending selfie and sets `completedAt` from the server clock.
 
 ### Success response
 
@@ -408,7 +455,7 @@ HTTP `200` returns the completed Trip object with `status: "closed"` and a serve
 
 | HTTP status | When |
 | --- | --- |
-| `400` | Invalid request body or invalid drop-off OTP. |
+| `400` | Invalid upload request or close body, missing/unissued/invalid selfie, or invalid drop-off OTP. |
 | `401` | Driver access token is missing, invalid, or expired. |
 | `404` | Trip does not exist or is not owned by the authenticated driver. |
 | `409` | Trip is not ongoing or another request already closed it. |

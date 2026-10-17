@@ -39,10 +39,12 @@ export type LoginFormValues = z.infer<typeof loginSchema>;
 export const PartnerActivationForm: React.FC = () => {
   const navigate = useNavigate();
   const setAuthUser = useAuthStore((state) => state.login);
+  const setSetupSession = useAuthStore((state) => state.setSetupSession);
   const [showPassword, setShowPassword] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState('');
   const [successMessage, setSuccessMessage] = useState('Login Successful!');
+  const [isFirstTimeSetup, setIsFirstTimeSetup] = useState(false);
 
   const {
     register,
@@ -64,22 +66,89 @@ export const PartnerActivationForm: React.FC = () => {
   const loginMutation = useMutation({
     mutationFn: (credentials: LoginFormValues) => loginCompanyApi(credentials),
     onSuccess: (data, variables) => {
-      const email = data.user?.email || data.data?.user?.email || variables.email;
-      const userName = data.user?.name || data.data?.user?.name || 'Company Partner Admin';
+      const company = data.data?.company;
+      const email =
+        data.user?.email ||
+        data.data?.user?.email ||
+        company?.contactEmail ||
+        variables.email;
+      const userName =
+        data.user?.name ||
+        company?.companyName ||
+        data.data?.user?.name ||
+        'Company Partner Admin';
       const companyName =
-        data.user?.companyName || data.data?.user?.companyName || 'HireD Enterprise Partner';
+        data.user?.companyName ||
+        company?.companyName ||
+        'HireD Enterprise Partner';
       const role = data.user?.role || data.data?.user?.role || 'Operations Lead';
       const responseMsg = data.message || 'Login Successful!';
 
+      const requiresPasswordChange = Boolean(
+        data.data?.requiresPasswordChange ??
+        data.data?.mustChangePassword ??
+        data.data?.must_change_password
+      );
+
+      const setupToken =
+        data.data?.setupToken ||
+        data.data?.token ||
+        data.token;
+
       setSubmittedEmail(email);
       setSuccessMessage(responseMsg);
-      setAuthUser({
-        email,
-        name: userName,
-        companyName,
-        role,
-      });
-      setIsSuccess(true);
+      setIsFirstTimeSetup(requiresPasswordChange);
+
+      if (requiresPasswordChange && setupToken) {
+        console.log('[Company Login] First-time setup detected. Saving setup session and preparing redirect to /setup-password');
+        setSetupSession({
+          setupToken,
+          tempPassword: variables.password,
+          email,
+          company: company
+            ? {
+                id: company.id,
+                companyName: company.companyName,
+                contactEmail: company.contactEmail,
+                isActive: company.isActive,
+              }
+            : undefined,
+        });
+
+        setIsSuccess(true);
+        // Smooth auto-navigation to password setup
+        const timer = setTimeout(() => {
+          navigate('/setup-password');
+        }, 1200);
+        return () => clearTimeout(timer);
+      } else {
+        const accessToken = data.accessToken || data.data?.accessToken;
+        setAuthUser(
+          {
+            id: company?.id,
+            email,
+            name: userName,
+            companyName,
+            role,
+            isActive: true,
+          },
+          accessToken,
+          company
+            ? {
+                id: company.id,
+                companyName: company.companyName,
+                contactEmail: company.contactEmail,
+                isActive: true,
+              }
+            : undefined
+        );
+
+        setIsSuccess(true);
+        const timer = setTimeout(() => {
+          navigate('/dashboard');
+        }, 1200);
+        return () => clearTimeout(timer);
+      }
     },
     onError: (error: unknown) => {
       const authErr = error as AuthApiError;
@@ -104,10 +173,7 @@ export const PartnerActivationForm: React.FC = () => {
 
   const onSubmit = (data: LoginFormValues) => {
     clearErrors('root');
-    console.log('[Company Login] Submitting credentials to login endpoint:', {
-      email: data.email,
-      submittedAt: new Date().toISOString(),
-    });
+    console.log('[Company Login] Submitting credentials to login endpoint for:', data.email);
 
     loginMutation.mutate(data);
   };
@@ -122,8 +188,17 @@ export const PartnerActivationForm: React.FC = () => {
             </div>
             <h2 className="success-title">{successMessage || 'Login Successful!'}</h2>
             <p className="success-desc">
-              Welcome back! Redirecting you to the HireD operations dashboard for{' '}
-              <strong>{submittedEmail}</strong>.
+              {isFirstTimeSetup ? (
+                <>
+                  First-time access verified for <strong>{submittedEmail}</strong>.
+                  Redirecting to permanent password setup...
+                </>
+              ) : (
+                <>
+                  Welcome back! Redirecting you to the HireD operations dashboard for{' '}
+                  <strong>{submittedEmail}</strong>.
+                </>
+              )}
             </p>
             <Button
               type="button"
@@ -132,10 +207,14 @@ export const PartnerActivationForm: React.FC = () => {
               onClick={() => {
                 setIsSuccess(false);
                 reset();
-                navigate('/dashboard');
+                if (isFirstTimeSetup) {
+                  navigate('/setup-password');
+                } else {
+                  navigate('/dashboard');
+                }
               }}
             >
-              Go to Dashboard
+              {isFirstTimeSetup ? 'Proceed to Password Setup' : 'Go to Dashboard'}
             </Button>
           </div>
         ) : (

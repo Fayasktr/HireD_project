@@ -17,6 +17,14 @@ export interface ApiErrorPayload {
   details?: ApiErrorDetail[] | null;
 }
 
+export interface CompanyProfile {
+  id: string;
+  companyName: string;
+  contactEmail: string;
+  isActive?: boolean;
+  [key: string]: unknown;
+}
+
 export interface LoginApiResponse {
   success?: boolean;
   statusCode?: number;
@@ -24,16 +32,50 @@ export interface LoginApiResponse {
   token?: string;
   accessToken?: string;
   data?: {
+    requiresPasswordChange?: boolean;
+    mustChangePassword?: boolean;
+    must_change_password?: boolean;
+    setupToken?: string;
     token?: string;
     accessToken?: string;
+    refreshToken?: string;
+    expiresIn?: number;
+    company?: CompanyProfile;
     user?: CompanyUser;
-    company?: Record<string, unknown>;
     [key: string]: unknown;
   };
   user?: CompanyUser;
   error?: ApiErrorPayload;
   timestamp?: string;
   requestId?: string;
+}
+
+export interface SetupPasswordPayload {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+export interface SetupPasswordResponse {
+  success: boolean;
+  statusCode: number;
+  message: string;
+  data: {
+    accessToken: string;
+    refreshToken?: string;
+    expiresIn?: number;
+    company: CompanyProfile;
+    [key: string]: unknown;
+  };
+  error?: ApiErrorPayload;
+}
+
+export interface CompanyProfileResponse {
+  success: boolean;
+  statusCode: number;
+  message?: string;
+  data: CompanyProfile;
+  error?: ApiErrorPayload;
 }
 
 export class AuthApiError extends Error {
@@ -56,12 +98,50 @@ export class AuthApiError extends Error {
 }
 
 /**
- * Executes POST request with corporate email and password to the company auth login endpoint
+ * Parses API error payloads into structured AuthApiError
+ */
+function handleApiError(data: any, statusCode: number, defaultMessage: string): never {
+  let message = defaultMessage;
+  let code: string | undefined;
+  const fieldErrors: Record<string, string> = {};
+
+  if (data && typeof data === 'object') {
+    code = data.error?.code;
+
+    if (data.error?.message) {
+      message = data.error.message;
+    } else if (data.message) {
+      message = data.message;
+    }
+
+    if (Array.isArray(data.error?.details)) {
+      data.error.details.forEach((d: ApiErrorDetail) => {
+        if (d.field && d.message) {
+          fieldErrors[d.field] = d.message;
+        }
+      });
+
+      if (
+        data.error.details.length > 0 &&
+        (!data.error?.message || data.error.message === 'Request payload validation failed.')
+      ) {
+        message = data.error.details.map((d: ApiErrorDetail) => d.message).join('. ');
+      }
+    }
+  }
+
+  throw new AuthApiError(message, statusCode, code, fieldErrors);
+}
+
+/**
+ * Step 1: Login API
+ * Method: POST
+ * URL: /api/v1/company/auth/login
  */
 export async function loginCompanyApi(
   credentials: LoginCredentials
 ): Promise<LoginApiResponse> {
-  console.log('[API Service] POST request to endpoint:', API_ENDPOINTS.AUTH.LOGIN, {
+  console.log('[API Service] POST request to login endpoint:', API_ENDPOINTS.AUTH.LOGIN, {
     email: credentials.email.trim(),
     hasPassword: Boolean(credentials.password),
   });
@@ -85,50 +165,18 @@ export async function loginCompanyApi(
       ? await response.json().catch(() => ({}))
       : await response.text().then((text) => ({ message: text }));
 
-    console.log('[API Service] Response received (status ' + response.status + '):', data);
+    console.log('[API Service] Login response received (status ' + response.status + '):', data);
 
     if (!response.ok || data.success === false) {
-      let message = 'Authentication failed. Please verify your credentials.';
-      let code: string | undefined;
-      const fieldErrors: Record<string, string> = {};
-
-      if (data && typeof data === 'object') {
-        code = data.error?.code;
-
-        if (data.error?.message) {
-          message = data.error.message;
-        } else if (data.message) {
-          message = data.message;
-        }
-
-        if (Array.isArray(data.error?.details)) {
-          data.error.details.forEach((d) => {
-            if (d.field && d.message) {
-              fieldErrors[d.field] = d.message;
-            }
-          });
-
-          // If message is generic validation header, combine detail items
-          if (
-            data.error.details.length > 0 &&
-            (!data.error?.message || data.error.message === 'Request payload validation failed.')
-          ) {
-            message = data.error.details.map((d) => d.message).join('. ');
-          }
-        }
-      }
-
-      throw new AuthApiError(message, response.status, code, fieldErrors);
+      handleApiError(data, response.status, 'Authentication failed. Please verify your credentials.');
     }
 
-    // Persist JWT token if present in response
+    // Persist JWT token if permanent accessToken is present
     const token =
-      data.token ||
       data.accessToken ||
-      data.data?.token ||
       data.data?.accessToken;
 
-    if (token && typeof token === 'string') {
+    if (token && typeof token === 'string' && !data.data?.requiresPasswordChange) {
       localStorage.setItem('hired_auth_token', token);
     }
 
@@ -149,3 +197,112 @@ export async function loginCompanyApi(
     );
   }
 }
+
+/**
+ * Step 2: Set Permanent Password & Activate Account
+ * Method: POST
+ * URL: /api/v1/company/auth/setup-password
+ * Headers: Authorization: Bearer <setupToken>, Content-Type: application/json
+ */
+export async function setupPasswordApi(
+  payload: SetupPasswordPayload,
+  setupToken: string
+): Promise<SetupPasswordResponse> {
+  console.log('[API Service] POST request to setup-password endpoint:', API_ENDPOINTS.AUTH.SETUP_PASSWORD);
+
+  if (!setupToken) {
+    throw new AuthApiError('Setup token is missing or expired. Please sign in again.', 401, 'UNAUTHORIZED');
+  }
+
+  try {
+    const response = await fetch(API_ENDPOINTS.AUTH.SETUP_PASSWORD, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${setupToken.trim()}`,
+      },
+      body: JSON.stringify({
+        currentPassword: payload.currentPassword,
+        newPassword: payload.newPassword,
+        confirmPassword: payload.confirmPassword,
+      }),
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+    const data: SetupPasswordResponse = isJson
+      ? await response.json().catch(() => ({}))
+      : await response.text().then((text) => ({ message: text }));
+
+    console.log('[API Service] Setup password response (status ' + response.status + '):', data);
+
+    if (!response.ok || data.success === false) {
+      handleApiError(data, response.status, 'Failed to update permanent password. Please check the rules.');
+    }
+
+    // Persist permanent access token upon activation
+    if (data.data?.accessToken) {
+      localStorage.setItem('hired_auth_token', data.data.accessToken);
+    }
+
+    return data;
+  } catch (error) {
+    if (error instanceof AuthApiError) {
+      throw error;
+    }
+
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      throw new AuthApiError(
+        'Unable to reach authentication server. Please check your network or devtunnel connection.'
+      );
+    }
+
+    throw new AuthApiError(
+      (error as Error).message || 'An unexpected error occurred while setting up your password.'
+    );
+  }
+}
+
+/**
+ * Step 3: Get Logged-In Company Profile
+ * Method: GET
+ * URL: /api/v1/company/auth/me
+ * Header: Authorization: Bearer <accessToken>
+ */
+export async function getCompanyProfileApi(
+  accessToken: string
+): Promise<CompanyProfileResponse> {
+  console.log('[API Service] GET request to profile endpoint:', API_ENDPOINTS.AUTH.ME);
+
+  try {
+    const response = await fetch(API_ENDPOINTS.AUTH.ME, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${accessToken.trim()}`,
+      },
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+    const data: CompanyProfileResponse = isJson
+      ? await response.json().catch(() => ({}))
+      : await response.text().then((text) => ({ message: text }));
+
+    if (!response.ok || data.success === false) {
+      handleApiError(data, response.status, 'Failed to fetch company profile.');
+    }
+
+    return data;
+  } catch (error) {
+    if (error instanceof AuthApiError) {
+      throw error;
+    }
+
+    throw new AuthApiError(
+      (error as Error).message || 'Unable to retrieve company profile.'
+    );
+  }
+}
+

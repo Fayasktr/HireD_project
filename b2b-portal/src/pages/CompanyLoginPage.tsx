@@ -3,6 +3,8 @@ import { HeroFeatures, HeroHeader } from '../components/HeroFeatures';
 import { PartnerLoginForm } from '../components/PartnerLoginForm';
 import { FlowDivider } from '../components/FlowDivider';
 
+const CURRENT_YEAR = new Date().getFullYear();
+
 export const CompanyLoginPage: React.FC = () => {
   return (
     <main className="portal-app-wrapper">
@@ -26,7 +28,7 @@ export const CompanyLoginPage: React.FC = () => {
 
         {/* 3. Bottom Brand Tag */}
         <footer className="mobile-bottom-tag" aria-label="Copyright">
-          Hire-D @ {new Date().getFullYear()}
+          Hire-D @ {CURRENT_YEAR}
         </footer>
       </div>
     </main>

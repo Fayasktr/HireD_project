@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   Car,
   TrendingUp,
@@ -8,16 +9,36 @@ import {
   LogOut,
   MapPin,
   ArrowRight,
-  UserCheck
+  UserCheck,
+  Building2,
+  CheckCircle,
 } from 'lucide-react';
 import { HeaderLogo } from '../components/HeaderLogo';
 import { Button } from '../components/ui/Button';
 import { useAuthStore } from '../store/useAuthStore';
+import { getCompanyProfileApi } from '../services/authService';
+
+const CURRENT_YEAR = new Date().getFullYear();
 
 export const CompanyDashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
+  const company = useAuthStore((state) => state.company);
+  const accessToken = useAuthStore((state) => state.accessToken);
   const logout = useAuthStore((state) => state.logout);
+
+  // Step 3: Fetch active company profile via /api/v1/company/auth/me
+  const profileQuery = useQuery({
+    queryKey: ['companyProfile', accessToken],
+    queryFn: () => getCompanyProfileApi(accessToken!),
+    enabled: Boolean(accessToken),
+    retry: 1,
+  });
+
+  const activeCompany = profileQuery.data?.data || company;
+  const companyName = activeCompany?.companyName || user?.companyName || 'HireD Enterprise Partner';
+  const companyEmail = activeCompany?.contactEmail || user?.email || 'partner@example.com';
+  const isCompanyActive = activeCompany?.isActive ?? true;
 
   const handleSignOut = () => {
     logout();
@@ -30,15 +51,21 @@ export const CompanyDashboardPage: React.FC = () => {
       <header className="bg-white border-b border-slate-200 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xs">
         <div className="flex items-center gap-3">
           <HeaderLogo />
-          <span className="hidden sm:inline-block text-xs font-semibold px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-full border border-indigo-100">
-            Company Portal
+          <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-full border border-indigo-100">
+            <Building2 size={12} />
+            <span>{companyName}</span>
           </span>
+          {isCompanyActive && (
+            <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full border border-emerald-100">
+              <CheckCircle size={10} /> Active Partner
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-3">
           <div className="text-right hidden md:block">
-            <p className="text-sm font-semibold text-slate-900">{user?.name || 'Partner Operations'}</p>
-            <p className="text-xs text-slate-500">{user?.email || 'partner@example.com'}</p>
+            <p className="text-sm font-semibold text-slate-900">{companyName}</p>
+            <p className="text-xs text-slate-500">{companyEmail}</p>
           </div>
           <Button
             type="button"
@@ -59,13 +86,13 @@ export const CompanyDashboardPage: React.FC = () => {
           <div className="relative z-10 max-w-2xl space-y-2">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/15 backdrop-blur-sm rounded-full text-xs font-medium text-white mb-1">
               <ShieldCheck size={14} />
-              <span>HireD Enterprise Partner Session</span>
+              <span>HireD Enterprise Partner Session • {companyName}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               Welcome to Company Operations
             </h1>
             <p className="text-blue-100 text-sm sm:text-base leading-relaxed">
-              Your real-time operations command center. Track corporate drop-offs, assign drivers, and monitor live transit routes seamlessly.
+              Your real-time operations command center for {companyName}. Track corporate drop-offs, assign drivers, and monitor live transit routes seamlessly.
             </p>
             <div className="pt-2 flex flex-wrap gap-3">
               <button
@@ -202,7 +229,7 @@ export const CompanyDashboardPage: React.FC = () => {
 
       {/* Footer */}
       <footer className="border-t border-slate-200 py-4 text-center text-xs text-slate-400 bg-white">
-        Hire-D Company Operations Portal &copy; {new Date().getFullYear()} &middot; All Rights Reserved
+        Hire-D Company Operations Portal &copy; {CURRENT_YEAR} &middot; All Rights Reserved
       </footer>
     </div>
   );

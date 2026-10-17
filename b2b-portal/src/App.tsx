@@ -1,7 +1,6 @@
 import React from 'react';
 import { HeroFeatures, HeroHeader } from './components/HeroFeatures';
 import { PartnerLoginForm } from './components/PartnerLoginForm';
-import { DriverDropoffIllustration } from './components/DriverDropoffIllustration';
 import { FlowDivider } from './components/FlowDivider';
 import './App.css';
 
@@ -16,20 +15,20 @@ export const App: React.FC = () => {
         <PartnerLoginForm />
       </div>
 
-      {/* Mobile Flow (< 769px) - Clean flow without road */}
+      {/* Mobile Flow (< 769px) - Clean flow matching mobile mockup */}
       <div className="mobile-layout">
-        {/* 1. Brand Logo + Hero Heading + Subheading on top (HeroFeatures.tsx:L10-L21) */}
+        {/* 1. Brand Logo + Hero Heading + Subheading + Top-Right Illustration */}
         <HeroHeader />
 
-        {/* 2. Login Form (road hidden on screens < 769px) */}
+        {/* 2. Login Form Card */}
         <div className="mobile-form-container">
           <PartnerLoginForm />
         </div>
 
-        {/* 3. Luxury Car Drop-off Illustration below the form */}
-        <div className="mobile-illustration-wrap">
-          <DriverDropoffIllustration idPrefix="mobile" />
-        </div>
+        {/* 3. Bottom Brand Tag */}
+        <footer className="mobile-bottom-tag" aria-label="Copyright">
+          Hire-D @ {new Date().getFullYear()}
+        </footer>
       </div>
     </main>
   );

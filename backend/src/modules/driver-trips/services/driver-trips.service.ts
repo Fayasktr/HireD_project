@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { IDriverTripsRepository, TripRecord } from '../repositories/driver-trips.repository.js';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../../shared/errors/app.error.js';
 import { PrivateObjectStorage } from '../../driver-onboarding/services/s3-document-storage.service.js';
-import { AddTripExpenseDto, CloseSelfieUploadResult, CloseTripDto, CreateDriverConcernDto, DriverConcern, DriverTrip, DriverTripsResult, ExpenseReceiptUploadResult, RaiseTripConcernDto, RequestCloseSelfieUploadDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartSelfieUploadResult, StartTripDto, TripStatus } from '../types/driver-trips.types.js';
+import { AddTripExpenseDto, CloseSelfieUploadResult, CloseTripDto, CreateDriverConcernDto, DriverConcern, DriverTrip, DriverTripsResult, ExpenseReceiptUploadResult, RaiseTripConcernDto, RequestCloseSelfieUploadDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartSelfieUploadResult, StartTripDto, TripStatus, VerifyCloseSelfieDto } from '../types/driver-trips.types.js';
 
 const DISPLAY_TIME_ZONE = 'Asia/Kolkata';
 const ALLOWED_SELFIE_CONTENT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -15,6 +15,7 @@ export interface IDriverTripsService {
   raiseConcern(driverId: string, tripId: string, dto: RaiseTripConcernDto): Promise<void>;
   requestStartSelfieUpload(driverId: string, tripId: string, dto: RequestStartSelfieUploadDto): Promise<StartSelfieUploadResult>;
   requestCloseSelfieUpload(driverId: string, tripId: string, dto: RequestCloseSelfieUploadDto): Promise<CloseSelfieUploadResult>;
+  verifyCloseSelfie(driverId: string, tripId: string, dto: VerifyCloseSelfieDto): Promise<void>;
   startTrip(driverId: string, tripId: string, dto: StartTripDto): Promise<DriverTrip>;
   closeTrip(driverId: string, tripId: string, dto: CloseTripDto): Promise<DriverTrip>;
   requestExpenseReceiptUpload(driverId: string, tripId: string, dto: RequestExpenseReceiptUploadDto): Promise<ExpenseReceiptUploadResult>;
@@ -130,16 +131,26 @@ export class DriverTripsService implements IDriverTripsService {
     const trip = await this.repository.findByIdForDriver(tripId, driverId);
     if (!trip) throw new NotFoundError('Trip', tripId);
     if (trip.status !== 'ONGOING') throw new ConflictError('Only an ongoing trip can be closed');
+    if (!trip.verifiedCloseSelfiePath) throw new BadRequestError('Close selfie must be verified before closing the trip');
+    if (trip.dropOtp !== dto.otp) throw new BadRequestError('Invalid drop-off OTP');
+
+    const completedAt = this.now();
+    const closedTrip = await this.repository.closeOngoingTrip({ tripId, driverId, otp: dto.otp, selfiePath: trip.verifiedCloseSelfiePath, completedAt });
+    if (!closedTrip) throw new ConflictError('Trip is no longer available to close');
+    return this.toDriverTrip(closedTrip, completedAt);
+  }
+
+  async verifyCloseSelfie(driverId: string, tripId: string, dto: VerifyCloseSelfieDto): Promise<void> {
+    const trip = await this.repository.findByIdForDriver(tripId, driverId);
+    if (!trip) throw new NotFoundError('Trip', tripId);
+    if (trip.status !== 'ONGOING') throw new ConflictError('Only an ongoing trip can verify a close selfie');
     if (trip.pendingCloseSelfiePath !== dto.selfiePath) {
       throw new BadRequestError('Selfie upload does not match the pending trip upload');
     }
     await this.verifySelfie(dto.selfiePath);
-    if (trip.dropOtp !== dto.otp) throw new BadRequestError('Invalid drop-off OTP');
-
-    const completedAt = this.now();
-    const closedTrip = await this.repository.closeOngoingTrip({ tripId, driverId, otp: dto.otp, selfiePath: dto.selfiePath, completedAt });
-    if (!closedTrip) throw new ConflictError('Trip is no longer available to close');
-    return this.toDriverTrip(closedTrip, completedAt);
+    if (!(await this.repository.verifyPendingCloseSelfie(tripId, driverId, dto.selfiePath))) {
+      throw new ConflictError('Trip selfie is no longer available to verify');
+    }
   }
 
   async requestExpenseReceiptUpload(

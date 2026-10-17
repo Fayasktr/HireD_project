@@ -8,7 +8,7 @@ import {
   TripRecord,
 } from '../src/modules/driver-trips/repositories/driver-trips.repository.js';
 import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-trips/services/driver-trips.service.js';
-import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseRaiseTripConcernRequest, parseStartTripRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
+import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseRaiseTripConcernRequest, parseStartTripRequest, parseVerifyCloseSelfieRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
 import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
 import { PrivateObjectStorage } from '../src/modules/driver-onboarding/services/s3-document-storage.service.js';
 
@@ -37,6 +37,7 @@ const assignedTrip: TripRecord = {
   latestConcern: null,
   pendingStartSelfiePath: null,
   pendingCloseSelfiePath: null,
+  verifiedCloseSelfiePath: null,
   startedAt: null,
   completedAt: null,
   walletCreditAmount: null,
@@ -49,6 +50,7 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
     markConcernPending: vi.fn().mockResolvedValue(true),
     setPendingStartSelfiePath: vi.fn().mockResolvedValue(true),
     setPendingCloseSelfiePath: vi.fn().mockResolvedValue(true),
+    verifyPendingCloseSelfie: vi.fn().mockResolvedValue(true),
     startAssignedTrip: vi.fn().mockResolvedValue(null),
     closeOngoingTrip: vi.fn().mockResolvedValue(null),
     findDriverConcernById: vi.fn().mockResolvedValue(null),
@@ -550,12 +552,14 @@ describe('Trip expenses', () => {
 
 describe('Close trip', () => {
   const serverTime = new Date('2026-10-16T00:55:00.000Z');
-  const dto = { selfiePath: 'trip-close-selfies/hd-1024.jpg', otp: '482193' };
+  const selfiePath = 'trip-close-selfies/hd-1024.jpg';
+  const selfieDto = { selfiePath };
+  const otpDto = { otp: '482193' };
   const ongoingTrip: TripRecord = {
     ...assignedTrip,
     status: 'ONGOING',
-    dropOtp: dto.otp,
-    pendingCloseSelfiePath: dto.selfiePath,
+    dropOtp: otpDto.otp,
+    verifiedCloseSelfiePath: selfiePath,
     startedAt: serverTime,
   };
 
@@ -567,13 +571,13 @@ describe('Close trip', () => {
     });
 
     const result = await new DriverTripsService(repository, makeStorage(), () => serverTime)
-      .closeTrip(assignedTrip.driverId, assignedTrip.id, dto);
+      .closeTrip(assignedTrip.driverId, assignedTrip.id, otpDto);
 
     expect(repository.closeOngoingTrip).toHaveBeenCalledWith({
       tripId: assignedTrip.id,
       driverId: assignedTrip.driverId,
-      otp: dto.otp,
-      selfiePath: dto.selfiePath,
+      otp: otpDto.otp,
+      selfiePath,
       completedAt: serverTime,
     });
     expect(result).toMatchObject({ status: 'closed', completedAt: serverTime.toISOString() });
@@ -584,7 +588,7 @@ describe('Close trip', () => {
     await expect(new DriverTripsService(wrongOtpRepository, makeStorage()).closeTrip(
       assignedTrip.driverId,
       assignedTrip.id,
-      { selfiePath: dto.selfiePath, otp: '000000' },
+      { otp: '000000' },
     )).rejects.toBeInstanceOf(BadRequestError);
     expect(wrongOtpRepository.closeOngoingTrip).not.toHaveBeenCalled();
 
@@ -592,7 +596,7 @@ describe('Close trip', () => {
     await expect(new DriverTripsService(assignedRepository, makeStorage()).closeTrip(
       assignedTrip.driverId,
       assignedTrip.id,
-      dto,
+      otpDto,
     )).rejects.toMatchObject({ statusCode: 409, message: 'Only an ongoing trip can be closed' });
   });
 
@@ -605,8 +609,8 @@ describe('Close trip', () => {
     await repository.closeOngoingTrip({
       tripId: assignedTrip.id,
       driverId: assignedTrip.driverId,
-      otp: dto.otp,
-      selfiePath: dto.selfiePath,
+      otp: otpDto.otp,
+      selfiePath,
       completedAt: serverTime,
     });
 
@@ -615,13 +619,13 @@ describe('Close trip', () => {
         id: assignedTrip.id,
         driverId: assignedTrip.driverId,
         status: 'ONGOING',
-        dropOtp: dto.otp,
-        pendingCloseSelfiePath: dto.selfiePath,
+        dropOtp: otpDto.otp,
+        verifiedCloseSelfiePath: selfiePath,
       },
       data: {
         status: 'CLOSED',
-        pendingCloseSelfiePath: null,
-        closeSelfiePath: dto.selfiePath,
+        verifiedCloseSelfiePath: null,
+        closeSelfiePath: selfiePath,
         completedAt: serverTime,
       },
     });
@@ -641,41 +645,66 @@ describe('Close trip', () => {
     expect(repository.setPendingCloseSelfiePath).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, result.objectKey);
   });
 
-  it('rejects an unissued or unverifiable close selfie before checking the OTP', async () => {
-    const unissuedRepository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue({ ...ongoingTrip, pendingCloseSelfiePath: null }) });
-    await expect(new DriverTripsService(unissuedRepository, makeStorage()).closeTrip(
+  it('verifies an issued close selfie before the OTP step', async () => {
+    const pendingTrip = { ...ongoingTrip, verifiedCloseSelfiePath: null, pendingCloseSelfiePath: selfiePath };
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(pendingTrip) });
+    const storage = makeStorage();
+
+    await new DriverTripsService(repository, storage).verifyCloseSelfie(
       assignedTrip.driverId,
       assignedTrip.id,
-      dto,
+      selfieDto,
+    );
+
+    expect(storage.getObjectMetadata).toHaveBeenCalledWith(selfiePath);
+    expect(repository.verifyPendingCloseSelfie).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, selfiePath);
+  });
+
+  it('rejects an unissued or unverifiable close selfie', async () => {
+    const unissuedRepository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue({ ...ongoingTrip, verifiedCloseSelfiePath: null, pendingCloseSelfiePath: null }) });
+    await expect(new DriverTripsService(unissuedRepository, makeStorage()).verifyCloseSelfie(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      selfieDto,
     )).rejects.toMatchObject({ statusCode: 400, message: 'Selfie upload does not match the pending trip upload' });
 
+    const pendingTrip = { ...ongoingTrip, verifiedCloseSelfiePath: null, pendingCloseSelfiePath: selfiePath };
     const storage = makeStorage({ getObjectMetadata: vi.fn().mockRejectedValue(new Error('NotFound')) });
-    await expect(new DriverTripsService(makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip) }), storage).closeTrip(
+    await expect(new DriverTripsService(makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(pendingTrip) }), storage).verifyCloseSelfie(
       assignedTrip.driverId,
       assignedTrip.id,
-      dto,
+      selfieDto,
     )).rejects.toMatchObject({ statusCode: 400, message: 'Selfie upload could not be verified' });
   });
 
-  it('validates a close selfie and six-digit OTP, then returns the closed trip response', async () => {
+  it('rejects an OTP before a close selfie has been verified', async () => {
+    const pendingTrip = { ...ongoingTrip, verifiedCloseSelfiePath: null, pendingCloseSelfiePath: selfiePath };
+    await expect(new DriverTripsService(makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(pendingTrip) }), makeStorage()).closeTrip(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      otpDto,
+    )).rejects.toMatchObject({ statusCode: 400, message: 'Close selfie must be verified before closing the trip' });
+  });
+
+  it('validates the separate close-selfie and OTP requests, then returns the closed trip response', async () => {
     expect(() => parseCloseTripRequest(assignedTrip.id, { otp: '48219' })).toThrowError();
-    expect(() => parseCloseTripRequest(assignedTrip.id, { selfiePath: dto.selfiePath, otp: '482193', extra: true })).toThrowError();
+    expect(() => parseCloseTripRequest(assignedTrip.id, { selfiePath, otp: '482193' })).toThrowError();
     expect(() => parseCloseTripRequest(assignedTrip.id, {
-      selfiePath: dto.selfiePath,
       otp: '482193',
       location: { latitude: 9.9772, longitude: 76.2756 },
     })).not.toThrowError();
-    expect(() => parseCloseTripRequest(assignedTrip.id, dto)).not.toThrowError();
+    expect(() => parseCloseTripRequest(assignedTrip.id, otpDto)).not.toThrowError();
     expect(() => parseCloseSelfieUploadRequest(assignedTrip.id, { contentType: 'application/pdf' })).toThrowError();
+    expect(() => parseVerifyCloseSelfieRequest(assignedTrip.id, selfieDto)).not.toThrowError();
 
     const closedTrip = { id: assignedTrip.id, status: 'closed' };
     const service = { closeTrip: vi.fn().mockResolvedValue(closedTrip) } as unknown as IDriverTripsService;
     const response = { locals: { driverId: assignedTrip.driverId }, status: vi.fn().mockReturnThis(), json: vi.fn() } as unknown as Response;
-    const request = { params: { tripId: assignedTrip.id }, body: dto } as unknown as Request;
+    const request = { params: { tripId: assignedTrip.id }, body: otpDto } as unknown as Request;
 
     await new DriverTripsController(service).closeTrip(request, response);
 
-    expect(service.closeTrip).toHaveBeenCalledWith(assignedTrip.driverId, assignedTrip.id, dto);
+    expect(service.closeTrip).toHaveBeenCalledWith(assignedTrip.driverId, assignedTrip.id, otpDto);
     expect(response.json).toHaveBeenCalledWith(expect.objectContaining({
       success: true,
       message: 'Trip closed successfully',

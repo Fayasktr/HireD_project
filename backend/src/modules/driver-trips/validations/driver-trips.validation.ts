@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BadRequestError } from '../../../shared/errors/app.error.js';
-import { AddTripExpenseDto, CloseTripDto, CreateDriverConcernDto, RaiseTripConcernDto, RequestCloseSelfieUploadDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartTripDto } from '../types/driver-trips.types.js';
+import { AddTripExpenseDto, CloseTripDto, CreateDriverConcernDto, RaiseTripConcernDto, RequestCloseSelfieUploadDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartTripDto, VerifyCloseSelfieDto } from '../types/driver-trips.types.js';
 
 const coordinatesSchema = z.object({
   latitude: z.number().finite().min(-90).max(90),
@@ -12,7 +12,6 @@ const startTripSchema = z.object({
   location: coordinatesSchema.nullish(),
 }).strict();
 const closeTripSchema = z.object({
-  selfiePath: z.string().trim().min(1).max(512),
   otp: z.string().regex(/^\d{6}$/, 'OTP must be exactly 6 digits'),
   location: coordinatesSchema.nullish(),
 }).strict();
@@ -23,6 +22,9 @@ const requestStartSelfieUploadSchema = z.object({
 }).strict();
 const requestCloseSelfieUploadSchema = z.object({
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+}).strict();
+const verifyCloseSelfieSchema = z.object({
+  selfiePath: z.string().trim().min(1).max(512),
 }).strict();
 const amountSchema = z.number().finite().positive().max(9_999_999_999.99).refine(
   (amount) => Math.abs(amount * 100 - Math.round(amount * 100)) < Number.EPSILON,
@@ -105,6 +107,13 @@ export function parseCloseSelfieUploadRequest(
     throw new BadRequestError('Request payload validation failed', details);
   }
   return { tripId: result.data.tripId, dto: result.data.body };
+}
+
+export function parseVerifyCloseSelfieRequest(
+  tripId: string,
+  body: unknown,
+): { tripId: string; dto: VerifyCloseSelfieDto } {
+  return parseTripRequest(tripId, body, verifyCloseSelfieSchema);
 }
 
 function parseTripRequest<T>(tripId: string, body: unknown, schema: z.ZodType<T>): { tripId: string; dto: T } {

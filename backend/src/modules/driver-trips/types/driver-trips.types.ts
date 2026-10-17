@@ -43,7 +43,6 @@ export interface StartTripDto {
 }
 
 export interface CloseTripDto {
-  selfiePath: string;
   otp: string;
   location?: Coordinates | null;
 }
@@ -99,6 +98,10 @@ export interface CloseSelfieUploadResult {
   objectKey: string;
   uploadUrl: string;
   expiresAt: string;
+}
+
+export interface VerifyCloseSelfieDto {
+  selfiePath: string;
 }
 
 export type TripExpenseType = 'fuel' | 'toll' | 'parking' | 'food' | 'accommodation';

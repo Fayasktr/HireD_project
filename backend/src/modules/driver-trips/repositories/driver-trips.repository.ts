@@ -29,6 +29,7 @@ export interface TripRecord {
   dropOtp?: string | null;
   pendingStartSelfiePath: string | null;
   pendingCloseSelfiePath: string | null;
+  verifiedCloseSelfiePath: string | null;
   startedAt: Date | null;
   completedAt: Date | null;
   walletCreditAmount: DecimalLike | null;
@@ -40,6 +41,7 @@ export interface IDriverTripsRepository {
   markConcernPending(tripId: string, driverId: string, concern: RaiseTripConcernDto): Promise<boolean>;
   setPendingStartSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
   setPendingCloseSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
+  verifyPendingCloseSelfie(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
   startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null>;
   closeOngoingTrip(input: CloseOngoingTripInput): Promise<TripRecord | null>;
   createExpenseReceiptUpload(tripId: string, driverId: string, objectKey: string, contentType: string): Promise<void>;
@@ -166,7 +168,16 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
     const db = this.prisma as any;
     const result = await db.trip.updateMany({
       where: { id: tripId, driverId, status: 'ONGOING' },
-      data: { pendingCloseSelfiePath: objectKey },
+      data: { pendingCloseSelfiePath: objectKey, verifiedCloseSelfiePath: null },
+    });
+    return result.count === 1;
+  }
+
+  async verifyPendingCloseSelfie(tripId: string, driverId: string, objectKey: string): Promise<boolean> {
+    const db = this.prisma as any;
+    const result = await db.trip.updateMany({
+      where: { id: tripId, driverId, status: 'ONGOING', pendingCloseSelfiePath: objectKey },
+      data: { pendingCloseSelfiePath: null, verifiedCloseSelfiePath: objectKey },
     });
     return result.count === 1;
   }
@@ -205,11 +216,11 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           driverId: input.driverId,
           status: 'ONGOING',
           dropOtp: input.otp,
-          pendingCloseSelfiePath: input.selfiePath,
+          verifiedCloseSelfiePath: input.selfiePath,
         },
         data: {
           status: 'CLOSED',
-          pendingCloseSelfiePath: null,
+          verifiedCloseSelfiePath: null,
           closeSelfiePath: input.selfiePath,
           completedAt: input.completedAt,
         },

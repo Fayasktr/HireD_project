@@ -88,10 +88,7 @@ class TripsHomeHeader extends StatelessWidget {
 }
 
 class _OnlineToggle extends StatelessWidget {
-  const _OnlineToggle({
-    required this.isOnline,
-    required this.onChanged,
-  });
+  const _OnlineToggle({required this.isOnline, required this.onChanged});
 
   final bool isOnline;
   final ValueChanged<bool> onChanged;

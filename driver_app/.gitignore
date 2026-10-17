@@ -3,6 +3,16 @@
 .env.*
 !.env.example
 
+# Local Phase 2 planning docs (not for remote)
+lib/features/availability/phase_2_manual_checklist.md
+lib/features/availability/phase_2_traceability.md
+lib/features/trips/phase_2_manual_checklist.md
+lib/features/trips/phase_2_traceability.md
+
+# Local API design notes (share outside git)
+lib/features/availability/availability_api_brief.md
+lib/features/trips/trips_api_brief.md
+
 # Miscellaneous
 *.class
 *.log
@@ -49,3 +59,10 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Trip management local planning assets (not shipped with the app)
+/lib/features/trips/trip_ui_reference_images/
+/lib/features/trips/phase_*.md
+
+# Concern local planning assets (not shipped with the app)
+/lib/features/concern/presentation/ref_images/

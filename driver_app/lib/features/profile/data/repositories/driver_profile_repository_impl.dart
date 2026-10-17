@@ -1,0 +1,115 @@
+import 'package:driver_app/core/error/exceptions.dart';
+import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/core/storage/token_manager.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/profile/data/datasources/driver_profile_remote_data_source.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_document.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_personal_info.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_vehicle_profile.dart';
+import 'package:driver_app/features/profile/domain/repositories/driver_profile_repository.dart';
+import 'package:fpdart/fpdart.dart';
+
+class DriverProfileRepositoryImpl implements DriverProfileRepository {
+  const DriverProfileRepositoryImpl({
+    required this.remote,
+    required this.tokens,
+  });
+
+  final DriverProfileRemoteDataSource remote;
+  final TokenManager tokens;
+
+  @override
+  Future<Either<Failure, DriverPersonalInfo>> getPersonalInfo() async {
+    try {
+      final accessToken = await _requireAccessToken();
+      final model = await remote.getPersonalInfo(accessToken: accessToken);
+      return Right(model.toEntity());
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on NotFoundException catch (e) {
+      return Left(NotFoundFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, DriverVehicleProfile>> getVehicleProfile() async {
+    try {
+      final accessToken = await _requireAccessToken();
+      final model = await remote.getVehicleProfile(accessToken: accessToken);
+      return Right(model.toEntity());
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on NotFoundException catch (e) {
+      return Left(NotFoundFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<DriverDocument>>> getDocuments() async {
+    try {
+      final accessToken = await _requireAccessToken();
+      final models = await remote.getDocuments(accessToken: accessToken);
+      return Right(
+        models.map((m) => m.toEntity()).toList(growable: false),
+      );
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on NotFoundException catch (e) {
+      return Left(NotFoundFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<DriverDocument>>> getDocumentsByType(
+    DriverDocumentType type,
+  ) async {
+    try {
+      final accessToken = await _requireAccessToken();
+      final models = await remote.getDocumentsByType(
+        accessToken: accessToken,
+        documentType: type.apiValue,
+      );
+      return Right(
+        models.map((m) => m.toEntity()).toList(growable: false),
+      );
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on NotFoundException catch (e) {
+      return Left(NotFoundFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  Future<String> _requireAccessToken() async {
+    final token = await tokens.readAccessToken();
+    if (token == null || token.isEmpty) {
+      throw const UnauthorizedException(
+        'Session missing. Please sign in again',
+      );
+    }
+    return token;
+  }
+}

@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
 import { env } from '../../../config/env.config.js';
 import { IDriverTripsService } from '../services/driver-trips.service.js';
-import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseCreateDriverConcernRequest, parseExpenseReceiptUploadRequest, parseRaiseTripConcernRequest, parseStartSelfieUploadRequest, parseStartTripRequest, parseVerifyCloseSelfieRequest } from '../validations/driver-trips.validation.js';
+import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseCreateDriverConcernRequest, parseExpenseReceiptUploadRequest, parseRaiseTripConcernRequest, parseStartSelfieUploadRequest, parseStartTripRequest, parseTripHistoryQuery, parseVerifyCloseSelfieRequest } from '../validations/driver-trips.validation.js';
 
 export class DriverTripsController {
   constructor(private readonly service: IDriverTripsService) {}
@@ -10,6 +10,16 @@ export class DriverTripsController {
   async getMyTrips(_req: Request, res: Response): Promise<void> {
     const trips = await this.service.getMyTrips(res.locals.driverId as string);
     sendSuccess(res, trips, 'Trips retrieved successfully');
+  }
+
+  async getHistory(req: Request, res: Response): Promise<void> {
+    const history = await this.service.getHistory(res.locals.driverId as string, parseTripHistoryQuery(req.query));
+    res.status(200).json(history);
+  }
+
+  async getHistoryDetails(req: Request, res: Response): Promise<void> {
+    const details = await this.service.getHistoryDetails(res.locals.driverId as string, req.params.tripId);
+    res.status(200).json(details);
   }
 
   async startTrip(req: Request, res: Response): Promise<void> {

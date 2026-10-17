@@ -63,6 +63,29 @@ enum TripStatus {
   ASSIGNED
   ONGOING
   CLOSED
+  RELEASED
+  MISSED
+  CANCELLED
+}
+
+enum TripOutcome {
+  COMPLETED
+  CLOSED_BY_ADMIN
+  RELEASED
+  MISSED
+  CANCELLED
+}
+
+enum TripClosedBy {
+  DRIVER
+  ADMIN
+  NONE
+}
+
+enum TripPayoutStatus {
+  CREDITED
+  NONE
+  DECIDED_BY_ADMIN
 }
 
 enum OrderStatus {
@@ -83,6 +106,7 @@ enum TripExpenseType {
   PARKING
   FOOD
   ACCOMMODATION
+  OTHER
 }
 
 enum ConcernType {
@@ -107,6 +131,7 @@ enum ConcernStatus {
   PENDING_REVIEW
   APPROVED
   REJECTED
+  CLOSED_BY_ADMIN
 }
 
 model User {
@@ -164,6 +189,7 @@ model Driver {
   updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   documents             DriverDocument[]
+  unavailableDates      DriverAvailability[]
   refreshTokens         DriverRefreshToken[]
   trips                 Trip[]
   tripExpenses          TripExpense[]
@@ -171,6 +197,19 @@ model Driver {
   concerns              Concern[]
 
   @@map("drivers")
+}
+
+model DriverAvailability {
+  id              String   @id @default(uuid()) @db.Uuid
+  driverId        String   @map("driver_id") @db.Uuid
+  unavailableDate DateTime @map("unavailable_date") @db.Date
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@unique([driverId, unavailableDate])
+  @@index([driverId, unavailableDate])
+  @@map("driver_availability")
 }
 
 model Trip {
@@ -212,6 +251,13 @@ model Trip {
   endLongitude           Decimal?   @map("end_longitude") @db.Decimal(9, 6)
   startedAt              DateTime?  @map("started_at") @db.Timestamptz(6)
   completedAt            DateTime?  @map("completed_at") @db.Timestamptz(6)
+  endedAt                DateTime?  @map("ended_at") @db.Timestamptz(6)
+  outcome                TripOutcome?
+  closedBy               TripClosedBy? @map("closed_by")
+  payoutStatus           TripPayoutStatus? @map("payout_status")
+  payoutCreditedAt       DateTime?  @map("payout_credited_at") @db.Timestamptz(6)
+  closureNote            String?    @map("closure_note") @db.VarChar(2000)
+  closureNotedAt         DateTime?  @map("closure_noted_at") @db.Timestamptz(6)
   walletCreditAmount     Decimal?   @map("wallet_credit_amount") @db.Decimal(12, 2)
   createdAt              DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt              DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -223,6 +269,7 @@ model Trip {
   concerns              Concern[]
 
   @@index([driverId, status, scheduledAt])
+  @@index([driverId, endedAt, id])
   @@map("trips")
 }
 

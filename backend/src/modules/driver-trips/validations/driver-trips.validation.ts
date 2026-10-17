@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BadRequestError } from '../../../shared/errors/app.error.js';
-import { AddTripExpenseDto, CloseTripDto, CreateDriverConcernDto, RaiseTripConcernDto, RequestCloseSelfieUploadDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartTripDto, VerifyCloseSelfieDto } from '../types/driver-trips.types.js';
+import { AddTripExpenseDto, CloseTripDto, CreateDriverConcernDto, RaiseTripConcernDto, RequestCloseSelfieUploadDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartTripDto, TripHistoryQuery, VerifyCloseSelfieDto } from '../types/driver-trips.types.js';
 
 const coordinatesSchema = z.object({
   latitude: z.number().finite().min(-90).max(90),
@@ -17,6 +17,17 @@ const closeTripSchema = z.object({
 }).strict();
 
 const tripIdSchema = z.string().uuid();
+const historyQuerySchema = z.object({
+  filter: z.enum(['all', 'completed', 'issues']).default('all'),
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  cursor: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+}).superRefine((value, context) => {
+  if (value.from && value.to && value.from > value.to) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['to'], message: 'to must not be before from' });
+  }
+});
 const requestStartSelfieUploadSchema = z.object({
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
 }).strict();
@@ -146,6 +157,18 @@ export function parseConcernId(concernId: unknown): string {
     throw new BadRequestError('Invalid concern ID', result.error.errors.map((issue) => ({ field: issue.path.join('.'), message: issue.message })));
   }
   return result.data;
+}
+
+export function parseTripHistoryQuery(query: unknown): TripHistoryQuery {
+  const result = historyQuerySchema.safeParse(query);
+  if (!result.success) throw new BadRequestError('Invalid trip history query', result.error.flatten());
+  return {
+    filter: result.data.filter,
+    from: result.data.from ? new Date(`${result.data.from}T00:00:00.000Z`) : null,
+    to: result.data.to ? new Date(`${result.data.to}T23:59:59.999Z`) : null,
+    cursor: result.data.cursor ?? null,
+    limit: result.data.limit,
+  };
 }
 
 export function parseExpenseReceiptUploadRequest(

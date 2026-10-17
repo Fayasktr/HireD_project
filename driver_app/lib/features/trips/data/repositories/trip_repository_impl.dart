@@ -118,6 +118,20 @@ class TripRepositoryImpl implements TripRepository {
   }
 
   @override
+  Future<Either<Failure, Unit>> verifyCloseSelfie({
+    required String tripId,
+    required String selfiePath,
+  }) {
+    return _guard(() async {
+      await _remote.verifyCloseSelfie(
+        tripId: tripId,
+        selfiePath: selfiePath,
+      );
+      return unit;
+    });
+  }
+
+  @override
   Future<Either<Failure, CloseTripResult>> verifyTripOtp({
     required String tripId,
     required String otp,

@@ -36,6 +36,12 @@ abstract class TripRemoteDataSource {
     TripLocation? location,
   });
 
+  /// Upload close selfie to S3 and verify it before OTP close.
+  Future<void> verifyCloseSelfie({
+    required String tripId,
+    required String selfiePath,
+  });
+
   Future<CloseTripResult> verifyTripOtp({
     required String tripId,
     required String otp,

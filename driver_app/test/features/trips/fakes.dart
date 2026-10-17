@@ -47,6 +47,7 @@ class FakeTripRepository implements TripRepository {
     this.addExpenseResult = const Right(unit),
     this.raiseConcernResult = const Right(unit),
     this.reportEmergencyResult = const Right(unit),
+    this.verifyCloseSelfieResult = const Right(unit),
     this.verifyOtpResult,
   });
 
@@ -55,10 +56,12 @@ class FakeTripRepository implements TripRepository {
   Either<Failure, Unit> addExpenseResult;
   Either<Failure, Unit> raiseConcernResult;
   Either<Failure, Unit> reportEmergencyResult;
+  Either<Failure, Unit> verifyCloseSelfieResult;
   Either<Failure, CloseTripResult>? verifyOtpResult;
 
   int startCallCount = 0;
   int verifyCallCount = 0;
+  int verifyCloseSelfieCallCount = 0;
   int addExpenseCallCount = 0;
   int raiseConcernCallCount = 0;
   int reportEmergencyCallCount = 0;
@@ -126,6 +129,16 @@ class FakeTripRepository implements TripRepository {
   }) async {
     reportEmergencyCallCount++;
     return reportEmergencyResult;
+  }
+
+  @override
+  Future<Either<Failure, Unit>> verifyCloseSelfie({
+    required String tripId,
+    required String selfiePath,
+  }) async {
+    verifyCloseSelfieCallCount++;
+    lastSelfiePath = selfiePath;
+    return verifyCloseSelfieResult;
   }
 
   @override
@@ -205,6 +218,14 @@ class FakeTripRemoteDataSource implements TripRemoteDataSource {
     required String tripId,
     required EmergencyCategory category,
     TripLocation? location,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> verifyCloseSelfie({
+    required String tripId,
+    required String selfiePath,
   }) async {
     throw UnimplementedError();
   }

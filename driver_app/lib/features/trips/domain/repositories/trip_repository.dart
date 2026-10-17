@@ -39,6 +39,11 @@ abstract class TripRepository {
     TripLocation? location,
   });
 
+  Future<Either<Failure, Unit>> verifyCloseSelfie({
+    required String tripId,
+    required String selfiePath,
+  });
+
   Future<Either<Failure, CloseTripResult>> verifyTripOtp({
     required String tripId,
     required String otp,

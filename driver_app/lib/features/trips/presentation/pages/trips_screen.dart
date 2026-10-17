@@ -12,6 +12,7 @@ import 'package:driver_app/features/trips/presentation/controllers/trip_actions_
 import 'package:driver_app/features/trips/presentation/controllers/trip_list_controller.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_completion/trip_completed_screen.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_details/trip_details_screen.dart';
+import 'package:driver_app/features/trips/presentation/trip_close_flow.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_filter_chips.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trips_empty_state.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trips_home_header.dart';
@@ -19,7 +20,6 @@ import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_selectors.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_state.dart';
-import 'package:driver_app/shared/presentation/pages/otp_verification_screen.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -159,44 +159,27 @@ class _TripsScreenState extends State<TripsScreen> {
     if (!_actions.canCloseTrip(trip)) return;
 
     final draft = _actions.expenseDraftFor(trip.id);
-    double? creditedAmount;
-    double? newWalletBalance;
-    String? durationLabel;
-    final verified = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => OtpVerificationScreen(
-          mode: OtpVerificationMode.tripClose,
-          supportPhone: trip.contactPhone,
-          onVerify: (otp) async {
-            final outcome = await _actions.verifyCloseOtp(
-              trip: trip,
-              otp: otp,
-              timestamp: DateTime.now().toUtc(),
-            );
-            return outcome.fold((_) => false, (close) {
-              creditedAmount = close.walletCreditAmount;
-              newWalletBalance = close.newWalletBalance;
-              durationLabel = close.durationLabel;
-              return true;
-            });
-          },
-        ),
-      ),
+    final close = await runCloseTripSelfieAndOtpFlow(
+      context: context,
+      trip: trip,
+      actions: _actions,
     );
-    if (!mounted || verified != true || creditedAmount == null) return;
+    if (!mounted || close == null) return;
 
-    final closed = trip.copyWith(
-      status: TripStatus.closed,
-      walletCreditAmount: creditedAmount,
-      completedAt: DateTime.now().toUtc(),
-    );
+    final closed = close.trip.status == TripStatus.closed
+        ? close.trip
+        : trip.copyWith(
+            status: TripStatus.closed,
+            walletCreditAmount: close.walletCreditAmount,
+            completedAt: DateTime.now().toUtc(),
+          );
     await Navigator.of(context).push<Object?>(
       MaterialPageRoute<Object?>(
         builder: (_) => TripCompletedScreen(
           trip: closed,
-          walletCreditAmount: creditedAmount!,
-          newWalletBalance: newWalletBalance,
-          durationLabel: durationLabel,
+          walletCreditAmount: close.walletCreditAmount,
+          newWalletBalance: close.newWalletBalance,
+          durationLabel: close.durationLabel,
           expensesTotal: draft.totalAmount,
           expenses: draft.expenses,
           hadNoExpenses: draft.hadNoExpenses,

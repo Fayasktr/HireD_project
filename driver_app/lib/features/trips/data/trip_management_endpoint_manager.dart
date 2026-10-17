@@ -29,6 +29,14 @@ class TripManagementEndpointManager {
   static String tripEmergencyReportingApiEndpoint(String tripId) =>
       '$_base/$tripId/emergencies';
 
+  /// `POST /api/v1/driver/trips/:tripId/close-selfie/upload-url`
+  static String tripCloseSelfieUploadUrlApiEndpoint(String tripId) =>
+      '$_base/$tripId/close-selfie/upload-url';
+
+  /// `POST /api/v1/driver/trips/:tripId/close-selfie/verify`
+  static String tripCloseSelfieVerifyApiEndpoint(String tripId) =>
+      '$_base/$tripId/close-selfie/verify';
+
   /// `POST /api/v1/driver/trips/:tripId/close`
   static String tripClosingApiEndpoint(String tripId) =>
       '$_base/$tripId/close';

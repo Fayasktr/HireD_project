@@ -1,3 +1,4 @@
+import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/features/trips/data/datasources/trip_remote_datasource.dart';
 import 'package:driver_app/features/trips/data/exceptions/trip_remote_exceptions.dart';
 import 'package:driver_app/features/trips/data/models/trip_model.dart';
@@ -32,6 +33,7 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
 
   final List<TripModel> _trips;
   final Map<String, String> _selfiesByTripId = {};
+  final Set<String> _closeSelfieVerifiedTripIds = {};
 
   List<TripModel> get tripModels => List.unmodifiable(_trips);
 
@@ -204,6 +206,23 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
   }
 
   @override
+  Future<void> verifyCloseSelfie({
+    required String tripId,
+    required String selfiePath,
+  }) async {
+    _ensureNetwork();
+    final index = _indexOf(tripId);
+    if (index < 0) throw Exception('Trip not found');
+    if (_trips[index].status != TripStatus.ongoing) {
+      throw Exception('Trip is not Ongoing');
+    }
+    if (selfiePath.trim().isEmpty) {
+      throw const ServerException('A selfie is required to finish');
+    }
+    _closeSelfieVerifiedTripIds.add(tripId);
+  }
+
+  @override
   Future<CloseTripResult> verifyTripOtp({
     required String tripId,
     required String otp,
@@ -217,9 +236,13 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
     if (current.status != TripStatus.ongoing) {
       throw Exception('Trip is not Ongoing');
     }
+    if (!_closeSelfieVerifiedTripIds.contains(tripId)) {
+      throw const ServerException('Close selfie must be verified before OTP');
+    }
     if (otp != validOtp) {
       throw const WrongOtpException();
     }
+    _closeSelfieVerifiedTripIds.remove(tripId);
     final updated = current.copyWith(
       status: TripStatus.closed,
       completedAt: timestamp,

@@ -57,6 +57,20 @@ class TripsStrings {
   static const String selfieDisclaimer =
       'HireD admins may review this photo to confirm who is driving.';
 
+  static const String selfieConsentStartTitle = 'Selfie to start trip';
+  static const String selfieConsentCloseTitle = 'Selfie to finish trip';
+  static const String selfieConsentStartBody =
+      'We will take a selfie and your current location so admins can confirm '
+      'you started from the correct pickup.';
+  static const String selfieConsentCloseBody =
+      'We will take a selfie and your current location so admins can confirm '
+      'you finished at the correct drop-off.';
+  static const String selfieConsentProceed = 'Take selfie';
+  static const String selfieConsentCancel = 'Not now';
+  static const String closeSelfieUploading = 'Uploading selfie…';
+  static const String closeSelfieUploadFailed =
+      'Could not upload your selfie. Please try again.';
+
   static const String startingTripTitle = 'Starting your trip...';
   static const String startingTripSubtitle = 'This only takes a moment.';
   static const String selfieUploaded = 'Selfie uploaded';

@@ -15,6 +15,7 @@ import 'package:driver_app/features/trips/domain/entities/emergency_category.dar
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// Live [TripRemoteDataSource] against `/api/v1/driver/trips`.
@@ -71,12 +72,12 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
       contentType: contentType,
     );
 
+    // API accepts only selfiePath + location (no timestamp).
     final decoded = await _sendJson(
       method: 'POST',
       path: TripManagementEndpointManager.tripStartingApiEndpoint(tripId),
       body: {
         'selfiePath': upload.objectKey,
-        'timestamp': _utcIso(timestamp),
         'location': _locationJson(location),
       },
       fallbackMessage: 'Failed to start trip',
@@ -156,6 +157,36 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
   }
 
   @override
+  Future<void> verifyCloseSelfie({
+    required String tripId,
+    required String selfiePath,
+  }) async {
+    final contentType = _contentTypeForPath(selfiePath);
+    final upload = await _requestUploadUrl(
+      path: TripManagementEndpointManager.tripCloseSelfieUploadUrlApiEndpoint(
+        tripId,
+      ),
+      contentType: contentType,
+      fallbackMessage: 'Failed to create close selfie upload URL',
+    );
+
+    await _uploadFileToS3(
+      uploadUrl: upload.uploadUrl,
+      file: File(selfiePath),
+      contentType: contentType,
+    );
+
+    await _sendJson(
+      method: 'POST',
+      path: TripManagementEndpointManager.tripCloseSelfieVerifyApiEndpoint(
+        tripId,
+      ),
+      body: {'selfiePath': upload.objectKey},
+      fallbackMessage: 'Failed to verify close selfie',
+    );
+  }
+
+  @override
   Future<CloseTripResult> verifyTripOtp({
     required String tripId,
     required String otp,
@@ -167,7 +198,6 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
       path: TripManagementEndpointManager.tripClosingApiEndpoint(tripId),
       body: {
         'otp': otp,
-        'timestamp': _utcIso(timestamp),
         'location': _locationJson(location),
       },
       fallbackMessage: 'Unable to verify trip closure',
@@ -184,6 +214,9 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
     } else if (data['id'] is String) {
       tripJson = data;
     } else {
+      debugPrint(
+        'Error [trips/close] invalid response shape keys=${data.keys.toList()}',
+      );
       throw const ServerException('Invalid close-trip response');
     }
 
@@ -242,15 +275,24 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
       final streamed = await _client.send(request);
       final response = await http.Response.fromStream(streamed);
       if (response.statusCode < 200 || response.statusCode >= 300) {
+        // Temporary: surface storage failures while wiring close/start selfies.
+        debugPrint(
+          'Error [trips/S3 PUT] status=${response.statusCode} '
+          'body=${response.body.length > 400 ? response.body.substring(0, 400) : response.body}',
+        );
         throw const ServerException('Failed to upload file to storage');
       }
-    } on ServerException {
+    } on ServerException catch (e) {
+      debugPrint('Error [trips/S3 PUT] ${e.message}');
       rethrow;
-    } on SocketException {
+    } on SocketException catch (e) {
+      debugPrint('Error [trips/S3 PUT] SocketException: ${e.message}');
       throw const NetworkException();
-    } on http.ClientException {
+    } on http.ClientException catch (e) {
+      debugPrint('Error [trips/S3 PUT] ClientException: ${e.message}');
       throw const NetworkException();
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Error [trips/S3 PUT] unexpected: $e');
       throw const NetworkException();
     }
   }
@@ -264,6 +306,7 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
   }) async {
     final token = await _tokens.readAccessBearer();
     if (token == null || token.isEmpty) {
+      debugPrint('Error [trips/$method $path] missing access token');
       throw const UnauthorizedException();
     }
 
@@ -292,6 +335,12 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return decoded;
       }
+
+      // Temporary: console visibility for API errors during development.
+      debugPrint(
+        'Error [trips/$method $path] status=${response.statusCode} message=$message',
+      );
+
       if (response.statusCode == 401) {
         throw UnauthorizedException(message);
       }
@@ -313,13 +362,17 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
       rethrow;
     } on ServerException {
       rethrow;
-    } on FormatException {
+    } on FormatException catch (e) {
+      debugPrint('Error [trips/$method $path] FormatException: $e');
       throw const ServerException('Invalid response from server');
-    } on SocketException {
+    } on SocketException catch (e) {
+      debugPrint('Error [trips/$method $path] SocketException: ${e.message}');
       throw const NetworkException();
-    } on http.ClientException {
+    } on http.ClientException catch (e) {
+      debugPrint('Error [trips/$method $path] ClientException: ${e.message}');
       throw const NetworkException();
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Error [trips/$method $path] unexpected: $e');
       throw const NetworkException();
     }
   }
@@ -344,12 +397,6 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
       'latitude': location.latitude,
       'longitude': location.longitude,
     };
-  }
-
-  String _utcIso(DateTime value) {
-    final utc = value.toUtc();
-    final iso = utc.toIso8601String();
-    return iso.endsWith('Z') ? iso : '${iso}Z';
   }
 
   String _contentTypeForPath(String path) {

@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
@@ -17,10 +15,12 @@ import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/domain/services/trip_time_formatter.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
-import 'package:driver_app/features/trips/presentation/pages/selfie/selfie_preview_screen.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_completion/trip_completed_screen.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_modals/starting_trip_screen.dart';
+import 'package:driver_app/features/trips/presentation/selfie/trip_selfie_capture.dart';
+import 'package:driver_app/features/trips/presentation/trip_close_flow.dart';
 import 'package:driver_app/features/trips/presentation/trip_launchers.dart';
+import 'package:driver_app/features/trips/presentation/widgets/selfie/trip_selfie_consent_dialog.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_concern_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_contact_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_details_bottom_bar.dart';
@@ -29,10 +29,8 @@ import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_progress_stepper.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_route_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_status_badge.dart';
-import 'package:driver_app/shared/presentation/pages/otp_verification_screen.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 /// Trip details — map, route, contact, and status-driven actions.
 class TripDetailsScreen extends StatefulWidget {
@@ -131,19 +129,11 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       return;
     }
 
-    final picker = ImagePicker();
-    final file = await picker.pickImage(
-      source: ImageSource.camera,
-      imageQuality: 85,
-      preferredCameraDevice: CameraDevice.front,
+    final file = await captureTripSelfie(
+      context,
+      purpose: TripSelfiePurpose.start,
     );
     if (!mounted || file == null) return;
-
-    final confirmed = await SelfiePreviewScreen.show(
-      context,
-      imageFile: File(file.path),
-    );
-    if (!mounted || confirmed != true) return;
 
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -201,46 +191,29 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     if (!_actions.canCloseTrip(_trip)) return;
 
     final draft = _draft;
-    double? creditedAmount;
-    double? newWalletBalance;
-    String? durationLabel;
-    final verified = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => OtpVerificationScreen(
-          mode: OtpVerificationMode.tripClose,
-          supportPhone: _trip.contactPhone,
-          onVerify: (otp) async {
-            final outcome = await _actions.verifyCloseOtp(
-              trip: _trip,
-              otp: otp,
-              timestamp: DateTime.now().toUtc(),
-            );
-            return outcome.fold((_) => false, (close) {
-              creditedAmount = close.walletCreditAmount;
-              newWalletBalance = close.newWalletBalance;
-              durationLabel = close.durationLabel;
-              return true;
-            });
-          },
-        ),
-      ),
+    final close = await runCloseTripSelfieAndOtpFlow(
+      context: context,
+      trip: _trip,
+      actions: _actions,
     );
-    if (!mounted || verified != true || creditedAmount == null) return;
+    if (!mounted || close == null) return;
 
-    final closed = _trip.copyWith(
-      status: TripStatus.closed,
-      walletCreditAmount: creditedAmount,
-      completedAt: DateTime.now().toUtc(),
-    );
+    final closed = close.trip.status == TripStatus.closed
+        ? close.trip
+        : _trip.copyWith(
+            status: TripStatus.closed,
+            walletCreditAmount: close.walletCreditAmount,
+            completedAt: DateTime.now().toUtc(),
+          );
     _emit(closed);
 
     await Navigator.of(context).push<Object?>(
       MaterialPageRoute<Object?>(
         builder: (_) => TripCompletedScreen(
           trip: closed,
-          walletCreditAmount: creditedAmount!,
-          newWalletBalance: newWalletBalance,
-          durationLabel: durationLabel,
+          walletCreditAmount: close.walletCreditAmount,
+          newWalletBalance: close.newWalletBalance,
+          durationLabel: close.durationLabel,
           expensesTotal: draft.totalAmount,
           expenses: draft.expenses,
           hadNoExpenses: draft.hadNoExpenses,

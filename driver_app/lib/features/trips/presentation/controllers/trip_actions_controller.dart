@@ -11,6 +11,7 @@ import 'package:driver_app/features/trips/domain/usecases/add_trip_expense_useca
 import 'package:driver_app/features/trips/domain/usecases/raise_concern_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/report_emergency_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/start_trip_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/verify_close_selfie_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/verify_trip_otp_usecase.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -37,6 +38,7 @@ class TripActionsController {
     required this.addExpenseUseCase,
     required this.raiseConcernUseCase,
     required this.reportEmergencyUseCase,
+    required this.verifyCloseSelfieUseCase,
     required this.verifyTripOtpUseCase,
   });
 
@@ -44,6 +46,7 @@ class TripActionsController {
   final AddTripExpenseUseCase addExpenseUseCase;
   final RaiseConcernUseCase raiseConcernUseCase;
   final ReportEmergencyUseCase reportEmergencyUseCase;
+  final VerifyCloseSelfieUseCase verifyCloseSelfieUseCase;
   final VerifyTripOtpUseCase verifyTripOtpUseCase;
 
   final Map<String, TripExpenseDraft> _expenseDrafts = {};
@@ -111,6 +114,13 @@ class TripActionsController {
       TripExpenseDraft(expenses: expenses, hadNoExpenses: false),
     );
     return const Right(unit);
+  }
+
+  Future<Either<Failure, Unit>> verifyCloseSelfie({
+    required Trip trip,
+    required String selfiePath,
+  }) {
+    return verifyCloseSelfieUseCase(trip: trip, selfiePath: selfiePath);
   }
 
   Future<Either<Failure, CloseTripResult>> verifyCloseOtp({

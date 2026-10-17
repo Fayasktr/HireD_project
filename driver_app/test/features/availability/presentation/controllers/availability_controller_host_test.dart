@@ -14,7 +14,7 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../fakes.dart';
 
-/// Temporary host until Phase 3 wires [AvailabilityController] into the screen.
+/// Host mirroring the screen's load/ready switch (no full-screen error).
 class _AvailabilityHost extends StatelessWidget {
   const _AvailabilityHost({required this.controller});
 
@@ -28,18 +28,20 @@ class _AvailabilityHost extends StatelessWidget {
         return Scaffold(
           body: switch (controller.status) {
             AvailabilityLoadStatus.loading => const AvailabilityLoadingView(),
-            AvailabilityLoadStatus.error => AvailabilityErrorView(
-                message: controller.errorMessage ?? AvailabilityStrings.loadError,
-                onRetry: controller.retry,
-              ),
             AvailabilityLoadStatus.ready => Column(
                 children: [
                   Expanded(
-                    child: ListView(
-                      children: [
-                        for (final date in controller.pendingDates)
-                          Text(AvailabilityStrings.chipLabel(date)),
-                      ],
+                    child: RefreshIndicator(
+                      onRefresh: controller.refresh,
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          for (final date in controller.pendingDates)
+                            Text(AvailabilityStrings.chipLabel(date)),
+                          if (controller.pendingDates.isEmpty)
+                            const SizedBox(height: 240, child: Text('empty')),
+                        ],
+                      ),
                     ),
                   ),
                   if (controller.hasUnsavedChanges)
@@ -134,21 +136,17 @@ void main() {
     expect(find.text('Sun, 18 Oct'), findsNothing);
   });
 
-  testWidgets('should show error view when load fails and recover on retry',
-      (tester) async {
+  testWidgets('should keep ready calendar empty when load fails', (tester) async {
     repository.getResult = const Left(NetworkFailure('offline'));
 
     await pumpHost(tester);
     await controller.load();
     await tester.pump();
 
-    expect(find.byType(AvailabilityErrorView), findsOneWidget);
-
-    repository.getResult = null;
-    await tester.tap(find.byKey(const Key('availability-retry')));
-    await tester.pump();
-    await tester.pump();
-
-    expect(find.byType(AvailabilityErrorView), findsNothing);
+    expect(find.byType(AvailabilityLoadingView), findsNothing);
+    expect(find.byType(RefreshIndicator), findsOneWidget);
+    expect(find.text('empty'), findsOneWidget);
+    expect(controller.selectedDates, isEmpty);
+    expect(controller.errorMessage, isNotEmpty);
   });
 }

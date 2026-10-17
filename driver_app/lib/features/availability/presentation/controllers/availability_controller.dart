@@ -8,7 +8,7 @@ import 'package:driver_app/features/availability/presentation/content/availabili
 import 'package:flutter/foundation.dart';
 
 /// Screen status for the Availability tab.
-enum AvailabilityLoadStatus { loading, ready, error }
+enum AvailabilityLoadStatus { loading, ready }
 
 /// Presentation state for availability: load, draft, save, discard.
 class AvailabilityController extends ChangeNotifier {
@@ -71,15 +71,24 @@ class AvailabilityController extends ChangeNotifier {
     ];
   }
 
-  Future<void> load() async {
-    _status = AvailabilityLoadStatus.loading;
+  /// Loads availability from the API.
+  ///
+  /// When [showLoading] is true (initial open), the screen shows a spinner.
+  /// Pull-to-refresh should call [refresh] so the calendar stays visible.
+  /// On failure the calendar is cleared (no marked days) and stays usable;
+  /// [errorMessage] is set for the UI to surface (e.g. snackbar).
+  Future<void> load({bool showLoading = true}) async {
+    if (showLoading) {
+      _status = AvailabilityLoadStatus.loading;
+    }
     _errorMessage = null;
     notifyListeners();
 
     final result = await _getAvailability();
     result.fold(
       (failure) {
-        _status = AvailabilityLoadStatus.error;
+        _applyEmptyCalendar();
+        _status = AvailabilityLoadStatus.ready;
         _errorMessage = failure.message;
       },
       (snapshot) {
@@ -101,6 +110,9 @@ class AvailabilityController extends ChangeNotifier {
     );
     notifyListeners();
   }
+
+  /// Reloads without replacing the calendar with a full-screen loader.
+  Future<void> refresh() => load(showLoading: false);
 
   void showPreviousMonth() {
     _visibleMonth = DateTime(_visibleMonth.year, _visibleMonth.month - 1);
@@ -190,9 +202,13 @@ class AvailabilityController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void retry() {
-    // Fire-and-forget; callers may await via pumpEventQueue / pump.
-    load();
+  void _applyEmptyCalendar() {
+    final today = AvailabilitySelectionPolicy.dateOnly(_now());
+    _tripDates = {};
+    _savedDates = {};
+    _selectedDates = {};
+    _anchoredUnavailable = {};
+    _visibleMonth = DateTime(today.year, today.month);
   }
 
   AvailabilityDay _viewFor(DateTime date, DateTime today) {

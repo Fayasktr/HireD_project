@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/availability/domain/entities/driver_availability.dart';
 import 'package:driver_app/features/availability/domain/usecases/get_availability_usecase.dart';
@@ -40,26 +42,45 @@ void main() {
     expect(repository.getCallCount, 1);
   });
 
-  test('should expose error status when load fails', () async {
+  test('should show an empty ready calendar when load fails', () async {
     repository.getResult = const Left(NetworkFailure('offline'));
 
     await controller.load();
 
-    expect(controller.status, AvailabilityLoadStatus.error);
+    expect(controller.status, AvailabilityLoadStatus.ready);
     expect(controller.errorMessage, isNotEmpty);
+    expect(controller.selectedDates, isEmpty);
+    expect(controller.hasUnsavedChanges, isFalse);
   });
 
-  test('should retry load after an error', () async {
+  test('should reload data after a previous failed load', () async {
     repository.getResult = const Left(ServerFailure());
     await controller.load();
-    expect(controller.status, AvailabilityLoadStatus.error);
+    expect(controller.selectedDates, isEmpty);
 
     repository.getResult = null;
-    controller.retry();
-    await pumpEventQueue();
+    await controller.refresh();
 
     expect(controller.status, AvailabilityLoadStatus.ready);
+    expect(controller.errorMessage, isNull);
+    expect(controller.selectedDates, [day(2026, 10, 14), day(2026, 10, 15)]);
     expect(repository.getCallCount, 2);
+  });
+
+  test('should keep calendar ready while refresh is in flight', () async {
+    await controller.load();
+    expect(controller.status, AvailabilityLoadStatus.ready);
+
+    final gate = Completer<void>();
+    repository.beforeGet = () => gate.future;
+
+    final refresh = controller.refresh();
+    await pumpEventQueue();
+    expect(controller.status, AvailabilityLoadStatus.ready);
+
+    gate.complete();
+    await refresh;
+    expect(controller.status, AvailabilityLoadStatus.ready);
   });
 
   test('should mark hasUnsavedChanges when a new date is selected', () async {

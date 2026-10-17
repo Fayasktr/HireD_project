@@ -7,32 +7,60 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import argon2 from 'argon2';
-import { randomUUID } from 'node:crypto';
+import crypto, { randomUUID } from 'node:crypto';
 import { CompanyLoginMethod } from '@prisma/client';
 import {
   CompanyAuthService,
   ICompanyAuthRepository,
   CompanyEntity,
   CompanyPasskeyEntity,
+  CompanyPasswordResetTokenEntity,
   CreateCompanyLoginLogRepoInput,
   CreateCompanyPasskeyRepoInput,
   CompanyTokenService,
 } from '../../src/modules/company-auth/index.js';
 import {
   AccountSuspendedError,
+  BadRequestError,
   InvalidCredentialsError,
   NotFoundError,
   UnauthorizedError,
 } from '../../src/shared/errors/app.error.js';
+import {
+  IEmailService,
+  SendCompanyPasswordResetEmailInput,
+  SendCompanyWelcomeEmailInput,
+  SendEmailOptions,
+  SendEmailResult,
+} from '../../src/shared/utils/email.util.js';
+
+class MockEmailService implements IEmailService {
+  public sentResetEmails: SendCompanyPasswordResetEmailInput[] = [];
+  public sentWelcomeEmails: SendCompanyWelcomeEmailInput[] = [];
+
+  public async sendEmail(_options: SendEmailOptions): Promise<SendEmailResult> {
+    return { success: true, messageId: 'mock-msg-id' };
+  }
+  public async sendCompanyWelcomeEmail(input: SendCompanyWelcomeEmailInput): Promise<SendEmailResult> {
+    this.sentWelcomeEmails.push(input);
+    return { success: true, messageId: 'mock-welcome-id' };
+  }
+  public async sendCompanyPasswordResetEmail(input: SendCompanyPasswordResetEmailInput): Promise<SendEmailResult> {
+    this.sentResetEmails.push(input);
+    return { success: true, messageId: 'mock-reset-id' };
+  }
+}
 
 class InMemoryCompanyAuthRepository implements ICompanyAuthRepository {
   public companies = new Map<string, CompanyEntity>();
   public passkeys = new Map<string, CompanyPasskeyEntity>();
+  public resetTokens = new Map<string, CompanyPasswordResetTokenEntity>();
   public refreshTokens = new Map<
     string,
     { companyId: string; isRevoked: boolean; expiresAt: Date; ip?: string; ua?: string }
   >();
   public loginLogs: CreateCompanyLoginLogRepoInput[] = [];
+
 
   public async findCompanyByEmail(email: string): Promise<CompanyEntity | null> {
     const normalized = email.toLowerCase().trim();
@@ -212,11 +240,122 @@ class InMemoryCompanyAuthRepository implements ICompanyAuthRepository {
     const logs = this.loginLogs.filter((l) => l.companyId === companyId);
     return logs.length > 0 ? new Date() : null;
   }
+
+  public async createPasswordResetToken(
+    companyId: string,
+    tokenHash: string,
+    expiresAt: Date,
+    ip?: string,
+    ua?: string
+  ): Promise<CompanyPasswordResetTokenEntity> {
+    const entity = new CompanyPasswordResetTokenEntity({
+      id: randomUUID(),
+      companyId,
+      tokenHash,
+      isUsed: false,
+      expiresAt,
+      ipAddress: ip ?? null,
+      userAgent: ua ?? null,
+      createdAt: new Date(),
+      usedAt: null,
+    });
+    this.resetTokens.set(tokenHash, entity);
+    return entity;
+  }
+
+  public async findResetTokenByHash(tokenHash: string): Promise<CompanyPasswordResetTokenEntity | null> {
+    return this.resetTokens.get(tokenHash) ?? null;
+  }
+
+  public async invalidatePendingResetTokens(companyId: string): Promise<void> {
+    for (const [hash, entity] of this.resetTokens.entries()) {
+      if (entity.companyId === companyId && !entity.isUsed) {
+        this.resetTokens.set(
+          hash,
+          new CompanyPasswordResetTokenEntity({
+            id: entity.id,
+            companyId: entity.companyId,
+            tokenHash: entity.tokenHash,
+            isUsed: true,
+            expiresAt: entity.expiresAt,
+            ipAddress: entity.ipAddress,
+            userAgent: entity.userAgent,
+            createdAt: entity.createdAt,
+            usedAt: entity.usedAt,
+          })
+        );
+      }
+    }
+  }
+
+  public async executeAtomicPasswordReset(
+    tokenHash: string,
+    newPasswordHash: string,
+    ip?: string,
+    ua?: string
+  ): Promise<CompanyEntity> {
+    const tokenRecord = this.resetTokens.get(tokenHash);
+    if (!tokenRecord || tokenRecord.isUsed || tokenRecord.expiresAt < new Date()) {
+      throw new BadRequestError('Invalid or expired password reset link');
+    }
+
+    this.resetTokens.set(
+      tokenHash,
+      new CompanyPasswordResetTokenEntity({
+        id: tokenRecord.id,
+        companyId: tokenRecord.companyId,
+        tokenHash: tokenRecord.tokenHash,
+        isUsed: true,
+        expiresAt: tokenRecord.expiresAt,
+        ipAddress: tokenRecord.ipAddress,
+        userAgent: tokenRecord.userAgent,
+        createdAt: tokenRecord.createdAt,
+        usedAt: new Date(),
+      })
+    );
+
+    await this.invalidatePendingResetTokens(tokenRecord.companyId);
+
+    const existing = this.companies.get(tokenRecord.companyId);
+    if (!existing) throw new NotFoundError('Company', tokenRecord.companyId);
+
+    const updated = new CompanyEntity({
+      id: existing.id,
+      companyName: existing.companyName,
+      contactPerson: existing.contactPerson,
+      contactEmail: existing.contactEmail,
+      contactPhone: existing.contactPhone,
+      address: existing.address,
+      notes: existing.notes,
+      passwordHash: newPasswordHash,
+      driverSplitPercent: existing.driverSplitPercent,
+      companySplitPercent: existing.companySplitPercent,
+      isActive: true,
+      mustChangePassword: false,
+      currentChallenge: existing.currentChallenge,
+      challengeExpiresAt: existing.challengeExpiresAt,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+    });
+    this.companies.set(existing.id, updated);
+
+    await this.revokeAllCompanyRefreshTokens(existing.id);
+
+    await this.createLoginLog({
+      companyId: existing.id,
+      loginMethod: CompanyLoginMethod.PASSWORD_RESET,
+      ipAddress: ip,
+      userAgent: ua,
+    });
+
+    return updated;
+  }
 }
 
 describe('CompanyAuthService Unit Tests', () => {
   let repository: InMemoryCompanyAuthRepository;
   let tokenService: CompanyTokenService;
+  let mockEmailService: MockEmailService;
   let service: CompanyAuthService;
 
   const tempPassword = 'AcmeLogistics@1234';
@@ -226,7 +365,9 @@ describe('CompanyAuthService Unit Tests', () => {
   beforeEach(async () => {
     repository = new InMemoryCompanyAuthRepository();
     tokenService = new CompanyTokenService();
-    service = new CompanyAuthService(repository, tokenService);
+    mockEmailService = new MockEmailService();
+    service = new CompanyAuthService(repository, tokenService, mockEmailService);
+
 
     tempHash = await argon2.hash(tempPassword, { type: argon2.argon2id });
     companyId = randomUUID();
@@ -417,4 +558,170 @@ describe('CompanyAuthService Unit Tests', () => {
       expect(profile.totalPasskeys).toBe(0);
     });
   });
+
+  describe('Password Reset Lifecycle', () => {
+    it('returns blind 200 response without dispatching email when email does not exist (zero-enumeration)', async () => {
+      const result = await service.requestPasswordReset({
+        email: 'unknown-entity@notfound.com',
+      });
+
+      expect(result.message).toContain('If an account is associated with this email');
+      expect(mockEmailService.sentResetEmails.length).toBe(0);
+      expect(repository.resetTokens.size).toBe(0);
+    });
+
+    it('returns blind 200 response without dispatching email when company is inactive', async () => {
+      const result = await service.requestPasswordReset({
+        email: 'partner@acmefreight.com',
+      });
+
+      expect(result.message).toContain('If an account is associated with this email');
+      expect(mockEmailService.sentResetEmails.length).toBe(0);
+      expect(repository.resetTokens.size).toBe(0);
+    });
+
+    it('dispatches reset email with raw token and stores SHA-256 hash when company is active', async () => {
+      await service.setupInitialPassword(companyId, {
+        currentPassword: tempPassword,
+        newPassword: 'PermanentPassword@2026',
+        confirmPassword: 'PermanentPassword@2026',
+      });
+
+      const result = await service.requestPasswordReset({
+        email: 'partner@acmefreight.com',
+      });
+
+      expect(result.message).toContain('If an account is associated with this email');
+      expect(mockEmailService.sentResetEmails.length).toBe(1);
+
+      const sentEmail = mockEmailService.sentResetEmails[0];
+      expect(sentEmail.toEmail).toBe('partner@acmefreight.com');
+      expect(sentEmail.companyName).toBe('Acme Freight Hub');
+      expect(sentEmail.resetUrl).toContain('token=');
+
+      const url = new URL(sentEmail.resetUrl);
+      const rawToken = url.searchParams.get('token');
+      expect(rawToken).toBeDefined();
+      expect(rawToken?.length).toBe(64);
+
+      const tokenHash = crypto.createHash('sha256').update(rawToken!).digest('hex');
+      const storedToken = await repository.findResetTokenByHash(tokenHash);
+      expect(storedToken).toBeDefined();
+      expect(storedToken?.companyId).toBe(companyId);
+      expect(storedToken?.isUsed).toBe(false);
+      expect(repository.resetTokens.has(rawToken!)).toBe(false);
+    });
+
+    it('invalidates prior pending reset tokens when a new reset is requested', async () => {
+      await service.setupInitialPassword(companyId, {
+        currentPassword: tempPassword,
+        newPassword: 'PermanentPassword@2026',
+        confirmPassword: 'PermanentPassword@2026',
+      });
+
+      await service.requestPasswordReset({ email: 'partner@acmefreight.com' });
+      const firstRawToken = new URL(mockEmailService.sentResetEmails[0].resetUrl).searchParams.get('token')!;
+
+      await service.requestPasswordReset({ email: 'partner@acmefreight.com' });
+      const secondRawToken = new URL(mockEmailService.sentResetEmails[1].resetUrl).searchParams.get('token')!;
+
+      const verifyFirst = await service.verifyResetToken(firstRawToken);
+      expect(verifyFirst.valid).toBe(false);
+
+      const verifySecond = await service.verifyResetToken(secondRawToken);
+      expect(verifySecond.valid).toBe(true);
+      expect(verifySecond.maskedEmail).toBe('p*****r@acmefreight.com');
+    });
+
+    it('rejects verification for expired or malformed reset tokens', async () => {
+      const badVerify = await service.verifyResetToken('non-existent-token-hex');
+      expect(badVerify.valid).toBe(false);
+
+      const emptyVerify = await service.verifyResetToken('');
+      expect(emptyVerify.valid).toBe(false);
+    });
+
+    it('rejects password reset if passwords do not match', async () => {
+      await expect(
+        service.resetPassword({
+          token: 'some-token',
+          newPassword: 'NewPassword@2026',
+          confirmPassword: 'DifferentPassword@2026',
+        })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it('rejects password reset if new password is identical to existing password', async () => {
+      await service.setupInitialPassword(companyId, {
+        currentPassword: tempPassword,
+        newPassword: 'PermanentPassword@2026',
+        confirmPassword: 'PermanentPassword@2026',
+      });
+
+      await service.requestPasswordReset({ email: 'partner@acmefreight.com' });
+      const rawToken = new URL(mockEmailService.sentResetEmails[0].resetUrl).searchParams.get('token')!;
+
+      await expect(
+        service.resetPassword({
+          token: rawToken,
+          newPassword: 'PermanentPassword@2026',
+          confirmPassword: 'PermanentPassword@2026',
+        })
+      ).rejects.toThrow('New password cannot be the same as the previous password.');
+    });
+
+    it('successfully executes atomic password reset and revokes all active sessions', async () => {
+      await service.setupInitialPassword(companyId, {
+        currentPassword: tempPassword,
+        newPassword: 'InitialPassword@2026',
+        confirmPassword: 'InitialPassword@2026',
+      });
+
+      const login = (await service.loginWithPassword({
+        email: 'partner@acmefreight.com',
+        password: 'InitialPassword@2026',
+      })) as any;
+      expect(login.refreshToken).toBeDefined();
+
+      await service.requestPasswordReset({ email: 'partner@acmefreight.com' });
+      const rawToken = new URL(mockEmailService.sentResetEmails[0].resetUrl).searchParams.get('token')!;
+
+      const resetResult = await service.resetPassword({
+        token: rawToken,
+        newPassword: 'UpdatedPassword@2026',
+        confirmPassword: 'UpdatedPassword@2026',
+      });
+
+      expect(resetResult.message).toContain('Password has been reset successfully');
+
+      const verifyConsumed = await service.verifyResetToken(rawToken);
+      expect(verifyConsumed.valid).toBe(false);
+
+      await expect(
+        service.resetPassword({
+          token: rawToken,
+          newPassword: 'AnotherPassword@2026',
+          confirmPassword: 'AnotherPassword@2026',
+        })
+      ).rejects.toThrow('Invalid or expired password reset link');
+
+      await expect(service.refreshToken(login.refreshToken)).rejects.toThrow(UnauthorizedError);
+
+      await expect(
+        service.loginWithPassword({
+          email: 'partner@acmefreight.com',
+          password: 'InitialPassword@2026',
+        })
+      ).rejects.toThrow(InvalidCredentialsError);
+
+      const newLogin = (await service.loginWithPassword({
+        email: 'partner@acmefreight.com',
+        password: 'UpdatedPassword@2026',
+      })) as any;
+
+      expect(newLogin.requiresPasswordChange).toBe(false);
+      expect(newLogin.accessToken).toBeDefined();
+    });
+  });
 });
+

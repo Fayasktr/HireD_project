@@ -5,10 +5,12 @@
  * ==============================================================================
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { prisma } from '../../src/shared/database/prisma.js';
+import { emailUtil } from '../../src/shared/utils/email.util.js';
+
 
 describe('Company Auth API Routes Integration Tests', () => {
   const app = createApp();
@@ -214,4 +216,127 @@ describe('Company Auth API Routes Integration Tests', () => {
       .set('Cookie', [refreshCookie])
       .expect(401);
   });
+
+  let resetTokenFromEmail: string;
+
+  it('11. Forgot Password: Blind 200 response for non-existent email (zero-enumeration)', async () => {
+    const res = await request(app)
+      .post('/api/v1/company/auth/forgot-password')
+      .send({ email: 'nonexistent@nowhere.com' })
+      .expect(200);
+
+    expect(res.body.success).toBe(true);
+    expect(res.body.message).toContain('If an account is associated with this email');
+  });
+
+  it('12. Forgot Password: Valid company email dispatches email and creates SHA-256 token', async () => {
+    const emailSpy = vi.spyOn(emailUtil, 'sendCompanyPasswordResetEmail');
+
+    const res = await request(app)
+      .post('/api/v1/company/auth/forgot-password')
+      .send({ email: testCompanyPayload.contactEmail })
+      .expect(200);
+
+    expect(res.body.success).toBe(true);
+    expect(res.body.message).toContain('If an account is associated with this email');
+
+    expect(emailSpy).toHaveBeenCalled();
+    const callArg = emailSpy.mock.calls[emailSpy.mock.calls.length - 1][0];
+    expect(callArg.toEmail).toBe(testCompanyPayload.contactEmail);
+    expect(callArg.companyName).toBe(testCompanyPayload.companyName);
+
+    const url = new URL(callArg.resetUrl);
+    resetTokenFromEmail = url.searchParams.get('token')!;
+    expect(resetTokenFromEmail).toBeDefined();
+    expect(resetTokenFromEmail.length).toBe(64);
+
+    // Verify database stores hash and NOT the raw token
+    const dbToken = await prisma.companyPasswordResetToken.findFirst({
+      where: { companyId, isUsed: false },
+    });
+    expect(dbToken).toBeDefined();
+    expect(dbToken?.tokenHash).not.toBe(resetTokenFromEmail);
+  });
+
+  it('13. Verify Reset Token: Validates token without consuming it', async () => {
+    // Bad token
+    const badRes = await request(app)
+      .post('/api/v1/company/auth/verify-reset-token')
+      .send({ token: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef' })
+      .expect(200);
+
+    expect(badRes.body.data.valid).toBe(false);
+
+    // Valid token
+    const validRes = await request(app)
+      .post('/api/v1/company/auth/verify-reset-token')
+      .send({ token: resetTokenFromEmail })
+      .expect(200);
+
+    expect(validRes.body.success).toBe(true);
+    expect(validRes.body.data.valid).toBe(true);
+    expect(validRes.body.data.maskedEmail).toBeDefined();
+    expect(validRes.body.data.maskedEmail).toContain('@deltafreight.com');
+  });
+
+  it('14. Reset Password: Rejects when new password matches previous password', async () => {
+    const res = await request(app)
+      .post('/api/v1/company/auth/reset-password')
+      .send({
+        token: resetTokenFromEmail,
+        newPassword: newPermanentPassword,
+        confirmPassword: newPermanentPassword,
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.message).toContain('New password cannot be the same as the previous password.');
+  });
+
+  it('15. Reset Password: Consumes token, updates password, and allows login with new password', async () => {
+    const freshPassword = 'BrandNewSecurePassword@2027!';
+
+    const res = await request(app)
+      .post('/api/v1/company/auth/reset-password')
+      .send({
+        token: resetTokenFromEmail,
+        newPassword: freshPassword,
+        confirmPassword: freshPassword,
+      })
+      .expect(200);
+
+    expect(res.body.success).toBe(true);
+    expect(res.body.message).toContain('Password has been reset successfully');
+
+    // Token cannot be reused
+    const reVerify = await request(app)
+      .post('/api/v1/company/auth/verify-reset-token')
+      .send({ token: resetTokenFromEmail })
+      .expect(200);
+
+    expect(reVerify.body.data.valid).toBe(false);
+
+    // Login with old password fails
+    await request(app)
+      .post('/api/v1/company/auth/login')
+      .send({
+        email: testCompanyPayload.contactEmail,
+        password: newPermanentPassword,
+      })
+      .expect(401);
+
+    // Login with fresh password succeeds
+    const newLoginRes = await request(app)
+      .post('/api/v1/company/auth/login')
+      .send({
+        email: testCompanyPayload.contactEmail,
+        password: freshPassword,
+      })
+      .expect(200);
+
+    expect(newLoginRes.body.success).toBe(true);
+    expect(newLoginRes.body.data.requiresPasswordChange).toBe(false);
+    expect(newLoginRes.body.data.accessToken).toBeDefined();
+  });
 });
+

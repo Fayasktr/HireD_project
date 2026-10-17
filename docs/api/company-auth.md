@@ -45,6 +45,9 @@ This document details the complete REST API specification for B2B Company partne
 | `POST` | `/api/v1/company/auth/passkeys/verify-login` | Public | Verify assertion signature, counter, and establish session |
 | `GET` | `/api/v1/company/auth/passkeys` | Access Token | List registered passkey devices for the company |
 | `DELETE` | `/api/v1/company/auth/passkeys/:id` | Access Token | Revoke and delete a registered passkey device |
+| `POST` | `/api/v1/company/auth/forgot-password` | Public + Honeypot | Request password reset link (zero-enumeration blind response) |
+| `POST` | `/api/v1/company/auth/verify-reset-token` | Public | Validate cryptographic reset token without consuming it |
+| `POST` | `/api/v1/company/auth/reset-password` | Public | Consume token, enforce policy, update password, revoke all sessions |
 
 ---
 
@@ -235,3 +238,96 @@ Sets HttpOnly cookie `hired_company_refresh` and suggests device passkey registr
 #### Revoke a Device (`DELETE /api/v1/company/auth/passkeys/:id`)
 - **Header:** `Authorization: Bearer <accessToken>`
 - **Response (200 OK):** Deletes passkey credential, preventing future biometrics from that device.
+
+---
+
+### 6. Password Reset Lifecycle (Zero-Enumeration & Session Revocation)
+
+#### Step A: Request Password Reset (`POST /api/v1/company/auth/forgot-password`)
+- **Protection:** Public + Honeypot bot-trap
+- **Request Body:**
+  ```json
+  {
+    "email": "partner@acmefreight.com",
+    "clientTimestamp": "2026-10-18T01:40:00.000Z"
+  }
+  ```
+- **Response (200 OK):**
+  Unconditionally returns 200 OK with identical confirmation message regardless of whether the email exists, supplemented with execution timing jitter (100–250ms) to defeat response-time side-channel attacks:
+  ```json
+  {
+    "success": true,
+    "statusCode": 200,
+    "message": "If an account is associated with this email, password reset instructions have been sent.",
+    "data": null
+  }
+  ```
+- **Security Invariants:**
+  - Generates a 256-bit CSPRNG token (`crypto.randomBytes(32).toString('hex')`).
+  - Raw token exists exclusively in the email URL sent via Brevo.
+  - The database stores only `SHA-256(rawToken)` in `company_password_reset_tokens` with a strict 15-minute TTL.
+  - Any prior pending reset tokens for that company are immediately superseded and marked invalid.
+
+#### Step B: Verify Reset Token (`POST /api/v1/company/auth/verify-reset-token`)
+- **Protection:** Public
+- **Request Body:**
+  ```json
+  {
+    "token": "4a7b98...64_hex_characters"
+  }
+  ```
+- **Response (200 OK - Valid Token):**
+  ```json
+  {
+    "success": true,
+    "statusCode": 200,
+    "message": "Reset token verified successfully.",
+    "data": {
+      "valid": true,
+      "maskedEmail": "p*****r@acmefreight.com"
+    }
+  }
+  ```
+- **Response (200 OK - Invalid or Expired Token):**
+  ```json
+  {
+    "success": true,
+    "statusCode": 200,
+    "message": "Invalid or expired password reset link.",
+    "data": {
+      "valid": false
+    }
+  }
+  ```
+
+#### Step C: Execute Password Reset (`POST /api/v1/company/auth/reset-password`)
+- **Protection:** Public
+- **Request Body:**
+  ```json
+  {
+    "token": "4a7b98...64_hex_characters",
+    "newPassword": "NewSecurePassword@2027!",
+    "confirmPassword": "NewSecurePassword@2027!",
+    "clientTimestamp": "2026-10-18T01:42:00.000Z"
+  }
+  ```
+- **Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "statusCode": 200,
+    "message": "Password has been reset successfully. Please log in with your new password.",
+    "data": null
+  }
+  ```
+- **Security Invariants:**
+  - Enforces corporate password complexity (min 8 chars, mixed case, number, symbol).
+  - Enforces difference from current password (rejects identical password with 400).
+  - Atomic PostgreSQL transaction:
+    1. Consumes the reset token (`isUsed = true`, `usedAt = now()`).
+    2. Hashes the new password with Argon2id.
+    3. Resets `mustChangePassword = false` and ensures `isActive = true`.
+    4. **Global Session Revocation:** Instantly revokes all active `CompanyRefreshToken` rows across all devices, terminating any hijacked or stale sessions.
+    5. Clears `hired_company_refresh` cookie on response.
+    6. Logs audit entry in `company_login_logs` with `loginMethod: PASSWORD_RESET`.
+

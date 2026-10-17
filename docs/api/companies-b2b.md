@@ -7,7 +7,7 @@ This document details the complete REST API endpoints for administrative lifecyc
 ## Architecture & Domain Overview
 
 The B2B Company Management module provides end-to-end administration of fleet partner organizations:
-- **Domain Module:** `backend/src/modules/companies/`
+- **Domain Module:** `backend/src/modules/admin-company-management/`
 - **Pattern:** Clean Modular MVCS (Controllers, Middlewares, Repositories, Routes, Services, Types, Validations)
 - **Database Engine:** PostgreSQL via Prisma (`Company` model)
 - **Email Gateway:** Brevo Transactional Email API (REST v3)

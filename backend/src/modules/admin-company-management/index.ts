@@ -24,17 +24,19 @@ export * from './routes/companies.routes.js';
 export * from './validations/companies.validation.js';
 export * from './middlewares/companies.middleware.js';
 
-export interface CompaniesModule {
+export interface AdminCompanyManagementModule {
   repository: ICompaniesRepository;
   service: ICompaniesService;
   controller: ICompaniesController;
   router: Router;
 }
 
-export function createCompaniesModule(
+export type CompaniesModule = AdminCompanyManagementModule;
+
+export function createAdminCompanyManagementModule(
   dbClientOrRepository: PrismaClient | ICompaniesRepository = defaultPrisma,
   emailService: IEmailService = emailUtil
-): CompaniesModule {
+): AdminCompanyManagementModule {
   const repository =
     typeof (dbClientOrRepository as ICompaniesRepository).create === 'function'
       ? (dbClientOrRepository as ICompaniesRepository)
@@ -51,3 +53,5 @@ export function createCompaniesModule(
     router,
   };
 }
+
+export const createCompaniesModule = createAdminCompanyManagementModule;

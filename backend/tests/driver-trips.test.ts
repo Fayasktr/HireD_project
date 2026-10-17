@@ -554,7 +554,7 @@ describe('Close trip', () => {
   const serverTime = new Date('2026-10-16T00:55:00.000Z');
   const selfiePath = 'trip-end-selfies/hd-1024.jpg';
   const selfieDto = { selfiePath };
-  const otpDto = { otp: '482193' };
+  const otpDto = { otp: '482193', location: { latitude: 10.0067, longitude: 76.3626 } };
   const ongoingTrip: TripRecord = {
     ...assignedTrip,
     status: 'ONGOING',
@@ -579,6 +579,7 @@ describe('Close trip', () => {
       otp: otpDto.otp,
       selfiePath,
       completedAt: serverTime,
+      location: otpDto.location,
     });
     expect(result).toMatchObject({ status: 'closed', completedAt: serverTime.toISOString() });
   });
@@ -612,6 +613,7 @@ describe('Close trip', () => {
       otp: otpDto.otp,
       selfiePath,
       completedAt: serverTime,
+      location: otpDto.location,
     });
 
     expect(updateMany).toHaveBeenCalledWith({
@@ -626,6 +628,8 @@ describe('Close trip', () => {
         status: 'CLOSED',
         verifiedCloseSelfiePath: null,
         closeSelfiePath: selfiePath,
+        endLatitude: otpDto.location.latitude,
+        endLongitude: otpDto.location.longitude,
         completedAt: serverTime,
       },
     });

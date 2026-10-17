@@ -208,6 +208,8 @@ model Trip {
   startClientTimestamp   DateTime?  @map("start_client_timestamp") @db.Timestamptz(6)
   startLatitude          Decimal?   @map("start_latitude") @db.Decimal(9, 6)
   startLongitude         Decimal?   @map("start_longitude") @db.Decimal(9, 6)
+  endLatitude            Decimal?   @map("end_latitude") @db.Decimal(9, 6)
+  endLongitude           Decimal?   @map("end_longitude") @db.Decimal(9, 6)
   startedAt              DateTime?  @map("started_at") @db.Timestamptz(6)
   completedAt            DateTime?  @map("completed_at") @db.Timestamptz(6)
   walletCreditAmount     Decimal?   @map("wallet_credit_amount") @db.Decimal(12, 2)

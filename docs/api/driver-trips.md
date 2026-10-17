@@ -466,8 +466,9 @@ Content-Type: application/json
 | `location.longitude` | Number from `-180` through `180`. |
 
 The client must not send a `driverId`; ownership always comes from the access token. This endpoint
-rejects an OTP until a close selfie has already been verified. The close transition atomically
-consumes the verified selfie and sets `completedAt` from the server clock.
+rejects an OTP until an end selfie has already been verified. The close transition atomically
+consumes the verified selfie, persists the supplied end coordinates when available, and sets
+`completedAt` from the server clock.
 
 ### Success response
 

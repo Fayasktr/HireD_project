@@ -74,6 +74,7 @@ export interface CloseOngoingTripInput {
   otp: string;
   selfiePath: string;
   completedAt: Date;
+  location?: { latitude: number; longitude: number } | null;
 }
 
 export class PrismaDriverTripsRepository implements IDriverTripsRepository {
@@ -222,6 +223,8 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           status: 'CLOSED',
           verifiedCloseSelfiePath: null,
           closeSelfiePath: input.selfiePath,
+          endLatitude: input.location?.latitude ?? null,
+          endLongitude: input.location?.longitude ?? null,
           completedAt: input.completedAt,
         },
       });

@@ -135,7 +135,14 @@ export class DriverTripsService implements IDriverTripsService {
     if (trip.dropOtp !== dto.otp) throw new BadRequestError('Invalid drop-off OTP');
 
     const completedAt = this.now();
-    const closedTrip = await this.repository.closeOngoingTrip({ tripId, driverId, otp: dto.otp, selfiePath: trip.verifiedCloseSelfiePath, completedAt });
+    const closedTrip = await this.repository.closeOngoingTrip({
+      tripId,
+      driverId,
+      otp: dto.otp,
+      selfiePath: trip.verifiedCloseSelfiePath,
+      completedAt,
+      location: dto.location,
+    });
     if (!closedTrip) throw new ConflictError('Trip is no longer available to close');
     return this.toDriverTrip(closedTrip, completedAt);
   }

@@ -16,6 +16,7 @@ import { createDriverOnboardingModule } from './modules/driver-onboarding/index.
 import { createDriverAvailabilityModule } from './modules/driver-availability/index.js';
 import { createDriverTripsModule } from './modules/driver-trips/index.js';
 import { createDriverWalletModule } from './modules/driver-wallet/index.js';
+import { createDriverDetailsModule } from './modules/driver-details/index.js';
 
 export function createApp(customAuthModule?: AuthModule): express.Application {
   const app = express();
@@ -40,6 +41,7 @@ export function createApp(customAuthModule?: AuthModule): express.Application {
   app.use('/api/v1/driver/trips', driverTripsModule.router);
   app.use('/api/v1/driver', driverTripsModule.driverRouter);
   app.use('/api/v1/driver/wallet', createDriverWalletModule().router);
+  app.use('/api/v1/driver', createDriverDetailsModule().router);
 
   // Scaffolding Health Check Endpoint (Verifies Database Liveness)
   app.get('/health', async (_req: Request, res: Response) => {

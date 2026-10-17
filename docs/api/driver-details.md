@@ -1,0 +1,223 @@
+# Driver Details API
+
+All endpoints are read-only and use the signed-in driver's access token. They never accept a
+driver ID, so a driver cannot retrieve another driver's information.
+
+Base URL: `/api/v1/driver`
+
+```http
+Authorization: Bearer <driverAccessToken>
+```
+
+All requests have no body. Successful responses use this envelope:
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "...",
+  "data": {},
+  "meta": {
+    "timestamp": "2026-10-18T10:00:00.000Z",
+    "requestId": "optional-request-id"
+  }
+}
+```
+
+## Personal information
+
+```http
+GET /api/v1/driver/me/personal-info
+```
+
+Returns `id`, `driverCode`, `fullName`, `email`, `phone`, account `status`, `createdAt`, and
+`updatedAt`.
+
+### Request
+
+```http
+GET /api/v1/driver/me/personal-info HTTP/1.1
+Authorization: Bearer <driverAccessToken>
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Driver personal information retrieved",
+  "data": {
+    "id": "1d52b7b5-4595-47b2-a31d-4b53f2503e89",
+    "driverCode": "DRV-1001",
+    "fullName": "Anjali Nair",
+    "email": "anjali@example.com",
+    "phone": "+919876543210",
+    "status": "ACTIVE",
+    "createdAt": "2026-10-01T08:00:00.000Z",
+    "updatedAt": "2026-10-18T09:30:00.000Z"
+  },
+  "meta": { "timestamp": "2026-10-18T10:00:00.000Z", "requestId": "request-123" }
+}
+```
+
+`email` can be `null`.
+
+## Vehicle and preferred location
+
+```http
+GET /api/v1/driver/me/vehicle
+```
+
+Returns the saved `vehicleType`, `vehicleNumber`, and `vehicleModel`, plus the driver's preferred
+`district`, `pincode`, and `locality`.
+
+### Request
+
+```http
+GET /api/v1/driver/me/vehicle HTTP/1.1
+Authorization: Bearer <driverAccessToken>
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Driver vehicle information retrieved",
+  "data": {
+    "location": { "district": "Ernakulam", "pincode": "682030", "locality": "Kakkanad" },
+    "vehicle": { "vehicleType": "SUV_XL", "vehicleNumber": "KL-07-AB-1234", "vehicleModel": "Toyota Innova Crysta" }
+  },
+  "meta": { "timestamp": "2026-10-18T10:00:00.000Z", "requestId": "request-123" }
+}
+```
+
+Every `location` and `vehicle` field can be `null` until it has been saved during onboarding.
+
+## All document statuses
+
+```http
+GET /api/v1/driver/me/documents
+```
+
+Always returns six checklist items: PCC, PAN, Aadhaar front/back, and driving-licence front/back.
+Documents not uploaded yet are included with `status: "MISSING"`; this prevents them from being
+silently absent in the client.
+
+### Request
+
+```http
+GET /api/v1/driver/me/documents HTTP/1.1
+Authorization: Bearer <driverAccessToken>
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Driver documents retrieved",
+  "data": [
+    {
+      "documentType": "PAN",
+      "side": "SINGLE",
+      "status": "APPROVED",
+      "originalFileName": "pan-card.pdf",
+      "contentType": "application/pdf",
+      "sizeBytes": 123456,
+      "submittedAt": "2026-10-05T10:00:00.000Z",
+      "reviewedAt": "2026-10-06T10:00:00.000Z",
+      "rejectionReason": null,
+      "viewUrl": "https://signed-download-url.example/...",
+      "viewUrlExpiresAt": "2026-10-18T10:15:00.000Z"
+    },
+    {
+      "documentType": "AADHAAR",
+      "side": "FRONT",
+      "status": "MISSING",
+      "originalFileName": null,
+      "contentType": null,
+      "sizeBytes": null,
+      "submittedAt": null,
+      "reviewedAt": null,
+      "rejectionReason": null,
+      "viewUrl": null,
+      "viewUrlExpiresAt": null
+    }
+  ],
+  "meta": { "timestamp": "2026-10-18T10:00:00.000Z", "requestId": "request-123" }
+}
+```
+
+## A document type
+
+```http
+GET /api/v1/driver/me/documents/AADHAAR
+```
+
+Replace `AADHAAR` with `PCC`, `PAN`, or `DRIVING_LICENCE` to load that document type only. Aadhaar
+and driving licence responses contain their `FRONT` and `BACK` entries.
+
+### Request
+
+```http
+GET /api/v1/driver/me/documents/AADHAAR HTTP/1.1
+Authorization: Bearer <driverAccessToken>
+```
+
+### Document response
+
+```json
+{
+  "success": true,
+  "message": "Driver document retrieved",
+  "data": [
+    {
+      "documentType": "AADHAAR",
+      "side": "FRONT",
+      "status": "APPROVED",
+      "originalFileName": "aadhaar-front.jpg",
+      "contentType": "image/jpeg",
+      "sizeBytes": 123456,
+      "submittedAt": "2026-10-05T10:00:00.000Z",
+      "reviewedAt": "2026-10-06T10:00:00.000Z",
+      "rejectionReason": null,
+      "viewUrl": "https://...",
+      "viewUrlExpiresAt": "2026-10-17T10:15:00.000Z"
+    }
+  ]
+}
+```
+
+Each documents request creates fresh short-lived `viewUrl` values for every stored document,
+including a `PENDING_UPLOAD` record. `viewUrl` is `null` only for a `MISSING` document slot. A
+pending-upload URL can return S3's not-found response until the direct upload finishes. The API
+never returns S3 object keys. Invalid/missing tokens return `401`; unsupported document types
+return `422`.
+
+## Allowed values
+
+| Field | Allowed values |
+| --- | --- |
+| Personal-information `status` | `PENDING_ONBOARDING`, `PENDING_REVIEW`, `ACTIVE`, `SUSPENDED` |
+| `vehicleType` | `HATCHBACK`, `SEDAN`, `SUV_XL`, `VAN`, `TRAVELLER`, `LUXURY`, or `null` |
+| `:type` and `documentType` | `PCC`, `PAN`, `AADHAAR`, `DRIVING_LICENCE` |
+| Document `side` | `SINGLE`, `FRONT`, `BACK` |
+| Document `status` | `MISSING`, `PENDING_UPLOAD`, `UPLOADED`, `PENDING_REVIEW`, `APPROVED`, `REJECTED` |
+
+The list endpoint always has exactly six required slots: `PCC/SINGLE`, `PAN/SINGLE`,
+`AADHAAR/FRONT`, `AADHAAR/BACK`, `DRIVING_LICENCE/FRONT`, and `DRIVING_LICENCE/BACK`.
+`MISSING` is an API-only checklist value (there is no stored document record). All document
+metadata fields are `null` for a missing slot; `rejectionReason` is populated only when relevant.
+
+## Errors
+
+| Status | When it occurs |
+| --- | --- |
+| `401` | Access token is missing, invalid, or expired. |
+| `404` | The authenticated driver no longer exists. |
+| `422` | `:type` is not a supported document type. |
+| `500` | An unexpected server or storage error occurs. |

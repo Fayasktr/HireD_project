@@ -16,6 +16,7 @@ import { createDriverOnboardingModule } from './modules/driver-onboarding/index.
 import { createAdminCompanyManagementModule } from './modules/admin-company-management/index.js';
 import { createDriverTripsModule } from './modules/driver-trips/index.js';
 import { createDriverWalletModule } from './modules/driver-wallet/index.js';
+import { createCompanyAuthModule } from './modules/company-auth/index.js';
 
 export function createApp(customAuthModule?: AuthModule): express.Application {
   const app = express();
@@ -36,6 +37,7 @@ export function createApp(customAuthModule?: AuthModule): express.Application {
   app.use('/api/v1/driver-auth', createDriverAuthModule().router);
   app.use('/api/v1/driver-onboarding', createDriverOnboardingModule().router);
   app.use('/api/v1/companies', createAdminCompanyManagementModule().router);
+  app.use('/api/v1/company/auth', createCompanyAuthModule().router);
   const driverTripsModule = createDriverTripsModule();
   app.use('/api/v1/driver/trips', driverTripsModule.router);
   app.use('/api/v1/driver', driverTripsModule.driverRouter);

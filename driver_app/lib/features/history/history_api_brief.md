@@ -1,158 +1,76 @@
-# Trip History API brief (driver app)
+# Driver Trip History API
 
-Contract for the **Trip History** feature (list tab + details screen). Auth is the same as other driver endpoints (Bearer access token). The driver is taken from the token — never trust a client-supplied `driverId`.
+Read-only terminal-trip history for the authenticated driver. This API is intentionally separate
+from Trip Management: assigned and ongoing trips remain on the active-trips endpoints.
 
-**Timestamps:** ISO-8601 strings (UTC preferred), e.g. `"2026-10-02T13:15:00.000Z"`. The app converts to device local time for display.
+Base URL:
 
-**Money:** integer **rupees** (whole numbers). Never calculated on the device. Amounts always come from the API.
-
-**JSON keys:** `snake_case` (matches the Flutter models already wired).
-
-**Scope of this feature:** read-only history of **terminal** trips for the authenticated driver. No create / update / delete. Live trip actions stay on Trip Management (Home).
-
----
-
-## What counts as History (terminal trips)
-
-A trip appears in History only when nothing is left for this driver to do.
-
-| Situation | Where it lives |
-|---|---|
-| Assigned or Ongoing (including open concern / emergency / OTP help) | Home (Trip Management) — **not** History |
-| Closed with customer OTP by the driver | History — outcome `completed` |
-| Closed by HireD admin | History — outcome `closed_by_admin` |
-| Driver released (concern/emergency accepted, or admin reassigned) | History — outcome `released` |
-| Marked missed by HireD (never started) | History — outcome `missed` *(confirm with product)* |
-| Cancelled by HireD or partner | History — outcome `cancelled` *(confirm with product)* |
-
-**Server rules:**
-
-- Store a stable **`ended_at`** (when the trip became terminal for this driver).
-- Store a **closure reason** / outcome the API can map to the `outcome` string below.
-- History list and details must **never** return assigned/ongoing trips for this driver.
-- Do **not** include customer phone, selfie, or location audit payloads on History details.
-
----
-
-## Shared enums (string values)
-
-### `outcome`
-
-| Value | Meaning |
-|---|---|
-| `completed` | Driver closed the trip with OTP |
-| `closed_by_admin` | HireD force-closed the trip |
-| `released` | Driver removed before / without completing payout path |
-| `missed` | Never started; marked missed |
-| `cancelled` | Cancelled by HireD or partner |
-
-Unknown values are tolerated by the app (shown as a neutral “Closed” badge). Prefer only the values above.
-
-### `payout.status`
-
-| Value | Meaning |
-|---|---|
-| `credited` | Amount credited to wallet |
-| `none` | No payout |
-| `decided_by_admin` | HireD decides / decided the payout |
-
-### `issue.type`
-
-| Value |
-|---|
-| `concern` |
-| `emergency` |
-| `otp_problem` |
-
-### `issue.status` (History only shows resolved)
-
-| Value |
-|---|
-| `declined` |
-| `accepted` |
-| `closed_by_admin` |
-
-Unresolved / under-review trips must stay on Home, not History.
-
-### `closed_by` (details only)
-
-| Value | Meaning |
-|---|---|
-| `driver` | Closed with OTP |
-| `admin` | Closed by HireD |
-| `none` | Never started / not closed by driver or admin in the OTP sense |
-
-### `expense.type`
-
-| Value |
-|---|
-| `fuel` |
-| `toll` |
-| `parking` |
-| `food` |
-| `accommodation` |
-| `other` |
-
----
-
-## 1. List trip history (paginated)
-
-Used by the **Trip History** tab: filter chips, period filter, infinite scroll, pull-to-refresh.
-
-| | |
-|---|---|
-| **Method** | `GET` |
-| **Path** | `/drivers/me/trips/history` |
-
-### Query parameters
-
-| Param | Required | Type | Notes |
-|---|---|---|---|
-| `filter` | yes (app always sends) | string | `all` \| `completed` \| `issues`. Default if omitted: `all` |
-| `from` | no | string `YYYY-MM-DD` | Inclusive lower bound on **`ended_at`** (calendar day) |
-| `to` | no | string `YYYY-MM-DD` | Inclusive upper bound on **`ended_at`** |
-| `cursor` | no | string | Opaque cursor from previous page’s `next_cursor`. Omit on first page |
-| `limit` | no | int | Page size. App uses **`20`** |
-
-**Filter semantics:**
-
-| `filter` | Returns |
-|---|---|
-| `all` | All terminal trips for this driver in the date window |
-| `completed` | Only `outcome = completed` |
-| `issues` | Trips that have an `issue` object, **plus** any trip with `outcome` in `closed_by_admin`, `missed`, `cancelled` |
-
-**Period:** the app maps UI periods to `from` / `to` (this month, last month, a named month, or omit both for all time).
-
-**Ordering (required for stable cursors):**
-
-1. `ended_at` descending  
-2. then `id` descending (or another stable tie-break)
-
-### Request
-
-No body. Headers: `Authorization: Bearer <access_token>`.
-
-Example:
-
-```http
-GET /drivers/me/trips/history?filter=all&from=2026-10-01&to=2026-10-31&limit=20
-Authorization: Bearer …
+```text
+/api/v1/drivers/me/trips
 ```
 
-### Response `200`
+The Flutter app concatenates `API_BASE_URL` (includes `/api/v1`) with:
+
+- `GET /drivers/me/trips/history`
+- `GET /drivers/me/trips/{tripId}/history-details`
+
+## Authentication
+
+Both endpoints require a driver access token:
+
+```http
+Authorization: Bearer <accessToken>
+```
+
+The driver is determined exclusively from the verified token. The API does not accept a driver ID
+from the client.
+
+## Terminal trips
+
+Only terminal trips with a persisted `ended_at` timestamp can appear in History. Supported outcome
+values are `completed`, `closed_by_admin`, `released`, `missed`, and `cancelled`.
+
+The current driver close flow persists `completed`, `closed_by=driver`, and `ended_at`
+atomically. Admin workflows must persist the corresponding terminal outcome before a trip becomes
+visible here.
+
+History responses deliberately omit customer phone numbers, selfies, and location-audit payloads.
+
+## List history
+
+```http
+GET /api/v1/drivers/me/trips/history?filter=all&from=2026-10-01&to=2026-10-31&limit=20
+Authorization: Bearer <accessToken>
+```
+
+Query parameters:
+
+| Parameter | Required | Description |
+| --- | --- | --- |
+| `filter` | No | `all` (default), `completed`, or `issues`. |
+| `from` | No | Inclusive UTC calendar date in `YYYY-MM-DD`. |
+| `to` | No | Inclusive UTC calendar date in `YYYY-MM-DD`. |
+| `cursor` | No | Opaque UUID returned as `next_cursor` by the previous page. |
+| `limit` | No | Page size from 1 to 100; defaults to 20. |
+
+`issues` includes trips with a resolved issue, plus trips whose outcome is `closed_by_admin`,
+`missed`, or `cancelled`. Results are ordered by `ended_at` descending and then ID descending.
+
+### Success response
+
+HTTP `200`:
 
 ```json
 {
   "items": [
     {
-      "id": "trip-hd-1024",
+      "id": "1d52b7b5-4595-47b2-a31d-4b53f2503e89",
       "trip_code": "HD-1024",
       "outcome": "completed",
       "scheduled_at": "2026-10-03T05:00:00.000Z",
       "ended_at": "2026-10-03T05:56:00.000Z",
-      "pickup": "Marine Drive",
-      "destination": "Infopark",
+      "pickup": "Marine Drive, Ernakulam",
+      "destination": "Infopark, Kakkanad",
       "company_name": "Sharma Travels",
       "distance_km": 14,
       "payout": {
@@ -161,246 +79,91 @@ Authorization: Bearer …
         "credited_at": "2026-10-03T05:56:00.000Z"
       },
       "issue": null
-    },
-    {
-      "id": "trip-hd-1021",
-      "trip_code": "HD-1021",
-      "outcome": "completed",
-      "scheduled_at": "2026-10-02T13:15:00.000Z",
-      "ended_at": "2026-10-02T14:02:00.000Z",
-      "pickup": "Vytilla",
-      "destination": "Infopark",
-      "company_name": "Nair Logistics",
-      "distance_km": 11,
-      "payout": {
-        "amount": 780,
-        "status": "credited",
-        "credited_at": "2026-10-02T14:02:00.000Z"
-      },
-      "issue": {
-        "type": "concern",
-        "status": "declined",
-        "admin_note": "We could not find another driver. Please complete this trip."
-      }
     }
   ],
-  "next_cursor": "trip-hd-1021"
+  "next_cursor": null
 }
 ```
 
-| Field | Type | Notes |
-|---|---|---|
-| `items` | array | Page of list rows. Empty array if none |
-| `next_cursor` | string \| null | Pass as `cursor` for the next page. `null` = no more pages |
+`next_cursor` is `null` when there are no additional results. Pass a non-null value unchanged as
+the next request's `cursor`.
 
-#### Item fields
-
-| Field | Type | Notes |
-|---|---|---|
-| `id` | string | Stable trip id (used to open details) |
-| `trip_code` | string | Human code, e.g. `HD-1024` |
-| `outcome` | string | See enum table |
-| `scheduled_at` | string | When the trip was planned |
-| `ended_at` | string | When it became terminal — **sort + period + grouping** |
-| `pickup` / `destination` | string | Short place names for the card route line |
-| `company_name` | string | Partner / company |
-| `distance_km` | number \| null | Optional |
-| `payout` | object \| null | See below. `null` = no payout object |
-| `issue` | object \| null | Resolved issue summary for the strip. `null` if none |
-
-#### `payout` (list)
-
-| Field | Type | Notes |
-|---|---|---|
-| `amount` | int | Rupees. Use `0` when status is `none` / undecided without amount |
-| `status` | string | `credited` \| `none` \| `decided_by_admin` |
-| `credited_at` | string \| null | Optional on list; useful when status is `credited` |
-
-#### `issue` (list summary)
-
-| Field | Type | Notes |
-|---|---|---|
-| `type` | string | `concern` \| `emergency` \| `otp_problem` |
-| `status` | string | `declined` \| `accepted` \| `closed_by_admin` |
-| `admin_note` | string \| null | One-line note for the strip; omit/null hides the second line |
-
-### Errors
-
-| Status | When |
-|---|---|
-| `401` | Missing / expired token (app auth refresh flow) |
-| `500` | Unexpected server error |
-
----
-
-## 2. Get trip history details
-
-Used when the driver opens a History card (or a Wallet row that deep-links by trip id). **Read-only.** One response drives all conditional cards (header, issue, closure note, route/time, expenses, payout).
-
-| | |
-|---|---|
-| **Method** | `GET` |
-| **Path** | `/drivers/me/trips/{id}/history-details` |
-
-| Path param | Notes |
-|---|---|
-| `id` | Trip id from the list (`items[].id`) |
-
-### Request
-
-No body. Headers: `Authorization: Bearer <access_token>`.
-
-Example:
+## Get history details
 
 ```http
-GET /drivers/me/trips/trip-hd-1021/history-details
-Authorization: Bearer …
+GET /api/v1/drivers/me/trips/{tripId}/history-details
+Authorization: Bearer <accessToken>
 ```
 
-### Response `200`
+`tripId` must be a terminal trip UUID owned by the authenticated driver. Assigned, ongoing, and
+other drivers' trips return `404`.
+
+### Success response
+
+HTTP `200`:
 
 ```json
 {
-  "id": "trip-hd-1021",
-  "trip_code": "HD-1021",
+  "id": "1d52b7b5-4595-47b2-a31d-4b53f2503e89",
+  "trip_code": "HD-1024",
   "outcome": "completed",
-  "scheduled_at": "2026-10-02T13:15:00.000Z",
-  "started_at": "2026-10-02T13:20:00.000Z",
-  "ended_at": "2026-10-02T14:02:00.000Z",
+  "scheduled_at": "2026-10-03T05:00:00.000Z",
+  "started_at": "2026-10-03T05:20:00.000Z",
+  "ended_at": "2026-10-03T05:56:00.000Z",
   "closed_by": "driver",
-  "pickup": "Vytilla",
-  "destination": "Infopark",
-  "company_name": "Nair Logistics",
-  "distance_km": 11,
+  "pickup": "Marine Drive, Ernakulam",
+  "destination": "Infopark, Kakkanad",
+  "company_name": "Sharma Travels",
+  "distance_km": 14,
   "expenses": [],
   "total_expenses": 0,
-  "fare": 2600,
-  "driver_rate_percent": 30,
+  "fare": null,
+  "driver_rate_percent": null,
   "payout": {
-    "amount": 780,
+    "amount": 855,
     "status": "credited",
-    "credited_at": "2026-10-02T14:02:00.000Z"
+    "credited_at": "2026-10-03T05:56:00.000Z"
   },
-  "issue": {
-    "type": "concern",
-    "status": "declined",
-    "reason": "Schedule clash",
-    "message": "I have another commitment that evening. Please assign someone else.",
-    "admin_response": "We could not find another driver. Please complete this trip.",
-    "sent_at": "2026-09-29T15:45:00.000Z",
-    "reviewed_at": "2026-09-30T05:40:00.000Z"
-  },
+  "issue": null,
   "closure_note": null
 }
 ```
 
-#### Top-level fields
+When present, an expense has `id`, `type`, `amount`, `description`, and `receipt_url`. Receipt
+URLs are currently returned as `null`; private storage keys are never exposed by this endpoint.
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | string | Same as list |
-| `trip_code` | string | |
-| `outcome` | string | Same enum as list |
-| `scheduled_at` | string | Planned time |
-| `started_at` | string \| null | `null` if the trip never started (released / missed / cancelled before start) |
-| `ended_at` | string | Terminal timestamp |
-| `closed_by` | string | `driver` \| `admin` \| `none` |
-| `pickup` / `destination` | string | Addresses for route card |
-| `company_name` | string | |
-| `distance_km` | number \| null | Hide distance chip when null |
-| `expenses` | array | May be `[]` |
-| `total_expenses` | int | Server total in rupees (app does not sum client-side) |
-| `fare` | int \| null | Optional. **Driver app UI currently does not show fare** |
-| `driver_rate_percent` | int \| null | Optional. **Driver app UI currently does not show rate %** |
-| `payout` | object \| null | Driver-facing payout (this is what the app shows) |
-| `issue` | object \| null | Full issue for the issue card. Mutually exclusive with a meaningful `closure_note` for the same trip |
-| `closure_note` | object \| null | HireD note when there was **no** driver-raised issue (stuck close, admin reassign, missed, cancelled) |
+`issue` is returned only for a resolved issue and contains `type`, `status`, `admin_note`,
+`reason`, `message`, `admin_response`, `sent_at`, and `reviewed_at`. If an issue is present,
+`closure_note` is `null`; otherwise a terminal admin note may be provided as `{ "text", "at" }`.
 
-#### `expenses[]`
+## Errors
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | string | |
-| `type` | string | See expense enum |
-| `amount` | int | Rupees |
-| `description` | string \| null | Optional subtitle |
-| `receipt_url` | string \| null | If set, app shows a receipt viewer affordance |
+| Status | Meaning |
+| --- | --- |
+| `400` | Invalid date range, filter, cursor, or limit. |
+| `401` | Missing or expired driver access token. |
+| `404` | The trip is not terminal, is not owned by this driver, or does not exist. |
+| `500` | Unexpected server error. |
 
-#### `payout` (details)
+App mapping:
 
-| Field | Type | Notes |
-|---|---|---|
-| `amount` | int | Driver payout in rupees |
-| `status` | string | `credited` \| `none` \| `decided_by_admin` |
-| `credited_at` | string \| null | Required for a good “Credited to wallet on …” caption when status is `credited` |
+| Condition | Client behaviour |
+| --- | --- |
+| No connectivity / timeout / socket failure | `NetworkFailure` → list/details offline UI + retry |
+| `401` | `UnauthorizedFailure` (refresh client may retry once first) |
+| `404` (details) | `NotFoundFailure` → not-found screen |
+| `400` / `5xx` / bad JSON | `ServerFailure` → generic error + retry |
+| Cursor pagination failure | List stays loaded; footer shows Retry |
 
-#### `issue` (details)
+## Explicitly out of scope
 
-| Field | Type | Notes |
-|---|---|---|
-| `type` | string | `concern` \| `emergency` \| `otp_problem` |
-| `status` | string | Resolved only |
-| `reason` | string | e.g. “Medical”, “Schedule clash” |
-| `message` | string | Driver’s own message |
-| `admin_response` | string \| null | Hide HireD response block when null |
-| `sent_at` | string | Timeline step 1 |
-| `reviewed_at` | string \| null | Timeline step 2 |
+Real-time history updates, event names, and WebSocket subscriptions are not implemented by this
+API.
 
-#### `closure_note`
+## App notes
 
-| Field | Type | Notes |
-|---|---|---|
-| `text` | string | HireD note or standard sentence |
-| `at` | string | “Updated …” timestamp |
-
-**Card logic the app applies (for backend awareness):**
-
-- If `issue` is present → show **issue card**, hide closure note.
-- If `issue` is null and outcome is `closed_by_admin` / `released` / `missed` / `cancelled` → show **closure note** (use `closure_note`, or app falls back to default copy).
-- Expenses card only if `started_at` is not null.
-- Payout card always shown (`null` payout → “No payout” UI).
-
-### Errors
-
-| Status | When |
-|---|---|
-| `401` | Missing / expired token |
-| `404` | Trip not found, not owned by this driver, or **not terminal** (still on Home) |
-| `500` | Unexpected server error |
-
----
-
-## 3. Real-time (optional, confirm names)
-
-While the History list is open, the app may listen for terminal events and insert/update a row without a full reload.
-
-| Event (proposed) | Meaning |
-|---|---|
-| `trip.closed` | Trip became terminal as completed / admin-closed |
-| `trip.released` | Driver released from the trip |
-| `trip.issue_resolved` | Issue resolved and trip is now terminal (or list row should refresh) |
-
-Payload shape TBD — at minimum include enough fields to build a list `item`, or the trip `id` so the client can refetch details/list. Confirm final event names with the realtime contract.
-
----
-
-## Backend storage checklist
-
-- [ ] `ended_at` persisted when a trip becomes terminal for a driver  
-- [ ] Closure / outcome reason mappable to `outcome`  
-- [ ] `closed_by` for OTP vs admin closes  
-- [ ] Expenses + `total_expenses` owned by server  
-- [ ] Payout amount + status (+ `credited_at` when credited) owned by server  
-- [ ] Resolved issue fields for list strip + details card  
-- [ ] Optional `closure_note` for admin-only closures / missed / cancelled  
-- [ ] History endpoints exclude non-terminal trips and strip customer PII / selfie / location audit  
-
----
-
-## Open questions for product / backend
-
-1. Confirm whether `missed` and `cancelled` outcomes are first-class.  
-2. After emergency accepted mid-trip: is payout always `decided_by_admin`? With or without `amount`?  
-3. Receipt URLs: public or short-lived signed URLs?  
-4. Final WebSocket event names and payload.  
-5. Whether `fare` / `driver_rate_percent` should be omitted entirely from the driver History response (app currently does not display them).
+- List uses cursor pagination (`limit=20`) and loads the next page when the scroll position is near
+  the end of the list.
+- Period chips map to `from` / `to` (`YYYY-MM-DD`); All time omits both.
+- Fare and driver rate may be present in details JSON but are not shown in the driver UI.
+- Set `HistoryInjector.useFakeRepository = true` only for offline mock-server development.

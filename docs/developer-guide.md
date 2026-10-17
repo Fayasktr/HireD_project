@@ -15,6 +15,8 @@ HireD is a logistics and fleet-management project. The repository currently cont
 | Driver onboarding/documents | `backend/src/modules/driver-onboarding/` | Active and mounted |
 | Admin company management | `backend/src/modules/admin-company-management/` | Active and mounted |
 | B2B Company authentication & passkeys | `backend/src/modules/company-auth/` | Active and mounted |
+| Driver availability | `backend/src/modules/driver-availability/` | Active and mounted |
+| Driver details | `backend/src/modules/driver-details/` | Active and mounted |
 | Driver trips | `backend/src/modules/driver-trips/` | Active and mounted; list and start endpoints |
 | Driver wallet | `backend/src/modules/driver-wallet/` | Active and mounted |
 | Database schema and migrations | `backend/prisma/` | Active PostgreSQL/Prisma schema |
@@ -72,6 +74,8 @@ CodeCrew/
 │   │   ├── modules/               # Feature modules
 │   │   │   ├── driver-auth/       # Registration, login, sessions, /me
 │   │   │   ├── driver-onboarding/ # Profile, signed uploads, review status
+│   │   │   ├── driver-availability/ # Unavailable dates and calendar management
+│   │   │   ├── driver-details/    # Personal info, vehicle, and document checklist
 │   │   │   ├── admin-company-management/ # B2B company onboarding, revenue split, Brevo email
 │   │   │   ├── company-auth/      # B2B company login, setup token, passkeys, password reset
 │   │   │   ├── driver-trips/      # Trip lifecycle, execution telemetry, OTP closure
@@ -87,7 +91,10 @@ CodeCrew/
 │   │   ├── driver-frontend-integration.md # Driver app API integration guide
 │   │   ├── driver-auth.md         # Driver authentication API
 │   │   ├── driver-onboarding.md   # Driver KYC and document uploads
+│   │   ├── driver-availability.md # Driver availability and calendar API
+│   │   ├── driver-details.md      # Driver personal info, vehicle, and documents API
 │   │   ├── driver-trips.md        # Driver trip execution and OTP closure
+│   │   ├── driver-trip-history.md # Driver completed trip history API
 │   │   └── driver-wallet.md       # Driver wallet credit and ledger settlements
 │   └── db/                        # Schema, concurrency, and ER documentation
 ├── docker-compose.yml             # Local PostgreSQL service

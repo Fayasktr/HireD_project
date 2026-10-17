@@ -8,10 +8,10 @@ import {
   TripRecord,
 } from '../src/modules/driver-trips/repositories/driver-trips.repository.js';
 import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-trips/services/driver-trips.service.js';
-import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseRaiseTripConcernRequest, parseStartTripRequest, parseVerifyCloseSelfieRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
+import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseRaiseTripConcernRequest, parseStartTripRequest, parseTripHistoryQuery, parseVerifyCloseSelfieRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
 import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
 import { PrivateObjectStorage } from '../src/modules/driver-onboarding/services/s3-document-storage.service.js';
-import { createDriverTripsRouter } from '../src/modules/driver-trips/routes/driver-trips.routes.js';
+import { createDriverTripHistoryRouter, createDriverTripsRouter } from '../src/modules/driver-trips/routes/driver-trips.routes.js';
 
 const assignedTrip: TripRecord = {
   id: '1d52b7b5-4595-47b2-a31d-4b53f2503e89',
@@ -54,9 +54,12 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
     verifyPendingCloseSelfie: vi.fn().mockResolvedValue(true),
     startAssignedTrip: vi.fn().mockResolvedValue(null),
     closeOngoingTrip: vi.fn().mockResolvedValue(null),
+    hasPendingConcernOfType: vi.fn().mockResolvedValue(false),
     findDriverConcernById: vi.fn().mockResolvedValue(null),
     createExpenseReceiptUpload: vi.fn().mockResolvedValue(undefined),
     createTripExpense: vi.fn().mockResolvedValue(true),
+    findHistoryByDriverId: vi.fn().mockResolvedValue([]),
+    findHistoryDetailsById: vi.fn().mockResolvedValue(null),
     ...overrides,
   };
 }
@@ -80,6 +83,21 @@ describe('Driver trip routes', () => {
       '/:tripId/close-selfie/upload-url',
       '/:tripId/close-selfie/verify',
     ]));
+  });
+
+  it('exposes the history contract routes separately from trip management', () => {
+    const router = createDriverTripHistoryRouter(new DriverTripsController({} as IDriverTripsService));
+    const routePaths = (router as any).stack
+      .filter((layer: any) => layer.route?.methods.get)
+      .map((layer: any) => layer.route.path);
+
+    expect(routePaths).toEqual(['/history', '/:tripId/history-details']);
+  });
+
+  it('accepts bounded date filters and rejects an inverted history period', () => {
+    expect(parseTripHistoryQuery({ filter: 'all', from: '2026-10-01', to: '2026-10-31', limit: '20' }))
+      .toMatchObject({ filter: 'all', limit: 20, cursor: null });
+    expect(() => parseTripHistoryQuery({ from: '2026-11-01', to: '2026-10-31' })).toThrow(BadRequestError);
   });
 });
 
@@ -128,6 +146,52 @@ describe('Get a concern', () => {
   it('validates the concern ID', () => {
     expect(() => parseConcernId('not-a-uuid')).toThrowError(BadRequestError);
     expect(parseConcernId(concern.id)).toBe(concern.id);
+  });
+});
+
+describe('Create a concern', () => {
+  const preTripConcern = {
+    type: 'PRE_TRIP' as const,
+    reason: 'VEHICLE_ISSUE' as const,
+    description: 'Brake warning light needs inspection.',
+  };
+
+  it('rejects another pending concern of the same type for a trip', async () => {
+    const createDriverConcern = vi.fn();
+    const hasPendingConcernOfType = vi.fn().mockResolvedValue(true);
+    const repository = makeRepository({
+      findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip),
+      hasPendingConcernOfType,
+      createDriverConcern,
+    });
+
+    await expect(new DriverTripsService(repository, makeStorage()).createConcern(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      preTripConcern,
+    )).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'A pre-trip concern is already pending review',
+    });
+
+    expect(hasPendingConcernOfType).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, 'PRE_TRIP');
+    expect(createDriverConcern).not.toHaveBeenCalled();
+  });
+
+  it('checks pending concerns by trip, driver, type, and review status', async () => {
+    const findFirst = vi.fn().mockResolvedValue({ id: '7e8ebf3f-5d7a-4da1-848d-3cda7f1f783b' });
+    const repository = new PrismaDriverTripsRepository({ concern: { findFirst } } as any);
+
+    await expect(repository.hasPendingConcernOfType(assignedTrip.id, assignedTrip.driverId, 'PRE_TRIP')).resolves.toBe(true);
+    expect(findFirst).toHaveBeenCalledWith({
+      where: {
+        tripId: assignedTrip.id,
+        driverId: assignedTrip.driverId,
+        type: 'PRE_TRIP',
+        status: 'PENDING_REVIEW',
+      },
+      select: { id: true },
+    });
   });
 });
 
@@ -646,8 +710,46 @@ describe('Close trip', () => {
         endLatitude: otpDto.location.latitude,
         endLongitude: otpDto.location.longitude,
         completedAt: serverTime,
+        endedAt: serverTime,
+        outcome: 'COMPLETED',
+        closedBy: 'DRIVER',
+        payoutStatus: 'NONE',
       },
     });
+  });
+
+  it('returns only contract-safe terminal-history fields and a stable next cursor', async () => {
+    const first = {
+      ...assignedTrip,
+      status: 'CLOSED',
+      endedAt: new Date('2026-10-13T07:00:00.000Z'),
+      outcome: 'COMPLETED',
+      closedBy: 'DRIVER',
+      payoutStatus: 'CREDITED',
+      payoutCreditedAt: new Date('2026-10-13T07:00:00.000Z'),
+      walletCreditAmount: '855',
+      concerns: [],
+    };
+    const second = { ...first, id: '8a0a0d0e-90e3-43cc-9cdb-a3d943b9fdb7', code: 'HD-1023' };
+    const repository = makeRepository({ findHistoryByDriverId: vi.fn().mockResolvedValue([first, second]) });
+    const result = await new DriverTripsService(repository, makeStorage()).getHistory(assignedTrip.driverId, {
+      filter: 'all', from: null, to: null, cursor: null, limit: 1,
+    });
+
+    expect(result).toEqual({
+      items: [expect.objectContaining({
+        id: assignedTrip.id, trip_code: 'HD-1024', outcome: 'completed',
+        payout: { amount: 855, status: 'credited', credited_at: '2026-10-13T07:00:00.000Z' },
+      })],
+      next_cursor: assignedTrip.id,
+    });
+    expect(result.items[0]).not.toHaveProperty('contactPhone');
+    expect(result.items[0]).not.toHaveProperty('driverId');
+  });
+
+  it('does not expose an active trip through history details', async () => {
+    const service = new DriverTripsService(makeRepository(), makeStorage());
+    await expect(service.getHistoryDetails(assignedTrip.driverId, assignedTrip.id)).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('issues a server-owned S3 upload key for an ongoing trip', async () => {

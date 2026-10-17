@@ -1,5 +1,7 @@
 import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/core/storage/secure_storage_service.dart';
+import 'package:driver_app/core/storage/token_manager.dart';
 import 'package:driver_app/features/availability/data/datasources/availability_remote_datasource.dart';
 import 'package:driver_app/features/availability/data/dto/availability_dto.dart';
 import 'package:driver_app/features/availability/domain/entities/driver_availability.dart';
@@ -10,22 +12,28 @@ final DateTime kToday = DateTime(2026, 10, 3);
 
 DateTime day(int year, int month, int day) => DateTime(year, month, day);
 
+class FakeTokenManager extends TokenManager {
+  FakeTokenManager({this.accessToken = 'test-access-token'})
+      : super(SecureStorageService());
+
+  String? accessToken;
+
+  @override
+  Future<String?> readAccessToken() async => accessToken;
+}
+
 class FakeAvailabilityRepository implements AvailabilityRepository {
   FakeAvailabilityRepository({
     this.getResult,
     this.saveResult,
-    this.removeResult,
   });
 
   Either<Failure, AvailabilityCalendarSnapshot>? getResult;
   Either<Failure, DriverAvailability>? saveResult;
-  Either<Failure, DriverAvailability>? removeResult;
 
   int getCallCount = 0;
   int saveCallCount = 0;
-  int removeCallCount = 0;
   List<DateTime>? lastSavedDates;
-  DateTime? lastRemovedDate;
 
   /// Optional gate so widget tests can observe the loading state mid-flight.
   Future<void> Function()? beforeGet;
@@ -61,49 +69,32 @@ class FakeAvailabilityRepository implements AvailabilityRepository {
           ),
         );
   }
-
-  @override
-  Future<Either<Failure, DriverAvailability>> removeUnavailableDate(
-    DateTime date,
-  ) async {
-    removeCallCount++;
-    lastRemovedDate = date;
-    return removeResult ??
-        Right(
-          DriverAvailability(
-            driverId: 'DRV-001',
-            unavailableDates: const [],
-          ),
-        );
-  }
 }
 
 class FakeAvailabilityRemoteDataSource implements AvailabilityRemoteDataSource {
   FakeAvailabilityRemoteDataSource({
     this.fetchResult,
     this.saveResult,
-    this.removeResult,
     this.fetchError,
     this.saveError,
-    this.removeError,
   });
 
   AvailabilityDto? fetchResult;
   AvailabilityDto? saveResult;
-  AvailabilityDto? removeResult;
   Exception? fetchError;
   Exception? saveError;
-  Exception? removeError;
 
   int fetchCount = 0;
   int saveCount = 0;
-  int removeCount = 0;
+  String? lastAccessToken;
   List<String>? lastSavedIsoDates;
-  String? lastRemovedIsoDate;
 
   @override
-  Future<AvailabilityDto> fetchAvailability() async {
+  Future<AvailabilityDto> fetchAvailability({
+    required String accessToken,
+  }) async {
     fetchCount++;
+    lastAccessToken = accessToken;
     final error = fetchError;
     if (error != null) throw error;
     return fetchResult ??
@@ -116,9 +107,11 @@ class FakeAvailabilityRemoteDataSource implements AvailabilityRemoteDataSource {
 
   @override
   Future<AvailabilityDto> saveUnavailableDates({
+    required String accessToken,
     required List<String> unavailableDates,
   }) async {
     saveCount++;
+    lastAccessToken = accessToken;
     lastSavedIsoDates = List.unmodifiable(unavailableDates);
     final error = saveError;
     if (error != null) throw error;
@@ -126,21 +119,6 @@ class FakeAvailabilityRemoteDataSource implements AvailabilityRemoteDataSource {
         AvailabilityDto(
           driverId: 'DRV-001',
           unavailableDates: unavailableDates,
-        );
-  }
-
-  @override
-  Future<AvailabilityDto> removeUnavailableDate({
-    required String date,
-  }) async {
-    removeCount++;
-    lastRemovedIsoDate = date;
-    final error = removeError;
-    if (error != null) throw error;
-    return removeResult ??
-        const AvailabilityDto(
-          driverId: 'DRV-001',
-          unavailableDates: [],
         );
   }
 }

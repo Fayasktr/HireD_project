@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:driver_app/config/theme/app_theme.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/availability/domain/usecases/get_availability_usecase.dart';
-import 'package:driver_app/features/availability/domain/usecases/remove_unavailable_date_usecase.dart';
 import 'package:driver_app/features/availability/domain/usecases/save_availability_usecase.dart';
 import 'package:driver_app/features/availability/presentation/content/availability_strings.dart';
 import 'package:driver_app/features/availability/presentation/controllers/availability_controller.dart';
@@ -68,7 +67,6 @@ void main() {
     controller = AvailabilityController(
       getAvailability: GetAvailabilityUseCase(repository),
       saveAvailability: SaveAvailabilityUseCase(repository),
-      removeUnavailableDate: RemoveUnavailableDateUseCase(repository),
       now: () => kToday,
     );
   });

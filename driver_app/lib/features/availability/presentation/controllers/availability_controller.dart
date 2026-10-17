@@ -2,7 +2,6 @@
 
 import 'package:driver_app/features/availability/domain/services/availability_selection_policy.dart';
 import 'package:driver_app/features/availability/domain/usecases/get_availability_usecase.dart';
-import 'package:driver_app/features/availability/domain/usecases/remove_unavailable_date_usecase.dart';
 import 'package:driver_app/features/availability/domain/usecases/save_availability_usecase.dart';
 import 'package:driver_app/features/availability/presentation/availability_day.dart';
 import 'package:driver_app/features/availability/presentation/content/availability_strings.dart';
@@ -16,19 +15,14 @@ class AvailabilityController extends ChangeNotifier {
   AvailabilityController({
     required GetAvailabilityUseCase getAvailability,
     required SaveAvailabilityUseCase saveAvailability,
-    required RemoveUnavailableDateUseCase removeUnavailableDate,
     required DateTime Function() now,
     this.policy = const AvailabilitySelectionPolicy(),
   })  : _getAvailability = getAvailability,
         _saveAvailability = saveAvailability,
-        _removeUnavailableDate = removeUnavailableDate,
         _now = now;
 
   final GetAvailabilityUseCase _getAvailability;
   final SaveAvailabilityUseCase _saveAvailability;
-  // Reserved for Phase 4+ direct remote remove flows.
-  // ignore: unused_field
-  final RemoveUnavailableDateUseCase _removeUnavailableDate;
   final DateTime Function() _now;
   final AvailabilitySelectionPolicy policy;
 
@@ -93,9 +87,11 @@ class AvailabilityController extends ChangeNotifier {
         _tripDates = snapshot.tripAssignedDates
             .map(AvailabilitySelectionPolicy.dateOnly)
             .toSet();
-        _savedDates = snapshot.availability.unavailableDates
-            .map(AvailabilitySelectionPolicy.dateOnly)
-            .toSet();
+        // Drop past unavailable days; keep today and future only.
+        _savedDates = _upcomingUnavailable(
+          snapshot.availability.unavailableDates,
+          today,
+        );
         _selectedDates = {..._savedDates};
         _anchoredUnavailable = {..._savedDates};
         _visibleMonth = DateTime(today.year, today.month);
@@ -149,6 +145,8 @@ class AvailabilityController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Sends the full draft unavailable list (`PUT` replace). UI state updates
+  /// only after the API succeeds.
   Future<void> save() async {
     if (_isSaving) return;
 
@@ -156,20 +154,32 @@ class AvailabilityController extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
 
+    final today = AvailabilitySelectionPolicy.dateOnly(_now());
+    // API rejects today/past/trip days — only send markable dates.
+    final payload = [
+      for (final date in selectedDates)
+        if (policy.canMarkUnavailable(
+          date: date,
+          today: today,
+          tripAssignedDates: _tripDates,
+        ))
+          date,
+    ];
+
     final result = await _saveAvailability(
-      unavailableDates: selectedDates,
-      today: AvailabilitySelectionPolicy.dateOnly(_now()),
+      unavailableDates: payload,
+      today: today,
       tripAssignedDates: _tripDates,
     );
 
     result.fold(
       (failure) {
+        // Keep the draft selection; do not touch saved/anchored state.
         _errorMessage = failure.message;
       },
       (saved) {
-        _savedDates = saved.unavailableDates
-            .map(AvailabilitySelectionPolicy.dateOnly)
-            .toSet();
+        final today = AvailabilitySelectionPolicy.dateOnly(_now());
+        _savedDates = _upcomingUnavailable(saved.unavailableDates, today);
         _selectedDates = {..._savedDates};
         _anchoredUnavailable = {..._savedDates};
         _errorMessage = null;
@@ -198,6 +208,17 @@ class AvailabilityController extends ChangeNotifier {
       isPendingUnavailable: isSelected && !isAnchored,
       isTripAssigned: _tripDates.contains(day),
     );
+  }
+
+  /// Keeps unavailable days that are today or in the future.
+  Set<DateTime> _upcomingUnavailable(
+    Iterable<DateTime> dates,
+    DateTime today,
+  ) {
+    return dates
+        .map(AvailabilitySelectionPolicy.dateOnly)
+        .where((day) => !day.isBefore(today))
+        .toSet();
   }
 
   bool _sameDates(Set<DateTime> left, Set<DateTime> right) {

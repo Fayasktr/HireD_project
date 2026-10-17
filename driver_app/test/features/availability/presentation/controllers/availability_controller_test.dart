@@ -1,6 +1,6 @@
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/availability/domain/entities/driver_availability.dart';
 import 'package:driver_app/features/availability/domain/usecases/get_availability_usecase.dart';
-import 'package:driver_app/features/availability/domain/usecases/remove_unavailable_date_usecase.dart';
 import 'package:driver_app/features/availability/domain/usecases/save_availability_usecase.dart';
 import 'package:driver_app/features/availability/presentation/controllers/availability_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +12,6 @@ AvailabilityController buildController(FakeAvailabilityRepository repository) {
   return AvailabilityController(
     getAvailability: GetAvailabilityUseCase(repository),
     saveAvailability: SaveAvailabilityUseCase(repository),
-    removeUnavailableDate: RemoveUnavailableDateUseCase(repository),
     now: () => kToday,
   );
 }
@@ -138,16 +137,62 @@ void main() {
     expect(controller.pendingDates, isEmpty);
   });
 
-  test('should persist the draft and clear unsaved state on save', () async {
+  test('should hide past unavailable dates after load', () async {
+    repository.getResult = Right(
+      AvailabilityCalendarSnapshot(
+        availability: DriverAvailability(
+          driverId: 'DRV-001',
+          unavailableDates: [
+            day(2026, 9, 28),
+            day(2026, 10, 1),
+            day(2026, 10, 3),
+            day(2026, 10, 14),
+          ],
+        ),
+        tripAssignedDates: const [],
+      ),
+    );
+
+    await controller.load();
+
+    expect(controller.selectedDates, [day(2026, 10, 3), day(2026, 10, 14)]);
+    expect(controller.selectedDates, isNot(contains(day(2026, 9, 28))));
+    expect(controller.selectedDates, isNot(contains(day(2026, 10, 1))));
+  });
+
+  test('should send the full unavailable list on save', () async {
     await controller.load();
     controller.toggleDay(day(2026, 10, 18));
+    controller.toggleDay(day(2026, 11, 1));
 
     await controller.save();
 
     expect(repository.saveCallCount, 1);
-    expect(repository.lastSavedDates, contains(day(2026, 10, 18)));
+    expect(repository.lastSavedDates, [
+      day(2026, 10, 14),
+      day(2026, 10, 15),
+      day(2026, 10, 18),
+      day(2026, 11, 1),
+    ]);
     expect(controller.hasUnsavedChanges, isFalse);
     expect(controller.isSaving, isFalse);
+  });
+
+  test('should omit a deselected date from the replace payload', () async {
+    await controller.load();
+    controller.toggleDay(day(2026, 10, 15));
+    controller.toggleDay(day(2026, 11, 7));
+
+    await controller.save();
+
+    expect(repository.lastSavedDates, [
+      day(2026, 10, 14),
+      day(2026, 11, 7),
+    ]);
+    expect(controller.selectedDates, [
+      day(2026, 10, 14),
+      day(2026, 11, 7),
+    ]);
   });
 
   test('should keep the draft and expose error when save fails', () async {
@@ -160,6 +205,32 @@ void main() {
     expect(controller.hasUnsavedChanges, isTrue);
     expect(controller.selectedDates, contains(day(2026, 10, 18)));
     expect(controller.errorMessage, isNotEmpty);
+  });
+
+  test('should update saved state only after a successful save response',
+      () async {
+    await controller.load();
+    controller.toggleDay(day(2026, 10, 18));
+    repository.saveResult = Right(
+      DriverAvailability(
+        driverId: 'DRV-001',
+        unavailableDates: [
+          day(2026, 10, 14),
+          day(2026, 10, 15),
+          day(2026, 10, 18),
+        ],
+      ),
+    );
+
+    await controller.save();
+
+    expect(controller.selectedDates, [
+      day(2026, 10, 14),
+      day(2026, 10, 15),
+      day(2026, 10, 18),
+    ]);
+    expect(controller.hasUnsavedChanges, isFalse);
+    expect(controller.pendingDates, isEmpty);
   });
 
   test('should send only one save when save is tapped twice quickly', () async {

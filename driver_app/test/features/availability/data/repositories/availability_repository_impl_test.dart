@@ -7,11 +7,13 @@ import '../../fakes.dart';
 
 void main() {
   late FakeAvailabilityRemoteDataSource remote;
+  late FakeTokenManager tokens;
   late AvailabilityRepositoryImpl repository;
 
   setUp(() {
     remote = FakeAvailabilityRemoteDataSource();
-    repository = AvailabilityRepositoryImpl(remote);
+    tokens = FakeTokenManager();
+    repository = AvailabilityRepositoryImpl(remote: remote, tokens: tokens);
   });
 
   group('getAvailability', () {
@@ -29,6 +31,17 @@ void main() {
       expect(snapshot.availability.unavailableDates, [day(2026, 10, 14)]);
       expect(snapshot.tripAssignedDates, [day(2026, 10, 5)]);
       expect(remote.fetchCount, 1);
+      expect(remote.lastAccessToken, 'test-access-token');
+    });
+
+    test('should return UnauthorizedFailure when access token is missing',
+        () async {
+      tokens.accessToken = null;
+
+      final result = await repository.getAvailability();
+
+      expect(result.fold((f) => f, (_) => null), isA<UnauthorizedFailure>());
+      expect(remote.fetchCount, 0);
     });
 
     test('should map NetworkException to NetworkFailure', () async {
@@ -70,6 +83,7 @@ void main() {
         '2026-10-15',
         '2026-10-16',
       ]);
+      expect(remote.lastAccessToken, 'test-access-token');
     });
 
     test('should map NetworkException to NetworkFailure on save', () async {
@@ -78,23 +92,6 @@ void main() {
       final result = await repository.saveUnavailableDates([day(2026, 10, 14)]);
 
       expect(result.fold((f) => f, (_) => null), isA<NetworkFailure>());
-    });
-  });
-
-  group('removeUnavailableDate', () {
-    test('should send a single ISO date to the remote data source', () async {
-      final result = await repository.removeUnavailableDate(day(2026, 10, 14));
-
-      expect(result.isRight(), isTrue);
-      expect(remote.lastRemovedIsoDate, '2026-10-14');
-    });
-
-    test('should map ServerException to ServerFailure on remove', () async {
-      remote.removeError = serverError();
-
-      final result = await repository.removeUnavailableDate(day(2026, 10, 14));
-
-      expect(result.fold((f) => f, (_) => null), isA<ServerFailure>());
     });
   });
 }

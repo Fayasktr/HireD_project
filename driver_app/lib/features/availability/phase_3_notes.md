@@ -2,16 +2,15 @@
 
 ## Implemented
 
-- Domain: `AvailabilitySelectionPolicy`, get/save/remove use cases
-- Data: `AvailabilityDto`, `AvailabilityRepositoryImpl`, `InMemoryAvailabilityRemoteDataSource`
+- Domain: `AvailabilitySelectionPolicy`, get/save use cases (no DELETE — PUT replaces the full list)
+- Data: `AvailabilityDto`, `AvailabilityRepositoryImpl`, `AvailabilityRemoteDataSourceImpl`
 - Presentation: `AvailabilityController` wired into `AvailabilityScreen`
-- DI: `AvailabilityInjector`
-- Removed Phase 1 `AvailabilityUiController` and `availability_dummy_data.dart`
+- DI: `AvailabilityInjector` → real HTTP via `RefreshingHttpClient` + bearer token
+- Past unavailable dates (before today) are dropped on load; UI updates after successful save only
 
 ## Deviations / gaps
 
-- **No HTTP API yet.** The app uses `DummyAvailabilityRemoteDataSource`, which seeds and replies with JSON maps via `AvailabilityDto.fromMap` / `toMap`. Paths live in `AvailabilityApiEndpoints`. Swap the remote in `AvailabilityInjector` when HTTP is ready.
-- Trip-assigned dates come from the availability snapshot JSON (`tripAssignedDates`). Still no direct dependency on the trips feature module.
+- Trip-assigned dates come from the availability GET snapshot (`tripAssignedDates`). Still no direct dependency on the trips feature module.
 
 ## Test fixes (justified)
 

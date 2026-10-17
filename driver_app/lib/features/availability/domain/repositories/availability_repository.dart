@@ -6,11 +6,8 @@ import 'package:fpdart/fpdart.dart';
 abstract class AvailabilityRepository {
   Future<Either<Failure, AvailabilityCalendarSnapshot>> getAvailability();
 
+  /// Replaces the driver's full unavailable-dates set.
   Future<Either<Failure, DriverAvailability>> saveUnavailableDates(
     List<DateTime> unavailableDates,
-  );
-
-  Future<Either<Failure, DriverAvailability>> removeUnavailableDate(
-    DateTime date,
   );
 }

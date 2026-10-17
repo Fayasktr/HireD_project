@@ -8,10 +8,10 @@ import {
   TripRecord,
 } from '../src/modules/driver-trips/repositories/driver-trips.repository.js';
 import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-trips/services/driver-trips.service.js';
-import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseRaiseTripConcernRequest, parseStartTripRequest, parseVerifyCloseSelfieRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
+import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseRaiseTripConcernRequest, parseStartTripRequest, parseTripHistoryQuery, parseVerifyCloseSelfieRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
 import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
 import { PrivateObjectStorage } from '../src/modules/driver-onboarding/services/s3-document-storage.service.js';
-import { createDriverTripsRouter } from '../src/modules/driver-trips/routes/driver-trips.routes.js';
+import { createDriverTripHistoryRouter, createDriverTripsRouter } from '../src/modules/driver-trips/routes/driver-trips.routes.js';
 
 const assignedTrip: TripRecord = {
   id: '1d52b7b5-4595-47b2-a31d-4b53f2503e89',
@@ -57,6 +57,8 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
     findDriverConcernById: vi.fn().mockResolvedValue(null),
     createExpenseReceiptUpload: vi.fn().mockResolvedValue(undefined),
     createTripExpense: vi.fn().mockResolvedValue(true),
+    findHistoryByDriverId: vi.fn().mockResolvedValue([]),
+    findHistoryDetailsById: vi.fn().mockResolvedValue(null),
     ...overrides,
   };
 }
@@ -80,6 +82,21 @@ describe('Driver trip routes', () => {
       '/:tripId/close-selfie/upload-url',
       '/:tripId/close-selfie/verify',
     ]));
+  });
+
+  it('exposes the history contract routes separately from trip management', () => {
+    const router = createDriverTripHistoryRouter(new DriverTripsController({} as IDriverTripsService));
+    const routePaths = (router as any).stack
+      .filter((layer: any) => layer.route?.methods.get)
+      .map((layer: any) => layer.route.path);
+
+    expect(routePaths).toEqual(['/history', '/:tripId/history-details']);
+  });
+
+  it('accepts bounded date filters and rejects an inverted history period', () => {
+    expect(parseTripHistoryQuery({ filter: 'all', from: '2026-10-01', to: '2026-10-31', limit: '20' }))
+      .toMatchObject({ filter: 'all', limit: 20, cursor: null });
+    expect(() => parseTripHistoryQuery({ from: '2026-11-01', to: '2026-10-31' })).toThrow(BadRequestError);
   });
 });
 
@@ -646,8 +663,46 @@ describe('Close trip', () => {
         endLatitude: otpDto.location.latitude,
         endLongitude: otpDto.location.longitude,
         completedAt: serverTime,
+        endedAt: serverTime,
+        outcome: 'COMPLETED',
+        closedBy: 'DRIVER',
+        payoutStatus: 'NONE',
       },
     });
+  });
+
+  it('returns only contract-safe terminal-history fields and a stable next cursor', async () => {
+    const first = {
+      ...assignedTrip,
+      status: 'CLOSED',
+      endedAt: new Date('2026-10-13T07:00:00.000Z'),
+      outcome: 'COMPLETED',
+      closedBy: 'DRIVER',
+      payoutStatus: 'CREDITED',
+      payoutCreditedAt: new Date('2026-10-13T07:00:00.000Z'),
+      walletCreditAmount: '855',
+      concerns: [],
+    };
+    const second = { ...first, id: '8a0a0d0e-90e3-43cc-9cdb-a3d943b9fdb7', code: 'HD-1023' };
+    const repository = makeRepository({ findHistoryByDriverId: vi.fn().mockResolvedValue([first, second]) });
+    const result = await new DriverTripsService(repository, makeStorage()).getHistory(assignedTrip.driverId, {
+      filter: 'all', from: null, to: null, cursor: null, limit: 1,
+    });
+
+    expect(result).toEqual({
+      items: [expect.objectContaining({
+        id: assignedTrip.id, trip_code: 'HD-1024', outcome: 'completed',
+        payout: { amount: 855, status: 'credited', credited_at: '2026-10-13T07:00:00.000Z' },
+      })],
+      next_cursor: assignedTrip.id,
+    });
+    expect(result.items[0]).not.toHaveProperty('contactPhone');
+    expect(result.items[0]).not.toHaveProperty('driverId');
+  });
+
+  it('does not expose an active trip through history details', async () => {
+    const service = new DriverTripsService(makeRepository(), makeStorage());
+    await expect(service.getHistoryDetails(assignedTrip.driverId, assignedTrip.id)).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('issues a server-owned S3 upload key for an ongoing trip', async () => {

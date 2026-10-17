@@ -8,9 +8,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import argon2 from 'argon2';
 import crypto, { randomUUID } from 'node:crypto';
-import { CompanyLoginMethod } from '@prisma/client';
 import {
   CompanyAuthService,
+  CompanyLoginMethod,
   ICompanyAuthRepository,
   CompanyEntity,
   CompanyPasskeyEntity,

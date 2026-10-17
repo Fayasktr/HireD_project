@@ -10,7 +10,6 @@
 
 import crypto from 'node:crypto';
 import argon2 from 'argon2';
-import { CompanyLoginMethod } from '@prisma/client';
 import { env } from '../../../config/env.config.js';
 import {
   AccountSuspendedError,
@@ -23,6 +22,7 @@ import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
 import {
   CompanyAuthResult,
   CompanyLoginInput,
+  CompanyLoginMethod,
   CompanyLoginResult,
   CompanyProfileDto,
   CompanySetupPasswordInput,

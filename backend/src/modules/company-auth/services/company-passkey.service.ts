@@ -20,7 +20,6 @@ import type {
   RegistrationResponseJSON,
   AuthenticationResponseJSON,
 } from '@simplewebauthn/server';
-import { CompanyLoginMethod } from '@prisma/client';
 import { env } from '../../../config/env.config.js';
 import {
   AppError,
@@ -32,6 +31,7 @@ import {
 } from '../../../shared/errors/app.error.js';
 import {
   CompanyAuthResult,
+  CompanyLoginMethod,
   ICompanyAuthRepository,
   ICompanyPasskeyService,
   PasskeyDto,

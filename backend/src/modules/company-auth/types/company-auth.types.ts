@@ -7,13 +7,23 @@
  */
 
 import { Request, Response, NextFunction, Router } from 'express';
-import { CompanyLoginMethod } from '@prisma/client';
 import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
   RegistrationResponseJSON,
   AuthenticationResponseJSON,
 } from '@simplewebauthn/server';
+
+// ==============================================================================
+// Domain Enum: Company Login Method (Decoupled from ORM)
+// ==============================================================================
+
+export enum CompanyLoginMethod {
+  PASSWORD = 'PASSWORD',
+  PASSKEY = 'PASSKEY',
+  TEMPORARY_SETUP = 'TEMPORARY_SETUP',
+  PASSWORD_RESET = 'PASSWORD_RESET',
+}
 
 // ==============================================================================
 // Domain Entity: Company

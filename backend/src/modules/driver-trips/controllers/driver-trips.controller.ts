@@ -54,13 +54,13 @@ export class DriverTripsController {
   async requestCloseSelfieUpload(req: Request, res: Response): Promise<void> {
     const { tripId, dto } = parseCloseSelfieUploadRequest(req.params.tripId, req.body);
     const upload = await this.service.requestCloseSelfieUpload(res.locals.driverId as string, tripId, dto);
-    sendSuccess(res, upload, 'Close selfie upload URL created');
+    sendSuccess(res, upload, 'End selfie upload URL created');
   }
 
   async verifyCloseSelfie(req: Request, res: Response): Promise<void> {
     const { tripId, dto } = parseVerifyCloseSelfieRequest(req.params.tripId, req.body);
     await this.service.verifyCloseSelfie(res.locals.driverId as string, tripId, dto);
-    sendSuccess(res, { ok: true }, 'Close selfie verified successfully');
+    sendSuccess(res, { ok: true }, 'End selfie verified successfully');
   }
 
   async requestExpenseReceiptUpload(req: Request, res: Response): Promise<void> {

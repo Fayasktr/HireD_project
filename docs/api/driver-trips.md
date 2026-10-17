@@ -270,7 +270,7 @@ short-lived signed URL:
   "statusCode": 200,
   "message": "Start selfie upload URL created",
   "data": {
-    "objectKey": "trip-selfies/driver-id/trip-id/uuid",
+    "objectKey": "trip-start-selfies/driver-id/trip-id/uuid",
     "uploadUrl": "https://private-bucket.s3...",
     "expiresAt": "2026-10-12T05:15:00.000Z"
   }
@@ -293,7 +293,7 @@ Content-Type: application/json
 
 ```json
 {
-  "selfiePath": "trip-selfies/driver-id/trip-id/uuid",
+  "selfiePath": "trip-start-selfies/driver-id/trip-id/uuid",
   "location": {
     "latitude": 9.9772,
     "longitude": 76.2756
@@ -377,13 +377,13 @@ HTTP `200` returns the same complete Trip object used by the active-trip list, n
 
 ## Close a trip
 
-Closes an ongoing trip owned by the authenticated driver through separate selfie and OTP steps.
-The selfie must be verified before the six-digit drop-off OTP can close the trip.
+Closes an ongoing trip owned by the authenticated driver through separate end-selfie and OTP steps.
+The end selfie must be verified before the six-digit drop-off OTP can close the trip.
 
-### 1. Request a private close-selfie upload URL
+### 1. Request a private end-selfie upload URL
 
 ```http
-POST /api/v1/driver/trips/:tripId/close-selfie/upload-url
+POST /api/v1/driver/trips/:tripId/end-selfie/upload-url
 Authorization: Bearer <accessToken>
 Content-Type: application/json
 ```
@@ -400,9 +400,9 @@ returns a short-lived signed upload URL:
 {
   "success": true,
   "statusCode": 200,
-  "message": "Close selfie upload URL created",
+  "message": "End selfie upload URL created",
   "data": {
-    "objectKey": "trip-close-selfies/driver-id/trip-id/uuid",
+    "objectKey": "trip-end-selfies/driver-id/trip-id/uuid",
     "uploadUrl": "https://private-bucket.s3...",
     "expiresAt": "2026-10-12T05:15:00.000Z"
   }
@@ -413,17 +413,17 @@ Upload the raw image with HTTP `PUT` directly to `uploadUrl`, using the exact re
 `Content-Type`. Do not send the app's Bearer token to S3. Keep the returned `objectKey`; it is not
 a public URL and is required by the close request.
 
-### 2. Verify the uploaded close selfie
+### 2. Verify the uploaded end selfie
 
 ```http
-POST /api/v1/driver/trips/:tripId/close-selfie/verify
+POST /api/v1/driver/trips/:tripId/end-selfie/verify
 Authorization: Bearer <accessToken>
 Content-Type: application/json
 ```
 
 ```json
 {
-  "selfiePath": "trip-close-selfies/driver-id/trip-id/uuid"
+  "selfiePath": "trip-end-selfies/driver-id/trip-id/uuid"
 }
 ```
 
@@ -435,7 +435,7 @@ On success it records the selfie as verified for the trip:
 {
   "success": true,
   "statusCode": 200,
-  "message": "Close selfie verified successfully",
+  "message": "End selfie verified successfully",
   "data": { "ok": true }
 }
 ```

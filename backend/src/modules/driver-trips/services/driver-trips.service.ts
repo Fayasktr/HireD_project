@@ -77,7 +77,7 @@ export class DriverTripsService implements IDriverTripsService {
     if (!trip) throw new NotFoundError('Trip', tripId);
     if (trip.status !== 'ASSIGNED') throw new ConflictError('Only an assigned trip can receive a start selfie');
 
-    const objectKey = `trip-selfies/${driverId}/${tripId}/${randomUUID()}`;
+    const objectKey = `trip-start-selfies/${driverId}/${tripId}/${randomUUID()}`;
     const upload = await this.storage.createUploadUrl(objectKey, dto.contentType);
     if (!(await this.repository.setPendingStartSelfiePath(tripId, driverId, objectKey))) {
       throw new ConflictError('Trip is no longer available to start');
@@ -119,7 +119,7 @@ export class DriverTripsService implements IDriverTripsService {
     if (!trip) throw new NotFoundError('Trip', tripId);
     if (trip.status !== 'ONGOING') throw new ConflictError('Only an ongoing trip can receive a close selfie');
 
-    const objectKey = `trip-close-selfies/${driverId}/${tripId}/${randomUUID()}`;
+    const objectKey = `trip-end-selfies/${driverId}/${tripId}/${randomUUID()}`;
     const upload = await this.storage.createUploadUrl(objectKey, dto.contentType);
     if (!(await this.repository.setPendingCloseSelfiePath(tripId, driverId, objectKey))) {
       throw new ConflictError('Trip is no longer available to close');

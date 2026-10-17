@@ -419,7 +419,7 @@ describe('Start trip', () => {
     );
 
     expect(result).toMatchObject({ uploadUrl: 'https://s3.example.test/upload', expiresAt: '2026-10-12T05:15:00.000Z' });
-    expect(result.objectKey).toMatch(new RegExp(`^trip-selfies/${assignedTrip.driverId}/${assignedTrip.id}/`));
+    expect(result.objectKey).toMatch(new RegExp(`^trip-start-selfies/${assignedTrip.driverId}/${assignedTrip.id}/`));
     expect(storage.createUploadUrl).toHaveBeenCalledWith(result.objectKey, 'image/jpeg');
     expect(repository.setPendingStartSelfiePath).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, result.objectKey);
   });
@@ -552,7 +552,7 @@ describe('Trip expenses', () => {
 
 describe('Close trip', () => {
   const serverTime = new Date('2026-10-16T00:55:00.000Z');
-  const selfiePath = 'trip-close-selfies/hd-1024.jpg';
+  const selfiePath = 'trip-end-selfies/hd-1024.jpg';
   const selfieDto = { selfiePath };
   const otpDto = { otp: '482193' };
   const ongoingTrip: TripRecord = {
@@ -640,7 +640,7 @@ describe('Close trip', () => {
       { contentType: 'image/jpeg' },
     );
 
-    expect(result.objectKey).toMatch(new RegExp(`^trip-close-selfies/${assignedTrip.driverId}/${assignedTrip.id}/`));
+    expect(result.objectKey).toMatch(new RegExp(`^trip-end-selfies/${assignedTrip.driverId}/${assignedTrip.id}/`));
     expect(storage.createUploadUrl).toHaveBeenCalledWith(result.objectKey, 'image/jpeg');
     expect(repository.setPendingCloseSelfiePath).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, result.objectKey);
   });
@@ -686,7 +686,7 @@ describe('Close trip', () => {
     )).rejects.toMatchObject({ statusCode: 400, message: 'Close selfie must be verified before closing the trip' });
   });
 
-  it('validates the separate close-selfie and OTP requests, then returns the closed trip response', async () => {
+  it('validates the separate end-selfie and OTP requests, then returns the closed trip response', async () => {
     expect(() => parseCloseTripRequest(assignedTrip.id, { otp: '48219' })).toThrowError();
     expect(() => parseCloseTripRequest(assignedTrip.id, { selfiePath, otp: '482193' })).toThrowError();
     expect(() => parseCloseTripRequest(assignedTrip.id, {

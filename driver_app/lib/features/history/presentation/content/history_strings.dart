@@ -126,11 +126,17 @@ class HistoryStrings {
   static const String errorTitle = 'Could not load this trip';
   static const String errorBody = 'Check your connection and try again.';
   static const String errorNoInternet = 'No internet connection';
+  static const String listErrorTitle = 'Something went wrong';
+  static const String listErrorBody = 'Check your connection and try again.';
+  static const String listErrorUnauthorized =
+      'Your session expired. Please sign in again.';
   static const String tryAgain = 'Try again';
   static const String notFoundTitle = 'This trip is no longer available';
   static const String notFoundBody =
       'It may have been moved or removed.';
   static const String backToHistory = 'Back to history';
+  static const String loadMoreError = 'Could not load more';
+  static const String loadMoreRetry = 'Retry';
 
   static const String receiptRetry = 'Retry';
   static const String receiptLoadError = 'Could not load receipt';

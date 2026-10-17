@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/history/di/history_injector.dart';
 import 'package:driver_app/features/history/domain/entities/history_trip.dart';
 import 'package:driver_app/features/history/domain/usecases/get_trip_history.dart';
@@ -174,7 +175,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
       case TripHistoryListPhase.loading:
         return const _HistoryListSkeleton();
       case TripHistoryListPhase.error:
-        return _HistoryErrorState(onRetry: () => _controller.load());
+        return _HistoryErrorState(
+          failure: _controller.lastFailure,
+          onRetry: () => _controller.load(),
+        );
       case TripHistoryListPhase.loaded:
         final items = _controller.items;
         if (items.isEmpty) {
@@ -498,7 +502,7 @@ class _LoadMoreFooter extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              'Could not load more',
+              HistoryStrings.loadMoreError,
               style: AppTextStyles.bodySmall(
                 color: AppColors.textSecondary,
                 fontWeight: FontWeight.w500,
@@ -507,7 +511,7 @@ class _LoadMoreFooter extends StatelessWidget {
             TextButton(
               onPressed: onRetry,
               child: Text(
-                'Retry',
+                HistoryStrings.loadMoreRetry,
                 style: AppTextStyles.bodySmall(
                   color: AppColors.primary,
                   fontWeight: FontWeight.w600,
@@ -704,12 +708,35 @@ class _HistoryEmptyState extends StatelessWidget {
 }
 
 class _HistoryErrorState extends StatelessWidget {
-  const _HistoryErrorState({required this.onRetry});
+  const _HistoryErrorState({
+    required this.onRetry,
+    this.failure,
+  });
 
+  final Failure? failure;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
+    final isNetwork = failure is NetworkFailure;
+    final isUnauthorized = failure is UnauthorizedFailure;
+    final title = isNetwork
+        ? HistoryStrings.errorNoInternet
+        : HistoryStrings.listErrorTitle;
+    final String body;
+    if (isNetwork) {
+      body = HistoryStrings.listErrorBody;
+    } else if (isUnauthorized) {
+      body = failure?.message ?? HistoryStrings.listErrorUnauthorized;
+    } else if (failure?.message.isNotEmpty == true) {
+      body = failure!.message;
+    } else {
+      body = HistoryStrings.listErrorBody;
+    }
+    final icon = isNetwork
+        ? Icons.wifi_off_rounded
+        : Icons.error_outline_rounded;
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -727,15 +754,15 @@ class _HistoryErrorState extends StatelessWidget {
                   color: AppColors.brandLight,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  Icons.wifi_off_rounded,
+                child: Icon(
+                  icon,
                   size: 40,
                   color: AppColors.primary,
                 ),
               ),
               const SizedBox(height: AppDimensions.space20),
               Text(
-                'Something went wrong',
+                title,
                 textAlign: TextAlign.center,
                 style: AppTextStyles.titleMedium(
                   color: AppColors.textPrimary,
@@ -744,7 +771,7 @@ class _HistoryErrorState extends StatelessWidget {
               ),
               const SizedBox(height: AppDimensions.space8),
               Text(
-                'Check your connection and try again.',
+                body,
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodyMedium(
                   color: AppColors.textSecondary,
@@ -765,7 +792,7 @@ class _HistoryErrorState extends StatelessWidget {
                     ),
                   ),
                   child: Text(
-                    'Try again',
+                    HistoryStrings.tryAgain,
                     style: AppTextStyles.buttonMedium(
                       color: AppColors.onPrimary,
                     ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/history/domain/entities/history_trip.dart';
 import 'package:driver_app/features/history/domain/usecases/get_trip_history.dart';
 import 'package:driver_app/features/history/domain/usecases/observe_trip_history_changes.dart';
@@ -32,6 +33,7 @@ class TripHistoryListController extends ChangeNotifier {
   String? _nextCursor;
   bool _isLoadingMore = false;
   bool _loadMoreError = false;
+  Failure? _lastFailure;
   int _requestSerial = 0;
   StreamSubscription<void>? _changesSub;
 
@@ -48,6 +50,11 @@ class TripHistoryListController extends ChangeNotifier {
   bool get isLoadingMore => _isLoadingMore;
 
   bool get loadMoreError => _loadMoreError;
+
+  /// Last first-page failure (network / unauthorized / server).
+  Failure? get lastFailure => _lastFailure;
+
+  bool get isNoInternet => _lastFailure is NetworkFailure;
 
   /// First page load (skeleton).
   Future<void> load() => _fetchFirstPage(showLoading: true);
@@ -72,8 +79,9 @@ class TripHistoryListController extends ChangeNotifier {
     if (serial != _requestSerial) return;
 
     result.fold(
-      (_) {
+      (failure) {
         _phase = TripHistoryListPhase.error;
+        _lastFailure = failure;
         _items.clear();
         _nextCursor = null;
         _loadMoreError = false;
@@ -81,6 +89,7 @@ class TripHistoryListController extends ChangeNotifier {
       },
       (page) {
         _phase = TripHistoryListPhase.loaded;
+        _lastFailure = null;
         _items
           ..clear()
           ..addAll(page.items);

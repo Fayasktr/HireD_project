@@ -120,11 +120,21 @@ class _TripMarker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: AppDimensions.space8,
-      height: AppDimensions.space8,
+      width: AppDimensions.space16,
+      height: AppDimensions.space16,
       decoration: const BoxDecoration(
-        color: AppColors.primary,
+        color: AppColors.successLight,
         shape: BoxShape.circle,
+      ),
+      child: Center(
+        child: Container(
+          width: AppDimensions.space6,
+          height: AppDimensions.space6,
+          decoration: const BoxDecoration(
+            color: AppColors.success,
+            shape: BoxShape.circle,
+          ),
+        ),
       ),
     );
   }

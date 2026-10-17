@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/app_refresh_view.dart';
 import 'package:driver_app/features/concern/presentation/widgets/pre_trip_concern_sheet.dart';
 import 'package:driver_app/features/expenses/presentation/pages/log_expenses_screen.dart';
 import 'package:driver_app/features/home/presentation/widgets/trip_card.dart';
@@ -76,7 +77,28 @@ class _TripsScreenState extends State<TripsScreen> {
     });
   }
 
-  Future<void> _onRefresh() => _loadTrips();
+  /// Reloads trips and refreshes the authenticated driver header.
+  Future<void> _onRefresh() async {
+    final bloc = context.read<AuthUserBloc>();
+    final authSettled = bloc.stream.firstWhere(
+      (state) => state is AuthUserLoaded || state is AuthUserFailure,
+    );
+    bloc.add(const AuthUserRefreshRequested());
+    await Future.wait([_list.load(), authSettled]);
+    if (!mounted) return;
+    setState(() {
+      _bootstrapped = true;
+    });
+  }
+
+  Future<void> _onAuthRefresh() async {
+    final bloc = context.read<AuthUserBloc>();
+    final settled = bloc.stream.firstWhere(
+      (state) => state is AuthUserLoaded || state is AuthUserFailure,
+    );
+    bloc.add(const AuthUserRefreshRequested());
+    await settled;
+  }
 
   List<Trip> get _visibleTrips {
     final open = _list.trips
@@ -208,10 +230,17 @@ class _TripsScreenState extends State<TripsScreen> {
                 ),
                 if (state is AuthUserFailure && driver == null)
                   Expanded(
-                    child: _ErrorState(
-                      message: state.message,
-                      onRetry: () => context.read<AuthUserBloc>().add(
-                        const AuthUserRefreshRequested(),
+                    child: AppRefreshView(
+                      onRefresh: _onAuthRefresh,
+                      fillViewport: true,
+                      padding: const EdgeInsets.all(
+                        AppDimensions.screenPaddingH,
+                      ),
+                      child: _ErrorState(
+                        message: state.message,
+                        onRetry: () => context
+                            .read<AuthUserBloc>()
+                            .add(const AuthUserRefreshRequested()),
                       ),
                     ),
                   )
@@ -237,31 +266,23 @@ class _TripsScreenState extends State<TripsScreen> {
     }
 
     if (_list.errorMessage != null && _list.trips.isEmpty) {
-      return RefreshIndicator(
-        color: AppColors.primary,
+      return AppRefreshView(
         onRefresh: _onRefresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            SizedBox(height: MediaQuery.sizeOf(context).height * 0.25),
-            _ErrorState(message: _list.errorMessage!, onRetry: _loadTrips),
-          ],
+        fillViewport: true,
+        padding: const EdgeInsets.all(AppDimensions.screenPaddingH),
+        child: _ErrorState(
+          message: _list.errorMessage!,
+          onRetry: _loadTrips,
         ),
       );
     }
 
     final trips = _visibleTrips;
     if (trips.isEmpty) {
-      return RefreshIndicator(
-        color: AppColors.primary,
+      return AppRefreshView(
         onRefresh: _onRefresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            SizedBox(height: MediaQuery.sizeOf(context).height * 0.2),
-            const TripsEmptyState(),
-          ],
-        ),
+        fillViewport: true,
+        child: const TripsEmptyState(),
       );
     }
 
@@ -342,16 +363,13 @@ class _ErrorState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.screenPaddingH),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: AppDimensions.space16),
-            FilledButton(onPressed: onRetry, child: const Text('Retry')),
-          ],
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(message, textAlign: TextAlign.center),
+          const SizedBox(height: AppDimensions.space16),
+          FilledButton(onPressed: onRetry, child: const Text('Retry')),
+        ],
       ),
     );
   }

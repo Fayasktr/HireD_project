@@ -88,7 +88,6 @@ export class DriverTripsService implements IDriverTripsService {
       tripId,
       driverId,
       selfiePath: dto.selfiePath,
-      clientTimestamp: new Date(dto.timestamp),
       startedAt,
       location: dto.location,
     });

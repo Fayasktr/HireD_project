@@ -39,14 +39,11 @@ export interface DriverTripsResult {
 
 export interface StartTripDto {
   selfiePath: string;
-  timestamp: string;
   location?: Coordinates | null;
 }
 
 export interface CloseTripDto {
   otp: string;
-  /** Optional client metadata accepted for compatibility with the driver app. */
-  timestamp?: string;
   location?: Coordinates | null;
 }
 

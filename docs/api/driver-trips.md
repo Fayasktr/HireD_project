@@ -160,7 +160,6 @@ Content-Type: application/json
 ```json
 {
   "selfiePath": "trip-selfies/driver-id/trip-id/uuid",
-  "timestamp": "2026-10-12T05:04:30.000Z",
   "location": {
     "latitude": 9.9772,
     "longitude": 76.2756
@@ -171,7 +170,6 @@ Content-Type: application/json
 | Field | Requirements |
 | --- | --- |
 | `selfiePath` | Required object key returned by the selfie-upload endpoint, at most 512 characters. |
-| `timestamp` | Required ISO-8601 UTC timestamp ending in `Z`. It records the device confirmation time for audit. |
 | `location` | Optional or `null`. Starting must not be blocked when GPS is unavailable. |
 | `location.latitude` | Number from `-90` through `90`. |
 | `location.longitude` | Number from `-180` through `180`. |
@@ -189,7 +187,7 @@ access token.
   from 1 byte through 10 MiB.
 - The transition is conditional and atomic, so concurrent or retried requests cannot start the
   same trip twice.
-- `startedAt` is the server timestamp. The client-provided `timestamp` does not control it.
+- `startedAt` is always generated from the server clock; the client does not send a timestamp.
 
 ### Success response
 
@@ -239,7 +237,7 @@ HTTP `200` returns the same complete Trip object used by the active-trip list, n
 
 | HTTP status | When |
 | --- | --- |
-| `400` | Invalid trip UUID, invalid selfie-upload request, missing/invalid selfie key, absent or invalid S3 selfie, non-UTC timestamp, invalid coordinates, or unknown fields. |
+| `400` | Invalid trip UUID, invalid selfie-upload request, missing/invalid selfie key, absent or invalid S3 selfie, invalid coordinates, or unknown fields. |
 | `401` | Driver access token is missing, invalid, or expired. |
 | `404` | Trip does not exist or is not owned by the authenticated driver. |
 | `409` | Trip is not assigned, is scheduled for the future, or another request changed its state first. |
@@ -257,7 +255,6 @@ Content-Type: application/json
 ```json
 {
   "otp": "482193",
-  "timestamp": "2026-10-16T00:55:00.000Z",
   "location": {
     "latitude": 9.9772,
     "longitude": 76.2756
@@ -266,8 +263,8 @@ Content-Type: application/json
 ```
 
 The OTP must contain exactly six digits. The client must not send a `driverId`; ownership always
-comes from the access token. `timestamp` and `location` are optional client metadata accepted for
-driver-app compatibility; the backend still sets `completedAt` using its server clock.
+comes from the access token. `location` is optional. The backend always sets `completedAt` using
+its server clock; the client does not send a completion timestamp.
 
 ### Success response
 

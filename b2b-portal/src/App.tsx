@@ -1,36 +1,41 @@
-import React from 'react';
-import { HeroFeatures, HeroHeader } from './components/HeroFeatures';
-import { PartnerLoginForm } from './components/PartnerLoginForm';
-import { FlowDivider } from './components/FlowDivider';
+import React, { useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { CompanyLoginPage } from './pages/CompanyLoginPage';
+import { CompanyDashboardPage } from './pages/CompanyDashboardPage';
 import './App.css';
 
 export const App: React.FC = () => {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            retry: 1,
+            staleTime: 5 * 60 * 1000,
+          },
+        },
+      })
+  );
+
   return (
-    <main className="portal-app-wrapper">
-      <FlowDivider />
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <Routes>
+          {/* Company Login Route */}
+          <Route path="/login" element={<CompanyLoginPage />} />
 
-      {/* Desktop / Tablet Grid (>= 769px) - Preserved with road intact */}
-      <div className="portal-grid-container desktop-layout">
-        <HeroFeatures />
-        <PartnerLoginForm />
-      </div>
+          {/* Forward Page: Company Operations Dashboard */}
+          <Route path="/dashboard" element={<CompanyDashboardPage />} />
 
-      {/* Mobile Flow (< 769px) - Clean flow matching mobile mockup */}
-      <div className="mobile-layout">
-        {/* 1. Brand Logo + Hero Heading + Subheading + Top-Right Illustration */}
-        <HeroHeader />
+          {/* Default route forwards to /login */}
+          <Route path="/" element={<Navigate to="/login" replace />} />
 
-        {/* 2. Login Form Card */}
-        <div className="mobile-form-container">
-          <PartnerLoginForm />
-        </div>
-
-        {/* 3. Bottom Brand Tag */}
-        <footer className="mobile-bottom-tag" aria-label="Copyright">
-          Hire-D @ {new Date().getFullYear()}
-        </footer>
-      </div>
-    </main>
+          {/* Catch-all fallback */}
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 };
 

@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -14,6 +16,11 @@ import {
 } from 'lucide-react';
 import { InputField, Button, InfoNotice } from './ui';
 import { HeaderLogo } from './HeaderLogo';
+import { useAuthStore } from '../store/useAuthStore';
+import { loginCompanyApi } from '../services/authService';
+
+// Strict RFC-compliant email regex: requires valid local-part, @, domain, and top-level domain (.com, .org, etc.)
+const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
 
 // Zod Schema with strict RFC-compliant email & password constraints
 export const loginSchema = z.object({
@@ -21,7 +28,7 @@ export const loginSchema = z.object({
     .string()
     .trim()
     .min(1, 'Email address is required.')
-    .email('Please enter a valid email address (e.g. partner@example.com).'),
+    .regex(EMAIL_REGEX, 'Please enter a valid email address (e.g. partner@example.com).'),
   password: z
     .string()
     .min(1, 'Password is required.'),
@@ -30,6 +37,8 @@ export const loginSchema = z.object({
 export type LoginFormValues = z.infer<typeof loginSchema>;
 
 export const PartnerActivationForm: React.FC = () => {
+  const navigate = useNavigate();
+  const setAuthUser = useAuthStore((state) => state.login);
   const [showPassword, setShowPassword] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState('');
@@ -49,15 +58,36 @@ export const PartnerActivationForm: React.FC = () => {
     },
   });
 
-  const onSubmit = async (data: LoginFormValues) => {
-    try {
-      // Simulated login authentication
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      setSubmittedEmail(data.email);
+  // TanStack React Query Mutation for Company Login POST API
+  const loginMutation = useMutation({
+    mutationFn: (credentials: LoginFormValues) => loginCompanyApi(credentials),
+    onSuccess: (data, variables) => {
+      const email = data.user?.email || variables.email;
+      setSubmittedEmail(email);
+      setAuthUser({
+        email,
+        name: data.user?.name || 'Company Partner Admin',
+        companyName: data.user?.companyName || 'HireD Enterprise Partner',
+        role: data.user?.role || 'Operations Lead',
+      });
       setIsSuccess(true);
-    } catch {
-      setError('root', { message: 'Authentication failed. Please verify your credentials.' });
-    }
+    },
+    onError: (error: Error) => {
+      setError('root', {
+        message: error.message || 'Authentication failed. Please verify your credentials.',
+      });
+    },
+  });
+
+  const onSubmit = (data: LoginFormValues) => {
+    // Console.log submitted data on the browser side as requested
+    console.log('[Company Login] Submitted form data on browser:', {
+      email: data.email,
+      password: data.password,
+      submittedAt: new Date().toISOString(),
+    });
+
+    loginMutation.mutate(data);
   };
 
   return (
@@ -80,6 +110,7 @@ export const PartnerActivationForm: React.FC = () => {
               onClick={() => {
                 setIsSuccess(false);
                 reset();
+                navigate('/dashboard');
               }}
             >
               Go to Dashboard
@@ -92,12 +123,12 @@ export const PartnerActivationForm: React.FC = () => {
                 <HeaderLogo />
               </div>
               <h2 className="card-title">
-                <span className="mobile-only-text">Welcome back</span>
-                <span className="desktop-only-text">Welcome, HireD Partner</span>
+                <span className="title-desktop">Welcome, HireD Partner</span>
+                <span className="title-mobile">Welcome, HireD Partner</span>
               </h2>
               <p className="card-subtitle">
-                <span className="mobile-only-text">Sign in to your HireD Partner account</span>
-                <span className="desktop-only-text">Enter your credentials to access your B2B partner portal operations.</span>
+                <span className="subtitle-desktop">Enter your credentials to access your B2B partner portal operations.</span>
+                <span className="subtitle-mobile">Enter your credentials</span>
               </p>
             </header>
 
@@ -159,7 +190,7 @@ export const PartnerActivationForm: React.FC = () => {
               <Button
                 type="submit"
                 variant="primary"
-                isLoading={isSubmitting}
+                isLoading={loginMutation.isPending || isSubmitting}
                 rightIcon={<ArrowRight size={16} />}
               >
                 Sign In

@@ -1,5 +1,5 @@
 import React from 'react'
-import { Building2, CheckCircle2, ShieldAlert, Percent } from 'lucide-react'
+import { Folder, CheckCircle2, Ban } from 'lucide-react'
 
 interface B2BMetricsCardsProps {
   totalCompanies?: number
@@ -13,61 +13,56 @@ export const B2BMetricsCards: React.FC<B2BMetricsCardsProps> = ({
   totalCompanies = 0,
   activeCompanies = 0,
   suspendedCompanies = 0,
-  avgDriverSplit = 30,
   isLoading = false,
 }) => {
   const cards = [
     {
-      label: 'Corporate Partners',
+      label: 'TOTAL COMPANIES',
       value: totalCompanies,
-      icon: Building2,
-      color: 'text-violet-600',
-      bg: 'bg-violet-50 dark:bg-violet-950/40 border-violet-100 dark:border-violet-900',
+      subtitle: 'Registered B2B partner companies',
+      icon: Folder,
+      iconBg: 'bg-indigo-50 text-indigo-600',
     },
     {
-      label: 'Active Accounts',
+      label: 'ACTIVE',
       value: activeCompanies,
+      subtitle: 'Able to place orders',
       icon: CheckCircle2,
-      color: 'text-emerald-600',
-      bg: 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-100 dark:border-emerald-900',
+      iconBg: 'bg-emerald-50 text-emerald-600',
     },
     {
-      label: 'Suspended Accounts',
+      label: 'INACTIVE',
       value: suspendedCompanies,
-      icon: ShieldAlert,
-      color: 'text-rose-600',
-      bg: 'bg-rose-50 dark:bg-rose-950/40 border-rose-100 dark:border-rose-900',
-    },
-    {
-      label: 'Avg Driver Split',
-      value: `${avgDriverSplit.toFixed(1)}%`,
-      icon: Percent,
-      color: 'text-indigo-600',
-      bg: 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-100 dark:border-indigo-900',
+      subtitle: 'Cannot place new orders',
+      icon: Ban,
+      iconBg: 'bg-gray-100 text-gray-400',
     },
   ]
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
       {cards.map((card, idx) => {
         const Icon = card.icon
         return (
           <div
             key={idx}
-            className={`p-4 rounded-xl border transition-all ${card.bg}`}
+            className="bg-white rounded-2xl p-6 border border-gray-100 shadow-[0_1px_3px_rgba(0,0,0,0.04)] transition-all hover:shadow-[0_4px_12px_rgba(0,0,0,0.05)]"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-bold uppercase tracking-wider text-gray-400">
                 {card.label}
               </span>
-              <div className={`p-2 rounded-lg bg-white/80 dark:bg-slate-900/80 shadow-xs ${card.color}`}>
+              <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${card.iconBg}`}>
                 <Icon className="w-5 h-5" />
               </div>
             </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <div className="mt-3">
+              <span className="text-3xl font-extrabold tracking-tight text-gray-900">
                 {isLoading ? '...' : card.value}
               </span>
+              <p className="text-xs text-gray-400 mt-1 font-normal">
+                {card.subtitle}
+              </p>
             </div>
           </div>
         )

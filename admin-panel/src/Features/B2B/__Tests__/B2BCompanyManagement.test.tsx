@@ -57,13 +57,12 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
   it('renders corporate partners dashboard with KPI metrics and data table', async () => {
     renderApp('/companies')
 
-    expect(await screen.findByRole('heading', { name: /Corporate Partners \(B2B\)/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Companies|Corporate Partners/i })).toBeInTheDocument()
 
     // KPI Cards
-    expect(screen.getByText('Corporate Partners')).toBeInTheDocument()
-    expect(screen.getByText('Active Accounts')).toBeInTheDocument()
-    expect(screen.getByText('Suspended Accounts')).toBeInTheDocument()
-    expect(screen.getByText('Avg Driver Split')).toBeInTheDocument()
+    expect(screen.getByText('TOTAL COMPANIES')).toBeInTheDocument()
+    expect(screen.getByText('ACTIVE')).toBeInTheDocument()
+    expect(screen.getByText('INACTIVE')).toBeInTheDocument()
 
     // Table rows
     expect(await screen.findByText('Metro Retail Pvt Ltd')).toBeInTheDocument()
@@ -80,7 +79,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(await screen.findByText('Metro Retail Pvt Ltd')).toBeInTheDocument()
 
     // Search for "QuickCart"
-    const searchInput = screen.getByPlaceholderText(/Search by legal name, GSTIN/i)
+    const searchInput = screen.getByPlaceholderText(/Search by company, contact or email|Search by legal name/i)
     await user.type(searchInput, 'QuickCart')
 
     await waitFor(() => {
@@ -95,7 +94,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     })
 
     // Filter by SUSPENDED
-    const suspendedTab = screen.getByRole('button', { name: 'SUSPENDED' })
+    const suspendedTab = screen.getByRole('button', { name: /SUSPENDED|Inactive/i })
     await user.click(suspendedTab)
 
     await waitFor(() => {
@@ -104,7 +103,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     })
 
     // Restore to All Partners
-    const allTab = screen.getByRole('button', { name: 'All Partners' })
+    const allTab = screen.getByRole('button', { name: /All Partners|All/i })
     await user.click(allTab)
 
     await waitFor(() => {

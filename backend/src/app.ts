@@ -24,10 +24,24 @@ export function createApp(customAuthModule?: AuthModule): express.Application {
   // Basic Security & Parsing Middlewares
   app.use(
     cors({
-      origin: env.CORS_ORIGIN === '*' ? '*' : env.CORS_ORIGIN.split(','),
+      origin: (requestOrigin, callback) => {
+        // In development or when CORS_ORIGIN is '*', dynamically allow the requesting origin
+        // so credentials (HttpOnly cookies) are permitted by modern browser security policies
+        if (!requestOrigin || env.CORS_ORIGIN === '*' || env.NODE_ENV !== 'production') {
+          callback(null, true);
+        } else {
+          const allowed = env.CORS_ORIGIN.split(',').map((o) => o.trim());
+          if (allowed.includes(requestOrigin)) {
+            callback(null, true);
+          } else {
+            callback(new Error(`Origin ${requestOrigin} not allowed by CORS`));
+          }
+        }
+      },
       credentials: true,
     })
   );
+
   app.use(cookieParser());
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));

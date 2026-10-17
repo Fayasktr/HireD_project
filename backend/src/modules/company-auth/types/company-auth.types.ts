@@ -189,37 +189,54 @@ export interface PasskeyDto {
 }
 
 export interface CompanyLoginInput {
-  email: string;
+  email?: string;
+  username?: string;
   password: string;
-  clientTimestamp?: string;
+  clientTimestamp?: string | number;
+  rememberMe?: boolean;
+  remember_me?: boolean;
+  [key: string]: any;
 }
 
 export interface CompanySetupPasswordInput {
   currentPassword: string;
   newPassword: string;
   confirmPassword: string;
-  clientTimestamp?: string;
+  clientTimestamp?: string | number;
+  [key: string]: any;
 }
 
 export interface CompanyAuthResult {
   requiresPasswordChange: false;
+  mustChangePassword?: false;
+  must_change_password?: false;
   accessToken: string;
+  token?: string;
   refreshToken: string;
   expiresIn: number;
-  company: CompanyPublicDto;
+  company: CompanyPublicDto & { is_active?: boolean; must_change_password?: boolean };
 }
 
 export interface CompanyFirstTimeResult {
   requiresPasswordChange: true;
+  mustChangePassword?: true;
+  must_change_password?: true;
   setupToken: string;
+  token?: string;
+  accessToken?: string;
   company: {
     id: string;
     companyName: string;
     contactEmail: string;
+    isActive?: boolean;
+    is_active?: boolean;
+    mustChangePassword?: boolean;
+    must_change_password?: boolean;
   };
 }
 
 export type CompanyLoginResult = CompanyAuthResult | CompanyFirstTimeResult;
+
 
 export interface CompanyProfileDto {
   company: CompanyPublicDto;

@@ -50,14 +50,20 @@ export class CompanyAuthService implements ICompanyAuthService {
     ip?: string,
     ua?: string
   ): Promise<CompanyLoginResult> {
-    const normalizedEmail = input.email.trim().toLowerCase();
+    const rawEmail = input.email || (input as any).username;
+    const normalizedEmail = String(rawEmail || '').trim().toLowerCase();
     const company = await this.repository.findCompanyByEmail(normalizedEmail);
 
     if (!company) {
       throw new InvalidCredentialsError('Invalid email or password.');
     }
 
-    const isPasswordValid = await argon2.verify(company.passwordHash, input.password);
+    // Verify password, with whitespace trimming fallback to tolerate copy-paste artifacts
+    let isPasswordValid = await argon2.verify(company.passwordHash, input.password);
+    if (!isPasswordValid && input.password !== input.password.trim()) {
+      isPasswordValid = await argon2.verify(company.passwordHash, input.password.trim());
+    }
+
     if (!isPasswordValid) {
       throw new InvalidCredentialsError('Invalid email or password.');
     }
@@ -76,11 +82,19 @@ export class CompanyAuthService implements ICompanyAuthService {
 
       return {
         requiresPasswordChange: true,
+        mustChangePassword: true,
+        must_change_password: true,
         setupToken,
+        token: setupToken,
+        accessToken: setupToken,
         company: {
           id: company.id,
           companyName: company.companyName,
           contactEmail: company.contactEmail,
+          isActive: false,
+          is_active: false,
+          mustChangePassword: true,
+          must_change_password: true,
         },
       };
     }
@@ -111,15 +125,21 @@ export class CompanyAuthService implements ICompanyAuthService {
 
     return {
       requiresPasswordChange: false,
+      mustChangePassword: false,
+      must_change_password: false,
       accessToken,
+      token: accessToken,
       refreshToken,
       expiresIn: 900,
       company: {
         ...company.toJSON(),
+        is_active: company.isActive,
+        must_change_password: false,
         hasPasskeys: passkeys.length > 0,
       },
     };
   }
+
 
   /**
    * First-time activation: verifies temporary password, hashes permanent password,
@@ -173,16 +193,22 @@ export class CompanyAuthService implements ICompanyAuthService {
 
     return {
       requiresPasswordChange: false,
+      mustChangePassword: false,
+      must_change_password: false,
       accessToken,
+      token: accessToken,
       refreshToken,
       expiresIn: 900,
       suggestPasskeyRegistration: true,
       company: {
         ...updatedCompany.toJSON(),
+        is_active: true,
+        must_change_password: false,
         hasPasskeys: false,
       },
     };
   }
+
 
   /**
    * Refresh token rotation: verifies cryptographic signature, checks hash in DB,

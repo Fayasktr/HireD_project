@@ -11,17 +11,29 @@ import { z } from 'zod';
 export const companyLoginSchema = z
   .object({
     email: z
-      .string({ required_error: 'Corporate email is required' })
+      .string()
       .trim()
       .toLowerCase()
-      .email('Invalid email address format'),
+      .email('Invalid email address format')
+      .optional(),
+    username: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .optional(),
     password: z
       .string({ required_error: 'Password is required' })
       .min(1, 'Password cannot be empty'),
-    clientTimestamp: z.string().datetime({ message: 'clientTimestamp must be a valid ISO 8601 string' }).optional(),
+    clientTimestamp: z.union([z.string(), z.number()]).optional(),
     website_url_hp: z.string().optional(),
+    rememberMe: z.boolean().optional(),
+    remember_me: z.boolean().optional(),
   })
-  .strict();
+  .passthrough()
+  .refine((data) => Boolean(data.email || data.username), {
+    message: 'Corporate email is required',
+    path: ['email'],
+  });
 
 export const companySetupPasswordSchema = z
   .object({
@@ -36,13 +48,14 @@ export const companySetupPasswordSchema = z
       .regex(/[0-9]/, 'New password must contain at least one number')
       .regex(/[^A-Za-z0-9]/, 'New password must contain at least one special character'),
     confirmPassword: z.string({ required_error: 'Confirm password is required' }),
-    clientTimestamp: z.string().datetime({ message: 'clientTimestamp must be a valid ISO 8601 string' }).optional(),
+    clientTimestamp: z.union([z.string(), z.number()]).optional(),
   })
-  .strict()
+  .passthrough()
   .refine((data) => data.newPassword === data.confirmPassword, {
     message: 'New password and confirm password do not match',
     path: ['confirmPassword'],
   })
+
   .refine((data) => data.newPassword !== data.currentPassword, {
     message: 'New password must be different from current temporary password',
     path: ['newPassword'],

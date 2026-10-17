@@ -273,3 +273,12 @@ backend/src/modules/
 * `POST /api/v1/company/auth/passkeys/verify-login` — Verify assertion signature & establish session
 * `GET /api/v1/company/auth/passkeys` — List registered devices
 * `DELETE /api/v1/company/auth/passkeys/:id` — Revoke hardware device
+
+---
+
+### Postman Live Verification Evidence
+
+Live verification test confirming initial login, 200 OK status, and issuance of `setupToken` with `requiresPasswordChange: true`:
+
+![Company Login Live Postman Verification](../assets/evidence/company-auth-login-evidence.png)
+

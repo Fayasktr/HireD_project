@@ -14,6 +14,7 @@ import { createAuthModule, AuthModule } from './modules/auth/index.js';
 import { createDriverAuthModule } from './modules/driver-auth/index.js';
 import { createDriverOnboardingModule } from './modules/driver-onboarding/index.js';
 import { createAdminCompanyManagementModule } from './modules/admin-company-management/index.js';
+import { createCompanyAuthModule } from './modules/company-auth/index.js';
 import { createDriverAvailabilityModule } from './modules/driver-availability/index.js';
 import { createDriverTripsModule } from './modules/driver-trips/index.js';
 import { createDriverWalletModule } from './modules/driver-wallet/index.js';
@@ -25,10 +26,24 @@ export function createApp(customAuthModule?: AuthModule): express.Application {
   // Basic Security & Parsing Middlewares
   app.use(
     cors({
-      origin: env.CORS_ORIGIN === '*' ? '*' : env.CORS_ORIGIN.split(','),
+      origin: (requestOrigin, callback) => {
+        // In development or when CORS_ORIGIN is '*', dynamically allow the requesting origin
+        // so credentials (HttpOnly cookies) are permitted by modern browser security policies
+        if (!requestOrigin || env.CORS_ORIGIN === '*' || env.NODE_ENV !== 'production') {
+          callback(null, true);
+        } else {
+          const allowed = env.CORS_ORIGIN.split(',').map((o) => o.trim());
+          if (allowed.includes(requestOrigin)) {
+            callback(null, true);
+          } else {
+            callback(new Error(`Origin ${requestOrigin} not allowed by CORS`));
+          }
+        }
+      },
       credentials: true,
     })
   );
+
   app.use(cookieParser());
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
@@ -38,6 +53,7 @@ export function createApp(customAuthModule?: AuthModule): express.Application {
   app.use('/api/v1/driver-auth', createDriverAuthModule().router);
   app.use('/api/v1/driver-onboarding', createDriverOnboardingModule().router);
   app.use('/api/v1/companies', createAdminCompanyManagementModule().router);
+  app.use('/api/v1/company/auth', createCompanyAuthModule().router);
   app.use('/api/v1/driver', createDriverAvailabilityModule().router);
   const driverTripsModule = createDriverTripsModule();
   app.use('/api/v1/driver/trips', driverTripsModule.router);

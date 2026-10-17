@@ -124,6 +124,40 @@ export class CompanyPasskeyEntity {
 }
 
 // ==============================================================================
+// Domain Entity: Password Reset Token
+// ==============================================================================
+
+export interface CompanyPasswordResetTokenEntityProps {
+  id: string;
+  companyId: string;
+  tokenHash: string;
+  isUsed: boolean;
+  expiresAt: Date;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdAt: Date;
+  usedAt: Date | null;
+}
+
+export class CompanyPasswordResetTokenEntity {
+  constructor(private readonly props: CompanyPasswordResetTokenEntityProps) {}
+
+  public get id(): string { return this.props.id; }
+  public get companyId(): string { return this.props.companyId; }
+  public get tokenHash(): string { return this.props.tokenHash; }
+  public get isUsed(): boolean { return this.props.isUsed; }
+  public get expiresAt(): Date { return this.props.expiresAt; }
+  public get ipAddress(): string | null { return this.props.ipAddress; }
+  public get userAgent(): string | null { return this.props.userAgent; }
+  public get createdAt(): Date { return this.props.createdAt; }
+  public get usedAt(): Date | null { return this.props.usedAt; }
+
+  public isValid(): boolean {
+    return !this.props.isUsed && this.props.expiresAt > new Date();
+  }
+}
+
+// ==============================================================================
 // DTOs
 // ==============================================================================
 
@@ -213,6 +247,28 @@ export interface CreateCompanyLoginLogRepoInput {
   passkeyId?: string;
 }
 
+export interface ForgotPasswordInput {
+  email: string;
+  clientTimestamp?: string;
+}
+
+export interface VerifyResetTokenInput {
+  token: string;
+}
+
+export interface VerifyResetTokenResult {
+  valid: boolean;
+  message?: string;
+  maskedEmail?: string;
+}
+
+export interface ResetPasswordInput {
+  token: string;
+  newPassword: string;
+  confirmPassword: string;
+  clientTimestamp?: string;
+}
+
 // ==============================================================================
 // Repository Interface (Dependency Inversion Principle)
 // ==============================================================================
@@ -233,6 +289,21 @@ export interface ICompanyAuthRepository {
   revokeAllCompanyRefreshTokens(companyId: string): Promise<void>;
   createLoginLog(log: CreateCompanyLoginLogRepoInput): Promise<void>;
   getLastLogin(companyId: string): Promise<Date | null>;
+  createPasswordResetToken(
+    companyId: string,
+    tokenHash: string,
+    expiresAt: Date,
+    ip?: string,
+    ua?: string
+  ): Promise<CompanyPasswordResetTokenEntity>;
+  findResetTokenByHash(tokenHash: string): Promise<CompanyPasswordResetTokenEntity | null>;
+  invalidatePendingResetTokens(companyId: string): Promise<void>;
+  executeAtomicPasswordReset(
+    tokenHash: string,
+    newPasswordHash: string,
+    ip?: string,
+    ua?: string
+  ): Promise<CompanyEntity>;
 }
 
 // ==============================================================================
@@ -245,6 +316,9 @@ export interface ICompanyAuthService {
   refreshToken(oldRefreshToken: string, ip?: string, ua?: string): Promise<{ accessToken: string; newRefreshToken: string }>;
   logout(refreshToken?: string): Promise<void>;
   getProfile(companyId: string): Promise<CompanyProfileDto>;
+  requestPasswordReset(input: ForgotPasswordInput, ip?: string, ua?: string): Promise<{ message: string }>;
+  verifyResetToken(rawToken: string): Promise<VerifyResetTokenResult>;
+  resetPassword(input: ResetPasswordInput, ip?: string, ua?: string): Promise<{ message: string }>;
 }
 
 export interface ICompanyPasskeyService {
@@ -272,6 +346,9 @@ export interface ICompanyAuthController {
   verifyPasskeyLogin(req: Request, res: Response, next: NextFunction): Promise<void>;
   listPasskeys(req: Request, res: Response, next: NextFunction): Promise<void>;
   revokePasskey(req: Request, res: Response, next: NextFunction): Promise<void>;
+  forgotPassword(req: Request, res: Response, next: NextFunction): Promise<void>;
+  verifyResetToken(req: Request, res: Response, next: NextFunction): Promise<void>;
+  resetPassword(req: Request, res: Response, next: NextFunction): Promise<void>;
 }
 
 export interface CompanyAuthModule {

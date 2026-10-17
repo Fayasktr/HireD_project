@@ -43,6 +43,7 @@ export interface StartTripDto {
 }
 
 export interface CloseTripDto {
+  selfiePath: string;
   otp: string;
   location?: Coordinates | null;
 }
@@ -85,6 +86,16 @@ export interface RequestStartSelfieUploadDto {
 }
 
 export interface StartSelfieUploadResult {
+  objectKey: string;
+  uploadUrl: string;
+  expiresAt: string;
+}
+
+export interface RequestCloseSelfieUploadDto {
+  contentType: 'image/jpeg' | 'image/png' | 'image/webp';
+}
+
+export interface CloseSelfieUploadResult {
   objectKey: string;
   uploadUrl: string;
   expiresAt: string;

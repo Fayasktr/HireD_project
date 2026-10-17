@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BadRequestError } from '../../../shared/errors/app.error.js';
-import { AddTripExpenseDto, CloseTripDto, CreateDriverConcernDto, RaiseTripConcernDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartTripDto } from '../types/driver-trips.types.js';
+import { AddTripExpenseDto, CloseTripDto, CreateDriverConcernDto, RaiseTripConcernDto, RequestCloseSelfieUploadDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartTripDto } from '../types/driver-trips.types.js';
 
 const coordinatesSchema = z.object({
   latitude: z.number().finite().min(-90).max(90),
@@ -12,12 +12,16 @@ const startTripSchema = z.object({
   location: coordinatesSchema.nullish(),
 }).strict();
 const closeTripSchema = z.object({
+  selfiePath: z.string().trim().min(1).max(512),
   otp: z.string().regex(/^\d{6}$/, 'OTP must be exactly 6 digits'),
   location: coordinatesSchema.nullish(),
 }).strict();
 
 const tripIdSchema = z.string().uuid();
 const requestStartSelfieUploadSchema = z.object({
+  contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+}).strict();
+const requestCloseSelfieUploadSchema = z.object({
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
 }).strict();
 const amountSchema = z.number().finite().positive().max(9_999_999_999.99).refine(
@@ -78,6 +82,21 @@ export function parseStartSelfieUploadRequest(
   body: unknown,
 ): { tripId: string; dto: RequestStartSelfieUploadDto } {
   const result = z.object({ tripId: tripIdSchema, body: requestStartSelfieUploadSchema }).safeParse({ tripId, body });
+  if (!result.success) {
+    const details = result.error.errors.map((issue) => ({
+      field: issue.path.join('.').replace(/^body\.?/, ''),
+      message: issue.message,
+    }));
+    throw new BadRequestError('Request payload validation failed', details);
+  }
+  return { tripId: result.data.tripId, dto: result.data.body };
+}
+
+export function parseCloseSelfieUploadRequest(
+  tripId: string,
+  body: unknown,
+): { tripId: string; dto: RequestCloseSelfieUploadDto } {
+  const result = z.object({ tripId: tripIdSchema, body: requestCloseSelfieUploadSchema }).safeParse({ tripId, body });
   if (!result.success) {
     const details = result.error.errors.map((issue) => ({
       field: issue.path.join('.').replace(/^body\.?/, ''),

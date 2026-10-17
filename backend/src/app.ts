@@ -39,6 +39,7 @@ export function createApp(customAuthModule?: AuthModule): express.Application {
   app.use('/api/v1/driver', createDriverAvailabilityModule().router);
   const driverTripsModule = createDriverTripsModule();
   app.use('/api/v1/driver/trips', driverTripsModule.router);
+  app.use('/api/v1/drivers/me/trips', driverTripsModule.historyRouter);
   app.use('/api/v1/driver', driverTripsModule.driverRouter);
   app.use('/api/v1/driver/wallet', createDriverWalletModule().router);
   app.use('/api/v1/driver', createDriverDetailsModule().router);

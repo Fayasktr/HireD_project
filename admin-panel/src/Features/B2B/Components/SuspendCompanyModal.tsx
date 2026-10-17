@@ -57,7 +57,7 @@ export const SuspendCompanyModal: React.FC<SuspendCompanyModalProps> = ({
       handleClose()
       onSuccess?.()
     } catch (err: unknown) {
-      setApiError(getApiErrorMessage(err))
+      setApiError(getApiErrorMessage(err, 'Failed to update company account status.'))
     }
   }
 
@@ -66,31 +66,39 @@ export const SuspendCompanyModal: React.FC<SuspendCompanyModalProps> = ({
       isOpen={isOpen}
       onClose={handleClose}
       title={isSuspending ? 'Suspend Corporate Partner' : 'Reactivate Corporate Partner'}
-      description={`Action on account: ${company.name} (${company.gstin})`}
+      description={
+        isSuspending
+          ? `Suspend ${company.name} and freeze new commercial fleet order placement.`
+          : `Reactivate ${company.name} and restore platform dispatch permissions.`
+      }
+      className="max-w-lg"
     >
-      <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-2">
-        {apiError && <Alert variant="error">{apiError}</Alert>}
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+        {apiError && (
+          <Alert variant="error" className="mb-2">
+            {apiError}
+          </Alert>
+        )}
 
+        {/* Operational Impact Notice */}
         {isSuspending ? (
-          <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-xl space-y-2">
-            <div className="flex items-center gap-2 text-red-600 dark:text-red-400 font-semibold text-sm">
-              <ShieldAlert className="w-5 h-5" />
+          <div className="p-4 bg-rose-50 border border-rose-200/80 rounded-2xl space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-rose-800 uppercase tracking-wide">
+              <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
               <span>Operational Suspension Impact</span>
             </div>
-            <ul className="text-xs text-red-700 dark:text-red-300 list-disc list-inside space-y-1">
-              <li>Corporate portal users will be blocked from creating new delivery orders.</li>
-              <li>Existing in-flight trips will continue unaffected to OTP fulfillment.</li>
-              <li>Commercial billing and pending settlements remain accessible to finance admins.</li>
-            </ul>
+            <p className="text-xs text-rose-700 leading-relaxed font-normal">
+              Existing in-flight trips will continue unaffected to OTP fulfillment. New order creation will be strictly blocked across driver and enterprise channels.
+            </p>
           </div>
         ) : (
-          <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl space-y-2">
-            <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold text-sm">
-              <CheckCircle2 className="w-5 h-5" />
+          <div className="p-4 bg-emerald-50 border border-emerald-200/80 rounded-2xl space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 uppercase tracking-wide">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>Restoration of Service</span>
             </div>
-            <p className="text-xs text-emerald-700 dark:text-emerald-300">
-              Reactivating this account will immediately restore order placement capabilities for all registered company users.
+            <p className="text-xs text-emerald-700 leading-relaxed font-normal">
+              Reactivation restores instant access for corporate users to book orders and access billing summaries.
             </p>
           </div>
         )}
@@ -111,11 +119,11 @@ export const SuspendCompanyModal: React.FC<SuspendCompanyModalProps> = ({
           rows={3}
           required
         />
-        <p className="text-[11px] text-text-muted">
-          Minimum 10 characters explaining this operational lifecycle action. Logged in audit registry.
+        <p className="text-[11px] text-gray-400">
+          Minimum 10 characters explaining this operational lifecycle action. Logged in immutable audit registry.
         </p>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
+        <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
           <Button type="button" variant="secondary" onClick={handleClose}>
             Cancel
           </Button>
@@ -123,7 +131,7 @@ export const SuspendCompanyModal: React.FC<SuspendCompanyModalProps> = ({
             type="submit"
             variant={isSuspending ? 'danger' : 'primary'}
             isLoading={toggleStatusMutation.isPending}
-            disabled={toggleStatusMutation.isPending}
+            className={!isSuspending ? 'bg-[#4F46E5] hover:bg-[#4338CA] text-white' : undefined}
           >
             {isSuspending ? 'Confirm Suspension' : 'Confirm Reactivation'}
           </Button>

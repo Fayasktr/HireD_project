@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { UserCheck, Percent, ArrowRight, ArrowLeft, Check, ShieldCheck } from 'lucide-react'
+import { UserCheck, Percent, ArrowRight, ArrowLeft } from 'lucide-react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
@@ -98,6 +98,7 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
   }
 
   const handleNext = () => {
+    setApiError(null)
     if (validateStep1()) {
       setStep(2)
     }
@@ -107,7 +108,11 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
     e.preventDefault()
     setApiError(null)
 
-    const result = createCompanySchema.safeParse(formData)
+    const result = createCompanySchema.safeParse({
+      ...formData,
+      gstin: formData.gstin.toUpperCase(),
+    })
+
     if (!result.success) {
       const fieldErrors: Record<string, string> = {}
       result.error.issues.forEach((issue) => {
@@ -115,17 +120,27 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
         if (path) fieldErrors[path] = issue.message
       })
       setErrors(fieldErrors)
+      if (
+        fieldErrors.name ||
+        fieldErrors.gstin ||
+        fieldErrors.billingAddress ||
+        fieldErrors.spocName ||
+        fieldErrors.spocEmail ||
+        fieldErrors.spocPhone
+      ) {
+        setStep(1)
+      }
       return
     }
 
     try {
       await createCompanyMutation.mutateAsync({
         ...formData,
-        gstin: formData.gstin.toUpperCase().trim(),
+        gstin: formData.gstin.toUpperCase(),
       })
       handleClose()
       onSuccess?.()
-    } catch (err) {
+    } catch (err: unknown) {
       const msg = getApiErrorMessage(err, 'Failed to onboard corporate partner.')
       setApiError(msg)
     }
@@ -137,55 +152,56 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
       onClose={handleClose}
       title="Onboard Corporate Partner"
       description="Register a new commercial fleet partner with GSTIN billing credentials and baseline contract rates."
-      className="max-w-2xl"
+      className="max-w-3xl"
     >
       {/* Wizard Step Stepper */}
-      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4 mb-5">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between border-b border-gray-100 pb-5 mb-6">
+        <div className="flex items-center gap-3.5">
           <div
-            className={`flex items-center justify-center w-8 h-8 rounded-full font-semibold text-xs transition-colors ${
+            className={`flex items-center justify-center w-9 h-9 rounded-full font-bold text-xs transition-colors shadow-2xs ${
               step >= 1
-                ? 'bg-violet-600 text-white'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                ? 'bg-[#4F46E5] text-white'
+                : 'bg-gray-100 text-gray-500'
             }`}
           >
             1
           </div>
           <div>
-            <p className="text-xs font-semibold text-slate-900 dark:text-white">Corporate & SPOC Profile</p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">Legal entity & contact info</p>
+            <p className="text-sm font-semibold text-gray-900">Corporate & SPOC Profile</p>
+            <p className="text-xs text-gray-400">Legal entity & contact information</p>
           </div>
         </div>
 
-        <div className="w-12 h-0.5 bg-slate-200 dark:bg-slate-700" />
+        <div className="flex-1 mx-6 h-0.5 bg-gray-200/80 rounded-full max-w-xs hidden sm:block" />
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3.5">
           <div
-            className={`flex items-center justify-center w-8 h-8 rounded-full font-semibold text-xs transition-colors ${
+            className={`flex items-center justify-center w-9 h-9 rounded-full font-bold text-xs transition-colors shadow-2xs ${
               step === 2
-                ? 'bg-violet-600 text-white'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                ? 'bg-[#4F46E5] text-white'
+                : 'bg-gray-100 text-gray-500'
             }`}
           >
             2
           </div>
           <div>
-            <p className="text-xs font-semibold text-slate-900 dark:text-white">Contract Payout Split</p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">Driver & platform shares</p>
+            <p className="text-sm font-semibold text-gray-900">Contract Payout Split</p>
+            <p className="text-xs text-gray-400">Driver & platform revenue share</p>
           </div>
         </div>
       </div>
 
       {apiError && (
-        <Alert variant="error" className="mb-4">
+        <Alert variant="error" className="mb-6">
           {apiError}
         </Alert>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-6">
         {step === 1 && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-6">
+            {/* Corporate Profile Row */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <Input
                 label="Corporate Legal Name"
                 placeholder="e.g. Metro Retail Pvt Ltd"
@@ -202,7 +218,7 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
                 onChange={(e) => setFormData({ ...formData, gstin: e.target.value.toUpperCase() })}
                 error={errors.gstin}
                 required
-                className="font-mono uppercase"
+                className="font-mono uppercase tracking-wide"
                 maxLength={15}
               />
             </div>
@@ -214,25 +230,26 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
               onChange={(e) => setFormData({ ...formData, billingAddress: e.target.value })}
               error={errors.billingAddress}
               required
-              rows={2}
+              rows={3}
             />
 
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1.5">
-                <UserCheck className="w-4 h-4 text-violet-600" />
-                Primary Single Point of Contact (SPOC)
+            {/* SPOC Card Container */}
+            <div className="p-6 bg-gray-50/70 border border-gray-200/70 rounded-2xl space-y-4">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 flex items-center gap-2">
+                <UserCheck className="w-4 h-4 text-[#4F46E5]" />
+                <span>Primary Single Point of Contact (SPOC)</span>
               </h4>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <Input
-                  label="SPOC Full Name"
-                  placeholder="e.g. Vikram Malhotra"
-                  value={formData.spocName}
-                  onChange={(e) => setFormData({ ...formData, spocName: e.target.value })}
-                  error={errors.spocName}
-                  required
-                />
+              <Input
+                label="SPOC Full Name"
+                placeholder="e.g. Vikram Malhotra"
+                value={formData.spocName}
+                onChange={(e) => setFormData({ ...formData, spocName: e.target.value })}
+                error={errors.spocName}
+                required
+              />
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
                   label="SPOC Work Email"
                   type="email"
@@ -262,41 +279,40 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
               rows={2}
             />
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex items-center justify-end gap-3 pt-5 border-t border-gray-100">
               <Button type="button" variant="secondary" onClick={handleClose}>
                 Cancel
               </Button>
-              <Button type="button" onClick={handleNext} className="gap-1.5">
-                Next: Configure Split <ArrowRight className="w-4 h-4" />
+              <Button type="button" onClick={handleNext} className="gap-2">
+                <span>Next: Configure Split</span>
+                <ArrowRight className="w-4 h-4" />
               </Button>
             </div>
           </div>
         )}
 
         {step === 2 && (
-          <div className="space-y-5">
-            <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl space-y-4">
-              <div className="flex items-center justify-between">
+          <div className="space-y-6">
+            <div className="p-6 sm:p-7 bg-indigo-50/30 border border-indigo-100 rounded-2xl space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
-                  <h4 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <Percent className="w-4 h-4 text-violet-600" />
-                    Mandatory Contract Revenue Split
+                  <h4 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                    <Percent className="w-4 h-4 text-[#4F46E5]" />
+                    <span>Mandatory Contract Revenue Split</span>
                   </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-gray-500 mt-0.5">
                     Invariant: Driver Share + HireD Share must equal exactly 100.00%.
                   </p>
                 </div>
-                <div className="text-right">
-                  <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-md bg-violet-100 dark:bg-violet-900/60 text-violet-700 dark:text-violet-300">
-                    Total: {(formData.driverSharePct + formData.hiredSharePct).toFixed(2)}%
-                  </span>
-                </div>
+                <span className="font-mono text-xs font-bold px-3 py-1.5 rounded-lg bg-indigo-100 text-indigo-700 self-start sm:self-auto">
+                  Total: {(formData.driverSharePct + formData.hiredSharePct).toFixed(2)}%
+                </span>
               </div>
 
-              {/* Dual Slider / Input Controls */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              {/* Dual Percentage Controls */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="bg-white p-4 rounded-xl border border-gray-200/80 shadow-2xs">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
                     Driver Share (%)
                   </label>
                   <div className="relative">
@@ -307,14 +323,14 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
                       step="0.5"
                       value={formData.driverSharePct}
                       onChange={(e) => handleDriverSplitChange(parseFloat(e.target.value) || 0)}
-                      className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-violet-500 font-semibold"
+                      className="w-full px-4 py-2.5 text-lg font-bold rounded-lg border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                     />
-                    <span className="absolute right-3 top-2.5 text-xs text-slate-400 font-semibold">%</span>
+                    <span className="absolute right-4 top-3 text-sm text-gray-400 font-bold">%</span>
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <div className="bg-gray-50 p-4 rounded-xl border border-gray-200/70">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
                     HireD Platform Share (%)
                   </label>
                   <div className="relative">
@@ -325,15 +341,15 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
                       step="0.5"
                       value={formData.hiredSharePct}
                       disabled
-                      className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-semibold cursor-not-allowed"
+                      className="w-full px-4 py-2.5 text-lg font-bold rounded-lg border border-gray-200 bg-gray-100/70 text-gray-500 cursor-not-allowed"
                     />
-                    <span className="absolute right-3 top-2.5 text-xs text-slate-400 font-semibold">%</span>
+                    <span className="absolute right-4 top-3 text-sm text-gray-400 font-bold">%</span>
                   </div>
                 </div>
               </div>
 
-              {/* Visual Split Slider */}
-              <div>
+              {/* Visual Split Range Slider */}
+              <div className="space-y-2">
                 <input
                   type="range"
                   min="0"
@@ -341,43 +357,52 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
                   step="0.5"
                   value={formData.driverSharePct}
                   onChange={(e) => handleDriverSplitChange(parseFloat(e.target.value))}
-                  className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-violet-600"
+                  className="w-full h-2.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-[#4F46E5]"
                 />
+                <div className="flex justify-between text-xs font-semibold text-gray-500 px-1">
+                  <span>0% (Driver)</span>
+                  <span>50 / 50</span>
+                  <span>100% (Driver)</span>
+                </div>
               </div>
 
               {/* Sample Order Simulation Preview */}
-              <div className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                  Sample Freight Split Simulation (Order: ₹10,000)
+              <div className="p-5 bg-white rounded-xl border border-indigo-100/90 shadow-2xs space-y-3">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                  Simulated Sample Order Settlement (Order: ₹10,000 Gross)
                 </p>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                    Driver Payout ({formData.driverSharePct}%): ₹{(10000 * (formData.driverSharePct / 100)).toLocaleString('en-IN')}
-                  </span>
-                  <span className="text-violet-600 dark:text-violet-400 font-semibold">
-                    HireD Revenue ({formData.hiredSharePct}%): ₹{(10000 * (formData.hiredSharePct / 100)).toLocaleString('en-IN')}
-                  </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100">
+                    <span className="text-xs font-medium text-emerald-700">Driver Payout ({formData.driverSharePct}%)</span>
+                    <p className="text-xl font-extrabold text-emerald-800 mt-1">
+                      ₹{(10000 * (formData.driverSharePct / 100)).toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-100">
+                    <span className="text-xs font-medium text-indigo-700">HireD Revenue ({formData.hiredSharePct}%)</span>
+                    <p className="text-xl font-extrabold text-indigo-800 mt-1">
+                      ₹{(10000 * (formData.hiredSharePct / 100)).toLocaleString('en-IN')}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-300">
-              <ShieldCheck className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
-              <span>
-                <strong>Rate Immutability:</strong> This initial split will automatically apply to all future orders placed by this company. When trips complete, the applied rate is frozen into an immutable payroll snapshot.
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
-              <Button type="button" variant="secondary" onClick={() => setStep(1)} className="gap-1.5">
-                <ArrowLeft className="w-4 h-4" /> Back
+            <div className="flex items-center justify-between pt-5 border-t border-gray-100">
+              <Button type="button" variant="secondary" onClick={() => setStep(1)} className="gap-2">
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back</span>
               </Button>
               <div className="flex items-center gap-3">
                 <Button type="button" variant="secondary" onClick={handleClose}>
                   Cancel
                 </Button>
-                <Button type="submit" isLoading={createCompanyMutation.isPending} className="gap-1.5">
-                  <Check className="w-4 h-4" /> Complete Onboarding
+                <Button
+                  type="submit"
+                  isLoading={createCompanyMutation.isPending}
+                  className="bg-[#4F46E5] hover:bg-[#4338CA] text-white"
+                >
+                  Complete Onboarding
                 </Button>
               </div>
             </div>

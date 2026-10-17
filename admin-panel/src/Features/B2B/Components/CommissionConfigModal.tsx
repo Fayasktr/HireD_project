@@ -3,6 +3,7 @@ import {
   History,
   TrendingUp,
   ShieldCheck,
+  Calendar,
 } from 'lucide-react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
@@ -80,7 +81,7 @@ function CommissionConfigContent({
     }
 
     if (!rationale.trim() || rationale.trim().length < 5) {
-      nextErrors.rationale = 'Rationale must be at least 5 characters (e.g. Annual contract renewal)'
+      nextErrors.rationale = 'Commercial rationale must be at least 5 characters'
     }
 
     setErrors(nextErrors)
@@ -94,258 +95,252 @@ function CommissionConfigContent({
     if (!validate()) return
 
     try {
-      const isoDate = new Date(effectiveFrom).toISOString()
       await scheduleMutation.mutateAsync({
         driverSharePct,
         hiredSharePct,
-        effectiveFrom: isoDate,
+        effectiveFrom: new Date(effectiveFrom).toISOString(),
         rationale: rationale.trim(),
       })
-      onSuccess?.()
       onClose()
+      onSuccess?.()
     } catch (err: unknown) {
-      setApiError(getApiErrorMessage(err))
+      setApiError(getApiErrorMessage(err, 'Failed to schedule rate update.'))
     }
   }
 
-  // Simulation values based on ₹10,000 order
-  const sampleGross = 10000
-  const simDriver = (sampleGross * driverSharePct) / 100
-  const simHired = (sampleGross * hiredSharePct) / 100
+  const historyList = company.commissionHistory || []
 
   return (
-    <div className="space-y-4 pt-1">
-      {/* Tab Toggle */}
-      <div className="flex border-b border-border">
+    <div className="space-y-6">
+      {/* Navigation Tabs */}
+      <div className="flex border-b border-gray-100 gap-6">
         <button
           type="button"
           onClick={() => setActiveTab('schedule')}
-          className={`px-4 py-2 text-xs font-semibold border-b-2 cursor-pointer transition-colors ${
+          className={`pb-3.5 text-xs font-semibold uppercase tracking-wider transition-all border-b-2 cursor-pointer flex items-center gap-2 ${
             activeTab === 'schedule'
-              ? 'border-brand text-brand'
-              : 'border-transparent text-text-muted hover:text-text'
+              ? 'border-[#4F46E5] text-[#4F46E5]'
+              : 'border-transparent text-gray-400 hover:text-gray-700'
           }`}
         >
-          Schedule Rate
+          <TrendingUp className="w-4 h-4" />
+          <span>Configure Rates</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveTab('history')}
-          className={`px-4 py-2 text-xs font-semibold border-b-2 cursor-pointer transition-colors flex items-center gap-1.5 ${
+          className={`pb-3.5 text-xs font-semibold uppercase tracking-wider transition-all border-b-2 cursor-pointer flex items-center gap-2 ${
             activeTab === 'history'
-              ? 'border-brand text-brand'
-              : 'border-transparent text-text-muted hover:text-text'
+              ? 'border-[#4F46E5] text-[#4F46E5]'
+              : 'border-transparent text-gray-400 hover:text-gray-700'
           }`}
         >
-          <History className="w-3.5 h-3.5" />
-          <span>Rate History & Audit</span>
-          {company.commissionHistory && company.commissionHistory.length > 0 && (
-            <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-page border border-border">
-              {company.commissionHistory.length}
-            </span>
-          )}
+          <History className="w-4 h-4" />
+          <span>Rate History & Audit ({historyList.length})</span>
         </button>
       </div>
 
+      {apiError && (
+        <Alert variant="error" className="mb-4">
+          {apiError}
+        </Alert>
+      )}
+
       {activeTab === 'schedule' ? (
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          {apiError && <Alert variant="error">{apiError}</Alert>}
-
-          {/* Current Rate Banner */}
-          <div className="p-3 bg-surface border border-border rounded-xl flex items-center justify-between">
-            <div>
-              <span className="text-xs text-text-muted">Current Active Split</span>
-              <div className="flex items-center gap-2 mt-0.5">
-                <span className="text-sm font-bold text-text">
-                  Driver: {company.activeCommissionConfig?.driverSharePct ?? 30}%
-                </span>
-                <span className="text-xs text-text-muted">•</span>
-                <span className="text-sm font-bold text-brand">
-                  HireD: {company.activeCommissionConfig?.hiredSharePct ?? 70}%
-                </span>
-              </div>
+        <form onSubmit={handleSubmit} noValidate className="space-y-6">
+          {/* Immutability Notice Banner */}
+          <div className="p-4 bg-indigo-50/60 border border-indigo-100 rounded-2xl flex items-start gap-3">
+            <ShieldCheck className="w-5 h-5 text-[#4F46E5] shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="text-xs font-bold text-gray-900">
+                Forward-Looking Immutability Invariant
+              </p>
+              <p className="text-xs text-gray-600 leading-relaxed font-normal">
+                Prior settled trips retain the rate snapshot active at order creation. This update takes effect strictly for trips created after the specified timestamp.
+              </p>
             </div>
-            <Badge variant="success">Active</Badge>
           </div>
 
-          {/* Invariant Info Callout */}
-          <div className="p-3 bg-brand/5 border border-brand/20 rounded-xl text-xs space-y-1">
-            <div className="flex items-center gap-1.5 font-semibold text-brand">
-              <ShieldCheck className="w-4 h-4" />
-              <span>Forward-Looking Immutability Invariant</span>
-            </div>
-            <p className="text-text-muted">
-              Rate changes apply strictly to orders created on or after the effective timestamp.
-              Settled trips, in-flight orders, and historical payroll snapshots remain permanently preserved.
-            </p>
-          </div>
-
-          {/* Split Sliders */}
-          <div className="space-y-3 p-4 bg-page/50 border border-border rounded-xl">
+          {/* Split Adjustment Controls */}
+          <div className="p-6 bg-gray-50/70 border border-gray-200/70 rounded-2xl space-y-5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-text uppercase tracking-wider">
-                New Split Allocation
-              </label>
-              <span className="text-xs font-mono font-medium text-text-muted">
-                Total: {(driverSharePct + hiredSharePct).toFixed(1)}% / 100.0%
+              <span className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                Payout Allocation Constraint
+              </span>
+              <span className="font-mono text-xs font-bold px-3 py-1 rounded-md bg-indigo-100 text-indigo-700">
+                Total: {(driverSharePct + hiredSharePct).toFixed(2)}%
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-text">Driver Payout</span>
-                  <span className="font-bold text-text">{driverSharePct}%</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-2xs">
+                <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
+                  Driver Share (%)
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.5"
+                    value={driverSharePct}
+                    onChange={(e) => handleDriverChange(parseFloat(e.target.value) || 0)}
+                    className="w-full px-4 py-2 text-lg font-bold rounded-lg border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  />
+                  <span className="absolute right-4 top-2.5 text-sm text-gray-400 font-bold">%</span>
                 </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="0.5"
-                  value={driverSharePct}
-                  onChange={(e) => handleDriverChange(parseFloat(e.target.value))}
-                  className="w-full accent-brand cursor-pointer"
-                />
               </div>
 
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-text">HireD Platform Share</span>
-                  <span className="font-bold text-brand">{hiredSharePct}%</span>
+              <div className="bg-gray-100/70 p-4 rounded-xl border border-gray-200/70">
+                <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
+                  HireD Platform Share (%)
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.5"
+                    value={hiredSharePct}
+                    disabled
+                    className="w-full px-4 py-2 text-lg font-bold rounded-lg border border-gray-200 bg-gray-100 text-gray-500 cursor-not-allowed"
+                  />
+                  <span className="absolute right-4 top-2.5 text-sm text-gray-400 font-bold">%</span>
                 </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="0.5"
-                  value={hiredSharePct}
-                  onChange={(e) => handleDriverChange(100 - parseFloat(e.target.value))}
-                  className="w-full accent-brand cursor-pointer"
-                />
               </div>
             </div>
 
-            {errors.split && <p className="text-xs text-danger">{errors.split}</p>}
+            {errors.split && (
+              <p className="text-xs font-medium text-rose-600">{errors.split}</p>
+            )}
 
-            {/* Simulation Box */}
-            <div className="pt-2 border-t border-border/60">
-              <div className="flex items-center gap-1 text-[11px] text-text-muted mb-1.5">
-                <TrendingUp className="w-3.5 h-3.5 text-brand" />
-                <span>Simulated Sample Order Settlement (₹10,000 Gross)</span>
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-xs font-mono">
-                <div className="p-2 bg-surface rounded-lg border border-border">
-                  <span className="text-text-muted block text-[10px]">Driver Remittance</span>
-                  <span className="font-bold text-text">₹{simDriver.toLocaleString('en-IN')}</span>
-                </div>
-                <div className="p-2 bg-surface rounded-lg border border-border">
-                  <span className="text-text-muted block text-[10px]">Platform Commission</span>
-                  <span className="font-bold text-brand">₹{simHired.toLocaleString('en-IN')}</span>
-                </div>
+            {/* Slider */}
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="0.5"
+              value={driverSharePct}
+              onChange={(e) => handleDriverChange(parseFloat(e.target.value))}
+              className="w-full h-2.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-[#4F46E5]"
+            />
+
+            {/* Order Settlement Simulation */}
+            <div className="p-4 bg-white rounded-xl border border-gray-200/80 shadow-2xs space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                Simulated Sample Order Settlement (₹10,000 Gross)
+              </p>
+              <div className="flex justify-between text-xs font-semibold">
+                <span className="text-emerald-700">Driver Share ({driverSharePct}%): ₹{(10000 * (driverSharePct / 100)).toLocaleString('en-IN')}</span>
+                <span className="text-indigo-700">HireD Share ({hiredSharePct}%): ₹{(10000 * (hiredSharePct / 100)).toLocaleString('en-IN')}</span>
               </div>
             </div>
           </div>
 
-          {/* Effective From and Rationale */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-text mb-1">
-                Effective Date & Time (Future) *
-              </label>
-              <div className="relative">
-                <input
-                  type="datetime-local"
-                  value={effectiveFrom}
-                  onChange={(e) => {
-                    setEffectiveFrom(e.target.value)
-                    if (errors.effectiveFrom) {
-                      setErrors((prev) => {
-                        const next = { ...prev }
-                        delete next.effectiveFrom
-                        return next
-                      })
-                    }
-                  }}
-                  className={`w-full px-3 py-2 text-sm bg-surface border rounded-xl text-text focus:outline-none focus:ring-2 focus:ring-brand/20 transition-all ${
-                    errors.effectiveFrom ? 'border-danger focus:border-danger' : 'border-border'
-                  }`}
-                  required
-                />
-              </div>
-              {errors.effectiveFrom && (
-                <p className="text-xs text-danger mt-1">{errors.effectiveFrom}</p>
-              )}
-              <p className="text-[11px] text-text-muted mt-1">
-                Orders placed after this timestamp adopt this split.
-              </p>
-            </div>
-
-            <Textarea
-              label="Commercial Rationale / Contract Reference *"
-              placeholder="e.g. Contract Amendment Q4 Annexure B; increased driver incentive"
-              value={rationale}
+          {/* Effective From Date Picker */}
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2 flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-[#4F46E5]" />
+              <span>Effective From (Future Timestamp) *</span>
+            </label>
+            <input
+              type="datetime-local"
+              value={effectiveFrom}
               onChange={(e) => {
-                setRationale(e.target.value)
-                if (errors.rationale) {
+                setEffectiveFrom(e.target.value)
+                if (errors.effectiveFrom) {
                   setErrors((prev) => {
                     const next = { ...prev }
-                    delete next.rationale
+                    delete next.effectiveFrom
                     return next
                   })
                 }
               }}
-              error={errors.rationale}
-              rows={2}
+              min={getDefaultTomorrow()}
+              className="w-full p-3 text-sm rounded-xl border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
               required
             />
+            {errors.effectiveFrom ? (
+              <p className="mt-1.5 text-xs font-medium text-rose-600">{errors.effectiveFrom}</p>
+            ) : (
+              <p className="mt-1.5 text-xs text-gray-400">
+                Rates apply strictly to commercial dispatch requests submitted after this moment.
+              </p>
+            )}
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
+          <Textarea
+            label="Commercial Rationale / Contract Reference *"
+            placeholder="e.g. Annual volume incentive tier revision per Schedule B of Master Services Agreement..."
+            value={rationale}
+            onChange={(e) => {
+              setRationale(e.target.value)
+              if (errors.rationale) {
+                setErrors((prev) => {
+                  const next = { ...prev }
+                  delete next.rationale
+                  return next
+                })
+              }
+            }}
+            error={errors.rationale}
+            rows={3}
+            required
+          />
+
+          <div className="flex items-center justify-end gap-3.5 pt-5 border-t border-gray-100">
             <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>
             <Button
               type="submit"
               isLoading={scheduleMutation.isPending}
-              disabled={scheduleMutation.isPending}
+              className="bg-[#4F46E5] hover:bg-[#4338CA] text-white"
             >
               Confirm Rate Schedule
             </Button>
           </div>
         </form>
       ) : (
-        /* History View */
-        <div className="space-y-3">
-          {(!company.commissionHistory || company.commissionHistory.length === 0) && (
-            <div className="p-8 text-center text-text-muted text-xs">
-              No past rate revisions found for this corporate account.
-            </div>
-          )}
+        <div className="space-y-4">
+          <p className="text-xs text-gray-400">
+            Audit history of past and forward-scheduled commercial rate tiers.
+          </p>
 
-          {company.commissionHistory && company.commissionHistory.length > 0 && (
-            <div className="border border-border rounded-xl overflow-hidden">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-page border-b border-border text-text-muted uppercase text-[10px]">
+          <div className="border border-gray-200/80 rounded-2xl overflow-hidden">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-gray-100 bg-gray-50/70 text-gray-400 font-semibold uppercase tracking-wider">
+                  <th className="py-3 px-4">Effective Date</th>
+                  <th className="py-3 px-4">Driver %</th>
+                  <th className="py-3 px-4">HireD %</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4">Rationale</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {historyList.length === 0 ? (
                   <tr>
-                    <th className="px-3 py-2.5">Effective Date</th>
-                    <th className="px-3 py-2.5">Driver / HireD</th>
-                    <th className="px-3 py-2.5">Status</th>
-                    <th className="px-3 py-2.5">Rationale</th>
+                    <td colSpan={5} className="py-8 text-center text-gray-400">
+                      No prior rate modifications recorded.
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {company.commissionHistory.map((item) => (
-                    <tr key={item.id} className="hover:bg-page/50">
-                      <td className="px-3 py-2.5 font-mono text-[11px] text-text">
+                ) : (
+                  historyList.map((item, idx) => (
+                    <tr key={item.id || idx} className="hover:bg-gray-50/50">
+                      <td className="py-3 px-4 font-mono">
                         {new Date(item.effectiveFrom).toLocaleString('en-IN', {
                           dateStyle: 'medium',
                           timeStyle: 'short',
                         })}
                       </td>
-                      <td className="px-3 py-2.5 font-semibold text-text">
-                        {item.driverSharePct}% / {item.hiredSharePct}%
+                      <td className="py-3 px-4 font-bold text-emerald-700">
+                        {item.driverSharePct}%
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td className="py-3 px-4 font-bold text-indigo-700">
+                        {item.hiredSharePct}%
+                      </td>
+                      <td className="py-3 px-4">
                         <Badge
                           variant={
                             item.status === 'ACTIVE'
@@ -358,17 +353,17 @@ function CommissionConfigContent({
                           {item.status}
                         </Badge>
                       </td>
-                      <td className="px-3 py-2.5 text-text-muted max-w-[180px] truncate">
+                      <td className="py-3 px-4 text-gray-600 max-w-xs truncate" title={item.rationale}>
                         {item.rationale || '—'}
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
 
-          <div className="flex justify-end pt-2">
+          <div className="flex justify-end pt-4 border-t border-gray-100">
             <Button variant="secondary" onClick={onClose}>
               Close
             </Button>
@@ -392,7 +387,7 @@ export const CommissionConfigModal: React.FC<CommissionConfigModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Commercial Commission & Payout Split"
-      description={`Manage forward rate schedules and contract terms for ${company.name}`}
+      description={`Manage payout splits and forward-looking rates for ${company.name}.`}
       className="max-w-2xl"
     >
       <CommissionConfigContent

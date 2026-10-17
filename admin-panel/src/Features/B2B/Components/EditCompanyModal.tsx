@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { AlertTriangle, Save } from 'lucide-react'
+import { AlertTriangle, UserCheck } from 'lucide-react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
@@ -109,34 +109,26 @@ function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) 
         notes: formData.notes.trim() || undefined,
         auditReason: formData.auditReason.trim() || undefined,
       })
-      onSuccess?.()
       onClose()
+      onSuccess?.()
     } catch (err: unknown) {
-      setApiError(getApiErrorMessage(err))
+      setApiError(getApiErrorMessage(err, 'Failed to update corporate profile.'))
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-2">
-      {apiError && <Alert variant="error">{apiError}</Alert>}
-
-      {isLegalIdentityChanged && (
-        <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-          <div className="text-xs text-amber-800 dark:text-amber-300 space-y-1">
-            <p className="font-semibold">Sensitive Commercial Entity Modification</p>
-            <p>
-              Changing the registered Legal Name or 15-character GSTIN impacts taxation and legal invoicing.
-              An immutable audit trail record will be committed. Please provide an explicit compliance justification below.
-            </p>
-          </div>
-        </div>
+    <form onSubmit={handleSubmit} noValidate className="space-y-6">
+      {apiError && (
+        <Alert variant="error" className="mb-4">
+          {apiError}
+        </Alert>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* Corporate Profile Section */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
         <Input
           label="Corporate Legal Name"
-          placeholder="e.g. Metro Retail Logistics Pvt Ltd"
+          placeholder="e.g. Metro Retail Pvt Ltd"
           value={formData.name}
           onChange={(e) => handleInputChange('name', e.target.value)}
           error={errors.name}
@@ -145,50 +137,56 @@ function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) 
 
         <Input
           label="GSTIN (15 Characters)"
-          placeholder="29ABCDE1234F1Z5"
+          placeholder="e.g. 29ABCDE1234F1Z5"
           value={formData.gstin}
           onChange={(e) => handleInputChange('gstin', e.target.value.toUpperCase())}
           error={errors.gstin}
-          maxLength={15}
           required
+          className="font-mono uppercase tracking-wide"
+          maxLength={15}
         />
       </div>
 
       <Textarea
-        label="Registered Billing Address"
-        placeholder="Complete street address, city, state, pincode for GST tax invoicing"
+        label="Billing Address"
+        placeholder="Registered commercial billing address"
         value={formData.billingAddress}
         onChange={(e) => handleInputChange('billingAddress', e.target.value)}
         error={errors.billingAddress}
-        rows={2}
         required
+        rows={3}
       />
 
-      <div className="border-t border-border pt-4">
-        <h4 className="text-xs font-semibold text-text uppercase tracking-wider mb-3">
-          Primary Single Point of Contact (SPOC)
+      {/* SPOC Information Card */}
+      <div className="p-6 bg-gray-50/70 border border-gray-200/70 rounded-2xl space-y-4">
+        <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 flex items-center gap-2">
+          <UserCheck className="w-4 h-4 text-[#4F46E5]" />
+          <span>Primary Single Point of Contact (SPOC)</span>
         </h4>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+
+        <Input
+          label="SPOC Full Name"
+          placeholder="Primary contact person"
+          value={formData.spocName}
+          onChange={(e) => handleInputChange('spocName', e.target.value)}
+          error={errors.spocName}
+          required
+        />
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
-            label="SPOC Full Name"
-            placeholder="Vikram Malhotra"
-            value={formData.spocName}
-            onChange={(e) => handleInputChange('spocName', e.target.value)}
-            error={errors.spocName}
-            required
-          />
-          <Input
-            label="Work Email"
+            label="SPOC Work Email"
             type="email"
-            placeholder="ops@metroretail.com"
+            placeholder="Official communications email"
             value={formData.spocEmail}
             onChange={(e) => handleInputChange('spocEmail', e.target.value)}
             error={errors.spocEmail}
             required
           />
+
           <Input
             label="Phone Number"
-            placeholder="+91 98765 43210"
+            placeholder="Operational contact phone"
             value={formData.spocPhone}
             onChange={(e) => handleInputChange('spocPhone', e.target.value)}
             error={errors.spocPhone}
@@ -197,43 +195,46 @@ function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) 
         </div>
       </div>
 
+      {/* Sensitive Identity Change Compliance Warning & Audit Reason */}
+      {isLegalIdentityChanged && (
+        <div className="p-5 bg-amber-50 border border-amber-200/80 rounded-2xl space-y-3.5">
+          <div className="flex items-center gap-2.5 text-xs font-bold text-amber-900 uppercase tracking-wide">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>Sensitive Commercial Entity Modification</span>
+          </div>
+          <p className="text-xs text-amber-800 leading-relaxed font-normal">
+            Modifying Corporate Legal Name or GSTIN alters official billing invoices and tax reports. An immutable audit log entry with your mandatory rationale is required.
+          </p>
+          <Textarea
+            label="Compliance Audit Reason *"
+            placeholder="e.g. Legal corporate restructuring approved by Board Resolution #891..."
+            value={formData.auditReason}
+            onChange={(e) => handleInputChange('auditReason', e.target.value)}
+            error={errors.auditReason}
+            rows={3}
+            required
+          />
+        </div>
+      )}
+
       <Textarea
-        label="Internal Account Notes (Optional)"
-        placeholder="Special operational notes, designated account managers, billing cycle preferences..."
+        label="Operational Notes (Optional)"
+        placeholder="Internal operational notes or service SLA preferences"
         value={formData.notes}
         onChange={(e) => handleInputChange('notes', e.target.value)}
         rows={2}
       />
 
-      {isLegalIdentityChanged && (
-        <div className="pt-2">
-          <Textarea
-            label="Compliance Audit Reason *"
-            placeholder="e.g. Legal corporate restructuring approved under Board Resolution BR-2026-88"
-            value={formData.auditReason}
-            onChange={(e) => handleInputChange('auditReason', e.target.value)}
-            error={errors.auditReason}
-            rows={2}
-            required
-          />
-          <p className="text-[11px] text-text-muted mt-1">
-            Minimum 10 characters explaining the corporate identity update for financial audits.
-          </p>
-        </div>
-      )}
-
-      <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
+      <div className="flex items-center justify-end gap-3.5 pt-5 border-t border-gray-100">
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
         <Button
           type="submit"
           isLoading={updateCompanyMutation.isPending}
-          disabled={updateCompanyMutation.isPending}
-          className="flex items-center gap-1.5"
+          className="bg-[#4F46E5] hover:bg-[#4338CA] text-white"
         >
-          <Save className="w-4 h-4" />
-          <span>Save Changes</span>
+          Save Changes
         </Button>
       </div>
     </form>
@@ -253,8 +254,8 @@ export const EditCompanyModal: React.FC<EditCompanyModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Edit Corporate Partner Profile"
-      description={`Update commercial registration details for ${company.name}`}
-      className="max-w-2xl"
+      description={`Update official details and contact metadata for ${company.name}.`}
+      className="max-w-3xl"
     >
       <EditCompanyForm
         key={company.id}

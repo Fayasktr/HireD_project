@@ -11,6 +11,7 @@ import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-t
 import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseRaiseTripConcernRequest, parseStartTripRequest, parseVerifyCloseSelfieRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
 import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
 import { PrivateObjectStorage } from '../src/modules/driver-onboarding/services/s3-document-storage.service.js';
+import { createDriverTripsRouter } from '../src/modules/driver-trips/routes/driver-trips.routes.js';
 
 const assignedTrip: TripRecord = {
   id: '1d52b7b5-4595-47b2-a31d-4b53f2503e89',
@@ -67,6 +68,17 @@ function makeStorage(overrides: Partial<PrivateObjectStorage> = {}): PrivateObje
     ...overrides,
   };
 }
+
+describe('Driver trip routes', () => {
+  it('supports the close-selfie upload URL path used by existing clients', () => {
+    const router = createDriverTripsRouter(new DriverTripsController({} as IDriverTripsService));
+    const route = (router as any).stack.find(
+      (layer: any) => layer.route?.path === '/:tripId/close-selfie/upload-url',
+    );
+
+    expect(route?.route.methods).toMatchObject({ post: true });
+  });
+});
 
 describe('Get a concern', () => {
   const concern = {

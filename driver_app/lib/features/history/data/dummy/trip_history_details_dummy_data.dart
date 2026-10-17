@@ -9,8 +9,8 @@ import 'package:driver_app/features/history/domain/value_objects/trip_outcome.da
 
 /// Mock-server fixture for Trip History (12 details variants, driver Ramesh Kumar).
 ///
-/// Used by [FakeTripHistoryRepository] until the live history API is enabled
-/// (`HistoryInjector.useFakeRepository = false`).
+/// Used by [FakeTripHistoryRepository] for local mock-server development
+/// (`HistoryInjector.useFakeRepository = true`).
 class TripHistoryDetailsDummyData {
   TripHistoryDetailsDummyData._();
 

@@ -12,8 +12,8 @@ import 'package:http/http.dart' as http;
 
 /// Builds the object graph for the Trip History feature.
 ///
-/// Defaults to [FakeTripHistoryRepository] (mock server) until the live API
-/// is ready — set [useFakeRepository] to false to use [createLiveRepository].
+/// Uses the live API by default. Set [useFakeRepository] to true for local
+/// mock-server development without a backend.
 class HistoryInjector {
   HistoryInjector._();
 
@@ -22,8 +22,8 @@ class HistoryInjector {
   static http.Client? _apiClient;
   static TripHistoryRepository? _repository;
 
-  /// When true (default), use the mock [FakeTripHistoryRepository].
-  static bool useFakeRepository = true;
+  /// When true, use the mock [FakeTripHistoryRepository] instead of the live API.
+  static bool useFakeRepository = false;
 
   static TokenManager createTokenManager() => _tokens;
 

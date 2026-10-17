@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -117,9 +118,7 @@ class TripHistoryRemoteDataSourceImpl implements TripHistoryRemoteDataSource {
         },
       );
 
-      final decoded = response.body.isNotEmpty
-          ? jsonDecode(response.body) as Map<String, dynamic>
-          : <String, dynamic>{};
+      final decoded = _decodeBody(response.body);
       final message = decoded['message'] as String? ?? fallbackMessage;
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -131,6 +130,9 @@ class TripHistoryRemoteDataSourceImpl implements TripHistoryRemoteDataSource {
       if (response.statusCode == 404) {
         throw NotFoundException(message);
       }
+      if (response.statusCode == 400) {
+        throw ServerException(message);
+      }
       throw ServerException(message);
     } on UnauthorizedException {
       rethrow;
@@ -140,6 +142,8 @@ class TripHistoryRemoteDataSourceImpl implements TripHistoryRemoteDataSource {
       rethrow;
     } on FormatException {
       throw const ServerException('Invalid response from server');
+    } on TimeoutException {
+      throw const NetworkException('Request timed out. Check your connection');
     } on SocketException {
       throw const NetworkException();
     } on http.ClientException {
@@ -147,5 +151,12 @@ class TripHistoryRemoteDataSourceImpl implements TripHistoryRemoteDataSource {
     } catch (_) {
       throw const NetworkException();
     }
+  }
+
+  Map<String, dynamic> _decodeBody(String body) {
+    if (body.isEmpty) return <String, dynamic>{};
+    final decoded = jsonDecode(body);
+    if (decoded is Map<String, dynamic>) return decoded;
+    throw const FormatException('Expected a JSON object');
   }
 }

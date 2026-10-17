@@ -70,13 +70,16 @@ function makeStorage(overrides: Partial<PrivateObjectStorage> = {}): PrivateObje
 }
 
 describe('Driver trip routes', () => {
-  it('supports the close-selfie upload URL path used by existing clients', () => {
+  it('supports the close-selfie paths used by existing clients', () => {
     const router = createDriverTripsRouter(new DriverTripsController({} as IDriverTripsService));
-    const route = (router as any).stack.find(
-      (layer: any) => layer.route?.path === '/:tripId/close-selfie/upload-url',
-    );
+    const routePaths = (router as any).stack
+      .filter((layer: any) => layer.route?.methods.post)
+      .map((layer: any) => layer.route.path);
 
-    expect(route?.route.methods).toMatchObject({ post: true });
+    expect(routePaths).toEqual(expect.arrayContaining([
+      '/:tripId/close-selfie/upload-url',
+      '/:tripId/close-selfie/verify',
+    ]));
   });
 });
 

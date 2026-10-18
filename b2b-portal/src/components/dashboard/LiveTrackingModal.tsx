@@ -4,6 +4,7 @@ import {
   Navigation,
   Phone,
 } from 'lucide-react';
+import { JourneyMap } from './JourneyMap';
 
 export interface LiveTrackingModalProps {
   tripId: string | null;
@@ -57,55 +58,7 @@ export const LiveTrackingModal: React.FC<LiveTrackingModalProps> = ({
 
         {/* Modal Map View */}
         <div className="relative h-64 sm:h-72 w-full bg-slate-100 overflow-hidden">
-          <svg
-            viewBox="0 0 600 300"
-            className="w-full h-full object-cover"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            {/* Background Grid */}
-            <rect width="600" height="300" fill="#EBF2FA" />
-            <path d="M0 60H600M0 140H600M0 220H600" stroke="#FFFFFF" strokeWidth="6" />
-            <path d="M100 0V300M250 0V300M420 0V300M530 0V300" stroke="#FFFFFF" strokeWidth="6" />
-            {/* Water / Lake */}
-            <path d="M350 40C400 40 450 70 480 110C420 130 380 90 350 40Z" fill="#BFDBFE" />
-            {/* Parks */}
-            <rect x="40" y="80" width="130" height="90" rx="8" fill="#DCFCE7" opacity="0.8" />
-            <rect x="300" y="170" width="160" height="70" rx="8" fill="#DCFCE7" opacity="0.8" />
-
-            {/* Live GPS Route */}
-            <path
-              d="M80 200 C 180 200, 240 120, 380 120 C 440 120, 480 80, 520 80"
-              stroke="#3B50F0"
-              strokeWidth="5"
-              strokeLinecap="round"
-            />
-
-            {/* Origin Pin */}
-            <g transform="translate(80, 200)">
-              <circle r="7" fill="#3B50F0" />
-              <circle r="14" stroke="#3B50F0" strokeWidth="2" opacity="0.4" />
-              <text y="24" textAnchor="middle" fill="#1E293B" fontSize="10" fontWeight="bold">
-                Pickup: Terminal 3
-              </text>
-            </g>
-
-            {/* Destination Pin */}
-            <g transform="translate(520, 80)">
-              <circle r="7" fill="#EF4444" />
-              <circle r="14" stroke="#EF4444" strokeWidth="2" opacity="0.4" className="animate-ping" />
-              <text y="24" textAnchor="middle" fill="#1E293B" fontSize="10" fontWeight="bold">
-                Drop: HQ Tech Park
-              </text>
-            </g>
-
-            {/* Vehicle Live Position with Indicator */}
-            <g transform="translate(350, 115)">
-              <circle r="14" fill="#1E293B" />
-              <circle r="11" fill="#3B50F0" />
-              <circle r="20" stroke="#3B50F0" strokeWidth="1.5" opacity="0.4" />
-            </g>
-          </svg>
+          <JourneyMap />
 
           {/* Telemetry Floating Card */}
           <div className="absolute bottom-3 left-3 bg-white/95 backdrop-blur-xs p-2.5 rounded-xl border border-slate-200 shadow-md text-xs space-y-1">

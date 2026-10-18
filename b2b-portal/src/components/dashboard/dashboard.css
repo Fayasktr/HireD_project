@@ -646,6 +646,35 @@
    13. MINI MAP CONTAINER
    ============================================================ */
 
+.journey-map {
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  font-family: inherit;
+}
+
+.journey-map--compact {
+  cursor: pointer;
+}
+
+.journey-map-vehicle-icon {
+  width: 30px !important;
+  height: 30px !important;
+  margin: 0 !important;
+  border: 3px solid #FFFFFF;
+  border-radius: 9999px;
+  background: #3B50F0;
+  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(30, 41, 59, 0.38);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+}
+
+.mini-map-container .leaflet-control-container {
+  display: none;
+}
+
 .mini-map-container {
   width: 100%;
   max-width: 170px;

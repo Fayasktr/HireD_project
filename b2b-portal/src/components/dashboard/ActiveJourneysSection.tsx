@@ -11,6 +11,7 @@ import {
   ExternalLink,
   MapPin,
 } from 'lucide-react';
+import { JourneyMap } from './JourneyMap';
 
 export interface ActiveJourneysSectionProps {
   onOpenLiveTracking: (tripId: string) => void;
@@ -143,43 +144,13 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
             </div>
           </div>
 
-          {/* Right: Stylized Vector Route Map Widget */}
+          {/* Right: Interactive route map preview */}
           <div className="md:col-span-4 flex justify-center md:justify-end">
             <div
               className="mini-map-container cursor-pointer group"
-              onClick={() => onOpenLiveTracking('TRP-8492')}
               title="Click to view full live tracking"
             >
-              <svg
-                viewBox="0 0 200 130"
-                className="w-full h-full object-cover"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                {/* Map Grid / Streets */}
-                <rect width="200" height="130" fill="#E8EFF8" />
-                <path d="M0 30H200M0 70H200M0 105H200" stroke="#FFFFFF" strokeWidth="4" />
-                <path d="M40 0V130M95 0V130M155 0V130" stroke="#FFFFFF" strokeWidth="4" />
-                {/* Park Zone */}
-                <rect x="12" y="38" width="55" height="26" rx="4" fill="#DCFCE7" opacity="0.8" />
-                {/* Curved GPS Route */}
-                <path
-                  d="M25 90 C 60 90, 80 55, 120 55 C 150 55, 160 35, 175 35"
-                  stroke="#3B50F0"
-                  strokeWidth="3.5"
-                  strokeLinecap="round"
-                />
-                {/* Origin Pin */}
-                <circle cx="25" cy="90" r="4" fill="#3B50F0" />
-                {/* Destination Pin */}
-                <circle cx="175" cy="35" r="5" fill="#EF4444" />
-                <circle cx="175" cy="35" r="9" stroke="#EF4444" strokeWidth="1.5" opacity="0.5" />
-                {/* Vehicle Marker */}
-                <g transform="translate(112, 47)">
-                  <circle cx="8" cy="8" r="9" fill="#1E293B" />
-                  <circle cx="8" cy="8" r="7" fill="#3B50F0" />
-                </g>
-              </svg>
+              <JourneyMap compact onOpenTracking={() => onOpenLiveTracking('TRP-8492')} />
 
               {/* Floating ETA Badge */}
               <div className="absolute top-2 right-2 bg-white/95 backdrop-blur-xs px-2 py-0.5 rounded-md shadow-xs border border-slate-200 text-[10px] font-bold text-slate-800">

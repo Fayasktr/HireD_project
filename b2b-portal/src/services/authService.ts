@@ -314,6 +314,7 @@ export async function getCompanyProfileApi(
 export interface ForgotPasswordPayload {
   email: string;
   clientTimestamp?: string;
+  _hp_company_url?: string;
 }
 
 export interface ForgotPasswordResponse {
@@ -326,7 +327,16 @@ export interface ForgotPasswordResponse {
 export async function requestForgotPasswordApi(
   payload: ForgotPasswordPayload
 ): Promise<ForgotPasswordResponse> {
-  console.log('[API Service] POST request to forgot-password endpoint:', API_ENDPOINTS.AUTH.FORGOT_PASSWORD);
+  const normalizedEmail = payload.email.trim().toLowerCase();
+  const bodyPayload: Record<string, unknown> = {
+    email: normalizedEmail,
+    clientTimestamp: payload.clientTimestamp || new Date().toISOString(),
+  };
+
+  // Honeypot field: must be submitted empty or with bot input
+  if (payload._hp_company_url !== undefined) {
+    bodyPayload._hp_company_url = payload._hp_company_url;
+  }
 
   try {
     const response = await fetch(API_ENDPOINTS.AUTH.FORGOT_PASSWORD, {
@@ -335,10 +345,7 @@ export async function requestForgotPasswordApi(
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify({
-        email: payload.email.trim(),
-        clientTimestamp: payload.clientTimestamp || new Date().toISOString(),
-      }),
+      body: JSON.stringify(bodyPayload),
     });
 
     const contentType = response.headers.get('content-type') || '';
@@ -347,10 +354,8 @@ export async function requestForgotPasswordApi(
       ? await response.json().catch(() => ({}))
       : await response.text().then((text) => ({ message: text }));
 
-    console.log('[API Service] Forgot password response:', data);
-
     if (!response.ok || data.success === false) {
-      handleApiError(data, response.status, 'Failed to process password reset request.');
+      handleApiError(data, response.status, 'Unable to process password reset request.');
     }
 
     return data;
@@ -361,7 +366,7 @@ export async function requestForgotPasswordApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or devtunnel connection.'
+        'Unable to reach authentication server. Please check your network or server connection.'
       );
     }
 
@@ -375,6 +380,7 @@ export async function requestForgotPasswordApi(
  * Step B: Verify Password Reset Token
  * Method: POST
  * URL: /api/v1/company/auth/verify-reset-token
+ * Note: Never log raw tokens in logs or console
  */
 export interface VerifyResetTokenPayload {
   token: string;
@@ -382,8 +388,8 @@ export interface VerifyResetTokenPayload {
 
 export interface VerifyResetTokenResponse {
   success: boolean;
-  statusCode: number;
-  message: string;
+  statusCode?: number;
+  message?: string;
   data: {
     valid: boolean;
     maskedEmail?: string;
@@ -393,7 +399,7 @@ export interface VerifyResetTokenResponse {
 export async function verifyResetTokenApi(
   payload: VerifyResetTokenPayload
 ): Promise<VerifyResetTokenResponse> {
-  console.log('[API Service] POST request to verify-reset-token endpoint:', API_ENDPOINTS.AUTH.VERIFY_RESET_TOKEN);
+  const trimmedToken = payload.token.trim();
 
   try {
     const response = await fetch(API_ENDPOINTS.AUTH.VERIFY_RESET_TOKEN, {
@@ -403,7 +409,7 @@ export async function verifyResetTokenApi(
         Accept: 'application/json',
       },
       body: JSON.stringify({
-        token: payload.token.trim(),
+        token: trimmedToken,
       }),
     });
 
@@ -413,8 +419,9 @@ export async function verifyResetTokenApi(
       ? await response.json().catch(() => ({}))
       : await response.text().then((text) => ({ message: text }));
 
-    console.log('[API Service] Verify reset token response:', data);
 
+    // Both valid and invalid tokens return HTTP 200 with data.valid
+    // HTTP non-200 indicates malformed tokens, network, or server failures
     if (!response.ok) {
       handleApiError(data, response.status, 'Invalid or expired password reset link.');
     }
@@ -427,7 +434,7 @@ export async function verifyResetTokenApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or devtunnel connection.'
+        'Unable to reach authentication server. Please check your network or server connection.'
       );
     }
 
@@ -441,6 +448,7 @@ export async function verifyResetTokenApi(
  * Step C: Execute Password Reset & Revoke Active Sessions
  * Method: POST
  * URL: /api/v1/company/auth/reset-password
+ * Note: Never log passwords or raw tokens
  */
 export interface ResetPasswordPayload {
   token: string;
@@ -459,8 +467,6 @@ export interface ResetPasswordResponse {
 export async function resetPasswordApi(
   payload: ResetPasswordPayload
 ): Promise<ResetPasswordResponse> {
-  console.log('[API Service] POST request to reset-password endpoint:', API_ENDPOINTS.AUTH.RESET_PASSWORD);
-
   try {
     const response = await fetch(API_ENDPOINTS.AUTH.RESET_PASSWORD, {
       method: 'POST',
@@ -482,18 +488,16 @@ export async function resetPasswordApi(
       ? await response.json().catch(() => ({}))
       : await response.text().then((text) => ({ message: text }));
 
-    console.log('[API Service] Reset password execution response:', data);
-
     if (!response.ok || data.success === false) {
-      handleApiError(data, response.status, 'Failed to reset password. Please check requirement rules.');
+      handleApiError(data, response.status, 'Failed to reset password. Please check the requirements.');
     }
 
-    // Clear stale tokens from local/session storage upon session revocation
+    // Clear stale session tokens from storage upon global session revocation
     try {
       localStorage.removeItem('hired_auth_token');
       sessionStorage.removeItem('hired_setup_token');
     } catch {
-      // Ignore storage access errors
+      // Ignore storage access restrictions
     }
 
     return data;
@@ -504,7 +508,7 @@ export async function resetPasswordApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or devtunnel connection.'
+        'Unable to reach authentication server. Please check your network or server connection.'
       );
     }
 

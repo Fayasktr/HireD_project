@@ -11,24 +11,27 @@ import {
   CheckCircle2,
   AlertCircle,
   KeyRound,
-  ShieldAlert,
-  Clock,
+  ShieldCheck,
+  RefreshCw,
 } from 'lucide-react';
 import { InputField, Button, InfoNotice } from './ui';
 import { HeaderLogo } from './HeaderLogo';
 import {
   requestForgotPasswordApi,
   AuthApiError,
+  type ForgotPasswordPayload,
 } from '../services/authService';
 
-const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
+// RFC-compliant email regex ensuring proper corporate syntax
+const EMAIL_REGEX =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
 
 export const forgotPasswordSchema = z.object({
   email: z
     .string()
     .trim()
-    .min(1, 'Corporate email address is required.')
-    .regex(EMAIL_REGEX, 'Please enter a valid email address (e.g. partner@acmefreight.com).'),
+    .min(1, 'Email address is required.')
+    .regex(EMAIL_REGEX, 'Please enter a valid email address (e.g. partner@example.com).'),
 });
 
 export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
@@ -37,10 +40,6 @@ export const ForgotPasswordForm: React.FC = () => {
   const navigate = useNavigate();
   const [honeypot, setHoneypot] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
-  const [submittedEmail, setSubmittedEmail] = useState('');
-  const [successMessage, setSuccessMessage] = useState(
-    'If an account is associated with this email, password reset instructions have been sent.'
-  );
 
   const {
     register,
@@ -48,6 +47,7 @@ export const ForgotPasswordForm: React.FC = () => {
     reset,
     setError,
     clearErrors,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<ForgotPasswordFormValues>({
     resolver: zodResolver(forgotPasswordSchema),
@@ -58,25 +58,25 @@ export const ForgotPasswordForm: React.FC = () => {
   });
 
   const forgotMutation = useMutation({
-    mutationFn: (email: string) =>
-      requestForgotPasswordApi({
-        email,
-        clientTimestamp: new Date().toISOString(),
-      }),
-    onSuccess: (data) => {
-      setSuccessMessage(
-        data.message ||
-          'If an account is associated with this email, password reset instructions have been sent.'
-      );
+    mutationFn: (payload: ForgotPasswordPayload) => requestForgotPasswordApi(payload),
+    onSuccess: () => {
+      // Exactly identical neutral confirmation for EVERY 200 response (prevents account enumeration)
       setIsSuccess(true);
     },
     onError: (error: unknown) => {
       const authErr = error as AuthApiError;
-      setError('root', {
-        message:
-          authErr?.message ||
-          'Unable to submit password reset request. Please try again shortly.',
-      });
+
+      // Spec: A honeypot trigger is intentionally returned as a generic 401 error.
+      // Show generic retry message rather than exposing bot detection.
+      let message = 'Unable to process your request at this time. Please try again.';
+      if (authErr?.statusCode === 401) {
+        message = 'Unable to process your request at this time. Please try again.';
+      } else if (authErr?.message) {
+        message = authErr.message;
+      }
+
+      setError('root', { message });
+
       if (authErr?.fieldErrors?.email) {
         setError('email', { message: authErr.fieldErrors.email });
       }
@@ -86,16 +86,22 @@ export const ForgotPasswordForm: React.FC = () => {
   const onSubmit = (data: ForgotPasswordFormValues) => {
     clearErrors('root');
 
-    // Bot honeypot check: if filled, pretend success immediately without API dispatch
-    if (honeypot) {
-      console.warn('[Bot Trap] Honeypot triggered. Suppressing reset request.');
-      setSubmittedEmail(data.email);
-      setIsSuccess(true);
-      return;
-    }
+    // Normalize email with trim().toLowerCase() as specified
+    const normalizedEmail = data.email.trim().toLowerCase();
 
-    setSubmittedEmail(data.email);
-    forgotMutation.mutate(data.email);
+    forgotMutation.mutate({
+      email: normalizedEmail,
+      clientTimestamp: new Date().toISOString(),
+      _hp_company_url: honeypot || '',
+    });
+  };
+
+  const handleRetry = () => {
+    clearErrors('root');
+    const currentEmail = getValues('email');
+    if (currentEmail) {
+      onSubmit({ email: currentEmail });
+    }
   };
 
   return (
@@ -106,23 +112,19 @@ export const ForgotPasswordForm: React.FC = () => {
             <div className="success-icon-wrapper">
               <CheckCircle2 className="success-icon" size={48} />
             </div>
-            <h2 className="success-title">Instructions Dispatched</h2>
+
+            <h2 className="success-title">Check Your Email</h2>
+
+            {/* Exact neutral message mandated by specification to prevent account enumeration */}
             <p className="success-desc">
-              {submittedEmail ? (
-                <>
-                  If an account is associated with <strong>{submittedEmail}</strong>, password reset instructions have been sent.
-                </>
-              ) : (
-                successMessage
-              )}
+              If an account is associated with this email, password reset instructions have been sent.
             </p>
 
             <div className="reset-notice-box">
               <div className="flex items-start gap-2.5 text-xs text-slate-600">
-                <Clock size={16} className="text-indigo-600 shrink-0 mt-0.5" />
+                <ShieldCheck size={16} className="text-indigo-600 shrink-0 mt-0.5" />
                 <span>
-                  For security, the password reset link is strictly limited to a <strong>15-minute TTL</strong>.
-                  Any previous pending reset requests have been superseded.
+                  The single-use link will expire shortly for security. Any previous reset links have been superseded.
                 </span>
               </div>
             </div>
@@ -170,12 +172,22 @@ export const ForgotPasswordForm: React.FC = () => {
             {errors.root?.message && (
               <div className="form-alert-error" role="alert">
                 <AlertCircle size={16} className="alert-icon" />
-                <span>{errors.root.message}</span>
+                <div className="flex-1 flex items-center justify-between gap-2">
+                  <span>{errors.root.message}</span>
+                  <button
+                    type="button"
+                    onClick={handleRetry}
+                    className="inline-flex items-center gap-1 text-xs font-semibold underline text-rose-700 hover:text-rose-900 cursor-pointer"
+                  >
+                    <RefreshCw size={12} />
+                    Retry
+                  </button>
+                </div>
               </div>
             )}
 
             <form onSubmit={handleSubmit(onSubmit)} className="activation-form" noValidate>
-              {/* Invisible Bot-Trap Honeypot Field */}
+              {/* Visually hidden, non-focusable Honeypot Field */}
               <div
                 style={{
                   position: 'absolute',
@@ -188,11 +200,11 @@ export const ForgotPasswordForm: React.FC = () => {
                 }}
                 aria-hidden="true"
               >
-                <label htmlFor="website-trap-field">Website</label>
+                <label htmlFor="_hp_company_url">Do not fill this field</label>
                 <input
-                  id="website-trap-field"
+                  id="_hp_company_url"
                   type="text"
-                  name="website"
+                  name="_hp_company_url"
                   tabIndex={-1}
                   autoComplete="off"
                   value={honeypot}
@@ -238,10 +250,10 @@ export const ForgotPasswordForm: React.FC = () => {
 
             {/* Security Notice */}
             <InfoNotice
-              icon={<ShieldAlert size={15} />}
+              icon={<ShieldCheck size={15} />}
               className="partner-security-notice"
             >
-              Zero-enumeration security: To protect business accounts, confirmation is provided regardless of account existence.
+              Zero-enumeration security: For your protection, confirmation is identical whether or not an active account exists.
             </InfoNotice>
           </>
         )}
@@ -249,3 +261,5 @@ export const ForgotPasswordForm: React.FC = () => {
     </div>
   );
 };
+
+export default ForgotPasswordForm;

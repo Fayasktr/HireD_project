@@ -406,7 +406,7 @@
    ============================================================ */
 
 .dashboard-content-container {
-  padding: 8px var(--content-padding) 16px;
+  padding: 16px var(--content-padding) 24px;
   display: flex;
   flex-direction: column;
   gap: var(--content-gap);
@@ -424,26 +424,41 @@
   background: linear-gradient(135deg, #EFF6FF 0%, #E8F0FE 50%, #E0ECFE 100%);
   border: 1px solid #D0E1FD;
   border-radius: var(--card-radius);
-  min-height: 72px;
-  padding: 10px 20px;
+  min-height: 92px;
+  padding: 22px 28px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 24px;
   position: relative;
   overflow: hidden;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
 }
 
+.welcome-banner-btn {
+  height: 42px !important;
+  padding: 0 22px !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em !important;
+  border-radius: 12px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
 .banner-artwork {
   position: absolute;
   inset-block: 0;
-  right: 218px;
+  right: 215px;
   width: 340px;
   overflow: hidden;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20%, #000 84%, transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 20%, #000 84%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 15%, #000 85%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 15%, #000 85%, transparent 100%);
 }
 
 .banner-fleet-illustration {
@@ -620,27 +635,181 @@
 }
 
 /* ============================================================
-   11. JOURNEY ITEM CARDS
+   11. ACTIVE JOURNEYS CONTAINER & INDIVIDUAL TRIP CARDS
+   (Gestalt Common Region & Visual Hierarchy)
    ============================================================ */
 
-.journey-item-card {
-  padding: 8px 12px;
+.active-journeys-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background-color: #F8FAFC;
+}
+
+.active-trip-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 16px 18px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.active-trip-card:hover {
+  border-color: #CBD5E1;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07);
+}
+
+.active-trip-card--assigned {
+  background: linear-gradient(180deg, #FFFFFF 0%, #FAFCFF 100%);
+  border-color: #E2E8F0;
+}
+
+.active-trip-card--assigned:hover {
+  border-color: #C7D2FE;
+}
+
+.active-trip-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
   border-bottom: 1px solid #F1F5F9;
 }
 
 .journey-primary-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 29%);
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 30%);
+  gap: 14px;
   align-items: stretch;
 }
 
 .journey-primary-details {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.journey-item-card:last-child {
-  border-bottom: none;
+/* Entity Cards & Semantic Role Labels */
+.entity-card-passenger {
+  background-color: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.entity-card-driver {
+  background-color: #FAFCFF;
+  border: 1px solid #E0EAFF;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.role-tag-passenger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #1D4ED8;
+  background-color: #DBEAFE;
+  padding: 2px 7px;
+  border-radius: 6px;
+  line-height: 1.3;
+}
+
+.role-tag-driver {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #15803D;
+  background-color: #DCFCE7;
+  padding: 2px 7px;
+  border-radius: 6px;
+  line-height: 1.3;
+}
+
+.contact-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #334155;
+  background-color: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.btn-action-call {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  height: 34px !important;
+  padding: 0 14px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  border-radius: 8px !important;
+  background-color: #FFFFFF !important;
+  color: #1E293B !important;
+  border: 1px solid #CBD5E1 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+  white-space: nowrap !important;
+}
+
+.btn-action-call:hover {
+  background-color: #F8FAFC !important;
+  border-color: #94A3B8 !important;
+  color: #0F172A !important;
+}
+
+.btn-action-track {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  height: 34px !important;
+  padding: 0 14px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  border-radius: 8px !important;
+  background-color: #3B50F0 !important;
+  color: #FFFFFF !important;
+  border: 1px solid #3B50F0 !important;
+  box-shadow: 0 2px 6px rgba(59, 80, 240, 0.25) !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+  white-space: nowrap !important;
+}
+
+.btn-action-track:hover {
+  background-color: #2F42DE !important;
+  border-color: #2F42DE !important;
+  box-shadow: 0 4px 10px rgba(59, 80, 240, 0.35) !important;
 }
 
 /* ============================================================
@@ -990,26 +1159,6 @@
   height: 28px;
 }
 
-#active-journeys-section .journey-item-card:first-of-type > .journey-primary-grid + div {
-  margin-top: 8px;
-  padding: 8px 10px;
-}
-
-#active-journeys-section .journey-primary-details > div:first-child,
-#active-journeys-section .journey-primary-details > div:nth-child(2),
-#active-journeys-section .journey-primary-details > div:nth-child(3) {
-  margin-bottom: 6px;
-}
-
-#active-journeys-section .journey-primary-details > div:nth-child(2) {
-  padding: 6px 8px;
-}
-
-#active-journeys-section .journey-primary-details > div:nth-child(4) {
-  padding-top: 6px;
-  margin-bottom: 0;
-}
-
 #requests-section .surface-card-header {
   padding-block: 8px;
 }
@@ -1025,8 +1174,8 @@
   }
 
   .banner-artwork {
-    right: 250px;
-    width: 390px;
+    right: 235px;
+    width: 380px;
   }
 }
 
@@ -1063,7 +1212,7 @@
 
   .banner-artwork {
     width: 260px;
-    right: 185px;
+    right: 200px;
   }
 }
 
@@ -1095,9 +1244,9 @@
   }
 
   .banner-artwork {
-    width: 220px;
-    right: 170px;
-    opacity: 0.6;
+    width: 200px;
+    right: 185px;
+    opacity: 0.55;
   }
 
   .journey-primary-grid {
@@ -1148,7 +1297,8 @@
   .welcome-banner-card {
     flex-direction: column;
     align-items: flex-start;
-    gap: 12px;
+    gap: 16px;
+    padding: 20px 20px;
   }
 
   .banner-artwork {

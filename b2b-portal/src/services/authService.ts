@@ -1,5 +1,6 @@
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
 import type { CompanyUser } from '../store/useAuthStore';
+import { tokenStorage } from './tokenStorage';
 
 export interface LoginCredentials {
   email: string;
@@ -177,7 +178,7 @@ export async function loginCompanyApi(
       data.data?.accessToken;
 
     if (token && typeof token === 'string' && !data.data?.requiresPasswordChange) {
-      localStorage.setItem('hired_auth_token', token);
+      tokenStorage.setAccessToken(token);
     }
 
     return data;
@@ -243,7 +244,7 @@ export async function setupPasswordApi(
 
     // Persist permanent access token upon activation
     if (data.data?.accessToken) {
-      localStorage.setItem('hired_auth_token', data.data.accessToken);
+      tokenStorage.setAccessToken(data.data.accessToken);
     }
 
     return data;
@@ -493,12 +494,7 @@ export async function resetPasswordApi(
     }
 
     // Clear stale session tokens from storage upon global session revocation
-    try {
-      localStorage.removeItem('hired_auth_token');
-      sessionStorage.removeItem('hired_setup_token');
-    } catch {
-      // Ignore storage access restrictions
-    }
+    tokenStorage.clearAll();
 
     return data;
   } catch (error) {

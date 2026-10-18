@@ -1,15 +1,16 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
+import { tokenStorage } from '../../services/tokenStorage';
 import { ROUTES } from '../paths';
 import type { PrivateRouteProps } from '../types';
 
 /**
  * PrivateRoute Guard
  * 
- * Protects enterprise dashboard routes. If the corporate user is not authenticated,
- * redirects them to the login page while preserving the attempted location in history
- * state (so they can be smoothly redirected back upon successful authentication).
+ * Protects enterprise dashboard routes. If the corporate user is not authenticated
+ * or does not hold an active, valid token in storage, redirects them to the login page
+ * while preserving their attempted location in history state (for seamless redirect after login).
  * 
  * Supports both nested Route wrapping (<Outlet />) and explicit element wrapping (<children />).
  */
@@ -21,15 +22,20 @@ export const PrivateRoute: React.FC<PrivateRouteProps> = ({
   const location = useLocation();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
+  const checkAuthValidity = useAuthStore((state) => state.checkAuthValidity);
 
-  // Fallback check against local storage to prevent unwanted redirects during quick store hydration
-  const hasStoredToken = Boolean(
-    typeof window !== 'undefined' && localStorage.getItem('hired_auth_token')
-  );
+  // Directly verify active token presence and expiration in storage
+  const hasActiveToken = tokenStorage.hasValidActiveToken();
+  const isAuthorized = isAuthenticated && hasActiveToken;
 
-  const isUserAuthenticated = isAuthenticated || hasStoredToken;
+  useEffect(() => {
+    // If store thinks user is authenticated but token is missing or expired, sync store
+    if (!hasActiveToken && isAuthenticated) {
+      checkAuthValidity();
+    }
+  }, [hasActiveToken, isAuthenticated, checkAuthValidity]);
 
-  if (!isUserAuthenticated) {
+  if (!isAuthorized) {
     return <Navigate to={redirectTo} state={{ from: location }} replace />;
   }
 

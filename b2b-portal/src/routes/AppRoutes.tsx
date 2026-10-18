@@ -3,8 +3,10 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { ROUTES } from './paths';
 import { PrivateRoute, PublicRoute } from './guards';
 import { ErrorBoundary } from '../components/error';
+import { useAuthStore } from '../store/useAuthStore';
+import { tokenStorage } from '../services/tokenStorage';
 
-// Lazy or direct page imports
+// Page components
 import { CompanyLoginPage } from '../pages/CompanyLoginPage';
 import { CompanySetupPasswordPage } from '../pages/CompanySetupPasswordPage';
 import { CompanyForgotPasswordPage } from '../pages/CompanyForgotPasswordPage';
@@ -13,23 +15,38 @@ import { CompanyDashboardPage } from '../pages/CompanyDashboardPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 /**
+ * Root Redirector:
+ * - If user is logged in with an active, valid token -> /dashboard
+ * - Otherwise -> /login
+ */
+const RootRedirect: React.FC = () => {
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const hasActiveToken = tokenStorage.hasValidActiveToken();
+
+  if (isAuthenticated && hasActiveToken) {
+    return <Navigate to={ROUTES.DASHBOARD} replace />;
+  }
+
+  return <Navigate to={ROUTES.LOGIN} replace />;
+};
+
+/**
  * Enterprise Application Routing Architecture
  * 
- * Separates route declarations into:
- * 1. Public / Guest-only Routes (wrapped in PublicRoute - redirects logged-in users forward)
- * 2. Protected / Private Routes (wrapped in PrivateRoute - redirects unauthenticated users to login)
- * 3. Semi-public / Setup Routes (password initial setup)
- * 4. 404 Catch-all Fallback
- * 
- * Every route is protected by ErrorBoundary for enterprise resilience.
+ * Guarantees:
+ * 1. Logged-in partners only see protected dashboard & operational modules.
+ * 2. Logged-in partners visiting login/auth routes are redirected to dashboard.
+ * 3. Logged-out or expired token users are immediately redirected to login.
+ * 4. Tokens and session data persist across page refreshes and multi-tab sessions.
+ * 5. Every route is protected by ErrorBoundary for enterprise resilience.
  */
 export const AppRoutes: React.FC = () => {
   return (
     <Routes>
       {/* ============================================================
           PUBLIC / GUEST-ONLY ROUTES
-          Restricted to unauthenticated users; authenticated users are
-          automatically routed to the Dashboard.
+          Restricted to unauthenticated users; authenticated users with
+          active tokens are automatically routed to the Dashboard.
           ============================================================ */}
       <Route
         element={
@@ -51,14 +68,17 @@ export const AppRoutes: React.FC = () => {
         path={ROUTES.SETUP_PASSWORD}
         element={
           <ErrorBoundary>
-            <CompanySetupPasswordPage />
+            <PublicRoute redirectTo={ROUTES.DASHBOARD}>
+              <CompanySetupPasswordPage />
+            </PublicRoute>
           </ErrorBoundary>
         }
       />
 
       {/* ============================================================
           PROTECTED / PRIVATE CORPORATE ROUTES
-          Restricted to authenticated B2B partner accounts with valid tokens.
+          Strictly restricted to authenticated B2B partner accounts with
+          active, valid tokens. Rehydrated from storage upon page refresh.
           ============================================================ */}
       <Route
         element={
@@ -68,21 +88,14 @@ export const AppRoutes: React.FC = () => {
         }
       >
         <Route path={ROUTES.DASHBOARD} element={<CompanyDashboardPage />} />
-        {/* Future sub-routes (e.g. /dashboard/fleet, /dashboard/billing) can be added here */}
+        {/* Wildcard nested support for future dashboard sub-views */}
+        <Route path={`${ROUTES.DASHBOARD}/*`} element={<CompanyDashboardPage />} />
       </Route>
 
       {/* ============================================================
           ROOT REDIRECT & UNMATCHED FALLBACK
           ============================================================ */}
-      {/* Root redirect: PublicRoute logic handles forwarding to /dashboard if logged in */}
-      <Route
-        path={ROUTES.ROOT}
-        element={
-          <PublicRoute redirectTo={ROUTES.DASHBOARD}>
-            <Navigate to={ROUTES.LOGIN} replace />
-          </PublicRoute>
-        }
-      />
+      <Route path={ROUTES.ROOT} element={<RootRedirect />} />
 
       {/* 404 Unmatched Route */}
       <Route

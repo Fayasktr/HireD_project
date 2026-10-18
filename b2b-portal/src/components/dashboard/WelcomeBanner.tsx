@@ -40,37 +40,8 @@ export const WelcomeBanner: React.FC<WelcomeBannerProps> = ({
 
   return (
     <div className="welcome-banner-card" role="region" aria-label="Welcome Overview">
-      {/* Decorative Fleet Silhouette Illustration */}
-      <div className="hidden lg:block absolute right-72 top-0 bottom-0 w-64 pointer-events-none opacity-85 overflow-hidden">
-        <svg
-          viewBox="0 0 320 120"
-          className="w-full h-full object-contain"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          {/* Subtle Skyline Backdrop */}
-          <path
-            d="M20 90V65H40V90H70V45H100V90H140V55H170V90H210V40H250V90H300V120H0V90H20Z"
-            fill="#CBD5E1"
-            fillOpacity="0.25"
-          />
-          {/* Road Perspective */}
-          <path d="M0 110L320 110" stroke="#93C5FD" strokeWidth="2" strokeDasharray="6 4" />
-          {/* Fleet Vehicle Illustration */}
-          <g transform="translate(180, 52)">
-            <rect x="10" y="22" width="70" height="24" rx="7" fill="#3B50F0" />
-            <path d="M22 22L34 10H62L72 22H22Z" fill="#2563EB" />
-            <circle cx="28" cy="46" r="7" fill="#1E293B" />
-            <circle cx="28" cy="46" r="3" fill="#E2E8F0" />
-            <circle cx="64" cy="46" r="7" fill="#1E293B" />
-            <circle cx="64" cy="46" r="3" fill="#E2E8F0" />
-            {/* Windshield */}
-            <path d="M36 13H58L66 22H30L36 13Z" fill="#E0F2FE" />
-            {/* GPS Pulse */}
-            <circle cx="48" cy="4" r="5" fill="#3B82F6" />
-            <circle cx="48" cy="4" r="10" stroke="#60A5FA" strokeWidth="1.5" opacity="0.6" />
-          </g>
-        </svg>
+      <div className="banner-artwork" aria-hidden="true">
+        <img src="/mobile-hero-fleet.webp" alt="" className="banner-fleet-illustration" />
       </div>
 
       {/* Left Content */}

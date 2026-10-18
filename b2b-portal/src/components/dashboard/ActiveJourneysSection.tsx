@@ -62,6 +62,8 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
 
       {/* Journey Card 1: Full Detail with Route Map Widget */}
       <div className="journey-item-card">
+        <div className="journey-primary-grid">
+          <div className="journey-primary-details">
         {/* Top Reference & Vehicle Row */}
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
@@ -103,10 +105,8 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
           </span>
         </div>
 
-        {/* Route Details & Interactive Mini Vector Map */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center mb-4">
-          {/* Left: Progress Track with 8pt spacing & zero collision */}
-          <div className="md:col-span-8">
+        {/* Route Details */}
+        <div className="mb-4">
             <div className="route-timeline-container">
               {/* Origin */}
               <div className="route-stop-row">
@@ -142,29 +142,6 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
                 </span>
               </div>
             </div>
-          </div>
-
-          {/* Right: Interactive route map preview */}
-          <div className="md:col-span-4 flex justify-center md:justify-end">
-            <div
-              className="mini-map-container cursor-pointer group"
-              title="Click to view full live tracking"
-            >
-              <JourneyMap compact onOpenTracking={() => onOpenLiveTracking('TRP-8492')} />
-
-              {/* Floating ETA Badge */}
-              <div className="absolute top-2 right-2 bg-white/95 backdrop-blur-xs px-2 py-0.5 rounded-md shadow-xs border border-slate-200 text-[10px] font-bold text-slate-800">
-                7.4 km &bull; ETA 18m
-              </div>
-
-              {/* Hover Overlay */}
-              <div className="absolute inset-0 bg-indigo-900/10 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
-                <span className="text-[10px] font-bold bg-white text-indigo-600 px-2 py-1 rounded shadow">
-                  Expand Map
-                </span>
-              </div>
-            </div>
-          </div>
         </div>
 
         {/* Driver Assigned Row & Quick Action Buttons */}
@@ -210,6 +187,20 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
               <Navigation size={13} />
               <span>Live Track</span>
             </button>
+          </div>
+        </div>
+          </div>
+
+          {/* Interactive route map preview */}
+          <div className="mini-map-container cursor-pointer group" title="Click to view full live tracking">
+            <JourneyMap compact onOpenTracking={() => onOpenLiveTracking('TRP-8492')} />
+            <div className="map-eta-badge">
+              <strong>7.4 km</strong>
+              <span>ETA 18 mins</span>
+            </div>
+            <div className="absolute inset-0 bg-indigo-900/10 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+              <span className="text-[10px] font-bold bg-white text-indigo-600 px-2 py-1 rounded shadow">Expand Map</span>
+            </div>
           </div>
         </div>
 

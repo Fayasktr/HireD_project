@@ -102,7 +102,7 @@ export const CompanyDashboardPage: React.FC = () => {
           {/* Main 2-Column Content Layout (Left: Live Journeys + Requests, Right: Booking + Schedule + Ops + Billing) */}
           <div className="dashboard-columns-grid">
             {/* Left Column (Main Operational Feed) */}
-            <div className="space-y-5">
+            <div className="dashboard-column-stack dashboard-column-stack--primary">
               {/* Live Active Journeys */}
               <ActiveJourneysSection
                 onOpenLiveTracking={(tripId) => setActiveTrackingTripId(tripId)}
@@ -121,7 +121,7 @@ export const CompanyDashboardPage: React.FC = () => {
             </div>
 
             {/* Right Column (Dispatch & Management Utilities) */}
-            <div className="space-y-5">
+            <div className="dashboard-column-stack dashboard-column-stack--secondary">
               {/* Book a Driver Panel */}
               <DriverBookingCard />
 

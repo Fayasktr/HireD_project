@@ -61,14 +61,18 @@ All driver accounts use the value of `SEED_DRIVER_PASSWORD`.
 | Driver 5 | `driver5@seed.hired.local` | Pending onboarding driver with document checklist entries. |
 | Driver 6 | `driver6@seed.hired.local` | Suspended driver; login should be blocked. |
 
-Admin users and company accounts use `SEED_ADMIN_PASSWORD`.
+Admin users use `SEED_ADMIN_PASSWORD`.
 
 | Account | Email | Scenario |
 | --- | --- | --- |
 | Super admin | `admin@seed.hired.local` | Full Admin Panel access. |
 | Admin | `operations.admin@seed.hired.local` | Normal Admin account. It uses the existing `DISPATCHER` database role because the schema does not yet have a literal `ADMIN` role. |
-| Active company | `active.company@seed.hired.local` | Standard active company login. |
-| Setup company | `setup.company@seed.hired.local` | First-time password-setup flow. |
+
+## Company seed status
+
+The current deployed migration history does not create a `companies` table. The master seed therefore uses `Seed Active Logistics` only as the company label on demo trips; it does not create company-login accounts.
+
+Company account seed data can be added after the project includes and deploys a Prisma migration that creates the Company tables.
 
 ## Manual-only seed utilities
 

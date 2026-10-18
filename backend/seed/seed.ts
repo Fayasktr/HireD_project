@@ -11,6 +11,7 @@ dotenv.config({ path: new URL('../.env', import.meta.url) });
 
 const prisma = new PrismaClient();
 const demoDomain = 'seed.hired.local';
+const demoCompanyName = 'Seed Active Logistics';
 const driverCode = (number: number) => `DRV-DRIVER${number}-001`;
 const driverEmail = (number: number) => `driver${number}@${demoDomain}`;
 const driverPhone = (number: number) => `+9199000000${String(number).padStart(2, '0')}`;
@@ -63,17 +64,6 @@ async function ensureOrder(input: {
   });
 }
 
-async function ensureCompany(input: {
-  companyName: string; contactPerson: string; contactEmail: string; contactPhone: string;
-  address: string; notes: string; isActive: boolean; mustChangePassword: boolean; passwordHash: string;
-}) {
-  return prisma.company.upsert({
-    where: { contactEmail: input.contactEmail },
-    update: {},
-    create: { ...input, driverSplitPercent: 70, companySplitPercent: 30 },
-  });
-}
-
 async function main() {
   if (process.env.NODE_ENV !== 'development') {
     throw new Error('Demo seed requires NODE_ENV=development.');
@@ -86,7 +76,6 @@ async function main() {
 
   const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
   const adminPasswordHash = await bcrypt.hash(adminPassword, 12);
-  const companyPasswordHash = await argon2.hash(adminPassword, { type: argon2.argon2id });
 
   await Promise.all([
     { email: `admin@${demoDomain}`, role: Role.SUPER_ADMIN },
@@ -96,20 +85,6 @@ async function main() {
     create: { email, passwordHash: adminPasswordHash, role, status: UserStatus.ACTIVE },
   })));
 
-  const [activeCompany] = await Promise.all([
-    ensureCompany({
-      companyName: 'Seed Active Logistics', contactPerson: 'Demo Operations',
-      contactEmail: `active.company@${demoDomain}`, contactPhone: '+919900000071',
-      address: 'Koramangala, Bengaluru, Karnataka', notes: 'Active company for company login and management testing.',
-      isActive: true, mustChangePassword: false, passwordHash: companyPasswordHash,
-    }),
-    ensureCompany({
-      companyName: 'Seed Setup Logistics', contactPerson: 'Demo Setup',
-      contactEmail: `setup.company@${demoDomain}`, contactPhone: '+919900000072',
-      address: 'Indiranagar, Bengaluru, Karnataka', notes: 'Company awaiting first-time password setup.',
-      isActive: false, mustChangePassword: true, passwordHash: companyPasswordHash,
-    }),
-  ]);
   const [driver1, driver2, driver3] = await Promise.all(demoDrivers.map((driver) => ensureDriver(driver, passwordHash)));
   const now = new Date();
 
@@ -128,9 +103,9 @@ async function main() {
       scheduledAt: driver1Order.scheduledAt, pickupLatitude: 12.9352, pickupLongitude: 77.6245,
       destinationLatitude: 13.1986, destinationLongitude: 77.7066,
       pickupAddress: driver1Order.pickupAddress, dropAddress: driver1Order.dropAddress,
-      routeShortLabel: 'Koramangala → KIA', company: activeCompany.companyName, vehicleNeeded: 'Sedan',
+      routeShortLabel: 'Koramangala → KIA', company: demoCompanyName, vehicleNeeded: 'Sedan',
       distanceKm: 42.5, etaMinutes: 85, contactName: 'Demo Contact One', contactPhone: '+919900000081',
-      contactCompanyLabel: activeCompany.companyName, notes: driver1Order.notes, dropOtp: '123456',
+      contactCompanyLabel: demoCompanyName, notes: driver1Order.notes, dropOtp: '123456',
       startSelfiePath: 'trip-selfies/seed/driver1-trip-001.jpg',
       startClientTimestamp: new Date(now.getTime() - 75 * 60_000), startLatitude: 12.9352,
       startLongitude: 77.6245, startedAt: new Date(now.getTime() - 75 * 60_000),
@@ -152,9 +127,9 @@ async function main() {
       scheduledAt: driver2Order.scheduledAt, pickupLatitude: 12.9784, pickupLongitude: 77.6408,
       destinationLatitude: 12.8399, destinationLongitude: 77.677,
       pickupAddress: driver2Order.pickupAddress, dropAddress: driver2Order.dropAddress,
-      routeShortLabel: 'Indiranagar → Electronic City', company: activeCompany.companyName, vehicleNeeded: 'SUV',
+      routeShortLabel: 'Indiranagar → Electronic City', company: demoCompanyName, vehicleNeeded: 'SUV',
       distanceKm: 22.8, etaMinutes: 55, contactName: 'Demo Contact Two', contactPhone: '+919900000082',
-      contactCompanyLabel: activeCompany.companyName, notes: driver2Order.notes, dropOtp: '639427',
+      contactCompanyLabel: demoCompanyName, notes: driver2Order.notes, dropOtp: '639427',
     },
   });
 
@@ -174,9 +149,9 @@ async function main() {
       scheduledAt: driver3Order.scheduledAt, pickupLatitude: 12.9698, pickupLongitude: 77.7499,
       destinationLatitude: 12.9757, destinationLongitude: 77.6068,
       pickupAddress: driver3Order.pickupAddress, dropAddress: driver3Order.dropAddress,
-      routeShortLabel: 'Whitefield → MG Road', company: activeCompany.companyName, vehicleNeeded: 'Mini Truck',
+      routeShortLabel: 'Whitefield → MG Road', company: demoCompanyName, vehicleNeeded: 'Mini Truck',
       distanceKm: 18.6, etaMinutes: 50, contactName: 'Demo Contact Three', contactPhone: '+919900000083',
-      contactCompanyLabel: activeCompany.companyName, notes: driver3Order.notes,
+      contactCompanyLabel: demoCompanyName, notes: driver3Order.notes,
       startSelfiePath: 'trip-selfies/seed/driver3-trip-001-start.jpg',
       closeSelfiePath: 'trip-selfies/seed/driver3-trip-001-close.jpg', dropOtp: '175864',
       startLatitude: 12.9698, startLongitude: 77.7499, endLatitude: 12.9757, endLongitude: 77.6068,
@@ -242,7 +217,6 @@ async function main() {
     { driver: 'Driver 5', scenario: 'Pending onboarding' },
     { driver: 'Driver 6', scenario: 'Suspended login' },
     { driver: 'Admin users', scenario: 'Super admin and normal admin (DISPATCHER role)' },
-    { driver: 'Companies', scenario: 'Active company and first-time setup company' },
   ]);
   console.log(`All demo-driver emails use @${demoDomain}.`);
   console.log(`Driver 1 trip ID: ${driver1Trip.id}; Driver 2 trip ID: ${driver2Trip.id}.`);

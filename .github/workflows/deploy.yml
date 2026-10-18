@@ -2,9 +2,9 @@ name: CI and deploy
 
 on:
   pull_request:
-    branches: [develop, ci-test]
+    branches: [develop, ci-test, ci/deploy-develop]
   push:
-    branches: [develop, ci-test]
+    branches: [develop, ci-test , ci/deploy-develop]
 
 concurrency:
   group: ci-deploy-${{ github.workflow }}-${{ github.ref }}

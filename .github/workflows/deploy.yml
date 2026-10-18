@@ -123,6 +123,9 @@ jobs:
               sha256sum package-lock.json > node_modules/.codecrew-package-lock.sha256
             fi &&
             npm run prisma:migrate:deploy &&
+            if [ "${{ github.ref }}" = "refs/heads/develop" ]; then
+              npm run prisma:seed
+            fi &&
             sudo systemctl restart codecrew &&
             for attempt in 1 2 3 4 5 6; do
               if curl --fail --silent --show-error http://127.0.0.1:3000/health; then

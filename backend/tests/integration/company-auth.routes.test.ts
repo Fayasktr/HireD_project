@@ -254,6 +254,7 @@ describe('Company Auth API Routes Integration Tests', () => {
     expect(callArg.companyName).toBe(testCompanyPayload.companyName);
 
     const url = new URL(callArg.resetUrl);
+    expect(url.origin).toBe('http://localhost:5173');
     resetTokenFromEmail = url.searchParams.get('token')!;
     expect(resetTokenFromEmail).toBeDefined();
     expect(resetTokenFromEmail.length).toBe(64);

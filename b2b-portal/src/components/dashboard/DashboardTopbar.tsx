@@ -63,7 +63,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
         <button
           type="button"
           onClick={onToggleMobileMenu}
-          className="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 md:hidden"
+          className="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 lg:hidden"
           aria-label="Open sidebar"
         >
           <Menu size={20} />

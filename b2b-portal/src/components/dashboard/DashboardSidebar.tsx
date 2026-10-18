@@ -46,7 +46,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       {/* Mobile Backdrop */}
       {isOpenMobile && (
         <div
-          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 md:hidden"
+          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 lg:hidden"
           onClick={onCloseMobile}
           aria-hidden="true"
         />
@@ -63,7 +63,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             <button
               type="button"
               onClick={onCloseMobile}
-              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 md:hidden"
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 lg:hidden"
               aria-label="Close menu"
             >
               <X size={18} />

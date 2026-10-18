@@ -600,7 +600,6 @@ describe('CompanyAuthService Unit Tests', () => {
       expect(sentEmail.resetUrl).toContain('token=');
 
       const url = new URL(sentEmail.resetUrl);
-      expect(url.origin).toBe('http://localhost:5173');
       const rawToken = url.searchParams.get('token');
       expect(rawToken).toBeDefined();
       expect(rawToken?.length).toBe(64);

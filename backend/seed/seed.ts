@@ -90,8 +90,7 @@ async function main() {
 
   await Promise.all([
     { email: `admin@${demoDomain}`, role: Role.SUPER_ADMIN },
-    { email: `dispatcher@${demoDomain}`, role: Role.DISPATCHER },
-    { email: `finance@${demoDomain}`, role: Role.FINANCE_ADMIN },
+    { email: `operations.admin@${demoDomain}`, role: Role.DISPATCHER },
   ].map(({ email, role }) => prisma.user.upsert({
     where: { email }, update: {},
     create: { email, passwordHash: adminPasswordHash, role, status: UserStatus.ACTIVE },
@@ -242,7 +241,7 @@ async function main() {
     { driver: 'Driver 4', scenario: 'Active: no trips (empty state)' },
     { driver: 'Driver 5', scenario: 'Pending onboarding' },
     { driver: 'Driver 6', scenario: 'Suspended login' },
-    { driver: 'Admin users', scenario: 'Super admin, dispatcher, finance admin' },
+    { driver: 'Admin users', scenario: 'Super admin and normal admin (DISPATCHER role)' },
     { driver: 'Companies', scenario: 'Active company and first-time setup company' },
   ]);
   console.log(`All demo-driver emails use @${demoDomain}.`);

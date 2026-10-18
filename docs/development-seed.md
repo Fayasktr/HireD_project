@@ -65,9 +65,8 @@ Admin users and company accounts use `SEED_ADMIN_PASSWORD`.
 
 | Account | Email | Scenario |
 | --- | --- | --- |
-| Super admin | `admin@seed.hired.local` | Admin Panel access. |
-| Dispatcher | `dispatcher@seed.hired.local` | Dispatcher-role scenario. |
-| Finance admin | `finance@seed.hired.local` | Finance-role scenario. |
+| Super admin | `admin@seed.hired.local` | Full Admin Panel access. |
+| Admin | `operations.admin@seed.hired.local` | Normal Admin account. It uses the existing `DISPATCHER` database role because the schema does not yet have a literal `ADMIN` role. |
 | Active company | `active.company@seed.hired.local` | Standard active company login. |
 | Setup company | `setup.company@seed.hired.local` | First-time password-setup flow. |
 

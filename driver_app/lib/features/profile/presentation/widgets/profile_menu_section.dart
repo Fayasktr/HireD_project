@@ -89,7 +89,7 @@ class _MenuRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppDimensions.space16,
-          vertical: AppDimensions.space10,
+          vertical: AppDimensions.space12,
         ),
         child: Row(
           children: [
@@ -99,8 +99,8 @@ class _MenuRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
               ),
               child: SizedBox.square(
-                dimension: 36,
-                child: Icon(item.icon, size: 16, color: iconColor),
+                dimension: 40,
+                child: Icon(item.icon, size: 20, color: iconColor),
               ),
             ),
             const SizedBox(width: AppDimensions.space12),
@@ -126,7 +126,9 @@ class _MenuRow extends StatelessWidget {
             Icon(
               Icons.chevron_right_rounded,
               size: AppDimensions.iconSm,
-              color: AppColors.textMuted,
+              color: item.destructive
+                  ? AppColors.error.withValues(alpha: 0.7)
+                  : AppColors.textMuted,
             ),
           ],
         ),

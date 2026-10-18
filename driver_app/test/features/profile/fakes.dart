@@ -1,0 +1,201 @@
+import 'dart:async';
+
+import 'package:driver_app/core/error/exceptions.dart';
+import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/core/storage/secure_storage_service.dart';
+import 'package:driver_app/core/storage/token_manager.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/profile/data/datasources/driver_profile_remote_data_source.dart';
+import 'package:driver_app/features/profile/data/models/driver_document_model.dart';
+import 'package:driver_app/features/profile/data/models/driver_personal_info_model.dart';
+import 'package:driver_app/features/profile/data/models/driver_vehicle_profile_model.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_document.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_personal_info.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_vehicle_profile.dart';
+import 'package:driver_app/features/profile/domain/repositories/driver_profile_repository.dart';
+import 'package:fpdart/fpdart.dart';
+
+import 'fixtures.dart';
+
+class FakeTokenManager extends TokenManager {
+  FakeTokenManager({this.accessToken = 'test-access-token'})
+      : super(SecureStorageService());
+
+  String? accessToken;
+
+  @override
+  Future<String?> readAccessToken() async => accessToken;
+}
+
+class FakeDriverProfileRepository implements DriverProfileRepository {
+  FakeDriverProfileRepository({
+    Either<Failure, DriverPersonalInfo>? personalInfoResult,
+    Either<Failure, DriverVehicleProfile>? vehicleResult,
+    Either<Failure, List<DriverDocument>>? documentsResult,
+    Either<Failure, List<DriverDocument>>? documentsByTypeResult,
+  })  : personalInfoResult = personalInfoResult ?? Right(samplePersonalInfo()),
+        vehicleResult = vehicleResult ?? Right(sampleVehicleProfile()),
+        documentsResult = documentsResult ?? Right(sampleDocuments()),
+        documentsByTypeResult =
+            documentsByTypeResult ?? Right(sampleDocuments().take(1).toList());
+
+  Either<Failure, DriverPersonalInfo> personalInfoResult;
+  Either<Failure, DriverVehicleProfile> vehicleResult;
+  Either<Failure, List<DriverDocument>> documentsResult;
+  Either<Failure, List<DriverDocument>> documentsByTypeResult;
+
+  int personalInfoCalls = 0;
+  int vehicleCalls = 0;
+  int documentsCalls = 0;
+  int documentsByTypeCalls = 0;
+  DriverDocumentType? lastDocumentType;
+
+  Duration delay = Duration.zero;
+  Future<void> Function()? gate;
+
+  @override
+  Future<Either<Failure, DriverPersonalInfo>> getPersonalInfo() async {
+    personalInfoCalls++;
+    await _wait();
+    return personalInfoResult;
+  }
+
+  @override
+  Future<Either<Failure, DriverVehicleProfile>> getVehicleProfile() async {
+    vehicleCalls++;
+    await _wait();
+    return vehicleResult;
+  }
+
+  @override
+  Future<Either<Failure, List<DriverDocument>>> getDocuments() async {
+    documentsCalls++;
+    await _wait();
+    return documentsResult;
+  }
+
+  @override
+  Future<Either<Failure, List<DriverDocument>>> getDocumentsByType(
+    DriverDocumentType type,
+  ) async {
+    documentsByTypeCalls++;
+    lastDocumentType = type;
+    await _wait();
+    return documentsByTypeResult;
+  }
+
+  Future<void> _wait() async {
+    final g = gate;
+    if (g != null) await g();
+    if (delay > Duration.zero) await Future<void>.delayed(delay);
+  }
+}
+
+class FakeDriverProfileRemoteDataSource
+    implements DriverProfileRemoteDataSource {
+  FakeDriverProfileRemoteDataSource({
+    this.personalInfo,
+    this.vehicleProfile,
+    this.documents,
+    this.documentsByType,
+    this.error,
+  });
+
+  DriverPersonalInfoModel? personalInfo;
+  DriverVehicleProfileModel? vehicleProfile;
+  List<DriverDocumentModel>? documents;
+  List<DriverDocumentModel>? documentsByType;
+  Exception? error;
+
+  int personalInfoCalls = 0;
+  int vehicleCalls = 0;
+  int documentsCalls = 0;
+  int documentsByTypeCalls = 0;
+  String? lastAccessToken;
+  String? lastDocumentType;
+
+  @override
+  Future<DriverPersonalInfoModel> getPersonalInfo({
+    required String accessToken,
+  }) async {
+    personalInfoCalls++;
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
+    return personalInfo ??
+        DriverPersonalInfoModel.fromJson({
+          'data': {
+            'id': 'id-1',
+            'driverCode': 'DRV-1',
+            'fullName': 'Test',
+            'email': null,
+            'phone': '+910000000000',
+            'status': 'ACTIVE',
+            'createdAt': '2026-10-01T08:00:00.000Z',
+            'updatedAt': '2026-10-01T08:00:00.000Z',
+          },
+        });
+  }
+
+  @override
+  Future<DriverVehicleProfileModel> getVehicleProfile({
+    required String accessToken,
+  }) async {
+    vehicleCalls++;
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
+    return vehicleProfile ??
+        DriverVehicleProfileModel.fromJson({
+          'data': {
+            'location': {
+              'district': null,
+              'pincode': null,
+              'locality': null,
+            },
+            'vehicle': {
+              'vehicleType': null,
+              'vehicleNumber': null,
+              'vehicleModel': null,
+            },
+          },
+        });
+  }
+
+  @override
+  Future<List<DriverDocumentModel>> getDocuments({
+    required String accessToken,
+  }) async {
+    documentsCalls++;
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
+    return documents ?? const [];
+  }
+
+  @override
+  Future<List<DriverDocumentModel>> getDocumentsByType({
+    required String accessToken,
+    required String documentType,
+  }) async {
+    documentsByTypeCalls++;
+    lastAccessToken = accessToken;
+    lastDocumentType = documentType;
+    _throwIfNeeded();
+    return documentsByType ?? const [];
+  }
+
+  void _throwIfNeeded() {
+    final e = error;
+    if (e != null) throw e;
+  }
+}
+
+NetworkException networkError([String message = 'No internet connection']) =>
+    NetworkException(message);
+
+UnauthorizedException unauthorizedError([String message = 'Session expired']) =>
+    UnauthorizedException(message);
+
+NotFoundException notFoundError([String message = 'Not found']) =>
+    NotFoundException(message);
+
+ServerException serverError([String message = 'Something went wrong']) =>
+    ServerException(message);

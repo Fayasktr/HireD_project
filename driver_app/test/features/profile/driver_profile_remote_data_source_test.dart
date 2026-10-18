@@ -1,0 +1,355 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:driver_app/core/error/exceptions.dart';
+import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
+import 'package:driver_app/features/profile/data/datasources/driver_profile_remote_data_source.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_document_side.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+void main() {
+  setUpAll(() {
+    dotenv.loadFromString(
+      envString: 'API_BASE_URL=https://api.test/api/v1',
+    );
+  });
+
+  group('DriverProfileRemoteDataSourceImpl getPersonalInfo', () {
+    test('should parse envelope data and authorize request', () async {
+      http.Request? captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'statusCode': 200,
+            'message': 'Driver personal information retrieved',
+            'data': {
+              'id': '1d52b7b5-4595-47b2-a31d-4b53f2503e89',
+              'driverCode': 'DRV-1001',
+              'fullName': 'Anjali Nair',
+              'email': 'anjali@example.com',
+              'phone': '+919876543210',
+              'status': 'ACTIVE',
+              'createdAt': '2026-10-01T08:00:00.000Z',
+              'updatedAt': '2026-10-18T09:30:00.000Z',
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final ds = DriverProfileRemoteDataSourceImpl(client: client);
+      final info = await ds.getPersonalInfo(accessToken: 'token-1');
+
+      expect(info.driverCode, 'DRV-1001');
+      expect(info.fullName, 'Anjali Nair');
+      expect(info.email, 'anjali@example.com');
+      expect(info.status, DriverAccountStatus.active);
+      expect(captured!.url.path, endsWith('/driver/me/personal-info'));
+      expect(captured!.headers['Authorization'], 'Bearer token-1');
+    });
+
+    test('should allow null email', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'data': {
+              'id': 'id-1',
+              'driverCode': 'DRV-1',
+              'fullName': 'Test',
+              'email': null,
+              'phone': '+910000000000',
+              'status': 'PENDING_REVIEW',
+              'createdAt': '2026-10-01T08:00:00.000Z',
+              'updatedAt': '2026-10-01T08:00:00.000Z',
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      final info = await DriverProfileRemoteDataSourceImpl(client: client)
+          .getPersonalInfo(accessToken: 't');
+
+      expect(info.email, isNull);
+      expect(info.status, DriverAccountStatus.pendingReview);
+    });
+  });
+
+  group('DriverProfileRemoteDataSourceImpl getVehicleProfile', () {
+    test('should parse location and vehicle including null fields', () async {
+      http.Request? captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'location': {
+                'district': 'Ernakulam',
+                'pincode': '682030',
+                'locality': 'Kakkanad',
+              },
+              'vehicle': {
+                'vehicleType': 'SUV_XL',
+                'vehicleNumber': 'KL-07-AB-1234',
+                'vehicleModel': 'Toyota Innova Crysta',
+              },
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final profile = await DriverProfileRemoteDataSourceImpl(client: client)
+          .getVehicleProfile(accessToken: 'token-1');
+
+      expect(profile.location.district, 'Ernakulam');
+      expect(profile.vehicle.vehicleType, VehicleType.suvXl);
+      expect(profile.vehicle.vehicleNumber, 'KL-07-AB-1234');
+      expect(captured!.url.path, endsWith('/driver/me/vehicle'));
+    });
+
+    test('should tolerate null nested location and vehicle fields', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'data': {
+              'location': {
+                'district': null,
+                'pincode': null,
+                'locality': null,
+              },
+              'vehicle': {
+                'vehicleType': null,
+                'vehicleNumber': null,
+                'vehicleModel': null,
+              },
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      final profile = await DriverProfileRemoteDataSourceImpl(client: client)
+          .getVehicleProfile(accessToken: 't');
+
+      expect(profile.location.district, isNull);
+      expect(profile.vehicle.vehicleType, isNull);
+    });
+  });
+
+  group('DriverProfileRemoteDataSourceImpl getDocuments', () {
+    test('should parse document list with missing slots', () async {
+      http.Request? captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {
+                'documentType': 'PAN',
+                'side': 'SINGLE',
+                'status': 'APPROVED',
+                'originalFileName': 'pan-card.pdf',
+                'contentType': 'application/pdf',
+                'sizeBytes': 123456,
+                'submittedAt': '2026-10-05T10:00:00.000Z',
+                'reviewedAt': '2026-10-06T10:00:00.000Z',
+                'rejectionReason': null,
+                'viewUrl': 'https://signed-download-url.example/...',
+                'viewUrlExpiresAt': '2026-10-18T10:15:00.000Z',
+              },
+              {
+                'documentType': 'AADHAAR',
+                'side': 'FRONT',
+                'status': 'MISSING',
+                'originalFileName': null,
+                'contentType': null,
+                'sizeBytes': null,
+                'submittedAt': null,
+                'reviewedAt': null,
+                'rejectionReason': null,
+                'viewUrl': null,
+                'viewUrlExpiresAt': null,
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final docs = await DriverProfileRemoteDataSourceImpl(client: client)
+          .getDocuments(accessToken: 'token-1');
+
+      expect(docs, hasLength(2));
+      expect(docs[0].documentType, DriverDocumentType.pan);
+      expect(docs[0].side, DriverDocumentSide.single);
+      expect(docs[0].status, DocumentChecklistStatus.approved);
+      expect(docs[0].viewUrl, isNotNull);
+      expect(docs[1].status, DocumentChecklistStatus.missing);
+      expect(docs[1].viewUrl, isNull);
+      expect(captured!.url.path, endsWith('/driver/me/documents'));
+    });
+
+    test('should request document by type path', () async {
+      http.Request? captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {
+                'documentType': 'AADHAAR',
+                'side': 'FRONT',
+                'status': 'APPROVED',
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      await DriverProfileRemoteDataSourceImpl(client: client)
+          .getDocumentsByType(
+        accessToken: 'token-1',
+        documentType: 'AADHAAR',
+      );
+
+      expect(captured!.url.path, endsWith('/driver/me/documents/AADHAAR'));
+    });
+
+    test('should throw UnauthorizedException on 401', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({'message': 'Session expired'}),
+          401,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      expect(
+        () => DriverProfileRemoteDataSourceImpl(client: client)
+            .getDocuments(accessToken: 'bad'),
+        throwsA(isA<UnauthorizedException>()),
+      );
+    });
+
+    test('should throw ServerException on 422', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({'message': 'Unsupported document type'}),
+          422,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      expect(
+        () => DriverProfileRemoteDataSourceImpl(client: client)
+            .getDocumentsByType(
+          accessToken: 'token-1',
+          documentType: 'UNKNOWN',
+        ),
+        throwsA(isA<ServerException>()),
+      );
+    });
+
+    test('should throw NotFoundException on 404', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({'message': 'Driver not found'}),
+          404,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      expect(
+        () => DriverProfileRemoteDataSourceImpl(client: client)
+            .getPersonalInfo(accessToken: 'token-1'),
+        throwsA(isA<NotFoundException>()),
+      );
+    });
+
+    test('should throw ServerException on 500', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({'message': 'Unexpected error'}),
+          500,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      expect(
+        () => DriverProfileRemoteDataSourceImpl(client: client)
+            .getVehicleProfile(accessToken: 'token-1'),
+        throwsA(isA<ServerException>()),
+      );
+    });
+
+    test('should throw NetworkException on client connection failure', () async {
+      final client = MockClient(
+        (_) async => throw const SocketException('Failed host lookup'),
+      );
+
+      expect(
+        () => DriverProfileRemoteDataSourceImpl(client: client)
+            .getPersonalInfo(accessToken: 'token-1'),
+        throwsA(isA<NetworkException>()),
+      );
+    });
+
+    test('should throw ServerException on malformed JSON body', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          'not-json',
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      expect(
+        () => DriverProfileRemoteDataSourceImpl(client: client)
+            .getPersonalInfo(accessToken: 'token-1'),
+        throwsA(isA<ServerException>()),
+      );
+    });
+
+    test('should tolerate missing optional document metadata fields', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'data': [
+              {
+                'documentType': 'PAN',
+                'side': 'SINGLE',
+                'status': 'APPROVED',
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      final docs = await DriverProfileRemoteDataSourceImpl(client: client)
+          .getDocuments(accessToken: 'token-1');
+
+      expect(docs, hasLength(1));
+      expect(docs.single.originalFileName, isNull);
+      expect(docs.single.viewUrl, isNull);
+      expect(docs.single.sizeBytes, isNull);
+    });
+  });
+}

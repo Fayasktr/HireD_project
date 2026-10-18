@@ -29,7 +29,7 @@ const envSchema = z.object({
   BREVO_SENDER_NAME: z.string().default('HireD Operations Desk'),
   WEBAUTHN_RP_ID: z.string().default('localhost'),
   WEBAUTHN_RP_NAME: z.string().default('HireD B2B Portal'),
-  WEBAUTHN_ORIGIN: z.string().default('http://localhost:3000'),
+  WEBAUTHN_ORIGIN: z.string().default('http://localhost:5173'),
   FRONTEND_URL: z.string().default('http://localhost:5173'),
 }).superRefine((value, context) => {
   if (value.NODE_ENV !== 'production') return;

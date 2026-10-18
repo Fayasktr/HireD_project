@@ -13,14 +13,25 @@ import { errorHandlerMiddleware } from './shared/middleware/error.handler.middle
 import { createAuthModule, AuthModule } from './modules/auth/index.js';
 import { createDriverAuthModule } from './modules/driver-auth/index.js';
 import { createDriverOnboardingModule } from './modules/driver-onboarding/index.js';
-import { createAdminCompanyManagementModule } from './modules/admin-company-management/index.js';
-import { createCompanyAuthModule } from './modules/company-auth/index.js';
+import { createAdminCompanyManagementModule, AdminCompanyManagementModule } from './modules/admin-company-management/index.js';
+import { createCompanyAuthModule, CompanyAuthModule } from './modules/company-auth/index.js';
 import { createDriverAvailabilityModule } from './modules/driver-availability/index.js';
 import { createDriverTripsModule } from './modules/driver-trips/index.js';
 import { createDriverWalletModule } from './modules/driver-wallet/index.js';
 import { createDriverDetailsModule } from './modules/driver-details/index.js';
 
-export function createApp(customAuthModule?: AuthModule): express.Application {
+export interface AppCustomModules {
+  customAuthModule?: AuthModule;
+  customAdminCompanyModule?: AdminCompanyManagementModule;
+  customCompanyAuthModule?: CompanyAuthModule;
+}
+
+export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModules): express.Application {
+  const customModules: AppCustomModules =
+    customAuthModuleOrOptions && 'router' in customAuthModuleOrOptions
+      ? { customAuthModule: customAuthModuleOrOptions }
+      : (customAuthModuleOrOptions as AppCustomModules) || {};
+
   const app = express();
 
   // Basic Security & Parsing Middlewares
@@ -52,8 +63,14 @@ export function createApp(customAuthModule?: AuthModule): express.Application {
   app.use(requestLoggerMiddleware);
   app.use('/api/v1/driver-auth', createDriverAuthModule().router);
   app.use('/api/v1/driver-onboarding', createDriverOnboardingModule().router);
-  app.use('/api/v1/companies', createAdminCompanyManagementModule().router);
-  app.use('/api/v1/company/auth', createCompanyAuthModule().router);
+  app.use(
+    '/api/v1/companies',
+    customModules.customAdminCompanyModule?.router ?? createAdminCompanyManagementModule().router
+  );
+  app.use(
+    '/api/v1/company/auth',
+    customModules.customCompanyAuthModule?.router ?? createCompanyAuthModule().router
+  );
   app.use('/api/v1/driver', createDriverAvailabilityModule().router);
   const driverTripsModule = createDriverTripsModule();
   app.use('/api/v1/driver/trips', driverTripsModule.router);
@@ -79,7 +96,7 @@ export function createApp(customAuthModule?: AuthModule): express.Application {
   });
 
   // Mount Auth Module Routes (EPIC-01: US-001)
-  const authModule = customAuthModule ?? createAuthModule();
+  const authModule = customModules.customAuthModule ?? createAuthModule();
   app.use('/api/v1/auth', authModule.router);
 
   // Fallback 404 Handler for Unmounted Routes

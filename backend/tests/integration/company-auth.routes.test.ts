@@ -8,12 +8,20 @@
 import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
-import { prisma } from '../../src/shared/database/prisma.js';
+import { createAdminCompanyManagementModule } from '../../src/modules/admin-company-management/index.js';
+import { createCompanyAuthModule } from '../../src/modules/company-auth/index.js';
 import { emailUtil } from '../../src/shared/utils/email.util.js';
-
+import { createInMemoryCompanyTestHarness } from '../helpers/in-memory-company.repository.js';
 
 describe('Company Auth API Routes Integration Tests', () => {
-  const app = createApp();
+  const { store, companiesRepo, companyAuthRepo, prismaMock } = createInMemoryCompanyTestHarness();
+  const prisma = prismaMock;
+  const companyManagementModule = createAdminCompanyManagementModule(companiesRepo);
+  const companyAuthModule = createCompanyAuthModule(companyAuthRepo);
+  const app = createApp({
+    customAdminCompanyModule: companyManagementModule,
+    customCompanyAuthModule: companyAuthModule,
+  });
 
   const timestamp = Date.now();
   const testCompanyPayload = {
@@ -252,6 +260,7 @@ describe('Company Auth API Routes Integration Tests', () => {
     expect(callArg.companyName).toBe(testCompanyPayload.companyName);
 
     const url = new URL(callArg.resetUrl);
+    expect(url.origin).toBe('http://localhost:5173');
     resetTokenFromEmail = url.searchParams.get('token')!;
     expect(resetTokenFromEmail).toBeDefined();
     expect(resetTokenFromEmail.length).toBe(64);

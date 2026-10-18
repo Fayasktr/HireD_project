@@ -1,7 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/authentication/presentation/widgets/otp_input_row.dart';
+import 'package:driver_app/shared/widgets/otp_input_row.dart';
 import 'package:flutter/material.dart';
 
 /// Centered verification block: icon, title, phone, OTP cells, and helper links.

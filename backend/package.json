@@ -13,7 +13,13 @@
     "test": "vitest run --pool=forks",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:migrate:deploy": "prisma migrate deploy && prisma generate"
+    "prisma:migrate:deploy": "prisma migrate deploy && prisma generate",
+    "prisma:seed": "tsx seed/seed.ts",
+    "seed:trips": "tsx seed/trips.ts",
+    "seed:wallet:local": "tsx seed/local-wallet-dashboard.ts"
+  },
+  "prisma": {
+    "seed": "npm run prisma:seed"
   },
   "keywords": [
     "hired",

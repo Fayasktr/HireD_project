@@ -46,6 +46,10 @@ dependencies:
   path: ^1.9.1
   flutter_riverpod: ^3.4.3
   flutter_bloc: ^9.1.1
+  flutter_map: ^8.3.2
+  latlong2: ^0.10.1
+  url_launcher: ^6.3.3
+  confetti: ^0.8.0
 
 dev_dependencies:
   flutter_test:

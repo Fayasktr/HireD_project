@@ -88,6 +88,7 @@ CodeCrew/
 │   │   ├── company-routes-documentation.md # Master company API & folder architecture
 │   │   ├── companies-b2b.md       # Admin company lifecycle & revenue split API
 │   │   ├── company-auth.md        # Company self-service auth & WebAuthn passkey API
+│   │   ├── company-password-reset-frontend.md # Company password-reset frontend guide
 │   │   ├── driver-frontend-integration.md # Driver app API integration guide
 │   │   ├── driver-auth.md         # Driver authentication API
 │   │   ├── driver-onboarding.md   # Driver KYC and document uploads

@@ -309,7 +309,7 @@ Sets HttpOnly cookie `hired_company_refresh` and suggests device passkey registr
   }
   ```
 - **Security Invariants:**
-  - Enforces corporate password complexity (min 8 chars, mixed case, number, symbol).
+  - Enforces corporate password complexity (minimum 10 characters, mixed case, number, symbol).
   - Enforces difference from current password (rejects identical password with 400).
   - Atomic PostgreSQL transaction:
     1. Consumes the reset token (`isUsed = true`, `usedAt = now()`).

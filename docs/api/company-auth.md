@@ -88,7 +88,7 @@ When `mustChangePassword === true`, returns a 15-minute restricted `setupToken` 
 }
 ```
 
-#### Subsequent Normal Login Response (`requiresPasswordChange: false`)
+#### Subsequent Normal Login Response (`mustChangePassword: false`)
 When `mustChangePassword === false` and `isActive === true`, returns `accessToken` and sets HttpOnly `hired_company_refresh` cookie:
 ```json
 {
@@ -96,28 +96,16 @@ When `mustChangePassword === false` and `isActive === true`, returns `accessToke
   "statusCode": 200,
   "message": "Company login successful.",
   "data": {
-    "requiresPasswordChange": false,
+    "mustChangePassword": false,
     "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-    "expiresIn": 900,
-    "company": {
-      "id": "1fa7afb6-e64d-42f0-9b1a-ddc4e549ba08",
-      "companyName": "Acme Freight Logistics",
-      "contactPerson": "Rahul Nair",
-      "contactEmail": "partner@acmefreight.com",
-      "contactPhone": "+919847112233",
-      "address": "Industrial Area, Kochi, Kerala",
-      "notes": null,
-      "driverSplitPercent": 70,
-      "companySplitPercent": 30,
-      "isActive": true,
-      "mustChangePassword": false,
-      "hasPasskeys": false,
-      "createdAt": "2026-10-18T01:00:00.000Z",
-      "updatedAt": "2026-10-18T01:30:00.000Z"
-    }
+    "id": "1fa7afb6-e64d-42f0-9b1a-ddc4e549ba08",
+    "companyName": "Acme Freight Logistics",
+    "contactEmail": "partner@acmefreight.com"
   }
 }
 ```
+
+The refresh token is sent only as the HttpOnly `hired_company_refresh` cookie and is never exposed in the JSON body.
 
 ---
 
@@ -330,4 +318,3 @@ Sets HttpOnly cookie `hired_company_refresh` and suggests device passkey registr
     4. **Global Session Revocation:** Instantly revokes all active `CompanyRefreshToken` rows across all devices, terminating any hijacked or stale sessions.
     5. Clears `hired_company_refresh` cookie on response.
     6. Logs audit entry in `company_login_logs` with `loginMethod: PASSWORD_RESET`.
-

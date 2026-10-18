@@ -142,9 +142,15 @@ describe('Company Auth API Routes Integration Tests', () => {
       .expect(200);
 
     expect(res.body.success).toBe(true);
-    expect(res.body.data.requiresPasswordChange).toBe(false);
+    expect(res.body.data).toEqual({
+      mustChangePassword: false,
+      accessToken: expect.any(String),
+      id: companyId,
+      companyName: testCompanyPayload.companyName,
+      contactEmail: testCompanyPayload.contactEmail,
+    });
     expect(res.body.data.accessToken).toBeDefined();
-    expect(res.body.data.company.isActive).toBe(true);
+    expect(res.body.data.refreshToken).toBeUndefined();
 
     const cookies = res.headers['set-cookie'];
     refreshCookie = (Array.isArray(cookies) ? cookies : [cookies]).find((c: string) =>
@@ -335,8 +341,7 @@ describe('Company Auth API Routes Integration Tests', () => {
       .expect(200);
 
     expect(newLoginRes.body.success).toBe(true);
-    expect(newLoginRes.body.data.requiresPasswordChange).toBe(false);
+    expect(newLoginRes.body.data.mustChangePassword).toBe(false);
     expect(newLoginRes.body.data.accessToken).toBeDefined();
   });
 });
-

@@ -16,7 +16,7 @@ import { CompanyPasskeyService } from './services/company-passkey.service.js';
 import { CompanyAuthController } from './controllers/company-auth.controller.js';
 import { createCompanyAuthRouter } from './routes/company-auth.routes.js';
 import { CompanyTokenService, companyTokenService } from './services/company-token.service.js';
-import { CompanyAuthModule, ICompanyAuthRepository } from './types/company-auth.types.js';
+import type { CompanyAuthModule, ICompanyAuthRepository } from './types/company-auth.types.js';
 
 export function createCompanyAuthModule(
   dbClientOrRepository: PrismaClient | ICompanyAuthRepository = defaultPrisma,
@@ -51,4 +51,3 @@ export { CompanyPasskeyService } from './services/company-passkey.service.js';
 export { CompanyAuthController } from './controllers/company-auth.controller.js';
 export { createCompanyAuthRouter } from './routes/company-auth.routes.js';
 export { CompanyTokenService, companyTokenService };
-

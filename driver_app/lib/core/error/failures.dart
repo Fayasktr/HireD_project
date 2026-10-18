@@ -41,3 +41,10 @@ class ConflictFailure extends Failure {
     super.message = 'Documents are already under review',
   ]);
 }
+
+/// Resource missing or not available to this driver (HTTP 404).
+class NotFoundFailure extends Failure {
+  const NotFoundFailure([
+    super.message = 'This trip is no longer available',
+  ]);
+}

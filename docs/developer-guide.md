@@ -14,6 +14,9 @@ HireD is a logistics and fleet-management project. The repository currently cont
 | Driver authentication | `backend/src/modules/driver-auth/` | Active and mounted |
 | Driver onboarding/documents | `backend/src/modules/driver-onboarding/` | Active and mounted |
 | Admin company management | `backend/src/modules/admin-company-management/` | Active and mounted |
+| B2B Company authentication & passkeys | `backend/src/modules/company-auth/` | Active and mounted |
+| Driver availability | `backend/src/modules/driver-availability/` | Active and mounted |
+| Driver details | `backend/src/modules/driver-details/` | Active and mounted |
 | Driver trips | `backend/src/modules/driver-trips/` | Active and mounted; list and start endpoints |
 | Driver wallet | `backend/src/modules/driver-wallet/` | Active and mounted |
 | Database schema and migrations | `backend/prisma/` | Active PostgreSQL/Prisma schema |
@@ -38,6 +41,7 @@ modules rather than microservices.
 | Zod | `^3.23.8` | Request and environment validation |
 | JOSE | `^6.2.12` | Signing and verifying JWT access, refresh, and onboarding tokens |
 | Argon2 | `^0.45.1` | Password hashing with Argon2id |
+| @simplewebauthn/server | `^14.0.0` | WebAuthn / FIDO2 biometric passkey authentication |
 | Twilio | `^6.1.2` | SMS OTP verification through Twilio Verify |
 | AWS SDK S3 + S3 presigner | `^3.1148.0` | Private document storage, direct signed `PUT` upload URLs |
 | Pino / Pino Pretty | `^9.5.0` / `^11.3.0` | Structured logs; readable colored logs in development |
@@ -70,13 +74,29 @@ CodeCrew/
 │   │   ├── modules/               # Feature modules
 │   │   │   ├── driver-auth/       # Registration, login, sessions, /me
 │   │   │   ├── driver-onboarding/ # Profile, signed uploads, review status
-│   │   │   ├── companies/         # B2B company onboarding, revenue split, Brevo email
-│   │   │   └── auth/              # Admin and customer authentication module
+│   │   │   ├── driver-availability/ # Unavailable dates and calendar management
+│   │   │   ├── driver-details/    # Personal info, vehicle, and document checklist
+│   │   │   ├── admin-company-management/ # B2B company onboarding, revenue split, Brevo email
+│   │   │   ├── company-auth/      # B2B company login, setup token, passkeys, password reset
+│   │   │   ├── driver-trips/      # Trip lifecycle, execution telemetry, OTP closure
+│   │   │   ├── driver-wallet/     # Driver earnings, wallet ledger, settlement
+│   │   │   └── auth/              # Admin and platform operations authentication
 │   │   └── shared/                # Prisma lifecycle, errors, logging, response helpers
-│   └── tests/                     # Vitest unit and architecture tests
+│   └── tests/                     # Vitest unit and integration test suites
 ├── docs/
-│   ├── api/                       # API and client-integration documentation
-│   └── db/                        # Schema and ER documentation
+│   ├── api/                       # API specifications & client integration guides
+│   │   ├── company-routes-documentation.md # Master company API & folder architecture
+│   │   ├── companies-b2b.md       # Admin company lifecycle & revenue split API
+│   │   ├── company-auth.md        # Company self-service auth & WebAuthn passkey API
+│   │   ├── driver-frontend-integration.md # Driver app API integration guide
+│   │   ├── driver-auth.md         # Driver authentication API
+│   │   ├── driver-onboarding.md   # Driver KYC and document uploads
+│   │   ├── driver-availability.md # Driver availability and calendar API
+│   │   ├── driver-details.md      # Driver personal info, vehicle, and documents API
+│   │   ├── driver-trips.md        # Driver trip execution and OTP closure
+│   │   ├── driver-trip-history.md # Driver completed trip history API
+│   │   └── driver-wallet.md       # Driver wallet credit and ledger settlements
+│   └── db/                        # Schema, concurrency, and ER documentation
 ├── docker-compose.yml             # Local PostgreSQL service
 └── .github/workflows/deploy.yml   # Develop-branch CI/deploy workflow
 ```

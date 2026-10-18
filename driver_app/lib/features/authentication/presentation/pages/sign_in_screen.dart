@@ -80,6 +80,10 @@ class _SignInScreenState extends State<SignInScreen> {
 
     if (loginResult == null) return;
 
+    // Temporary: copy tokens from console for API testing (Postman / curl).
+    debugPrint('Login accessToken: ${loginResult.accessToken}');
+    debugPrint('Login refreshToken: ${loginResult.refreshToken}');
+
     // Seed + fetch GET /driver-auth/me into shared AuthUserBloc.
     final authBloc = context.read<AuthUserBloc>();
     final loaded = authBloc.stream.firstWhere(

@@ -61,3 +61,15 @@ class ConflictException implements Exception {
   @override
   String toString() => message;
 }
+
+/// Thrown when the API reports the resource was not found (HTTP 404).
+class NotFoundException implements Exception {
+  const NotFoundException([
+    this.message = 'This trip is no longer available',
+  ]);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}

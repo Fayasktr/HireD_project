@@ -570,7 +570,18 @@ describe('CompanyAuthService Unit Tests', () => {
       expect(repository.resetTokens.size).toBe(0);
     });
 
-    it('returns blind 200 response without dispatching email when company is inactive', async () => {
+    it('returns blind 200 response without dispatching email when company is suspended (deactivated by admin)', async () => {
+      const company = repository.companies.get(companyId)!;
+      repository.companies.set(
+        companyId,
+        new CompanyEntity({
+          ...company.toJSON(),
+          passwordHash: company.passwordHash,
+          isActive: false,
+          mustChangePassword: false,
+        })
+      );
+
       const result = await service.requestPasswordReset({
         email: 'partner@acmefreight.com',
       });
@@ -578,6 +589,16 @@ describe('CompanyAuthService Unit Tests', () => {
       expect(result.message).toContain('If an account is associated with this email');
       expect(mockEmailService.sentResetEmails.length).toBe(0);
       expect(repository.resetTokens.size).toBe(0);
+    });
+
+    it('dispatches reset email when company is in pending setup state (isActive: false, mustChangePassword: true)', async () => {
+      const result = await service.requestPasswordReset({
+        email: 'partner@acmefreight.com',
+      });
+
+      expect(result.message).toContain('If an account is associated with this email');
+      expect(mockEmailService.sentResetEmails.length).toBe(1);
+      expect(repository.resetTokens.size).toBe(1);
     });
 
     it('dispatches reset email with raw token and stores SHA-256 hash when company is active', async () => {

@@ -17,8 +17,10 @@ describe('CompanyTripRequestsService Unit Tests', () => {
   it('creates a trip request with status RECEIVED and source B2B_PORTAL', async () => {
     const payload = {
       tripType: 'point to point',
+      pickupAddress: 'Infopark Phase 2, Kakkanad, Kochi',
       pickupLatitude: 9.9312,
       pickupLongitude: 76.2673,
+      dropAddress: 'Cochin International Airport, Nedumbassery',
       dropLatitude: 10.0159,
       dropLongitude: 76.3419,
       date: '2026-10-25',
@@ -37,8 +39,10 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     expect(result.source).toBe(OrderSource.B2B_PORTAL);
     expect(result.companyId).toBe(companyId);
     expect(result.tripType).toBe('POINT_TO_POINT');
+    expect(result.pickupAddress).toBe('Infopark Phase 2, Kakkanad, Kochi');
     expect(result.pickupLatitude).toBe(9.9312);
     expect(result.pickupLongitude).toBe(76.2673);
+    expect(result.dropAddress).toBe('Cochin International Airport, Nedumbassery');
     expect(result.dropLatitude).toBe(10.0159);
     expect(result.dropLongitude).toBe(76.3419);
     expect(result.vehicleNeeded).toBe('sedan');
@@ -50,8 +54,10 @@ describe('CompanyTripRequestsService Unit Tests', () => {
 
   it('lists trip requests for the company with pagination', async () => {
     await service.createTripRequest(companyId, {
+      pickupAddress: 'Address A',
       pickupLatitude: 9.93,
       pickupLongitude: 76.26,
+      dropAddress: 'Address B',
       dropLatitude: 10.01,
       dropLongitude: 76.34,
       date: '2026-10-25',
@@ -62,8 +68,10 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     });
 
     await service.createTripRequest(companyId, {
+      pickupAddress: 'Address C',
       pickupLatitude: 9.94,
       pickupLongitude: 76.27,
+      dropAddress: 'Address D',
       dropLatitude: 10.02,
       dropLongitude: 76.35,
       date: '2026-10-26',
@@ -75,8 +83,10 @@ describe('CompanyTripRequestsService Unit Tests', () => {
 
     const otherCompanyId = '22222222-2222-2222-2222-222222222222';
     await service.createTripRequest(otherCompanyId, {
+      pickupAddress: 'Address E',
       pickupLatitude: 9.95,
       pickupLongitude: 76.28,
+      dropAddress: 'Address F',
       dropLatitude: 10.03,
       dropLongitude: 76.36,
       date: '2026-10-27',
@@ -95,8 +105,10 @@ describe('CompanyTripRequestsService Unit Tests', () => {
 
   it('fetches single trip request by id', async () => {
     const created = await service.createTripRequest(companyId, {
+      pickupAddress: 'Address A',
       pickupLatitude: 9.93,
       pickupLongitude: 76.26,
+      dropAddress: 'Address B',
       dropLatitude: 10.01,
       dropLongitude: 76.34,
       date: '2026-10-25',
@@ -112,8 +124,10 @@ describe('CompanyTripRequestsService Unit Tests', () => {
 
   it('throws NotFoundError when request belongs to another company', async () => {
     const created = await service.createTripRequest(companyId, {
+      pickupAddress: 'Address A',
       pickupLatitude: 9.93,
       pickupLongitude: 76.26,
+      dropAddress: 'Address B',
       dropLatitude: 10.01,
       dropLongitude: 76.34,
       date: '2026-10-25',

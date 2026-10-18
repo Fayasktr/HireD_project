@@ -4,10 +4,12 @@ import { createCompanyTripRequestSchema } from '../../src/modules/company-trip-r
 describe('Company Trip Request Validation Tests', () => {
   const validPayload = {
     tripType: 'point to point',
-    pickupLatitude: 12.9716,
-    pickupLongitude: 77.5946,
-    dropLatitude: 13.0827,
-    dropLongitude: 80.2707,
+    pickupAddress: 'Infopark Phase 2, Kakkanad, Kochi',
+    pickupLatitude: 9.9312,
+    pickupLongitude: 76.2673,
+    dropAddress: 'Cochin International Airport, Nedumbassery',
+    dropLatitude: 10.1518,
+    dropLongitude: 76.393,
     date: '2026-10-25',
     time: '14:30',
     note: 'Handle with care',
@@ -16,33 +18,28 @@ describe('Company Trip Request Validation Tests', () => {
     isElectric: true,
   };
 
-  it('accepts valid payload with pickupLatitude/pickupLongitude and isElectric', () => {
+  it('accepts valid payload with required addresses and coordinates', () => {
     const result = createCompanyTripRequestSchema.safeParse(validPayload);
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.pickupLatitude).toBe(12.9716);
-      expect(result.data.pickupLongitude).toBe(77.5946);
+      expect(result.data.pickupAddress).toBe('Infopark Phase 2, Kakkanad, Kochi');
+      expect(result.data.dropAddress).toBe('Cochin International Airport, Nedumbassery');
+      expect(result.data.pickupLatitude).toBe(9.9312);
+      expect(result.data.pickupLongitude).toBe(76.2673);
       expect(result.data.isElectric).toBe(true);
     }
   });
 
-  it('accepts valid payload with array coordinates for backward compatibility', () => {
-    const payload = {
-      tripType: 'point to point',
-      pickup: [12.9716, 77.5946],
-      drop: [13.0827, 80.2707],
-      date: '2026-10-25',
-      time: '14:30',
-      vehicleType: 'sedan',
-      automatic: false,
-      isElectric: false,
-    };
+  it('rejects when pickupAddress is missing', () => {
+    const { pickupAddress, ...payload } = validPayload;
     const result = createCompanyTripRequestSchema.safeParse(payload);
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.pickupLatitude).toBe(12.9716);
-      expect(result.data.isElectric).toBe(false);
-    }
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects when dropAddress is missing', () => {
+    const { dropAddress, ...payload } = validPayload;
+    const result = createCompanyTripRequestSchema.safeParse(payload);
+    expect(result.success).toBe(false);
   });
 
   it('rejects when pickup coordinates are missing', () => {

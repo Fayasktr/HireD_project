@@ -25,8 +25,10 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .post('/api/v1/company/trip-requests')
       .send({
         tripType: 'point to point',
+        pickupAddress: 'Infopark Phase 2, Kochi',
         pickupLatitude: 12.9716,
         pickupLongitude: 77.5946,
+        dropAddress: 'Cochin Airport',
         dropLatitude: 13.0827,
         dropLongitude: 80.2707,
         date: '2026-10-25',
@@ -47,8 +49,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         tripType: 'point to point',
         pickupLatitude: 200.0,
         pickupLongitude: 77.5946,
-        dropLatitude: 13.0827,
-        dropLongitude: 80.2707,
         date: 'invalid-date',
         time: '99:99',
       });
@@ -57,11 +57,13 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('creates trip request successfully with 201 using latitude/longitude and isElectric', async () => {
+  it('creates trip request successfully with 201', async () => {
     const payload = {
       tripType: 'point to point',
+      pickupAddress: 'Infopark Phase 2, Kakkanad, Kochi',
       pickupLatitude: 12.9716,
       pickupLongitude: 77.5946,
+      dropAddress: 'Cochin International Airport, Nedumbassery',
       dropLatitude: 13.0827,
       dropLongitude: 80.2707,
       date: '2026-10-25',
@@ -86,16 +88,19 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(tripReq.code).toMatch(/^ORD-/);
     expect(tripReq.status).toBe('RECEIVED');
     expect(tripReq.tripType).toBe('POINT_TO_POINT');
+    expect(tripReq.pickupAddress).toBe('Infopark Phase 2, Kakkanad, Kochi');
     expect(tripReq.pickupLatitude).toBe(12.9716);
     expect(tripReq.pickupLongitude).toBe(77.5946);
+    expect(tripReq.dropAddress).toBe('Cochin International Airport, Nedumbassery');
     expect(tripReq.dropLatitude).toBe(13.0827);
     expect(tripReq.dropLongitude).toBe(80.2707);
-    expect(tripReq.pickup).toEqual([12.9716, 77.5946]);
-    expect(tripReq.drop).toEqual([13.0827, 80.2707]);
     expect(tripReq.vehicleType).toBe('sedan');
     expect(tripReq.automatic).toBe(true);
     expect(tripReq.isElectric).toBe(true);
     expect(tripReq.notes).toBe('Executive airport transfer');
+    expect(tripReq.pickup).toBeUndefined();
+    expect(tripReq.drop).toBeUndefined();
+    expect(tripReq.fuelType).toBeUndefined();
   });
 
   it('lists trip requests for authenticated company with 200', async () => {
@@ -104,8 +109,10 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         tripType: 'point to point',
+        pickupAddress: 'Address A',
         pickupLatitude: 12.9716,
         pickupLongitude: 77.5946,
+        dropAddress: 'Address B',
         dropLatitude: 13.0827,
         dropLongitude: 80.2707,
         date: '2026-10-25',
@@ -131,8 +138,10 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         tripType: 'point to point',
+        pickupAddress: 'Address A',
         pickupLatitude: 12.9716,
         pickupLongitude: 77.5946,
+        dropAddress: 'Address B',
         dropLatitude: 13.0827,
         dropLongitude: 80.2707,
         date: '2026-10-25',
@@ -151,6 +160,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.tripRequest.id).toBe(requestId);
+    expect(res.body.data.tripRequest.pickupAddress).toBe('Address A');
+    expect(res.body.data.tripRequest.dropAddress).toBe('Address B');
     expect(res.body.data.tripRequest.isElectric).toBe(true);
   });
 });

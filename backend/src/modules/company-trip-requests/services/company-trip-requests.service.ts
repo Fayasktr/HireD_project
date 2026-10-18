@@ -44,42 +44,22 @@ export class CompanyTripRequestsService {
       ? dto.tripType.trim().toUpperCase().replace(/\s+/g, '_')
       : 'POINT_TO_POINT';
 
-    const pickupLat = dto.pickupLatitude ?? dto.pickup?.[0];
-    const pickupLng = dto.pickupLongitude ?? dto.pickup?.[1];
-    const dropLat = dto.dropLatitude ?? dto.drop?.[0];
-    const dropLng = dto.dropLongitude ?? dto.drop?.[1];
-
-    if (
-      typeof pickupLat !== 'number' ||
-      typeof pickupLng !== 'number' ||
-      typeof dropLat !== 'number' ||
-      typeof dropLng !== 'number'
-    ) {
-      throw new BadRequestError('Pickup and drop coordinates are required');
-    }
-
-    const isElectric =
-      typeof dto.isElectric === 'boolean'
-        ? dto.isElectric
-        : dto.fuelType?.toLowerCase().trim() === 'electric';
-
     return this.repository.create({
       code,
       companyId,
       status: OrderStatus.RECEIVED,
       source: OrderSource.B2B_PORTAL,
       tripType,
-      pickupLatitude: pickupLat,
-      pickupLongitude: pickupLng,
       pickupAddress: dto.pickupAddress,
-      dropLatitude: dropLat,
-      dropLongitude: dropLng,
+      pickupLatitude: dto.pickupLatitude,
+      pickupLongitude: dto.pickupLongitude,
       dropAddress: dto.dropAddress,
+      dropLatitude: dto.dropLatitude,
+      dropLongitude: dto.dropLongitude,
       scheduledAt,
       vehicleNeeded: dto.vehicleType,
       automatic: dto.automatic,
-      isElectric,
-      fuelType: dto.fuelType ?? (isElectric ? 'ELECTRIC' : 'NON_ELECTRIC'),
+      isElectric: dto.isElectric,
       contactName: dto.contactName ?? null,
       contactPhone: dto.contactPhone ?? null,
       notes,

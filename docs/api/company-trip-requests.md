@@ -12,7 +12,7 @@ The B2B Company Trip Requests module enables corporate clients to request dedica
 - **Database Model:** PostgreSQL via Prisma (`Order` model, associated with `Company` and `Trip`)
 - **Authentication:** Bearer JWT Access Token issued via Company Auth (`/api/v1/company/auth/login`)
 - **Lifecycle Flow:**
-  1. Corporate client posts trip request with pickup/drop coordinates, date, time, vehicle preferences, and transmission/fuel flags.
+  1. Corporate client posts trip request with required pickup/drop addresses, coordinates, date, time, vehicle type, automatic transmission, and `isElectric` boolean flag.
   2. Order is created with status `RECEIVED` and linked to the authenticated company.
   3. Platform dispatchers/administrators review and approve (`ACCEPTED`) or reject (`REJECTED`) the request.
   4. Once approved, the order is transitioned into an active `Trip` with driver and vehicle assignment.
@@ -63,9 +63,11 @@ Content-Type: application/json
 
 | Field | Type | Required | Constraints | Description |
 |---|---|---|---|---|
-| `tripType` | `string` | No | Default: `"POINT_TO_POINT"` | Trip type category (e.g. `"point to point"`, `"POINT_TO_POINT"`) |
+| `tripType` | `string` | No | Default: `"POINT_TO_POINT"` | Trip category (e.g. `"point to point"`, `"POINT_TO_POINT"`) |
+| `pickupAddress` | `string` | **Yes** | 1 - 500 characters | Pickup location street / venue address string |
 | `pickupLatitude` | `number` | **Yes** | $-90.0 \le x \le 90.0$ | Pickup latitude coordinate |
 | `pickupLongitude` | `number` | **Yes** | $-180.0 \le x \le 180.0$ | Pickup longitude coordinate |
+| `dropAddress` | `string` | **Yes** | 1 - 500 characters | Drop-off destination street / venue address string |
 | `dropLatitude` | `number` | **Yes** | $-90.0 \le x \le 90.0$ | Destination latitude coordinate |
 | `dropLongitude` | `number` | **Yes** | $-180.0 \le x \le 180.0$ | Destination longitude coordinate |
 | `date` | `string` | **Yes** | `YYYY-MM-DD` | Scheduled trip date |
@@ -74,21 +76,19 @@ Content-Type: application/json
 | `automatic` | `boolean` | **Yes** | `true` or `false` | Whether automatic transmission is required |
 | `isElectric` | `boolean` | **Yes** | `true` or `false` | Whether electric vehicle (EV) is required |
 | `note` / `notes` | `string` | No | Max 2000 characters | Optional remarks or special instructions |
-| `pickupAddress` | `string` | No | Max 500 characters | Optional street address label for pickup |
-| `dropAddress` | `string` | No | Max 500 characters | Optional street address label for drop-off |
 | `contactName` | `string` | No | Max 150 characters | Passenger or onsite contact person |
 | `contactPhone` | `string` | No | Max 30 characters | Contact phone number |
-
-> **Coordinate Backward Compatibility:** The API also accepts coordinates via tuple arrays: `pickup: [lat, lng]` and `drop: [lat, lng]`.
 
 #### Example Request Body
 ```json
 {
   "tripType": "point to point",
-  "pickupLatitude": 12.9716,
-  "pickupLongitude": 77.5946,
-  "dropLatitude": 13.0827,
-  "dropLongitude": 80.2707,
+  "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
+  "pickupLatitude": 9.9312,
+  "pickupLongitude": 76.2673,
+  "dropAddress": "Cochin International Airport, Nedumbassery",
+  "dropLatitude": 10.1518,
+  "dropLongitude": 76.3930,
   "date": "2026-10-25",
   "time": "14:30",
   "note": "Executive airport transfer",
@@ -112,19 +112,16 @@ Content-Type: application/json
       "source": "B2B_PORTAL",
       "companyId": "c0000000-0000-0000-0000-000000000001",
       "tripType": "POINT_TO_POINT",
-      "pickupLatitude": 12.9716,
-      "pickupLongitude": 77.5946,
-      "dropLatitude": 13.0827,
-      "dropLongitude": 80.2707,
-      "pickup": [12.9716, 77.5946],
-      "drop": [13.0827, 80.2707],
-      "pickupAddress": "12.9716, 77.5946",
-      "dropAddress": "13.0827, 80.2707",
+      "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
+      "pickupLatitude": 9.9312,
+      "pickupLongitude": 76.2673,
+      "dropAddress": "Cochin International Airport, Nedumbassery",
+      "dropLatitude": 10.1518,
+      "dropLongitude": 76.393,
       "scheduledAt": "2026-10-25T09:00:00.000Z",
       "vehicleType": "sedan",
       "automatic": true,
       "isElectric": true,
-      "fuelType": "ELECTRIC",
       "contactName": null,
       "contactPhone": null,
       "notes": "Executive airport transfer",
@@ -175,19 +172,16 @@ Authorization: Bearer <companyAccessToken>
         "source": "B2B_PORTAL",
         "companyId": "c0000000-0000-0000-0000-000000000001",
         "tripType": "POINT_TO_POINT",
-        "pickupLatitude": 12.9716,
-        "pickupLongitude": 77.5946,
-        "dropLatitude": 13.0827,
-        "dropLongitude": 80.2707,
-        "pickup": [12.9716, 77.5946],
-        "drop": [13.0827, 80.2707],
-        "pickupAddress": "12.9716, 77.5946",
-        "dropAddress": "13.0827, 80.2707",
+        "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
+        "pickupLatitude": 9.9312,
+        "pickupLongitude": 76.2673,
+        "dropAddress": "Cochin International Airport, Nedumbassery",
+        "dropLatitude": 10.1518,
+        "dropLongitude": 76.393,
         "scheduledAt": "2026-10-25T09:00:00.000Z",
         "vehicleType": "sedan",
         "automatic": true,
         "isElectric": true,
-        "fuelType": "ELECTRIC",
         "contactName": null,
         "contactPhone": null,
         "notes": "Executive airport transfer",
@@ -242,19 +236,16 @@ Authorization: Bearer <companyAccessToken>
       "source": "B2B_PORTAL",
       "companyId": "c0000000-0000-0000-0000-000000000001",
       "tripType": "POINT_TO_POINT",
-      "pickupLatitude": 12.9716,
-      "pickupLongitude": 77.5946,
-      "dropLatitude": 13.0827,
-      "dropLongitude": 80.2707,
-      "pickup": [12.9716, 77.5946],
-      "drop": [13.0827, 80.2707],
-      "pickupAddress": "12.9716, 77.5946",
-      "dropAddress": "13.0827, 80.2707",
+      "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
+      "pickupLatitude": 9.9312,
+      "pickupLongitude": 76.2673,
+      "dropAddress": "Cochin International Airport, Nedumbassery",
+      "dropLatitude": 10.1518,
+      "dropLongitude": 76.393,
       "scheduledAt": "2026-10-25T09:00:00.000Z",
       "vehicleType": "sedan",
       "automatic": true,
       "isElectric": true,
-      "fuelType": "ELECTRIC",
       "contactName": null,
       "contactPhone": null,
       "notes": "Executive airport transfer",
@@ -300,12 +291,16 @@ Authorization: Bearer <companyAccessToken>
     "message": "Request payload validation failed.",
     "details": [
       {
+        "field": "pickupAddress",
+        "message": "Pickup address is required"
+      },
+      {
         "field": "pickupLatitude",
-        "message": "Pickup latitude and longitude are required"
+        "message": "Expected number, received undefined"
       },
       {
         "field": "isElectric",
-        "message": "isElectric boolean is required"
+        "message": "Expected boolean, received undefined"
       }
     ]
   },

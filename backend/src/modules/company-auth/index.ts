@@ -16,14 +16,17 @@ import { CompanyPasskeyService } from './services/company-passkey.service.js';
 import { CompanyAuthController } from './controllers/company-auth.controller.js';
 import { createCompanyAuthRouter } from './routes/company-auth.routes.js';
 import { CompanyTokenService, companyTokenService } from './services/company-token.service.js';
-import { CompanyAuthModule } from './types/company-auth.types.js';
+import { CompanyAuthModule, ICompanyAuthRepository } from './types/company-auth.types.js';
 
 export function createCompanyAuthModule(
-  prismaClient: PrismaClient = defaultPrisma,
+  dbClientOrRepository: PrismaClient | ICompanyAuthRepository = defaultPrisma,
   tokenService: CompanyTokenService = companyTokenService,
   emailService: IEmailService = emailUtil
 ): CompanyAuthModule {
-  const repository = new PrismaCompanyAuthRepository(prismaClient);
+  const repository =
+    typeof (dbClientOrRepository as ICompanyAuthRepository).findCompanyByEmail === 'function'
+      ? (dbClientOrRepository as ICompanyAuthRepository)
+      : new PrismaCompanyAuthRepository(dbClientOrRepository as PrismaClient);
   const authService = new CompanyAuthService(repository, tokenService, emailService);
   const passkeyService = new CompanyPasskeyService(repository, tokenService);
   const controller = new CompanyAuthController(authService, passkeyService);

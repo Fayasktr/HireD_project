@@ -8,10 +8,13 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
-import { prisma } from '../../src/shared/database/prisma.js';
+import { createAdminCompanyManagementModule } from '../../src/modules/admin-company-management/index.js';
+import { InMemoryCompaniesRepository } from '../helpers/in-memory-company.repository.js';
 
 describe('Companies API Routes Integration Tests', () => {
-  const app = createApp();
+  const companiesRepo = new InMemoryCompaniesRepository();
+  const companyManagementModule = createAdminCompanyManagementModule(companiesRepo);
+  const app = createApp({ customAdminCompanyModule: companyManagementModule });
   const testEmail = `test.company.${Date.now()}@hiredlogistics.com`;
 
   const validPayload = {

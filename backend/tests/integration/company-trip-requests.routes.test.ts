@@ -25,13 +25,15 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .post('/api/v1/company/trip-requests')
       .send({
         tripType: 'point to point',
-        pickup: [12.9716, 77.5946],
-        drop: [13.0827, 80.2707],
+        pickupLatitude: 12.9716,
+        pickupLongitude: 77.5946,
+        dropLatitude: 13.0827,
+        dropLongitude: 80.2707,
         date: '2026-10-25',
         time: '14:30',
         vehicleType: 'sedan',
         automatic: true,
-        fuelType: 'electric',
+        isElectric: true,
       });
 
     expect(res.status).toBe(401);
@@ -43,8 +45,10 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         tripType: 'point to point',
-        pickup: [200.0, 77.5946],
-        drop: [13.0827, 80.2707],
+        pickupLatitude: 200.0,
+        pickupLongitude: 77.5946,
+        dropLatitude: 13.0827,
+        dropLongitude: 80.2707,
         date: 'invalid-date',
         time: '99:99',
       });
@@ -53,17 +57,19 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('creates trip request successfully with 201', async () => {
+  it('creates trip request successfully with 201 using latitude/longitude and isElectric', async () => {
     const payload = {
       tripType: 'point to point',
-      pickup: [12.9716, 77.5946],
-      drop: [13.0827, 80.2707],
+      pickupLatitude: 12.9716,
+      pickupLongitude: 77.5946,
+      dropLatitude: 13.0827,
+      dropLongitude: 80.2707,
       date: '2026-10-25',
       time: '14:30',
       note: 'Executive airport transfer',
       vehicleType: 'sedan',
       automatic: true,
-      fuelType: 'electric',
+      isElectric: true,
     };
 
     const res = await request(app)
@@ -80,11 +86,15 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(tripReq.code).toMatch(/^ORD-/);
     expect(tripReq.status).toBe('RECEIVED');
     expect(tripReq.tripType).toBe('POINT_TO_POINT');
+    expect(tripReq.pickupLatitude).toBe(12.9716);
+    expect(tripReq.pickupLongitude).toBe(77.5946);
+    expect(tripReq.dropLatitude).toBe(13.0827);
+    expect(tripReq.dropLongitude).toBe(80.2707);
     expect(tripReq.pickup).toEqual([12.9716, 77.5946]);
     expect(tripReq.drop).toEqual([13.0827, 80.2707]);
     expect(tripReq.vehicleType).toBe('sedan');
     expect(tripReq.automatic).toBe(true);
-    expect(tripReq.fuelType).toBe('electric');
+    expect(tripReq.isElectric).toBe(true);
     expect(tripReq.notes).toBe('Executive airport transfer');
   });
 
@@ -94,13 +104,15 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         tripType: 'point to point',
-        pickup: [12.9716, 77.5946],
-        drop: [13.0827, 80.2707],
+        pickupLatitude: 12.9716,
+        pickupLongitude: 77.5946,
+        dropLatitude: 13.0827,
+        dropLongitude: 80.2707,
         date: '2026-10-25',
         time: '14:30',
         vehicleType: 'sedan',
         automatic: true,
-        fuelType: 'electric',
+        isElectric: true,
       });
 
     const res = await request(app)
@@ -119,13 +131,15 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         tripType: 'point to point',
-        pickup: [12.9716, 77.5946],
-        drop: [13.0827, 80.2707],
+        pickupLatitude: 12.9716,
+        pickupLongitude: 77.5946,
+        dropLatitude: 13.0827,
+        dropLongitude: 80.2707,
         date: '2026-10-25',
         time: '14:30',
         vehicleType: 'sedan',
         automatic: true,
-        fuelType: 'electric',
+        isElectric: true,
       });
 
     const requestId = createdRes.body.data.tripRequest.id;
@@ -137,5 +151,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.tripRequest.id).toBe(requestId);
+    expect(res.body.data.tripRequest.isElectric).toBe(true);
   });
 });

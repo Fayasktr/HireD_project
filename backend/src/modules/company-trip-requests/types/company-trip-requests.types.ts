@@ -34,6 +34,7 @@ export interface CompanyTripRequestProps {
   scheduledAt: Date;
   vehicleNeeded: string | null;
   automatic: boolean;
+  isElectric: boolean;
   fuelType: string | null;
   contactName: string | null;
   contactPhone: string | null;
@@ -63,6 +64,7 @@ export class CompanyTripRequestEntity {
   public get scheduledAt(): Date { return this.props.scheduledAt; }
   public get vehicleNeeded(): string | null { return this.props.vehicleNeeded; }
   public get automatic(): boolean { return this.props.automatic; }
+  public get isElectric(): boolean { return this.props.isElectric; }
   public get fuelType(): string | null { return this.props.fuelType; }
   public get contactName(): string | null { return this.props.contactName; }
   public get contactPhone(): string | null { return this.props.contactPhone; }
@@ -81,6 +83,10 @@ export class CompanyTripRequestEntity {
       source: this.props.source,
       companyId: this.props.companyId,
       tripType: this.props.tripType,
+      pickupLatitude: this.props.pickupLatitude,
+      pickupLongitude: this.props.pickupLongitude,
+      dropLatitude: this.props.dropLatitude,
+      dropLongitude: this.props.dropLongitude,
       pickup: this.props.pickupLatitude !== null && this.props.pickupLongitude !== null
         ? [this.props.pickupLatitude, this.props.pickupLongitude]
         : null,
@@ -92,6 +98,7 @@ export class CompanyTripRequestEntity {
       scheduledAt: this.props.scheduledAt.toISOString(),
       vehicleType: this.props.vehicleNeeded,
       automatic: this.props.automatic,
+      isElectric: this.props.isElectric,
       fuelType: this.props.fuelType,
       contactName: this.props.contactName,
       contactPhone: this.props.contactPhone,
@@ -107,15 +114,20 @@ export class CompanyTripRequestEntity {
 // dto for creating trip request
 export interface CreateCompanyTripRequestDto {
   tripType?: string;
-  pickup: [number, number];
-  drop: [number, number];
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  pickup?: [number, number];
+  dropLatitude?: number;
+  dropLongitude?: number;
+  drop?: [number, number];
   date: string;
   time: string;
   note?: string;
   notes?: string;
   vehicleType: string;
   automatic: boolean;
-  fuelType: string;
+  isElectric?: boolean;
+  fuelType?: string;
   contactName?: string;
   contactPhone?: string;
   pickupAddress?: string;
@@ -138,7 +150,8 @@ export interface CreateOrderRepoInput {
   scheduledAt: Date;
   vehicleNeeded: string;
   automatic: boolean;
-  fuelType: string;
+  isElectric: boolean;
+  fuelType?: string | null;
   contactName?: string | null;
   contactPhone?: string | null;
   notes?: string | null;

@@ -17,14 +17,16 @@ describe('CompanyTripRequestsService Unit Tests', () => {
   it('creates a trip request with status RECEIVED and source B2B_PORTAL', async () => {
     const payload = {
       tripType: 'point to point',
-      pickup: [9.9312, 76.2673] as [number, number],
-      drop: [10.0159, 76.3419] as [number, number],
+      pickupLatitude: 9.9312,
+      pickupLongitude: 76.2673,
+      dropLatitude: 10.0159,
+      dropLongitude: 76.3419,
       date: '2026-10-25',
       time: '09:30',
       note: 'Urgent airport drop',
       vehicleType: 'sedan',
       automatic: true,
-      fuelType: 'electric',
+      isElectric: true,
     };
 
     const result = await service.createTripRequest(companyId, payload);
@@ -41,41 +43,47 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     expect(result.dropLongitude).toBe(76.3419);
     expect(result.vehicleNeeded).toBe('sedan');
     expect(result.automatic).toBe(true);
-    expect(result.fuelType).toBe('electric');
+    expect(result.isElectric).toBe(true);
     expect(result.notes).toBe('Urgent airport drop');
     expect(result.scheduledAt).toBeInstanceOf(Date);
   });
 
   it('lists trip requests for the company with pagination', async () => {
     await service.createTripRequest(companyId, {
-      pickup: [9.93, 76.26],
-      drop: [10.01, 76.34],
+      pickupLatitude: 9.93,
+      pickupLongitude: 76.26,
+      dropLatitude: 10.01,
+      dropLongitude: 76.34,
       date: '2026-10-25',
       time: '10:00',
       vehicleType: 'suv',
       automatic: false,
-      fuelType: 'non electric',
+      isElectric: false,
     });
 
     await service.createTripRequest(companyId, {
-      pickup: [9.94, 76.27],
-      drop: [10.02, 76.35],
+      pickupLatitude: 9.94,
+      pickupLongitude: 76.27,
+      dropLatitude: 10.02,
+      dropLongitude: 76.35,
       date: '2026-10-26',
       time: '11:00',
       vehicleType: 'sedan',
       automatic: true,
-      fuelType: 'electric',
+      isElectric: true,
     });
 
     const otherCompanyId = '22222222-2222-2222-2222-222222222222';
     await service.createTripRequest(otherCompanyId, {
-      pickup: [9.95, 76.28],
-      drop: [10.03, 76.36],
+      pickupLatitude: 9.95,
+      pickupLongitude: 76.28,
+      dropLatitude: 10.03,
+      dropLongitude: 76.36,
       date: '2026-10-27',
       time: '12:00',
       vehicleType: 'sedan',
       automatic: true,
-      fuelType: 'electric',
+      isElectric: true,
     });
 
     const list = await service.listTripRequests(companyId, { page: 1, limit: 10 });
@@ -87,13 +95,15 @@ describe('CompanyTripRequestsService Unit Tests', () => {
 
   it('fetches single trip request by id', async () => {
     const created = await service.createTripRequest(companyId, {
-      pickup: [9.93, 76.26],
-      drop: [10.01, 76.34],
+      pickupLatitude: 9.93,
+      pickupLongitude: 76.26,
+      dropLatitude: 10.01,
+      dropLongitude: 76.34,
       date: '2026-10-25',
       time: '10:00',
       vehicleType: 'suv',
       automatic: false,
-      fuelType: 'non electric',
+      isElectric: false,
     });
 
     const fetched = await service.getTripRequestById(companyId, created.id);
@@ -102,13 +112,15 @@ describe('CompanyTripRequestsService Unit Tests', () => {
 
   it('throws NotFoundError when request belongs to another company', async () => {
     const created = await service.createTripRequest(companyId, {
-      pickup: [9.93, 76.26],
-      drop: [10.01, 76.34],
+      pickupLatitude: 9.93,
+      pickupLongitude: 76.26,
+      dropLatitude: 10.01,
+      dropLongitude: 76.34,
       date: '2026-10-25',
       time: '10:00',
       vehicleType: 'suv',
       automatic: false,
-      fuelType: 'non electric',
+      isElectric: false,
     });
 
     const anotherCompanyId = '99999999-9999-9999-9999-999999999999';

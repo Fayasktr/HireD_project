@@ -321,7 +321,7 @@ Sets HttpOnly cookie `hired_company_refresh` and suggests device passkey registr
   }
   ```
 - **Security Invariants:**
-  - Enforces corporate password complexity (min 8 chars, mixed case, number, symbol).
+  - Enforces corporate password complexity (minimum 10 characters, mixed case, number, symbol).
   - Enforces difference from current password (rejects identical password with 400).
   - Atomic PostgreSQL transaction:
     1. Consumes the reset token (`isUsed = true`, `usedAt = now()`).
@@ -330,4 +330,3 @@ Sets HttpOnly cookie `hired_company_refresh` and suggests device passkey registr
     4. **Global Session Revocation:** Instantly revokes all active `CompanyRefreshToken` rows across all devices, terminating any hijacked or stale sessions.
     5. Clears `hired_company_refresh` cookie on response.
     6. Logs audit entry in `company_login_logs` with `loginMethod: PASSWORD_RESET`.
-

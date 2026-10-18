@@ -2294,3 +2294,19 @@
   color: #334155;
   background-color: #F1F5F9;
 }
+
+.reset-notice-box {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-top: 14px;
+  margin-bottom: 6px;
+  text-align: left;
+}
+
+.forgot-password-card,
+.reset-password-card {
+  max-height: 94vh;
+  overflow-y: auto;
+}

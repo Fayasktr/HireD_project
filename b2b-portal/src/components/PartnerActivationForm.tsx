@@ -258,16 +258,13 @@ export const PartnerActivationForm: React.FC = () => {
                 id="partner-password"
                 label="Password"
                 rightLabel={
-                  <a
-                    href="#forgot-password"
+                  <button
+                    type="button"
                     className="forgot-password-link"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      alert('Password reset instructions have been sent to your email.');
-                    }}
+                    onClick={() => navigate('/forgot-password')}
                   >
                     Forgot password?
-                  </a>
+                  </button>
                 }
                 type={showPassword ? 'text' : 'password'}
                 placeholder="Enter your password"

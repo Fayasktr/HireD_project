@@ -13,6 +13,8 @@ export const API_ENDPOINTS = {
     SETUP_PASSWORD: `${API_BASE_URL}/api/v1/company/auth/setup-password`,
     ME: `${API_BASE_URL}/api/v1/company/auth/me`,
     FORGOT_PASSWORD: `${API_BASE_URL}/api/v1/company/auth/forgot-password`,
+    VERIFY_RESET_TOKEN: `${API_BASE_URL}/api/v1/company/auth/verify-reset-token`,
+    RESET_PASSWORD: `${API_BASE_URL}/api/v1/company/auth/reset-password`,
     VERIFY_TOKEN: `${API_BASE_URL}/api/v1/company/auth/verify`,
   },
   COMPANY: {

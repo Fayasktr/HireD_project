@@ -306,3 +306,212 @@ export async function getCompanyProfileApi(
   }
 }
 
+/**
+ * Step A: Request Password Reset (Zero-Enumeration)
+ * Method: POST
+ * URL: /api/v1/company/auth/forgot-password
+ */
+export interface ForgotPasswordPayload {
+  email: string;
+  clientTimestamp?: string;
+}
+
+export interface ForgotPasswordResponse {
+  success: boolean;
+  statusCode: number;
+  message: string;
+  data: null;
+}
+
+export async function requestForgotPasswordApi(
+  payload: ForgotPasswordPayload
+): Promise<ForgotPasswordResponse> {
+  console.log('[API Service] POST request to forgot-password endpoint:', API_ENDPOINTS.AUTH.FORGOT_PASSWORD);
+
+  try {
+    const response = await fetch(API_ENDPOINTS.AUTH.FORGOT_PASSWORD, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        email: payload.email.trim(),
+        clientTimestamp: payload.clientTimestamp || new Date().toISOString(),
+      }),
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+    const data: ForgotPasswordResponse = isJson
+      ? await response.json().catch(() => ({}))
+      : await response.text().then((text) => ({ message: text }));
+
+    console.log('[API Service] Forgot password response:', data);
+
+    if (!response.ok || data.success === false) {
+      handleApiError(data, response.status, 'Failed to process password reset request.');
+    }
+
+    return data;
+  } catch (error) {
+    if (error instanceof AuthApiError) {
+      throw error;
+    }
+
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      throw new AuthApiError(
+        'Unable to reach authentication server. Please check your network or devtunnel connection.'
+      );
+    }
+
+    throw new AuthApiError(
+      (error as Error).message || 'An unexpected error occurred during password reset request.'
+    );
+  }
+}
+
+/**
+ * Step B: Verify Password Reset Token
+ * Method: POST
+ * URL: /api/v1/company/auth/verify-reset-token
+ */
+export interface VerifyResetTokenPayload {
+  token: string;
+}
+
+export interface VerifyResetTokenResponse {
+  success: boolean;
+  statusCode: number;
+  message: string;
+  data: {
+    valid: boolean;
+    maskedEmail?: string;
+  };
+}
+
+export async function verifyResetTokenApi(
+  payload: VerifyResetTokenPayload
+): Promise<VerifyResetTokenResponse> {
+  console.log('[API Service] POST request to verify-reset-token endpoint:', API_ENDPOINTS.AUTH.VERIFY_RESET_TOKEN);
+
+  try {
+    const response = await fetch(API_ENDPOINTS.AUTH.VERIFY_RESET_TOKEN, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        token: payload.token.trim(),
+      }),
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+    const data: VerifyResetTokenResponse = isJson
+      ? await response.json().catch(() => ({}))
+      : await response.text().then((text) => ({ message: text }));
+
+    console.log('[API Service] Verify reset token response:', data);
+
+    if (!response.ok) {
+      handleApiError(data, response.status, 'Invalid or expired password reset link.');
+    }
+
+    return data;
+  } catch (error) {
+    if (error instanceof AuthApiError) {
+      throw error;
+    }
+
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      throw new AuthApiError(
+        'Unable to reach authentication server. Please check your network or devtunnel connection.'
+      );
+    }
+
+    throw new AuthApiError(
+      (error as Error).message || 'An unexpected error occurred while verifying your reset link.'
+    );
+  }
+}
+
+/**
+ * Step C: Execute Password Reset & Revoke Active Sessions
+ * Method: POST
+ * URL: /api/v1/company/auth/reset-password
+ */
+export interface ResetPasswordPayload {
+  token: string;
+  newPassword: string;
+  confirmPassword: string;
+  clientTimestamp?: string;
+}
+
+export interface ResetPasswordResponse {
+  success: boolean;
+  statusCode: number;
+  message: string;
+  data: null;
+}
+
+export async function resetPasswordApi(
+  payload: ResetPasswordPayload
+): Promise<ResetPasswordResponse> {
+  console.log('[API Service] POST request to reset-password endpoint:', API_ENDPOINTS.AUTH.RESET_PASSWORD);
+
+  try {
+    const response = await fetch(API_ENDPOINTS.AUTH.RESET_PASSWORD, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        token: payload.token.trim(),
+        newPassword: payload.newPassword,
+        confirmPassword: payload.confirmPassword,
+        clientTimestamp: payload.clientTimestamp || new Date().toISOString(),
+      }),
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+    const data: ResetPasswordResponse = isJson
+      ? await response.json().catch(() => ({}))
+      : await response.text().then((text) => ({ message: text }));
+
+    console.log('[API Service] Reset password execution response:', data);
+
+    if (!response.ok || data.success === false) {
+      handleApiError(data, response.status, 'Failed to reset password. Please check requirement rules.');
+    }
+
+    // Clear stale tokens from local/session storage upon session revocation
+    try {
+      localStorage.removeItem('hired_auth_token');
+      sessionStorage.removeItem('hired_setup_token');
+    } catch {
+      // Ignore storage access errors
+    }
+
+    return data;
+  } catch (error) {
+    if (error instanceof AuthApiError) {
+      throw error;
+    }
+
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      throw new AuthApiError(
+        'Unable to reach authentication server. Please check your network or devtunnel connection.'
+      );
+    }
+
+    throw new AuthApiError(
+      (error as Error).message || 'An unexpected error occurred while resetting your password.'
+    );
+  }
+}
+
+

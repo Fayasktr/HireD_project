@@ -2,9 +2,9 @@ name: CI and deploy
 
 on:
   pull_request:
-    branches: [develop, ci-test, ci/deploy-develop]
+    branches: [develop]
   push:
-    branches: [develop, ci-test , ci/deploy-develop]
+    branches: [develop]
 
 concurrency:
   group: ci-deploy-${{ github.workflow }}-${{ github.ref }}
@@ -81,7 +81,7 @@ jobs:
   deploy:
     name: Deploy to EC2
     needs: verify
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/ci-test' || github.ref == 'refs/heads/ci/deploy-develop')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop')
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 10
     steps:

@@ -25,6 +25,8 @@ Every path below is relative to this origin. The currently available driver rout
 | Optionally validate an OTP | `POST /api/v1/driver-auth/verify` | None |
 | Register a driver | `POST /api/v1/driver-auth/register` | None |
 | Log in | `POST /api/v1/driver-auth/login` | None |
+| Request password-reset OTP | `POST /api/v1/driver-auth/password-reset-otp` | None |
+| Reset password with OTP | `POST /api/v1/driver-auth/reset-password` | None |
 | Refresh a session | `POST /api/v1/driver-auth/refresh` | Refresh token in JSON body |
 | Log out | `POST /api/v1/driver-auth/logout` | Refresh token in JSON body |
 | Load current driver | `GET /api/v1/driver-auth/me` | Access token |
@@ -223,6 +225,34 @@ The response includes `accessToken`, `refreshToken`, and a compact `driver` summ
 Route an `ACTIVE` driver to the app's signed-in home. Route a pending driver to onboarding and use
 the onboarding token there. For login `401`, show the generic “invalid email or password” message;
 do not try to infer whether the email exists. For login `403`, show the suspended-account state.
+
+### Forgot-password flow
+
+Place a **Forgot password?** action on the login screen. It opens a phone-number form, followed by
+an OTP and new-password form.
+
+1. Collect the registered phone number in international format.
+2. Call `POST /api/v1/driver-auth/password-reset-otp` with `{ "phone": "+919999999999" }`.
+3. For every HTTP `200`, show the same confirmation—“If this phone number is registered, an OTP
+   has been sent.”—and open the OTP form. Never reveal whether the phone belongs to a driver.
+4. Collect the six-digit OTP, a new password of at least eight characters, and a matching password
+   confirmation.
+5. Submit a single `POST /api/v1/driver-auth/reset-password` request:
+
+```json
+{
+  "phone": "+919999999999",
+  "otp": "123456",
+  "newPassword": "new-password123"
+}
+```
+
+6. On success, clear all password/OTP fields and all locally stored access, refresh, and onboarding
+   tokens. Route to login; do not auto-login.
+
+The reset request consumes the Twilio Verify check and invalidates every existing refresh session.
+For `401 Invalid or expired phone OTP`, keep the driver on the form and offer a new OTP request.
+For `403`, show the suspended-account support state. For `422`, highlight the invalid field.
 
 ### Refresh and logout
 

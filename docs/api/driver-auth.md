@@ -189,6 +189,56 @@ token for the document-onboarding endpoints.
 Unknown email addresses and incorrect passwords return HTTP `401` with the same message. Suspended
 drivers return HTTP `403` and cannot obtain or refresh sessions.
 
+## Forgot password (phone OTP)
+
+Driver password recovery uses the phone number recorded during registration and Twilio Verify SMS.
+It does not issue a login session or a reusable client-side verification token.
+
+### Request a password-reset OTP
+
+```http
+POST /api/v1/driver-auth/password-reset-otp
+Content-Type: application/json
+```
+
+```json
+{ "phone": "+919999999999" }
+```
+
+For every validly shaped phone number, show the same confirmation and continue to the OTP-entry
+screen:
+
+> If this phone number is registered, an OTP has been sent.
+
+The endpoint returns HTTP `200` even when the phone is not registered. Do not attempt to infer
+whether an account exists from the response or from the app UI.
+
+### Verify the OTP and set a new password
+
+```http
+POST /api/v1/driver-auth/reset-password
+Content-Type: application/json
+```
+
+```json
+{
+  "phone": "+919999999999",
+  "otp": "123456",
+  "newPassword": "new-password123"
+}
+```
+
+`phone` must be at least seven characters, `otp` must be exactly six digits, and `newPassword`
+must be at least eight characters. The backend verifies the OTP as part of this request, hashes the
+new password with Argon2id, and revokes every existing driver refresh token.
+
+On success, clear the OTP and password fields and route the driver to login. Do not auto-login and
+do not retain previously stored access, refresh, or onboarding tokens.
+
+Invalid, expired, or unknown-phone OTP attempts return HTTP `401` with the generic message
+`Invalid or expired phone OTP`. A suspended driver receives HTTP `403` and must be directed to
+support. Field-shape validation errors return HTTP `422`.
+
 ### Refresh a session
 
 ```http

@@ -142,9 +142,12 @@ The backend requires these environment variables:
 TWILIO_ACCOUNT_SID=your_account_sid
 TWILIO_AUTH_TOKEN=your_auth_token
 TWILIO_VERIFY_SERVICE_SID=VAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+JWT_PASSWORD_RESET_SECRET=a-separate-secret-with-at-least-16-characters
+JWT_PASSWORD_RESET_EXPIRES_IN=10m
 ```
 
-The Twilio Auth Token must remain on the backend and must not be sent to Flutter or a web client.
+The Twilio Auth Token and password-reset secret must remain on the backend and must not be sent to
+Flutter or a web client.
 
 ## Driver login and sessions
 
@@ -205,13 +208,41 @@ Content-Type: application/json
 { "phone": "+919999999999" }
 ```
 
-For every validly shaped phone number, show the same confirmation and continue to the OTP-entry
-screen:
+#### Request fields
+
+| Field | Type | Required | Accepted value |
+| --- | --- | --- | --- |
+| `phone` | string | Yes | Trimmed value with at least 7 characters. Send E.164/international format, e.g. `+919999999999`. |
+
+#### Success response — `200 OK`
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "If this phone number is registered, an OTP has been sent",
+  "meta": {
+    "timestamp": "2026-10-19T10:00:00.000Z",
+    "requestId": "request-id"
+  }
+}
+```
+
+`data` is omitted because this command does not return data. For every validly shaped phone number,
+show the same confirmation and continue to the OTP-entry screen:
 
 > If this phone number is registered, an OTP has been sent.
 
 The endpoint returns HTTP `200` even when the phone is not registered. Do not attempt to infer
 whether an account exists from the response or from the app UI.
+
+#### Possible outcomes
+
+| HTTP status | Error code / message | Client action |
+| --- | --- | --- |
+| `200` | `If this phone number is registered, an OTP has been sent` | Always continue to OTP entry. |
+| `422` | Validation error | Keep the phone value and ask for a valid international phone number. |
+| `500` | Internal error | Keep the phone value and allow retry. Do not infer account existence. |
 
 ### Verify the password-reset OTP
 
@@ -227,8 +258,43 @@ Content-Type: application/json
 }
 ```
 
-The response includes a short-lived `resetToken`, which is required for the final password-change
-call. Keep it only in memory; never log it or store it in secure storage.
+#### Request fields
+
+| Field | Type | Required | Accepted value |
+| --- | --- | --- | --- |
+| `phone` | string | Yes | The same registered phone submitted in step 1; at least 7 trimmed characters. |
+| `otp` | string | Yes | Exactly 6 decimal digits: `^\d{6}$`. Example: `123456`. |
+
+#### Success response — `200 OK`
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Password reset OTP verified",
+  "data": {
+    "resetToken": "eyJhbGciOiJIUzI1NiJ9..."
+  },
+  "meta": {
+    "timestamp": "2026-10-19T10:01:00.000Z",
+    "requestId": "request-id"
+  }
+}
+```
+
+`resetToken` is a signed JWT. It expires after 10 minutes and is required by the final
+password-change call. Keep it only in memory; never log it, include it in a URL, or store it in
+secure storage.
+
+#### Possible outcomes
+
+| HTTP status | Error code / message | Client action |
+| --- | --- | --- |
+| `200` | `Password reset OTP verified` | Retain `data.resetToken` in memory and display the new-password form. |
+| `401` | `UNAUTHORIZED` / `Invalid or expired phone OTP` | Keep the OTP screen visible; allow correction or request another OTP. |
+| `403` | `FORBIDDEN` / `Driver account is suspended` | Stop the recovery flow and show the support path. |
+| `422` | Validation error | Highlight the invalid phone or OTP field. |
+| `500` | Internal error | Allow retry without exposing account information. |
 
 ### Set a new password
 
@@ -244,17 +310,44 @@ Content-Type: application/json
 }
 ```
 
-`newPassword` must be at least eight characters. The backend hashes it with Argon2id and revokes
-every existing driver refresh token. The reset token expires after 10 minutes and is bound to the
-password hash that existed at OTP verification, making it unusable once the password changes.
+#### Request fields
+
+| Field | Type | Required | Accepted value |
+| --- | --- | --- | --- |
+| `resetToken` | string | Yes | Non-empty signed token returned by `verify-password-reset-otp`; expires after 10 minutes. |
+| `newPassword` | string | Yes | At least 8 characters. It is not returned by the API. |
+
+#### Success response — `200 OK`
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Password reset successfully. Please log in.",
+  "meta": {
+    "timestamp": "2026-10-19T10:02:00.000Z",
+    "requestId": "request-id"
+  }
+}
+```
+
+`data` is omitted because this command does not return data. The backend hashes the password with
+Argon2id and revokes every existing driver refresh token. The reset token is bound to the password
+hash that existed during OTP verification, so it becomes invalid immediately after a password
+change and cannot be replayed.
 
 On success, clear the OTP and password fields and route the driver to login. Do not auto-login and
 do not retain previously stored access, refresh, or onboarding tokens.
 
-Invalid, expired, or unknown-phone OTP attempts return HTTP `401` with the generic message
-`Invalid or expired phone OTP`; invalid or expired reset tokens return HTTP `401`. A suspended
-driver receives HTTP `403` and must be directed to support. Field-shape validation errors return
-HTTP `422`.
+#### Possible outcomes
+
+| HTTP status | Error code / message | Client action |
+| --- | --- | --- |
+| `200` | `Password reset successfully. Please log in.` | Clear all form data and locally stored auth tokens, then open login. |
+| `401` | `UNAUTHORIZED` / `Invalid or expired password reset token` | Return to OTP verification and request a new OTP if needed. |
+| `403` | `FORBIDDEN` / `Driver account is suspended` | Show the support path. |
+| `422` | Validation error | Keep the form and highlight the invalid field. |
+| `500` | Internal error | Allow retry; do not discard the entered password unless app policy requires it. |
 
 ### Refresh a session
 

@@ -57,8 +57,8 @@ export const TripSpecialNotesSection: React.FC<TripSpecialNotesSectionProps> = (
           </div>
 
           <div className={`trip-notes-textarea-container ${error ? 'has-error' : ''}`}>
-            <div className="pt-3 pl-3.5 self-start text-slate-400">
-              <FileText size={16} />
+            <div className="trip-notes-icon-wrapper">
+              <FileText size={17} />
             </div>
             <textarea
               id="special-trip-notes-input"
@@ -70,13 +70,9 @@ export const TripSpecialNotesSection: React.FC<TripSpecialNotesSectionProps> = (
             />
           </div>
 
-          {error ? (
+          {error && (
             <p className="field-error-message mt-2">
               <span>{error}</span>
-            </p>
-          ) : (
-            <p className="text-[11.5px] text-slate-400 mt-2">
-              Optional field. If entered, must contain at least 2 characters (empty spaces only are not allowed).
             </p>
           )}
         </div>

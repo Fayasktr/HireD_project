@@ -1,7 +1,14 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AlertCircle } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { ROUTES } from '../routes/paths';
+import {
+  createTripRequestApi,
+  TripRequestApiError,
+  type CreateTripRequestPayload,
+} from '../services/tripRequestService';
+import { toast } from '../store/useToastStore';
 
 // Shell Navigation Components
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
@@ -26,13 +33,38 @@ import { BookingSuccessModal } from '../components/booking/BookingSuccessModal';
 import '../components/dashboard/dashboard.css';
 import '../components/booking/booking.css';
 
+const getTodayLocalDateStr = (): string => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const validateSpecialNotes = (notes: string): string | undefined => {
+  if (!notes || notes.length === 0) return undefined;
+  const trimmed = notes.trim();
+  if (trimmed.length === 0) {
+    return 'Special notes cannot consist of empty spaces only.';
+  }
+  if (trimmed.length <= 2) {
+    return 'Special notes must contain more than 2 characters.';
+  }
+  const alphabetMatches = trimmed.match(/[a-zA-Z]/g);
+  const alphabetCount = alphabetMatches ? alphabetMatches.length : 0;
+  if (alphabetCount < 2) {
+    return 'Special notes must contain at least 2 letters (alphabets).';
+  }
+  return undefined;
+};
+
 export const BookDriverPage: React.FC = () => {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const company = useAuthStore((state) => state.company);
   const logout = useAuthStore((state) => state.logout);
 
-  const companyName = company?.companyName || user?.companyName || 'ABC Technologies';
+  const companyName = company?.companyName || user?.companyName || user?.name || '';
   const userRole = user?.role || 'Transport Admin';
 
   // Navigation & Shell State
@@ -41,20 +73,12 @@ export const BookDriverPage: React.FC = () => {
 
   // 1. Transit Mode State: Currently Point-to-Point only
   const [transitMode, setTransitMode] = useState<TransitMode>('point-to-point');
-  const [pickupLocation, setPickupLocation] = useState('HQ Campus, Gate 2');
-  const [pickupCoords, setPickupCoords] = useState<LocationCoordinate>({
-    address: 'HQ Campus, Gate 2',
-    lat: 12.9716,
-    lng: 77.5946,
-  });
-  const [destinationLocation, setDestinationLocation] = useState('Kempegowda Airport, Terminal 1');
-  const [destinationCoords, setDestinationCoords] = useState<LocationCoordinate>({
-    address: 'Kempegowda Airport, Terminal 1',
-    lat: 13.1986,
-    lng: 77.7066,
-  });
-  const [pickupDate, setPickupDate] = useState('2026-10-05');
-  const [pickupTime, setPickupTime] = useState('14:30');
+  const [pickupLocation, setPickupLocation] = useState('');
+  const [pickupCoords, setPickupCoords] = useState<LocationCoordinate | undefined>(undefined);
+  const [destinationLocation, setDestinationLocation] = useState('');
+  const [destinationCoords, setDestinationCoords] = useState<LocationCoordinate | undefined>(undefined);
+  const [pickupDate, setPickupDate] = useState('');
+  const [pickupTime, setPickupTime] = useState('');
 
   // 2. Special Notes & Trip Instructions State
   const [tripNotes, setTripNotes] = useState('');
@@ -73,6 +97,8 @@ export const BookDriverPage: React.FC = () => {
     tripNotes?: string;
   }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [submittedStatus, setSubmittedStatus] = useState<string>('RECEIVED');
   const [successModalOpen, setSuccessModalOpen] = useState(false);
   const [generatedBookingRef, setGeneratedBookingRef] = useState('');
 
@@ -89,9 +115,14 @@ export const BookDriverPage: React.FC = () => {
       newErrors.destinationLocation = 'Drop location is required.';
     }
 
-    // 3. Reporting Date mandatory
+    // 3. Reporting Date mandatory & must be today or after
     if (!pickupDate || !pickupDate.trim()) {
       newErrors.pickupDate = 'Reporting date is required.';
+    } else {
+      const todayStr = getTodayLocalDateStr();
+      if (pickupDate < todayStr) {
+        newErrors.pickupDate = 'Reporting date must be today or a future date.';
+      }
     }
 
     // 4. Reporting Time mandatory
@@ -99,13 +130,11 @@ export const BookDriverPage: React.FC = () => {
       newErrors.pickupTime = 'Reporting time is required.';
     }
 
-    // 5. Special Notes: optional, but if entered, must contain at least 2 characters and no empty spaces allowed
+    // 5. Special Notes: optional, but if entered, must contain letters and more than 2 characters
     if (tripNotes && tripNotes.length > 0) {
-      const trimmedNotes = tripNotes.trim();
-      if (trimmedNotes.length === 0) {
-        newErrors.tripNotes = 'Special notes cannot consist of empty spaces only.';
-      } else if (trimmedNotes.length < 2) {
-        newErrors.tripNotes = 'Special notes must contain at least 2 characters.';
+      const notesError = validateSpecialNotes(tripNotes);
+      if (notesError) {
+        newErrors.tripNotes = notesError;
       }
     }
 
@@ -128,22 +157,95 @@ export const BookDriverPage: React.FC = () => {
     }
   };
 
-  const handleSubmitBooking = () => {
+  const submitTripRequest = async (isDraft: boolean) => {
+    setServerError(null);
+
     if (!validateForm()) {
+      toast.error(
+        isDraft
+          ? 'Please fill in required fields before saving as draft template.'
+          : 'Please fill in all mandatory fields before submitting your order.',
+        'Form Incomplete'
+      );
       return;
     }
+
     setIsSubmitting(true);
-    setTimeout(() => {
+
+    try {
+      const payload: CreateTripRequestPayload = {
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: pickupLocation.trim(),
+        pickupLatitude: pickupCoords?.lat ?? 12.9716,
+        pickupLongitude: pickupCoords?.lng ?? 77.5946,
+        dropAddress: destinationLocation.trim(),
+        dropLatitude: destinationCoords?.lat ?? 13.1986,
+        dropLongitude: destinationCoords?.lng ?? 77.7066,
+        date: pickupDate.trim(),
+        time: pickupTime.trim(),
+        vehicleType: vehicleCategory,
+        automatic: transmission === 'automatic',
+        isElectric: fuelType === 'electric',
+        draft: isDraft,
+        ...(tripNotes && tripNotes.trim().length > 0
+          ? { note: tripNotes.trim() }
+          : {}),
+      };
+
+      const response = await createTripRequestApi(payload);
+      const tripRequest = response.data?.tripRequest;
+      const orderRef = tripRequest?.code || tripRequest?.id || `#ORD-${Math.floor(8000 + Math.random() * 1000)}`;
+      const status = tripRequest?.status || (isDraft ? 'DRAFT' : 'RECEIVED');
+
+      if (isDraft) {
+        toast.success(
+          `Draft template ${orderRef} saved successfully to your corporate catalog!`,
+          'Draft Template Saved'
+        );
+      } else {
+        setGeneratedBookingRef(orderRef);
+        setSubmittedStatus(status);
+        setSuccessModalOpen(true);
+
+        toast.success(
+          `Driver order ${orderRef} submitted successfully! Central operations has received your request.`,
+          'Order Received'
+        );
+      }
+    } catch (err: unknown) {
+      console.error(`[BookDriverPage] ${isDraft ? 'Save draft' : 'API submission'} failed:`, err);
+
+      let errorMessage = `An unexpected error occurred while ${
+        isDraft ? 'saving your draft template' : 'submitting your trip request'
+      }.`;
+
+      if (err instanceof TripRequestApiError) {
+        errorMessage = err.message;
+
+        if (err.details && Array.isArray(err.details)) {
+          const mappedErrors: typeof errors = {};
+          err.details.forEach((item) => {
+            if (item.field === 'pickupAddress') mappedErrors.pickupLocation = item.message;
+            if (item.field === 'dropAddress') mappedErrors.destinationLocation = item.message;
+            if (item.field === 'date') mappedErrors.pickupDate = item.message;
+            if (item.field === 'time') mappedErrors.pickupTime = item.message;
+            if (item.field === 'note' || item.field === 'notes') mappedErrors.tripNotes = item.message;
+          });
+          setErrors((prev) => ({ ...prev, ...mappedErrors }));
+        }
+      } else if (err instanceof Error) {
+        errorMessage = err.message;
+      }
+
+      setServerError(errorMessage);
+      toast.error(errorMessage, isDraft ? 'Draft Save Failed' : 'Order Submission Failed');
+    } finally {
       setIsSubmitting(false);
-      const randomRef = `#REQ-${Math.floor(8000 + Math.random() * 1000)}`;
-      setGeneratedBookingRef(randomRef);
-      setSuccessModalOpen(true);
-    }, 700);
+    }
   };
 
-  const handleSaveDraft = () => {
-    alert('Transportation request template saved to draft catalog successfully!');
-  };
+  const handleSubmitBooking = () => submitTripRequest(false);
+  const handleSaveDraft = () => submitTripRequest(true);
 
   const activeVehicle = VEHICLE_CATEGORIES.find((v) => v.id === vehicleCategory) || VEHICLE_CATEGORIES[1];
 
@@ -187,6 +289,28 @@ export const BookDriverPage: React.FC = () => {
           <div className="booking-main-grid">
             {/* Left Column: Multi-step Form Blocks */}
             <div className="booking-form-stack">
+              {/* Server Error Alert Banner */}
+              {serverError && (
+                <div
+                  role="alert"
+                  className="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-start gap-3 text-rose-800 text-xs sm:text-sm animate-in fade-in"
+                >
+                  <AlertCircle className="text-rose-600 shrink-0 mt-0.5" size={18} />
+                  <div className="flex-1">
+                    <strong className="font-bold">Failed to submit driver order request:</strong>
+                    <p className="mt-0.5 text-rose-700 font-medium">{serverError}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setServerError(null)}
+                    className="text-rose-400 hover:text-rose-600 font-bold p-1 rounded hover:bg-rose-100 transition cursor-pointer"
+                    aria-label="Dismiss error"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
+
               {/* Block 1: Booking Transit Mode */}
               <BookingTransitModeSection
                 transitMode={transitMode}
@@ -194,6 +318,7 @@ export const BookDriverPage: React.FC = () => {
                 pickupLocation={pickupLocation}
                 onPickupLocationChange={(val) => {
                   setPickupLocation(val);
+                  if (serverError) setServerError(null);
                   if (errors.pickupLocation) {
                     setErrors((prev) => ({ ...prev, pickupLocation: undefined }));
                   }
@@ -203,6 +328,7 @@ export const BookDriverPage: React.FC = () => {
                 destinationLocation={destinationLocation}
                 onDestinationLocationChange={(val) => {
                   setDestinationLocation(val);
+                  if (serverError) setServerError(null);
                   if (errors.destinationLocation) {
                     setErrors((prev) => ({ ...prev, destinationLocation: undefined }));
                   }
@@ -212,13 +338,20 @@ export const BookDriverPage: React.FC = () => {
                 pickupDate={pickupDate}
                 onPickupDateChange={(val) => {
                   setPickupDate(val);
-                  if (errors.pickupDate) {
-                    setErrors((prev) => ({ ...prev, pickupDate: undefined }));
+                  if (serverError) setServerError(null);
+                  if (val) {
+                    const todayStr = getTodayLocalDateStr();
+                    if (val < todayStr) {
+                      setErrors((prev) => ({ ...prev, pickupDate: 'Reporting date must be today or a future date.' }));
+                      return;
+                    }
                   }
+                  setErrors((prev) => ({ ...prev, pickupDate: undefined }));
                 }}
                 pickupTime={pickupTime}
                 onPickupTimeChange={(val) => {
                   setPickupTime(val);
+                  if (serverError) setServerError(null);
                   if (errors.pickupTime) {
                     setErrors((prev) => ({ ...prev, pickupTime: undefined }));
                   }
@@ -231,18 +364,9 @@ export const BookDriverPage: React.FC = () => {
                 notes={tripNotes}
                 onNotesChange={(val) => {
                   setTripNotes(val);
-                  if (val.length > 0) {
-                    const trimmed = val.trim();
-                    if (trimmed.length === 0) {
-                      setErrors((prev) => ({ ...prev, tripNotes: 'Special notes cannot consist of empty spaces only.' }));
-                    } else if (trimmed.length < 2) {
-                      setErrors((prev) => ({ ...prev, tripNotes: 'Special notes must contain at least 2 characters.' }));
-                    } else {
-                      setErrors((prev) => ({ ...prev, tripNotes: undefined }));
-                    }
-                  } else {
-                    setErrors((prev) => ({ ...prev, tripNotes: undefined }));
-                  }
+                  if (serverError) setServerError(null);
+                  const notesError = validateSpecialNotes(val);
+                  setErrors((prev) => ({ ...prev, tripNotes: notesError }));
                 }}
                 error={errors.tripNotes}
               />
@@ -284,12 +408,14 @@ export const BookDriverPage: React.FC = () => {
         isOpen={successModalOpen}
         onClose={() => setSuccessModalOpen(false)}
         bookingRef={generatedBookingRef}
+        status={submittedStatus}
         vehicleName={activeVehicle.name}
         transmission={transmission}
         fuelType={fuelType}
         reportingDate={pickupDate}
         reportingTime={pickupTime}
         pickupLocation={pickupLocation}
+        destinationLocation={destinationLocation}
         tripNotes={tripNotes}
         onGoToDashboard={() => {
           setSuccessModalOpen(false);

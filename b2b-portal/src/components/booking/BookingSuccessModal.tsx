@@ -1,16 +1,27 @@
-import React from 'react';
-import { CheckCircle2, Copy, ArrowRight, ShieldCheck, Calendar, MapPin, User, Car, Clock, FileText } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  CheckCircle2,
+  Copy,
+  ArrowRight,
+  ShieldCheck,
+  Calendar,
+  Car,
+  Clock,
+  FileText,
+} from 'lucide-react';
 
 export interface BookingSuccessModalProps {
   isOpen: boolean;
   onClose: () => void;
   bookingRef: string;
+  status?: string;
   vehicleName: string;
   transmission?: 'automatic' | 'manual';
   fuelType?: string;
   reportingDate: string;
   reportingTime: string;
   pickupLocation: string;
+  destinationLocation?: string;
   passengerName?: string;
   tripNotes?: string;
   onGoToDashboard: () => void;
@@ -20,17 +31,19 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
   isOpen,
   onClose,
   bookingRef,
+  status = 'RECEIVED',
   vehicleName,
   transmission,
   fuelType,
   reportingDate,
   reportingTime,
   pickupLocation,
-  passengerName,
+  destinationLocation,
+  passengerName: _passengerName,
   tripNotes,
   onGoToDashboard,
 }) => {
-  const [copied, setCopied] = React.useState(false);
+  const [copied, setCopied] = useState(false);
 
   if (!isOpen) return null;
 
@@ -42,105 +55,135 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+      className="success-modal-overlay"
       role="dialog"
       aria-modal="true"
       aria-labelledby="success-modal-title"
     >
-      <div className="bg-white rounded-2xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-100 flex flex-col gap-5">
+      <div className="success-modal-card">
         {/* Header Icon & Title */}
-        <div className="text-center flex flex-col items-center">
-          <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-3 ring-8 ring-emerald-50">
+        <div className="success-modal-header">
+          <div className="success-modal-icon-badge">
             <CheckCircle2 size={32} />
           </div>
-          <h2 id="success-modal-title" className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-            Driver Order Request Submitted!
+          <h2 id="success-modal-title" className="success-modal-title">
+            Driver Order Submitted!
           </h2>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Submitted to Central Operations Desk for review &amp; quotation.
+          <p className="success-modal-subtitle">
+            Your trip request has been received by Central Operations for review &amp; driver assignment.
           </p>
         </div>
 
-        {/* Reference Badge Card */}
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex items-center justify-between">
+        {/* Order Reference Card */}
+        <div className="success-modal-ref-card">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Order Reference
-            </div>
-            <div className="text-lg font-black font-mono text-slate-900">
-              {bookingRef}
-            </div>
+            <div className="success-modal-ref-label">Order Reference Code</div>
+            <div className="success-modal-ref-code">{bookingRef}</div>
           </div>
           <button
             type="button"
             onClick={handleCopyRef}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+            className="success-modal-copy-btn"
+            title="Copy order reference to clipboard"
           >
             <Copy size={13} />
-            <span>{copied ? 'Copied!' : 'Copy Ref'}</span>
+            <span>{copied ? 'Copied!' : 'Copy Code'}</span>
           </button>
         </div>
 
-        {/* Quick Recap */}
-        <div className="space-y-2 text-xs text-slate-600 border border-slate-100 rounded-xl p-3.5 bg-slate-50/50">
-          <div className="flex items-center gap-2">
-            <Car size={14} className="text-slate-400 shrink-0" />
-            <span className="font-semibold text-slate-800">
-              {vehicleName}
-              {transmission ? ` • ${transmission === 'automatic' ? 'Automatic (Gearless)' : 'Manual (Geared)'}` : ''}
-              {fuelType ? ` • ${fuelType === 'electric' ? 'EV (ELECTRIC)' : 'NON-ELECTRIC'}` : ''}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Calendar size={14} className="text-slate-400 shrink-0" />
-            <span>{reportingDate} at {reportingTime}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <MapPin size={14} className="text-slate-400 shrink-0" />
-            <span className="truncate">{pickupLocation || 'Grand Hyatt Executive Lobby'}</span>
-          </div>
-          {passengerName && (
-            <div className="flex items-center gap-2">
-              <User size={14} className="text-slate-400 shrink-0" />
-              <span>Passenger: {passengerName}</span>
+        {/* Structured Order Details Card */}
+        <div className="success-modal-details-card">
+          {/* Route Section */}
+          <div className="success-modal-route-block">
+            <div className="success-modal-route-point">
+              <div className="success-modal-route-dot pickup" />
+              <div className="success-modal-route-info">
+                <div className="success-modal-route-tag">Pickup Location</div>
+                <div className="success-modal-route-address">
+                  {pickupLocation || 'Specified Pickup Point'}
+                </div>
+              </div>
             </div>
-          )}
-          {tripNotes && (
-            <div className="flex items-start gap-2">
+
+            <div className="success-modal-route-point">
+              <div className="success-modal-route-dot drop" />
+              <div className="success-modal-route-info">
+                <div className="success-modal-route-tag">Drop Destination</div>
+                <div className="success-modal-route-address">
+                  {destinationLocation || 'Specified Destination'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 2-Column Meta Grid */}
+          <div className="success-modal-meta-grid">
+            <div className="success-modal-meta-item">
+              <Calendar size={15} className="success-modal-meta-icon" />
+              <div>
+                <div className="success-modal-meta-label">Schedule</div>
+                <div className="success-modal-meta-val">
+                  {reportingDate ? new Date(reportingDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Date set'}
+                  {reportingTime ? ` • ${reportingTime}` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div className="success-modal-meta-item">
+              <Car size={15} className="success-modal-meta-icon" />
+              <div>
+                <div className="success-modal-meta-label">Vehicle Tier</div>
+                <div className="success-modal-meta-val">
+                  {vehicleName || 'Standard Fleet'}
+                  {transmission ? ` • ${transmission === 'automatic' ? 'Auto' : 'Manual'}` : ''}
+                  {fuelType === 'electric' ? ' • EV' : ''}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Special Notes (if present) */}
+          {tripNotes && tripNotes.trim().length > 0 && (
+            <div className="success-modal-notes-block">
               <FileText size={14} className="text-slate-400 shrink-0 mt-0.5" />
-              <span className="truncate">Notes: {tripNotes}</span>
+              <div className="min-w-0 flex-1 leading-snug">
+                <span className="font-bold text-slate-700">Driver Notes: </span>
+                <span className="text-slate-600 italic">"{tripNotes}"</span>
+              </div>
             </div>
           )}
-          <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs font-bold text-slate-900">
-            <span>Quotation Status:</span>
-            <span className="inline-flex items-center gap-1.5 text-amber-800 font-bold bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 text-[11px]">
-              <Clock size={12} className="text-amber-600" />
-              <span>Pending Admin Review &amp; Quote</span>
+
+          {/* Status Row */}
+          <div className="success-modal-status-row">
+            <span className="text-xs font-bold text-slate-700">Order Status</span>
+            <span className="success-modal-status-pill">
+              <Clock size={12} className="text-amber-700" />
+              <span>{status || 'RECEIVED'}: Pending Review</span>
             </span>
           </div>
         </div>
 
-        {/* Admin Review & Quotation Notice */}
-        <div className="flex items-start gap-2.5 p-3 bg-indigo-50/70 border border-indigo-100 rounded-xl text-xs text-indigo-950">
-          <ShieldCheck size={16} className="text-indigo-600 shrink-0 mt-0.5" />
+        {/* Operations Notice Banner */}
+        <div className="success-modal-notice">
+          <ShieldCheck size={17} className="text-indigo-600 shrink-0 mt-0.5" />
           <span>
-            The admin desk will review your route details, calculate the trip amount, and accept the request. You will then receive a notification with the approved quote.
+            Operations will evaluate fleet availability, assign a certified corporate driver, and notify you as soon as the trip is dispatched.
           </span>
         </div>
 
-        {/* Actions */}
-        <div className="flex items-center gap-3 pt-2">
+        {/* Modal Action Buttons */}
+        <div className="success-modal-actions">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs sm:text-sm hover:bg-slate-50 transition cursor-pointer"
+            className="success-modal-btn-secondary"
           >
             Create Another Order
           </button>
           <button
             type="button"
             onClick={onGoToDashboard}
-            className="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 text-white font-bold text-xs sm:text-sm shadow-md hover:bg-indigo-700 transition flex items-center justify-center gap-2 cursor-pointer"
+            className="success-modal-btn-primary"
           >
             <span>Back to Dashboard</span>
             <ArrowRight size={15} />

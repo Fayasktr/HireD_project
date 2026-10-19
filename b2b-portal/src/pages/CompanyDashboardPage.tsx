@@ -39,7 +39,7 @@ export const CompanyDashboardPage: React.FC = () => {
   });
 
   const activeCompany = profileQuery.data?.data || company;
-  const companyName = activeCompany?.companyName || user?.companyName || 'ABC Technologies';
+  const companyName = activeCompany?.companyName || user?.companyName || user?.name || '';
   const userRole = user?.role || 'Transport Admin';
 
   // Interactive UI State

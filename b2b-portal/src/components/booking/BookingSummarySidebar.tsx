@@ -4,6 +4,8 @@ import {
   Zap,
   Shield,
   Clock,
+  Loader2,
+  Navigation,
 } from 'lucide-react';
 import type {
   VehicleCategory,
@@ -71,6 +73,18 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
     return Math.max(10, Math.round(distanceKm * 2.1 + 6));
   }, [distanceKm]);
 
+  const formattedEta = React.useMemo(() => {
+    if (etaMinutes < 60) {
+      return `${etaMinutes} mins`;
+    }
+    const hours = Math.floor(etaMinutes / 60);
+    const remainingMins = etaMinutes % 60;
+    if (remainingMins === 0) {
+      return `${hours} hr${hours > 1 ? 's' : ''}`;
+    }
+    return `${hours} hr ${remainingMins} min${remainingMins > 1 ? 's' : ''}`;
+  }, [etaMinutes]);
+
   return (
     <aside className="booking-summary-column" aria-label="Booking Summary">
       {/* 1. Main Booking Summary Card */}
@@ -87,22 +101,36 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
             <div className="w-2.5 h-2.5 rounded-full bg-blue-600 mt-1 shrink-0 ring-4 ring-blue-100" />
             <div className="timeline-step-content">
               <div className="timeline-step-label">
-                <span>Pickup • {reportingTime || '14:30'}</span>
+                <span>Pickup • {reportingTime || 'Time not set'}</span>
                 <span className="font-semibold text-slate-700">
-                  {reportingDate ? new Date(reportingDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Oct 5'}
+                  {reportingDate ? new Date(reportingDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Date not set'}
                 </span>
               </div>
               <div className="timeline-step-location" title={pickupLocation}>
-                {pickupLocation || 'HQ Campus, Tech Park'}
+                {pickupLocation || 'Select pickup location'}
               </div>
             </div>
           </div>
 
           {/* Connector Line with Distance / ETA */}
           <div className="timeline-connector">
-            <span className="timeline-distance-pill">
-              [L: ~{distanceKm} km • Est. {etaMinutes} mins]
-            </span>
+            {pickupLocation && destinationLocation ? (
+              <span
+                className="timeline-distance-pill"
+                title={`Road distance: ~${distanceKm} km • Estimated travel time: ~${formattedEta}`}
+              >
+                <Navigation size={11} className="text-blue-600 shrink-0" />
+                <span>~{distanceKm} km</span>
+                <span className="text-slate-300">•</span>
+                <Clock size={11} className="text-slate-500 shrink-0" />
+                <span>Est. {formattedEta}</span>
+              </span>
+            ) : (
+              <span className="timeline-distance-pill text-slate-400">
+                <Clock size={11} className="text-slate-400 shrink-0" />
+                <span>Route calculation pending</span>
+              </span>
+            )}
           </div>
 
           {/* Destination Step */}
@@ -113,7 +141,7 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
                 <span>Destination</span>
               </div>
               <div className="timeline-step-location" title={destinationLocation}>
-                {destinationLocation || 'Kempegowda Airport, T1'}
+                {destinationLocation || 'Select destination location'}
               </div>
             </div>
           </div>
@@ -158,10 +186,13 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
           type="button"
           disabled={isSubmitting}
           onClick={onSubmit}
-          className="btn-submit-booking cursor-pointer"
+          className={`btn-submit-booking ${isSubmitting ? 'opacity-80 cursor-not-allowed' : 'cursor-pointer'}`}
         >
           {isSubmitting ? (
-            <span>Submitting Order...</span>
+            <span className="inline-flex items-center gap-2">
+              <Loader2 size={15} className="animate-spin text-white" />
+              <span>Submitting Order...</span>
+            </span>
           ) : (
             <>
               <Send size={15} />
@@ -173,8 +204,9 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
         {/* Save as Draft Link */}
         <button
           type="button"
+          disabled={isSubmitting}
           onClick={onSaveDraft}
-          className="btn-draft-template"
+          className={`btn-draft-template ${isSubmitting ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''}`}
         >
           Save as Draft Template
         </button>

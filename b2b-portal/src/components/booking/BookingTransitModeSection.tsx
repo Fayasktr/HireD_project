@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Clock, Calendar, MapPin } from 'lucide-react';
 import type { TransitMode, LocationCoordinate } from './bookingTypes';
 import { LocationPickerModal } from './LocationPickerModal';
@@ -26,6 +26,14 @@ export interface BookingTransitModeSectionProps {
   };
 }
 
+const getTodayDateStr = (): string => {
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps> = ({
   pickupLocation,
   onPickupLocationChange,
@@ -42,6 +50,29 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
   errors,
 }) => {
   const [activePicker, setActivePicker] = useState<'pickup' | 'destination' | null>(null);
+  const dateInputRef = useRef<HTMLInputElement>(null);
+  const timeInputRef = useRef<HTMLInputElement>(null);
+  const [todayStr] = useState<string>(() => getTodayDateStr());
+
+  const handleOpenDatePicker = () => {
+    if (dateInputRef.current) {
+      try {
+        dateInputRef.current.showPicker();
+      } catch {
+        dateInputRef.current.focus();
+      }
+    }
+  };
+
+  const handleOpenTimePicker = () => {
+    if (timeInputRef.current) {
+      try {
+        timeInputRef.current.showPicker();
+      } catch {
+        timeInputRef.current.focus();
+      }
+    }
+  };
 
   return (
     <section className="booking-section-card" aria-labelledby="section-route-schedule-title">
@@ -67,7 +98,6 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
                 <span>PICKUP LOCATION</span>
                 <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
               </label>
-              <span className="text-[11.5px] text-slate-400 font-medium">Reporting Point</span>
             </div>
             <div
               className={`form-input-container group cursor-pointer hover:border-indigo-400 transition ${
@@ -98,7 +128,6 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
                 <span>DROP LOCATION</span>
                 <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
               </label>
-              <span className="text-[11.5px] text-slate-400 font-medium">Trip Destination</span>
             </div>
             <div
               className={`form-input-container group cursor-pointer hover:border-indigo-400 transition ${
@@ -132,16 +161,29 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
                 <span>REPORTING DATE</span>
                 <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
               </label>
-              <span className="text-[11.5px] text-slate-400 font-medium">Pickup Schedule</span>
             </div>
-            <div className={`form-input-container ${errors?.pickupDate ? 'has-error' : ''}`}>
+            <div
+              className={`form-input-container cursor-pointer hover:border-indigo-400 transition ${
+                errors?.pickupDate ? 'has-error' : ''
+              }`}
+              onClick={handleOpenDatePicker}
+            >
               <Calendar size={15} className={errors?.pickupDate ? 'text-rose-500 shrink-0' : 'text-slate-400 shrink-0'} />
               <input
+                ref={dateInputRef}
                 id="pickup-date-input"
                 type="date"
+                min={todayStr}
                 value={pickupDate}
                 onChange={(e) => onPickupDateChange(e.target.value)}
-                className="font-medium"
+                onClick={(e) => {
+                  try {
+                    e.currentTarget.showPicker();
+                  } catch {
+                    // Fallback
+                  }
+                }}
+                className="font-medium cursor-pointer"
               />
             </div>
             {errors?.pickupDate && (
@@ -157,16 +199,28 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
                 <span>REPORTING TIME</span>
                 <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
               </label>
-              <span className="text-[11.5px] text-slate-400 font-medium">Reporting Window</span>
             </div>
-            <div className={`form-input-container ${errors?.pickupTime ? 'has-error' : ''}`}>
+            <div
+              className={`form-input-container cursor-pointer hover:border-indigo-400 transition ${
+                errors?.pickupTime ? 'has-error' : ''
+              }`}
+              onClick={handleOpenTimePicker}
+            >
               <Clock size={15} className={errors?.pickupTime ? 'text-rose-500 shrink-0' : 'text-slate-400 shrink-0'} />
               <input
+                ref={timeInputRef}
                 id="pickup-time-input"
                 type="time"
                 value={pickupTime}
                 onChange={(e) => onPickupTimeChange(e.target.value)}
-                className="font-medium"
+                onClick={(e) => {
+                  try {
+                    e.currentTarget.showPicker();
+                  } catch {
+                    // Fallback
+                  }
+                }}
+                className="font-medium cursor-pointer"
               />
             </div>
             {errors?.pickupTime && (

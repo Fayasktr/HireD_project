@@ -1,0 +1,131 @@
+/**
+ * ==============================================================================
+ * Admin Orders Domain Service
+ * File: admin-orders.service.ts
+ *
+ * Implements business logic and domain state machine for ADM-012 (US-032).
+ * Adheres to GEMINI.md Commandment 2 (Clean Architecture), Commandment 4 (State Machine),
+ * and Commandment 5 (Security). Zero @prisma/client imports.
+ * ==============================================================================
+ */
+
+import crypto from 'node:crypto';
+import {
+  AdminOrderResponseDto,
+  CreateAdminOrderDto,
+  IAdminOrdersRepository,
+  IAdminOrdersService,
+  OrderStatus,
+  OrderSource,
+} from '../types/admin-orders.types.js';
+import { NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
+import { estimateTransit } from '../../../shared/utils/distance.util.js';
+
+/**
+ * Service orchestrating manual order intake, pricing desk assignments, and validation
+ */
+export class AdminOrdersService implements IAdminOrdersService {
+  constructor(private readonly repo: IAdminOrdersRepository) {}
+
+  /**
+   * Generates a unique, collisions-checked order code formatted as ORD-YYYYMMDD-XXXX
+   */
+  private async generateOrderCode(): Promise<string> {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const dateStr = `${yyyy}${mm}${dd}`;
+
+    let code = `ORD-${dateStr}-${crypto.randomInt(1000, 10000)}`;
+    let attempts = 0;
+    const maxAttempts = 10;
+
+    while (await this.repo.existsByCode(code)) {
+      attempts++;
+      if (attempts >= maxAttempts) {
+        throw new Error('Failed to generate a unique order code after maximum attempts');
+      }
+      code = `ORD-${dateStr}-${crypto.randomInt(1000, 10000)}`;
+    }
+
+    return code;
+  }
+
+  /**
+   * Intakes a manual phone/WhatsApp order on behalf of an active corporate company
+   */
+  public async createOrder(dto: CreateAdminOrderDto): Promise<AdminOrderResponseDto> {
+    // 1. Verify company exists
+    const company = await this.repo.findCompanyById(dto.companyId);
+    if (!company) {
+      throw new NotFoundError('Corporate company not found');
+    }
+
+    // 2. Verify company is active
+    if (!company.isActive) {
+      throw new BadRequestError('Corporate company account is inactive and cannot place orders');
+    }
+
+    // 3. Calculate distanceKm and etaMinutes using Haversine formula
+    const { distanceKm, etaMinutes } = estimateTransit(
+      { latitude: dto.pickupLatitude, longitude: dto.pickupLongitude },
+      { latitude: dto.dropLatitude, longitude: dto.dropLongitude }
+    );
+
+    // 4. Generate unique order code: ORD-YYYYMMDD-XXXX
+    const code = await this.generateOrderCode();
+
+    // 5. Handle status, OTP, and fare confirmation based on amount availability
+    const hasAmount = dto.amount !== undefined && dto.amount !== null;
+    let status: OrderStatus;
+    let deliveryOtp: string | null;
+    let fareConfirmedAt: Date | null;
+    let amount: number | null;
+
+    if (hasAmount) {
+      status = OrderStatus.ACCEPTED;
+      deliveryOtp = crypto.randomInt(1000, 10000).toString();
+      fareConfirmedAt = new Date();
+      amount = dto.amount!;
+    } else {
+      status = OrderStatus.RECEIVED;
+      deliveryOtp = null;
+      fareConfirmedAt = null;
+      amount = null;
+    }
+
+    // Coerce scheduledAt to Date if provided as string
+    const scheduledAt = dto.scheduledAt instanceof Date ? dto.scheduledAt : new Date(dto.scheduledAt);
+
+    // 6. Save order via repository
+    const order = await this.repo.createOrder({
+      code,
+      status,
+      source: dto.source ?? OrderSource.PHONE_WHATSAPP,
+      companyId: dto.companyId,
+      tripType: dto.tripType ?? 'POINT_TO_POINT',
+      pickupAddress: dto.pickupAddress,
+      pickupLatitude: dto.pickupLatitude,
+      pickupLongitude: dto.pickupLongitude,
+      dropAddress: dto.dropAddress,
+      dropLatitude: dto.dropLatitude,
+      dropLongitude: dto.dropLongitude,
+      scheduledAt,
+      vehicleNeeded: dto.vehicleNeeded,
+      automatic: dto.automatic ?? false,
+      isElectric: dto.isElectric ?? false,
+      contactName: dto.contactName,
+      contactPhone: dto.contactPhone,
+      notes: dto.notes ?? null,
+      distanceKm,
+      etaMinutes,
+      amount,
+      fareConfirmedAt,
+      deliveryOtp,
+    });
+
+    // 7. Return clean JSON representation
+    return order.toJSON();
+  }
+}

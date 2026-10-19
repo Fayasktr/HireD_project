@@ -1,0 +1,36 @@
+/**
+ * ==============================================================================
+ * Admin Orders HTTP Controller
+ * File: admin-orders.controller.ts
+ *
+ * Implements IAdminOrdersController for handling HTTP transport for ADM-012.
+ * Adheres strictly to GEMINI.md Commandment 2 (HTTP transport only, no business logic).
+ * ==============================================================================
+ */
+
+import { Request, Response, NextFunction } from 'express';
+import { IAdminOrdersController, IAdminOrdersService } from '../types/admin-orders.types.js';
+
+/**
+ * Controller exposing endpoints for administrative order intake
+ */
+export class AdminOrdersController implements IAdminOrdersController {
+  constructor(private readonly service: IAdminOrdersService) {}
+
+  /**
+   * Handles POST /api/v1/admin/orders
+   * Creates a manual order intake and responds with 201 Created
+   */
+  public async createOrder(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const order = await this.service.createOrder(req.body);
+
+      res.status(201).json({
+        status: 'success',
+        data: order,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+}

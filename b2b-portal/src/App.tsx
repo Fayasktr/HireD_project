@@ -6,6 +6,7 @@ import { CompanySetupPasswordPage } from './pages/CompanySetupPasswordPage';
 import { CompanyForgotPasswordPage } from './pages/CompanyForgotPasswordPage';
 import { CompanyResetPasswordPage } from './pages/CompanyResetPasswordPage';
 import { CompanyDashboardPage } from './pages/CompanyDashboardPage';
+import { ActiveTripsPage } from './pages/ActiveTripsPage';
 import './App.css';
 
 export const App: React.FC = () => {
@@ -39,6 +40,9 @@ export const App: React.FC = () => {
 
           {/* Forward Page: Company Operations Dashboard */}
           <Route path="/dashboard" element={<CompanyDashboardPage />} />
+
+          {/* Active Trips & Live Dispatch Route */}
+          <Route path="/active-trips" element={<ActiveTripsPage />} />
 
           {/* Default route forwards to /login */}
           <Route path="/" element={<Navigate to="/login" replace />} />

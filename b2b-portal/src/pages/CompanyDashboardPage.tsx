@@ -97,7 +97,7 @@ export const CompanyDashboardPage: React.FC = () => {
             <div className="pt-2 flex flex-wrap gap-3">
               <button
                 type="button"
-                onClick={() => alert('Dispatching real-time corporate route coordination.')}
+                onClick={() => navigate('/active-trips')}
                 className="inline-flex items-center gap-2 bg-white text-indigo-600 hover:bg-slate-100 text-sm font-semibold px-4 py-2.5 rounded-xl shadow-xs transition"
               >
                 <span>Live Route Monitor</span>

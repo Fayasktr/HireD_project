@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error.js';
 import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
 import {
@@ -29,9 +29,12 @@ export class CompanyTripRequestsService {
 
   // generate order code
   private generateOrderCode(): string {
-    const prefix = Date.now().toString(36).toUpperCase();
-    const suffix = randomUUID().slice(0, 4).toUpperCase();
-    return `ORD-${prefix}-${suffix}`;
+    const now = new Date();
+    const yy = String(now.getFullYear()).slice(-2);
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const randomSuffix = randomInt(1000, 10000);
+    return `ORD-${yy}${mm}${dd}-${randomSuffix}`;
   }
 
   // submit new trip request

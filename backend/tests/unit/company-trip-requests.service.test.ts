@@ -43,7 +43,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     const result = await service.createTripRequest(companyId, payload);
 
     expect(result.id).toBeDefined();
-    expect(result.code).toMatch(/^ORD-/);
+    expect(result.code).toMatch(/^ORD-\d{6}-\d{4}$/);
     expect(result.status).toBe(OrderStatus.RECEIVED);
     expect(result.source).toBe(OrderSource.B2B_PORTAL);
     expect(result.companyId).toBe(companyId);
@@ -165,7 +165,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     });
 
     expect(draft.id).toBeDefined();
-    expect(draft.code).toMatch(/^ORD-/);
+    expect(draft.code).toMatch(/^ORD-\d{6}-\d{4}$/);
     expect(draft.status).toBe(OrderStatus.DRAFT);
     expect(draft.pickupAddress).toBe('Infopark Kochi');
     expect(draft.vehicleNeeded).toBe('sedan');

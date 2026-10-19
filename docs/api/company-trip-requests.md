@@ -112,7 +112,7 @@ Content-Type: application/json
   "data": {
     "tripRequest": {
       "id": "7b0a70f4-5fc7-4581-8071-897db674d812",
-      "code": "ORD-MOGV4F-9A2B",
+      "code": "ORD-261019-4821",
       "status": "RECEIVED",
       "source": "B2B_PORTAL",
       "companyId": "c0000000-0000-0000-0000-000000000001",
@@ -172,7 +172,7 @@ Authorization: Bearer <companyAccessToken>
     "tripRequests": [
       {
         "id": "7b0a70f4-5fc7-4581-8071-897db674d812",
-        "code": "ORD-MOGV4F-9A2B",
+        "code": "ORD-261019-4821",
         "status": "RECEIVED",
         "source": "B2B_PORTAL",
         "companyId": "c0000000-0000-0000-0000-000000000001",
@@ -236,7 +236,7 @@ Authorization: Bearer <companyAccessToken>
   "data": {
     "tripRequest": {
       "id": "7b0a70f4-5fc7-4581-8071-897db674d812",
-      "code": "ORD-MOGV4F-9A2B",
+      "code": "ORD-261019-4821",
       "status": "RECEIVED",
       "source": "B2B_PORTAL",
       "companyId": "c0000000-0000-0000-0000-000000000001",
@@ -315,7 +315,7 @@ All fields in the payload are optional:
   "data": {
     "tripRequest": {
       "id": "e2f1a3b4-1111-2222-3333-444455556666",
-      "code": "ORD-M4F001-A1B2",
+      "code": "ORD-261019-4821",
       "status": "DRAFT",
       "source": "B2B_PORTAL",
       "companyId": "c0000000-0000-0000-0000-000000000001",
@@ -415,7 +415,7 @@ Content-Type: application/json
   "data": {
     "tripRequest": {
       "id": "e2f1a3b4-1111-2222-3333-444455556666",
-      "code": "ORD-M4F001-A1B2",
+      "code": "ORD-261019-4821",
       "status": "RECEIVED",
       "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
       "dropAddress": "Cochin International Airport",

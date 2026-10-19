@@ -278,7 +278,55 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       telemetry: telemetryInfo,
     };
   }
+
+  // retrieve order with associated trip details for delivery OTP and status validation
+  public async findOrderWithTrip(
+    id: string,
+    companyId: string
+  ): Promise<{
+    id: string;
+    code: string;
+    status: OrderStatus;
+    companyId: string | null;
+    trip: {
+      id: string;
+      status: string;
+      dropOtp: string | null;
+    } | null;
+  } | null> {
+    const record = this.store.get(id);
+    if (!record || record.companyId !== companyId) {
+      return null;
+    }
+
+    const trip = this.trips.get(id) ?? Array.from(this.trips.values()).find((t: any) => t.orderId === id);
+
+    return {
+      id: record.id,
+      code: record.code,
+      status: record.status,
+      companyId: record.companyId,
+      trip: trip
+        ? {
+            id: trip.id ?? id,
+            status: trip.status ?? 'ASSIGNED',
+            dropOtp: trip.dropOtp ?? null,
+          }
+        : null,
+    };
+  }
+
+  // update drop OTP on trip in memory
+  public async updateTripDropOtp(tripId: string, dropOtp: string): Promise<void> {
+    const trip =
+      this.trips.get(tripId) ??
+      Array.from(this.trips.values()).find((t: any) => t.id === tripId || t.orderId === tripId);
+    if (trip) {
+      trip.dropOtp = dropOtp;
+    }
+  }
 }
+
 
 
 

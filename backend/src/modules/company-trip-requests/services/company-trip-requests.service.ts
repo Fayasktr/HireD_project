@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error.js';
 import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
 import {
@@ -8,6 +9,7 @@ import {
   OrderStatus,
   OrderSource,
   OrderTrackingDetails,
+  OrderDeliveryOtpDetails,
 } from '../types/company-trip-requests.types.js';
 import { createCompanyTripRequestSchema } from '../validations/company-trip-requests.validation.js';
 import { estimateTransit } from '../../../shared/utils/distance.util.js';
@@ -347,5 +349,48 @@ export class CompanyTripRequestsService {
     }
     return tracking;
   }
+
+  // retrieve 4-digit delivery OTP for active in-transit order (CMP-007 / US-057)
+  public async getOrderDeliveryOtp(
+    companyId: string,
+    id: string
+  ): Promise<OrderDeliveryOtpDetails> {
+    const order = await this.repository.findOrderWithTrip(id, companyId);
+    if (!order) {
+      throw new NotFoundError('Order', id);
+    }
+
+    if (
+      order.status === OrderStatus.DRAFT ||
+      order.status === OrderStatus.RECEIVED ||
+      order.status === OrderStatus.REJECTED
+    ) {
+      throw new BadRequestError('Delivery OTP is generated only after order acceptance');
+    }
+
+    if (
+      order.status === OrderStatus.CANCELLED ||
+      (order.trip && (order.trip.status === 'CLOSED' || order.trip.status === 'CANCELLED'))
+    ) {
+      throw new BadRequestError('Order is already concluded');
+    }
+
+    let deliveryOtp = order.trip?.dropOtp;
+    if (!deliveryOtp) {
+      deliveryOtp = String(randomInt(1000, 10000));
+      if (order.trip?.id) {
+        await this.repository.updateTripDropOtp(order.trip.id, deliveryOtp);
+      }
+    }
+
+    return {
+      orderId: order.id,
+      orderCode: order.code,
+      deliveryOtp,
+      instructions:
+        'Provide this 4-digit OTP to the receiving consignee. The driver must enter this OTP to complete delivery verification.',
+    };
+  }
 }
+
 

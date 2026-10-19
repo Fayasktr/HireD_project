@@ -18,6 +18,18 @@ export interface ICompanyTripRequestsRepository {
   findById(id: string): Promise<CompanyTripRequestEntity | null>;
   findByIdAndCompanyId(id: string, companyId: string): Promise<CompanyTripRequestEntity | null>;
   findOrderTracking(id: string, companyId: string): Promise<OrderTrackingDetails | null>;
+  findOrderWithTrip(id: string, companyId: string): Promise<{
+    id: string;
+    code: string;
+    status: OrderStatus;
+    companyId: string | null;
+    trip: {
+      id: string;
+      status: string;
+      dropOtp: string | null;
+    } | null;
+  } | null>;
+  updateTripDropOtp(tripId: string, dropOtp: string): Promise<void>;
   findByCompanyId(
     companyId: string,
     options?: ListCompanyTripRequestsQuery
@@ -246,6 +258,65 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       driver: driverInfo,
       telemetry: telemetryInfo,
     };
+  }
+
+  // retrieve order with associated trip details for delivery OTP and status validation
+  public async findOrderWithTrip(
+    id: string,
+    companyId: string
+  ): Promise<{
+    id: string;
+    code: string;
+    status: OrderStatus;
+    companyId: string | null;
+    trip: {
+      id: string;
+      status: string;
+      dropOtp: string | null;
+    } | null;
+  } | null> {
+    const record = await this.prisma.order.findFirst({
+      where: { id, companyId },
+      select: {
+        id: true,
+        code: true,
+        status: true,
+        companyId: true,
+        trip: {
+          select: {
+            id: true,
+            status: true,
+            dropOtp: true,
+          },
+        },
+      },
+    });
+
+    if (!record) {
+      return null;
+    }
+
+    return {
+      id: record.id,
+      code: record.code,
+      status: record.status as OrderStatus,
+      companyId: record.companyId,
+      trip: record.trip
+        ? {
+            id: record.trip.id,
+            status: record.trip.status,
+            dropOtp: record.trip.dropOtp,
+          }
+        : null,
+    };
+  }
+
+  // update drop OTP on trip
+  public async updateTripDropOtp(tripId: string, dropOtp: string): Promise<void> {
+    await this.prisma.trip.update({
+      where: { id: tripId },
+      data: { dropOtp },
+    });
   }
 
   // list orders for company

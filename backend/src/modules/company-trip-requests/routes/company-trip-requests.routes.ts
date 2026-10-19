@@ -70,6 +70,12 @@ export function createCompanyTripRequestsRouter(
     asyncHandler(controller.trackOrder.bind(controller))
   );
 
+  // get active order delivery otp (CMP-007 / US-057)
+  router.get(
+    '/:id/otp',
+    asyncHandler(controller.getOrderDeliveryOtp.bind(controller))
+  );
+
   // get single trip request details
   router.get(
     '/:id',

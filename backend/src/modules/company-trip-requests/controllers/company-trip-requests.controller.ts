@@ -231,6 +231,33 @@ export class CompanyTripRequestsController {
       }
     }
   }
+
+  // retrieve 4-digit delivery OTP for active in-transit order (CMP-007 / US-057)
+  public async getOrderDeliveryOtp(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const { id } = req.params;
+      const result = await this.service.getOrderDeliveryOtp(companyId, id);
+
+      sendSuccess(
+        res,
+        result,
+        'Delivery OTP retrieved successfully.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
 }
+
 
 

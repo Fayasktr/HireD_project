@@ -204,3 +204,11 @@ export interface OrderTrackingDetails {
   driver: OrderDriverInfo | null;
   telemetry: OrderTelemetryInfo | null;
 }
+
+export interface OrderDeliveryOtpDetails {
+  orderId: string;
+  orderCode: string;
+  deliveryOtp: string;
+  instructions: string;
+}
+

@@ -364,5 +364,188 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
       expect(tracking.steps[3].timestamp).toBeTruthy();
     });
   });
+
+  describe('Active Order Delivery OTP Retrieval (CMP-007 / US-057)', () => {
+    let activeOrderId: string;
+    let receivedOrderId: string;
+    let foreignOrderId: string;
+    const foreignCompanyId = '8c59ef73-4f3b-5ea0-b807-1fac8052c3f2';
+
+    beforeEach(async () => {
+      // Received order (not accepted yet)
+      const receivedOrder = await orderRepo.create({
+        code: 'ORD-261020-0021',
+        companyId,
+        status: 'RECEIVED' as any,
+        source: 'DIRECT_COMPANY' as any,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Warehouse A',
+        dropAddress: 'Warehouse B',
+      });
+      receivedOrderId = receivedOrder.id;
+
+      // Active accepted order with ongoing trip
+      const activeOrder = await orderRepo.create({
+        code: 'ORD-261020-0022',
+        companyId,
+        status: 'ACCEPTED' as any,
+        source: 'DIRECT_COMPANY' as any,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Plot 42, KINFRA Hi-Tech Park, Kalamassery',
+        dropAddress: 'Apex Distribution Center, Willingdon Island',
+      });
+      activeOrderId = activeOrder.id;
+
+      // Attach trip with dropOtp
+      orderRepo.trips.set(activeOrderId, {
+        id: 'trip-active-001',
+        orderId: activeOrderId,
+        status: 'ONGOING',
+        dropOtp: '4892',
+      });
+
+      // Foreign company order
+      const foreignOrder = await orderRepo.create({
+        code: 'ORD-261020-0099',
+        companyId: foreignCompanyId,
+        status: 'ACCEPTED' as any,
+        source: 'DIRECT_COMPANY' as any,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Secret Dock',
+        dropAddress: 'Confidential Site',
+      });
+      foreignOrderId = foreignOrder.id;
+    });
+
+    it('rejects GET /api/v1/company/orders/:id/otp with 401 when unauthenticated', async () => {
+      const res = await request(app)
+        .get(`/api/v1/company/orders/${activeOrderId}/otp`)
+        .expect(401);
+
+      expect(res.body.success).toBe(false);
+    });
+
+    it('enforces IDOR protection: returns 404 when requesting OTP for foreign company order', async () => {
+      const res = await request(app)
+        .get(`/api/v1/company/orders/${foreignOrderId}/otp`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(404);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('NOT_FOUND');
+    });
+
+    it('returns 404 when order ID does not exist in the database', async () => {
+      const nonExistentId = '00000000-0000-0000-0000-000000000000';
+      const res = await request(app)
+        .get(`/api/v1/company/orders/${nonExistentId}/otp`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(404);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('NOT_FOUND');
+    });
+
+    it('rejects with 400 when order is in RECEIVED status (prior to dispatcher acceptance)', async () => {
+      const res = await request(app)
+        .get(`/api/v1/company/orders/${receivedOrderId}/otp`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(400);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.message).toBe('Delivery OTP is generated only after order acceptance');
+    });
+
+    it('rejects with 400 when order is REJECTED', async () => {
+      await orderRepo.update(receivedOrderId, { status: 'REJECTED' as any });
+
+      const res = await request(app)
+        .get(`/api/v1/company/orders/${receivedOrderId}/otp`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(400);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.message).toBe('Delivery OTP is generated only after order acceptance');
+    });
+
+    it('rejects with 400 when order is CANCELLED', async () => {
+      await orderRepo.update(activeOrderId, { status: 'CANCELLED' as any });
+
+      const res = await request(app)
+        .get(`/api/v1/company/orders/${activeOrderId}/otp`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(400);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.message).toBe('Order is already concluded');
+    });
+
+    it('rejects with 400 when order trip is CLOSED (already delivered)', async () => {
+      orderRepo.trips.set(activeOrderId, {
+        id: 'trip-active-001',
+        orderId: activeOrderId,
+        status: 'CLOSED',
+        dropOtp: '4892',
+      });
+
+      const res = await request(app)
+        .get(`/api/v1/company/orders/${activeOrderId}/otp`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(400);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.message).toBe('Order is already concluded');
+    });
+
+    it('successfully retrieves delivery OTP and instructions for active in-transit order', async () => {
+      const res = await request(app)
+        .get(`/api/v1/company/orders/${activeOrderId}/otp`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.orderId).toBe(activeOrderId);
+      expect(res.body.data.orderCode).toBe('ORD-261020-0022');
+      expect(res.body.data.deliveryOtp).toBe('4892');
+      expect(res.body.data.instructions).toContain('Provide this 4-digit OTP to the receiving consignee');
+    });
+
+    it('generates 4-digit OTP if not yet assigned on trip and persists it idempotently', async () => {
+      const newOrder = await orderRepo.create({
+        code: 'ORD-261020-0023',
+        companyId,
+        status: 'ACCEPTED' as any,
+        source: 'DIRECT_COMPANY' as any,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Depot X',
+        dropAddress: 'Depot Y',
+      });
+      orderRepo.trips.set(newOrder.id, {
+        id: 'trip-new-001',
+        orderId: newOrder.id,
+        status: 'ASSIGNED',
+        dropOtp: null,
+      });
+
+      // First call generates OTP
+      const res1 = await request(app)
+        .get(`/api/v1/company/orders/${newOrder.id}/otp`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(200);
+
+      expect(res1.body.success).toBe(true);
+      const generatedOtp = res1.body.data.deliveryOtp;
+      expect(generatedOtp).toMatch(/^\d{4}$/);
+
+      // Second call must return the identical OTP (idempotency)
+      const res2 = await request(app)
+        .get(`/api/v1/company/orders/${newOrder.id}/otp`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(200);
+
+      expect(res2.body.data.deliveryOtp).toBe(generatedOtp);
+    });
+  });
 });
+
 

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { tokenStorage, decodeJwtPayload } from '../services/tokenStorage';
 
 export interface CompanyUser {
   id?: string;
@@ -30,51 +31,71 @@ interface AuthState {
   tempPassword: string | null;
   user: CompanyUser | null;
   company: CompanyDetails | null;
+
+  // Actions
   login: (
     user: CompanyUser,
     accessToken?: string,
-    company?: CompanyDetails
+    company?: CompanyDetails,
+    refreshToken?: string
   ) => void;
   setSetupSession: (payload: SetupSessionPayload) => void;
   clearSetupSession: () => void;
   logout: () => void;
+  checkAuthValidity: () => boolean;
+  syncFromStorage: () => void;
 }
 
-const getStoredAccessToken = (): string | null => {
-  try {
-    return localStorage.getItem('hired_auth_token');
-  } catch {
-    return null;
-  }
-};
+// Rehydrate state synchronously from storage to guarantee zero-flash on refresh
+const initialHasActiveToken = tokenStorage.hasValidActiveToken();
+const initialAccessToken = initialHasActiveToken ? tokenStorage.getAccessToken() : null;
+const initialSetupToken = tokenStorage.getSetupToken();
+const initialStoredUser = initialHasActiveToken ? tokenStorage.getUserProfile() : null;
 
-const getStoredSetupToken = (): string | null => {
-  try {
-    return sessionStorage.getItem('hired_setup_token');
-  } catch {
-    return null;
-  }
-};
+// Read user (strictly name and email) from storage or fallback to token claims
+let initialUser: CompanyUser | null = initialStoredUser;
+if (!initialUser && initialAccessToken) {
+  const jwtClaims = decodeJwtPayload<{
+    email?: string;
+    role?: string;
+    sub?: string;
+    id?: string;
+    name?: string;
+    companyName?: string;
+  }>(initialAccessToken);
 
-export const useAuthStore = create<AuthState>((set) => ({
-  isAuthenticated: Boolean(getStoredAccessToken()),
-  accessToken: getStoredAccessToken(),
-  setupToken: getStoredSetupToken(),
+  if (jwtClaims?.email) {
+    initialUser = {
+      email: jwtClaims.email,
+      name: jwtClaims.name || jwtClaims.companyName || '',
+    };
+  }
+}
+
+export const useAuthStore = create<AuthState>((set, get) => ({
+  isAuthenticated: initialHasActiveToken,
+  accessToken: initialAccessToken,
+  setupToken: initialSetupToken,
   tempPassword: null,
-  user: null,
+  user: initialUser,
   company: null,
 
-  login: (user, accessToken, company) => {
+  login: (user, accessToken, company, refreshToken) => {
     if (accessToken) {
-      try {
-        localStorage.setItem('hired_auth_token', accessToken);
-      } catch {
-        // Ignore storage access errors
-      }
+      tokenStorage.setAccessToken(accessToken);
     }
+    if (refreshToken) {
+      tokenStorage.setRefreshToken(refreshToken);
+    }
+    tokenStorage.setUserProfile(user);
+    if (company) {
+      tokenStorage.setCompanyDetails(company);
+    }
+    tokenStorage.clearSetupToken();
+
     set({
       isAuthenticated: true,
-      accessToken: accessToken || null,
+      accessToken: accessToken || tokenStorage.getAccessToken(),
       user,
       company: company || null,
       setupToken: null,
@@ -83,25 +104,26 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   setSetupSession: ({ setupToken, tempPassword, email, company }) => {
-    try {
-      sessionStorage.setItem('hired_setup_token', setupToken);
-    } catch {
-      // Ignore storage access errors
+    tokenStorage.setSetupToken(setupToken);
+
+    const syntheticUser: CompanyUser | null = email
+      ? { email, companyName: company?.companyName }
+      : null;
+
+    if (company) {
+      tokenStorage.setCompanyDetails(company);
     }
+
     set({
       setupToken,
       tempPassword: tempPassword || null,
       company: company || null,
-      user: email ? { email, companyName: company?.companyName } : null,
+      user: syntheticUser,
     });
   },
 
   clearSetupSession: () => {
-    try {
-      sessionStorage.removeItem('hired_setup_token');
-    } catch {
-      // Ignore storage access errors
-    }
+    tokenStorage.clearSetupToken();
     set({
       setupToken: null,
       tempPassword: null,
@@ -109,12 +131,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   logout: () => {
-    try {
-      localStorage.removeItem('hired_auth_token');
-      sessionStorage.removeItem('hired_setup_token');
-    } catch {
-      // Ignore storage access errors
-    }
+    tokenStorage.clearAll();
     set({
       isAuthenticated: false,
       accessToken: null,
@@ -124,7 +141,72 @@ export const useAuthStore = create<AuthState>((set) => ({
       company: null,
     });
   },
+
+  checkAuthValidity: () => {
+    const isValid = tokenStorage.hasValidActiveToken();
+    if (!isValid && get().isAuthenticated) {
+      get().logout();
+      return false;
+    }
+    return isValid;
+  },
+
+  syncFromStorage: () => {
+    const hasValidToken = tokenStorage.hasValidActiveToken();
+    if (!hasValidToken) {
+      set({
+        isAuthenticated: false,
+        accessToken: null,
+        user: null,
+        company: null,
+        setupToken: tokenStorage.getSetupToken(),
+      });
+      return;
+    }
+
+    const token = tokenStorage.getAccessToken();
+    let userFromToken: CompanyUser | null = get().user;
+    if (!userFromToken && token) {
+      const claims = decodeJwtPayload<{
+        email?: string;
+        role?: string;
+        sub?: string;
+        id?: string;
+        name?: string;
+        companyName?: string;
+      }>(token);
+
+      if (claims?.email) {
+        userFromToken = {
+          id: claims.sub || claims.id,
+          email: claims.email,
+          name: claims.name,
+          role: claims.role,
+          companyName: claims.companyName,
+        };
+      }
+    }
+
+    set({
+      isAuthenticated: true,
+      accessToken: token,
+      user: userFromToken,
+      setupToken: tokenStorage.getSetupToken(),
+    });
+  },
 }));
 
-export default useAuthStore;
+// Cross-tab synchronization: If a user signs out in another tab, sync state immediately
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (
+      event.key === 'hired_auth_token' ||
+      event.key === 'hired_user' ||
+      event.key === null
+    ) {
+      useAuthStore.getState().syncFromStorage();
+    }
+  });
+}
 
+export default useAuthStore;

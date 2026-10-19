@@ -6,6 +6,7 @@ vi.hoisted(() => {
   process.env.ONBOARDING_JWT_SECRET = 'test-onboarding-secret-at-least-16-chars';
   process.env.JWT_ACCESS_SECRET = 'test-access-secret-at-least-16-chars';
   process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-at-least-16-chars';
+  process.env.JWT_PASSWORD_RESET_SECRET = 'test-password-reset-secret-at-least-16-chars';
 });
 const { createVerification } = vi.hoisted(() => ({
   createVerification: vi.fn().mockResolvedValue({ status: 'pending' }),
@@ -24,6 +25,7 @@ function makeRepository(existing = false): IDriverAuthRepository {
     findByEmailOrPhone: vi.fn().mockResolvedValue(existing ? { ...driver, id: 'existing' } : null),
     findByEmail: vi.fn().mockResolvedValue(null),
     findByPhone: vi.fn().mockResolvedValue(existing ? { ...driver, id: 'existing' } : null),
+    findById: vi.fn().mockResolvedValue(null),
     findProfileById: vi.fn().mockResolvedValue(null),
     createDriver: vi.fn().mockResolvedValue(driver),
     createRefreshToken: vi.fn().mockResolvedValue(undefined),
@@ -41,6 +43,7 @@ function makeSessionRepository(driver: DriverRecord): IDriverAuthRepository {
     findByEmailOrPhone: vi.fn().mockResolvedValue(null),
     findByEmail: vi.fn().mockResolvedValue(driver),
     findByPhone: vi.fn().mockResolvedValue(driver),
+    findById: vi.fn().mockResolvedValue(driver),
     findProfileById: vi.fn().mockResolvedValue(null),
     createDriver: vi.fn().mockResolvedValue(driver),
     createRefreshToken: vi.fn(async (driverId, tokenHash, expiresAt) => {
@@ -112,11 +115,13 @@ describe('Driver authentication', () => {
     const service = new DriverAuthService(repository);
     const session = await service.login({ email: 'driver@example.com', password: 'password123' });
 
-    await service.resetPassword({ phone: '+919999999999', otp: '123456', newPassword: 'new-password123' });
+    const { resetToken } = await service.verifyPasswordResetOtp({ phone: '+919999999999', otp: '123456' });
+    await service.resetPassword({ resetToken, newPassword: 'new-password123' });
 
     await expect(service.login({ email: 'driver@example.com', password: 'password123' })).rejects.toBeInstanceOf(UnauthorizedError);
     await expect(service.login({ email: 'driver@example.com', password: 'new-password123' })).resolves.toMatchObject({ driver: { id: 'driver-1' } });
     await expect(service.refresh({ refreshToken: session.refreshToken })).rejects.toBeInstanceOf(UnauthorizedError);
+    await expect(service.resetPassword({ resetToken, newPassword: 'another-password123' })).rejects.toBeInstanceOf(UnauthorizedError);
   });
 
   it('rejects an invalid onboarding token', async () => {

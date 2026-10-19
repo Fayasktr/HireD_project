@@ -4,14 +4,16 @@ import { twilioClient } from '../../../config/twilio.config.js';
 import { env } from '../../../config/env.config.js';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../../shared/errors/app.error.js';
 import { DriverRecord, IDriverAuthRepository } from '../repositories/driver-auth.repository.js';
-import { DriverLoginDto, DriverProfile, DriverRegistrationResult, DriverSessionResult, RefreshDriverTokenDto, RegisterDriverDto, ResetDriverPasswordDto, VerifyOtpDto } from '../types/driver-auth.types.js';
+import { DriverLoginDto, DriverProfile, DriverRegistrationResult, DriverSessionResult, RefreshDriverTokenDto, RegisterDriverDto, ResetDriverPasswordDto, VerifyDriverPasswordResetOtpDto, VerifyOtpDto } from '../types/driver-auth.types.js';
 import { OnboardingTokenIssuer, onboardingTokenService } from '../../driver-onboarding/services/onboarding-token.service.js';
 import { DriverTokenService, driverTokenService } from './driver-token.service.js';
+import { DriverPasswordResetTokenService, driverPasswordResetTokenService } from './driver-password-reset-token.service.js';
 
 export interface IDriverAuthService {
   sendOtp(phone: string): Promise<void>;
   verifyOtp(dto: VerifyOtpDto): Promise<void>;
   sendPasswordResetOtp(phone: string): Promise<void>;
+  verifyPasswordResetOtp(dto: VerifyDriverPasswordResetOtpDto): Promise<{ resetToken: string }>;
   resetPassword(dto: ResetDriverPasswordDto): Promise<void>;
   register(dto: RegisterDriverDto): Promise<DriverRegistrationResult>;
   login(dto: DriverLoginDto, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult>;
@@ -24,6 +26,7 @@ export class DriverAuthService implements IDriverAuthService {
     private readonly repository: IDriverAuthRepository,
     private readonly tokenIssuer: OnboardingTokenIssuer = onboardingTokenService,
     private readonly tokenService: DriverTokenService = driverTokenService,
+    private readonly passwordResetTokenService: DriverPasswordResetTokenService = driverPasswordResetTokenService,
   ) { }
   async sendOtp(phone: string): Promise<void> {
     const normalizedPhone = phone.trim();
@@ -54,13 +57,21 @@ export class DriverAuthService implements IDriverAuthService {
     if (env.NODE_ENV === 'development') return;
     await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verifications.create({ to: normalizedPhone, channel: 'sms' });
   }
-  async resetPassword(dto: ResetDriverPasswordDto): Promise<void> {
+  async verifyPasswordResetOtp(dto: VerifyDriverPasswordResetOtpDto): Promise<{ resetToken: string }> {
     const phone = dto.phone.trim();
     const driver = await this.repository.findByPhone(phone);
-    // Keep this generic: a valid OTP is required before account state is exposed.
     if (!driver) throw new UnauthorizedError('Invalid or expired phone OTP');
     if (driver.status === 'SUSPENDED') throw new ForbiddenError('Driver account is suspended');
     await this.verifyOtp({ phone, otp: dto.otp });
+    return { resetToken: await this.passwordResetTokenService.issue(driver.id, driver.passwordHash) };
+  }
+  async resetPassword(dto: ResetDriverPasswordDto): Promise<void> {
+    const verified = await this.passwordResetTokenService.verify(dto.resetToken);
+    const driver = await this.repository.findById(verified.driverId);
+    if (!driver || !this.passwordResetTokenService.matchesPasswordHash(verified.passwordHash, driver.passwordHash)) {
+      throw new UnauthorizedError('Invalid or expired password reset token');
+    }
+    if (driver.status === 'SUSPENDED') throw new ForbiddenError('Driver account is suspended');
     const passwordHash = await argon2.hash(dto.newPassword, { type: argon2.argon2id });
     await this.repository.updatePassword(driver.id, passwordHash);
     // A password reset ends every pre-existing session, including a stolen one.

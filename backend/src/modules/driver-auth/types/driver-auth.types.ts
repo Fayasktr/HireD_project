@@ -3,7 +3,8 @@ export interface DriverRegistrationResult { driverId: string; status: 'PENDING';
 export interface VerifyOtpDto { phone: string; otp: string; }
 export interface DriverLoginDto { email: string; password: string; }
 export interface RefreshDriverTokenDto { refreshToken: string; }
-export interface ResetDriverPasswordDto { phone: string; otp: string; newPassword: string; }
+export interface VerifyDriverPasswordResetOtpDto { phone: string; otp: string; }
+export interface ResetDriverPasswordDto { resetToken: string; newPassword: string; }
 
 export type DriverAuthStatus = 'PENDING_ONBOARDING' | 'PENDING_REVIEW' | 'ACTIVE' | 'SUSPENDED';
 

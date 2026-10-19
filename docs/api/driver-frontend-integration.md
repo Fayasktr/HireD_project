@@ -26,7 +26,8 @@ Every path below is relative to this origin. The currently available driver rout
 | Register a driver | `POST /api/v1/driver-auth/register` | None |
 | Log in | `POST /api/v1/driver-auth/login` | None |
 | Request password-reset OTP | `POST /api/v1/driver-auth/password-reset-otp` | None |
-| Reset password with OTP | `POST /api/v1/driver-auth/reset-password` | None |
+| Verify password-reset OTP | `POST /api/v1/driver-auth/verify-password-reset-otp` | None |
+| Set reset password | `POST /api/v1/driver-auth/reset-password` | Short-lived reset token in JSON body |
 | Refresh a session | `POST /api/v1/driver-auth/refresh` | Refresh token in JSON body |
 | Log out | `POST /api/v1/driver-auth/logout` | Refresh token in JSON body |
 | Load current driver | `GET /api/v1/driver-auth/me` | Access token |
@@ -235,14 +236,15 @@ an OTP and new-password form.
 2. Call `POST /api/v1/driver-auth/password-reset-otp` with `{ "phone": "+919999999999" }`.
 3. For every HTTP `200`, show the same confirmation—“If this phone number is registered, an OTP
    has been sent.”—and open the OTP form. Never reveal whether the phone belongs to a driver.
-4. Collect the six-digit OTP, a new password of at least eight characters, and a matching password
-   confirmation.
-5. Submit a single `POST /api/v1/driver-auth/reset-password` request:
+4. Collect the six-digit OTP and submit it to
+   `POST /api/v1/driver-auth/verify-password-reset-otp`. Retain the returned `data.resetToken`
+   only in memory.
+5. Collect a new password of at least eight characters and a matching confirmation, then submit
+   `POST /api/v1/driver-auth/reset-password`:
 
 ```json
 {
-  "phone": "+919999999999",
-  "otp": "123456",
+  "resetToken": "eyJ...",
   "newPassword": "new-password123"
 }
 ```

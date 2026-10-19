@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
-import { driverLoginSchema, refreshDriverTokenSchema, registerDriverSchema, resetDriverPasswordSchema, sendOtpSchema, verifyOtpSchema } from '../validations/driver-auth.validation.js';
+import { driverLoginSchema, refreshDriverTokenSchema, registerDriverSchema, resetDriverPasswordSchema, sendOtpSchema, verifyDriverPasswordResetOtpSchema, verifyOtpSchema } from '../validations/driver-auth.validation.js';
 import { IDriverAuthService } from '../services/driver-auth.service.js';
 export class DriverAuthController {
   constructor(private readonly service: IDriverAuthService) {}
@@ -19,6 +19,10 @@ export class DriverAuthController {
     const { phone } = sendOtpSchema.parse(req.body);
     await this.service.sendPasswordResetOtp(phone);
     sendSuccess(res, undefined, 'If this phone number is registered, an OTP has been sent');
+  }
+  async verifyPasswordResetOtp(req: Request, res: Response): Promise<void> {
+    const dto = verifyDriverPasswordResetOtpSchema.parse(req.body);
+    sendSuccess(res, await this.service.verifyPasswordResetOtp(dto), 'Password reset OTP verified');
   }
   async resetPassword(req: Request, res: Response): Promise<void> {
     const dto = resetDriverPasswordSchema.parse(req.body);

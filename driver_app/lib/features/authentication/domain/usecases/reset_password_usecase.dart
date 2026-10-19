@@ -8,12 +8,10 @@ class ResetPasswordUseCase {
   final AuthRepository _repository;
 
   Future<Either<Failure, Unit>> call({
-    required String phone,
-    required String otp,
+    required String resetToken,
     required String newPassword,
   }) => _repository.resetPassword(
-    phone: phone,
-    otp: otp,
+    resetToken: resetToken,
     newPassword: newPassword,
   );
 }

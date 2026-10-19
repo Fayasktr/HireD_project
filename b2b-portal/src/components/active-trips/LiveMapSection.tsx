@@ -9,7 +9,7 @@ import {
   Clock,
   Gauge,
   Navigation,
-  Plane,
+  X,
 } from 'lucide-react';
 import type { ActiveTripItem } from './activeTripsTypes';
 
@@ -17,11 +17,13 @@ interface LiveMapSectionProps {
   selectedTrip: ActiveTripItem;
   allTrips: ActiveTripItem[];
   onSelectTrip: (trip: ActiveTripItem) => void;
+  onClose?: () => void;
 }
 
 export const LiveMapSection: React.FC<LiveMapSectionProps> = ({
   selectedTrip,
   allTrips: _allTrips,
+  onClose,
 }) => {
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const [activeLayer, setActiveLayer] = useState<'standard' | 'satellite' | 'traffic'>('traffic');
@@ -54,15 +56,39 @@ export const LiveMapSection: React.FC<LiveMapSectionProps> = ({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => alert(`Opening live telemetry monitor for ${selectedTrip.tripCode}`)}
-          className="live-map-view-link"
-          style={{ background: 'none', border: 'none' }}
-        >
-          <span>View Full Map</span>
-          <ExternalLink size={13} />
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <button
+            type="button"
+            onClick={() => alert(`Opening live telemetry monitor for ${selectedTrip.tripCode}`)}
+            className="live-map-view-link"
+            style={{ background: 'none', border: 'none' }}
+          >
+            <span>View Full Map</span>
+            <ExternalLink size={13} />
+          </button>
+
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              title="Close Map"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 26,
+                height: 26,
+                borderRadius: 6,
+                border: '1px solid #CBD5E1',
+                backgroundColor: '#F8FAFC',
+                color: '#475569',
+                cursor: 'pointer',
+              }}
+            >
+              <X size={15} />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Map Canvas Viewport */}
@@ -129,7 +155,7 @@ export const LiveMapSection: React.FC<LiveMapSectionProps> = ({
               strokeWidth="3.5"
             />
 
-            {/* Airport Expressway (Bellary Rd NH 44 to BLR Airport) */}
+            {/* Outer Ring Road Expressway */}
             <path
               d="M 340 280 L 370 170 L 460 110 L 610 80 L 690 90"
               fill="none"
@@ -143,7 +169,7 @@ export const LiveMapSection: React.FC<LiveMapSectionProps> = ({
               strokeWidth="4"
             />
 
-            {/* Secondary roads */}
+            {/* Secondary connecting road grids */}
             <path
               d="M 100 240 L 750 290 M 150 120 L 680 440 M 340 80 L 400 480 M 520 100 L 530 460 M 260 180 L 720 220"
               fill="none"
@@ -169,7 +195,7 @@ export const LiveMapSection: React.FC<LiveMapSectionProps> = ({
             {isTrip1 ? (
               <>
                 <path
-                  d="M 230 390 L 260 340 L 320 310 L 370 280 L 370 170 L 460 110 L 610 80 L 690 90"
+                  d="M 230 390 L 260 340 L 320 310 L 370 280 L 420 260 L 520 340"
                   fill="none"
                   stroke="#3B50F0"
                   strokeWidth="5"
@@ -183,12 +209,12 @@ export const LiveMapSection: React.FC<LiveMapSectionProps> = ({
                 <text x="230" y="394" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="bold">
                   A
                 </text>
-                {/* Destination Airport Marker */}
-                <circle cx="690" cy="90" r="10" fill="#EF4444" />
-                <circle cx="690" cy="90" r="18" fill="#EF4444" fillOpacity="0.2" />
+                {/* Destination Tech Park Marker */}
+                <circle cx="520" cy="340" r="10" fill="#EF4444" />
+                <circle cx="520" cy="340" r="18" fill="#EF4444" fillOpacity="0.2" />
 
-                {/* Moving Vehicle Position on NH 44 */}
-                <g transform="translate(460, 110)">
+                {/* Moving Vehicle Position */}
+                <g transform="translate(370, 280)">
                   <circle cx="0" cy="0" r="16" fill="#3B50F0" fillOpacity="0.25" />
                   <circle cx="0" cy="0" r="12" fill="#2563EB" filter="url(#shadow)" />
                   <path d="M -5 -3 L 5 -3 L 6 3 L -6 3 Z M -4 -4 L 4 -4 L 3 -6 L -3 -6 Z" fill="#FFFFFF" />
@@ -223,66 +249,62 @@ export const LiveMapSection: React.FC<LiveMapSectionProps> = ({
         </div>
 
         {/* Floating Callout for Active Driver on Map */}
-        {isTrip1 && (
-          <div
-            className="map-driver-popup"
-            style={{
-              left: '52%',
-              top: '20%',
-              transform: 'translate(-50%, -100%)',
-            }}
-          >
-            <div className="popup-driver-name-row">
-              <span className="popup-driver-name">{selectedTrip.driver.name}</span>
-              <span className="popup-plate-badge">{selectedTrip.vehicle.licensePlate}</span>
-            </div>
-            <div className="popup-speed-row">
-              <span className="popup-speed">{selectedTrip.telemetry.speed}</span>
-              <span className="popup-eta-left">
-                {selectedTrip.telemetry.estimatedMinutes} mins remaining
-              </span>
-            </div>
-            {/* Pointer arrow below bubble */}
-            <div
-              style={{
-                position: 'absolute',
-                left: '50%',
-                bottom: -5,
-                width: 10,
-                height: 10,
-                backgroundColor: '#FFFFFF',
-                borderRight: '1px solid #CBD5E1',
-                borderBottom: '1px solid #CBD5E1',
-                transform: 'translateX(-50%) rotate(45deg)',
-              }}
-            />
+        <div
+          className="map-driver-popup"
+          style={{
+            left: isTrip1 ? '46%' : '66%',
+            top: isTrip1 ? '56%' : '62%',
+            transform: 'translate(-50%, -100%)',
+          }}
+        >
+          <div className="popup-driver-name-row">
+            <span className="popup-driver-name">{selectedTrip.driver.name}</span>
+            <span className="popup-plate-badge">{selectedTrip.vehicle.licensePlate}</span>
           </div>
-        )}
-
-        {/* Floating Destination Badge for Kempegowda Airport */}
-        {isTrip1 && (
+          <div className="popup-speed-row">
+            <span className="popup-speed">{selectedTrip.telemetry.speed}</span>
+            <span className="popup-eta-left">
+              {selectedTrip.telemetry.estimatedMinutes} mins remaining
+            </span>
+          </div>
+          {/* Pointer arrow below bubble */}
           <div
             style={{
               position: 'absolute',
-              right: 16,
-              top: 16,
-              backgroundColor: 'rgba(255, 255, 255, 0.95)',
-              borderRadius: 8,
-              padding: '6px 12px',
-              border: '1px solid #CBD5E1',
-              boxShadow: '0 2px 8px rgba(15, 23, 42, 0.1)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              fontSize: 12,
-              fontWeight: 800,
-              color: '#0F172A',
+              left: '50%',
+              bottom: -5,
+              width: 10,
+              height: 10,
+              backgroundColor: '#FFFFFF',
+              borderRight: '1px solid #CBD5E1',
+              borderBottom: '1px solid #CBD5E1',
+              transform: 'translateX(-50%) rotate(45deg)',
             }}
-          >
-            <Plane size={14} color="#3B50F0" />
-            <span>Kempegowda International Airport</span>
-          </div>
-        )}
+          />
+        </div>
+
+        {/* Floating Destination Badge */}
+        <div
+          style={{
+            position: 'absolute',
+            right: 16,
+            top: 16,
+            backgroundColor: 'rgba(255, 255, 255, 0.95)',
+            borderRadius: 8,
+            padding: '6px 12px',
+            border: '1px solid #CBD5E1',
+            boxShadow: '0 2px 8px rgba(15, 23, 42, 0.1)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            fontSize: 12,
+            fontWeight: 800,
+            color: '#0F172A',
+          }}
+        >
+          <MapPin size={14} color="#3B50F0" />
+          <span>{selectedTrip.destination.title}</span>
+        </div>
 
         {/* Floating Map Controls on Right */}
         <div className="map-controls-box">

@@ -309,13 +309,18 @@
 }
 
 /* ============================================================
-   MAIN 2-COLUMN LAYOUT
+   MAIN LAYOUT GRID
    ============================================================ */
 .active-trips-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   gap: 22px;
   align-items: start;
+  transition: all 0.3s ease;
+}
+
+.active-trips-grid.full-width {
+  grid-template-columns: 1fr;
 }
 
 @media (max-width: 1180px) {

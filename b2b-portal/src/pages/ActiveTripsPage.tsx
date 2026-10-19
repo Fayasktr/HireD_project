@@ -1,13 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  PhoneCall,
   Plus,
   Search,
   ChevronDown,
   Calendar,
-  Map,
-  List,
   Filter,
   CheckCircle,
   X,
@@ -18,8 +15,7 @@ import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
 import { DashboardTopbar } from '../components/dashboard/DashboardTopbar';
 import { ActiveTripCard } from '../components/active-trips/ActiveTripCard';
 import { LiveMapSection } from '../components/active-trips/LiveMapSection';
-import { ActiveTripsSummaryCard } from '../components/active-trips/ActiveTripsSummaryCard';
-import { INITIAL_ACTIVE_TRIPS, INITIAL_SUMMARY_METRICS } from '../components/active-trips/activeTripsData';
+import { INITIAL_ACTIVE_TRIPS } from '../components/active-trips/activeTripsData';
 import type { ActiveTripItem } from '../components/active-trips/activeTripsTypes';
 import { useAuthStore } from '../store/useAuthStore';
 import '../components/dashboard/dashboard.css';
@@ -36,12 +32,11 @@ export const ActiveTripsPage: React.FC = () => {
   // Navigation & Mobile state
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Trips State
+  // Trips State - Default to null so full-length cards are shown initially
   const [trips] = useState<ActiveTripItem[]>(INITIAL_ACTIVE_TRIPS);
-  const [selectedTripId, setSelectedTripId] = useState<string>(INITIAL_ACTIVE_TRIPS[0]?.id || '');
+  const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
   const [sortBy, setSortBy] = useState<'latest' | 'eta' | 'distance'>('latest');
 
   // Interactive Call / Message Modal State
@@ -83,8 +78,14 @@ export const ActiveTripsPage: React.FC = () => {
     });
   }, [trips, searchQuery, statusFilter]);
 
-  const selectedTrip =
-    trips.find((t) => t.id === selectedTripId) || trips[0];
+  const selectedTrip = selectedTripId
+    ? trips.find((t) => t.id === selectedTripId) || null
+    : null;
+
+  const handleTripCardClick = (tripId: string) => {
+    // If already selected, toggle off to return to full-length view; otherwise select
+    setSelectedTripId((prev) => (prev === tripId ? null : tripId));
+  };
 
   return (
     <div className="dashboard-shell">
@@ -182,24 +183,19 @@ export const ActiveTripsPage: React.FC = () => {
                 <rect x="140" y="25" width="26" height="40" fill="#CBD5E1" rx="2" />
                 {/* Sleek Modern Vehicle */}
                 <g transform="translate(190, 42)">
-                  {/* Car shadow */}
                   <ellipse cx="40" cy="24" rx="38" ry="4" fill="#64748B" fillOpacity="0.18" />
-                  {/* Car body */}
                   <path
                     d="M 5 18 C 10 10, 22 4, 38 4 C 54 4, 66 10, 72 18 L 76 20 C 78 22, 78 24, 75 25 L 5 25 C 2 25, 2 22, 5 20 Z"
                     fill="#3B50F0"
                   />
-                  {/* Windshield */}
                   <path
                     d="M 22 10 L 36 6 L 50 10 L 46 16 L 24 16 Z"
                     fill="#EFF6FF"
                   />
-                  {/* Wheels */}
                   <circle cx="20" cy="24" r="5" fill="#1E293B" />
                   <circle cx="20" cy="24" r="2.5" fill="#94A3B8" />
                   <circle cx="60" cy="24" r="5" fill="#1E293B" />
                   <circle cx="60" cy="24" r="2.5" fill="#94A3B8" />
-                  {/* Location pin above car */}
                   <g transform="translate(35, -12)">
                     <circle cx="5" cy="5" r="7" fill="#3B50F0" />
                     <circle cx="5" cy="5" r="3" fill="#FFFFFF" />
@@ -208,17 +204,8 @@ export const ActiveTripsPage: React.FC = () => {
               </svg>
             </div>
 
-            {/* Right Action Buttons */}
+            {/* Right Action: Only Book Another Driver button */}
             <div className="hero-banner-actions">
-              <button
-                type="button"
-                onClick={() => alert('Dispatching Priority 24/7 Operations Desk... Hotline: +91 80 4000 8899')}
-                className="btn-emergency-desk"
-              >
-                <PhoneCall size={15} color="#EF4444" />
-                <span>24/7 Ops Emergency Desk</span>
-              </button>
-
               <button
                 type="button"
                 onClick={() => navigate('/book-driver')}
@@ -287,38 +274,11 @@ export const ActiveTripsPage: React.FC = () => {
                 <ChevronDown size={13} color="#94A3B8" />
               </button>
             </div>
-
-            {/* Right: View Mode & Live Updates */}
-            <div className="toolbar-right-controls">
-              <div className="view-mode-toggle">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('map')}
-                  className={`view-mode-btn ${viewMode === 'map' ? 'active' : ''}`}
-                >
-                  <Map size={13} />
-                  <span>Map View</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('list')}
-                  className={`view-mode-btn ${viewMode === 'list' ? 'active' : ''}`}
-                >
-                  <List size={13} />
-                  <span>List View</span>
-                </button>
-              </div>
-
-              <div className="live-updates-tag">
-                <span className="hero-banner-live-dot" />
-                <span>Live Updates</span>
-              </div>
-            </div>
           </div>
 
-          {/* Main 2-Column Grid */}
-          <div className="active-trips-grid">
-            {/* Left Column: Trips List */}
+          {/* Main Content: Full-width when no map is open, 2-column when trip is selected */}
+          <div className={`active-trips-grid ${!selectedTrip ? 'full-width' : ''}`}>
+            {/* Left Column: Full-Length Active Trip Cards */}
             <div className="active-trips-list-column">
               <div className="active-trips-list-header">
                 <div className="active-trips-list-count">
@@ -379,8 +339,8 @@ export const ActiveTripsPage: React.FC = () => {
                     <ActiveTripCard
                       key={trip.id}
                       trip={trip}
-                      isSelected={selectedTrip.id === trip.id}
-                      onSelect={() => setSelectedTripId(trip.id)}
+                      isSelected={selectedTripId === trip.id}
+                      onSelect={() => handleTripCardClick(trip.id)}
                       onCallDriver={(t) => setActiveModalTrip({ trip: t, type: 'call' })}
                       onMessageDriver={(t) => setActiveModalTrip({ trip: t, type: 'message' })}
                     />
@@ -389,16 +349,15 @@ export const ActiveTripsPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Right Column: Live Map & Summary */}
-            {viewMode === 'map' && (
+            {/* Right Column: Live Map (Only shown when a trip is clicked) */}
+            {selectedTrip && (
               <div className="map-summary-stack">
                 <LiveMapSection
                   selectedTrip={selectedTrip}
                   allTrips={trips}
                   onSelectTrip={(t) => setSelectedTripId(t.id)}
+                  onClose={() => setSelectedTripId(null)}
                 />
-
-                <ActiveTripsSummaryCard metrics={INITIAL_SUMMARY_METRICS} />
               </div>
             )}
           </div>

@@ -4,7 +4,7 @@ export const INITIAL_ACTIVE_TRIPS: ActiveTripItem[] = [
   {
     id: 'trp-8492',
     tripCode: '#TRP-8492',
-    tripName: 'Airport Executive Drop',
+    tripName: 'Tech Park Executive Transit',
     status: 'IN_TRANSIT',
     statusLabel: 'IN TRANSIT',
     etaDisplay: '18 mins',
@@ -34,9 +34,9 @@ export const INITIAL_ACTIVE_TRIPS: ActiveTripItem[] = [
       {
         id: 't4',
         time: 'Est 15:10',
-        label: 'BLR Airport',
+        label: 'Innovation Hub',
         status: 'upcoming',
-        iconType: 'plane',
+        iconType: 'flag',
       },
     ],
     vehicle: {
@@ -50,8 +50,8 @@ export const INITIAL_ACTIVE_TRIPS: ActiveTripItem[] = [
       type: 'pickup',
     },
     destination: {
-      title: 'BLR Airport - Terminal 3',
-      subtitle: 'Departure Ramp',
+      title: 'Prestige Tech Park, Outer Ring Road',
+      subtitle: 'Building Alpha, West Wing',
       type: 'destination',
     },
     telemetry: {
@@ -75,14 +75,13 @@ export const INITIAL_ACTIVE_TRIPS: ActiveTripItem[] = [
       [12.9249, 77.6835], // ABC Tech (Bellandur)
       [12.9352, 77.6245], // Koramangala
       [12.9716, 77.5946], // MG Road / Central
-      [13.0358, 77.5970], // Hebbal Flyover
-      [13.1007, 77.5963], // Yelahanka
-      [13.1986, 77.7066], // Kempegowda Intl Airport
+      [13.0012, 77.6521], // Indiranagar
+      [12.9568, 77.7011], // Outer Ring Road / Tech Park
     ],
     originLocation: [12.9249, 77.6835],
-    currentLocation: [13.0358, 77.5970], // Currently near Hebbal
-    destinationLocation: [13.1986, 77.7066],
-    destinationName: 'Kempegowda International Airport',
+    currentLocation: [12.9716, 77.5946],
+    destinationLocation: [12.9568, 77.7011],
+    destinationName: 'Prestige Tech Park',
   },
   {
     id: 'trp-8495',

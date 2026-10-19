@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   Car,
-  Plane,
+  Building2,
   Flag,
   Check,
   MapPin,
@@ -97,19 +97,10 @@ export const ActiveTripCard: React.FC<ActiveTripCardProps> = ({
                     <Check size={14} strokeWidth={3} />
                   ) : isCurrent ? (
                     <Car size={14} />
-                  ) : step.iconType === 'plane' ? (
-                    <Plane size={13} />
                   ) : step.iconType === 'flag' ? (
                     <Flag size={13} />
                   ) : (
-                    <span
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: '50%',
-                        backgroundColor: '#94A3B8',
-                      }}
-                    />
+                    <Building2 size={13} />
                   )}
                 </div>
 

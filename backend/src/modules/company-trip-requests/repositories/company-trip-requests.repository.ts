@@ -6,6 +6,10 @@ import {
   ListCompanyTripRequestsQuery,
   OrderStatus,
   OrderSource,
+  OrderTrackingDetails,
+  OrderTrackingStep,
+  OrderDriverInfo,
+  OrderTelemetryInfo,
 } from '../types/company-trip-requests.types.js';
 
 // repository interface
@@ -13,6 +17,7 @@ export interface ICompanyTripRequestsRepository {
   create(data: CreateOrderRepoInput): Promise<CompanyTripRequestEntity>;
   findById(id: string): Promise<CompanyTripRequestEntity | null>;
   findByIdAndCompanyId(id: string, companyId: string): Promise<CompanyTripRequestEntity | null>;
+  findOrderTracking(id: string, companyId: string): Promise<OrderTrackingDetails | null>;
   findByCompanyId(
     companyId: string,
     options?: ListCompanyTripRequestsQuery
@@ -119,6 +124,128 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     }
 
     return this.toDomain(record);
+  }
+
+  // retrieve complete order live tracking stepper and driver telemetry
+  public async findOrderTracking(
+    id: string,
+    companyId: string
+  ): Promise<OrderTrackingDetails | null> {
+    const record = await this.prisma.order.findFirst({
+      where: { id, companyId },
+      include: {
+        trip: {
+          include: {
+            driver: {
+              select: {
+                id: true,
+                fullName: true,
+                phone: true,
+                vehicleModel: true,
+                vehicleNumber: true,
+                vehicleType: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!record) {
+      return null;
+    }
+
+    const trip = record.trip;
+    const driver = trip?.driver;
+
+    const isPlaced = true;
+    const isDispatched = !!trip;
+    const isInTransit = !!trip && (trip.status === 'ONGOING' || !!trip.startedAt || trip.status === 'CLOSED');
+    const isDelivered = trip?.status === 'CLOSED' || trip?.outcome === 'COMPLETED';
+
+    let currentStep = 'ORDER_PLACED';
+    if (record.status === 'CANCELLED') {
+      currentStep = 'CANCELLED';
+    } else if (record.status === 'REJECTED') {
+      currentStep = 'REJECTED';
+    } else if (isDelivered) {
+      currentStep = 'DELIVERED';
+    } else if (isInTransit) {
+      currentStep = 'IN_TRANSIT';
+    } else if (isDispatched) {
+      currentStep = 'DRIVER_DISPATCHED';
+    }
+
+    const steps: OrderTrackingStep[] = [
+      {
+        name: 'ORDER_PLACED',
+        completed: isPlaced,
+        timestamp: record.createdAt.toISOString(),
+      },
+      {
+        name: 'DRIVER_DISPATCHED',
+        completed: isDispatched,
+        timestamp: trip?.createdAt ? trip.createdAt.toISOString() : null,
+      },
+      {
+        name: 'IN_TRANSIT',
+        completed: isInTransit,
+        timestamp: trip?.startedAt ? trip.startedAt.toISOString() : null,
+      },
+      {
+        name: 'DELIVERED',
+        completed: isDelivered,
+        timestamp: trip?.completedAt
+          ? trip.completedAt.toISOString()
+          : trip?.endedAt
+          ? trip.endedAt.toISOString()
+          : null,
+      },
+    ];
+
+    let driverInfo: OrderDriverInfo | null = null;
+    if (driver) {
+      const rawPhone = driver.phone;
+      const maskedPhone =
+        rawPhone.length > 5
+          ? rawPhone.slice(0, 3) + '***' + rawPhone.slice(-3)
+          : rawPhone;
+
+      driverInfo = {
+        name: driver.fullName,
+        phone: maskedPhone,
+        vehicleModel: driver.vehicleModel ?? null,
+        vehicleNumber: driver.vehicleNumber ?? null,
+      };
+    }
+
+    let telemetryInfo: OrderTelemetryInfo | null = null;
+    if (trip && isInTransit) {
+      telemetryInfo = {
+        currentLatitude: trip.startLatitude
+          ? Number(trip.startLatitude)
+          : record.pickupLatitude
+          ? Number(record.pickupLatitude)
+          : null,
+        currentLongitude: trip.startLongitude
+          ? Number(trip.startLongitude)
+          : record.pickupLongitude
+          ? Number(record.pickupLongitude)
+          : null,
+        etaMinutesRemaining: record.etaMinutes ?? 15,
+        distanceRemainingKm: record.distanceKm ? Number(record.distanceKm) : null,
+      };
+    }
+
+    return {
+      orderId: record.id,
+      orderCode: record.code,
+      orderStatus: record.status,
+      currentStep,
+      steps,
+      driver: driverInfo,
+      telemetry: telemetryInfo,
+    };
   }
 
   // list orders for company

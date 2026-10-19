@@ -174,3 +174,33 @@ export interface ListCompanyTripRequestsQuery {
   status?: OrderStatus;
   search?: string;
 }
+
+export interface OrderTrackingStep {
+  name: 'ORDER_PLACED' | 'DRIVER_DISPATCHED' | 'IN_TRANSIT' | 'DELIVERED';
+  completed: boolean;
+  timestamp: string | null;
+}
+
+export interface OrderDriverInfo {
+  name: string;
+  phone: string;
+  vehicleModel: string | null;
+  vehicleNumber: string | null;
+}
+
+export interface OrderTelemetryInfo {
+  currentLatitude: number | null;
+  currentLongitude: number | null;
+  etaMinutesRemaining: number | null;
+  distanceRemainingKm: number | null;
+}
+
+export interface OrderTrackingDetails {
+  orderId: string;
+  orderCode: string;
+  orderStatus: string;
+  currentStep: string;
+  steps: OrderTrackingStep[];
+  driver: OrderDriverInfo | null;
+  telemetry: OrderTelemetryInfo | null;
+}

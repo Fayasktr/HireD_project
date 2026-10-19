@@ -7,11 +7,16 @@ import {
   OrderStatus,
   OrderSource,
   CompanyTripRequestProps,
+  OrderTrackingDetails,
+  OrderTrackingStep,
+  OrderDriverInfo,
+  OrderTelemetryInfo,
 } from '../../src/modules/company-trip-requests/index.js';
 
 // in-memory repository for tests
 export class InMemoryCompanyTripRequestsRepository implements ICompanyTripRequestsRepository {
   public store = new Map<string, CompanyTripRequestProps>();
+  public trips = new Map<string, any>();
 
   // map props to domain entity
   private toDomain(props: CompanyTripRequestProps): CompanyTripRequestEntity {
@@ -170,6 +175,110 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       .reverse();
     return matching[0] ?? null;
   }
+
+  // retrieve complete order live tracking stepper and driver telemetry
+  public async findOrderTracking(
+    id: string,
+    companyId: string
+  ): Promise<OrderTrackingDetails | null> {
+    const record = this.store.get(id);
+    if (!record || record.companyId !== companyId) {
+      return null;
+    }
+
+    const trip = this.trips.get(id) ?? Array.from(this.trips.values()).find((t: any) => t.orderId === id);
+    const driver = trip?.driver;
+
+    const isPlaced = true;
+    const isDispatched = !!trip;
+    const isInTransit = !!trip && (trip.status === 'ONGOING' || !!trip.startedAt || trip.status === 'CLOSED');
+    const isDelivered = record.status === 'DELIVERED' || trip?.status === 'CLOSED';
+
+    let currentStep = 'ORDER_PLACED';
+    if (record.status === 'CANCELLED') {
+      currentStep = 'CANCELLED';
+    } else if (record.status === 'REJECTED') {
+      currentStep = 'REJECTED';
+    } else if (isDelivered) {
+      currentStep = 'DELIVERED';
+    } else if (isInTransit) {
+      currentStep = 'IN_TRANSIT';
+    } else if (isDispatched) {
+      currentStep = 'DRIVER_DISPATCHED';
+    }
+
+    const steps: OrderTrackingStep[] = [
+      {
+        name: 'ORDER_PLACED',
+        completed: isPlaced,
+        timestamp: record.createdAt ? new Date(record.createdAt).toISOString() : new Date().toISOString(),
+      },
+      {
+        name: 'DRIVER_DISPATCHED',
+        completed: isDispatched,
+        timestamp: trip?.createdAt ? new Date(trip.createdAt).toISOString() : null,
+      },
+      {
+        name: 'IN_TRANSIT',
+        completed: isInTransit,
+        timestamp: trip?.startedAt ? new Date(trip.startedAt).toISOString() : null,
+      },
+      {
+        name: 'DELIVERED',
+        completed: isDelivered,
+        timestamp: trip?.completedAt
+          ? new Date(trip.completedAt).toISOString()
+          : trip?.endedAt
+          ? new Date(trip.endedAt).toISOString()
+          : null,
+      },
+    ];
+
+    let driverInfo: OrderDriverInfo | null = null;
+    if (driver) {
+      const rawPhone = driver.phone ?? '';
+      const maskedPhone =
+        rawPhone.length > 5
+          ? rawPhone.slice(0, 3) + '***' + rawPhone.slice(-3)
+          : rawPhone;
+
+      driverInfo = {
+        name: driver.fullName ?? driver.name ?? 'Driver',
+        phone: maskedPhone,
+        vehicleModel: driver.vehicleModel ?? null,
+        vehicleNumber: driver.vehicleNumber ?? null,
+      };
+    }
+
+    let telemetryInfo: OrderTelemetryInfo | null = null;
+    if (trip && isInTransit) {
+      telemetryInfo = {
+        currentLatitude: trip.startLatitude
+          ? Number(trip.startLatitude)
+          : record.pickupLatitude
+          ? Number(record.pickupLatitude)
+          : null,
+        currentLongitude: trip.startLongitude
+          ? Number(trip.startLongitude)
+          : record.pickupLongitude
+          ? Number(record.pickupLongitude)
+          : null,
+        etaMinutesRemaining: record.etaMinutes ?? 15,
+        distanceRemainingKm: record.distanceKm ? Number(record.distanceKm) : null,
+      };
+    }
+
+    return {
+      orderId: record.id,
+      orderCode: record.code,
+      orderStatus: record.status,
+      currentStep,
+      steps,
+      driver: driverInfo,
+      telemetry: telemetryInfo,
+    };
+  }
 }
+
 
 

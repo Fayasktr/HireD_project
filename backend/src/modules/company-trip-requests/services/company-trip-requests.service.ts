@@ -7,6 +7,7 @@ import {
   ListCompanyTripRequestsQuery,
   OrderStatus,
   OrderSource,
+  OrderTrackingDetails,
 } from '../types/company-trip-requests.types.js';
 import { createCompanyTripRequestSchema } from '../validations/company-trip-requests.validation.js';
 import { estimateTransit } from '../../../shared/utils/distance.util.js';
@@ -336,6 +337,15 @@ export class CompanyTripRequestsService {
     }
 
     return this.repository.delete(id, companyId);
+  }
+
+  // track order live stepper and telemetry
+  public async trackOrder(companyId: string, id: string): Promise<OrderTrackingDetails> {
+    const tracking = await this.repository.findOrderTracking(id, companyId);
+    if (!tracking) {
+      throw new NotFoundError('Order', id);
+    }
+    return tracking;
   }
 }
 

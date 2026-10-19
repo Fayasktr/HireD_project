@@ -204,4 +204,165 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
     });
   });
+
+  describe('Order Live Tracking Stepper & Telemetry (CMP-006 / US-048)', () => {
+    let testOrderId: string;
+    let foreignOrderId: string;
+    const foreignCompanyId = '8c59ef73-4f3b-5ea0-b807-1fac8052c3f2';
+
+    beforeEach(async () => {
+      const ownOrder = await orderRepo.create({
+        code: 'ORD-261020-0010',
+        companyId,
+        status: 'RECEIVED' as any,
+        source: 'DIRECT_COMPANY' as any,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Plot 42, KINFRA Hi-Tech Park, Kalamassery',
+        pickupLatitude: 10.0543,
+        pickupLongitude: 76.3541,
+        dropAddress: 'Apex Distribution Center, Willingdon Island',
+        dropLatitude: 9.9482,
+        dropLongitude: 76.2734,
+        distanceKm: 18.5,
+        etaMinutes: 45,
+      });
+      testOrderId = ownOrder.id;
+
+      const foreignOrder = await orderRepo.create({
+        code: 'ORD-261020-0099',
+        companyId: foreignCompanyId,
+        status: 'RECEIVED' as any,
+        source: 'DIRECT_COMPANY' as any,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Secret Facility',
+        dropAddress: 'Classified Dock',
+      });
+      foreignOrderId = foreignOrder.id;
+    });
+
+    it('rejects GET /api/v1/company/orders/:id/track with 401 when token missing', async () => {
+      const res = await request(app)
+        .get(`/api/v1/company/orders/${testOrderId}/track`)
+        .expect(401);
+
+      expect(res.body.success).toBe(false);
+    });
+
+    it('enforces IDOR protection: returns 404 when tracking another company order', async () => {
+      const res = await request(app)
+        .get(`/api/v1/company/orders/${foreignOrderId}/track`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(404);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('NOT_FOUND');
+    });
+
+    it('returns 4-step tracking stepper for initial RECEIVED order without assigned driver', async () => {
+      const res = await request(app)
+        .get(`/api/v1/company/orders/${testOrderId}/track`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      const tracking = res.body.data.tracking;
+      expect(tracking).toBeDefined();
+      expect(tracking.orderId).toBe(testOrderId);
+      expect(tracking.orderCode).toBe('ORD-261020-0010');
+      expect(tracking.currentStep).toBe('ORDER_PLACED');
+
+      expect(tracking.steps).toHaveLength(4);
+      expect(tracking.steps[0]).toMatchObject({
+        name: 'ORDER_PLACED',
+        completed: true,
+      });
+      expect(tracking.steps[1]).toMatchObject({
+        name: 'DRIVER_DISPATCHED',
+        completed: false,
+      });
+      expect(tracking.steps[2]).toMatchObject({
+        name: 'IN_TRANSIT',
+        completed: false,
+      });
+      expect(tracking.steps[3]).toMatchObject({
+        name: 'DELIVERED',
+        completed: false,
+      });
+
+      expect(tracking.driver).toBeNull();
+      expect(tracking.telemetry).toBeNull();
+    });
+
+    it('returns full tracking with masked driver phone and telemetry when order is IN_TRANSIT', async () => {
+      // Simulate assigned driver and active trip
+      orderRepo.trips.set(testOrderId, {
+        orderId: testOrderId,
+        status: 'ONGOING',
+        startedAt: new Date(),
+        startLatitude: 10.0543,
+        startLongitude: 76.3541,
+        driver: {
+          fullName: 'Suresh Menon',
+          phone: '+919876543210',
+          vehicleModel: 'Tata Ace Gold',
+          vehicleNumber: 'KL-07-CD-4567',
+        },
+      });
+
+      const res = await request(app)
+        .get(`/api/v1/company/orders/${testOrderId}/track`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      const tracking = res.body.data.tracking;
+      expect(tracking.currentStep).toBe('IN_TRANSIT');
+
+      // Steps verification
+      expect(tracking.steps[0].completed).toBe(true);
+      expect(tracking.steps[1].completed).toBe(true);
+      expect(tracking.steps[2].completed).toBe(true);
+      expect(tracking.steps[3].completed).toBe(false);
+
+      // Driver verification with masked phone (PII defense)
+      expect(tracking.driver).toBeDefined();
+      expect(tracking.driver.name).toBe('Suresh Menon');
+      expect(tracking.driver.phone).toBe('+91***210');
+      expect(tracking.driver.vehicleModel).toBe('Tata Ace Gold');
+      expect(tracking.driver.vehicleNumber).toBe('KL-07-CD-4567');
+
+      // Telemetry verification
+      expect(tracking.telemetry).toBeDefined();
+      expect(tracking.telemetry.currentLatitude).toBe(10.0543);
+      expect(tracking.telemetry.currentLongitude).toBe(76.3541);
+      expect(tracking.telemetry.etaMinutesRemaining).toBe(45);
+      expect(tracking.telemetry.distanceRemainingKm).toBe(18.5);
+    });
+
+    it('returns DELIVERED step completed when order is delivered', async () => {
+      await orderRepo.update(testOrderId, { status: 'DELIVERED' as any });
+      orderRepo.trips.set(testOrderId, {
+        orderId: testOrderId,
+        status: 'CLOSED',
+        startedAt: new Date(Date.now() - 3600000),
+        completedAt: new Date(),
+        driver: {
+          fullName: 'Suresh Menon',
+          phone: '+919876543210',
+        },
+      });
+
+      const res = await request(app)
+        .get(`/api/v1/company/orders/${testOrderId}/track`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      const tracking = res.body.data.tracking;
+      expect(tracking.currentStep).toBe('DELIVERED');
+      expect(tracking.steps[3].completed).toBe(true);
+      expect(tracking.steps[3].timestamp).toBeTruthy();
+    });
+  });
 });
+

@@ -64,6 +64,12 @@ export function createCompanyTripRequestsRouter(
     asyncHandler(controller.listTripRequests.bind(controller))
   );
 
+  // get order live tracking stepper & telemetry
+  router.get(
+    '/:id/track',
+    asyncHandler(controller.trackOrder.bind(controller))
+  );
+
   // get single trip request details
   router.get(
     '/:id',

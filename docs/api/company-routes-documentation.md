@@ -9,9 +9,10 @@
 
 ## 1. Architectural Overview & Design Decisions
 
-The HireD B2B Company domain is structured as an enterprise-grade, modular monolith subsystem decoupled into two distinct operational contexts:
+The HireD B2B Company domain is structured as an enterprise-grade, modular monolith subsystem decoupled into three distinct operational contexts:
 1. **Admin Company Management (`/api/v1/companies`)**: Platform administration layer responsible for onboarding corporate freight partners, negotiating revenue splits, adjusting operational status, and auditing accounts.
 2. **Company Self-Service Authentication (`/api/v1/company/auth`)**: Corporate partner portal layer responsible for identity verification, credential lifecycle, first-time account activation, session rotation, password reset flows, and FIDO2/WebAuthn biometric passkey authentication.
+3. **Company Trip Requests (`/api/v1/company/trip-requests`)**: Corporate self-service order portal for requesting dedicated point-to-point fleet trips, specifying pickup/drop addresses and coordinates, schedule dates, vehicle types, transmission, and electric vehicle preferences.
 
 ### Core Architectural Patterns
 * **MVCS + Repository Pattern**: Controllers handle HTTP transport; Services encapsulate business rules, token issuance, and password hashing; Repositories isolate Prisma ORM persistence; Routes enforce fail-fast Zod validation.
@@ -47,23 +48,38 @@ backend/src/modules/
 │   │   └── companies.validation.ts            # Strict Zod schemas with custom refinement rules
 │   └── index.ts                               # Public module facade & DI factory
 │
-└── company-auth/                             # B2B Self-Service Authentication & Security
+├── company-auth/                             # B2B Self-Service Authentication & Security
+│   ├── controllers/
+│   │   └── company-auth.controller.ts         # Login, activation, refresh, reset & passkey handlers
+│   ├── middlewares/
+│   │   └── company-auth.middleware.ts         # Access token & setup token guards
+│   ├── repositories/
+│   │   └── company-auth.repository.ts         # Refresh tokens, passkeys & reset token persistence
+│   ├── routes/
+│   │   └── company-auth.routes.ts             # Express router mounted at /api/v1/company/auth
+│   ├── services/
+│   │   ├── company-auth.service.ts            # Password verification, Argon2id & session management
+│   │   ├── company-token.service.ts           # JOSE JWT token creation & cryptographic validation
+│   │   └── company-passkey.service.ts         # WebAuthn registration/login challenge & attestation
+│   ├── types/
+│   │   └── company-auth.types.ts              # Domain interfaces, session tokens & WebAuthn types
+│   ├── validations/
+│   │   └── company-auth.validation.ts         # Zod schemas for login, setup, reset & passkeys
+│   └── index.ts                               # Public module facade & DI factory
+│
+└── company-trip-requests/                    # B2B Corporate Trip Requests (Orders)
     ├── controllers/
-    │   └── company-auth.controller.ts         # Login, activation, refresh, reset & passkey handlers
-    ├── middlewares/
-    │   └── company-auth.middleware.ts         # Access token & setup token guards
+    │   └── company-trip-requests.controller.ts # Trip request creation, detail & listing handlers
     ├── repositories/
-    │   └── company-auth.repository.ts         # Refresh tokens, passkeys & reset token persistence
+    │   └── company-trip-requests.repository.ts # Prisma ORM orders persistence & queries
     ├── routes/
-    │   └── company-auth.routes.ts             # Express router mounted at /api/v1/company/auth
+    │   └── company-trip-requests.routes.ts     # Express router mounted at /api/v1/company/trip-requests
     ├── services/
-    │   ├── company-auth.service.ts            # Password verification, Argon2id & session management
-    │   ├── company-token.service.ts           # JOSE JWT token creation & cryptographic validation
-    │   └── company-passkey.service.ts         # WebAuthn registration/login challenge & attestation
+    │   └── company-trip-requests.service.ts    # Order code generation & schedule validation
     ├── types/
-    │   └── company-auth.types.ts              # Domain interfaces, session tokens & WebAuthn types
+    │   └── company-trip-requests.types.ts      # Domain entities, DTOs & query filters
     ├── validations/
-    │   └── company-auth.validation.ts         # Zod schemas for login, setup, reset & passkeys
+    │   └── company-trip-requests.validation.ts # Strict Zod schemas for coordinates, dates & flags
     └── index.ts                               # Public module facade & DI factory
 ```
 
@@ -910,6 +926,32 @@ When `POST /api/v1/company/auth/login` returns `requiresPasswordChange: true`:
 2. Prompt user with the "Set Permanent Password" dialog.
 3. Call `POST /api/v1/company/auth/setup-password` passing `Authorization: Bearer <setupToken>`.
 4. Upon HTTP 200 response, save the received `accessToken` into your application state and redirect the company to the main dashboard.
+
+### 8.3. Requesting a Fleet Trip (Order)
+To submit a trip request on behalf of the authenticated company:
+```typescript
+export async function createTripRequest(accessToken: string, payload: {
+  tripType?: string;
+  pickupAddress: string;
+  pickupLatitude: number;
+  pickupLongitude: number;
+  dropAddress: string;
+  dropLatitude: number;
+  dropLongitude: number;
+  date: string;
+  time: string;
+  vehicleType: string;
+  automatic: boolean;
+  isElectric: boolean;
+  notes?: string;
+}) {
+  const response = await apiClient.post('/company/trip-requests', payload, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  return response.data;
+}
+```
+For complete endpoint and schema documentation, see [B2B Company Trip Requests API](./company-trip-requests.md).
 
 ---
 

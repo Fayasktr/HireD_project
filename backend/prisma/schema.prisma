@@ -89,6 +89,7 @@ enum TripPayoutStatus {
 }
 
 enum OrderStatus {
+  DRAFT
   RECEIVED
   ACCEPTED
   REJECTED
@@ -297,16 +298,20 @@ model Concern {
 model Order {
   id              String      @id @default(uuid()) @db.Uuid
   code            String      @unique @db.VarChar(30)
-  status          OrderStatus @default(ACCEPTED)
+  status          OrderStatus @default(RECEIVED)
   source          OrderSource @default(B2B_PORTAL)
-  pickupAddress   String      @map("pickup_address") @db.VarChar(500)
+  companyId       String?     @map("company_id") @db.Uuid
+  tripType        String      @default("POINT_TO_POINT") @map("trip_type") @db.VarChar(50)
+  pickupAddress   String?     @map("pickup_address") @db.VarChar(500)
   pickupLatitude  Decimal?    @map("pickup_latitude") @db.Decimal(9, 6)
   pickupLongitude Decimal?    @map("pickup_longitude") @db.Decimal(9, 6)
-  dropAddress     String      @map("drop_address") @db.VarChar(500)
+  dropAddress     String?     @map("drop_address") @db.VarChar(500)
   dropLatitude    Decimal?    @map("drop_latitude") @db.Decimal(9, 6)
   dropLongitude   Decimal?    @map("drop_longitude") @db.Decimal(9, 6)
-  scheduledAt     DateTime    @map("scheduled_at") @db.Timestamptz(6)
+  scheduledAt     DateTime?   @map("scheduled_at") @db.Timestamptz(6)
   vehicleNeeded   String?     @map("vehicle_needed") @db.VarChar(100)
+  automatic       Boolean     @default(false)
+  isElectric      Boolean     @default(false) @map("is_electric")
   contactName     String?     @map("contact_name") @db.VarChar(150)
   contactPhone    String?     @map("contact_phone") @db.VarChar(30)
   notes           String?     @db.VarChar(2000)
@@ -315,8 +320,10 @@ model Order {
   createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  trip Trip?
+  company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  trip    Trip?
 
+  @@index([companyId])
   @@index([status, scheduledAt])
   @@map("orders")
 }
@@ -426,6 +433,7 @@ model Company {
   refreshTokens CompanyRefreshToken[]
   resetTokens   CompanyPasswordResetToken[]
   loginLogs     CompanyLoginLog[]
+  orders        Order[]
 
   @@index([companyName])
   @@index([isActive])

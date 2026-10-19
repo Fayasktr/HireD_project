@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { ROUTES } from '../routes/paths';
 import {
@@ -97,7 +96,6 @@ export const BookDriverPage: React.FC = () => {
     tripNotes?: string;
   }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [serverError, setServerError] = useState<string | null>(null);
   const [submittedStatus, setSubmittedStatus] = useState<string>('RECEIVED');
   const [successModalOpen, setSuccessModalOpen] = useState(false);
   const [generatedBookingRef, setGeneratedBookingRef] = useState('');
@@ -158,8 +156,6 @@ export const BookDriverPage: React.FC = () => {
   };
 
   const submitTripRequest = async (isDraft: boolean) => {
-    setServerError(null);
-
     if (!validateForm()) {
       toast.error(
         isDraft
@@ -237,7 +233,6 @@ export const BookDriverPage: React.FC = () => {
         errorMessage = err.message;
       }
 
-      setServerError(errorMessage);
       toast.error(errorMessage, isDraft ? 'Draft Save Failed' : 'Order Submission Failed');
     } finally {
       setIsSubmitting(false);
@@ -289,28 +284,6 @@ export const BookDriverPage: React.FC = () => {
           <div className="booking-main-grid">
             {/* Left Column: Multi-step Form Blocks */}
             <div className="booking-form-stack">
-              {/* Server Error Alert Banner */}
-              {serverError && (
-                <div
-                  role="alert"
-                  className="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-start gap-3 text-rose-800 text-xs sm:text-sm animate-in fade-in"
-                >
-                  <AlertCircle className="text-rose-600 shrink-0 mt-0.5" size={18} />
-                  <div className="flex-1">
-                    <strong className="font-bold">Failed to submit driver order request:</strong>
-                    <p className="mt-0.5 text-rose-700 font-medium">{serverError}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setServerError(null)}
-                    className="text-rose-400 hover:text-rose-600 font-bold p-1 rounded hover:bg-rose-100 transition cursor-pointer"
-                    aria-label="Dismiss error"
-                  >
-                    ✕
-                  </button>
-                </div>
-              )}
-
               {/* Block 1: Booking Transit Mode */}
               <BookingTransitModeSection
                 transitMode={transitMode}
@@ -318,7 +291,6 @@ export const BookDriverPage: React.FC = () => {
                 pickupLocation={pickupLocation}
                 onPickupLocationChange={(val) => {
                   setPickupLocation(val);
-                  if (serverError) setServerError(null);
                   if (errors.pickupLocation) {
                     setErrors((prev) => ({ ...prev, pickupLocation: undefined }));
                   }
@@ -328,7 +300,6 @@ export const BookDriverPage: React.FC = () => {
                 destinationLocation={destinationLocation}
                 onDestinationLocationChange={(val) => {
                   setDestinationLocation(val);
-                  if (serverError) setServerError(null);
                   if (errors.destinationLocation) {
                     setErrors((prev) => ({ ...prev, destinationLocation: undefined }));
                   }
@@ -338,7 +309,6 @@ export const BookDriverPage: React.FC = () => {
                 pickupDate={pickupDate}
                 onPickupDateChange={(val) => {
                   setPickupDate(val);
-                  if (serverError) setServerError(null);
                   if (val) {
                     const todayStr = getTodayLocalDateStr();
                     if (val < todayStr) {
@@ -351,7 +321,6 @@ export const BookDriverPage: React.FC = () => {
                 pickupTime={pickupTime}
                 onPickupTimeChange={(val) => {
                   setPickupTime(val);
-                  if (serverError) setServerError(null);
                   if (errors.pickupTime) {
                     setErrors((prev) => ({ ...prev, pickupTime: undefined }));
                   }
@@ -364,7 +333,6 @@ export const BookDriverPage: React.FC = () => {
                 notes={tripNotes}
                 onNotesChange={(val) => {
                   setTripNotes(val);
-                  if (serverError) setServerError(null);
                   const notesError = validateSpecialNotes(val);
                   setErrors((prev) => ({ ...prev, tripNotes: notesError }));
                 }}

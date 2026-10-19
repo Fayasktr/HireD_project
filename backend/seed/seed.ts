@@ -60,11 +60,14 @@ async function ensureOrder(input: {
   distanceKm: number; etaMinutes: number;
 }) {
   const { number, ...order } = input;
-  return prisma.order.upsert({
+  const savedOrder = await prisma.order.upsert({
     where: { code: orderCode(number) },
     update: {},
     create: { code: orderCode(number), status: OrderStatus.ACCEPTED, source: OrderSource.B2B_PORTAL, ...order },
   });
+
+  // Seed inputs always include these fields, even though persisted orders may be nullable.
+  return { ...savedOrder, ...order };
 }
 
 async function main() {

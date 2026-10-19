@@ -88,6 +88,17 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       items = items.filter((r) => r.status === options.status);
     }
 
+    if (options.search) {
+      const term = options.search.trim().toLowerCase();
+      items = items.filter(
+        (r) =>
+          (r.code && r.code.toLowerCase().includes(term)) ||
+          (r.pickupAddress && r.pickupAddress.toLowerCase().includes(term)) ||
+          (r.dropAddress && r.dropAddress.toLowerCase().includes(term)) ||
+          (r.contactName && r.contactName.toLowerCase().includes(term))
+      );
+    }
+
     items.sort((a, b) => {
       const timeA = a.scheduledAt ? a.scheduledAt.getTime() : 0;
       const timeB = b.scheduledAt ? b.scheduledAt.getTime() : 0;

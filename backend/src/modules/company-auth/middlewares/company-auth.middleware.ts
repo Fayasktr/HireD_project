@@ -61,6 +61,28 @@ export function validateParams(schema: ZodSchema) {
 }
 
 /**
+ * Higher-order middleware factory for validating request query parameters against a Zod schema
+ */
+export function validateQuery(schema: ZodSchema) {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      req.query = (await schema.parseAsync(req.query)) as any;
+      next();
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const issues = error.errors.map((err) => ({
+          field: err.path.join('.'),
+          message: err.message,
+        }));
+        sendError(res, 'VALIDATION_ERROR', 'Request query validation failed.', 400, issues);
+        return;
+      }
+      next(error);
+    }
+  };
+}
+
+/**
  * Middleware factory protecting company routes with a valid company access token
  */
 export function createCompanyAuthMiddleware(tokenService: CompanyTokenService = companyTokenService) {

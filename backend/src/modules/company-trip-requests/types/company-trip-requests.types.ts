@@ -172,4 +172,5 @@ export interface ListCompanyTripRequestsQuery {
   page?: number;
   limit?: number;
   status?: OrderStatus;
+  search?: string;
 }

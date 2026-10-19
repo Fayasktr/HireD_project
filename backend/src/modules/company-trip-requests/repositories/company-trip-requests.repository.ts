@@ -138,6 +138,16 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       where.status = options.status;
     }
 
+    if (options.search) {
+      const term = options.search.trim();
+      where.OR = [
+        { code: { contains: term, mode: 'insensitive' } },
+        { pickupAddress: { contains: term, mode: 'insensitive' } },
+        { dropAddress: { contains: term, mode: 'insensitive' } },
+        { contactName: { contains: term, mode: 'insensitive' } },
+      ];
+    }
+
     const [records, total] = await Promise.all([
       this.prisma.order.findMany({
         where,

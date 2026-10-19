@@ -129,4 +129,79 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
     expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
+
+  describe('CMP-005 (US-037): View Own Orders Roster with Status Filtering & Search', () => {
+    const foreignCompanyId = '8c59fa83-4f3b-5ea0-b807-1fac8052c3f2';
+    let foreignToken: string;
+
+    beforeEach(async () => {
+      foreignToken = await tokenService.issueAccessToken(foreignCompanyId, 'Foreign Partner Ltd');
+
+      // Create an order for foreign company
+      await request(app)
+        .post('/api/v1/company/orders')
+        .set('Authorization', `Bearer ${foreignToken}`)
+        .send({
+          ...getValidBookingPayload(),
+          pickupAddress: 'Confidential Foreign Warehouse, Aluva',
+        });
+    });
+
+    it('GET /api/v1/company/orders - retrieves only own company orders with pagination', async () => {
+      const res = await request(app)
+        .get('/api/v1/company/orders')
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.orders).toBeDefined();
+      expect(Array.isArray(res.body.data.orders)).toBe(true);
+      expect(res.body.data.pagination).toBeDefined();
+      expect(res.body.data.pagination.page).toBe(1);
+
+      // Verify strict zero-trust tenant boundary: no foreign company order is ever present
+      for (const order of res.body.data.orders) {
+        expect(order.companyId).toBe(companyId);
+        expect(order.companyId).not.toBe(foreignCompanyId);
+      }
+    });
+
+    it('GET /api/v1/company/orders?status=RECEIVED - filters orders by status', async () => {
+      const res = await request(app)
+        .get('/api/v1/company/orders?status=RECEIVED')
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      for (const order of res.body.data.orders) {
+        expect(order.status).toBe('RECEIVED');
+      }
+    });
+
+    it('GET /api/v1/company/orders?search=KINFRA - searches by address term', async () => {
+      const res = await request(app)
+        .get('/api/v1/company/orders?search=KINFRA')
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      for (const order of res.body.data.orders) {
+        const matches =
+          order.pickupAddress.includes('KINFRA') ||
+          order.dropAddress.includes('KINFRA') ||
+          order.code.includes('KINFRA');
+        expect(matches).toBe(true);
+      }
+    });
+
+    it('GET /api/v1/company/orders - rejects invalid status with 400 VALIDATION_ERROR', async () => {
+      const res = await request(app)
+        .get('/api/v1/company/orders?status=NON_EXISTENT_STATUS')
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(400);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+  });
 });

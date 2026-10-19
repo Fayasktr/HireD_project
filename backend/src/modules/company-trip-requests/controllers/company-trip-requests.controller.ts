@@ -52,6 +52,7 @@ export class CompanyTripRequestsController {
       sendSuccess(
         res,
         {
+          orders: result.items.map((item) => item.toJSON()),
           tripRequests: result.items.map((item) => item.toJSON()),
           pagination: {
             total: result.total,
@@ -60,7 +61,7 @@ export class CompanyTripRequestsController {
             totalPages: result.totalPages,
           },
         },
-        'Trip requests retrieved successfully.',
+        'Orders retrieved successfully.',
         200
       );
     } catch (error) {

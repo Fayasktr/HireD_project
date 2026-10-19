@@ -63,7 +63,7 @@ export const LiveMapDrawer: React.FC<LiveMapDrawerProps> = ({
         aria-hidden="true"
       />
 
-      {/* Sliding Overlay Panel From Left Side */}
+      {/* Sliding Overlay Panel From Right Side */}
       <aside
         className={`live-map-drawer-panel ${isOpen ? 'open' : 'closed'}`}
         role="dialog"

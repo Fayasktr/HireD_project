@@ -1068,7 +1068,7 @@
 }
 
 /* ============================================================
-   SLIDING OVERLAY COMPONENT (FROM LEFT SIDE)
+   SLIDING OVERLAY COMPONENT (FROM RIGHT SIDE)
    ============================================================ */
 .live-map-drawer-backdrop {
   position: fixed;
@@ -1096,14 +1096,14 @@
 .live-map-drawer-panel {
   position: fixed;
   top: 0;
-  left: 0;
+  right: 0;
   bottom: 0;
   width: 620px;
   max-width: 95vw;
   height: 100vh;
   background-color: #FFFFFF;
-  box-shadow: 15px 0 50px -10px rgba(15, 23, 42, 0.25);
-  border-right: 1px solid #E2E8F0;
+  box-shadow: -15px 0 50px -10px rgba(15, 23, 42, 0.25);
+  border-left: 1px solid #E2E8F0;
   z-index: 1000;
   display: flex;
   flex-direction: column;
@@ -1116,7 +1116,7 @@
 }
 
 .live-map-drawer-panel.closed {
-  transform: translateX(-100%);
+  transform: translateX(100%);
 }
 
 .live-map-drawer-header {

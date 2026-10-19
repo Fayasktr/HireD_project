@@ -62,6 +62,18 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     return this.toDomain(record);
   }
 
+  // find order by id strictly scoped to company id (OWASP ASVS IDOR defense)
+  public async findByIdAndCompanyId(
+    id: string,
+    companyId: string
+  ): Promise<CompanyTripRequestEntity | null> {
+    const record = this.store.get(id);
+    if (!record || record.companyId !== companyId) {
+      return null;
+    }
+    return this.toDomain(record);
+  }
+
   // list orders for company
   public async findByCompanyId(
     companyId: string,
@@ -126,8 +138,15 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     return this.toDomain(updated);
   }
 
-  // delete order from memory
-  public async delete(id: string): Promise<boolean> {
+  // delete order from memory (strictly scoped to company when provided)
+  public async delete(id: string, companyId?: string): Promise<boolean> {
+    const existing = this.store.get(id);
+    if (!existing) {
+      return false;
+    }
+    if (companyId && existing.companyId !== companyId) {
+      return false;
+    }
     return this.store.delete(id);
   }
 

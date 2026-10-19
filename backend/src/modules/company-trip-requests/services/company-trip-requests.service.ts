@@ -108,14 +108,14 @@ export class CompanyTripRequestsService {
     };
   }
 
-  // get single trip request
+  // get single trip request (strictly scoped to companyId)
   public async getTripRequestById(
     companyId: string,
     id: string
   ): Promise<CompanyTripRequestEntity> {
-    const request = await this.repository.findById(id);
+    const request = await this.repository.findByIdAndCompanyId(id, companyId);
 
-    if (!request || request.companyId !== companyId) {
+    if (!request) {
       throw new NotFoundError('TripRequest', id);
     }
 
@@ -166,9 +166,9 @@ export class CompanyTripRequestsService {
     id: string,
     dto: SaveCompanyTripRequestDraftDto
   ): Promise<CompanyTripRequestEntity> {
-    const existing = await this.repository.findById(id);
+    const existing = await this.repository.findByIdAndCompanyId(id, companyId);
 
-    if (!existing || existing.companyId !== companyId) {
+    if (!existing) {
       throw new NotFoundError('TripRequest', id);
     }
 
@@ -222,9 +222,9 @@ export class CompanyTripRequestsService {
     id: string,
     dto?: SaveCompanyTripRequestDraftDto
   ): Promise<CompanyTripRequestEntity> {
-    const existing = await this.repository.findById(id);
+    const existing = await this.repository.findByIdAndCompanyId(id, companyId);
 
-    if (!existing || existing.companyId !== companyId) {
+    if (!existing) {
       throw new NotFoundError('TripRequest', id);
     }
 
@@ -306,9 +306,9 @@ export class CompanyTripRequestsService {
 
   // delete draft trip request
   public async deleteDraft(companyId: string, id: string): Promise<boolean> {
-    const existing = await this.repository.findById(id);
+    const existing = await this.repository.findByIdAndCompanyId(id, companyId);
 
-    if (!existing || existing.companyId !== companyId) {
+    if (!existing) {
       throw new NotFoundError('TripRequest', id);
     }
 
@@ -316,7 +316,7 @@ export class CompanyTripRequestsService {
       throw new BadRequestError('Only draft trip requests can be deleted');
     }
 
-    return this.repository.delete(id);
+    return this.repository.delete(id, companyId);
   }
 }
 

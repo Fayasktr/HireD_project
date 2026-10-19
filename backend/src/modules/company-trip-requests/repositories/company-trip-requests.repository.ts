@@ -12,12 +12,13 @@ import {
 export interface ICompanyTripRequestsRepository {
   create(data: CreateOrderRepoInput): Promise<CompanyTripRequestEntity>;
   findById(id: string): Promise<CompanyTripRequestEntity | null>;
+  findByIdAndCompanyId(id: string, companyId: string): Promise<CompanyTripRequestEntity | null>;
   findByCompanyId(
     companyId: string,
     options?: ListCompanyTripRequestsQuery
   ): Promise<{ items: CompanyTripRequestEntity[]; total: number }>;
   update(id: string, data: Partial<CreateOrderRepoInput>): Promise<CompanyTripRequestEntity>;
-  delete(id: string): Promise<boolean>;
+  delete(id: string, companyId?: string): Promise<boolean>;
   findLatestCodeByPrefix(prefix: string): Promise<string | null>;
 }
 
@@ -99,6 +100,25 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     return this.toDomain(record);
   }
 
+  // find order by id strictly scoped to company id (OWASP ASVS IDOR defense)
+  public async findByIdAndCompanyId(
+    id: string,
+    companyId: string
+  ): Promise<CompanyTripRequestEntity | null> {
+    const record = await this.prisma.order.findFirst({
+      where: {
+        id,
+        companyId,
+      },
+    });
+
+    if (!record) {
+      return null;
+    }
+
+    return this.toDomain(record);
+  }
+
   // list orders for company
   public async findByCompanyId(
     companyId: string,
@@ -165,8 +185,15 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
   }
 
 
-  // delete order
-  public async delete(id: string): Promise<boolean> {
+  // delete order (scoped to company when provided)
+  public async delete(id: string, companyId?: string): Promise<boolean> {
+    if (companyId) {
+      const result = await this.prisma.order.deleteMany({
+        where: { id, companyId },
+      });
+      return result.count > 0;
+    }
+
     await this.prisma.order.delete({
       where: { id },
     });

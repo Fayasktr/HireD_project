@@ -4,6 +4,7 @@ import {
   createCompanyAuthMiddleware,
   validateBody,
 } from '../../company-auth/middlewares/company-auth.middleware.js';
+import { requireCompanyTenant } from '../middlewares/company-tenant.middleware.js';
 import { CompanyTripRequestsController } from '../controllers/company-trip-requests.controller.js';
 import {
   createCompanyTripRequestSchema,
@@ -16,8 +17,9 @@ export function createCompanyTripRequestsRouter(
 ): Router {
   const router = Router();
 
-  // require company auth for all trip request endpoints
+  // require company auth & strict tenant isolation for all trip request endpoints
   router.use(createCompanyAuthMiddleware());
+  router.use(requireCompanyTenant());
 
   // create draft
   router.post(

@@ -14,7 +14,7 @@ import {
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
 import { DashboardTopbar } from '../components/dashboard/DashboardTopbar';
 import { ActiveTripCard } from '../components/active-trips/ActiveTripCard';
-import { LiveMapSection } from '../components/active-trips/LiveMapSection';
+import { LiveMapDrawer } from '../components/active-trips/LiveMapDrawer';
 import { INITIAL_ACTIVE_TRIPS } from '../components/active-trips/activeTripsData';
 import type { ActiveTripItem } from '../components/active-trips/activeTripsTypes';
 import { useAuthStore } from '../store/useAuthStore';
@@ -84,8 +84,7 @@ export const ActiveTripsPage: React.FC = () => {
     : null;
 
   const handleTripCardClick = (tripId: string) => {
-    // If already selected, toggle off to return to full-length view; otherwise select
-    setSelectedTripId((prev) => (prev === tripId ? null : tripId));
+    setSelectedTripId(tripId);
   };
 
   return (
@@ -275,9 +274,8 @@ export const ActiveTripsPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Main Content: Full-width when no map is open, 2-column when trip is selected */}
-          <div className={`active-trips-grid ${!selectedTrip ? 'full-width' : ''}`}>
-            {/* Left Column: Full-Length Active Trip Cards */}
+          {/* Main Content: Full-width Active Trips List */}
+          <div className="active-trips-grid full-width">
             <div className="active-trips-list-column">
               <div className="active-trips-list-header">
                 <div className="active-trips-list-count">
@@ -347,21 +345,19 @@ export const ActiveTripsPage: React.FC = () => {
                 )}
               </div>
             </div>
-
-            {/* Right Column: Live Map (Only shown when a trip is clicked) */}
-            {selectedTrip && (
-              <div className="map-summary-stack">
-                <LiveMapSection
-                  selectedTrip={selectedTrip}
-                  allTrips={trips}
-                  onSelectTrip={(t) => setSelectedTripId(t.id)}
-                  onClose={() => setSelectedTripId(null)}
-                />
-              </div>
-            )}
           </div>
         </main>
       </div>
+
+      {/* Sliding Map Overlay Drawer (From Left Side) */}
+      <LiveMapDrawer
+        isOpen={Boolean(selectedTripId)}
+        trip={selectedTrip}
+        allTrips={trips}
+        onClose={() => setSelectedTripId(null)}
+        onCallDriver={(t) => setActiveModalTrip({ trip: t, type: 'call' })}
+        onMessageDriver={(t) => setActiveModalTrip({ trip: t, type: 'message' })}
+      />
 
       {/* Driver Call / Message Modal */}
       {activeModalTrip && (

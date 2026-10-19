@@ -2,6 +2,9 @@ import 'package:driver_app/features/authentication/data/datasources/auth_remote_
 import 'package:driver_app/features/authentication/data/repositories/auth_repository_impl.dart';
 import 'package:driver_app/features/authentication/domain/usecases/login_driver_usecase.dart';
 import 'package:driver_app/features/authentication/domain/usecases/logout_driver_usecase.dart';
+import 'package:driver_app/features/authentication/domain/usecases/reset_password_usecase.dart';
+import 'package:driver_app/features/authentication/domain/usecases/send_password_reset_otp_usecase.dart';
+import 'package:driver_app/features/authentication/domain/usecases/verify_password_reset_otp_usecase.dart';
 import 'package:driver_app/features/home/data/repositories/onboarding_status_repository_impl.dart';
 import 'package:driver_app/features/home/domain/usecases/get_onboarding_status_usecase.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
@@ -32,7 +35,16 @@ class AuthInjector {
   static LogoutDriverUseCase createLogoutDriverUseCase() => LogoutDriverUseCase(
         authRepository: createAuthRepository(),
         local: OnboardingInjector.createLocalDataSource(),
-      );
+  );
+
+  static SendPasswordResetOtpUseCase createSendPasswordResetOtpUseCase() =>
+      SendPasswordResetOtpUseCase(createAuthRepository());
+
+  static ResetPasswordUseCase createResetPasswordUseCase() =>
+      ResetPasswordUseCase(createAuthRepository());
+
+  static VerifyPasswordResetOtpUseCase createVerifyPasswordResetOtpUseCase() =>
+      VerifyPasswordResetOtpUseCase(createAuthRepository());
 
   /// Same resume routing used by splash after a successful login.
   static ResolveStartupDestinationUseCase createResolveStartupDestination() {

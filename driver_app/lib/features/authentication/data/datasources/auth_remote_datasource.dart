@@ -36,6 +36,21 @@ abstract class AuthRemoteDataSource {
     required String phone,
     required String otp,
   });
+
+  /// Starts password recovery for a registered driver's phone number.
+  Future<void> sendPasswordResetOtp(String phone);
+
+  /// Verifies a password-reset OTP and returns a short-lived reset token.
+  Future<String> verifyPasswordResetOtp({
+    required String phone,
+    required String otp,
+  });
+
+  /// Replaces the driver's password after password-reset OTP verification.
+  Future<void> resetPassword({
+    required String resetToken,
+    required String newPassword,
+  });
 }
 
 class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
@@ -109,6 +124,45 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       fallbackMessage: 'Failed to verify OTP',
     );
     return VerifyOtpResultModel.fromJson(body);
+  }
+
+  @override
+  Future<void> sendPasswordResetOtp(String phone) async {
+    await _postJson(
+      path: ApiConstants.passwordResetOtp,
+      body: {'phone': phone},
+      fallbackMessage: 'Failed to send password reset OTP',
+    );
+  }
+
+  @override
+  Future<void> resetPassword({
+    required String resetToken,
+    required String newPassword,
+  }) async {
+    await _postJson(
+      path: ApiConstants.resetPassword,
+      body: {'resetToken': resetToken, 'newPassword': newPassword},
+      fallbackMessage: 'Failed to reset password',
+    );
+  }
+
+  @override
+  Future<String> verifyPasswordResetOtp({
+    required String phone,
+    required String otp,
+  }) async {
+    final body = await _postJson(
+      path: ApiConstants.verifyPasswordResetOtp,
+      body: {'phone': phone, 'otp': otp},
+      fallbackMessage: 'Failed to verify password reset OTP',
+    );
+    final data = body['data'] as Map<String, dynamic>?;
+    final resetToken = data?['resetToken'] as String?;
+    if (resetToken == null || resetToken.isEmpty) {
+      throw const ServerException('Password reset verification failed');
+    }
+    return resetToken;
   }
 
   Future<Map<String, dynamic>> _postJson({

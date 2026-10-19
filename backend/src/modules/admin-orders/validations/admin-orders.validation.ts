@@ -9,7 +9,7 @@
  */
 
 import { z } from 'zod';
-import { OrderSource } from '../types/admin-orders.types.js';
+import { OrderSource, OrderStatus } from '../types/admin-orders.types.js';
 
 /**
  * Zod validation schema for POST /api/v1/admin/orders
@@ -88,3 +88,56 @@ export const createAdminOrderSchema = z
   .strict();
 
 export type CreateAdminOrderInput = z.infer<typeof createAdminOrderSchema>;
+
+/**
+ * Zod validation schema for GET /api/v1/admin/orders/triage query parameters
+ * Enforces defensive boundary validation with .strict() per GEMINI.md Commandment 3.
+ */
+export const listTriageOrdersQuerySchema = z
+  .object({
+    page: z.coerce
+      .number({ invalid_type_error: 'page must be a number' })
+      .int('page must be an integer')
+      .min(1, 'page must be >= 1')
+      .optional()
+      .default(1),
+    limit: z.coerce
+      .number({ invalid_type_error: 'limit must be a number' })
+      .int('limit must be an integer')
+      .min(1, 'limit must be >= 1')
+      .max(100, 'limit must not exceed 100')
+      .optional()
+      .default(20),
+    status: z
+      .union([z.literal('ALL_TRIAGE'), z.nativeEnum(OrderStatus)])
+      .optional()
+      .default('ALL_TRIAGE'),
+    companyId: z
+      .string()
+      .uuid('companyId must be a valid UUID')
+      .optional(),
+    vehicleNeeded: z
+      .string()
+      .trim()
+      .min(1, 'vehicleNeeded cannot be empty')
+      .max(100, 'vehicleNeeded must not exceed 100 characters')
+      .optional(),
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be in YYYY-MM-DD format')
+      .optional(),
+    search: z
+      .string()
+      .trim()
+      .max(100, 'search must not exceed 100 characters')
+      .optional(),
+    sort: z
+      .enum(['asc', 'desc'], {
+        errorMap: () => ({ message: "sort must be either 'asc' or 'desc'" }),
+      })
+      .optional()
+      .default('asc'),
+  })
+  .strict();
+
+export type ListTriageOrdersQueryInput = z.infer<typeof listTriageOrdersQuerySchema>;

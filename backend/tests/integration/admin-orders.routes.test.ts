@@ -13,7 +13,11 @@ import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { createAdminOrdersModule } from '../../src/modules/admin-orders/index.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
-import { OrderSource } from '../../src/modules/admin-orders/types/admin-orders.types.js';
+import {
+  OrderSource,
+  OrderStatus,
+  TriageOrderEntity,
+} from '../../src/modules/admin-orders/types/admin-orders.types.js';
 
 describe('Admin Orders API Routes Integration Tests (ADM-012 / US-032)', () => {
   let repo: InMemoryAdminOrdersRepository;
@@ -187,5 +191,458 @@ describe('Admin Orders API Routes Integration Tests (ADM-012 / US-032)', () => {
 
     expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
+  });
+});
+
+describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)', () => {
+  let repo: InMemoryAdminOrdersRepository;
+  let app: ReturnType<typeof createApp>;
+
+  const companyAId = 'b8720ec7-b998-479c-99d3-25c2c2426e9d';
+  const companyBId = 'd2345678-89ab-cdef-0123-456789abcdef';
+
+  const orderUrgentId = 'ord-urgent-001';
+  const orderNormalId = 'ord-normal-002';
+  const orderAdvanceId = 'ord-advance-003';
+  const orderAssignedId = 'ord-assigned-004';
+  const orderCancelledTripId = 'ord-canceltrip-005';
+  const orderCancelledStatusId = 'ord-cancelstat-006';
+
+  beforeEach(() => {
+    repo = new InMemoryAdminOrdersRepository();
+    const adminOrdersModule = createAdminOrdersModule(repo);
+    app = createApp({ customAdminOrdersModule: adminOrdersModule });
+
+    repo.seedCompany({
+      id: companyAId,
+      companyName: 'Acme Fleet Solutions',
+      contactPerson: 'Jane Doe',
+      contactEmail: 'jane@acmefleet.com',
+      contactPhone: '+919876543210',
+      isActive: true,
+    });
+
+    repo.seedCompany({
+      id: companyBId,
+      companyName: 'Apex Logistics Corp',
+      contactPerson: 'Bob Builder',
+      contactEmail: 'bob@apexlogistics.com',
+      contactPhone: '+919811223344',
+      isActive: true,
+    });
+
+    const now = new Date();
+
+    // 1. Urgent order: scheduled 1 hour in future, status: RECEIVED, vehicle: 'Tata Ace (1.5T)'
+    repo.seedOrder(
+      new TriageOrderEntity({
+        id: orderUrgentId,
+        code: 'ORD-20261021-0001',
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId: companyAId,
+        company: {
+          id: companyAId,
+          companyName: 'Acme Fleet Solutions',
+          contactPerson: 'Jane Doe',
+          contactPhone: '+919876543210',
+        },
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Cochin Port Trust',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Kalamassery Industrial Estate',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: new Date(now.getTime() + 1 * 60 * 60 * 1000), // 1h in future
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Ramesh Port Officer',
+        contactPhone: '+919447111111',
+        notes: 'Priority cargo seal #1',
+        distanceKm: 18.5,
+        etaMinutes: 45,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date(now.getTime() - 2 * 60 * 60 * 1000),
+        updatedAt: new Date(now.getTime() - 2 * 60 * 60 * 1000),
+      })
+    );
+
+    // 2. Normal order: scheduled 6 hours in future, status: ACCEPTED, vehicle: 'Eicher Pro 2049 (2.5T)'
+    repo.seedOrder(
+      new TriageOrderEntity({
+        id: orderNormalId,
+        code: 'ORD-20261021-0002',
+        status: OrderStatus.ACCEPTED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId: companyAId,
+        company: {
+          id: companyAId,
+          companyName: 'Acme Fleet Solutions',
+          contactPerson: 'Jane Doe',
+          contactPhone: '+919876543210',
+        },
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Edapally Toll Gate',
+        pickupLatitude: 10.02,
+        pickupLongitude: 76.31,
+        dropAddress: 'Vyttila Mobility Hub',
+        dropLatitude: 9.97,
+        dropLongitude: 76.32,
+        scheduledAt: new Date(now.getTime() + 6 * 60 * 60 * 1000), // 6h in future
+        vehicleNeeded: 'Eicher Pro 2049 (2.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Suresh Babu',
+        contactPhone: '+919447222222',
+        notes: null,
+        distanceKm: 12.0,
+        etaMinutes: 30,
+        amount: 2800.0,
+        fareConfirmedAt: new Date(now.getTime() - 1 * 60 * 60 * 1000),
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: '7890',
+        createdAt: new Date(now.getTime() - 1 * 60 * 60 * 1000),
+        updatedAt: new Date(now.getTime() - 1 * 60 * 60 * 1000),
+      })
+    );
+
+    // 3. Advance order: scheduled 48 hours in future, status: RECEIVED, vehicle: 'BharatBenz 16T'
+    repo.seedOrder(
+      new TriageOrderEntity({
+        id: orderAdvanceId,
+        code: 'ORD-20261021-0003',
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.B2B_PORTAL,
+        companyId: companyBId,
+        company: {
+          id: companyBId,
+          companyName: 'Apex Logistics Corp',
+          contactPerson: 'Bob Builder',
+          contactPhone: '+919811223344',
+        },
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Willingdon Island Wharf 4',
+        pickupLatitude: 9.95,
+        pickupLongitude: 76.27,
+        dropAddress: 'Aluva Industrial Corridor',
+        dropLatitude: 10.11,
+        dropLongitude: 76.35,
+        scheduledAt: new Date(now.getTime() + 48 * 60 * 60 * 1000), // 48h in future
+        vehicleNeeded: 'BharatBenz 16T',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Anil Freight Agent',
+        contactPhone: '+919447333333',
+        notes: 'Bulk shipment',
+        distanceKm: 28.0,
+        etaMinutes: 65,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date(now.getTime() - 30 * 60 * 1000),
+        updatedAt: new Date(now.getTime() - 30 * 60 * 1000),
+      })
+    );
+
+    // 4. Assigned order: Active trip assigned -> MUST BE EXCLUDED FROM TRIAGE
+    repo.seedOrder(
+      new TriageOrderEntity({
+        id: orderAssignedId,
+        code: 'ORD-20261021-0004',
+        status: OrderStatus.ACCEPTED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId: companyAId,
+        company: {
+          id: companyAId,
+          companyName: 'Acme Fleet Solutions',
+          contactPerson: 'Jane Doe',
+          contactPhone: '+919876543210',
+        },
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Infopark Phase 1',
+        pickupLatitude: 10.01,
+        pickupLongitude: 76.36,
+        dropAddress: 'Airport Cargo Terminal',
+        dropLatitude: 10.15,
+        dropLongitude: 76.40,
+        scheduledAt: new Date(now.getTime() + 2 * 60 * 60 * 1000),
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Assigned Contact',
+        contactPhone: '+919447444444',
+        notes: null,
+        distanceKm: 22.0,
+        etaMinutes: 40,
+        amount: 3200.0,
+        fareConfirmedAt: new Date(),
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: '1122',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+    repo.assignTrip(orderAssignedId, 'ASSIGNED');
+
+    // 5. Cancelled trip order: Trip was cancelled -> MUST BE INCLUDED IN TRIAGE
+    repo.seedOrder(
+      new TriageOrderEntity({
+        id: orderCancelledTripId,
+        code: 'ORD-20261021-0005',
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId: companyAId,
+        company: {
+          id: companyAId,
+          companyName: 'Acme Fleet Solutions',
+          contactPerson: 'Jane Doe',
+          contactPhone: '+919876543210',
+        },
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Marine Drive Jetty',
+        pickupLatitude: 9.98,
+        pickupLongitude: 76.28,
+        dropAddress: 'Fort Kochi Boat Jetty',
+        dropLatitude: 9.96,
+        dropLongitude: 76.24,
+        scheduledAt: new Date(now.getTime() + 3 * 60 * 60 * 1000),
+        vehicleNeeded: 'Mahindra Bolero Maxi Truck',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Driver Dropped Contact',
+        contactPhone: '+919447555555',
+        notes: 'Re-dispatch needed',
+        distanceKm: 14.0,
+        etaMinutes: 35,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+    repo.assignTrip(orderCancelledTripId, 'CANCELLED');
+
+    // 6. Non-triage status (CANCELLED order) -> MUST BE EXCLUDED FROM DEFAULT TRIAGE
+    repo.seedOrder(
+      new TriageOrderEntity({
+        id: orderCancelledStatusId,
+        code: 'ORD-20261021-0006',
+        status: OrderStatus.CANCELLED,
+        source: OrderSource.B2B_PORTAL,
+        companyId: companyAId,
+        company: {
+          id: companyAId,
+          companyName: 'Acme Fleet Solutions',
+          contactPerson: 'Jane Doe',
+          contactPhone: '+919876543210',
+        },
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Palarivattom Bypass',
+        pickupLatitude: 10.00,
+        pickupLongitude: 76.31,
+        dropAddress: 'Kaloor Stadium',
+        dropLatitude: 9.99,
+        dropLongitude: 76.30,
+        scheduledAt: new Date(now.getTime() + 4 * 60 * 60 * 1000),
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Cancelled Contact',
+        contactPhone: '+919447666666',
+        notes: null,
+        distanceKm: 5.0,
+        etaMinutes: 15,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+  });
+
+  it('GET /api/v1/admin/orders/triage - returns 200 with default pagination, scheduledAt asc sort, and SLA badges', async () => {
+    const res = await request(app)
+      .get('/api/v1/admin/orders/triage')
+      .expect(200);
+
+    expect(res.body.status).toBe('success');
+    expect(res.body.data).toBeDefined();
+
+    const { items, pagination } = res.body.data;
+    expect(pagination.page).toBe(1);
+    expect(pagination.limit).toBe(20);
+    expect(pagination.total).toBe(4); // urgent, normal, advance, and cancelled-trip orders (assigned & cancelled-status excluded)
+    expect(pagination.totalPages).toBe(1);
+
+    expect(items.length).toBe(4);
+
+    // Default sorting is scheduledAt ascending
+    expect(items[0].id).toBe(orderUrgentId);
+    expect(items[0].slaBadge).toBe('URGENT');
+    expect(items[0].company.companyName).toBe('Acme Fleet Solutions');
+
+    expect(items[1].id).toBe(orderCancelledTripId);
+    expect(items[1].slaBadge).toBe('NORMAL');
+
+    expect(items[2].id).toBe(orderNormalId);
+    expect(items[2].slaBadge).toBe('NORMAL');
+
+    expect(items[3].id).toBe(orderAdvanceId);
+    expect(items[3].slaBadge).toBe('ADVANCE');
+    expect(items[3].company.companyName).toBe('Apex Logistics Corp');
+  });
+
+  it('GET /api/v1/admin/orders/triage - excludes active assigned trip orders and includes cancelled trip orders', async () => {
+    const res = await request(app)
+      .get('/api/v1/admin/orders/triage')
+      .expect(200);
+
+    const ids = res.body.data.items.map((i: any) => i.id);
+    expect(ids).not.toContain(orderAssignedId);
+    expect(ids).toContain(orderCancelledTripId);
+  });
+
+  it('GET /api/v1/admin/orders/triage - filters by status', async () => {
+    // 1. Filter status=ACCEPTED
+    const acceptedRes = await request(app)
+      .get('/api/v1/admin/orders/triage?status=ACCEPTED')
+      .expect(200);
+
+    expect(acceptedRes.body.data.pagination.total).toBe(1);
+    expect(acceptedRes.body.data.items[0].id).toBe(orderNormalId);
+    expect(acceptedRes.body.data.items[0].status).toBe('ACCEPTED');
+
+    // 2. Filter status=RECEIVED
+    const receivedRes = await request(app)
+      .get('/api/v1/admin/orders/triage?status=RECEIVED')
+      .expect(200);
+
+    expect(receivedRes.body.data.pagination.total).toBe(3);
+    const receivedIds = receivedRes.body.data.items.map((i: any) => i.id);
+    expect(receivedIds).toContain(orderUrgentId);
+    expect(receivedIds).toContain(orderAdvanceId);
+    expect(receivedIds).toContain(orderCancelledTripId);
+  });
+
+  it('GET /api/v1/admin/orders/triage - filters by companyId', async () => {
+    const res = await request(app)
+      .get(`/api/v1/admin/orders/triage?companyId=${companyBId}`)
+      .expect(200);
+
+    expect(res.body.data.pagination.total).toBe(1);
+    expect(res.body.data.items[0].id).toBe(orderAdvanceId);
+    expect(res.body.data.items[0].companyId).toBe(companyBId);
+  });
+
+  it('GET /api/v1/admin/orders/triage - filters by vehicleNeeded', async () => {
+    const res = await request(app)
+      .get('/api/v1/admin/orders/triage?vehicleNeeded=BharatBenz')
+      .expect(200);
+
+    expect(res.body.data.pagination.total).toBe(1);
+    expect(res.body.data.items[0].id).toBe(orderAdvanceId);
+    expect(res.body.data.items[0].vehicleNeeded).toBe('BharatBenz 16T');
+  });
+
+  it('GET /api/v1/admin/orders/triage - filters by search term across code, contact, address, or company', async () => {
+    // Search by contact name
+    const contactRes = await request(app)
+      .get('/api/v1/admin/orders/triage?search=Suresh')
+      .expect(200);
+
+    expect(contactRes.body.data.pagination.total).toBe(1);
+    expect(contactRes.body.data.items[0].id).toBe(orderNormalId);
+
+    // Search by order code
+    const codeRes = await request(app)
+      .get('/api/v1/admin/orders/triage?search=ORD-20261021-0003')
+      .expect(200);
+
+    expect(codeRes.body.data.pagination.total).toBe(1);
+    expect(codeRes.body.data.items[0].id).toBe(orderAdvanceId);
+
+    // Search by company name
+    const companyRes = await request(app)
+      .get('/api/v1/admin/orders/triage?search=Apex')
+      .expect(200);
+
+    expect(companyRes.body.data.pagination.total).toBe(1);
+    expect(companyRes.body.data.items[0].id).toBe(orderAdvanceId);
+  });
+
+  it('GET /api/v1/admin/orders/triage - supports sort=desc for descending scheduledAt order', async () => {
+    const res = await request(app)
+      .get('/api/v1/admin/orders/triage?sort=desc')
+      .expect(200);
+
+    const items = res.body.data.items;
+    expect(items[0].id).toBe(orderAdvanceId); // scheduled 48h in future is first
+    expect(items[items.length - 1].id).toBe(orderUrgentId); // scheduled 1h in future is last
+  });
+
+  it('GET /api/v1/admin/orders/triage - returns 400 VALIDATION_ERROR on invalid query parameters', async () => {
+    // 1. page = 0
+    const resPage = await request(app)
+      .get('/api/v1/admin/orders/triage?page=0')
+      .expect(400);
+
+    expect(resPage.body.success).toBe(false);
+    expect(resPage.body.error.code).toBe('VALIDATION_ERROR');
+
+    // 2. limit = 150 (exceeds max 100)
+    const resLimit = await request(app)
+      .get('/api/v1/admin/orders/triage?limit=150')
+      .expect(400);
+
+    expect(resLimit.body.success).toBe(false);
+    expect(resLimit.body.error.code).toBe('VALIDATION_ERROR');
+
+    // 3. invalid companyId format
+    const resCompany = await request(app)
+      .get('/api/v1/admin/orders/triage?companyId=not-a-uuid')
+      .expect(400);
+
+    expect(resCompany.body.success).toBe(false);
+    expect(resCompany.body.error.code).toBe('VALIDATION_ERROR');
+
+    // 4. invalid date format
+    const resDate = await request(app)
+      .get('/api/v1/admin/orders/triage?date=not-a-date')
+      .expect(400);
+
+    expect(resDate.body.success).toBe(false);
+    expect(resDate.body.error.code).toBe('VALIDATION_ERROR');
+
+    // 5. invalid sort
+    const resSort = await request(app)
+      .get('/api/v1/admin/orders/triage?sort=random')
+      .expect(400);
+
+    expect(resSort.body.success).toBe(false);
+    expect(resSort.body.error.code).toBe('VALIDATION_ERROR');
+
+    // 6. unexpected query parameter rejected by .strict()
+    const resStrict = await request(app)
+      .get('/api/v1/admin/orders/triage?injectedParam=malicious')
+      .expect(400);
+
+    expect(resStrict.body.success).toBe(false);
+    expect(resStrict.body.error.code).toBe('VALIDATION_ERROR');
   });
 });

@@ -33,4 +33,21 @@ export class AdminOrdersController implements IAdminOrdersController {
       next(error);
     }
   }
+
+  /**
+   * Handles GET /api/v1/admin/orders/triage
+   * Returns paginated triage inbox orders with 200 OK
+   */
+  public async getTriageOrders(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await this.service.getTriageOrders(req.query as any);
+
+      res.status(200).json({
+        status: 'success',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }

@@ -235,12 +235,191 @@ export interface CreateAdminOrderRepoInput {
 }
 
 /**
+ * SLA Urgency Badge classification for triage prioritization
+ */
+export type TriageSlaBadge = 'URGENT' | 'NORMAL' | 'ADVANCE';
+
+/**
+ * Summary DTO of a Corporate Company embedded in a triage order
+ */
+export interface TriageCompanySummaryDto {
+  id: string;
+  companyName: string;
+  contactPerson: string;
+  contactPhone: string;
+}
+
+/**
+ * Serialized HTTP JSON Response item for an Order in the Triage Inbox
+ */
+export interface TriageOrderItemDto {
+  id: string;
+  code: string;
+  status: OrderStatus;
+  source: OrderSource;
+  companyId: string;
+  company: TriageCompanySummaryDto | null;
+  tripType: string;
+  pickupAddress: string;
+  pickupLatitude: number;
+  pickupLongitude: number;
+  dropAddress: string;
+  dropLatitude: number;
+  dropLongitude: number;
+  scheduledAt: string;
+  vehicleNeeded: string;
+  automatic: boolean;
+  isElectric: boolean;
+  contactName: string;
+  contactPhone: string;
+  notes: string | null;
+  distanceKm: number | null;
+  etaMinutes: number | null;
+  amount: number | null;
+  fareConfirmedAt: string | null;
+  deliveryOtp: string | null;
+  slaBadge: TriageSlaBadge;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Pagination metadata for triage orders query
+ */
+export interface TriageOrdersPaginationDto {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+/**
+ * Top-level paginated response DTO for Triage Inbox
+ */
+export interface TriageOrdersResponseDto {
+  items: TriageOrderItemDto[];
+  pagination: TriageOrdersPaginationDto;
+}
+
+/**
+ * Query parameters for filtering and paginating triage orders
+ */
+export interface ListTriageOrdersQueryDto {
+  page?: number;
+  limit?: number;
+  status?: 'ALL_TRIAGE' | OrderStatus;
+  companyId?: string;
+  vehicleNeeded?: string;
+  date?: string;
+  search?: string;
+  sort?: 'asc' | 'desc';
+}
+
+/**
+ * Repository filter parameters for counting triage orders
+ */
+export interface CountTriageOrdersParams {
+  status?: 'ALL_TRIAGE' | OrderStatus;
+  companyId?: string;
+  vehicleNeeded?: string;
+  date?: string;
+  search?: string;
+}
+
+/**
+ * Repository query parameters for fetching paginated triage orders
+ */
+export interface FindTriageOrdersParams extends CountTriageOrdersParams {
+  skip: number;
+  take: number;
+  sort?: 'asc' | 'desc';
+}
+
+/**
+ * Properties required to construct a TriageOrderEntity
+ */
+export interface TriageOrderProps extends AdminOrderProps {
+  company: TriageCompanySummaryDto | null;
+}
+
+/**
+ * Domain Entity encapsulating triage order invariants, SLA computation, and serialization
+ */
+export class TriageOrderEntity extends AdminOrderEntity {
+  constructor(private readonly triageProps: TriageOrderProps) {
+    super(triageProps);
+  }
+
+  public get company(): TriageCompanySummaryDto | null {
+    return this.triageProps.company;
+  }
+
+  /**
+   * Computes the SLA urgency badge relative to a reference timestamp (default: now)
+   * - URGENT: scheduledAt <= 2h from now (including past due / immediate)
+   * - NORMAL: scheduledAt between 2h and 24h from now
+   * - ADVANCE: scheduledAt > 24h from now
+   */
+  public computeSla(now: Date = new Date()): TriageSlaBadge {
+    const diffMs = this.scheduledAt.getTime() - now.getTime();
+    const diffHours = diffMs / (1000 * 60 * 60);
+
+    if (diffHours <= 2) {
+      return 'URGENT';
+    }
+    if (diffHours <= 24) {
+      return 'NORMAL';
+    }
+    return 'ADVANCE';
+  }
+
+  /**
+   * Serializes entity to clean external TriageOrderItemDto without internal leaks
+   */
+  public toTriageJSON(now: Date = new Date()): TriageOrderItemDto {
+    const base = this.toJSON();
+    return {
+      id: base.id,
+      code: base.code,
+      status: base.status,
+      source: base.source,
+      companyId: base.companyId,
+      company: this.triageProps.company,
+      tripType: base.tripType,
+      pickupAddress: base.pickupAddress,
+      pickupLatitude: base.pickupLatitude,
+      pickupLongitude: base.pickupLongitude,
+      dropAddress: base.dropAddress,
+      dropLatitude: base.dropLatitude,
+      dropLongitude: base.dropLongitude,
+      scheduledAt: base.scheduledAt,
+      vehicleNeeded: base.vehicleNeeded,
+      automatic: base.automatic,
+      isElectric: base.isElectric,
+      contactName: base.contactName,
+      contactPhone: base.contactPhone,
+      notes: base.notes,
+      distanceKm: base.distanceKm,
+      etaMinutes: base.etaMinutes,
+      amount: base.amount,
+      fareConfirmedAt: base.fareConfirmedAt,
+      deliveryOtp: base.deliveryOtp,
+      slaBadge: this.computeSla(now),
+      createdAt: base.createdAt,
+      updatedAt: base.updatedAt,
+    };
+  }
+}
+
+/**
  * Abstract Repository interface for Admin Orders (Dependency Inversion)
  */
 export interface IAdminOrdersRepository {
   findCompanyById(companyId: string): Promise<AdminCompanySummaryDto | null>;
   createOrder(data: CreateAdminOrderRepoInput): Promise<AdminOrderEntity>;
   existsByCode(code: string): Promise<boolean>;
+  findTriageOrders(params: FindTriageOrdersParams): Promise<TriageOrderEntity[]>;
+  countTriageOrders(params: CountTriageOrdersParams): Promise<number>;
 }
 
 /**
@@ -248,6 +427,7 @@ export interface IAdminOrdersRepository {
  */
 export interface IAdminOrdersService {
   createOrder(dto: CreateAdminOrderDto): Promise<AdminOrderResponseDto>;
+  getTriageOrders(query: ListTriageOrdersQueryDto, now?: Date): Promise<TriageOrdersResponseDto>;
 }
 
 /**
@@ -255,4 +435,5 @@ export interface IAdminOrdersService {
  */
 export interface IAdminOrdersController {
   createOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
+  getTriageOrders(req: Request, res: Response, next: NextFunction): Promise<void>;
 }

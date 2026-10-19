@@ -10,8 +10,15 @@
 
 import { Router } from 'express';
 import { IAdminOrdersController } from '../types/admin-orders.types.js';
-import { createAdminOrderSchema } from '../validations/admin-orders.validation.js';
-import { honeypotTrap, validateBody } from '../middlewares/admin-orders.middleware.js';
+import {
+  createAdminOrderSchema,
+  listTriageOrdersQuerySchema,
+} from '../validations/admin-orders.validation.js';
+import {
+  honeypotTrap,
+  validateBody,
+  validateQuery,
+} from '../middlewares/admin-orders.middleware.js';
 
 /**
  * Creates and configures the Express router for Admin Orders
@@ -19,11 +26,17 @@ import { honeypotTrap, validateBody } from '../middlewares/admin-orders.middlewa
 export function createAdminOrdersRouter(controller: IAdminOrdersController): Router {
   const router = Router();
 
+  router.get(
+    '/triage',
+    validateQuery(listTriageOrdersQuerySchema),
+    (req, res, next) => controller.getTriageOrders(req, res, next)
+  );
+
   router.post(
     '/',
     honeypotTrap,
     validateBody(createAdminOrderSchema),
-    controller.createOrder.bind(controller)
+    (req, res, next) => controller.createOrder(req, res, next)
   );
 
   return router;

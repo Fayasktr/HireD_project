@@ -15,8 +15,10 @@ import {
   CreateAdminOrderDto,
   IAdminOrdersRepository,
   IAdminOrdersService,
+  ListTriageOrdersQueryDto,
   OrderStatus,
   OrderSource,
+  TriageOrdersResponseDto,
 } from '../types/admin-orders.types.js';
 import { NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
 import { estimateTransit } from '../../../shared/utils/distance.util.js';
@@ -127,5 +129,52 @@ export class AdminOrdersService implements IAdminOrdersService {
 
     // 7. Return clean JSON representation
     return order.toJSON();
+  }
+
+  /**
+   * Retrieves paginated orders for the Central Orders Triage Inbox (ADM-013 / US-033)
+   * Computes SLA urgency badges, supports filtering/sorting, and returns standardized envelope DTO.
+   */
+  public async getTriageOrders(
+    query: ListTriageOrdersQueryDto,
+    now: Date = new Date()
+  ): Promise<TriageOrdersResponseDto> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const skip = (page - 1) * limit;
+    const take = limit;
+
+    const [items, total] = await Promise.all([
+      this.repo.findTriageOrders({
+        skip,
+        take,
+        status: query.status,
+        companyId: query.companyId,
+        vehicleNeeded: query.vehicleNeeded,
+        date: query.date,
+        search: query.search,
+        sort: query.sort,
+      }),
+      this.repo.countTriageOrders({
+        status: query.status,
+        companyId: query.companyId,
+        vehicleNeeded: query.vehicleNeeded,
+        date: query.date,
+        search: query.search,
+      }),
+    ]);
+
+    const totalPages = Math.ceil(total / limit) || 0;
+    const serializedItems = items.map((item) => item.toTriageJSON(now));
+
+    return {
+      items: serializedItems,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+      },
+    };
   }
 }

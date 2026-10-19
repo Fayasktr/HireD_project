@@ -30,16 +30,16 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       source: data.source,
       companyId: data.companyId,
       tripType: data.tripType,
-      pickupAddress: data.pickupAddress,
-      pickupLatitude: data.pickupLatitude,
-      pickupLongitude: data.pickupLongitude,
-      dropAddress: data.dropAddress,
-      dropLatitude: data.dropLatitude,
-      dropLongitude: data.dropLongitude,
-      scheduledAt: data.scheduledAt,
-      vehicleNeeded: data.vehicleNeeded,
-      automatic: data.automatic,
-      isElectric: data.isElectric,
+      pickupAddress: data.pickupAddress ?? null,
+      pickupLatitude: data.pickupLatitude ?? null,
+      pickupLongitude: data.pickupLongitude ?? null,
+      dropAddress: data.dropAddress ?? null,
+      dropLatitude: data.dropLatitude ?? null,
+      dropLongitude: data.dropLongitude ?? null,
+      scheduledAt: data.scheduledAt ?? null,
+      vehicleNeeded: data.vehicleNeeded ?? null,
+      automatic: data.automatic ?? false,
+      isElectric: data.isElectric ?? false,
       contactName: data.contactName ?? null,
       contactPhone: data.contactPhone ?? null,
       notes: data.notes ?? null,
@@ -76,7 +76,11 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       items = items.filter((r) => r.status === options.status);
     }
 
-    items.sort((a, b) => b.scheduledAt.getTime() - a.scheduledAt.getTime());
+    items.sort((a, b) => {
+      const timeA = a.scheduledAt ? a.scheduledAt.getTime() : 0;
+      const timeB = b.scheduledAt ? b.scheduledAt.getTime() : 0;
+      return timeB - timeA;
+    });
 
     const total = items.length;
     const startIndex = (page - 1) * limit;
@@ -87,4 +91,44 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       total,
     };
   }
+
+  // update order in memory
+  public async update(
+    id: string,
+    data: Partial<CreateOrderRepoInput>
+  ): Promise<CompanyTripRequestEntity> {
+    const existing = this.store.get(id);
+    if (!existing) {
+      throw new Error(`Order ${id} not found`);
+    }
+
+    const updated: CompanyTripRequestProps = {
+      ...existing,
+      ...(data.status !== undefined && { status: data.status }),
+      ...(data.tripType !== undefined && { tripType: data.tripType }),
+      ...(data.pickupAddress !== undefined && { pickupAddress: data.pickupAddress }),
+      ...(data.pickupLatitude !== undefined && { pickupLatitude: data.pickupLatitude }),
+      ...(data.pickupLongitude !== undefined && { pickupLongitude: data.pickupLongitude }),
+      ...(data.dropAddress !== undefined && { dropAddress: data.dropAddress }),
+      ...(data.dropLatitude !== undefined && { dropLatitude: data.dropLatitude }),
+      ...(data.dropLongitude !== undefined && { dropLongitude: data.dropLongitude }),
+      ...(data.scheduledAt !== undefined && { scheduledAt: data.scheduledAt }),
+      ...(data.vehicleNeeded !== undefined && { vehicleNeeded: data.vehicleNeeded }),
+      ...(data.automatic !== undefined && { automatic: data.automatic }),
+      ...(data.isElectric !== undefined && { isElectric: data.isElectric }),
+      ...(data.contactName !== undefined && { contactName: data.contactName }),
+      ...(data.contactPhone !== undefined && { contactPhone: data.contactPhone }),
+      ...(data.notes !== undefined && { notes: data.notes }),
+      updatedAt: new Date(),
+    };
+
+    this.store.set(id, updated);
+    return this.toDomain(updated);
+  }
+
+  // delete order from memory
+  public async delete(id: string): Promise<boolean> {
+    return this.store.delete(id);
+  }
 }
+

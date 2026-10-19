@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { CompanyTripRequestsService } from '../../src/modules/company-trip-requests/services/company-trip-requests.service.js';
 import { InMemoryCompanyTripRequestsRepository } from '../helpers/in-memory-company-trip-requests.repository.js';
 import { OrderStatus, OrderSource } from '../../src/modules/company-trip-requests/types/company-trip-requests.types.js';
-import { NotFoundError } from '../../src/shared/errors/app.error.js';
+import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
 
 describe('CompanyTripRequestsService Unit Tests', () => {
   let repository: InMemoryCompanyTripRequestsRepository;
@@ -157,4 +157,88 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       service.getTripRequestById(anotherCompanyId, created.id)
     ).rejects.toThrow(NotFoundError);
   });
+
+  it('creates a draft trip request with partial data', async () => {
+    const draft = await service.createDraft(companyId, {
+      pickupAddress: 'Infopark Kochi',
+      vehicleType: 'sedan',
+    });
+
+    expect(draft.id).toBeDefined();
+    expect(draft.code).toMatch(/^ORD-/);
+    expect(draft.status).toBe(OrderStatus.DRAFT);
+    expect(draft.pickupAddress).toBe('Infopark Kochi');
+    expect(draft.vehicleNeeded).toBe('sedan');
+    expect(draft.dropAddress).toBeNull();
+    expect(draft.scheduledAt).toBeNull();
+  });
+
+  it('updates an existing draft trip request', async () => {
+    const draft = await service.createDraft(companyId, {
+      pickupAddress: 'Infopark Kochi',
+    });
+
+    const updated = await service.updateDraft(companyId, draft.id, {
+      dropAddress: 'Airport',
+      vehicleType: 'suv',
+      automatic: true,
+      isElectric: true,
+    });
+
+    expect(updated.id).toBe(draft.id);
+    expect(updated.pickupAddress).toBe('Infopark Kochi');
+    expect(updated.dropAddress).toBe('Airport');
+    expect(updated.vehicleNeeded).toBe('suv');
+    expect(updated.automatic).toBe(true);
+    expect(updated.isElectric).toBe(true);
+  });
+
+  it('submits a complete draft and transitions to RECEIVED status', async () => {
+    const schedule = getFutureSchedule();
+    const draft = await service.createDraft(companyId, {
+      pickupAddress: 'Infopark Kochi',
+      pickupLatitude: 9.9312,
+      pickupLongitude: 76.2673,
+    });
+
+    const submitted = await service.submitDraft(companyId, draft.id, {
+      dropAddress: 'Cochin Airport',
+      dropLatitude: 10.1518,
+      dropLongitude: 76.393,
+      date: schedule.date,
+      time: schedule.time,
+      vehicleType: 'sedan',
+      automatic: true,
+      isElectric: true,
+      note: 'Executive transfer',
+    });
+
+    expect(submitted.id).toBe(draft.id);
+    expect(submitted.status).toBe(OrderStatus.RECEIVED);
+    expect(submitted.dropAddress).toBe('Cochin Airport');
+    expect(submitted.vehicleNeeded).toBe('sedan');
+    expect(submitted.scheduledAt).toBeInstanceOf(Date);
+  });
+
+  it('fails to submit draft when required fields are missing', async () => {
+    const draft = await service.createDraft(companyId, {
+      pickupAddress: 'Infopark Kochi',
+    });
+
+    await expect(
+      service.submitDraft(companyId, draft.id, {})
+    ).rejects.toThrow(BadRequestError);
+  });
+
+  it('deletes a draft trip request', async () => {
+    const draft = await service.createDraft(companyId, {
+      pickupAddress: 'Infopark Kochi',
+    });
+
+    const deleted = await service.deleteDraft(companyId, draft.id);
+    expect(deleted).toBe(true);
+
+    await expect(service.getTripRequestById(companyId, draft.id)).rejects.toThrow(NotFoundError);
+  });
 });
+

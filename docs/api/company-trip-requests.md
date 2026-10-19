@@ -44,8 +44,13 @@ Authorization: Bearer <companyAccessToken>
 | `POST` | `/api/v1/company/trip-requests` | Submit a new trip request | `201 Created` |
 | `GET` | `/api/v1/company/trip-requests` | List trip requests for authenticated company | `200 OK` |
 | `GET` | `/api/v1/company/trip-requests/:id` | Fetch trip request details by ID | `200 OK` |
+| `POST` | `/api/v1/company/trip-requests/drafts` | Create a partial trip request draft | `201 Created` |
+| `PUT` | `/api/v1/company/trip-requests/drafts/:id` | Update an existing trip request draft | `200 OK` |
+| `POST` | `/api/v1/company/trip-requests/drafts/:id/submit` | Finalize, validate, and submit draft to `RECEIVED` | `200 OK` |
+| `DELETE` | `/api/v1/company/trip-requests/drafts/:id` | Discard/delete a draft | `200 OK` |
 
 ---
+
 
 ## Endpoints Specification
 
@@ -264,7 +269,191 @@ Authorization: Bearer <companyAccessToken>
 
 ---
 
+### 4. Create Trip Request Draft (`POST /api/v1/company/trip-requests/drafts`)
+
+Creates an incomplete or preliminary trip request saved with status `DRAFT`. All fields are optional, enabling users to save form progress.
+
+```http
+POST /api/v1/company/trip-requests/drafts
+Authorization: Bearer <companyAccessToken>
+Content-Type: application/json
+```
+
+#### Request Body Schema
+All fields in the payload are optional:
+- `tripType`: Optional string.
+- `pickupAddress`: Optional string (max 500 chars).
+- `pickupLatitude`: Optional number (-90.0 to 90.0).
+- `pickupLongitude`: Optional number (-180.0 to 180.0).
+- `dropAddress`: Optional string (max 500 chars).
+- `dropLatitude`: Optional number (-90.0 to 90.0).
+- `dropLongitude`: Optional number (-180.0 to 180.0).
+- `date`: Optional date string in `YYYY-MM-DD` format.
+- `time`: Optional time string in `HH:mm` or `HH:mm:ss` format.
+- `vehicleType`: Optional string.
+- `automatic`: Optional boolean.
+- `isElectric`: Optional boolean.
+- `note` / `notes`: Optional string. If provided, must contain > 2 letters and not just spaces/special characters.
+- `contactName` / `contactPhone`: Optional strings.
+
+#### Example Request Body
+```json
+{
+  "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
+  "pickupLatitude": 9.9312,
+  "pickupLongitude": 76.2673,
+  "vehicleType": "sedan"
+}
+```
+
+#### Response (`201 Created`)
+```json
+{
+  "success": true,
+  "statusCode": 201,
+  "message": "Draft trip request created successfully.",
+  "data": {
+    "tripRequest": {
+      "id": "e2f1a3b4-1111-2222-3333-444455556666",
+      "code": "ORD-M4F001-A1B2",
+      "status": "DRAFT",
+      "source": "B2B_PORTAL",
+      "companyId": "c0000000-0000-0000-0000-000000000001",
+      "tripType": "POINT_TO_POINT",
+      "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
+      "pickupLatitude": 9.9312,
+      "pickupLongitude": 76.2673,
+      "dropAddress": null,
+      "dropLatitude": null,
+      "dropLongitude": null,
+      "scheduledAt": null,
+      "vehicleType": "sedan",
+      "automatic": false,
+      "isElectric": false,
+      "contactName": null,
+      "contactPhone": null,
+      "notes": null,
+      "distanceKm": null,
+      "etaMinutes": null,
+      "createdAt": "2026-10-19T06:00:00.000Z",
+      "updatedAt": "2026-10-19T06:00:00.000Z"
+    }
+  }
+}
+```
+
+---
+
+### 5. Update Trip Request Draft (`PUT /api/v1/company/trip-requests/drafts/:id`)
+
+Updates an existing draft with new or revised fields. Only requests with status `DRAFT` can be updated through this endpoint.
+
+```http
+PUT /api/v1/company/trip-requests/drafts/:id
+Authorization: Bearer <companyAccessToken>
+Content-Type: application/json
+```
+
+#### Example Request Body
+```json
+{
+  "dropAddress": "Cochin International Airport",
+  "dropLatitude": 10.1518,
+  "dropLongitude": 76.3930,
+  "date": "2026-10-25",
+  "time": "14:30",
+  "automatic": true,
+  "isElectric": true
+}
+```
+
+#### Response (`200 OK`)
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Draft trip request updated successfully.",
+  "data": {
+    "tripRequest": {
+      "id": "e2f1a3b4-1111-2222-3333-444455556666",
+      "status": "DRAFT",
+      "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
+      "dropAddress": "Cochin International Airport",
+      "automatic": true,
+      "isElectric": true,
+      "updatedAt": "2026-10-19T06:05:00.000Z"
+    }
+  }
+}
+```
+
+---
+
+### 6. Submit Draft Trip Request (`POST /api/v1/company/trip-requests/drafts/:id/submit`)
+
+Validates all mandatory trip request fields and promotes the draft status to `RECEIVED`. Any remaining fields can optionally be supplied in the request body. If any required field is missing or invalid, a `400 Bad Request` validation error is returned and the draft remains in `DRAFT` status.
+
+```http
+POST /api/v1/company/trip-requests/drafts/:id/submit
+Authorization: Bearer <companyAccessToken>
+Content-Type: application/json
+```
+
+#### Example Request Body (Optional updates before submission)
+```json
+{
+  "note": "Executive airport transfer"
+}
+```
+
+#### Response (`200 OK`)
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Trip request submitted successfully.",
+  "data": {
+    "tripRequest": {
+      "id": "e2f1a3b4-1111-2222-3333-444455556666",
+      "code": "ORD-M4F001-A1B2",
+      "status": "RECEIVED",
+      "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
+      "dropAddress": "Cochin International Airport",
+      "scheduledAt": "2026-10-25T09:00:00.000Z",
+      "vehicleType": "sedan",
+      "automatic": true,
+      "isElectric": true,
+      "notes": "Executive airport transfer"
+    }
+  }
+}
+```
+
+---
+
+### 7. Delete Trip Request Draft (`DELETE /api/v1/company/trip-requests/drafts/:id`)
+
+Permanently discards a draft trip request. Only requests in `DRAFT` status can be deleted.
+
+```http
+DELETE /api/v1/company/trip-requests/drafts/:id
+Authorization: Bearer <companyAccessToken>
+```
+
+#### Response (`200 OK`)
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Draft trip request deleted successfully.",
+  "data": null
+}
+```
+
+---
+
 ## Error Responses
+
 
 ### Missing / Invalid Authentication (`401 Unauthorized`)
 ```json

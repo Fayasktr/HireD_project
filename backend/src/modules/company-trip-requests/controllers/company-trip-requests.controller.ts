@@ -98,4 +98,108 @@ export class CompanyTripRequestsController {
       }
     }
   }
+
+  // create draft
+  public async createDraft(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const result = await this.service.createDraft(companyId, req.body);
+
+      sendSuccess(
+        res,
+        { tripRequest: result.toJSON() },
+        'Draft trip request created successfully.',
+        201
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
+  // update draft
+  public async updateDraft(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const { id } = req.params;
+      const result = await this.service.updateDraft(companyId, id, req.body);
+
+      sendSuccess(
+        res,
+        { tripRequest: result.toJSON() },
+        'Draft trip request updated successfully.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
+  // submit draft
+  public async submitDraft(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const { id } = req.params;
+      const result = await this.service.submitDraft(companyId, id, req.body);
+
+      sendSuccess(
+        res,
+        { tripRequest: result.toJSON() },
+        'Trip request submitted successfully.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
+  // delete draft
+  public async deleteDraft(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const { id } = req.params;
+      await this.service.deleteDraft(companyId, id);
+
+      sendSuccess(
+        res,
+        null,
+        'Draft trip request deleted successfully.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
 }
+

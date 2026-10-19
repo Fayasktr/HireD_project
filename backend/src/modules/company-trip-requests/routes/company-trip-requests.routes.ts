@@ -5,7 +5,10 @@ import {
   validateBody,
 } from '../../company-auth/middlewares/company-auth.middleware.js';
 import { CompanyTripRequestsController } from '../controllers/company-trip-requests.controller.js';
-import { createCompanyTripRequestSchema } from '../validations/company-trip-requests.validation.js';
+import {
+  createCompanyTripRequestSchema,
+  saveCompanyTripRequestDraftSchema,
+} from '../validations/company-trip-requests.validation.js';
 
 // create company trip request router
 export function createCompanyTripRequestsRouter(
@@ -15,6 +18,33 @@ export function createCompanyTripRequestsRouter(
 
   // require company auth for all trip request endpoints
   router.use(createCompanyAuthMiddleware());
+
+  // create draft
+  router.post(
+    '/drafts',
+    validateBody(saveCompanyTripRequestDraftSchema),
+    asyncHandler(controller.createDraft.bind(controller))
+  );
+
+  // update draft
+  router.put(
+    '/drafts/:id',
+    validateBody(saveCompanyTripRequestDraftSchema),
+    asyncHandler(controller.updateDraft.bind(controller))
+  );
+
+  // submit draft
+  router.post(
+    '/drafts/:id/submit',
+    validateBody(saveCompanyTripRequestDraftSchema.optional()),
+    asyncHandler(controller.submitDraft.bind(controller))
+  );
+
+  // delete draft
+  router.delete(
+    '/drafts/:id',
+    asyncHandler(controller.deleteDraft.bind(controller))
+  );
 
   // submit trip request
   router.post(
@@ -37,3 +67,4 @@ export function createCompanyTripRequestsRouter(
 
   return router;
 }
+

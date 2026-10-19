@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { createCompanyTripRequestSchema } from '../../src/modules/company-trip-requests/validations/company-trip-requests.validation.js';
+import {
+  createCompanyTripRequestSchema,
+  saveCompanyTripRequestDraftSchema,
+} from '../../src/modules/company-trip-requests/validations/company-trip-requests.validation.js';
 
 describe('Company Trip Request Validation Tests', () => {
   // get future date and time helper
@@ -155,3 +158,41 @@ describe('Company Trip Request Validation Tests', () => {
     expect(result.success).toBe(false);
   });
 });
+
+describe('Company Trip Request Draft Validation Tests', () => {
+  it('accepts empty object for draft', () => {
+    const result = saveCompanyTripRequestDraftSchema.safeParse({});
+    expect(result.success).toBe(true);
+  });
+
+  it('accepts partial fields for draft', () => {
+    const result = saveCompanyTripRequestDraftSchema.safeParse({
+      pickupAddress: 'Infopark, Kakkanad',
+      vehicleType: 'sedan',
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('accepts draft with valid note', () => {
+    const result = saveCompanyTripRequestDraftSchema.safeParse({
+      pickupAddress: 'Infopark, Kakkanad',
+      note: 'Need child seat',
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects draft with spaces-only note', () => {
+    const result = saveCompanyTripRequestDraftSchema.safeParse({
+      note: '   ',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects draft with special characters only note', () => {
+    const result = saveCompanyTripRequestDraftSchema.safeParse({
+      note: '###',
+    });
+    expect(result.success).toBe(false);
+  });
+});
+

@@ -87,9 +87,50 @@ export const createCompanyTripRequestSchema = z
     }
   });
 
+// schema for saving trip request draft
+export const saveCompanyTripRequestDraftSchema = z
+  .object({
+    tripType: z.string().max(100).optional(),
+    pickupAddress: z.string().max(500).optional().nullable(),
+    pickupLatitude: z.number().min(-90, 'Pickup latitude must be between -90 and 90').max(90, 'Pickup latitude must be between -90 and 90').optional().nullable(),
+    pickupLongitude: z.number().min(-180, 'Pickup longitude must be between -180 and 180').max(180, 'Pickup longitude must be between -180 and 180').optional().nullable(),
+    dropAddress: z.string().max(500).optional().nullable(),
+    dropLatitude: z.number().min(-90, 'Drop latitude must be between -90 and 90').max(90, 'Drop latitude must be between -90 and 90').optional().nullable(),
+    dropLongitude: z.number().min(-180, 'Drop longitude must be between -180 and 180').max(180, 'Drop longitude must be between -180 and 180').optional().nullable(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').optional().nullable(),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'Time must be in HH:mm or HH:mm:ss format').optional().nullable(),
+    note: z.string().max(2000).optional().nullable(),
+    notes: z.string().max(2000).optional().nullable(),
+    vehicleType: z.string().max(100).optional().nullable(),
+    automatic: z.boolean().optional().nullable(),
+    isElectric: z.boolean().optional().nullable(),
+    contactName: z.string().max(150).optional().nullable(),
+    contactPhone: z.string().max(30).optional().nullable(),
+  })
+  .superRefine((data, ctx) => {
+    // validate note if provided
+    if (data.note !== undefined && data.note !== null && !isValidNote(data.note)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Note must contain more than 2 letters and cannot be empty spaces or special characters only',
+        path: ['note'],
+      });
+    }
+
+    // validate notes alias if provided
+    if (data.notes !== undefined && data.notes !== null && !isValidNote(data.notes)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Notes must contain more than 2 letters and cannot be empty spaces or special characters only',
+        path: ['notes'],
+      });
+    }
+  });
+
 // schema for listing trip requests
 export const listCompanyTripRequestsSchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(100).optional().default(20),
   status: z.nativeEnum(OrderStatus).optional(),
 });
+

@@ -5,6 +5,7 @@ export enum TripType {
 
 // order status enum
 export enum OrderStatus {
+  DRAFT = 'DRAFT',
   RECEIVED = 'RECEIVED',
   ACCEPTED = 'ACCEPTED',
   REJECTED = 'REJECTED',
@@ -25,13 +26,13 @@ export interface CompanyTripRequestProps {
   source: OrderSource;
   companyId: string | null;
   tripType: string;
-  pickupAddress: string;
-  pickupLatitude: number;
-  pickupLongitude: number;
-  dropAddress: string;
-  dropLatitude: number;
-  dropLongitude: number;
-  scheduledAt: Date;
+  pickupAddress: string | null;
+  pickupLatitude: number | null;
+  pickupLongitude: number | null;
+  dropAddress: string | null;
+  dropLatitude: number | null;
+  dropLongitude: number | null;
+  scheduledAt: Date | null;
   vehicleNeeded: string | null;
   automatic: boolean;
   isElectric: boolean;
@@ -54,13 +55,13 @@ export class CompanyTripRequestEntity {
   public get source(): OrderSource { return this.props.source; }
   public get companyId(): string | null { return this.props.companyId; }
   public get tripType(): string { return this.props.tripType; }
-  public get pickupAddress(): string { return this.props.pickupAddress; }
-  public get pickupLatitude(): number { return this.props.pickupLatitude; }
-  public get pickupLongitude(): number { return this.props.pickupLongitude; }
-  public get dropAddress(): string { return this.props.dropAddress; }
-  public get dropLatitude(): number { return this.props.dropLatitude; }
-  public get dropLongitude(): number { return this.props.dropLongitude; }
-  public get scheduledAt(): Date { return this.props.scheduledAt; }
+  public get pickupAddress(): string | null { return this.props.pickupAddress; }
+  public get pickupLatitude(): number | null { return this.props.pickupLatitude; }
+  public get pickupLongitude(): number | null { return this.props.pickupLongitude; }
+  public get dropAddress(): string | null { return this.props.dropAddress; }
+  public get dropLatitude(): number | null { return this.props.dropLatitude; }
+  public get dropLongitude(): number | null { return this.props.dropLongitude; }
+  public get scheduledAt(): Date | null { return this.props.scheduledAt; }
   public get vehicleNeeded(): string | null { return this.props.vehicleNeeded; }
   public get automatic(): boolean { return this.props.automatic; }
   public get isElectric(): boolean { return this.props.isElectric; }
@@ -87,7 +88,7 @@ export class CompanyTripRequestEntity {
       dropAddress: this.props.dropAddress,
       dropLatitude: this.props.dropLatitude,
       dropLongitude: this.props.dropLongitude,
-      scheduledAt: this.props.scheduledAt.toISOString(),
+      scheduledAt: this.props.scheduledAt ? this.props.scheduledAt.toISOString() : null,
       vehicleType: this.props.vehicleNeeded,
       automatic: this.props.automatic,
       isElectric: this.props.isElectric,
@@ -122,6 +123,26 @@ export interface CreateCompanyTripRequestDto {
   contactPhone?: string;
 }
 
+// dto for saving trip request draft
+export interface SaveCompanyTripRequestDraftDto {
+  tripType?: string;
+  pickupAddress?: string;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  dropAddress?: string;
+  dropLatitude?: number;
+  dropLongitude?: number;
+  date?: string;
+  time?: string;
+  note?: string;
+  notes?: string;
+  vehicleType?: string;
+  automatic?: boolean;
+  isElectric?: boolean;
+  contactName?: string;
+  contactPhone?: string;
+}
+
 // repo input to create order
 export interface CreateOrderRepoInput {
   code: string;
@@ -129,16 +150,16 @@ export interface CreateOrderRepoInput {
   status: OrderStatus;
   source: OrderSource;
   tripType: string;
-  pickupAddress: string;
-  pickupLatitude: number;
-  pickupLongitude: number;
-  dropAddress: string;
-  dropLatitude: number;
-  dropLongitude: number;
-  scheduledAt: Date;
-  vehicleNeeded: string;
-  automatic: boolean;
-  isElectric: boolean;
+  pickupAddress?: string | null;
+  pickupLatitude?: number | null;
+  pickupLongitude?: number | null;
+  dropAddress?: string | null;
+  dropLatitude?: number | null;
+  dropLongitude?: number | null;
+  scheduledAt?: Date | null;
+  vehicleNeeded?: string | null;
+  automatic?: boolean;
+  isElectric?: boolean;
   contactName?: string | null;
   contactPhone?: string | null;
   notes?: string | null;

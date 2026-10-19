@@ -16,6 +16,8 @@ export interface ICompanyTripRequestsRepository {
     companyId: string,
     options?: ListCompanyTripRequestsQuery
   ): Promise<{ items: CompanyTripRequestEntity[]; total: number }>;
+  update(id: string, data: Partial<CreateOrderRepoInput>): Promise<CompanyTripRequestEntity>;
+  delete(id: string): Promise<boolean>;
 }
 
 // prisma repository implementation
@@ -32,11 +34,11 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       companyId: record.companyId,
       tripType: record.tripType,
       pickupAddress: record.pickupAddress,
-      pickupLatitude: record.pickupLatitude !== null ? Number(record.pickupLatitude) : 0,
-      pickupLongitude: record.pickupLongitude !== null ? Number(record.pickupLongitude) : 0,
+      pickupLatitude: record.pickupLatitude !== null && record.pickupLatitude !== undefined ? Number(record.pickupLatitude) : null,
+      pickupLongitude: record.pickupLongitude !== null && record.pickupLongitude !== undefined ? Number(record.pickupLongitude) : null,
       dropAddress: record.dropAddress,
-      dropLatitude: record.dropLatitude !== null ? Number(record.dropLatitude) : 0,
-      dropLongitude: record.dropLongitude !== null ? Number(record.dropLongitude) : 0,
+      dropLatitude: record.dropLatitude !== null && record.dropLatitude !== undefined ? Number(record.dropLatitude) : null,
+      dropLongitude: record.dropLongitude !== null && record.dropLongitude !== undefined ? Number(record.dropLongitude) : null,
       scheduledAt: record.scheduledAt,
       vehicleNeeded: record.vehicleNeeded,
       automatic: record.automatic,
@@ -124,4 +126,43 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       total,
     };
   }
+
+  // update order request
+  public async update(
+    id: string,
+    data: Partial<CreateOrderRepoInput>
+  ): Promise<CompanyTripRequestEntity> {
+    const updated = await this.prisma.order.update({
+      where: { id },
+      data: {
+        ...(data.code !== undefined && { code: data.code }),
+        ...(data.status !== undefined && { status: data.status }),
+        ...(data.tripType !== undefined && { tripType: data.tripType }),
+        ...(data.pickupAddress !== undefined && { pickupAddress: data.pickupAddress }),
+        ...(data.pickupLatitude !== undefined && { pickupLatitude: data.pickupLatitude }),
+        ...(data.pickupLongitude !== undefined && { pickupLongitude: data.pickupLongitude }),
+        ...(data.dropAddress !== undefined && { dropAddress: data.dropAddress }),
+        ...(data.dropLatitude !== undefined && { dropLatitude: data.dropLatitude }),
+        ...(data.dropLongitude !== undefined && { dropLongitude: data.dropLongitude }),
+        ...(data.scheduledAt !== undefined && { scheduledAt: data.scheduledAt }),
+        ...(data.vehicleNeeded !== undefined && { vehicleNeeded: data.vehicleNeeded }),
+        ...(data.automatic !== undefined && { automatic: data.automatic }),
+        ...(data.isElectric !== undefined && { isElectric: data.isElectric }),
+        ...(data.contactName !== undefined && { contactName: data.contactName }),
+        ...(data.contactPhone !== undefined && { contactPhone: data.contactPhone }),
+        ...(data.notes !== undefined && { notes: data.notes }),
+      },
+    });
+
+    return this.toDomain(updated);
+  }
+
+  // delete order
+  public async delete(id: string): Promise<boolean> {
+    await this.prisma.order.delete({
+      where: { id },
+    });
+    return true;
+  }
 }
+

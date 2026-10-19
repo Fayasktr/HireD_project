@@ -173,4 +173,80 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.data.tripRequest.dropAddress).toBe('Address B');
     expect(res.body.data.tripRequest.isElectric).toBe(true);
   });
+
+  it('creates, updates, submits, and deletes a draft via API', async () => {
+    const schedule = getFutureSchedule();
+
+    // 1. Create partial draft
+    const createDraftRes = await request(app)
+      .post('/api/v1/company/trip-requests/drafts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        pickupAddress: 'Draft Infopark',
+        pickupLatitude: 10.0,
+        pickupLongitude: 76.0,
+      });
+
+    expect(createDraftRes.status).toBe(201);
+    expect(createDraftRes.body.data.tripRequest.status).toBe('DRAFT');
+    const draftId = createDraftRes.body.data.tripRequest.id;
+
+    // 2. Update draft
+    const updateDraftRes = await request(app)
+      .put(`/api/v1/company/trip-requests/drafts/${draftId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        vehicleType: 'sedan',
+        automatic: true,
+        isElectric: true,
+      });
+
+    expect(updateDraftRes.status).toBe(200);
+    expect(updateDraftRes.body.data.tripRequest.vehicleType).toBe('sedan');
+    expect(updateDraftRes.body.data.tripRequest.status).toBe('DRAFT');
+
+    // 3. Submit incomplete draft fails with 400
+    const failSubmitRes = await request(app)
+      .post(`/api/v1/company/trip-requests/drafts/${draftId}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({});
+
+    expect(failSubmitRes.status).toBe(400);
+
+    // 4. Submit completed draft succeeds with 200 and RECEIVED status
+    const submitRes = await request(app)
+      .post(`/api/v1/company/trip-requests/drafts/${draftId}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        dropAddress: 'Draft Airport',
+        dropLatitude: 10.15,
+        dropLongitude: 76.39,
+        date: schedule.date,
+        time: schedule.time,
+        note: 'Complete airport trip',
+      });
+
+    expect(submitRes.status).toBe(200);
+    expect(submitRes.body.data.tripRequest.status).toBe('RECEIVED');
+    expect(submitRes.body.data.tripRequest.dropAddress).toBe('Draft Airport');
+
+    // 5. Create another draft and delete it
+    const draft2Res = await request(app)
+      .post('/api/v1/company/trip-requests/drafts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ pickupAddress: 'Temporary place' });
+    const draft2Id = draft2Res.body.data.tripRequest.id;
+
+    const deleteRes = await request(app)
+      .delete(`/api/v1/company/trip-requests/drafts/${draft2Id}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(deleteRes.status).toBe(200);
+
+    const getRes = await request(app)
+      .get(`/api/v1/company/trip-requests/${draft2Id}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(getRes.status).toBe(404);
+  });
 });
+

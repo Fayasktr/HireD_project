@@ -65,7 +65,13 @@ export const CompanyDashboardPage: React.FC = () => {
       {/* 1. Left Persistent Sidebar */}
       <DashboardSidebar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={(tab) => {
+          if (tab === 'requests') {
+            navigate(ROUTES.MY_REQUESTS);
+          } else {
+            setActiveTab(tab);
+          }
+        }}
         onOpenBooking={openBookDriverPage}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}

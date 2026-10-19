@@ -14,8 +14,8 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({
   error,
   errorInfo,
   resetErrorBoundary,
-  title = 'System Notice: An Unexpected Error Occurred',
-  message = 'The B2B Partner Portal encountered an unhandled exception while loading this view. You can safely attempt recovery or navigate back to the operations hub.',
+  title = 'Fleet Engine Stalled: Unexpected Exception',
+  message = 'The B2B Partner Portal encountered an unexpected engine stall while navigating this fleet view. You can restart the ignition or safely return to the fleet operations hub.',
 }) => {
   const [showDetails, setShowDetails] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -52,16 +52,19 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 lg:p-8 bg-slate-50 font-sans">
-      <div className="max-w-2xl w-full bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+    <div
+      className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 lg:p-8 bg-slate-50 font-sans relative overflow-hidden"
+      style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+    >
+      <div className="max-w-2xl w-full bg-white rounded-3xl shadow-2xl border border-slate-200/90 overflow-hidden z-10">
         {/* Header Ribbon */}
-        <div className="bg-rose-50 border-b border-rose-100 p-6 flex items-start gap-4">
-          <div className="w-12 h-12 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 shadow-xs">
+        <div className="bg-rose-50/80 border-b border-rose-100 p-6 sm:p-7 flex items-start gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 shadow-xs border border-rose-200/60">
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div className="flex-1 min-w-0">
-            <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-rose-700 bg-rose-100/80 px-2.5 py-0.5 rounded-full mb-1">
-              Application Error
+            <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-rose-700 bg-rose-100/90 border border-rose-200/60 px-2.5 py-0.5 rounded-full mb-1.5">
+              Fleet Engine Check &bull; Runtime Exception
             </span>
             <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">
               {title}
@@ -73,16 +76,16 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({
         </div>
 
         {/* Action Controls */}
-        <div className="p-6 space-y-4">
+        <div className="p-6 sm:p-7 space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             {resetErrorBoundary && (
               <button
                 type="button"
                 onClick={resetErrorBoundary}
-                className="btn-primary-indigo inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-white shadow-md hover:shadow-lg transition cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 shadow-md hover:shadow-lg transition cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4" />
-                <span>Try Again</span>
+                <span>Restart Ignition (Try Again)</span>
               </button>
             )}
 
@@ -92,7 +95,7 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({
               className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition cursor-pointer"
             >
               <Home className="w-4 h-4 text-slate-500" />
-              <span>Go to Dashboard</span>
+              <span>Return to Fleet Hub</span>
             </button>
 
             <button

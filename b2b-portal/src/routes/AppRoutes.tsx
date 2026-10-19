@@ -13,6 +13,7 @@ import { CompanyForgotPasswordPage } from '../pages/CompanyForgotPasswordPage';
 import { CompanyResetPasswordPage } from '../pages/CompanyResetPasswordPage';
 import { CompanyDashboardPage } from '../pages/CompanyDashboardPage';
 import { BookDriverPage } from '../pages/BookDriverPage';
+import { MyRequestsPage } from '../pages/MyRequestsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 /**
@@ -90,6 +91,7 @@ export const AppRoutes: React.FC = () => {
       >
         <Route path={ROUTES.DASHBOARD} element={<CompanyDashboardPage />} />
         <Route path={ROUTES.BOOK_DRIVER} element={<BookDriverPage />} />
+        <Route path={ROUTES.MY_REQUESTS} element={<MyRequestsPage />} />
         {/* Wildcard nested support for future dashboard sub-views */}
         <Route path={`${ROUTES.DASHBOARD}/*`} element={<CompanyDashboardPage />} />
       </Route>

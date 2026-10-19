@@ -82,6 +82,8 @@ export interface DashboardTopbarProps {
   onSignOut: () => void;
   onToggleMobileMenu: () => void;
   onOpenHelp: () => void;
+  breadcrumbs?: Array<{ label: string; href?: string; active?: boolean }>;
+  pageTitle?: string;
 }
 
 export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
@@ -92,6 +94,8 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   onSignOut,
   onToggleMobileMenu,
   onOpenHelp,
+  breadcrumbs,
+  pageTitle,
 }) => {
   const authCompany = useAuthStore((state) => state.company);
   const authUser = useAuthStore((state) => state.user);
@@ -183,10 +187,25 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
           <Menu size={20} />
         </button>
 
-        <div>
-          <h1 className="topbar-page-title">Operations Dashboard</h1>
-          <p className="topbar-page-date">{todayFormatted}</p>
-        </div>
+        {breadcrumbs && breadcrumbs.length > 0 ? (
+          <nav className="flex items-center gap-1.5 text-xs text-slate-500 font-medium" aria-label="Breadcrumb">
+            {breadcrumbs.map((crumb, idx) => (
+              <React.Fragment key={crumb.label}>
+                {idx > 0 && <span className="text-slate-300 font-normal">›</span>}
+                {crumb.active ? (
+                  <span className="font-semibold text-slate-900">{crumb.label}</span>
+                ) : (
+                  <span className="text-slate-500 hover:text-slate-700 transition cursor-pointer">{crumb.label}</span>
+                )}
+              </React.Fragment>
+            ))}
+          </nav>
+        ) : (
+          <div>
+            <h1 className="topbar-page-title">{pageTitle || 'Operations Dashboard'}</h1>
+            <p className="topbar-page-date">{todayFormatted}</p>
+          </div>
+        )}
       </div>
 
       {/* Center: Global Search Input */}

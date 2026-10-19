@@ -21,6 +21,7 @@ export interface DashboardSidebarProps {
   onOpenBooking: () => void;
   isOpenMobile?: boolean;
   onCloseMobile?: () => void;
+  requestsCount?: number;
 }
 
 export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
@@ -29,6 +30,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   onOpenBooking,
   isOpenMobile,
   onCloseMobile,
+  requestsCount,
 }) => {
   const handleNavClick = (tabId: string) => {
     if (tabId === 'book-driver') {
@@ -106,7 +108,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <FileText size={17} />
               <span>My Requests</span>
             </div>
-            <span className="sidebar-badge badge-amber">1</span>
+            <span className="sidebar-badge badge-amber">{requestsCount !== undefined ? requestsCount : 12}</span>
           </button>
 
           <button

@@ -43,8 +43,8 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       contactName: data.contactName ?? null,
       contactPhone: data.contactPhone ?? null,
       notes: data.notes ?? null,
-      distanceKm: null,
-      etaMinutes: null,
+      distanceKm: data.distanceKm ?? null,
+      etaMinutes: data.etaMinutes ?? null,
       createdAt: now,
       updatedAt: now,
     };

@@ -77,6 +77,8 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       contactName: data.contactName ?? null,
       contactPhone: data.contactPhone ?? null,
       notes: data.notes ?? null,
+      distanceKm: data.distanceKm !== undefined && data.distanceKm !== null ? data.distanceKm : null,
+      etaMinutes: data.etaMinutes !== undefined && data.etaMinutes !== null ? data.etaMinutes : null,
     };
 
     const created = await this.prisma.order.create({

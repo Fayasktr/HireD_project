@@ -23,8 +23,11 @@ export class CompanyTripRequestsController {
 
       sendSuccess(
         res,
-        { tripRequest: result.toJSON() },
-        'Trip request submitted successfully.',
+        {
+          tripRequest: result.toJSON(),
+          order: result.toJSON(),
+        },
+        'Order submitted successfully.',
         201
       );
     } catch (error) {

@@ -9,6 +9,7 @@ import {
   OrderSource,
 } from '../types/company-trip-requests.types.js';
 import { createCompanyTripRequestSchema } from '../validations/company-trip-requests.validation.js';
+import { estimateTransit } from '../../../shared/utils/distance.util.js';
 
 export class CompanyTripRequestsService {
   constructor(private readonly repository: ICompanyTripRequestsRepository) {}
@@ -61,6 +62,22 @@ export class CompanyTripRequestsService {
       ? dto.tripType.trim().toUpperCase().replace(/\s+/g, '_')
       : 'POINT_TO_POINT';
 
+    let distanceKm: number | null = null;
+    let etaMinutes: number | null = null;
+    if (
+      dto.pickupLatitude !== undefined &&
+      dto.pickupLongitude !== undefined &&
+      dto.dropLatitude !== undefined &&
+      dto.dropLongitude !== undefined
+    ) {
+      const estimate = estimateTransit(
+        { latitude: dto.pickupLatitude, longitude: dto.pickupLongitude },
+        { latitude: dto.dropLatitude, longitude: dto.dropLongitude }
+      );
+      distanceKm = estimate.distanceKm;
+      etaMinutes = estimate.etaMinutes;
+    }
+
     return this.repository.create({
       code,
       companyId,
@@ -80,6 +97,8 @@ export class CompanyTripRequestsService {
       contactName: dto.contactName ?? null,
       contactPhone: dto.contactPhone ?? null,
       notes,
+      distanceKm,
+      etaMinutes,
     });
   }
 

@@ -163,6 +163,8 @@ export interface CreateOrderRepoInput {
   contactName?: string | null;
   contactPhone?: string | null;
   notes?: string | null;
+  distanceKm?: number | null;
+  etaMinutes?: number | null;
 }
 
 // query options for listing trip requests

@@ -73,10 +73,10 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     '/api/v1/company/auth',
     customModules.customCompanyAuthModule?.router ?? createCompanyAuthModule().router
   );
-  app.use(
-    '/api/v1/company/trip-requests',
-    customModules.customCompanyTripRequestsModule?.router ?? createCompanyTripRequestsModule().router
-  );
+  const companyTripRequestsRouter =
+    customModules.customCompanyTripRequestsModule?.router ?? createCompanyTripRequestsModule().router;
+  app.use('/api/v1/company/trip-requests', companyTripRequestsRouter);
+  app.use('/api/v1/company/orders', companyTripRequestsRouter);
   app.use('/api/v1/driver', createDriverAvailabilityModule().router);
   const driverTripsModule = createDriverTripsModule();
   app.use('/api/v1/driver/trips', driverTripsModule.router);

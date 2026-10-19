@@ -51,4 +51,15 @@ class Validator {
     }
     return null;
   }
+
+  /// Validates an international E.164 phone number sent directly to the API.
+  static String? validateInternationalPhone(String? phoneNumber) {
+    if (phoneNumber == null || phoneNumber.trim().isEmpty) {
+      return 'Phone number is required';
+    }
+    if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(phoneNumber.trim())) {
+      return 'Use international format, for example +919999999999';
+    }
+    return null;
+  }
 }

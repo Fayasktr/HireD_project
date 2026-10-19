@@ -100,13 +100,13 @@ before uploading documents. See the [Driver Onboarding API](./driver-onboarding.
 
 ### Validation errors
 
-Invalid input returns HTTP `422`.
+Invalid input returns HTTP `400` with error code `VALIDATION_ERROR`.
 
 Examples:
 
 - `name` is required.
 - `email` must be a valid email address.
-- `phone` is required.
+- `phone` must be E.164/international format (`+` followed by 8–15 digits), for example `+919999999999`.
 - `password` must contain at least 8 characters.
 - `otp` must contain exactly 6 digits.
 
@@ -212,7 +212,7 @@ Content-Type: application/json
 
 | Field | Type | Required | Accepted value |
 | --- | --- | --- | --- |
-| `phone` | string | Yes | Trimmed value with at least 7 characters. Send E.164/international format, e.g. `+919999999999`. |
+| `phone` | string | Yes | E.164/international format: `+` followed by 8–15 digits, e.g. `+919999999999`. Spaces and local-only numbers are rejected. |
 
 #### Success response — `200 OK`
 
@@ -241,7 +241,7 @@ whether an account exists from the response or from the app UI.
 | HTTP status | Error code / message | Client action |
 | --- | --- | --- |
 | `200` | `If this phone number is registered, an OTP has been sent` | Always continue to OTP entry. |
-| `422` | Validation error | Keep the phone value and ask for a valid international phone number. |
+| `400` | `VALIDATION_ERROR` | Keep the phone value and ask for a valid international phone number. |
 | `500` | Internal error | Keep the phone value and allow retry. Do not infer account existence. |
 
 ### Verify the password-reset OTP
@@ -262,7 +262,7 @@ Content-Type: application/json
 
 | Field | Type | Required | Accepted value |
 | --- | --- | --- | --- |
-| `phone` | string | Yes | The same registered phone submitted in step 1; at least 7 trimmed characters. |
+| `phone` | string | Yes | The same registered E.164 phone submitted in step 1: `+` followed by 8–15 digits. |
 | `otp` | string | Yes | Exactly 6 decimal digits: `^\d{6}$`. Example: `123456`. |
 
 #### Success response — `200 OK`
@@ -293,7 +293,7 @@ secure storage.
 | `200` | `Password reset OTP verified` | Retain `data.resetToken` in memory and display the new-password form. |
 | `401` | `UNAUTHORIZED` / `Invalid or expired phone OTP` | Keep the OTP screen visible; allow correction or request another OTP. |
 | `403` | `FORBIDDEN` / `Driver account is suspended` | Stop the recovery flow and show the support path. |
-| `422` | Validation error | Highlight the invalid phone or OTP field. |
+| `400` | `VALIDATION_ERROR` | Highlight the invalid phone or OTP field. |
 | `500` | Internal error | Allow retry without exposing account information. |
 
 ### Set a new password
@@ -346,7 +346,7 @@ do not retain previously stored access, refresh, or onboarding tokens.
 | `200` | `Password reset successfully. Please log in.` | Clear all form data and locally stored auth tokens, then open login. |
 | `401` | `UNAUTHORIZED` / `Invalid or expired password reset token` | Return to OTP verification and request a new OTP if needed. |
 | `403` | `FORBIDDEN` / `Driver account is suspended` | Show the support path. |
-| `422` | Validation error | Keep the form and highlight the invalid field. |
+| `400` | `VALIDATION_ERROR` | Keep the form and highlight the invalid field. |
 | `500` | Internal error | Allow retry; do not discard the entered password unless app policy requires it. |
 
 ### Refresh a session

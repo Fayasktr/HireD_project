@@ -1,4 +1,5 @@
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/utils/validator.dart';
 import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/authentication/domain/usecases/send_password_reset_otp_usecase.dart';
 import 'package:driver_app/features/authentication/presentation/pages/reset_password_screen.dart';
@@ -68,11 +69,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               hintText: '+91 99999 99999',
               prefixIcon: Icons.phone_outlined,
               keyboardType: TextInputType.phone,
-              validator: (value) => value == null || value.trim().length < 7 ? 'Enter a valid mobile number' : null,
+              validator: Validator.validateInternationalPhone,
             )),
           ],
         )),
       )),
-      PrimaryBottomBar(label: 'Send OTP', enabled: _phoneController.text.trim().length >= 7, isLoading: _isSubmitting, onPressed: _submit),
+      PrimaryBottomBar(label: 'Send OTP', enabled: Validator.validateInternationalPhone(_phoneController.text) == null, isLoading: _isSubmitting, onPressed: _submit),
     ]),
   );

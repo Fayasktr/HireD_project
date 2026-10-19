@@ -164,8 +164,9 @@ that endpoint. The app is responsible for the recovery flow above.
 }
 ```
 
-Required validation: name must not be blank; email must be valid; phone must contain at least seven
-characters; password must be at least eight characters; OTP must have exactly six digits.
+Required validation: name must not be blank; email must be valid; phone must use E.164 format
+(`+` followed by 8–15 digits); password must be at least eight characters; OTP must have exactly
+six digits.
 
 The optional `/verify` endpoint does not establish a permanent client-side verification state.
 `/register` verifies the OTP again, so always send the OTP in the register request.
@@ -194,7 +195,7 @@ Common registration errors:
 | `409 A driver with this phone already exists` | Offer login rather than another registration attempt. |
 | `409 A driver with this email or phone already exists` | Ask the user to use a different email/phone or log in. |
 | `409 Invalid or expired phone OTP` | Let the user re-enter or resend the OTP. |
-| `422` | Highlight the invalid field. |
+| `400 VALIDATION_ERROR` | Highlight the invalid field. |
 
 ### Login flow
 
@@ -254,7 +255,8 @@ an OTP and new-password form.
 
 The reset request consumes the Twilio Verify check and invalidates every existing refresh session.
 For `401 Invalid or expired phone OTP`, keep the driver on the form and offer a new OTP request.
-For `403`, show the suspended-account support state. For `422`, highlight the invalid field.
+For `403`, show the suspended-account support state. For `400 VALIDATION_ERROR`, highlight the
+invalid field.
 
 ### Refresh and logout
 

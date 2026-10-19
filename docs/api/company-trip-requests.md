@@ -70,12 +70,12 @@ Content-Type: application/json
 | `dropAddress` | `string` | **Yes** | 1 - 500 characters | Drop-off destination street / venue address string |
 | `dropLatitude` | `number` | **Yes** | $-90.0 \le x \le 90.0$ | Destination latitude coordinate |
 | `dropLongitude` | `number` | **Yes** | $-180.0 \le x \le 180.0$ | Destination longitude coordinate |
-| `date` | `string` | **Yes** | `YYYY-MM-DD` | Scheduled trip date |
-| `time` | `string` | **Yes** | `HH:mm` or `HH:mm:ss` | Scheduled pickup time |
+| `date` | `string` | **Yes** | `YYYY-MM-DD` | Scheduled trip date (must be today or after today's date) |
+| `time` | `string` | **Yes** | `HH:mm` or `HH:mm:ss` | Scheduled pickup time (date + time must be at or after submission time) |
 | `vehicleType` | `string` | **Yes** | 1 - 100 characters | Required vehicle category (e.g. `"sedan"`, `"suv"`, `"hatchback"`) |
 | `automatic` | `boolean` | **Yes** | `true` or `false` | Whether automatic transmission is required |
 | `isElectric` | `boolean` | **Yes** | `true` or `false` | Whether electric vehicle (EV) is required |
-| `note` / `notes` | `string` | No | Max 2000 characters | Optional remarks or special instructions |
+| `note` / `notes` | `string` | No | More than 2 letters, max 2000 | Optional remarks; rejected if empty, only spaces, or only special characters |
 | `contactName` | `string` | No | Max 150 characters | Passenger or onsite contact person |
 | `contactPhone` | `string` | No | Max 30 characters | Contact phone number |
 

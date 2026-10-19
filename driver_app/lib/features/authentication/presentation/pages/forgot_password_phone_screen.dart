@@ -1,0 +1,137 @@
+import 'package:driver_app/config/theme/app_colors.dart';
+import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/authentication/di/auth_injector.dart';
+import 'package:driver_app/features/authentication/domain/usecases/send_forgot_password_otp_usecase.dart';
+import 'package:driver_app/features/authentication/presentation/pages/forgot_password_otp_screen.dart';
+import 'package:driver_app/features/authentication/presentation/widgets/mobile_number_field.dart';
+import 'package:driver_app/shared/widgets/app_snack_bar.dart';
+import 'package:driver_app/shared/widgets/labeled_field.dart';
+import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
+import 'package:flutter/material.dart';
+
+/// Collects the registered phone number to start forgot-password OTP.
+class ForgotPasswordPhoneScreen extends StatefulWidget {
+  const ForgotPasswordPhoneScreen({super.key});
+
+  @override
+  State<ForgotPasswordPhoneScreen> createState() =>
+      _ForgotPasswordPhoneScreenState();
+}
+
+class _ForgotPasswordPhoneScreenState extends State<ForgotPasswordPhoneScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _mobileController = TextEditingController();
+
+  late final SendForgotPasswordOtpUseCase _sendForgotPasswordOtpUseCase;
+
+  bool _isSubmitting = false;
+
+  bool get _isFormFilled => _mobileController.text.trim().isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _sendForgotPasswordOtpUseCase =
+        AuthInjector.createSendForgotPasswordOtpUseCase();
+    _mobileController.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _mobileController.dispose();
+    super.dispose();
+  }
+
+  String _internationalPhone() {
+    final digits = _mobileController.text.replaceAll(RegExp(r'\D'), '');
+    return '+91$digits';
+  }
+
+  Future<void> _onSendOtp() async {
+    if (!_formKey.currentState!.validate() || _isSubmitting) return;
+
+    FocusScope.of(context).unfocus();
+
+    final phone = _internationalPhone();
+    setState(() => _isSubmitting = true);
+
+    final outcome = await _sendForgotPasswordOtpUseCase(phone);
+
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    outcome.fold(
+      (failure) => AppSnackBar.error(context, failure.message),
+      (_) {
+        Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => ForgotPasswordOtpScreen(phoneNumber: phone),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          onPressed: () => Navigator.maybePop(context),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            size: AppDimensions.iconSm,
+            color: AppColors.textPrimary,
+          ),
+        ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.screenPaddingH,
+                AppDimensions.screenPaddingTop,
+                AppDimensions.screenPaddingH,
+                AppDimensions.screenPaddingBottom,
+              ),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Forgot password',
+                      style: textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: AppDimensions.space8),
+                    Text(
+                      'Enter the mobile number you used to register. We will send a 6-digit OTP to verify it.',
+                      style: textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: AppDimensions.space24),
+                    LabeledField(
+                      label: 'Mobile number',
+                      helperText:
+                          'Use the same number linked to your HireD account.',
+                      child: MobileNumberField(controller: _mobileController),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          PrimaryBottomBar(
+            label: 'Send OTP',
+            enabled: _isFormFilled,
+            isLoading: _isSubmitting,
+            onPressed: _onSendOtp,
+          ),
+        ],
+      ),
+    );
+  }
+}

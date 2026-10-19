@@ -5,7 +5,7 @@
  * ==============================================================================
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import argon2 from 'argon2';
 import crypto, { randomUUID } from 'node:crypto';
 import {
@@ -363,6 +363,7 @@ describe('CompanyAuthService Unit Tests', () => {
   let companyId: string;
 
   beforeEach(async () => {
+    vi.restoreAllMocks();
     repository = new InMemoryCompanyAuthRepository();
     tokenService = new CompanyTokenService();
     mockEmailService = new MockEmailService();
@@ -570,7 +571,18 @@ describe('CompanyAuthService Unit Tests', () => {
       expect(repository.resetTokens.size).toBe(0);
     });
 
-    it('returns blind 200 response without dispatching email when company is inactive', async () => {
+    it('returns blind 200 response without dispatching email when company is suspended (deactivated by admin)', async () => {
+      const company = repository.companies.get(companyId)!;
+      repository.companies.set(
+        companyId,
+        new CompanyEntity({
+          ...company.toJSON(),
+          passwordHash: company.passwordHash,
+          isActive: false,
+          mustChangePassword: false,
+        })
+      );
+
       const result = await service.requestPasswordReset({
         email: 'partner@acmefreight.com',
       });
@@ -578,6 +590,16 @@ describe('CompanyAuthService Unit Tests', () => {
       expect(result.message).toContain('If an account is associated with this email');
       expect(mockEmailService.sentResetEmails.length).toBe(0);
       expect(repository.resetTokens.size).toBe(0);
+    });
+
+    it('dispatches reset email when company is in pending setup state (isActive: false, mustChangePassword: true)', async () => {
+      const result = await service.requestPasswordReset({
+        email: 'partner@acmefreight.com',
+      });
+
+      expect(result.message).toContain('If an account is associated with this email');
+      expect(mockEmailService.sentResetEmails.length).toBe(1);
+      expect(repository.resetTokens.size).toBe(1);
     });
 
     it('dispatches reset email with raw token and stores SHA-256 hash when company is active', async () => {
@@ -611,6 +633,47 @@ describe('CompanyAuthService Unit Tests', () => {
       expect(storedToken?.companyId).toBe(companyId);
       expect(storedToken?.isUsed).toBe(false);
       expect(repository.resetTokens.has(rawToken!)).toBe(false);
+    });
+
+    it('retries email dispatch up to 3 times on failure and succeeds when a retry succeeds', async () => {
+      await service.setupInitialPassword(companyId, {
+        currentPassword: tempPassword,
+        newPassword: 'PermanentPassword@2026',
+        confirmPassword: 'PermanentPassword@2026',
+      });
+
+      let attempts = 0;
+      vi.spyOn(mockEmailService, 'sendCompanyPasswordResetEmail').mockImplementation(async (input) => {
+        attempts++;
+        if (attempts < 2) {
+          return { success: false, error: 'Temporary Brevo network error' };
+        }
+        mockEmailService.sentResetEmails.push(input);
+        return { success: true, messageId: 'retry-success-id' };
+      });
+
+      const result = await service.requestPasswordReset({ email: 'partner@acmefreight.com' });
+      expect(result.message).toContain('If an account is associated with this email');
+      expect(attempts).toBe(2);
+      expect(mockEmailService.sentResetEmails.length).toBe(1);
+    });
+
+    it('retries email dispatch 3 times on failure and does not throw', async () => {
+      await service.setupInitialPassword(companyId, {
+        currentPassword: tempPassword,
+        newPassword: 'PermanentPassword@2026',
+        confirmPassword: 'PermanentPassword@2026',
+      });
+
+      let attempts = 0;
+      vi.spyOn(mockEmailService, 'sendCompanyPasswordResetEmail').mockImplementation(async () => {
+        attempts++;
+        return { success: false, error: 'Brevo outage' };
+      });
+
+      const result = await service.requestPasswordReset({ email: 'partner@acmefreight.com' });
+      expect(result.message).toContain('If an account is associated with this email');
+      expect(attempts).toBe(3);
     });
 
     it('invalidates prior pending reset tokens when a new reset is requested', async () => {

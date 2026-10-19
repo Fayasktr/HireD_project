@@ -3,6 +3,7 @@ import 'package:driver_app/features/authentication/data/datasources/auth_remote_
 import 'package:driver_app/features/authentication/data/models/login_result_model.dart';
 import 'package:driver_app/features/authentication/data/models/otp_result_model.dart';
 import 'package:driver_app/features/authentication/data/models/register_result_model.dart';
+import 'package:driver_app/features/authentication/data/models/reset_password_result_model.dart';
 import 'package:driver_app/features/authentication/data/models/verify_otp_result_model.dart';
 
 /// Mock [AuthRemoteDataSource] for local testing.
@@ -112,6 +113,73 @@ class DummyApiDatasource implements AuthRemoteDataSource {
       success: false,
       message: _invalidOtpMessage,
       verified: false,
+    );
+  }
+
+  @override
+  Future<OtpResultModel> sendForgotPasswordOtp(String phone) async {
+    await Future<void>.delayed(const Duration(seconds: 1));
+
+    if (phone.trim().isEmpty) {
+      throw const ServerException('Phone number is required');
+    }
+
+    return OtpResultModel(
+      success: true,
+      message: 'OTP sent',
+      timestamp: DateTime.now().toUtc(),
+    );
+  }
+
+  @override
+  Future<VerifyOtpResultModel> verifyForgotPasswordOtp({
+    required String phone,
+    required String otp,
+  }) async {
+    await Future<void>.delayed(const Duration(seconds: 1));
+
+    if (phone.trim().isEmpty) {
+      throw const ServerException('Phone number is required');
+    }
+
+    if (otp == _validOtp) {
+      return const VerifyOtpResultModel(
+        success: true,
+        message: 'OTP verification successful.',
+        verified: true,
+      );
+    }
+
+    return const VerifyOtpResultModel(
+      success: false,
+      message: _invalidOtpMessage,
+      verified: false,
+    );
+  }
+
+  @override
+  Future<ResetPasswordResultModel> resetPassword({
+    required String phone,
+    required String otp,
+    required String newPassword,
+  }) async {
+    await Future<void>.delayed(const Duration(seconds: 1));
+
+    if (phone.trim().isEmpty) {
+      throw const ServerException('Phone number is required');
+    }
+
+    if (otp != _validOtp) {
+      throw const ServerException(_invalidOtpMessage);
+    }
+
+    if (newPassword.length < 8) {
+      throw const ServerException('Password must be at least 8 characters');
+    }
+
+    return const ResetPasswordResultModel(
+      success: true,
+      message: 'Password reset successful. Please log in.',
     );
   }
 }

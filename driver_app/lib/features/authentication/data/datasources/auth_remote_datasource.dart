@@ -5,6 +5,7 @@ import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/features/authentication/data/models/login_result_model.dart';
 import 'package:driver_app/features/authentication/data/models/otp_result_model.dart';
 import 'package:driver_app/features/authentication/data/models/register_result_model.dart';
+import 'package:driver_app/features/authentication/data/models/reset_password_result_model.dart';
 import 'package:driver_app/features/authentication/data/models/verify_otp_result_model.dart';
 import 'package:http/http.dart' as http;
 
@@ -35,6 +36,22 @@ abstract class AuthRemoteDataSource {
   Future<VerifyOtpResultModel> verifyOtp({
     required String phone,
     required String otp,
+  });
+
+  /// Sends a forgot-password OTP to [phone].
+  Future<OtpResultModel> sendForgotPasswordOtp(String phone);
+
+  /// Verifies a forgot-password OTP for [phone].
+  Future<VerifyOtpResultModel> verifyForgotPasswordOtp({
+    required String phone,
+    required String otp,
+  });
+
+  /// Resets password after a verified forgot-password OTP.
+  Future<ResetPasswordResultModel> resetPassword({
+    required String phone,
+    required String otp,
+    required String newPassword,
   });
 }
 
@@ -109,6 +126,34 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       fallbackMessage: 'Failed to verify OTP',
     );
     return VerifyOtpResultModel.fromJson(body);
+  }
+
+  @override
+  Future<OtpResultModel> sendForgotPasswordOtp(String phone) {
+    throw UnimplementedError(
+      'Forgot-password send OTP is not wired to a real endpoint yet',
+    );
+  }
+
+  @override
+  Future<VerifyOtpResultModel> verifyForgotPasswordOtp({
+    required String phone,
+    required String otp,
+  }) {
+    throw UnimplementedError(
+      'Forgot-password verify OTP is not wired to a real endpoint yet',
+    );
+  }
+
+  @override
+  Future<ResetPasswordResultModel> resetPassword({
+    required String phone,
+    required String otp,
+    required String newPassword,
+  }) {
+    throw UnimplementedError(
+      'Reset password is not wired to a real endpoint yet',
+    );
   }
 
   Future<Map<String, dynamic>> _postJson({

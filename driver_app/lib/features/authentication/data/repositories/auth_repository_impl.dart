@@ -4,6 +4,7 @@ import 'package:driver_app/features/authentication/data/datasources/auth_remote_
 import 'package:driver_app/features/authentication/domain/entities/login_result.dart';
 import 'package:driver_app/features/authentication/domain/entities/otp_result.dart';
 import 'package:driver_app/features/authentication/domain/entities/register_result.dart';
+import 'package:driver_app/features/authentication/domain/entities/reset_password_result.dart';
 import 'package:driver_app/features/authentication/domain/entities/verify_otp_result.dart';
 import 'package:driver_app/features/authentication/domain/repositories/auth_repository.dart';
 import 'package:fpdart/fpdart.dart';
@@ -118,6 +119,77 @@ class AuthRepositoryImpl implements AuthRepository {
                 : 'Invalid or expired phone OTP',
           ),
         );
+      }
+      return Right(result);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, OtpResult>> sendForgotPasswordOtp(String phone) async {
+    try {
+      final result = await _remoteDataSource.sendForgotPasswordOtp(phone);
+      if (!result.success) {
+        return Left(ServerFailure(result.message));
+      }
+      return Right(result);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, VerifyOtpResult>> verifyForgotPasswordOtp({
+    required String phone,
+    required String otp,
+  }) async {
+    try {
+      final result = await _remoteDataSource.verifyForgotPasswordOtp(
+        phone: phone,
+        otp: otp,
+      );
+      if (!result.success || !result.verified) {
+        return Left(
+          ServerFailure(
+            result.message.isNotEmpty
+                ? result.message
+                : 'Invalid or expired phone OTP',
+          ),
+        );
+      }
+      return Right(result);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, ResetPasswordResult>> resetPassword({
+    required String phone,
+    required String otp,
+    required String newPassword,
+  }) async {
+    try {
+      final result = await _remoteDataSource.resetPassword(
+        phone: phone,
+        otp: otp,
+        newPassword: newPassword,
+      );
+      if (!result.success) {
+        return Left(ServerFailure(result.message));
       }
       return Right(result);
     } on ServerException catch (e) {

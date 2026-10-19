@@ -2,6 +2,7 @@ import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/authentication/domain/entities/login_result.dart';
 import 'package:driver_app/features/authentication/domain/entities/otp_result.dart';
 import 'package:driver_app/features/authentication/domain/entities/register_result.dart';
+import 'package:driver_app/features/authentication/domain/entities/reset_password_result.dart';
 import 'package:driver_app/features/authentication/domain/entities/verify_otp_result.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -32,5 +33,21 @@ abstract class AuthRepository {
   Future<Either<Failure, VerifyOtpResult>> verifyOtp({
     required String phone,
     required String otp,
+  });
+
+  /// Sends a forgot-password OTP to [phone] in international format.
+  Future<Either<Failure, OtpResult>> sendForgotPasswordOtp(String phone);
+
+  /// Verifies a forgot-password [otp] for [phone].
+  Future<Either<Failure, VerifyOtpResult>> verifyForgotPasswordOtp({
+    required String phone,
+    required String otp,
+  });
+
+  /// Resets password after a verified forgot-password OTP.
+  Future<Either<Failure, ResetPasswordResult>> resetPassword({
+    required String phone,
+    required String otp,
+    required String newPassword,
   });
 }

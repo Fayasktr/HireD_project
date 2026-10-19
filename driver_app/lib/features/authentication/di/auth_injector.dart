@@ -1,7 +1,11 @@
 import 'package:driver_app/features/authentication/data/datasources/auth_remote_datasource.dart';
+import 'package:driver_app/features/authentication/data/datasources/dummy_api_datasource.dart';
 import 'package:driver_app/features/authentication/data/repositories/auth_repository_impl.dart';
 import 'package:driver_app/features/authentication/domain/usecases/login_driver_usecase.dart';
 import 'package:driver_app/features/authentication/domain/usecases/logout_driver_usecase.dart';
+import 'package:driver_app/features/authentication/domain/usecases/reset_password_usecase.dart';
+import 'package:driver_app/features/authentication/domain/usecases/send_forgot_password_otp_usecase.dart';
+import 'package:driver_app/features/authentication/domain/usecases/verify_forgot_password_otp_usecase.dart';
 import 'package:driver_app/features/home/data/repositories/onboarding_status_repository_impl.dart';
 import 'package:driver_app/features/home/domain/usecases/get_onboarding_status_usecase.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
@@ -14,6 +18,10 @@ class AuthInjector {
   static AuthRepositoryImpl createAuthRepository() => AuthRepositoryImpl(
         AuthRemoteDataSourceImpl(client: OnboardingInjector.createApiClient()),
       );
+
+  /// Forgot-password APIs stay on the dummy datasource until real endpoints exist.
+  static AuthRepositoryImpl createForgotPasswordRepository() =>
+      AuthRepositoryImpl(DummyApiDatasource());
 
   static LoginDriverUseCase createLoginDriverUseCase() {
     final local = OnboardingInjector.createLocalDataSource();
@@ -33,6 +41,16 @@ class AuthInjector {
         authRepository: createAuthRepository(),
         local: OnboardingInjector.createLocalDataSource(),
       );
+
+  static SendForgotPasswordOtpUseCase createSendForgotPasswordOtpUseCase() =>
+      SendForgotPasswordOtpUseCase(createForgotPasswordRepository());
+
+  static VerifyForgotPasswordOtpUseCase
+      createVerifyForgotPasswordOtpUseCase() =>
+          VerifyForgotPasswordOtpUseCase(createForgotPasswordRepository());
+
+  static ResetPasswordUseCase createResetPasswordUseCase() =>
+      ResetPasswordUseCase(createForgotPasswordRepository());
 
   /// Same resume routing used by splash after a successful login.
   static ResolveStartupDestinationUseCase createResolveStartupDestination() {

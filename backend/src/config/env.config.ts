@@ -30,6 +30,7 @@ const envSchema = z.object({
   WEBAUTHN_RP_ID: z.string().default('localhost'),
   WEBAUTHN_RP_NAME: z.string().default('HireD B2B Portal'),
   WEBAUTHN_ORIGIN: z.string().default('http://localhost:5173'),
+  FRONTEND_URL: z.string().default('http://localhost:5173'),
 }).superRefine((value, context) => {
   if (value.NODE_ENV !== 'production') return;
   for (const field of ['ONBOARDING_JWT_SECRET', 'AWS_REGION', 'S3_DRIVER_DOCUMENTS_BUCKET'] as const) {

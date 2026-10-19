@@ -322,7 +322,11 @@ export class CompanyAuthService implements ICompanyAuthService {
     // Timing jitter defense: 100ms - 250ms
     const jitter = Math.floor(Math.random() * 150) + 100;
 
-    if (!company || !company.isActive) {
+    // Account eligibility: Active companies OR companies in pending initial password setup
+    const isPendingSetup = Boolean(company && !company.isActive && company.mustChangePassword);
+    const isEligible = Boolean(company && (company.isActive || isPendingSetup));
+
+    if (!company || !isEligible) {
       await new Promise((resolve) => setTimeout(resolve, jitter));
       return { message: blindResponseMessage };
     }
@@ -345,7 +349,8 @@ export class CompanyAuthService implements ICompanyAuthService {
     );
 
     // Build reset URL pointing to frontend reset password page
-    const resetUrl = `${env.WEBAUTHN_ORIGIN}/reset-password?token=${rawToken}`;
+    const frontendBaseUrl = env.FRONTEND_URL || env.WEBAUTHN_ORIGIN || 'http://localhost:5173';
+    const resetUrl = `${frontendBaseUrl.replace(/\/$/, '')}/reset-password?token=${rawToken}`;
 
     // retry sending email up to 3 times
     await this.dispatchResetEmailWithRetry({
@@ -412,8 +417,11 @@ export class CompanyAuthService implements ICompanyAuthService {
     }
 
     const company = await this.repository.findCompanyById(tokenRecord.companyId);
-    if (!company || !company.isActive) {
-      return { valid: false, message: 'Company account is inactive or not found.' };
+    const isPendingSetup = Boolean(company && !company.isActive && company.mustChangePassword);
+    const isEligible = Boolean(company && (company.isActive || isPendingSetup));
+
+    if (!company || !isEligible) {
+      return { valid: false, message: 'Company account is suspended or not found.' };
     }
 
     return {
@@ -444,8 +452,11 @@ export class CompanyAuthService implements ICompanyAuthService {
     }
 
     const company = await this.repository.findCompanyById(tokenRecord.companyId);
-    if (!company || !company.isActive) {
-      throw new BadRequestError('Company account is inactive or not found.');
+    const isPendingSetup = Boolean(company && !company.isActive && company.mustChangePassword);
+    const isEligible = Boolean(company && (company.isActive || isPendingSetup));
+
+    if (!company || !isEligible) {
+      throw new BadRequestError('Company account is suspended or not found.');
     }
 
     // Enforce difference from current password
@@ -465,4 +476,3 @@ export class CompanyAuthService implements ICompanyAuthService {
     };
   }
 }
-

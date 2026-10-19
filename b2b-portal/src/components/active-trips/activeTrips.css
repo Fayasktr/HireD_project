@@ -54,16 +54,13 @@
 
 .hero-banner-artwork {
   position: absolute;
-  right: 280px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 320px;
-  height: 90px;
+  inset-block: 0;
+  right: 215px;
+  width: 340px;
+  overflow: hidden;
   pointer-events: none;
-  opacity: 0.95;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 15%, #000 85%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 15%, #000 85%, transparent 100%);
 }
 
 .hero-banner-text {

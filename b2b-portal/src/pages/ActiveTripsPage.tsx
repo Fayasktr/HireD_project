@@ -168,38 +168,9 @@ export const ActiveTripsPage: React.FC = () => {
               </p>
             </div>
 
-            {/* Banner Artwork SVG */}
-            <div className="hero-banner-artwork">
-              <svg viewBox="0 0 320 90" width="100%" height="100%">
-                {/* Road surface */}
-                <path d="M 0 75 Q 160 50 320 70" stroke="#CBD5E1" strokeWidth="6" fill="none" />
-                <path d="M 0 75 Q 160 50 320 70" stroke="#E2E8F0" strokeWidth="2" strokeDasharray="6 6" fill="none" />
-                {/* Skyline outlines */}
-                <rect x="60" y="30" width="18" height="35" fill="#E2E8F0" rx="2" />
-                <rect x="85" y="20" width="22" height="45" fill="#CBD5E1" rx="2" />
-                <rect x="115" y="35" width="16" height="30" fill="#E2E8F0" rx="2" />
-                <rect x="140" y="25" width="26" height="40" fill="#CBD5E1" rx="2" />
-                {/* Sleek Modern Vehicle */}
-                <g transform="translate(190, 42)">
-                  <ellipse cx="40" cy="24" rx="38" ry="4" fill="#64748B" fillOpacity="0.18" />
-                  <path
-                    d="M 5 18 C 10 10, 22 4, 38 4 C 54 4, 66 10, 72 18 L 76 20 C 78 22, 78 24, 75 25 L 5 25 C 2 25, 2 22, 5 20 Z"
-                    fill="#3B50F0"
-                  />
-                  <path
-                    d="M 22 10 L 36 6 L 50 10 L 46 16 L 24 16 Z"
-                    fill="#EFF6FF"
-                  />
-                  <circle cx="20" cy="24" r="5" fill="#1E293B" />
-                  <circle cx="20" cy="24" r="2.5" fill="#94A3B8" />
-                  <circle cx="60" cy="24" r="5" fill="#1E293B" />
-                  <circle cx="60" cy="24" r="2.5" fill="#94A3B8" />
-                  <g transform="translate(35, -12)">
-                    <circle cx="5" cy="5" r="7" fill="#3B50F0" />
-                    <circle cx="5" cy="5" r="3" fill="#FFFFFF" />
-                  </g>
-                </g>
-              </svg>
+            {/* Banner Artwork: matching the Dashboard fleet car illustration */}
+            <div className="hero-banner-artwork banner-artwork" aria-hidden="true">
+              <img src="/mobile-hero-fleet.webp" alt="" className="banner-fleet-illustration" />
             </div>
 
             {/* Right Action: Only Book Another Driver button */}

@@ -1,0 +1,27 @@
+/**
+ * Central API Endpoints & Base URL Configuration
+ * Base URL is sourced from environment variables (.env -> VITE_API_BASE_URL)
+ */
+
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || 'https://3d8809l7-3000.inc1.devtunnels.ms'
+).replace(/\/+$/, '');
+
+export const API_ENDPOINTS = {
+  AUTH: {
+    LOGIN: `${API_BASE_URL}/api/v1/company/auth/login`,
+    SETUP_PASSWORD: `${API_BASE_URL}/api/v1/company/auth/setup-password`,
+    ME: `${API_BASE_URL}/api/v1/company/auth/me`,
+    FORGOT_PASSWORD: `${API_BASE_URL}/api/v1/company/auth/forgot-password`,
+    VERIFY_RESET_TOKEN: `${API_BASE_URL}/api/v1/company/auth/verify-reset-token`,
+    RESET_PASSWORD: `${API_BASE_URL}/api/v1/company/auth/reset-password`,
+    VERIFY_TOKEN: `${API_BASE_URL}/api/v1/company/auth/verify`,
+  },
+  COMPANY: {
+    PROFILE: `${API_BASE_URL}/api/v1/company/profile`,
+    OPERATIONS: `${API_BASE_URL}/api/v1/company/operations`,
+    FLEET_STATUS: `${API_BASE_URL}/api/v1/company/fleet`,
+  },
+} as const;
+
+export default API_ENDPOINTS;

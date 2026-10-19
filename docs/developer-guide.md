@@ -15,6 +15,7 @@ HireD is a logistics and fleet-management project. The repository currently cont
 | Driver onboarding/documents | `backend/src/modules/driver-onboarding/` | Active and mounted |
 | Admin company management | `backend/src/modules/admin-company-management/` | Active and mounted |
 | B2B Company authentication & passkeys | `backend/src/modules/company-auth/` | Active and mounted |
+| B2B Company trip requests | `backend/src/modules/company-trip-requests/` | Active and mounted |
 | Driver availability | `backend/src/modules/driver-availability/` | Active and mounted |
 | Driver details | `backend/src/modules/driver-details/` | Active and mounted |
 | Driver trips | `backend/src/modules/driver-trips/` | Active and mounted; list and start endpoints |

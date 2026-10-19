@@ -46,19 +46,19 @@ class Validator {
       return 'Phone number is required';
     }
     final digits = phoneNumber.replaceAll(RegExp(r'\D'), '');
-    if (digits.length != 10) {
-      return 'Phone number must be 10 digits';
+    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(digits)) {
+      return 'Enter a valid 10-digit Indian mobile number';
     }
     return null;
   }
 
-  /// Validates an international E.164 phone number sent directly to the API.
+  /// Validates an Indian mobile number in the API's E.164 format.
   static String? validateInternationalPhone(String? phoneNumber) {
     if (phoneNumber == null || phoneNumber.trim().isEmpty) {
       return 'Phone number is required';
     }
-    if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(phoneNumber.trim())) {
-      return 'Use international format, for example +919999999999';
+    if (!RegExp(r'^\+91[6-9]\d{9}$').hasMatch(phoneNumber.trim())) {
+      return 'Use an Indian mobile number, for example +919999999999';
     }
     return null;
   }

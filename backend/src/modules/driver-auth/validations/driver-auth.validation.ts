@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
-/** E.164 format, required by Twilio Verify: `+` followed by 8–15 digits. */
+/** Indian mobile number in E.164 format, required by Twilio Verify. */
 export const driverPhoneSchema = z.string().trim().regex(
-  /^\+[1-9]\d{7,14}$/,
-  'Phone must be in international E.164 format, for example +919999999999',
+  /^\+91[6-9]\d{9}$/,
+  'Phone must be an Indian mobile number, for example +919999999999',
 );
 
 export const registerDriverSchema = z.object({

@@ -164,9 +164,9 @@ that endpoint. The app is responsible for the recovery flow above.
 }
 ```
 
-Required validation: name must not be blank; email must be valid; phone must use E.164 format
-(`+` followed by 8–15 digits); password must be at least eight characters; OTP must have exactly
-six digits.
+Required validation: name must not be blank; email must be valid; phone must be an Indian mobile
+number (`+91` followed by 10 digits beginning with `6`–`9`); password must be at least eight
+characters; OTP must have exactly six digits.
 
 The optional `/verify` endpoint does not establish a permanent client-side verification state.
 `/register` verifies the OTP again, so always send the OTP in the register request.

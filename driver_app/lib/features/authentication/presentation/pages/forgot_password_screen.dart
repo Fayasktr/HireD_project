@@ -66,7 +66,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             const SizedBox(height: AppDimensions.space24),
             LabeledField(label: 'Mobile number', child: AppTextField(
               controller: _phoneController,
-              hintText: '+91 99999 99999',
+              hintText: '+919999999999',
               prefixIcon: Icons.phone_outlined,
               keyboardType: TextInputType.phone,
               validator: Validator.validateInternationalPhone,

@@ -106,7 +106,7 @@ Examples:
 
 - `name` is required.
 - `email` must be a valid email address.
-- `phone` must be E.164/international format (`+` followed by 8–15 digits), for example `+919999999999`.
+- `phone` must be an Indian mobile number: `+91` followed by 10 digits beginning with `6`–`9`, for example `+919999999999`.
 - `password` must contain at least 8 characters.
 - `otp` must contain exactly 6 digits.
 
@@ -212,7 +212,7 @@ Content-Type: application/json
 
 | Field | Type | Required | Accepted value |
 | --- | --- | --- | --- |
-| `phone` | string | Yes | E.164/international format: `+` followed by 8–15 digits, e.g. `+919999999999`. Spaces and local-only numbers are rejected. |
+| `phone` | string | Yes | Indian mobile E.164 format: `+91` followed by 10 digits beginning with `6`–`9`, e.g. `+919999999999`. Spaces and local-only numbers are rejected. |
 
 #### Success response — `200 OK`
 
@@ -241,7 +241,7 @@ whether an account exists from the response or from the app UI.
 | HTTP status | Error code / message | Client action |
 | --- | --- | --- |
 | `200` | `If this phone number is registered, an OTP has been sent` | Always continue to OTP entry. |
-| `400` | `VALIDATION_ERROR` | Keep the phone value and ask for a valid international phone number. |
+| `400` | `VALIDATION_ERROR` | Keep the phone value and ask for a valid Indian mobile number. |
 | `500` | Internal error | Keep the phone value and allow retry. Do not infer account existence. |
 
 ### Verify the password-reset OTP
@@ -262,7 +262,7 @@ Content-Type: application/json
 
 | Field | Type | Required | Accepted value |
 | --- | --- | --- | --- |
-| `phone` | string | Yes | The same registered E.164 phone submitted in step 1: `+` followed by 8–15 digits. |
+| `phone` | string | Yes | The same registered Indian mobile submitted in step 1: `+91` followed by 10 digits beginning with `6`–`9`. |
 | `otp` | string | Yes | Exactly 6 decimal digits: `^\d{6}$`. Example: `123456`. |
 
 #### Success response — `200 OK`

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Car,
@@ -14,11 +15,12 @@ import {
   X,
 } from 'lucide-react';
 import { HeaderLogo } from '../HeaderLogo';
+import { ROUTES } from '../../routes/paths';
 
 export interface DashboardSidebarProps {
   activeTab: string;
-  onSelectTab: (tab: string) => void;
-  onOpenBooking: () => void;
+  onSelectTab?: (tab: string) => void;
+  onOpenBooking?: () => void;
   isOpenMobile?: boolean;
   onCloseMobile?: () => void;
 }
@@ -30,12 +32,25 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   isOpenMobile,
   onCloseMobile,
 }) => {
+  const navigate = useNavigate();
+
   const handleNavClick = (tabId: string) => {
-    if (tabId === 'book-driver') {
-      onOpenBooking();
-    } else {
+    if (tabId === 'active-trips') {
+      navigate(ROUTES.ACTIVE_TRIPS);
+    } else if (tabId === 'dashboard') {
+      navigate(ROUTES.DASHBOARD);
+    } else if (tabId === 'book-driver') {
+      if (onOpenBooking) {
+        onOpenBooking();
+      } else {
+        navigate(ROUTES.DASHBOARD);
+      }
+    }
+
+    if (onSelectTab) {
       onSelectTab(tabId);
     }
+
     if (onCloseMobile) {
       onCloseMobile();
     }
@@ -55,10 +70,15 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       <aside className={`dashboard-sidebar ${isOpenMobile ? 'mobile-open' : ''}`}>
         {/* Brand Row with HireD logo and B2B Partner Pill */}
         <div className="sidebar-brand-row">
-          <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="flex items-center gap-2 text-left cursor-pointer border-none bg-transparent p-0"
+            onClick={() => handleNavClick('dashboard')}
+            aria-label="Go to Dashboard"
+          >
             <HeaderLogo />
             <span className="b2b-partner-badge">B2B Partner</span>
-          </div>
+          </button>
           {isOpenMobile && (
             <button
               type="button"

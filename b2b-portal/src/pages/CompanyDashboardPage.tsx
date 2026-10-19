@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import { getCompanyProfileApi } from '../services/authService';
+import { ROUTES } from '../routes/paths';
 
 // Modular Dashboard Components
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
@@ -69,7 +70,14 @@ export const CompanyDashboardPage: React.FC = () => {
       {/* 1. Left Persistent Sidebar */}
       <DashboardSidebar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={(tab) => {
+          setActiveTab(tab);
+          if (tab === 'active-trips') {
+            navigate(ROUTES.ACTIVE_TRIPS);
+          } else if (tab === 'dashboard') {
+            navigate(ROUTES.DASHBOARD);
+          }
+        }}
         onOpenBooking={scrollToBooking}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}

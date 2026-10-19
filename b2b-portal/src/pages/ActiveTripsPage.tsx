@@ -18,6 +18,7 @@ import { LiveMapSection } from '../components/active-trips/LiveMapSection';
 import { INITIAL_ACTIVE_TRIPS } from '../components/active-trips/activeTripsData';
 import type { ActiveTripItem } from '../components/active-trips/activeTripsTypes';
 import { useAuthStore } from '../store/useAuthStore';
+import { ROUTES } from '../routes/paths';
 import '../components/dashboard/dashboard.css';
 import '../components/active-trips/activeTrips.css';
 
@@ -119,12 +120,10 @@ export const ActiveTripsPage: React.FC = () => {
       <DashboardSidebar
         activeTab="active-trips"
         onSelectTab={(tab) => {
-          if (tab === 'dashboard') navigate('/dashboard');
-          else if (tab === 'active-trips') navigate('/active-trips');
-          else if (tab === 'book-driver') navigate('/book-driver');
-          else if (tab === 'requests') navigate('/requests');
+          if (tab === 'dashboard') navigate(ROUTES.DASHBOARD);
+          else if (tab === 'active-trips') navigate(ROUTES.ACTIVE_TRIPS);
         }}
-        onOpenBooking={() => navigate('/book-driver')}
+        onOpenBooking={() => navigate(ROUTES.DASHBOARD)}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />

@@ -15,6 +15,16 @@ class ApiConstants {
   static const String logout = '/driver-auth/logout';
   static const String refresh = '/driver-auth/refresh';
 
+  /// `POST /driver-auth/password-reset-otp` — request forgot-password SMS OTP.
+  static const String passwordResetOtp = '/driver-auth/password-reset-otp';
+
+  /// `POST /driver-auth/verify-password-reset-otp` — verify OTP, return resetToken.
+  static const String verifyPasswordResetOtp =
+      '/driver-auth/verify-password-reset-otp';
+
+  /// `POST /driver-auth/reset-password` — set new password with resetToken.
+  static const String resetPassword = '/driver-auth/reset-password';
+
   /// `GET /driver-auth/me` — current driver profile (access token).
   static const String me = '/driver-auth/me';
 

@@ -59,10 +59,11 @@ export class CompanyAuthController implements ICompanyAuthController {
       sendSuccess(
         res,
         {
-          requiresPasswordChange: false,
+          mustChangePassword: false,
           accessToken: result.accessToken,
-          expiresIn: result.expiresIn,
-          company: result.company,
+          id: result.company.id,
+          companyName: result.company.companyName,
+          contactEmail: result.company.contactEmail,
         },
         'Company login successful.',
         200
@@ -346,4 +347,3 @@ export class CompanyAuthController implements ICompanyAuthController {
     }
   }
 }
-

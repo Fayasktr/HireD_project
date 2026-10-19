@@ -9,12 +9,21 @@ describe('CompanyTripRequestsService Unit Tests', () => {
   let service: CompanyTripRequestsService;
   const companyId = '11111111-1111-1111-1111-111111111111';
 
+  // get future schedule helper
+  const getFutureSchedule = (daysAhead = 2) => {
+    const d = new Date();
+    d.setDate(d.getDate() + daysAhead);
+    const date = d.toISOString().split('T')[0];
+    return { date, time: '14:30' };
+  };
+
   beforeEach(() => {
     repository = new InMemoryCompanyTripRequestsRepository();
     service = new CompanyTripRequestsService(repository);
   });
 
   it('creates a trip request with status RECEIVED and source B2B_PORTAL', async () => {
+    const schedule = getFutureSchedule();
     const payload = {
       tripType: 'point to point',
       pickupAddress: 'Infopark Phase 2, Kakkanad, Kochi',
@@ -23,8 +32,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropAddress: 'Cochin International Airport, Nedumbassery',
       dropLatitude: 10.0159,
       dropLongitude: 76.3419,
-      date: '2026-10-25',
-      time: '09:30',
+      date: schedule.date,
+      time: schedule.time,
       note: 'Urgent airport drop',
       vehicleType: 'sedan',
       automatic: true,
@@ -53,6 +62,10 @@ describe('CompanyTripRequestsService Unit Tests', () => {
   });
 
   it('lists trip requests for the company with pagination', async () => {
+    const schedule1 = getFutureSchedule(1);
+    const schedule2 = getFutureSchedule(2);
+    const schedule3 = getFutureSchedule(3);
+
     await service.createTripRequest(companyId, {
       pickupAddress: 'Address A',
       pickupLatitude: 9.93,
@@ -60,8 +73,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropAddress: 'Address B',
       dropLatitude: 10.01,
       dropLongitude: 76.34,
-      date: '2026-10-25',
-      time: '10:00',
+      date: schedule1.date,
+      time: schedule1.time,
       vehicleType: 'suv',
       automatic: false,
       isElectric: false,
@@ -74,8 +87,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropAddress: 'Address D',
       dropLatitude: 10.02,
       dropLongitude: 76.35,
-      date: '2026-10-26',
-      time: '11:00',
+      date: schedule2.date,
+      time: schedule2.time,
       vehicleType: 'sedan',
       automatic: true,
       isElectric: true,
@@ -89,8 +102,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropAddress: 'Address F',
       dropLatitude: 10.03,
       dropLongitude: 76.36,
-      date: '2026-10-27',
-      time: '12:00',
+      date: schedule3.date,
+      time: schedule3.time,
       vehicleType: 'sedan',
       automatic: true,
       isElectric: true,
@@ -104,6 +117,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
   });
 
   it('fetches single trip request by id', async () => {
+    const schedule = getFutureSchedule();
     const created = await service.createTripRequest(companyId, {
       pickupAddress: 'Address A',
       pickupLatitude: 9.93,
@@ -111,8 +125,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropAddress: 'Address B',
       dropLatitude: 10.01,
       dropLongitude: 76.34,
-      date: '2026-10-25',
-      time: '10:00',
+      date: schedule.date,
+      time: schedule.time,
       vehicleType: 'suv',
       automatic: false,
       isElectric: false,
@@ -123,6 +137,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
   });
 
   it('throws NotFoundError when request belongs to another company', async () => {
+    const schedule = getFutureSchedule();
     const created = await service.createTripRequest(companyId, {
       pickupAddress: 'Address A',
       pickupLatitude: 9.93,
@@ -130,8 +145,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropAddress: 'Address B',
       dropLatitude: 10.01,
       dropLongitude: 76.34,
-      date: '2026-10-25',
-      time: '10:00',
+      date: schedule.date,
+      time: schedule.time,
       vehicleType: 'suv',
       automatic: false,
       isElectric: false,

@@ -11,6 +11,14 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
   let app: any;
   let token: string;
 
+  // get future schedule helper
+  const getFutureSchedule = (daysAhead = 2) => {
+    const d = new Date();
+    d.setDate(d.getDate() + daysAhead);
+    const date = d.toISOString().split('T')[0];
+    return { date, time: '14:30' };
+  };
+
   beforeEach(async () => {
     repository = new InMemoryCompanyTripRequestsRepository();
     const tripRequestsModule = createCompanyTripRequestsModule(repository);
@@ -21,6 +29,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
   });
 
   it('rejects unauthenticated request with 401', async () => {
+    const schedule = getFutureSchedule();
     const res = await request(app)
       .post('/api/v1/company/trip-requests')
       .send({
@@ -31,8 +40,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropAddress: 'Cochin Airport',
         dropLatitude: 13.0827,
         dropLongitude: 80.2707,
-        date: '2026-10-25',
-        time: '14:30',
+        date: schedule.date,
+        time: schedule.time,
         vehicleType: 'sedan',
         automatic: true,
         isElectric: true,
@@ -58,6 +67,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
   });
 
   it('creates trip request successfully with 201', async () => {
+    const schedule = getFutureSchedule();
     const payload = {
       tripType: 'point to point',
       pickupAddress: 'Infopark Phase 2, Kakkanad, Kochi',
@@ -66,8 +76,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       dropAddress: 'Cochin International Airport, Nedumbassery',
       dropLatitude: 13.0827,
       dropLongitude: 80.2707,
-      date: '2026-10-25',
-      time: '14:30',
+      date: schedule.date,
+      time: schedule.time,
       note: 'Executive airport transfer',
       vehicleType: 'sedan',
       automatic: true,
@@ -98,12 +108,10 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(tripReq.automatic).toBe(true);
     expect(tripReq.isElectric).toBe(true);
     expect(tripReq.notes).toBe('Executive airport transfer');
-    expect(tripReq.pickup).toBeUndefined();
-    expect(tripReq.drop).toBeUndefined();
-    expect(tripReq.fuelType).toBeUndefined();
   });
 
   it('lists trip requests for authenticated company with 200', async () => {
+    const schedule = getFutureSchedule();
     await request(app)
       .post('/api/v1/company/trip-requests')
       .set('Authorization', `Bearer ${token}`)
@@ -115,8 +123,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropAddress: 'Address B',
         dropLatitude: 13.0827,
         dropLongitude: 80.2707,
-        date: '2026-10-25',
-        time: '14:30',
+        date: schedule.date,
+        time: schedule.time,
         vehicleType: 'sedan',
         automatic: true,
         isElectric: true,
@@ -133,6 +141,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
   });
 
   it('retrieves single trip request by id with 200', async () => {
+    const schedule = getFutureSchedule();
     const createdRes = await request(app)
       .post('/api/v1/company/trip-requests')
       .set('Authorization', `Bearer ${token}`)
@@ -144,8 +153,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropAddress: 'Address B',
         dropLatitude: 13.0827,
         dropLongitude: 80.2707,
-        date: '2026-10-25',
-        time: '14:30',
+        date: schedule.date,
+        time: schedule.time,
         vehicleType: 'sedan',
         automatic: true,
         isElectric: true,

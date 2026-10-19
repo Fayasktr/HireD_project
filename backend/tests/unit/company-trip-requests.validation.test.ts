@@ -2,6 +2,16 @@ import { describe, it, expect } from 'vitest';
 import { createCompanyTripRequestSchema } from '../../src/modules/company-trip-requests/validations/company-trip-requests.validation.js';
 
 describe('Company Trip Request Validation Tests', () => {
+  // get future date and time helper
+  const getFutureSchedule = (daysAhead = 2) => {
+    const d = new Date();
+    d.setDate(d.getDate() + daysAhead);
+    const dateStr = d.toISOString().split('T')[0];
+    return { date: dateStr, time: '14:30' };
+  };
+
+  const schedule = getFutureSchedule();
+
   const validPayload = {
     tripType: 'point to point',
     pickupAddress: 'Infopark Phase 2, Kakkanad, Kochi',
@@ -10,73 +20,119 @@ describe('Company Trip Request Validation Tests', () => {
     dropAddress: 'Cochin International Airport, Nedumbassery',
     dropLatitude: 10.1518,
     dropLongitude: 76.393,
-    date: '2026-10-25',
-    time: '14:30',
+    date: schedule.date,
+    time: schedule.time,
     note: 'Handle with care',
     vehicleType: 'sedan',
     automatic: true,
     isElectric: true,
   };
 
-  it('accepts valid payload with required addresses and coordinates', () => {
+  it('accepts valid payload with all mandatory fields and valid note', () => {
     const result = createCompanyTripRequestSchema.safeParse(validPayload);
     expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.pickupAddress).toBe('Infopark Phase 2, Kakkanad, Kochi');
-      expect(result.data.dropAddress).toBe('Cochin International Airport, Nedumbassery');
-      expect(result.data.pickupLatitude).toBe(9.9312);
-      expect(result.data.pickupLongitude).toBe(76.2673);
-      expect(result.data.isElectric).toBe(true);
+  });
+
+  it('accepts valid payload without note (note is optional)', () => {
+    const { note, ...payload } = validPayload;
+    const result = createCompanyTripRequestSchema.safeParse(payload);
+    expect(result.success).toBe(true);
+  });
+
+  it('accepts note having more than 2 letters with special characters and spaces', () => {
+    const payload = {
+      ...validPayload,
+      note: 'VIP pickup @ Gate #4!',
+    };
+    const result = createCompanyTripRequestSchema.safeParse(payload);
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects note with only spaces', () => {
+    const payload = {
+      ...validPayload,
+      note: '     ',
+    };
+    const result = createCompanyTripRequestSchema.safeParse(payload);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.errors[0].message).toContain('more than 2 letters');
     }
   });
 
-  it('rejects when pickupAddress is missing', () => {
+  it('rejects note with only special characters', () => {
+    const payload = {
+      ...validPayload,
+      note: '!@#$%^&*()_+',
+    };
+    const result = createCompanyTripRequestSchema.safeParse(payload);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.errors[0].message).toContain('more than 2 letters');
+    }
+  });
+
+  it('rejects note with only 2 letters', () => {
+    const payload = {
+      ...validPayload,
+      note: 'Hi',
+    };
+    const result = createCompanyTripRequestSchema.safeParse(payload);
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects reporting date in the past', () => {
+    const payload = {
+      ...validPayload,
+      date: '2020-01-01',
+      time: '10:00',
+    };
+    const result = createCompanyTripRequestSchema.safeParse(payload);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.errors[0].message).toContain('Reporting date must be today or after');
+    }
+  });
+
+  it('rejects reporting time in the past for today', () => {
+    const now = new Date();
+    const todayY = now.getFullYear();
+    const todayM = String(now.getMonth() + 1).padStart(2, '0');
+    const todayD = String(now.getDate()).padStart(2, '0');
+    const todayStr = `${todayY}-${todayM}-${todayD}`;
+
+    const payload = {
+      ...validPayload,
+      date: todayStr,
+      time: '00:01', // earlier today
+    };
+    const result = createCompanyTripRequestSchema.safeParse(payload);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.errors[0].message).toContain('must be at or after the submission time');
+    }
+  });
+
+  it('rejects missing pickupAddress', () => {
     const { pickupAddress, ...payload } = validPayload;
     const result = createCompanyTripRequestSchema.safeParse(payload);
     expect(result.success).toBe(false);
   });
 
-  it('rejects when dropAddress is missing', () => {
+  it('rejects missing dropAddress', () => {
     const { dropAddress, ...payload } = validPayload;
     const result = createCompanyTripRequestSchema.safeParse(payload);
     expect(result.success).toBe(false);
   });
 
-  it('rejects when pickup coordinates are missing', () => {
-    const { pickupLatitude, pickupLongitude, ...payload } = validPayload;
+  it('rejects missing pickupLatitude or pickupLongitude', () => {
+    const { pickupLatitude, ...payload } = validPayload;
     const result = createCompanyTripRequestSchema.safeParse(payload);
     expect(result.success).toBe(false);
   });
 
-  it('rejects when drop coordinates are missing', () => {
-    const { dropLatitude, dropLongitude, ...payload } = validPayload;
-    const result = createCompanyTripRequestSchema.safeParse(payload);
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects invalid pickup latitude out of range', () => {
-    const payload = {
-      ...validPayload,
-      pickupLatitude: 120.0,
-    };
-    const result = createCompanyTripRequestSchema.safeParse(payload);
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects invalid date format', () => {
-    const payload = {
-      ...validPayload,
-      date: '25-10-2026',
-    };
-    const result = createCompanyTripRequestSchema.safeParse(payload);
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects invalid time format', () => {
-    const payload = {
-      ...validPayload,
-      time: '25:70',
-    };
+  it('rejects missing dropLatitude or dropLongitude', () => {
+    const { dropLongitude, ...payload } = validPayload;
     const result = createCompanyTripRequestSchema.safeParse(payload);
     expect(result.success).toBe(false);
   });

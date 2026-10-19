@@ -3,8 +3,8 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/utils/validator.dart';
 import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/authentication/domain/usecases/login_driver_usecase.dart';
+import 'package:driver_app/features/authentication/presentation/pages/forgot_password_phone_screen.dart';
 import 'package:driver_app/features/authentication/presentation/pages/sign_up_screen.dart';
-import 'package:driver_app/features/authentication/presentation/pages/forgot_password_screen.dart';
 import 'package:driver_app/features/splash/domain/entities/startup_destination.dart';
 import 'package:driver_app/features/splash/domain/usecases/resolve_startup_destination_usecase.dart';
 import 'package:driver_app/features/splash/presentation/navigation/startup_destination_page.dart';
@@ -175,19 +175,28 @@ class _SignInScreenState extends State<SignInScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: AppDimensions.space24),
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => const ForgotPasswordScreen(),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  const ForgotPasswordPhoneScreen(),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          'Forgot password?',
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        child: const Text('Forgot password?'),
                       ),
                     ),
+                    const SizedBox(height: AppDimensions.space8),
                     Center(
                       child: TextButton(
                         onPressed: () {

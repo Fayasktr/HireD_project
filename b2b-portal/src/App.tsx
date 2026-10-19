@@ -1,11 +1,8 @@
 import React, { useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { CompanyLoginPage } from './pages/CompanyLoginPage';
-import { CompanySetupPasswordPage } from './pages/CompanySetupPasswordPage';
-import { CompanyForgotPasswordPage } from './pages/CompanyForgotPasswordPage';
-import { CompanyResetPasswordPage } from './pages/CompanyResetPasswordPage';
-import { CompanyDashboardPage } from './pages/CompanyDashboardPage';
+import { AppRoutes } from './routes';
+import { ErrorBoundary } from './components/error';
 import './App.css';
 
 export const App: React.FC = () => {
@@ -22,32 +19,13 @@ export const App: React.FC = () => {
   );
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Routes>
-          {/* Company Login Route */}
-          <Route path="/login" element={<CompanyLoginPage />} />
-
-          {/* First-Time Permanent Password Setup Route */}
-          <Route path="/setup-password" element={<CompanySetupPasswordPage />} />
-
-          {/* Password Reset Lifecycle: Step A - Forgot Password */}
-          <Route path="/forgot-password" element={<CompanyForgotPasswordPage />} />
-
-          {/* Password Reset Lifecycle: Step B & C - Verify Token & Reset Password */}
-          <Route path="/reset-password" element={<CompanyResetPasswordPage />} />
-
-          {/* Forward Page: Company Operations Dashboard */}
-          <Route path="/dashboard" element={<CompanyDashboardPage />} />
-
-          {/* Default route forwards to /login */}
-          <Route path="/" element={<Navigate to="/login" replace />} />
-
-          {/* Catch-all fallback */}
-          <Route path="*" element={<Navigate to="/login" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 };
 

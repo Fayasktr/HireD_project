@@ -1,0 +1,202 @@
+import React from 'react';
+import {
+  LayoutDashboard,
+  Car,
+  FileText,
+  Navigation,
+  RotateCcw,
+  Receipt,
+  Users,
+  Building2,
+  Headphones,
+  ShieldCheck,
+  HelpCircle,
+  X,
+} from 'lucide-react';
+import { HeaderLogo } from '../HeaderLogo';
+
+export interface DashboardSidebarProps {
+  activeTab: string;
+  onSelectTab: (tab: string) => void;
+  onOpenBooking: () => void;
+  isOpenMobile?: boolean;
+  onCloseMobile?: () => void;
+}
+
+export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
+  activeTab,
+  onSelectTab,
+  onOpenBooking,
+  isOpenMobile,
+  onCloseMobile,
+}) => {
+  const handleNavClick = (tabId: string) => {
+    if (tabId === 'book-driver') {
+      onOpenBooking();
+    } else {
+      onSelectTab(tabId);
+    }
+    if (onCloseMobile) {
+      onCloseMobile();
+    }
+  };
+
+  return (
+    <>
+      {/* Mobile Backdrop */}
+      {isOpenMobile && (
+        <div
+          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 lg:hidden"
+          onClick={onCloseMobile}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside className={`dashboard-sidebar ${isOpenMobile ? 'mobile-open' : ''}`}>
+        {/* Brand Row with HireD logo and B2B Partner Pill */}
+        <div className="sidebar-brand-row">
+          <div className="flex items-center gap-2">
+            <HeaderLogo />
+            <span className="b2b-partner-badge">B2B Partner</span>
+          </div>
+          {isOpenMobile && (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 lg:hidden"
+              aria-label="Close menu"
+            >
+              <X size={18} />
+            </button>
+          )}
+        </div>
+
+        {/* Navigation Group Items */}
+        <nav className="sidebar-nav-scroll" aria-label="Portal Navigation">
+          <div className="sidebar-group-title">Overview</div>
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'dashboard' ? 'active' : ''}`}
+            onClick={() => handleNavClick('dashboard')}
+          >
+            <div className="sidebar-nav-left">
+              <LayoutDashboard size={17} />
+              <span>Dashboard</span>
+            </div>
+          </button>
+
+          <div className="sidebar-group-title">Transportation</div>
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'book-driver' ? 'active' : ''}`}
+            onClick={() => handleNavClick('book-driver')}
+          >
+            <div className="sidebar-nav-left">
+              <Car size={17} />
+              <span>Book a Driver</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'requests' ? 'active' : ''}`}
+            onClick={() => handleNavClick('requests')}
+          >
+            <div className="sidebar-nav-left">
+              <FileText size={17} />
+              <span>My Requests</span>
+            </div>
+            <span className="sidebar-badge badge-amber">1</span>
+          </button>
+
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'active-trips' ? 'active' : ''}`}
+            onClick={() => handleNavClick('active-trips')}
+          >
+            <div className="sidebar-nav-left">
+              <Navigation size={17} />
+              <span>Active Trips</span>
+            </div>
+            <span className="sidebar-badge badge-green">2</span>
+          </button>
+
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'history' ? 'active' : ''}`}
+            onClick={() => handleNavClick('history')}
+          >
+            <div className="sidebar-nav-left">
+              <RotateCcw size={17} />
+              <span>Trip History</span>
+            </div>
+          </button>
+
+          <div className="sidebar-group-title">Finance</div>
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'invoices' ? 'active' : ''}`}
+            onClick={() => handleNavClick('invoices')}
+          >
+            <div className="sidebar-nav-left">
+              <Receipt size={17} />
+              <span>Invoices</span>
+            </div>
+            <span className="sidebar-badge badge-teal flex items-center gap-1">
+              <ShieldCheck size={11} />
+              <span>Verified</span>
+            </span>
+          </button>
+
+          <div className="sidebar-group-title">Organization</div>
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'team' ? 'active' : ''}`}
+            onClick={() => handleNavClick('team')}
+          >
+            <div className="sidebar-nav-left">
+              <Users size={17} />
+              <span>Team & Access</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'profile' ? 'active' : ''}`}
+            onClick={() => handleNavClick('profile')}
+          >
+            <div className="sidebar-nav-left">
+              <Building2 size={17} />
+              <span>Company Profile</span>
+            </div>
+          </button>
+        </nav>
+
+        {/* Bottom Support Section */}
+        <div className="sidebar-footer-card">
+          <div className="w-9 h-9 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mx-auto mb-2">
+            <Headphones size={18} />
+          </div>
+          <p className="text-xs font-semibold text-slate-800 leading-tight">Need help?</p>
+          <p className="text-[11px] text-slate-500 mb-2.5">24/7 Operations Support</p>
+
+          <button
+            type="button"
+            onClick={() => {
+              const el = document.getElementById('support-section');
+              if (el) el.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="w-full py-1.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 transition shadow-2xs"
+          >
+            <HelpCircle size={13} />
+            <span>Help & Support</span>
+          </button>
+
+          <p className="text-[10px] text-slate-400 mt-3 font-mono">HireD Partner Portal v2.0.0</p>
+        </div>
+      </aside>
+    </>
+  );
+};
+
+export default DashboardSidebar;

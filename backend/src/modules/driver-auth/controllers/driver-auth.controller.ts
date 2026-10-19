@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
-import { driverLoginSchema, refreshDriverTokenSchema, registerDriverSchema, sendOtpSchema, verifyOtpSchema } from '../validations/driver-auth.validation.js';
+import { driverLoginSchema, logoutDriverSchema, refreshDriverTokenSchema, registerDriverSchema, sendOtpSchema, verifyOtpSchema } from '../validations/driver-auth.validation.js';
 import { IDriverAuthService } from '../services/driver-auth.service.js';
 export class DriverAuthController {
   constructor(private readonly service: IDriverAuthService) {}
@@ -29,7 +29,7 @@ export class DriverAuthController {
     sendSuccess(res, await this.service.refresh(dto, req.ip, req.get('user-agent')?.slice(0, 512)), 'Driver session refreshed');
   }
   async logout(req: Request, res: Response): Promise<void> {
-    const dto = refreshDriverTokenSchema.parse(req.body);
+    const dto = logoutDriverSchema.parse(req.body);
     await this.service.logout(dto);
     sendSuccess(res, undefined, 'Driver logged out');
   }

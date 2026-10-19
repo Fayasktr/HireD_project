@@ -225,9 +225,13 @@ Stores Firebase Cloud Messaging registrations separately from driver profiles so
   * `driver_id` (`UUID` FK → `drivers.id`): Owning driver; deleted devices cascade when a driver is deleted.
   * `fcm_token` (`TEXT` UNIQUE): Current Firebase registration token.
   * `platform` (`VARCHAR(10)`): `android` or `ios`.
+  * `is_active` (`BOOLEAN NOT NULL DEFAULT TRUE`): Only active records are eligible for push delivery; logout deactivates the supplied token.
   * `last_seen_at` (`TIMESTAMPTZ`): Server timestamp refreshed after a successful login.
   * `created_at` (`TIMESTAMPTZ NOT NULL DEFAULT NOW()`)
-* **Indexes:** Unique `fcm_token`; indexed `driver_id` for notification fan-out.
+* **Indexes:** Unique `fcm_token`; indexed `(driver_id, is_active)` for notification fan-out.
+* **Lifecycle:** Delivery loads active registrations only. FCM rejections for unregistered or invalid
+  tokens delete that record; a periodic job can prune registrations whose `last_seen_at` is older than
+  60 days.
 
 #### 5.1.5 Production Authentication Validation Pipeline & Rules
 1. **Driver Mobile Phone Standard:** Verified against Indian E.164 standard: `^\+91[6-9]\d{9}$`. Stored internationally formatted to prevent SMS gateway delivery drops.

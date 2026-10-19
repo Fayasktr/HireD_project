@@ -17,6 +17,7 @@ export interface IDriverAuthRepository {
   findProfileById(driverId: string): Promise<DriverProfile | null>;
   createDriver(data: RegisterDriverDto & { passwordHash: string; driverCode: string }): Promise<DriverRecord>;
   upsertDriverDevice(driverId: string, fcmToken: string, platform: 'android' | 'ios'): Promise<void>;
+  deactivateDriverDevice(driverId: string, fcmToken: string): Promise<void>;
   createRefreshToken(driverId: string, tokenHash: string, expiresAt: Date, ipAddress?: string | null, userAgent?: string | null): Promise<void>;
   findRefreshToken(tokenHash: string): Promise<DriverRefreshTokenRecord | null>;
   revokeRefreshToken(tokenHash: string): Promise<boolean>;
@@ -53,9 +54,12 @@ export class PrismaDriverAuthRepository implements IDriverAuthRepository {
     const lastSeenAt = new Date();
     await this.db.driverDevice.upsert({
       where: { fcmToken },
-      create: { driverId, fcmToken, platform, lastSeenAt },
-      update: { driverId, platform, lastSeenAt },
+      create: { driverId, fcmToken, platform, isActive: true, lastSeenAt },
+      update: { driverId, platform, isActive: true, lastSeenAt },
     });
+  }
+  async deactivateDriverDevice(driverId: string, fcmToken: string): Promise<void> {
+    await this.db.driverDevice.updateMany({ where: { driverId, fcmToken, isActive: true }, data: { isActive: false } });
   }
   async createRefreshToken(driverId: string, tokenHash: string, expiresAt: Date, ipAddress?: string | null, userAgent?: string | null): Promise<void> {
     await this.db.driverRefreshToken.create({ data: { driverId, tokenHash, expiresAt, ipAddress: ipAddress ?? null, userAgent: userAgent ?? null } });

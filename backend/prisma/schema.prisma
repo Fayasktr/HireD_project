@@ -206,6 +206,7 @@ model DriverDevice {
   driverId   String    @map("driver_id") @db.Uuid
   fcmToken   String    @unique @map("fcm_token")
   platform   String    @db.VarChar(10)
+  isActive   Boolean   @default(true) @map("is_active")
   lastSeenAt DateTime? @map("last_seen_at") @db.Timestamptz(6)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 

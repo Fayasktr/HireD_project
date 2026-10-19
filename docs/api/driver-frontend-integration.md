@@ -157,7 +157,9 @@ that endpoint. The app is responsible for the recovery flow above.
   "email": "driver@example.com",
   "phone": "+919999999999",
   "password": "password123",
-  "otp": "123456"
+  "otp": "123456",
+  "fcmToken": "firebase-registration-token",
+  "platform": "android"
 }
 ```
 
@@ -208,8 +210,9 @@ Call `POST /api/v1/driver-auth/login`:
 
 The response includes `accessToken`, `refreshToken`, and a compact `driver` summary. It also includes
 `onboardingToken` when the stored driver status is `PENDING_ONBOARDING` or `PENDING_REVIEW`.
-When Firebase messaging is available, send its current registration token and platform on every login.
-Send neither field when no token is available; the two fields must always be provided together.
+When Firebase messaging is available, send its current registration token and platform on
+registration, every login, and every refresh. Send neither field when no token is available; the two
+fields must always be provided together.
 
 ```json
 {
@@ -239,7 +242,11 @@ Refresh request:
 POST /api/v1/driver-auth/refresh
 Content-Type: application/json
 
-{ "refreshToken": "eyJ..." }
+{
+  "refreshToken": "eyJ...",
+  "fcmToken": "firebase-registration-token",
+  "platform": "android"
+}
 ```
 
 The response has the same session shape as login. Pending drivers receive a replacement
@@ -251,12 +258,24 @@ Logout request:
 POST /api/v1/driver-auth/logout
 Content-Type: application/json
 
-{ "refreshToken": "eyJ..." }
+{
+  "refreshToken": "eyJ...",
+  "fcmToken": "firebase-registration-token"
+}
 ```
 
 Clear all locally held access, refresh, and onboarding tokens regardless of the logout response.
-The backend revokes the submitted refresh token. An already-issued access token cannot be revoked
-server-side and remains technically valid until it expires; deleting it locally is therefore required.
+The backend revokes the submitted refresh token and marks the supplied device inactive. An
+already-issued access token cannot be revoked server-side and remains technically valid until it
+expires; deleting it locally is therefore required.
+
+### Device-token lifecycle
+
+The app should re-send its current Firebase token and platform at least monthly (and whenever Firebase
+rotates the token) through registration, login, or refresh. This keeps `last_seen_at` current. The
+backend sends only active tokens, removes registrations rejected by FCM as unregistered or invalid,
+and can prune registrations that have not been seen for 60 days. Calling
+`FirebaseMessaging.instance.deleteToken()` on logout is optional; soft deactivation is sufficient.
 
 ## 5. Current driver: `GET /me`
 

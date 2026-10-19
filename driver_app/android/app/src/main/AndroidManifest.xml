@@ -3,8 +3,10 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Allows checking whether the device currently has network connectivity. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- Android 13+ notification permission for FCM. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
-        android:label="driver_app"
+        android:label="HireD"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

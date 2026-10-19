@@ -6,6 +6,8 @@ export function createDriverAuthRouter(controller: DriverAuthController): Router
   const router = Router();
   router.post('/send-otp', asyncHandler(controller.sendOtp.bind(controller)));
   router.post('/verify', asyncHandler(controller.verify.bind(controller)));
+  router.post('/password-reset-otp', asyncHandler(controller.sendPasswordResetOtp.bind(controller)));
+  router.post('/reset-password', asyncHandler(controller.resetPassword.bind(controller)));
   router.post('/register', asyncHandler(controller.register.bind(controller)));
   router.post('/login', asyncHandler(controller.login.bind(controller)));
   router.post('/refresh', asyncHandler(controller.refresh.bind(controller)));

@@ -36,6 +36,16 @@ abstract class AuthRemoteDataSource {
     required String phone,
     required String otp,
   });
+
+  /// Starts password recovery for a registered driver's phone number.
+  Future<void> sendPasswordResetOtp(String phone);
+
+  /// Verifies the OTP and replaces the driver's password.
+  Future<void> resetPassword({
+    required String phone,
+    required String otp,
+    required String newPassword,
+  });
 }
 
 class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
@@ -109,6 +119,28 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       fallbackMessage: 'Failed to verify OTP',
     );
     return VerifyOtpResultModel.fromJson(body);
+  }
+
+  @override
+  Future<void> sendPasswordResetOtp(String phone) async {
+    await _postJson(
+      path: ApiConstants.passwordResetOtp,
+      body: {'phone': phone},
+      fallbackMessage: 'Failed to send password reset OTP',
+    );
+  }
+
+  @override
+  Future<void> resetPassword({
+    required String phone,
+    required String otp,
+    required String newPassword,
+  }) async {
+    await _postJson(
+      path: ApiConstants.resetPassword,
+      body: {'phone': phone, 'otp': otp, 'newPassword': newPassword},
+      fallbackMessage: 'Failed to reset password',
+    );
   }
 
   Future<Map<String, dynamic>> _postJson({

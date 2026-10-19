@@ -19,6 +19,8 @@ export interface IDriverAuthRepository {
   createRefreshToken(driverId: string, tokenHash: string, expiresAt: Date, ipAddress?: string | null, userAgent?: string | null): Promise<void>;
   findRefreshToken(tokenHash: string): Promise<DriverRefreshTokenRecord | null>;
   revokeRefreshToken(tokenHash: string): Promise<boolean>;
+  updatePassword(driverId: string, passwordHash: string): Promise<void>;
+  revokeAllRefreshTokens(driverId: string): Promise<void>;
 }
 
 export class PrismaDriverAuthRepository implements IDriverAuthRepository {
@@ -60,5 +62,11 @@ export class PrismaDriverAuthRepository implements IDriverAuthRepository {
   async revokeRefreshToken(tokenHash: string): Promise<boolean> {
     const result = await this.db.driverRefreshToken.updateMany({ where: { tokenHash, isRevoked: false }, data: { isRevoked: true } });
     return result.count === 1;
+  }
+  async updatePassword(driverId: string, passwordHash: string): Promise<void> {
+    await this.db.driver.update({ where: { id: driverId }, data: { passwordHash } });
+  }
+  async revokeAllRefreshTokens(driverId: string): Promise<void> {
+    await this.db.driverRefreshToken.updateMany({ where: { driverId, isRevoked: false }, data: { isRevoked: true } });
   }
 }

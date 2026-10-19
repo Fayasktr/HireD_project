@@ -33,4 +33,12 @@ abstract class AuthRepository {
     required String phone,
     required String otp,
   });
+
+  Future<Either<Failure, Unit>> sendPasswordResetOtp(String phone);
+
+  Future<Either<Failure, Unit>> resetPassword({
+    required String phone,
+    required String otp,
+    required String newPassword,
+  });
 }

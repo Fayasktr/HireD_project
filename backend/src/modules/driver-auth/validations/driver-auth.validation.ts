@@ -23,3 +23,9 @@ export const driverLoginSchema = z.object({
 export const refreshDriverTokenSchema = z.object({
   refreshToken: z.string().trim().min(1),
 });
+
+export const resetDriverPasswordSchema = z.object({
+  phone: z.string().trim().min(7),
+  otp: z.string().regex(/^\d{6}$/, 'OTP must be a 6-digit number'),
+  newPassword: z.string().min(8),
+});

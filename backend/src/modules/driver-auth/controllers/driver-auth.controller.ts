@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
-import { driverLoginSchema, refreshDriverTokenSchema, registerDriverSchema, sendOtpSchema, verifyOtpSchema } from '../validations/driver-auth.validation.js';
+import { driverLoginSchema, refreshDriverTokenSchema, registerDriverSchema, resetDriverPasswordSchema, sendOtpSchema, verifyOtpSchema } from '../validations/driver-auth.validation.js';
 import { IDriverAuthService } from '../services/driver-auth.service.js';
 export class DriverAuthController {
   constructor(private readonly service: IDriverAuthService) {}
@@ -14,6 +14,16 @@ export class DriverAuthController {
     const dto = verifyOtpSchema.parse(req.body);
     await this.service.verifyOtp(dto);
     sendSuccess(res, { verified: true }, 'OTP verified');
+  }
+  async sendPasswordResetOtp(req: Request, res: Response): Promise<void> {
+    const { phone } = sendOtpSchema.parse(req.body);
+    await this.service.sendPasswordResetOtp(phone);
+    sendSuccess(res, undefined, 'If this phone number is registered, an OTP has been sent');
+  }
+  async resetPassword(req: Request, res: Response): Promise<void> {
+    const dto = resetDriverPasswordSchema.parse(req.body);
+    await this.service.resetPassword(dto);
+    sendSuccess(res, undefined, 'Password reset successfully. Please log in.');
   }
   async register(req: Request, res: Response): Promise<void> {
     // Validate the request before calling the business layer.

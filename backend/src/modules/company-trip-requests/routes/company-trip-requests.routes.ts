@@ -11,6 +11,7 @@ import {
   createCompanyTripRequestSchema,
   saveCompanyTripRequestDraftSchema,
   listCompanyOrdersQuerySchema,
+  cancelCompanyOrderSchema,
 } from '../validations/company-trip-requests.validation.js';
 
 // create company trip request router
@@ -74,6 +75,13 @@ export function createCompanyTripRequestsRouter(
   router.get(
     '/:id/otp',
     asyncHandler(controller.getOrderDeliveryOtp.bind(controller))
+  );
+
+  // cancel order with tiered fee calculation (CMP-008 / US-064)
+  router.post(
+    '/:id/cancel',
+    validateBody(cancelCompanyOrderSchema),
+    asyncHandler(controller.cancelOrder.bind(controller))
   );
 
   // get single trip request details

@@ -11,6 +11,8 @@ import {
   OrderTrackingStep,
   OrderDriverInfo,
   OrderTelemetryInfo,
+  CancelOrderRepoInput,
+  OrderCancellationResult,
 } from '../../src/modules/company-trip-requests/index.js';
 
 // in-memory repository for tests
@@ -325,7 +327,52 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       trip.dropOtp = dropOtp;
     }
   }
+
+  // execute atomic cancellation in memory (CMP-008 / US-064)
+  public async cancelOrder(
+    orderId: string,
+    companyId: string,
+    input: CancelOrderRepoInput,
+    tripId?: string | null
+  ): Promise<OrderCancellationResult> {
+    const existing = this.store.get(orderId);
+    if (!existing || existing.companyId !== companyId) {
+      throw new Error(`Order ${orderId} not found`);
+    }
+
+    const updated: CompanyTripRequestProps = {
+      ...existing,
+      status: input.status,
+      cancellationFee: input.cancellationFee,
+      cancellationReason: input.cancellationReason,
+      cancelledAt: input.cancelledAt,
+      cancelledBy: input.cancelledBy,
+      updatedAt: new Date(),
+    };
+    this.store.set(orderId, updated);
+
+    // Cancel trip if exists
+    const trip =
+      (tripId ? this.trips.get(tripId) : null) ??
+      this.trips.get(orderId) ??
+      Array.from(this.trips.values()).find((t: any) => t.id === tripId || t.orderId === orderId);
+
+    if (trip) {
+      trip.status = 'CANCELLED';
+      trip.outcome = 'CANCELLED';
+    }
+
+    return {
+      orderId: updated.id,
+      orderCode: updated.code,
+      status: updated.status,
+      cancellationFee: updated.cancellationFee ?? 0,
+      cancellationReason: updated.cancellationReason ?? input.cancellationReason,
+      cancelledAt: (updated.cancelledAt ?? input.cancelledAt).toISOString(),
+    };
+  }
 }
+
 
 
 

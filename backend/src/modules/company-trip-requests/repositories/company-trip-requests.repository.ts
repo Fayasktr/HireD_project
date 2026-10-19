@@ -10,6 +10,8 @@ import {
   OrderTrackingStep,
   OrderDriverInfo,
   OrderTelemetryInfo,
+  CancelOrderRepoInput,
+  OrderCancellationResult,
 } from '../types/company-trip-requests.types.js';
 
 // repository interface
@@ -30,6 +32,12 @@ export interface ICompanyTripRequestsRepository {
     } | null;
   } | null>;
   updateTripDropOtp(tripId: string, dropOtp: string): Promise<void>;
+  cancelOrder(
+    orderId: string,
+    companyId: string,
+    input: CancelOrderRepoInput,
+    tripId?: string | null
+  ): Promise<OrderCancellationResult>;
   findByCompanyId(
     companyId: string,
     options?: ListCompanyTripRequestsQuery
@@ -68,6 +76,13 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       notes: record.notes,
       distanceKm: record.distanceKm !== null ? Number(record.distanceKm) : null,
       etaMinutes: record.etaMinutes,
+      cancellationFee:
+        record.cancellationFee !== null && record.cancellationFee !== undefined
+          ? Number(record.cancellationFee)
+          : null,
+      cancellationReason: record.cancellationReason ?? null,
+      cancelledAt: record.cancelledAt ?? null,
+      cancelledBy: record.cancelledBy ?? null,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
     });
@@ -316,6 +331,46 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     await this.prisma.trip.update({
       where: { id: tripId },
       data: { dropOtp },
+    });
+  }
+
+  // execute atomic cancellation with tiered fee and trip cancellation (CMP-008 / US-064)
+  public async cancelOrder(
+    orderId: string,
+    _companyId: string,
+    input: CancelOrderRepoInput,
+    tripId?: string | null
+  ): Promise<OrderCancellationResult> {
+    return this.prisma.$transaction(async (tx) => {
+      const updatedOrder = await tx.order.update({
+        where: { id: orderId },
+        data: {
+          status: input.status,
+          cancellationFee: input.cancellationFee,
+          cancellationReason: input.cancellationReason,
+          cancelledAt: input.cancelledAt,
+          cancelledBy: input.cancelledBy,
+        },
+      });
+
+      if (tripId) {
+        await tx.trip.update({
+          where: { id: tripId },
+          data: {
+            status: 'CANCELLED',
+            outcome: 'CANCELLED',
+          },
+        });
+      }
+
+      return {
+        orderId: updatedOrder.id,
+        orderCode: updatedOrder.code,
+        status: updatedOrder.status,
+        cancellationFee: Number(updatedOrder.cancellationFee ?? 0),
+        cancellationReason: updatedOrder.cancellationReason ?? input.cancellationReason,
+        cancelledAt: (updatedOrder.cancelledAt ?? input.cancelledAt).toISOString(),
+      };
     });
   }
 

@@ -137,3 +137,17 @@ export const listCompanyTripRequestsSchema = z.object({
 
 export const listCompanyOrdersQuerySchema = listCompanyTripRequestsSchema;
 
+// schema for cancelling an order (CMP-008 / US-064)
+export const cancelCompanyOrderSchema = z
+  .object({
+    reason: z
+      .string({ required_error: 'Cancellation reason is required' })
+      .trim()
+      .min(10, 'Cancellation reason must be at least 10 characters long')
+      .max(500, 'Cancellation reason cannot exceed 500 characters'),
+  })
+  .strict();
+
+export type CancelCompanyOrderDto = z.infer<typeof cancelCompanyOrderSchema>;
+
+

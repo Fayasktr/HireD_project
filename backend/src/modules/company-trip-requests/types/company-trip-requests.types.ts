@@ -41,6 +41,10 @@ export interface CompanyTripRequestProps {
   notes: string | null;
   distanceKm: number | null;
   etaMinutes: number | null;
+  cancellationFee?: number | null;
+  cancellationReason?: string | null;
+  cancelledAt?: Date | null;
+  cancelledBy?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -97,6 +101,10 @@ export class CompanyTripRequestEntity {
       notes: this.props.notes,
       distanceKm: this.props.distanceKm,
       etaMinutes: this.props.etaMinutes,
+      cancellationFee: this.props.cancellationFee ?? null,
+      cancellationReason: this.props.cancellationReason ?? null,
+      cancelledAt: this.props.cancelledAt ? this.props.cancelledAt.toISOString() : null,
+      cancelledBy: this.props.cancelledBy ?? null,
       createdAt: this.props.createdAt.toISOString(),
       updatedAt: this.props.updatedAt.toISOString(),
     };
@@ -211,4 +219,22 @@ export interface OrderDeliveryOtpDetails {
   deliveryOtp: string;
   instructions: string;
 }
+
+export interface CancelOrderRepoInput {
+  status: OrderStatus;
+  cancellationFee: number;
+  cancellationReason: string;
+  cancelledAt: Date;
+  cancelledBy: string;
+}
+
+export interface OrderCancellationResult {
+  orderId: string;
+  orderCode: string;
+  status: string;
+  cancellationFee: number;
+  cancellationReason: string;
+  cancelledAt: string;
+}
+
 

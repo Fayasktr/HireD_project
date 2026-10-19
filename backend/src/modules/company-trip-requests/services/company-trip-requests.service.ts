@@ -10,8 +10,13 @@ import {
   OrderSource,
   OrderTrackingDetails,
   OrderDeliveryOtpDetails,
+  CancelOrderRepoInput,
+  OrderCancellationResult,
 } from '../types/company-trip-requests.types.js';
-import { createCompanyTripRequestSchema } from '../validations/company-trip-requests.validation.js';
+import {
+  createCompanyTripRequestSchema,
+  CancelCompanyOrderDto,
+} from '../validations/company-trip-requests.validation.js';
 import { estimateTransit } from '../../../shared/utils/distance.util.js';
 
 export class CompanyTripRequestsService {
@@ -391,6 +396,47 @@ export class CompanyTripRequestsService {
         'Provide this 4-digit OTP to the receiving consignee. The driver must enter this OTP to complete delivery verification.',
     };
   }
+
+  // cancel order with tiered cancellation fee and trip cancellation (CMP-008 / US-064)
+  public async cancelOrder(
+    companyId: string,
+    id: string,
+    dto: CancelCompanyOrderDto
+  ): Promise<OrderCancellationResult> {
+    const order = await this.repository.findOrderWithTrip(id, companyId);
+    if (!order) {
+      throw new NotFoundError('Order', id);
+    }
+
+    // Business Invariant: If order is DELIVERED, CANCELLED, or REJECTED
+    if (
+      order.status === OrderStatus.CANCELLED ||
+      order.status === OrderStatus.REJECTED ||
+      (order.trip && (order.trip.status === 'CLOSED' || order.trip.status === 'CANCELLED'))
+    ) {
+      throw new BadRequestError('Order cannot be cancelled in its current state');
+    }
+
+    // Tiered fee calculation:
+    // 1. RECEIVED or ACCEPTED without trip: fee = 0.00
+    // 2. ASSIGNED (driver dispatched, pre-departure / trip not started): fee = 0.00
+    // 3. ONGOING (in-transit / started): fee = 250.00
+    let cancellationFee = 0.0;
+    if (order.trip && order.trip.status === 'ONGOING') {
+      cancellationFee = 250.0;
+    }
+
+    const input: CancelOrderRepoInput = {
+      status: OrderStatus.CANCELLED,
+      cancellationFee,
+      cancellationReason: dto.reason,
+      cancelledAt: new Date(),
+      cancelledBy: 'COMPANY',
+    };
+
+    return this.repository.cancelOrder(order.id, companyId, input, order.trip?.id);
+  }
 }
+
 
 

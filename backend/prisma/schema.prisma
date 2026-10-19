@@ -315,10 +315,14 @@ model Order {
   contactName     String?     @map("contact_name") @db.VarChar(150)
   contactPhone    String?     @map("contact_phone") @db.VarChar(30)
   notes           String?     @db.VarChar(2000)
-  distanceKm      Decimal?    @map("distance_km") @db.Decimal(10, 2)
-  etaMinutes      Int?        @map("eta_minutes")
-  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  distanceKm         Decimal?    @map("distance_km") @db.Decimal(10, 2)
+  etaMinutes         Int?        @map("eta_minutes")
+  cancellationFee    Decimal?    @map("cancellation_fee") @db.Decimal(12, 2)
+  cancellationReason String?     @map("cancellation_reason") @db.VarChar(500)
+  cancelledAt        DateTime?   @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy        String?     @map("cancelled_by") @db.VarChar(50)
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
   trip    Trip?

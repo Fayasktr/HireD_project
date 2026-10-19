@@ -546,6 +546,235 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
       expect(res2.body.data.deliveryOtp).toBe(generatedOtp);
     });
   });
+
+  describe('Order Cancellation & Tiered Fee Handling (CMP-008 / US-064)', () => {
+    let receivedOrderId: string;
+    let assignedOrderId: string;
+    let ongoingOrderId: string;
+    let foreignOrderId: string;
+    const foreignCompanyId = '8c59ef73-4f3b-5ea0-b807-1fac8052c3f2';
+
+    beforeEach(async () => {
+      // 1. Initial RECEIVED order
+      const rec = await orderRepo.create({
+        code: 'ORD-261020-0031',
+        companyId,
+        status: 'RECEIVED' as any,
+        source: 'DIRECT_COMPANY' as any,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Depot Alpha',
+        dropAddress: 'Depot Beta',
+      });
+      receivedOrderId = rec.id;
+
+      // 2. ASSIGNED order (driver assigned, pre-departure)
+      const asg = await orderRepo.create({
+        code: 'ORD-261020-0032',
+        companyId,
+        status: 'ACCEPTED' as any,
+        source: 'DIRECT_COMPANY' as any,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Factory 1',
+        dropAddress: 'Hub 2',
+      });
+      assignedOrderId = asg.id;
+      orderRepo.trips.set(assignedOrderId, {
+        id: 'trip-asg-001',
+        orderId: assignedOrderId,
+        status: 'ASSIGNED',
+        driver: { fullName: 'Anand Kumar', phone: '+919876543210' },
+      });
+
+      // 3. ONGOING order (driver departed / in transit)
+      const ong = await orderRepo.create({
+        code: 'ORD-261020-0033',
+        companyId,
+        status: 'ACCEPTED' as any,
+        source: 'DIRECT_COMPANY' as any,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Harbor 4',
+        dropAddress: 'Silo 9',
+      });
+      ongoingOrderId = ong.id;
+      orderRepo.trips.set(ongoingOrderId, {
+        id: 'trip-ong-001',
+        orderId: ongoingOrderId,
+        status: 'ONGOING',
+        startedAt: new Date(),
+        driver: { fullName: 'Suresh Menon', phone: '+919876543210' },
+      });
+
+      // 4. Foreign company order
+      const fgn = await orderRepo.create({
+        code: 'ORD-261020-0099',
+        companyId: foreignCompanyId,
+        status: 'RECEIVED' as any,
+        source: 'DIRECT_COMPANY' as any,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Competitor Warehouse',
+        dropAddress: 'Private Dock',
+      });
+      foreignOrderId = fgn.id;
+    });
+
+    it('rejects POST /api/v1/company/orders/:id/cancel with 401 when unauthenticated', async () => {
+      const res = await request(app)
+        .post(`/api/v1/company/orders/${receivedOrderId}/cancel`)
+        .send({ reason: 'Customer cancelled shipment order.' })
+        .expect(401);
+
+      expect(res.body.success).toBe(false);
+    });
+
+    it('enforces IDOR protection: returns 404 when attempting to cancel another company order', async () => {
+      const res = await request(app)
+        .post(`/api/v1/company/orders/${foreignOrderId}/cancel`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .send({ reason: 'Attempting unauthorized cancellation.' })
+        .expect(404);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('NOT_FOUND');
+    });
+
+    it('returns 404 when cancelling non-existent order ID', async () => {
+      const nonExistentId = '00000000-0000-0000-0000-000000000000';
+      const res = await request(app)
+        .post(`/api/v1/company/orders/${nonExistentId}/cancel`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .send({ reason: 'Order does not exist in registry.' })
+        .expect(404);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('NOT_FOUND');
+    });
+
+    it('rejects with 400 VALIDATION_ERROR when cancellation reason is under 10 characters', async () => {
+      const res = await request(app)
+        .post(`/api/v1/company/orders/${receivedOrderId}/cancel`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .send({ reason: 'Short' })
+        .expect(400);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('rejects with 400 VALIDATION_ERROR when payload contains unrecognized fields (strict mode)', async () => {
+      const res = await request(app)
+        .post(`/api/v1/company/orders/${receivedOrderId}/cancel`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .send({
+          reason: 'Valid operational reason for cancellation.',
+          feeOverride: 0,
+        })
+        .expect(400);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('rejects with 400 when order is already CANCELLED', async () => {
+      await orderRepo.update(receivedOrderId, { status: 'CANCELLED' as any });
+
+      const res = await request(app)
+        .post(`/api/v1/company/orders/${receivedOrderId}/cancel`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .send({ reason: 'Duplicate cancellation attempt by dispatcher.' })
+        .expect(400);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.message).toBe('Order cannot be cancelled in its current state');
+    });
+
+    it('rejects with 400 when order is REJECTED', async () => {
+      await orderRepo.update(receivedOrderId, { status: 'REJECTED' as any });
+
+      const res = await request(app)
+        .post(`/api/v1/company/orders/${receivedOrderId}/cancel`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .send({ reason: 'Cancellation on rejected order.' })
+        .expect(400);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.message).toBe('Order cannot be cancelled in its current state');
+    });
+
+    it('rejects with 400 when order trip is CLOSED (already delivered)', async () => {
+      orderRepo.trips.set(ongoingOrderId, {
+        id: 'trip-ong-001',
+        orderId: ongoingOrderId,
+        status: 'CLOSED',
+      });
+
+      const res = await request(app)
+        .post(`/api/v1/company/orders/${ongoingOrderId}/cancel`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .send({ reason: 'Trying to cancel already delivered shipment.' })
+        .expect(400);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.message).toBe('Order cannot be cancelled in its current state');
+    });
+
+    it('successfully cancels RECEIVED order with fee = 0.00 (Tier 1: Pre-dispatch)', async () => {
+      const reason = 'Client postponed production schedule by 3 days.';
+      const res = await request(app)
+        .post(`/api/v1/company/orders/${receivedOrderId}/cancel`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .send({ reason })
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.orderId).toBe(receivedOrderId);
+      expect(res.body.data.status).toBe('CANCELLED');
+      expect(res.body.data.cancellationFee).toBe(0.00);
+      expect(res.body.data.cancellationReason).toBe(reason);
+      expect(res.body.data.cancelledAt).toBeTruthy();
+
+      // Verify persisted state in repository
+      const persisted = await orderRepo.findById(receivedOrderId);
+      expect(persisted?.status).toBe('CANCELLED');
+    });
+
+    it('successfully cancels ASSIGNED order with fee = 0.00 and cancels assigned trip (Tier 1)', async () => {
+      const reason = 'Emergency plant shutdown due to power failure.';
+      const res = await request(app)
+        .post(`/api/v1/company/orders/${assignedOrderId}/cancel`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .send({ reason })
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.orderId).toBe(assignedOrderId);
+      expect(res.body.data.status).toBe('CANCELLED');
+      expect(res.body.data.cancellationFee).toBe(0.00);
+
+      // Verify associated trip was atomically cancelled
+      const trip = orderRepo.trips.get(assignedOrderId);
+      expect(trip.status).toBe('CANCELLED');
+    });
+
+    it('successfully cancels ONGOING order with tiered fee = 250.00 and cancels trip (Tier 2: In-transit)', async () => {
+      const reason = 'Consignee warehouse closed unexpectedly due to flood.';
+      const res = await request(app)
+        .post(`/api/v1/company/orders/${ongoingOrderId}/cancel`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .send({ reason })
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.orderId).toBe(ongoingOrderId);
+      expect(res.body.data.status).toBe('CANCELLED');
+      expect(res.body.data.cancellationFee).toBe(250.00);
+      expect(res.body.data.cancellationReason).toBe(reason);
+
+      // Verify trip was cancelled
+      const trip = orderRepo.trips.get(ongoingOrderId);
+      expect(trip.status).toBe('CANCELLED');
+    });
+  });
 });
+
 
 

@@ -854,143 +854,14 @@
   text-decoration: underline;
 }
 
-/* Map Canvas */
+/* Map Canvas Viewport with Leaflet */
 .live-map-viewport {
   position: relative;
   width: 100%;
-  height: 380px;
+  height: 460px;
   background-color: #E8F1F5;
   overflow: hidden;
-}
-
-/* Driver Floating Popup */
-.map-driver-popup {
-  position: absolute;
-  background-color: rgba(255, 255, 255, 0.98);
   border-radius: 12px;
-  padding: 8px 12px;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
-  border: 1px solid #CBD5E1;
-  z-index: 20;
-  pointer-events: auto;
-  min-width: 160px;
-}
-
-.popup-driver-name-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-.popup-driver-name {
-  font-size: 12px;
-  font-weight: 800;
-  color: #0F172A;
-}
-
-.popup-plate-badge {
-  font-family: monospace;
-  font-size: 10.5px;
-  font-weight: 800;
-  color: #3B50F0;
-  background-color: #EEF2FF;
-  padding: 1px 5px;
-  border-radius: 4px;
-}
-
-.popup-speed-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 11px;
-}
-
-.popup-speed {
-  font-weight: 800;
-  color: #334155;
-}
-
-.popup-eta-left {
-  font-weight: 800;
-  color: #059669;
-}
-
-/* Map Controls */
-.map-controls-box {
-  position: absolute;
-  right: 14px;
-  bottom: 14px;
-  background-color: #FFFFFF;
-  border-radius: 10px;
-  border: 1px solid #CBD5E1;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
-  display: flex;
-  flex-direction: column;
-  padding: 2px;
-  z-index: 20;
-}
-
-.map-control-btn {
-  width: 30px;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #475569;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  border-radius: 6px;
-  transition: all 0.15s ease;
-}
-
-.map-control-btn:hover {
-  background-color: #F1F5F9;
-  color: #0F172A;
-}
-
-/* Map Telemetry Bar */
-.map-telemetry-bar {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  background-color: #FFFFFF;
-  border-top: 1px solid #F1F5F9;
-}
-
-.telemetry-cell {
-  padding: 12px 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border-right: 1px solid #F1F5F9;
-}
-
-.telemetry-cell:last-child {
-  border-right: none;
-}
-
-.telemetry-cell-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.telemetry-cell-val {
-  font-size: 13.5px;
-  font-weight: 800;
-  color: #0F172A;
-  line-height: 1.2;
-}
-
-.telemetry-cell-lbl {
-  font-size: 10.5px;
-  color: #64748B;
 }
 
 /* Summary Card */

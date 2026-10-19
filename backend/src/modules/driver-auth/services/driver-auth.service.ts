@@ -58,6 +58,7 @@ export class DriverAuthService implements IDriverAuthService {
     const driver = await this.repository.findByEmail(dto.email.toLowerCase().trim());
     if (!driver || !(await argon2.verify(driver.passwordHash, dto.password))) throw new UnauthorizedError('Invalid email or password');
     if (driver.status === 'SUSPENDED') throw new ForbiddenError('Driver account is suspended');
+    if (dto.fcmToken && dto.platform) await this.repository.upsertDriverDevice(driver.id, dto.fcmToken, dto.platform);
     return this.issueSession(driver, ipAddress, userAgent);
   }
   async refresh(dto: RefreshDriverTokenDto, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult> {

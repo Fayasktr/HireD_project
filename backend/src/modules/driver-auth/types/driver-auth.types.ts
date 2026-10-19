@@ -1,7 +1,12 @@
 export interface RegisterDriverDto { name: string; email: string; phone: string; password: string; otp: string; }
 export interface DriverRegistrationResult { driverId: string; status: 'PENDING'; nextStep: 'VEHICLE'; onboardingToken: string; }
 export interface VerifyOtpDto { phone: string; otp: string; }
-export interface DriverLoginDto { email: string; password: string; }
+export interface DriverLoginDto {
+  email: string;
+  password: string;
+  fcmToken?: string;
+  platform?: 'android' | 'ios';
+}
 export interface RefreshDriverTokenDto { refreshToken: string; }
 
 export type DriverAuthStatus = 'PENDING_ONBOARDING' | 'PENDING_REVIEW' | 'ACTIVE' | 'SUSPENDED';

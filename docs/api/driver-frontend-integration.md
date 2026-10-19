@@ -198,11 +198,18 @@ Common registration errors:
 Call `POST /api/v1/driver-auth/login`:
 
 ```json
-{ "email": "driver@example.com", "password": "password123" }
+{
+  "email": "driver@example.com",
+  "password": "password123",
+  "fcmToken": "firebase-registration-token",
+  "platform": "android"
+}
 ```
 
 The response includes `accessToken`, `refreshToken`, and a compact `driver` summary. It also includes
 `onboardingToken` when the stored driver status is `PENDING_ONBOARDING` or `PENDING_REVIEW`.
+When Firebase messaging is available, send its current registration token and platform on every login.
+Send neither field when no token is available; the two fields must always be provided together.
 
 ```json
 {

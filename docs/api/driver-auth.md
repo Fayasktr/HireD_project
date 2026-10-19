@@ -161,9 +161,16 @@ Content-Type: application/json
 ```json
 {
   "email": "driver@example.com",
-  "password": "password123"
+  "password": "password123",
+  "fcmToken": "firebase-registration-token",
+  "platform": "android"
 }
 ```
+
+`fcmToken` and `platform` are optional for compatibility with existing clients, but must be sent
+together when push notifications are enabled. `platform` is either `android` or `ios`. On a
+successful login, the API records the token against the authenticated driver and updates its
+server-generated `last_seen_at`; reusing a token moves it to the current driver/device record.
 
 Successful responses include a short-lived access token and a refresh token. Drivers in
 `PENDING_ONBOARDING` or `PENDING_REVIEW` also receive an `onboardingToken`, which is the bearer

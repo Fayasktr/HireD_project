@@ -1,25 +1,28 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/core/utils/validator.dart';
 import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/authentication/domain/usecases/reset_password_usecase.dart';
 import 'package:driver_app/features/authentication/presentation/pages/sign_in_screen.dart';
+import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
+import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/app_text_field.dart';
 import 'package:driver_app/shared/widgets/labeled_field.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-/// Sets a new password after forgot-password OTP verification.
+/// Sets a new password using the in-memory [resetToken] from OTP verification.
 class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({
     super.key,
-    required this.phoneNumber,
-    required this.otp,
+    required this.resetToken,
   });
 
-  final String phoneNumber;
-  final String otp;
+  /// Short-lived JWT from verify-password-reset-otp. Memory only — not persisted.
+  final String resetToken;
 
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
@@ -63,17 +66,40 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     setState(() => _isSubmitting = true);
 
     final outcome = await _resetPasswordUseCase(
-      phone: widget.phoneNumber,
-      otp: widget.otp,
+      resetToken: widget.resetToken,
       newPassword: _passwordController.text,
     );
 
     if (!mounted) return;
     setState(() => _isSubmitting = false);
 
-    outcome.fold(
-      (failure) => AppSnackBar.error(context, failure.message),
-      (result) {
+    await outcome.fold(
+      (failure) async {
+        AppSnackBar.error(context, failure.message);
+        // Expired/invalid reset token — return to OTP to request a new one.
+        if (failure is UnauthorizedFailure) {
+          _passwordController.clear();
+          _confirmPasswordController.clear();
+          Navigator.pop(context);
+          return;
+        }
+        // Suspended — stop recovery.
+        if (failure.message.toLowerCase().contains('suspend')) {
+          _passwordController.clear();
+          _confirmPasswordController.clear();
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => const SignInScreen(),
+            ),
+            (_) => false,
+          );
+        }
+      },
+      (result) async {
+        _passwordController.clear();
+        _confirmPasswordController.clear();
+        context.read<AuthUserBloc>().add(const AuthUserCleared());
         AppSnackBar.success(context, result.message);
         Navigator.pushAndRemoveUntil(
           context,

@@ -63,6 +63,11 @@ class _ForgotPasswordPhoneScreenState extends State<ForgotPasswordPhoneScreen> {
     outcome.fold(
       (failure) => AppSnackBar.error(context, failure.message),
       (_) {
+        // Same confirmation whether or not the phone is registered.
+        AppSnackBar.success(
+          context,
+          'If this phone number is registered, an OTP has been sent',
+        );
         Navigator.push(
           context,
           MaterialPageRoute<void>(

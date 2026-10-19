@@ -1,23 +1,37 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/authentication/domain/entities/reset_password_result.dart';
 import 'package:driver_app/features/authentication/domain/repositories/auth_repository.dart';
+import 'package:driver_app/features/onboardings/data/datasources/onboarding_local_datasource.dart';
 import 'package:fpdart/fpdart.dart';
 
-/// Resets a driver password after forgot-password OTP verification.
+/// Sets a new password using a short-lived password-reset [resetToken].
+///
+/// On success, clears any locally stored access / refresh / onboarding tokens.
+/// Does not create a login session.
 class ResetPasswordUseCase {
-  const ResetPasswordUseCase(this._repository);
+  const ResetPasswordUseCase({
+    required AuthRepository authRepository,
+    required OnboardingLocalDataSource local,
+  })  : _authRepository = authRepository,
+        _local = local;
 
-  final AuthRepository _repository;
+  final AuthRepository _authRepository;
+  final OnboardingLocalDataSource _local;
 
   Future<Either<Failure, ResetPasswordResult>> call({
-    required String phone,
-    required String otp,
+    required String resetToken,
     required String newPassword,
-  }) {
-    return _repository.resetPassword(
-      phone: phone,
-      otp: otp,
+  }) async {
+    final outcome = await _authRepository.resetPassword(
+      resetToken: resetToken,
       newPassword: newPassword,
     );
+
+    if (outcome.isLeft()) {
+      return outcome;
+    }
+
+    await _local.clearSession();
+    return outcome;
   }
 }

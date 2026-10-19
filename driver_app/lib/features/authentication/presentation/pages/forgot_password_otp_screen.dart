@@ -4,11 +4,14 @@ import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/authentication/domain/usecases/send_forgot_password_otp_usecase.dart';
 import 'package:driver_app/features/authentication/domain/usecases/verify_forgot_password_otp_usecase.dart';
 import 'package:driver_app/features/authentication/presentation/pages/reset_password_screen.dart';
+import 'package:driver_app/features/authentication/presentation/pages/sign_in_screen.dart';
 import 'package:driver_app/shared/presentation/pages/otp_verification_screen.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
 
-/// Hosts the shared OTP screen for the forgot-password flow (resend timer).
+/// Hosts the shared OTP screen for the forgot-password flow.
+///
+/// Calls `verify-password-reset-otp` and keeps [resetToken] in memory only.
 class ForgotPasswordOtpScreen extends StatefulWidget {
   const ForgotPasswordOtpScreen({
     super.key,
@@ -71,7 +74,10 @@ class _ForgotPasswordOtpScreenState extends State<ForgotPasswordOtpScreen> {
     outcome.fold(
       (failure) => AppSnackBar.error(context, failure.message),
       (_) {
-        AppSnackBar.success(context, 'OTP sent again');
+        AppSnackBar.success(
+          context,
+          'If this phone number is registered, an OTP has been sent',
+        );
         setState(() {
           _resendSecondsRemaining = widget.resendCooldownSeconds;
           _errorMessage = null;
@@ -93,15 +99,24 @@ class _ForgotPasswordOtpScreenState extends State<ForgotPasswordOtpScreen> {
       (failure) {
         setState(() => _errorMessage = failure.message);
         AppSnackBar.error(context, failure.message);
+        // Suspended account — stop recovery and return to login.
+        if (failure.message.toLowerCase().contains('suspend')) {
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => const SignInScreen(),
+            ),
+            (_) => false,
+          );
+        }
         return false;
       },
-      (_) {
+      (result) {
         Navigator.push(
           context,
           MaterialPageRoute<void>(
             builder: (_) => ResetPasswordScreen(
-              phoneNumber: widget.phoneNumber,
-              otp: otp,
+              resetToken: result.resetToken,
             ),
           ),
         );

@@ -15,79 +15,72 @@ interface SummaryCardProps {
 
 export const ActiveTripsSummaryCard: React.FC<SummaryCardProps> = ({ metrics }) => {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-4">
+    <div className="active-trips-summary-card">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Calendar size={17} className="text-blue-600" />
-          <h2 className="font-bold text-slate-900 text-sm">Active Trips Summary</h2>
+      <div className="summary-card-header">
+        <div className="summary-card-title">
+          <Calendar size={17} color="#3B50F0" />
+          <span>Active Trips Summary</span>
         </div>
 
         <button
           type="button"
           onClick={() => alert('Filtering date range: Today')}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition"
+          className="toolbar-dropdown-btn"
+          style={{ padding: '4px 10px', fontSize: 11.5 }}
         >
           <span>Today</span>
-          <ChevronDown size={13} className="text-slate-400" />
+          <ChevronDown size={13} color="#64748B" />
         </button>
       </div>
 
       {/* 4 Metrics Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 pt-1">
+      <div className="summary-metrics-grid">
         {/* Metric 1: Active Trips */}
-        <div className="bg-slate-50/70 rounded-xl p-3.5 border border-slate-100 flex flex-col justify-between">
-          <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3">
-            <Car size={16} />
+        <div className="summary-metric-box">
+          <div className="metric-icon-box" style={{ backgroundColor: '#ECFDF5', color: '#10B981' }}>
+            <Car size={18} />
           </div>
           <div>
-            <p className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
-              {metrics.activeVehiclesCount}
-            </p>
-            <p className="text-xs font-bold text-slate-800 mt-0.5">Active Trips</p>
-            <p className="text-[10px] text-slate-400 mt-0.5">Vehicles currently on road</p>
+            <div className="metric-number">{metrics.activeVehiclesCount}</div>
+            <div className="metric-title">Active Trips</div>
+            <div className="metric-subtitle">Vehicles currently on road</div>
           </div>
         </div>
 
         {/* Metric 2: Avg. ETA */}
-        <div className="bg-slate-50/70 rounded-xl p-3.5 border border-slate-100 flex flex-col justify-between">
-          <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center mb-3">
-            <Clock size={16} />
+        <div className="summary-metric-box">
+          <div className="metric-icon-box" style={{ backgroundColor: '#EFF6FF', color: '#3B50F0' }}>
+            <Clock size={18} />
           </div>
           <div>
-            <p className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
-              {metrics.averageEtaMinutes} mins
-            </p>
-            <p className="text-xs font-bold text-slate-800 mt-0.5">Avg. ETA</p>
-            <p className="text-[10px] text-slate-400 mt-0.5">Across all active trips</p>
+            <div className="metric-number">{metrics.averageEtaMinutes} mins</div>
+            <div className="metric-title">Avg. ETA</div>
+            <div className="metric-subtitle">Across all active trips</div>
           </div>
         </div>
 
         {/* Metric 3: Total Distance Left */}
-        <div className="bg-slate-50/70 rounded-xl p-3.5 border border-slate-100 flex flex-col justify-between">
-          <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center mb-3">
-            <Compass size={16} />
+        <div className="summary-metric-box">
+          <div className="metric-icon-box" style={{ backgroundColor: '#FEF3C7', color: '#D97706' }}>
+            <Compass size={18} />
           </div>
           <div>
-            <p className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
-              {metrics.totalDistanceLeftKm} km
-            </p>
-            <p className="text-xs font-bold text-slate-800 mt-0.5">Total Distance Left</p>
-            <p className="text-[10px] text-slate-400 mt-0.5">Across all trips</p>
+            <div className="metric-number">{metrics.totalDistanceLeftKm} km</div>
+            <div className="metric-title">Total Distance Left</div>
+            <div className="metric-subtitle">Across all trips</div>
           </div>
         </div>
 
         {/* Metric 4: Fleet Connectivity */}
-        <div className="bg-slate-50/70 rounded-xl p-3.5 border border-slate-100 flex flex-col justify-between">
-          <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center mb-3">
-            <Radio size={16} />
+        <div className="summary-metric-box">
+          <div className="metric-icon-box" style={{ backgroundColor: '#F3E8FF', color: '#9333EA' }}>
+            <Radio size={18} />
           </div>
           <div>
-            <p className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
-              {metrics.fleetConnectivity}
-            </p>
-            <p className="text-xs font-bold text-slate-800 mt-0.5">Fleet Connectivity</p>
-            <p className="text-[10px] text-slate-400 mt-0.5">All vehicles online</p>
+            <div className="metric-number">{metrics.fleetConnectivity}</div>
+            <div className="metric-title">Fleet Connectivity</div>
+            <div className="metric-subtitle">All vehicles online</div>
           </div>
         </div>
       </div>

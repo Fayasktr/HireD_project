@@ -1,7 +1,9 @@
+import 'package:driver_app/core/notifications/push_device_credentials.dart';
 import 'package:driver_app/features/authentication/data/datasources/auth_remote_datasource.dart';
 import 'package:driver_app/features/authentication/data/repositories/auth_repository_impl.dart';
 import 'package:driver_app/features/authentication/domain/usecases/login_driver_usecase.dart';
 import 'package:driver_app/features/authentication/domain/usecases/logout_driver_usecase.dart';
+import 'package:driver_app/features/authentication/domain/usecases/register_driver_usecase.dart';
 import 'package:driver_app/features/authentication/domain/usecases/reset_password_usecase.dart';
 import 'package:driver_app/features/authentication/domain/usecases/send_forgot_password_otp_usecase.dart';
 import 'package:driver_app/features/authentication/domain/usecases/verify_forgot_password_otp_usecase.dart';
@@ -18,6 +20,15 @@ class AuthInjector {
         AuthRemoteDataSourceImpl(client: OnboardingInjector.createApiClient()),
       );
 
+  static PushDeviceCredentialsReader createPushDeviceCredentialsReader() =>
+      FirebasePushDeviceCredentialsReader();
+
+  static RegisterDriverUseCase createRegisterDriverUseCase() =>
+      RegisterDriverUseCase(
+        repository: createAuthRepository(),
+        pushCredentials: createPushDeviceCredentialsReader(),
+      );
+
   static LoginDriverUseCase createLoginDriverUseCase() {
     final local = OnboardingInjector.createLocalDataSource();
     return LoginDriverUseCase(
@@ -29,6 +40,7 @@ class AuthInjector {
           local: local,
         ),
       ),
+      pushCredentials: createPushDeviceCredentialsReader(),
     );
   }
 

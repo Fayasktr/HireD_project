@@ -130,5 +130,16 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
   public async delete(id: string): Promise<boolean> {
     return this.store.delete(id);
   }
+
+  // find latest code by prefix
+  public async findLatestCodeByPrefix(prefix: string): Promise<string | null> {
+    const matching = Array.from(this.store.values())
+      .map((r) => r.code)
+      .filter((code) => code.startsWith(prefix))
+      .sort()
+      .reverse();
+    return matching[0] ?? null;
+  }
 }
+
 

@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto';
 import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error.js';
 import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
 import {
@@ -28,13 +27,26 @@ export class CompanyTripRequestsService {
   }
 
   // generate order code
-  private generateOrderCode(): string {
+  private async generateOrderCode(): Promise<string> {
     const now = new Date();
     const yy = String(now.getFullYear()).slice(-2);
     const mm = String(now.getMonth() + 1).padStart(2, '0');
     const dd = String(now.getDate()).padStart(2, '0');
-    const randomSuffix = randomInt(1000, 10000);
-    return `ORD-${yy}${mm}${dd}-${randomSuffix}`;
+    const prefix = `ORD-${yy}${mm}${dd}-`;
+
+    const latestCode = await this.repository.findLatestCodeByPrefix(prefix);
+    let nextSeq = 1;
+
+    if (latestCode) {
+      const parts = latestCode.split('-');
+      const lastSeq = parseInt(parts[parts.length - 1], 10);
+      if (!isNaN(lastSeq)) {
+        nextSeq = lastSeq + 1;
+      }
+    }
+
+    const seqFormatted = String(nextSeq).padStart(4, '0');
+    return `${prefix}${seqFormatted}`;
   }
 
   // submit new trip request
@@ -43,7 +55,7 @@ export class CompanyTripRequestsService {
     dto: CreateCompanyTripRequestDto
   ): Promise<CompanyTripRequestEntity> {
     const scheduledAt = this.parseSchedule(dto.date, dto.time);
-    const code = this.generateOrderCode();
+    const code = await this.generateOrderCode();
     const notes = dto.notes ?? dto.note ?? null;
     const tripType = dto.tripType
       ? dto.tripType.trim().toUpperCase().replace(/\s+/g, '_')
@@ -120,7 +132,7 @@ export class CompanyTripRequestsService {
       scheduledAt = this.parseSchedule(dto.date, dto.time);
     }
 
-    const code = this.generateOrderCode();
+    const code = await this.generateOrderCode();
     const notes = dto.notes ?? dto.note ?? null;
     const tripType = dto.tripType
       ? dto.tripType.trim().toUpperCase().replace(/\s+/g, '_')

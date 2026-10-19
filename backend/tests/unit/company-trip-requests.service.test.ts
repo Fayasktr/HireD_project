@@ -61,7 +61,42 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     expect(result.scheduledAt).toBeInstanceOf(Date);
   });
 
+  it('generates sequential order codes for requests on the same day', async () => {
+    const schedule = getFutureSchedule();
+    const req1 = await service.createTripRequest(companyId, {
+      pickupAddress: 'Address 1',
+      pickupLatitude: 9.93,
+      pickupLongitude: 76.26,
+      dropAddress: 'Address 2',
+      dropLatitude: 10.01,
+      dropLongitude: 76.34,
+      date: schedule.date,
+      time: schedule.time,
+      vehicleType: 'sedan',
+      automatic: true,
+      isElectric: true,
+    });
+
+    const req2 = await service.createTripRequest(companyId, {
+      pickupAddress: 'Address 3',
+      pickupLatitude: 9.94,
+      pickupLongitude: 76.27,
+      dropAddress: 'Address 4',
+      dropLatitude: 10.02,
+      dropLongitude: 76.35,
+      date: schedule.date,
+      time: schedule.time,
+      vehicleType: 'sedan',
+      automatic: true,
+      isElectric: true,
+    });
+
+    expect(req1.code.endsWith('-0001')).toBe(true);
+    expect(req2.code.endsWith('-0002')).toBe(true);
+  });
+
   it('lists trip requests for the company with pagination', async () => {
+
     const schedule1 = getFutureSchedule(1);
     const schedule2 = getFutureSchedule(2);
     const schedule3 = getFutureSchedule(3);

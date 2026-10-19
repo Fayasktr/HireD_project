@@ -18,7 +18,9 @@ export interface ICompanyTripRequestsRepository {
   ): Promise<{ items: CompanyTripRequestEntity[]; total: number }>;
   update(id: string, data: Partial<CreateOrderRepoInput>): Promise<CompanyTripRequestEntity>;
   delete(id: string): Promise<boolean>;
+  findLatestCodeByPrefix(prefix: string): Promise<string | null>;
 }
+
 
 // prisma repository implementation
 export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequestsRepository {
@@ -170,5 +172,25 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     });
     return true;
   }
+
+  // find latest code by prefix
+  public async findLatestCodeByPrefix(prefix: string): Promise<string | null> {
+    const record = await this.prisma.order.findFirst({
+      where: {
+        code: {
+          startsWith: prefix,
+        },
+      },
+      orderBy: {
+        code: 'desc',
+      },
+      select: {
+        code: true,
+      },
+    });
+
+    return record ? record.code : null;
+  }
 }
+
 

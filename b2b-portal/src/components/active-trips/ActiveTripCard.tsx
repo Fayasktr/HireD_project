@@ -9,7 +9,6 @@ import {
   Phone,
   MessageSquare,
   Eye,
-  Zap,
   Star,
 } from 'lucide-react';
 import type { ActiveTripItem } from './activeTripsTypes';
@@ -166,15 +165,6 @@ export const ActiveTripCard: React.FC<ActiveTripCardProps> = ({
             <div className="route-location-sub">{trip.destination.subtitle}</div>
           </div>
         </div>
-      </div>
-
-      {/* Live Telemetry Strip */}
-      <div className="trip-card-telemetry-strip">
-        <div className="telemetry-left">
-          <Zap size={14} color="#2563EB" style={{ flexShrink: 0 }} />
-          <span>{trip.telemetry.statusText}</span>
-        </div>
-        <div className="telemetry-badge">Telemetry OK</div>
       </div>
 
       {/* Driver Info & Action Buttons */}

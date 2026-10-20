@@ -309,6 +309,7 @@ model Order {
   dropLatitude    Decimal?    @map("drop_latitude") @db.Decimal(9, 6)
   dropLongitude   Decimal?    @map("drop_longitude") @db.Decimal(9, 6)
   scheduledAt     DateTime?   @map("scheduled_at") @db.Timestamptz(6)
+  vehicleId       String?     @map("vehicle_id") @db.Uuid
   vehicleNeeded   String?     @map("vehicle_needed") @db.VarChar(100)
   automatic       Boolean     @default(false)
   isElectric      Boolean     @default(false) @map("is_electric")
@@ -321,9 +322,11 @@ model Order {
   updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  vehicle CompanyVehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
   trip    Trip?
 
   @@index([companyId])
+  @@index([vehicleId])
   @@index([status, scheduledAt])
   @@map("orders")
 }
@@ -476,6 +479,7 @@ model CompanyVehicle {
   deletedAt          DateTime?           @map("deleted_at") @db.Timestamptz(6)
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  orders  Order[]
 
   @@index([companyId])
   @@map("company_vehicles")

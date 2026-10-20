@@ -42,6 +42,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       dropLatitude: record.dropLatitude !== null && record.dropLatitude !== undefined ? Number(record.dropLatitude) : null,
       dropLongitude: record.dropLongitude !== null && record.dropLongitude !== undefined ? Number(record.dropLongitude) : null,
       scheduledAt: record.scheduledAt,
+      vehicleId: record.vehicleId,
       vehicleNeeded: record.vehicleNeeded,
       automatic: record.automatic,
       isElectric: record.isElectric,
@@ -70,6 +71,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       dropLatitude: data.dropLatitude ?? null,
       dropLongitude: data.dropLongitude ?? null,
       scheduledAt: data.scheduledAt ?? null,
+      vehicleId: data.vehicleId ?? null,
       vehicleNeeded: data.vehicleNeeded ?? null,
       automatic: data.automatic ?? false,
       isElectric: data.isElectric ?? false,
@@ -148,6 +150,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       ...(data.dropLatitude !== undefined && { dropLatitude: data.dropLatitude }),
       ...(data.dropLongitude !== undefined && { dropLongitude: data.dropLongitude }),
       ...(data.scheduledAt !== undefined && { scheduledAt: data.scheduledAt }),
+      ...(data.vehicleId !== undefined && { vehicleId: data.vehicleId }),
       ...(data.vehicleNeeded !== undefined && { vehicleNeeded: data.vehicleNeeded }),
       ...(data.automatic !== undefined && { automatic: data.automatic }),
       ...(data.isElectric !== undefined && { isElectric: data.isElectric }),
@@ -192,5 +195,4 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     return record ? record.code : null;
   }
 }
-
 

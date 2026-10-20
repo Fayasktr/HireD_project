@@ -1,4 +1,6 @@
 import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error.js';
+import { PrismaClient } from '@prisma/client';
+import { prisma as defaultPrisma } from '../../../shared/database/prisma.js';
 import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
 import {
   CompanyTripRequestEntity,
@@ -11,7 +13,22 @@ import {
 import { createCompanyTripRequestSchema } from '../validations/company-trip-requests.validation.js';
 
 export class CompanyTripRequestsService {
-  constructor(private readonly repository: ICompanyTripRequestsRepository) {}
+  constructor(
+    private readonly repository: ICompanyTripRequestsRepository,
+    private readonly prisma: PrismaClient = defaultPrisma
+  ) {}
+
+  private async getCompanyVehicle(companyId: string, vehicleId: string) {
+    const vehicle = await this.prisma.companyVehicle.findFirst({
+      where: { id: vehicleId, companyId, isAvailable: true, deletedAt: null },
+    });
+
+    if (!vehicle) {
+      throw new BadRequestError('The selected company vehicle is unavailable.');
+    }
+
+    return vehicle;
+  }
 
   // parse combined date and time
   private parseSchedule(date: string, time: string): Date {
@@ -54,6 +71,9 @@ export class CompanyTripRequestsService {
     companyId: string,
     dto: CreateCompanyTripRequestDto
   ): Promise<CompanyTripRequestEntity> {
+    const vehicle = dto.vehicleId
+      ? await this.getCompanyVehicle(companyId, dto.vehicleId)
+      : null;
     const scheduledAt = this.parseSchedule(dto.date, dto.time);
     const code = await this.generateOrderCode();
     const notes = dto.notes ?? dto.note ?? null;
@@ -74,9 +94,10 @@ export class CompanyTripRequestsService {
       dropLatitude: dto.dropLatitude,
       dropLongitude: dto.dropLongitude,
       scheduledAt,
-      vehicleNeeded: dto.vehicleType,
-      automatic: dto.automatic,
-      isElectric: dto.isElectric,
+      vehicleId: vehicle?.id ?? null,
+      vehicleNeeded: vehicle ? vehicle.vehicleType.toLowerCase() : dto.vehicleType,
+      automatic: vehicle ? vehicle.transmission === 'AUTOMATIC' : dto.automatic,
+      isElectric: vehicle ? vehicle.fuelType === 'ELECTRIC' : dto.isElectric,
       contactName: dto.contactName ?? null,
       contactPhone: dto.contactPhone ?? null,
       notes,
@@ -151,6 +172,7 @@ export class CompanyTripRequestsService {
       dropLatitude: dto.dropLatitude ?? null,
       dropLongitude: dto.dropLongitude ?? null,
       scheduledAt,
+      vehicleId: dto.vehicleId ?? null,
       vehicleNeeded: dto.vehicleType ?? null,
       automatic: dto.automatic ?? false,
       isElectric: dto.isElectric ?? false,
@@ -207,6 +229,7 @@ export class CompanyTripRequestsService {
       ...(dto.dropLatitude !== undefined && { dropLatitude: dto.dropLatitude }),
       ...(dto.dropLongitude !== undefined && { dropLongitude: dto.dropLongitude }),
       ...(scheduledAt !== existing.scheduledAt && { scheduledAt }),
+      ...(dto.vehicleId !== undefined && { vehicleId: dto.vehicleId }),
       ...(dto.vehicleType !== undefined && { vehicleNeeded: dto.vehicleType }),
       ...(dto.automatic !== undefined && { automatic: dto.automatic }),
       ...(dto.isElectric !== undefined && { isElectric: dto.isElectric }),
@@ -263,7 +286,8 @@ export class CompanyTripRequestsService {
       date: dateStr,
       time: timeStr,
       note: note || undefined,
-      vehicleType: dto?.vehicleType ?? existing.vehicleNeeded,
+      vehicleId: dto?.vehicleId ?? existing.vehicleId ?? undefined,
+      vehicleType: dto?.vehicleType ?? existing.vehicleNeeded ?? undefined,
       automatic: dto?.automatic ?? existing.automatic,
       isElectric: dto?.isElectric ?? existing.isElectric,
       contactName: dto?.contactName ?? existing.contactName ?? undefined,
@@ -280,6 +304,9 @@ export class CompanyTripRequestsService {
     }
 
     const scheduledAt = this.parseSchedule(validation.data.date, validation.data.time);
+    const vehicle = validation.data.vehicleId
+      ? await this.getCompanyVehicle(companyId, validation.data.vehicleId)
+      : null;
     const finalTripType = validation.data.tripType
       ? validation.data.tripType.trim().toUpperCase().replace(/\s+/g, '_')
       : 'POINT_TO_POINT';
@@ -295,9 +322,10 @@ export class CompanyTripRequestsService {
       dropLatitude: validation.data.dropLatitude,
       dropLongitude: validation.data.dropLongitude,
       scheduledAt,
-      vehicleNeeded: validation.data.vehicleType,
-      automatic: validation.data.automatic,
-      isElectric: validation.data.isElectric,
+      vehicleId: vehicle?.id ?? null,
+      vehicleNeeded: vehicle ? vehicle.vehicleType.toLowerCase() : validation.data.vehicleType,
+      automatic: vehicle ? vehicle.transmission === 'AUTOMATIC' : validation.data.automatic,
+      isElectric: vehicle ? vehicle.fuelType === 'ELECTRIC' : validation.data.isElectric,
       contactName: validation.data.contactName ?? null,
       contactPhone: validation.data.contactPhone ?? null,
       notes: finalNotes,
@@ -319,4 +347,3 @@ export class CompanyTripRequestsService {
     return this.repository.delete(id);
   }
 }
-

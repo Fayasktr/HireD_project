@@ -37,6 +37,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       dropLatitude: data.dropLatitude ?? null,
       dropLongitude: data.dropLongitude ?? null,
       scheduledAt: data.scheduledAt ?? null,
+      vehicleId: data.vehicleId ?? null,
       vehicleNeeded: data.vehicleNeeded ?? null,
       automatic: data.automatic ?? false,
       isElectric: data.isElectric ?? false,
@@ -113,6 +114,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       ...(data.dropLatitude !== undefined && { dropLatitude: data.dropLatitude }),
       ...(data.dropLongitude !== undefined && { dropLongitude: data.dropLongitude }),
       ...(data.scheduledAt !== undefined && { scheduledAt: data.scheduledAt }),
+      ...(data.vehicleId !== undefined && { vehicleId: data.vehicleId }),
       ...(data.vehicleNeeded !== undefined && { vehicleNeeded: data.vehicleNeeded }),
       ...(data.automatic !== undefined && { automatic: data.automatic }),
       ...(data.isElectric !== undefined && { isElectric: data.isElectric }),
@@ -141,5 +143,4 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     return matching[0] ?? null;
   }
 }
-
 

@@ -1,0 +1,8 @@
+ALTER TABLE "orders" ADD COLUMN "vehicle_id" UUID;
+
+ALTER TABLE "orders"
+  ADD CONSTRAINT "orders_vehicle_id_fkey"
+  FOREIGN KEY ("vehicle_id") REFERENCES "company_vehicles"("id")
+  ON DELETE SET NULL ON UPDATE CASCADE;
+
+CREATE INDEX "orders_vehicle_id_idx" ON "orders"("vehicle_id");

@@ -28,13 +28,25 @@ export const createCompanyTripRequestSchema = z
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'Time must be in HH:mm or HH:mm:ss format'),
     note: z.string().max(2000).optional(),
     notes: z.string().max(2000).optional(),
-    vehicleType: z.string().min(1, 'Vehicle type is required').max(100),
-    automatic: z.boolean({ required_error: 'Automatic transmission boolean is required' }),
-    isElectric: z.boolean({ required_error: 'isElectric boolean is required' }),
+    vehicleId: z.string().uuid('Select a valid company vehicle.').optional(),
+    // Legacy fields remain accepted only for existing integrations. New B2B
+    // clients must send vehicleId, from which these values are derived.
+    vehicleType: z.string().min(1).max(100).optional(),
+    automatic: z.boolean().optional(),
+    isElectric: z.boolean().optional(),
+    draft: z.boolean().optional(),
     contactName: z.string().max(150).optional(),
     contactPhone: z.string().max(30).optional(),
   })
   .superRefine((data, ctx) => {
+    if (!data.vehicleId && (!data.vehicleType || data.automatic === undefined || data.isElectric === undefined)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Select a company vehicle.',
+        path: ['vehicleId'],
+      });
+    }
+
     const now = new Date();
     const todayY = now.getFullYear();
     const todayM = String(now.getMonth() + 1).padStart(2, '0');
@@ -102,6 +114,7 @@ export const saveCompanyTripRequestDraftSchema = z
     note: z.string().max(2000).optional().nullable(),
     notes: z.string().max(2000).optional().nullable(),
     vehicleType: z.string().max(100).optional().nullable(),
+    vehicleId: z.string().uuid('Select a valid company vehicle.').optional().nullable(),
     automatic: z.boolean().optional().nullable(),
     isElectric: z.boolean().optional().nullable(),
     contactName: z.string().max(150).optional().nullable(),
@@ -133,4 +146,3 @@ export const listCompanyTripRequestsSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional().default(20),
   status: z.nativeEnum(OrderStatus).optional(),
 });
-

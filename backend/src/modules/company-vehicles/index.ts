@@ -1,11 +1,12 @@
 import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
 import { CompanyVehiclesController } from './controllers/company-vehicles.controller.js';
-import { ICompanyVehiclesRepository, PrismaCompanyVehiclesRepository } from './repositories/company-vehicles.repository.js';
+import { PrismaCompanyVehiclesRepository } from './repositories/company-vehicles.repository.js';
+import type { ICompanyVehiclesRepository } from './repositories/company-vehicles.repository.js';
 import { createCompanyVehiclesRouter } from './routes/company-vehicles.routes.js';
 import { CompanyVehiclesService } from './services/company-vehicles.service.js';
 
-export { ICompanyVehiclesRepository } from './repositories/company-vehicles.repository.js';
+export type { ICompanyVehiclesRepository } from './repositories/company-vehicles.repository.js';
 export * from './types/company-vehicles.types.js';
 export { createCompanyVehicleSchema, listCompanyVehiclesSchema } from './validations/company-vehicles.validation.js';
 

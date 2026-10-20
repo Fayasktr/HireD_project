@@ -6,10 +6,10 @@ import { companyTokenService } from '../../src/modules/company-auth/services/com
 import {
   CompanyVehicleRecord,
   CreateCompanyVehicleDto,
-  ICompanyVehiclesRepository,
   ListCompanyVehiclesQuery,
   createCompanyVehiclesModule,
 } from '../../src/modules/company-vehicles/index.js';
+import type { ICompanyVehiclesRepository } from '../../src/modules/company-vehicles/index.js';
 
 class InMemoryCompanyVehiclesRepository implements ICompanyVehiclesRepository {
   private readonly vehicles = new Map<string, CompanyVehicleRecord>();

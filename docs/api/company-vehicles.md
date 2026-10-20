@@ -35,6 +35,7 @@ Content-Type: application/json
 | `transmission` | string | Yes | `automatic`, `manual` |
 | `fuelType` | string | Yes | `diesel`, `petrol`, `electric`, `cng` |
 | `vehicleType` | string | Yes | `sedan`, `suv`, `luxury`, `hatchback`, `van` |
+| `isAvailable` | boolean | Yes | `true` when the vehicle is currently available for service; otherwise `false` |
 
 The request body is strict: unrecognized fields are rejected.
 
@@ -46,7 +47,8 @@ The request body is strict: unrecognized fields are rejected.
   "registrationNumber": "KL-32-AB-1234",
   "transmission": "automatic",
   "fuelType": "diesel",
-  "vehicleType": "suv"
+  "vehicleType": "suv",
+  "isAvailable": true
 }
 ```
 
@@ -66,6 +68,7 @@ The request body is strict: unrecognized fields are rejected.
       "transmission": "automatic",
       "fuelType": "diesel",
       "vehicleType": "suv",
+      "isAvailable": true,
       "createdAt": "2026-10-20T14:26:57.000Z",
       "updatedAt": "2026-10-20T14:26:57.000Z"
     }
@@ -77,7 +80,7 @@ The request body is strict: unrecognized fields are rejected.
 
 | Status | Error code | When it occurs |
 | --- | --- | --- |
-| `400` | `VALIDATION_ERROR` | A required field is missing, an enum value is invalid, the plate format is invalid, or an extra field is sent. |
+| `400` | `VALIDATION_ERROR` | A required field is missing, an enum value or `isAvailable` boolean is invalid, the plate format is invalid, or an extra field is sent. |
 | `401` | `UNAUTHORIZED` | The Company Access Token is absent, invalid, or expired. |
 | `409` | `CONFLICT` | The registration number is already registered. Registration numbers are unique across the platform. |
 

@@ -470,6 +470,7 @@ model CompanyVehicle {
   transmission       VehicleTransmission
   fuelType           VehicleFuelType     @map("fuel_type")
   vehicleType        VehicleCategory     @map("vehicle_type")
+  isAvailable        Boolean             @default(true) @map("is_available")
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
 

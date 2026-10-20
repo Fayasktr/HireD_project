@@ -14,5 +14,6 @@ export const createCompanyVehicleSchema = z
     transmission: z.enum(VEHICLE_TRANSMISSIONS),
     fuelType: z.enum(VEHICLE_FUEL_TYPES),
     vehicleType: z.enum(VEHICLE_CATEGORIES),
+    isAvailable: z.boolean({ required_error: 'Vehicle availability is required' }),
   })
   .strict();

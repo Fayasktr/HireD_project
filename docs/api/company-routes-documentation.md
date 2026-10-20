@@ -980,6 +980,7 @@ export async function createCompanyVehicle(accessToken: string, payload: {
   transmission: 'automatic' | 'manual';
   fuelType: 'diesel' | 'petrol' | 'electric' | 'cng';
   vehicleType: 'sedan' | 'suv' | 'luxury' | 'hatchback' | 'van';
+  isAvailable: boolean;
 }) {
   const response = await apiClient.post('/company/vehicles', payload, {
     headers: { Authorization: `Bearer ${accessToken}` },

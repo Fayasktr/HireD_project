@@ -18,6 +18,7 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
         transmission: vehicle.transmission.toUpperCase() as 'AUTOMATIC' | 'MANUAL',
         fuelType: vehicle.fuelType.toUpperCase() as 'DIESEL' | 'PETROL' | 'ELECTRIC' | 'CNG',
         vehicleType: vehicle.vehicleType.toUpperCase() as 'SEDAN' | 'SUV' | 'LUXURY' | 'HATCHBACK' | 'VAN',
+        isAvailable: vehicle.isAvailable,
       },
     }).then((vehicle: any) => ({
       ...vehicle,

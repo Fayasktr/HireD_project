@@ -12,6 +12,7 @@ export interface CreateCompanyVehicleDto {
   transmission: VehicleTransmission;
   fuelType: VehicleFuelType;
   vehicleType: VehicleCategory;
+  isAvailable: boolean;
 }
 
 export interface CompanyVehicleRecord extends CreateCompanyVehicleDto {

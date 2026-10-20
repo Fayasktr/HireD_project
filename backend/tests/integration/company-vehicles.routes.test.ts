@@ -33,6 +33,7 @@ describe('Company vehicles API routes', () => {
     transmission: 'automatic',
     fuelType: 'diesel',
     vehicleType: 'suv',
+    isAvailable: true,
   };
   let app: ReturnType<typeof createApp>;
   let token: string;
@@ -64,6 +65,16 @@ describe('Company vehicles API routes', () => {
       .post('/api/v1/company/vehicles')
       .set('Authorization', `Bearer ${token}`)
       .send({ ...payload, transmission: 'cvt', registrationNumber: 'not-a-plate' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('requires availability to be a boolean', async () => {
+    const response = await request(app)
+      .post('/api/v1/company/vehicles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...payload, isAvailable: 'yes' });
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION_ERROR');

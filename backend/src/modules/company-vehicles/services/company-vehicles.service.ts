@@ -9,7 +9,7 @@ export class CompanyVehiclesService {
     try {
       return await this.repository.create(companyId, vehicle);
     } catch (error: any) {
-      if (error?.code === 'P2002') {
+      if (error?.code === 'P2002' || error?.meta?.code === '23505') {
         throw new ConflictError('A vehicle with this registration number already exists');
       }
       throw error;

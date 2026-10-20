@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../../shared/database/prisma.js';
 import { CompanyVehicleRecord, CreateCompanyVehicleDto, ListCompanyVehiclesQuery } from '../types/company-vehicles.types.js';
 
@@ -19,45 +19,56 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
     };
   }
 
+  private vehicleColumns(): Prisma.Sql {
+    return Prisma.sql`"id", "company_id" AS "companyId", "make_and_model" AS "makeAndModel", "registration_number" AS "registrationNumber", "transmission", "fuel_type" AS "fuelType", "vehicle_type" AS "vehicleType", "is_available" AS "isAvailable", "created_at" AS "createdAt", "updated_at" AS "updatedAt"`;
+  }
+
   async create(companyId: string, vehicle: CreateCompanyVehicleDto): Promise<CompanyVehicleRecord> {
-    return (this.db as any).companyVehicle.create({
-      data: {
-        companyId,
-        makeAndModel: vehicle.makeAndModel,
-        registrationNumber: vehicle.registrationNumber,
-        transmission: vehicle.transmission.toUpperCase() as 'AUTOMATIC' | 'MANUAL',
-        fuelType: vehicle.fuelType.toUpperCase() as 'DIESEL' | 'PETROL' | 'ELECTRIC' | 'CNG',
-        vehicleType: vehicle.vehicleType.toUpperCase() as 'SEDAN' | 'SUV' | 'LUXURY' | 'HATCHBACK' | 'VAN',
-        isAvailable: vehicle.isAvailable,
-      },
-    }).then((vehicle: any) => this.toRecord(vehicle));
+    const rows = await this.db.$queryRaw<any[]>(Prisma.sql`
+      INSERT INTO "company_vehicles" (
+        "company_id", "make_and_model", "registration_number", "transmission", "fuel_type", "vehicle_type", "is_available", "updated_at"
+      ) VALUES (
+        ${companyId}::uuid,
+        ${vehicle.makeAndModel},
+        ${vehicle.registrationNumber},
+        ${vehicle.transmission.toUpperCase()}::"VehicleTransmission",
+        ${vehicle.fuelType.toUpperCase()}::"VehicleFuelType",
+        ${vehicle.vehicleType.toUpperCase()}::"VehicleCategory",
+        ${vehicle.isAvailable},
+        CURRENT_TIMESTAMP
+      )
+      RETURNING ${this.vehicleColumns()}
+    `);
+    return this.toRecord(rows[0]);
   }
 
   async findByCompanyId(companyId: string, query: ListCompanyVehiclesQuery): Promise<{ items: CompanyVehicleRecord[]; total: number }> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
-    const where: any = {
-      companyId,
-      ...(query.isAvailable !== undefined && { isAvailable: query.isAvailable }),
-      ...(query.vehicleType && { vehicleType: query.vehicleType.toUpperCase() }),
-      ...(query.transmission && { transmission: query.transmission.toUpperCase() }),
-      ...(query.fuelType && { fuelType: query.fuelType.toUpperCase() }),
-      ...(query.search && {
-        OR: [
-          { makeAndModel: { contains: query.search, mode: 'insensitive' } },
-          { registrationNumber: { contains: query.search.toUpperCase(), mode: 'insensitive' } },
-        ],
-      }),
-    };
+    const filters: Prisma.Sql[] = [Prisma.sql`"company_id" = ${companyId}::uuid`];
+    if (query.isAvailable !== undefined) filters.push(Prisma.sql`"is_available" = ${query.isAvailable}`);
+    if (query.vehicleType) filters.push(Prisma.sql`"vehicle_type" = ${query.vehicleType.toUpperCase()}::"VehicleCategory"`);
+    if (query.transmission) filters.push(Prisma.sql`"transmission" = ${query.transmission.toUpperCase()}::"VehicleTransmission"`);
+    if (query.fuelType) filters.push(Prisma.sql`"fuel_type" = ${query.fuelType.toUpperCase()}::"VehicleFuelType"`);
+    if (query.search) {
+      const term = `%${query.search}%`;
+      filters.push(Prisma.sql`("make_and_model" ILIKE ${term} OR "registration_number" ILIKE ${term})`);
+    }
+    const where = Prisma.join(filters, ' AND ');
     const [records, total] = await Promise.all([
-      (this.db as any).companyVehicle.findMany({
-        where,
-        skip: (page - 1) * limit,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-      }),
-      (this.db as any).companyVehicle.count({ where }),
+      this.db.$queryRaw<any[]>(Prisma.sql`
+        SELECT ${this.vehicleColumns()}
+        FROM "company_vehicles"
+        WHERE ${where}
+        ORDER BY "created_at" DESC
+        LIMIT ${limit} OFFSET ${(page - 1) * limit}
+      `),
+      this.db.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+        SELECT COUNT(*)::bigint AS "count"
+        FROM "company_vehicles"
+        WHERE ${where}
+      `),
     ]);
-    return { items: records.map((vehicle: any) => this.toRecord(vehicle)), total };
+    return { items: records.map((vehicle) => this.toRecord(vehicle)), total: Number(total[0]?.count ?? 0) };
   }
 }

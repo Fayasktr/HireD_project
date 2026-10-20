@@ -1,7 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
-import { AppError } from '../errors/app.error.js';
+import { AppError, getUserFriendlyErrorMessage } from '../errors/app.error.js';
 import { logger } from '../utils/logger.util.js';
-import { env } from '../../config/env.config.js';
 
 export const errorHandlerMiddleware = (
   err: Error,
@@ -18,7 +17,7 @@ export const errorHandlerMiddleware = (
       statusCode: err.statusCode,
       error: {
         code: err.errorCode,
-        message: err.message,
+        message: getUserFriendlyErrorMessage(err),
         details: err.details,
       },
       timestamp: err.timestamp,
@@ -33,7 +32,7 @@ export const errorHandlerMiddleware = (
     statusCode: 500,
     error: {
       code: 'INTERNAL_SERVER_ERROR',
-      message: env.NODE_ENV === 'production' ? 'An unexpected internal error occurred' : err.message,
+      message: 'Something went wrong on our side. Please try again shortly.',
       details: null,
     },
     timestamp: new Date().toISOString(),

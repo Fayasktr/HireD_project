@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { CompanyTripRequestsService } from '../../src/modules/company-trip-requests/services/company-trip-requests.service.js';
+import { OrderCodeService } from '../../src/modules/company-trip-requests/services/order-code.service.js';
+import { TripRequestScheduleService } from '../../src/modules/company-trip-requests/services/trip-request-schedule.service.js';
 import { InMemoryCompanyTripRequestsRepository } from '../helpers/in-memory-company-trip-requests.repository.js';
 import { OrderStatus, OrderSource } from '../../src/modules/company-trip-requests/types/company-trip-requests.types.js';
-import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+import { NotFoundError, BadRequestError, VehicleAlreadyRequestedError } from '../../src/shared/errors/app.error.js';
 
 describe('CompanyTripRequestsService Unit Tests', () => {
   let repository: InMemoryCompanyTripRequestsRepository;
@@ -19,7 +21,12 @@ describe('CompanyTripRequestsService Unit Tests', () => {
 
   beforeEach(() => {
     repository = new InMemoryCompanyTripRequestsRepository();
-    service = new CompanyTripRequestsService(repository);
+    service = new CompanyTripRequestsService(
+      repository,
+      { findAvailableById: async () => null },
+      new TripRequestScheduleService(repository),
+      new OrderCodeService(repository)
+    );
   });
 
   it('creates a trip request with status RECEIVED and source B2B_PORTAL', async () => {
@@ -59,6 +66,48 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     expect(result.isElectric).toBe(true);
     expect(result.notes).toBe('Urgent airport drop');
     expect(result.scheduledAt).toBeInstanceOf(Date);
+  });
+
+  it('rejects a second active request for the same vehicle and scheduled time', async () => {
+    const schedule = getFutureSchedule();
+    const vehicleId = 'd64a3888-87db-4b38-983c-ec4cca6f5461';
+    const vehicleService = new CompanyTripRequestsService(
+      repository,
+      {
+        findAvailableById: async () => ({
+          id: vehicleId,
+          vehicleType: 'suv',
+          transmission: 'automatic',
+          fuelType: 'petrol',
+          makeAndModel: 'Test vehicle',
+          registrationNumber: 'KA-01-AB-1234',
+          isAvailable: true,
+          companyId,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          deletedAt: null,
+        }),
+      },
+      new TripRequestScheduleService(repository),
+      new OrderCodeService(repository)
+    );
+    const payload = {
+      pickupAddress: 'Infopark Phase 2, Kakkanad, Kochi',
+      pickupLatitude: 9.9312,
+      pickupLongitude: 76.2673,
+      dropAddress: 'Cochin International Airport, Nedumbassery',
+      dropLatitude: 10.0159,
+      dropLongitude: 76.3419,
+      date: schedule.date,
+      time: schedule.time,
+      vehicleId,
+    };
+
+    await vehicleService.createTripRequest(companyId, payload);
+
+    await expect(vehicleService.createTripRequest(companyId, payload)).rejects.toBeInstanceOf(
+      VehicleAlreadyRequestedError
+    );
   });
 
   it('generates sequential order codes for requests on the same day', async () => {
@@ -276,4 +325,3 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     await expect(service.getTripRequestById(companyId, draft.id)).rejects.toThrow(NotFoundError);
   });
 });
-

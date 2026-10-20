@@ -84,7 +84,6 @@ export interface DashboardTopbarProps {
   onSignOut: () => void;
   onToggleMobileMenu: () => void;
   onOpenHelp: () => void;
-  draftsSlot?: React.ReactNode;
 }
 
 export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
@@ -94,7 +93,6 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   onSignOut,
   onToggleMobileMenu,
   onOpenHelp,
-  draftsSlot,
 }) => {
   const location = useLocation();
   const authCompany = useAuthStore((state) => state.company);

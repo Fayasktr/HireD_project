@@ -19,6 +19,9 @@ import {
   AdjustFareRepoInput,
   CountTriageOrdersParams,
   CreateAdminOrderRepoInput,
+  CreateTripFromOrderRepoInput,
+  DispatchCandidateDriverDto,
+  DispatchedOrderResult,
   FindTriageOrdersParams,
   IAdminOrdersRepository,
   OrderStatus,
@@ -644,4 +647,138 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
 
     return matchedDrivers;
   }
+
+  public async findDriverForDispatch(driverId: string): Promise<DispatchCandidateDriverDto | null> {
+    const driver = this.drivers.get(driverId);
+    if (!driver) {
+      return null;
+    }
+
+    const unavail = (driver.unavailableDates || []).map((item) => ({
+      unavailableDate:
+        item instanceof Date
+          ? item
+          : typeof item === 'string'
+          ? item
+          : (item as any).unavailableDate instanceof Date
+          ? (item as any).unavailableDate
+          : String((item as any).unavailableDate),
+    }));
+
+    const trips = (driver.trips || []).filter(
+      (t) => t.status === 'ASSIGNED' || t.status === 'ONGOING'
+    );
+
+    return {
+      id: driver.id,
+      driverCode: driver.driverCode,
+      fullName: driver.fullName,
+      phone: driver.phone,
+      vehicleNumber: driver.vehicleNumber ?? null,
+      status: driver.status,
+      unavailableDates: unavail,
+      activeTrips: trips,
+    };
+  }
+
+  public async atomicDispatchOrder(
+    orderId: string,
+    input: CreateTripFromOrderRepoInput
+  ): Promise<DispatchedOrderResult> {
+    const existing = this.orders.get(orderId);
+    if (!existing) {
+      throw new Error(`Order ${orderId} not found in in-memory repository`);
+    }
+
+    const tripId = randomUUID();
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const dateStr = `${yyyy}${mm}${dd}`;
+    const tripCode = `TRP-${dateStr}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const deliveryOtp = existing.deliveryOtp || input.deliveryOtp;
+    const scheduledAt = input.updateOrderScheduledAt ? input.scheduledAt : existing.scheduledAt;
+
+    // Update order with deliveryOtp and scheduledAt if needed
+    const updatedOrder = new AdminOrderEntity({
+      id: existing.id,
+      code: existing.code,
+      status: existing.status,
+      source: existing.source,
+      companyId: existing.companyId,
+      tripType: existing.tripType,
+      pickupAddress: existing.pickupAddress,
+      pickupLatitude: existing.pickupLatitude,
+      pickupLongitude: existing.pickupLongitude,
+      dropAddress: existing.dropAddress,
+      dropLatitude: existing.dropLatitude,
+      dropLongitude: existing.dropLongitude,
+      scheduledAt,
+      vehicleNeeded: existing.vehicleNeeded,
+      automatic: existing.automatic,
+      isElectric: existing.isElectric,
+      contactName: existing.contactName,
+      contactPhone: existing.contactPhone,
+      notes: existing.notes,
+      distanceKm: existing.distanceKm,
+      etaMinutes: existing.etaMinutes,
+      amount: existing.amount,
+      fareConfirmedAt: existing.fareConfirmedAt,
+      fareConfirmedBy: existing.fareConfirmedBy,
+      fareAdjustmentNote: existing.fareAdjustmentNote,
+      deliveryOtp,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+      rejectionReason: existing.rejectionReason,
+      rejectionNotedAt: existing.rejectionNotedAt,
+    });
+
+    this.orders.set(orderId, updatedOrder);
+
+    // Register trip in orderTrips and detailedTrips
+    this.orderTrips.set(orderId, { status: 'ASSIGNED' });
+    this.detailedTrips.set(orderId, {
+      id: tripId,
+      code: tripCode,
+      status: 'ASSIGNED',
+      driverId: input.driverId,
+      driverName: input.driverName,
+      driverPhone: input.driverPhone,
+      vehicleNumber: input.vehicleNumber,
+      scheduledAt: input.scheduledAt,
+      startedAt: null,
+      completedAt: null,
+    });
+
+    // Also update driver's active trips in this.drivers if present
+    const driver = this.drivers.get(input.driverId);
+    if (driver) {
+      if (!driver.trips) {
+        driver.trips = [];
+      }
+      driver.trips.push({
+        id: tripId,
+        status: 'ASSIGNED',
+        scheduledAt: input.scheduledAt,
+      });
+    }
+
+    return {
+      order: updatedOrder,
+      trip: {
+        id: tripId,
+        code: tripCode,
+        status: 'ASSIGNED',
+        driverId: input.driverId,
+        driverName: input.driverName,
+        driverPhone: input.driverPhone,
+        vehicleNumber: input.vehicleNumber,
+        scheduledAt: input.scheduledAt.toISOString(),
+        dropOtp: deliveryOtp,
+      },
+    };
+  }
 }
+

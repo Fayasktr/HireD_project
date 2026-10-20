@@ -213,3 +213,24 @@ export const adjustAdminOrderFareSchema = z
 
 export type AdjustAdminOrderFareInput = z.infer<typeof adjustAdminOrderFareSchema>;
 
+/**
+ * Zod validation schema for POST /api/v1/admin/orders/:id/dispatch
+ * Enforces defensive boundary validation with .strict() per GEMINI.md (ADM-018 / US-041).
+ */
+export const dispatchAdminOrderSchema = z
+  .object({
+    driverId: z
+      .string({ required_error: 'driverId is required' })
+      .uuid('driverId must be a valid UUID'),
+    scheduledAt: z.coerce
+      .date()
+      .refine((d) => !isNaN(d.getTime()), {
+        message: 'Invalid scheduledAt ISO datetime',
+      })
+      .optional(),
+  })
+  .strict();
+
+export type DispatchAdminOrderInput = z.infer<typeof dispatchAdminOrderSchema>;
+
+

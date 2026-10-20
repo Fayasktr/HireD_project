@@ -122,6 +122,25 @@ export class AdminOrdersController implements IAdminOrdersController {
       next(error);
     }
   }
+
+  /**
+   * Handles POST /api/v1/admin/orders/:id/dispatch
+   * Directly assigns driver, initializes trip, and responds with 201 Created (ADM-018 / US-041)
+   */
+  public async dispatchOrder(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.dispatchOrder(id, req.body);
+
+      res.status(201).json({
+        status: 'success',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
+
 
 

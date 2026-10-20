@@ -17,6 +17,8 @@ import {
   AdjustedFareResponseDto,
   AdminOrderResponseDto,
   CreateAdminOrderDto,
+  DispatchAdminOrderDto,
+  DispatchOrderResponseDto,
   IAdminOrdersRepository,
   IAdminOrdersService,
   ListTriageOrdersQueryDto,
@@ -404,6 +406,110 @@ export class AdminOrdersService implements IAdminOrdersService {
 
     return updatedOrder.toAdjustedFareJSON(previousAmount);
   }
+
+  /**
+   * Directly assigns an active, eligible driver and atomically initializes a Trip (ADM-018 / US-041)
+   * - Validates order existence (404 Not Found)
+   * - Enforces status invariants:
+   *   - If RECEIVED, throws BadRequestError('Order must be accepted before dispatching; accept order first')
+   *   - If not ACCEPTED (e.g. DRAFT, CANCELLED, REJECTED), throws BadRequestError('Order cannot be dispatched in its current state')
+   * - Checks that order does not already have an active assigned trip (status !== 'CANCELLED')
+   * - Resolves effective scheduledAt time
+   * - Validates candidate driver:
+   *   - Driver must exist and be 'ACTIVE'
+   *   - Driver must not be marked unavailable on scheduled date
+   *   - Driver must not have overlapping trips within +/- 3 hours
+   * - Ensures OTP is present (reuses order.deliveryOtp or generates 4-digit code)
+   * - Executes atomic dispatch via repository transaction
+   * - Returns standardized DispatchOrderResponseDto
+   */
+  public async dispatchOrder(
+    orderId: string,
+    dto: DispatchAdminOrderDto
+  ): Promise<DispatchOrderResponseDto> {
+    // 1. Retrieve order with company and trip
+    const order = await this.repo.findOrderDetailsById(orderId);
+    if (!order) {
+      throw new NotFoundError('Order not found');
+    }
+
+    // 2. Enforce status invariants
+    if (order.status === OrderStatus.RECEIVED) {
+      throw new BadRequestError('Order must be accepted before dispatching; accept order first');
+    }
+
+    if (order.status !== OrderStatus.ACCEPTED) {
+      throw new BadRequestError('Order cannot be dispatched in its current state');
+    }
+
+    // 3. Check existing trip
+    if (order.trip && order.trip.status !== 'CANCELLED') {
+      throw new BadRequestError('Order already has an active assigned trip');
+    }
+
+    // 4. Determine effective scheduled time
+    const effectiveScheduledAt = dto.scheduledAt
+      ? new Date(dto.scheduledAt)
+      : order.scheduledAt ?? new Date();
+
+    // 5. Validate candidate driver
+    const driver = await this.repo.findDriverForDispatch(dto.driverId);
+    if (!driver || driver.status !== 'ACTIVE') {
+      throw new BadRequestError('Selected driver is not active or not found');
+    }
+
+    // Check availability for the scheduled date (YYYY-MM-DD)
+    const scheduledDateStr = effectiveScheduledAt.toISOString().slice(0, 10);
+    const isUnavailable = driver.unavailableDates.some((item) => {
+      const dStr =
+        item.unavailableDate instanceof Date
+          ? item.unavailableDate.toISOString().slice(0, 10)
+          : String(item.unavailableDate).slice(0, 10);
+      return dStr === scheduledDateStr;
+    });
+
+    if (isUnavailable) {
+      throw new BadRequestError('Driver is marked unavailable on the scheduled date');
+    }
+
+    // Check conflict with other active trips within +/- 3 hours
+    const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
+    const scheduledMs = effectiveScheduledAt.getTime();
+    const hasConflict = driver.activeTrips.some((trip) => {
+      const tripMs =
+        trip.scheduledAt instanceof Date
+          ? trip.scheduledAt.getTime()
+          : new Date(trip.scheduledAt).getTime();
+      return Math.abs(tripMs - scheduledMs) <= THREE_HOURS_MS;
+    });
+
+    if (hasConflict) {
+      throw new BadRequestError('Driver has a conflicting scheduled trip within the 3-hour window');
+    }
+
+    // 6. Ensure OTP assurance
+    const deliveryOtp = order.deliveryOtp || crypto.randomInt(1000, 10000).toString();
+
+    // 7. Atomically create Trip and bind to Order
+    const result = await this.repo.atomicDispatchOrder(orderId, {
+      driverId: driver.id,
+      driverName: driver.fullName,
+      driverPhone: driver.phone,
+      vehicleNumber: driver.vehicleNumber ?? '',
+      scheduledAt: effectiveScheduledAt,
+      deliveryOtp,
+      updateOrderScheduledAt: Boolean(dto.scheduledAt),
+    });
+
+    // 8. Return standardized response DTO
+    return {
+      orderId: order.id,
+      orderCode: order.code,
+      orderStatus: order.status,
+      trip: result.trip,
+    };
+  }
 }
+
 
 

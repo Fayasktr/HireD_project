@@ -14,6 +14,7 @@ import {
   acceptAdminOrderSchema,
   adjustAdminOrderFareSchema,
   createAdminOrderSchema,
+  dispatchAdminOrderSchema,
   listTriageOrdersQuerySchema,
   orderIdParamSchema,
   rejectAdminOrderSchema,
@@ -69,6 +70,13 @@ export function createAdminOrdersRouter(controller: IAdminOrdersController): Rou
     validateParams(orderIdParamSchema),
     validateBody(adjustAdminOrderFareSchema),
     (req, res, next) => controller.adjustFare(req, res, next)
+  );
+
+  router.post(
+    '/:id/dispatch',
+    validateParams(orderIdParamSchema),
+    validateBody(dispatchAdminOrderSchema),
+    (req, res, next) => controller.dispatchOrder(req, res, next)
   );
 
   return router;

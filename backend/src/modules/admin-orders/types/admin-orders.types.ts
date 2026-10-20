@@ -346,6 +346,75 @@ export interface AdjustedFareResponseDto {
 }
 
 /**
+ * DTO for directly assigning a driver and dispatching an order (ADM-018 / US-041)
+ */
+export interface DispatchAdminOrderDto {
+  driverId: string;
+  scheduledAt?: string | Date;
+}
+
+/**
+ * Serialized HTTP JSON details of the initialized trip resulting from dispatch (ADM-018 / US-041)
+ */
+export interface DispatchedTripDetailsDto {
+  id: string;
+  code: string;
+  status: string;
+  driverId: string;
+  driverName: string;
+  driverPhone: string;
+  vehicleNumber: string;
+  scheduledAt: string;
+  dropOtp: string;
+}
+
+/**
+ * Serialized HTTP JSON Response DTO for direct driver dispatch (ADM-018 / US-041)
+ */
+export interface DispatchOrderResponseDto {
+  orderId: string;
+  orderCode: string;
+  orderStatus: OrderStatus;
+  trip: DispatchedTripDetailsDto;
+}
+
+/**
+ * Candidate driver details queried for dispatch validation (ADM-018 / US-041)
+ */
+export interface DispatchCandidateDriverDto {
+  id: string;
+  driverCode: string;
+  fullName: string;
+  phone: string;
+  vehicleNumber: string | null;
+  status: string;
+  unavailableDates: Array<{ unavailableDate: Date | string }>;
+  activeTrips: Array<{ id: string; status: string; scheduledAt: Date }>;
+}
+
+/**
+ * Data required by the repository to atomically create a Trip from an Order (ADM-018 / US-041)
+ */
+export interface CreateTripFromOrderRepoInput {
+  driverId: string;
+  driverName: string;
+  driverPhone: string;
+  vehicleNumber: string;
+  scheduledAt: Date;
+  deliveryOtp: string;
+  routeShortLabel?: string | null;
+  updateOrderScheduledAt?: boolean;
+}
+
+/**
+ * Aggregate result of atomic order dispatch returned by the repository (ADM-018 / US-041)
+ */
+export interface DispatchedOrderResult {
+  order: AdminOrderEntity;
+  trip: DispatchedTripDetailsDto;
+}
+
+/**
  * Data required by the repository to persist an order
  */
 export interface CreateAdminOrderRepoInput {
@@ -719,6 +788,11 @@ export interface IAdminOrdersRepository {
     pickupLatitude?: number | null;
     pickupLongitude?: number | null;
   }): Promise<SuggestedDriverDto[]>;
+  findDriverForDispatch(driverId: string): Promise<DispatchCandidateDriverDto | null>;
+  atomicDispatchOrder(
+    orderId: string,
+    input: CreateTripFromOrderRepoInput
+  ): Promise<DispatchedOrderResult>;
 }
 
 /**
@@ -731,6 +805,7 @@ export interface IAdminOrdersService {
   acceptOrder(orderId: string, dto: AcceptAdminOrderDto): Promise<AcceptedOrderResponseDto>;
   rejectOrder(orderId: string, dto: RejectAdminOrderDto): Promise<RejectedOrderResponseDto>;
   adjustFare(orderId: string, dto: AdjustAdminOrderFareDto): Promise<AdjustedFareResponseDto>;
+  dispatchOrder(orderId: string, dto: DispatchAdminOrderDto): Promise<DispatchOrderResponseDto>;
 }
 
 /**
@@ -743,4 +818,6 @@ export interface IAdminOrdersController {
   acceptOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   rejectOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   adjustFare(req: Request, res: Response, next: NextFunction): Promise<void>;
+  dispatchOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
 }
+

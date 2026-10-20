@@ -9,7 +9,8 @@
  * ==============================================================================
  */
 
-import { PrismaClient, Order as PrismaOrderModel } from '@prisma/client';
+import crypto from 'node:crypto';
+import { PrismaClient, Order as PrismaOrderModel, TripStatus } from '@prisma/client';
 import { prismaService } from '../../../shared/database/prisma.js';
 import {
   AdminCompanySummaryDto,
@@ -21,6 +22,9 @@ import {
   AdjustFareRepoInput,
   CountTriageOrdersParams,
   CreateAdminOrderRepoInput,
+  CreateTripFromOrderRepoInput,
+  DispatchCandidateDriverDto,
+  DispatchedOrderResult,
   FindTriageOrdersParams,
   IAdminOrdersRepository,
   OrderStatus,
@@ -574,5 +578,149 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
 
     return matchedDrivers;
   }
+
+  /**
+   * Retrieves candidate driver details for dispatch eligibility check (ADM-018 / US-041)
+   */
+  public async findDriverForDispatch(driverId: string): Promise<DispatchCandidateDriverDto | null> {
+    const driver = await this.prisma.driver.findUnique({
+      where: { id: driverId },
+      select: {
+        id: true,
+        driverCode: true,
+        fullName: true,
+        phone: true,
+        vehicleNumber: true,
+        status: true,
+        unavailableDates: {
+          select: {
+            unavailableDate: true,
+          },
+        },
+        trips: {
+          where: {
+            status: { in: ['ASSIGNED', 'ONGOING'] },
+          },
+          select: {
+            id: true,
+            status: true,
+            scheduledAt: true,
+          },
+        },
+      },
+    });
+
+    if (!driver) {
+      return null;
+    }
+
+    return {
+      id: driver.id,
+      driverCode: driver.driverCode,
+      fullName: driver.fullName,
+      phone: driver.phone,
+      vehicleNumber: driver.vehicleNumber,
+      status: driver.status,
+      unavailableDates: driver.unavailableDates,
+      activeTrips: driver.trips,
+    };
+  }
+
+  /**
+   * Atomically initializes a Trip and binds it to an Order within a database transaction (ADM-018 / US-041)
+   */
+  public async atomicDispatchOrder(
+    orderId: string,
+    input: CreateTripFromOrderRepoInput
+  ): Promise<DispatchedOrderResult> {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUniqueOrThrow({
+        where: { id: orderId },
+        include: { company: true },
+      });
+
+      // Generate unique trip code TRP-YYYYMMDD-XXXX (max 5 collision attempts)
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const dateStr = `${yyyy}${mm}${dd}`;
+
+      let tripCode = `TRP-${dateStr}-${crypto.randomInt(1000, 10000)}`;
+      let attempts = 0;
+      while (await tx.trip.findUnique({ where: { code: tripCode } })) {
+        attempts++;
+        if (attempts >= 5) {
+          throw new Error('Failed to generate a unique trip code after maximum attempts');
+        }
+        tripCode = `TRP-${dateStr}-${crypto.randomInt(1000, 10000)}`;
+      }
+
+      const routeShortLabel =
+        input.routeShortLabel ??
+        (order.pickupAddress && order.dropAddress
+          ? `${order.pickupAddress.slice(0, 30)} → ${order.dropAddress.slice(0, 30)}`
+          : 'Freight Haul');
+
+      const createdTrip = await tx.trip.create({
+        data: {
+          code: tripCode,
+          orderId: order.id,
+          driverId: input.driverId,
+          status: TripStatus.ASSIGNED,
+          scheduledAt: input.scheduledAt,
+          pickupLatitude: order.pickupLatitude ?? 0,
+          pickupLongitude: order.pickupLongitude ?? 0,
+          destinationLatitude: order.dropLatitude ?? 0,
+          destinationLongitude: order.dropLongitude ?? 0,
+          pickupAddress: order.pickupAddress ?? '',
+          dropAddress: order.dropAddress ?? '',
+          company: order.company?.companyName ?? 'B2B Client',
+          vehicleNeeded: order.vehicleNeeded ?? '',
+          distanceKm: order.distanceKm ?? 0,
+          etaMinutes: order.etaMinutes ?? 0,
+          contactName: order.contactName ?? '',
+          contactPhone: order.contactPhone ?? '',
+          notes: order.notes,
+          contactCompanyLabel: order.company?.companyName ?? 'B2B Client',
+          dropOtp: input.deliveryOtp,
+          routeShortLabel,
+        },
+      });
+
+      const orderUpdateData: Record<string, unknown> = {};
+      if (!order.deliveryOtp) {
+        orderUpdateData.deliveryOtp = input.deliveryOtp;
+      }
+      if (input.updateOrderScheduledAt) {
+        orderUpdateData.scheduledAt = input.scheduledAt;
+      }
+
+      let finalOrder = order;
+      if (Object.keys(orderUpdateData).length > 0) {
+        finalOrder = await tx.order.update({
+          where: { id: orderId },
+          data: orderUpdateData,
+          include: { company: true },
+        });
+      }
+
+      return {
+        order: this.toDomain(finalOrder),
+        trip: {
+          id: createdTrip.id,
+          code: createdTrip.code,
+          status: createdTrip.status,
+          driverId: createdTrip.driverId,
+          driverName: input.driverName,
+          driverPhone: input.driverPhone,
+          vehicleNumber: input.vehicleNumber,
+          scheduledAt: createdTrip.scheduledAt.toISOString(),
+          dropOtp: input.deliveryOtp,
+        },
+      };
+    });
+  }
 }
+
 

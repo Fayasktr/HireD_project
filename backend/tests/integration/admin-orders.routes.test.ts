@@ -1837,5 +1837,317 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
   });
 });
 
+describe('Direct Driver Assignment & Atomic Trip Initialization API Integration Tests (ADM-018 / US-041)', () => {
+  let repo: InMemoryAdminOrdersRepository;
+  let app: ReturnType<typeof createApp>;
+
+  const companyId = 'b8720ec7-b998-479c-99d3-25c2c2426e9d';
+  const acceptedOrderId = 'f1111111-2222-3333-4444-555555555555';
+  const receivedOrderId = 'f2222222-2222-3333-4444-555555555555';
+  const cancelledOrderId = 'f3333333-2222-3333-4444-555555555555';
+  const activeDriverId = 'f4444444-2222-3333-4444-555555555555';
+  const conflictingDriverId = 'f5555555-2222-3333-4444-555555555555';
+  const unavailableDriverId = 'f6666666-2222-3333-4444-555555555555';
+
+  const defaultScheduledAt = new Date('2026-10-25T10:00:00.000Z');
+
+  beforeEach(() => {
+    repo = new InMemoryAdminOrdersRepository();
+    const adminOrdersModule = createAdminOrdersModule(repo);
+    app = createApp({ customAdminOrdersModule: adminOrdersModule });
+
+    repo.seedCompany({
+      id: companyId,
+      companyName: 'Acme Fleet Solutions',
+      contactPerson: 'Jane Doe',
+      contactEmail: 'jane@acmefleet.com',
+      contactPhone: '+919876543210',
+      isActive: true,
+    });
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: acceptedOrderId,
+        code: 'ORD-20261025-4001',
+        status: OrderStatus.ACCEPTED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Willingdon Island Wharf 2, Kochi',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Kalamassery Industrial Estate, Kochi',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: defaultScheduledAt,
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Suresh Port Agent',
+        contactPhone: '+919447123456',
+        notes: 'Priority dispatch',
+        distanceKm: 15.0,
+        etaMinutes: 30,
+        amount: 2500.0,
+        fareConfirmedAt: new Date('2026-10-20T05:00:00.000Z'),
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: '7890',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: receivedOrderId,
+        code: 'ORD-20261025-4002',
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Willingdon Island Wharf 2, Kochi',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Kalamassery Industrial Estate, Kochi',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: defaultScheduledAt,
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Suresh Port Agent',
+        contactPhone: '+919447123456',
+        notes: null,
+        distanceKm: 15.0,
+        etaMinutes: 30,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: cancelledOrderId,
+        code: 'ORD-20261025-4003',
+        status: OrderStatus.CANCELLED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Willingdon Island Wharf 2, Kochi',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Kalamassery Industrial Estate, Kochi',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: defaultScheduledAt,
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Suresh Port Agent',
+        contactPhone: '+919447123456',
+        notes: null,
+        distanceKm: 15.0,
+        etaMinutes: 30,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedDriver({
+      id: activeDriverId,
+      driverCode: 'DRV-4001',
+      fullName: 'Aravind Menon',
+      phone: '+919876543220',
+      vehicleNumber: 'KL-07-EF-1234',
+      vehicleType: 'Tata Ace (1.5T)',
+      status: 'ACTIVE',
+      unavailableDates: [],
+      trips: [],
+    });
+
+    repo.seedDriver({
+      id: conflictingDriverId,
+      driverCode: 'DRV-4002',
+      fullName: 'Biju George',
+      phone: '+919876543221',
+      vehicleNumber: 'KL-07-EF-5678',
+      vehicleType: 'Tata Ace (1.5T)',
+      status: 'ACTIVE',
+      unavailableDates: [],
+      trips: [
+        {
+          id: 'existing-trip-1',
+          status: 'ASSIGNED',
+          scheduledAt: new Date('2026-10-25T11:00:00.000Z'),
+        },
+      ],
+    });
+
+    repo.seedDriver({
+      id: unavailableDriverId,
+      driverCode: 'DRV-4003',
+      fullName: 'Gopal Krishna',
+      phone: '+919876543222',
+      vehicleNumber: 'KL-07-EF-9999',
+      vehicleType: 'Tata Ace (1.5T)',
+      status: 'ACTIVE',
+      unavailableDates: [new Date('2026-10-25T00:00:00.000Z')],
+      trips: [],
+    });
+  });
+
+  it('POST /api/v1/admin/orders/:id/dispatch - successfully assigns driver and initializes trip with 201 Created', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${acceptedOrderId}/dispatch`)
+      .send({
+        driverId: activeDriverId,
+      })
+      .expect(201);
+
+    expect(res.body.status).toBe('success');
+    expect(res.body.data).toBeDefined();
+
+    const { orderId, orderCode, orderStatus, trip } = res.body.data;
+    expect(orderId).toBe(acceptedOrderId);
+    expect(orderCode).toBe('ORD-20261025-4001');
+    expect(orderStatus).toBe('ACCEPTED');
+
+    expect(trip.id).toBeDefined();
+    expect(trip.code).toMatch(/^TRP-\d{8}-\d{4}$/);
+    expect(trip.status).toBe('ASSIGNED');
+    expect(trip.driverId).toBe(activeDriverId);
+    expect(trip.driverName).toBe('Aravind Menon');
+    expect(trip.driverPhone).toBe('+919876543220');
+    expect(trip.vehicleNumber).toBe('KL-07-EF-1234');
+    expect(trip.scheduledAt).toBe(defaultScheduledAt.toISOString());
+    expect(trip.dropOtp).toBe('7890');
+  });
+
+  it('POST /api/v1/admin/orders/:id/dispatch - supports explicit scheduledAt override', async () => {
+    const newScheduledAt = '2026-10-26T15:00:00.000Z';
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${acceptedOrderId}/dispatch`)
+      .send({
+        driverId: activeDriverId,
+        scheduledAt: newScheduledAt,
+      })
+      .expect(201);
+
+    expect(res.body.status).toBe('success');
+    expect(res.body.data.trip.scheduledAt).toBe(new Date(newScheduledAt).toISOString());
+  });
+
+  it('POST /api/v1/admin/orders/:id/dispatch - returns 400 when driverId is missing', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${acceptedOrderId}/dispatch`)
+      .send({})
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('POST /api/v1/admin/orders/:id/dispatch - returns 400 when driverId is not a valid UUID', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${acceptedOrderId}/dispatch`)
+      .send({ driverId: 'invalid-uuid-123' })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('POST /api/v1/admin/orders/:id/dispatch - returns 400 on unexpected/unknown properties (.strict())', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${acceptedOrderId}/dispatch`)
+      .send({
+        driverId: activeDriverId,
+        unrecognizedParam: 'malicious-data',
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('POST /api/v1/admin/orders/:id/dispatch - returns 400 when order is in RECEIVED status', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${receivedOrderId}/dispatch`)
+      .send({ driverId: activeDriverId })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.body.error.message).toContain('Order must be accepted before dispatching; accept order first');
+  });
+
+  it('POST /api/v1/admin/orders/:id/dispatch - returns 400 when order is in CANCELLED status', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${cancelledOrderId}/dispatch`)
+      .send({ driverId: activeDriverId })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.body.error.message).toContain('Order cannot be dispatched in its current state');
+  });
+
+  it('POST /api/v1/admin/orders/:id/dispatch - returns 400 when driver is marked unavailable on scheduled date', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${acceptedOrderId}/dispatch`)
+      .send({ driverId: unavailableDriverId })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.body.error.message).toContain('Driver is marked unavailable on the scheduled date');
+  });
+
+  it('POST /api/v1/admin/orders/:id/dispatch - returns 400 when driver has a conflicting trip within 3 hours', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${acceptedOrderId}/dispatch`)
+      .send({ driverId: conflictingDriverId })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.body.error.message).toContain('Driver has a conflicting scheduled trip within the 3-hour window');
+  });
+
+  it('POST /api/v1/admin/orders/:id/dispatch - returns 400 when order id param is not a valid UUID', async () => {
+    const res = await request(app)
+      .post('/api/v1/admin/orders/not-a-valid-uuid/dispatch')
+      .send({ driverId: activeDriverId })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('POST /api/v1/admin/orders/:id/dispatch - returns 404 when order does not exist', async () => {
+    const nonExistentId = '00000000-0000-0000-0000-000000000000';
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${nonExistentId}/dispatch`)
+      .send({ driverId: activeDriverId })
+      .expect(404);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('NOT_FOUND');
+    expect(res.body.error.message).toContain('Order not found');
+  });
+});
+
+
 
 

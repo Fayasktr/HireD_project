@@ -53,25 +53,18 @@ export interface VehicleApiErrorPayload {
   details?: VehicleApiErrorDetail[] | null;
 }
 
-export class VehicleApiError extends Error {
-  statusCode?: number;
-  code?: string;
-  details?: VehicleApiErrorDetail[];
-  fieldErrors: Record<string, string>;
+import { AppApiError } from './api/errors';
 
+export class VehicleApiError extends AppApiError {
   constructor(
     message: string,
-    statusCode?: number,
-    code?: string,
+    statusCode: number = 400,
+    code: string = 'VEHICLE_API_ERROR',
     details?: VehicleApiErrorDetail[],
     fieldErrors: Record<string, string> = {}
   ) {
-    super(message);
+    super(message, statusCode, code, details || null, fieldErrors);
     this.name = 'VehicleApiError';
-    this.statusCode = statusCode;
-    this.code = code;
-    this.details = details;
-    this.fieldErrors = fieldErrors;
   }
 }
 
@@ -92,6 +85,7 @@ export function mapBackendVehicleToCompanyVehicle(v: BackendVehicle | any): Comp
     transmission: v.transmission || 'automatic',
     fuelType: v.fuelType || 'petrol',
     status: isAvail ? 'available' : 'on_trip',
+    isAvailable: isAvail,
     addedAt: v.createdAt ? v.createdAt.split('T')[0] : (v.addedAt || new Date().toISOString().split('T')[0]),
   };
 }

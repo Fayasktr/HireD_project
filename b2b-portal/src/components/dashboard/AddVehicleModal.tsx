@@ -29,6 +29,7 @@ import {
 } from '../../services/vehicleService';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '../ui';
+import { QUERY_KEYS } from '../../config/queryKeys';
 
 export interface AddVehicleModalProps {
   isOpen: boolean;
@@ -70,6 +71,11 @@ const CATEGORY_CONFIG: Record<VehicleCategory, CategoryConfigItem> = {
   van: {
     title: 'Commercial Van / Shuttle',
     subtitle: 'Force Urbania, Traveller 12-16S, Toyota HiAce',
+    icon: Users,
+  },
+  commercial: {
+    title: 'Commercial Vehicle',
+    subtitle: 'Shuttle, Mini-Bus, Tempo Traveller',
     icon: Users,
   },
 };
@@ -248,8 +254,12 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
         const response = await updateCompanyVehicleApi(editingVehicle.id, updatePayload);
         const updatedVehicle = mapBackendVehicleToCompanyVehicle(response.data.vehicle);
 
+        await queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.vehicles.searchRoot,
+          exact: false,
+          refetchType: 'active',
+        });
         onSave(updatedVehicle);
-        queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
 
         toast.success(
           response.message || 'Vehicle updated successfully.',
@@ -300,10 +310,14 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
 
       // 1. Success handling (201 Created)
       const newVehicle = mapBackendVehicleToCompanyVehicle(response.data.vehicle);
-      onSave(newVehicle);
 
-      // Invalidate React Query cache for company vehicles so newest data is refetched
-      queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+      // Targeted Invalidation: Only refetch the active fleet vehicle view
+      await queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.vehicles.searchRoot,
+        exact: false,
+        refetchType: 'active',
+      });
+      onSave(newVehicle);
 
       // 2. Success Toast notification
       toast.success(

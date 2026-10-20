@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import { getCompanyProfileApi } from '../services/authService';
+import { defaultStorageProvider } from '../services/storage/storageProvider';
 import { ROUTES } from '../routes/paths';
 
 // Modular Dashboard Components
@@ -20,12 +21,10 @@ import { LiveTrackingModal } from '../components/dashboard/LiveTrackingModal';
 import { DriverCallModal } from '../components/dashboard/DriverCallModal';
 import { RequestDetailsModal } from '../components/dashboard/RequestDetailsModal';
 import { FleetManagementSection } from '../components/dashboard/FleetManagementSection';
-import type { CompanyVehicle } from '../components/dashboard/fleetTypes';
 import {
-  getCompanyVehiclesApi,
   deleteCompanyVehicleApi,
-  mapBackendVehicleToCompanyVehicle,
 } from '../services/vehicleService';
+import { QUERY_KEYS } from '../config/queryKeys';
 
 // Dedicated Dashboard Styles
 import '../components/dashboard/dashboard.css';
@@ -41,40 +40,22 @@ export const CompanyDashboardPage: React.FC = () => {
 
   // Profile Query for live company metadata
   const profileQuery = useQuery({
-    queryKey: ['companyProfile', accessToken],
+    queryKey: QUERY_KEYS.profile.byToken(accessToken),
     queryFn: () => getCompanyProfileApi(accessToken!),
     enabled: Boolean(accessToken),
     retry: 1,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 
   const activeCompany = profileQuery.data?.data || company;
   const companyName = activeCompany?.companyName || user?.companyName || user?.name || '';
   const userRole = user?.role || 'Transport Admin';
 
-  // Live Company Vehicles Query from GET /api/v1/company/vehicles (for Sidebar & Fleet Stats)
-  const vehiclesQuery = useQuery({
-    queryKey: ['companyVehicles', 'all', accessToken],
-    queryFn: async () => {
-      if (!accessToken) return [];
-      const response = await getCompanyVehiclesApi({ limit: 100 }, accessToken);
-      const list = Array.isArray(response?.data?.vehicles)
-        ? response.data.vehicles
-        : Array.isArray(response?.data)
-        ? (response.data as any)
-        : [];
-      return list.map(mapBackendVehicleToCompanyVehicle);
-    },
-    enabled: Boolean(accessToken),
-    retry: 1,
-    staleTime: 30 * 1000,
-  });
-
-  const vehicles = vehiclesQuery.data ?? [];
-
-  // Clean up any legacy fallback data from localStorage
+  // Clean up any legacy fallback data from storage provider
   React.useEffect(() => {
     try {
-      localStorage.removeItem('hired_b2b_fleet');
+      defaultStorageProvider.removeItem('hired_b2b_fleet');
     } catch {}
   }, []);
 
@@ -93,42 +74,25 @@ export const CompanyDashboardPage: React.FC = () => {
   const [selectedRequest, setSelectedRequest] = useState<TransportRequest | null>(null);
   const [helpNoticeModal, setHelpNoticeModal] = useState<boolean>(false);
 
-  const handleAddVehicle = (newVehicle: CompanyVehicle) => {
-    queryClient.setQueryData<CompanyVehicle[]>(['companyVehicles', accessToken], (old = []) => [
-      newVehicle,
-      ...old,
-    ]);
-    queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+  const handleAddVehicle = () => {
+    // Cache invalidation and refetch is already handled by AddVehicleModal
   };
 
-  const handleEditVehicle = (updatedVehicle: CompanyVehicle) => {
-    queryClient.setQueryData<CompanyVehicle[]>(['companyVehicles', accessToken], (old = []) =>
-      old.map((v) => (v.id === updatedVehicle.id ? updatedVehicle : v))
-    );
-    queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+  const handleEditVehicle = () => {
+    // Cache invalidation and refetch is already handled by AddVehicleModal
   };
 
   const handleDeleteVehicle = async (vehicleId: string) => {
-    // Snapshot previous cache state for rollback
-    const previousVehicles = queryClient.getQueryData<CompanyVehicle[]>(['companyVehicles', accessToken]);
-
-    // Optimistically update React Query cache
-    queryClient.setQueryData<CompanyVehicle[]>(['companyVehicles', accessToken], (old = []) =>
-      old.filter((v) => v.id !== vehicleId)
-    );
-
     try {
       if (accessToken) {
         await deleteCompanyVehicleApi(vehicleId, accessToken);
       }
-    } catch (err) {
-      // Revert cache on error
-      if (previousVehicles) {
-        queryClient.setQueryData(['companyVehicles', accessToken], previousVehicles);
-      }
-      throw err;
     } finally {
-      queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+      await queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.vehicles.searchRoot,
+        exact: false,
+        refetchType: 'active',
+      });
     }
   };
 
@@ -176,7 +140,6 @@ export const CompanyDashboardPage: React.FC = () => {
         onOpenBooking={openBookDriverPage}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
-        fleetCount={vehicles.length}
       />
 
       {/* 2. Main Scrollable Content Area */}
@@ -196,8 +159,6 @@ export const CompanyDashboardPage: React.FC = () => {
         <main className="dashboard-content-container">
           {activeTab === 'fleet' ? (
             <FleetManagementSection
-              vehicles={vehicles}
-              isLoading={vehiclesQuery.isLoading}
               onAddVehicle={handleAddVehicle}
               onEditVehicle={handleEditVehicle}
               onDeleteVehicle={handleDeleteVehicle}

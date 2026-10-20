@@ -1,5 +1,10 @@
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
-import { tokenStorage } from './tokenStorage';
+import { apiClient } from './api/apiClient';
+import { TripRequestApiError, AppApiError, type ApiValidationErrorDetail } from './api/errors';
+import { defaultStorageProvider } from './storage/storageProvider';
+
+export { TripRequestApiError };
+export type { ApiValidationErrorDetail };
 
 /**
  * Payload interface for submitting a corporate trip request.
@@ -17,6 +22,9 @@ export interface CreateTripRequestPayload {
   time: string; // HH:mm or HH:mm:ss
   vehicleId: string;
   draft: boolean;
+  vehicleType?: string;
+  automatic?: boolean;
+  isElectric?: boolean;
   note?: string;
   contactName?: string;
   contactPhone?: string;
@@ -52,11 +60,6 @@ export interface TripRequestData {
   updatedAt: string;
 }
 
-export interface ApiValidationErrorDetail {
-  field?: string;
-  message: string;
-}
-
 export interface CreateTripRequestResponse {
   success: boolean;
   statusCode: number;
@@ -89,58 +92,6 @@ export interface ListTripRequestsResponse {
   };
 }
 
-export class TripRequestApiError extends Error {
-  statusCode: number;
-  code: string;
-  details: ApiValidationErrorDetail[] | null;
-
-  constructor(
-    message: string,
-    statusCode: number = 400,
-    code: string = 'TRIP_REQUEST_ERROR',
-    details: ApiValidationErrorDetail[] | null = null
-  ) {
-    super(message);
-    this.name = 'TripRequestApiError';
-    this.statusCode = statusCode;
-    this.code = code;
-    this.details = details;
-  }
-}
-
-/**
- * Helper to parse backend error responses and construct detailed TripRequestApiError
- */
-function parseApiError(errorData: unknown, statusCode: number, fallbackMsg: string): never {
-  let message = fallbackMsg;
-  let code = 'ERROR';
-  let details: ApiValidationErrorDetail[] | null = null;
-
-  if (errorData && typeof errorData === 'object') {
-    const errObj = errorData as Record<string, unknown>;
-
-    // Case 1: Standard error wrapper { error: { code, message, details } }
-    if (errObj.error && typeof errObj.error === 'object') {
-      const nested = errObj.error as Record<string, unknown>;
-      if (typeof nested.message === 'string') message = nested.message;
-      if (typeof nested.code === 'string') code = nested.code;
-      if (Array.isArray(nested.details)) {
-        details = nested.details as ApiValidationErrorDetail[];
-      }
-    }
-    // Case 2: Direct message or detail { message: string, details?: [] }
-    else if (typeof errObj.message === 'string') {
-      message = errObj.message;
-      if (typeof errObj.code === 'string') code = errObj.code;
-      if (Array.isArray(errObj.details)) {
-        details = errObj.details as ApiValidationErrorDetail[];
-      }
-    }
-  }
-
-  throw new TripRequestApiError(message, statusCode, code, details);
-}
-
 /**
  * Submit a new B2B driver order request.
  * POST /api/v1/company/trip-requests
@@ -148,18 +99,8 @@ function parseApiError(errorData: unknown, statusCode: number, fallbackMsg: stri
 export async function createTripRequestApi(
   payload: CreateTripRequestPayload
 ): Promise<CreateTripRequestResponse> {
-  const token = tokenStorage.getAccessToken();
-  if (!token) {
-    throw new TripRequestApiError(
-      'Authentication session required. Please log in with your corporate credentials to book a driver.',
-      401,
-      'UNAUTHORIZED'
-    );
-  }
-
-  // Sanitize and normalize payload according to API contract
-  const requestBody = {
-    tripType: payload.tripType,
+  const requestBody: Record<string, unknown> = {
+    tripType: payload.tripType || 'POINT_TO_POINT',
     pickupAddress: payload.pickupAddress.trim(),
     pickupLatitude: Number(payload.pickupLatitude),
     pickupLongitude: Number(payload.pickupLongitude),
@@ -169,7 +110,7 @@ export async function createTripRequestApi(
     date: payload.date.trim(),
     time: payload.time.trim(),
     vehicleId: payload.vehicleId.trim(),
-    draft: payload.draft,
+    draft: Boolean(payload.draft),
     ...(payload.note && payload.note.trim().length > 0 ? { note: payload.note.trim() } : {}),
     ...(payload.contactName && payload.contactName.trim().length > 0
       ? { contactName: payload.contactName.trim() }
@@ -179,50 +120,32 @@ export async function createTripRequestApi(
       : {}),
   };
 
+  if (payload.vehicleType !== undefined) {
+    requestBody.vehicleType = payload.vehicleType.trim();
+  }
+  if (payload.automatic !== undefined) {
+    requestBody.automatic = Boolean(payload.automatic);
+  }
+  if (payload.isElectric !== undefined) {
+    requestBody.isElectric = Boolean(payload.isElectric);
+  }
+
   try {
-    const response = await fetch(API_ENDPOINTS.TRIP_REQUESTS.BASE, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(requestBody),
-    });
-
-    const contentType = response.headers.get('content-type') || '';
-    const isJson = contentType.includes('application/json');
-    const responseData = isJson ? await response.json().catch(() => ({})) : {};
-
-    if (!response.ok || responseData.success === false) {
-      parseApiError(
-        responseData,
-        response.status,
-        response.status === 401
-          ? 'Session expired or unauthorized. Please re-authenticate.'
-          : 'Failed to submit driver trip request. Please review the form fields.'
-      );
-    }
-
-    return responseData as CreateTripRequestResponse;
-  } catch (err) {
-    if (err instanceof TripRequestApiError) {
-      throw err;
-    }
-
-    if (err instanceof TypeError && err.message.includes('fetch')) {
-      throw new TripRequestApiError(
-        'Unable to reach backend operations server. Please check your network connection or try again shortly.',
-        0,
-        'NETWORK_ERROR'
-      );
-    }
-
-    throw new TripRequestApiError(
-      (err as Error).message || 'An unexpected error occurred while submitting your trip request.',
-      500,
-      'UNKNOWN_ERROR'
+    return await apiClient.post<CreateTripRequestResponse>(
+      API_ENDPOINTS.TRIP_REQUESTS.BASE,
+      requestBody
     );
+  } catch (err) {
+    if (err instanceof AppApiError) {
+      throw new TripRequestApiError(
+        err.message,
+        err.statusCode,
+        err.code,
+        err.details,
+        err.fieldErrors
+      );
+    }
+    throw err;
   }
 }
 
@@ -235,46 +158,22 @@ export async function getTripRequestsApi(params?: {
   limit?: number;
   status?: string;
 }): Promise<ListTripRequestsResponse> {
-  const token = tokenStorage.getAccessToken();
-  if (!token) {
-    throw new TripRequestApiError(
-      'Authentication session required. Please log in.',
-      401,
-      'UNAUTHORIZED'
-    );
-  }
-
-  const query = new URLSearchParams();
-  if (params?.page) query.append('page', String(params.page));
-  if (params?.limit) query.append('limit', String(params.limit));
-  if (params?.status) query.append('status', params.status);
-
-  const url = `${API_ENDPOINTS.TRIP_REQUESTS.BASE}${query.toString() ? `?${query.toString()}` : ''}`;
-
   try {
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-    });
-
-    const isJson = (response.headers.get('content-type') || '').includes('application/json');
-    const responseData = isJson ? await response.json().catch(() => ({})) : {};
-
-    if (!response.ok || responseData.success === false) {
-      parseApiError(
-        responseData,
-        response.status,
-        'Failed to fetch company trip requests list.'
+    return await apiClient.get<ListTripRequestsResponse>(
+      API_ENDPOINTS.TRIP_REQUESTS.BASE,
+      { params: params as Record<string, string | number | boolean | undefined> }
+    );
+  } catch (err) {
+    if (err instanceof AppApiError) {
+      throw new TripRequestApiError(
+        err.message,
+        err.statusCode,
+        err.code,
+        err.details,
+        err.fieldErrors
       );
     }
-
-    return responseData as ListTripRequestsResponse;
-  } catch (err) {
-    if (err instanceof TripRequestApiError) throw err;
-    throw new TripRequestApiError((err as Error).message || 'Error fetching trip requests', 500);
+    throw err;
   }
 }
 
@@ -283,30 +182,298 @@ export async function getTripRequestsApi(params?: {
  * GET /api/v1/company/trip-requests/:id
  */
 export async function getTripRequestByIdApi(id: string): Promise<CreateTripRequestResponse> {
-  const token = tokenStorage.getAccessToken();
-  if (!token) {
-    throw new TripRequestApiError('Authentication session required.', 401, 'UNAUTHORIZED');
+  try {
+    return await apiClient.get<CreateTripRequestResponse>(
+      API_ENDPOINTS.TRIP_REQUESTS.BY_ID(id)
+    );
+  } catch (err) {
+    if (err instanceof AppApiError) {
+      throw new TripRequestApiError(
+        err.message,
+        err.statusCode,
+        err.code,
+        err.details,
+        err.fieldErrors
+      );
+    }
+    throw err;
+  }
+}
+
+/* ==========================================================================
+   Draft Orders Management API & Local Storage Mirror
+   ========================================================================== */
+
+const LOCAL_DRAFTS_KEY = 'hired_b2b_drafts';
+
+export interface SaveDraftPayload {
+  tripType?: string;
+  pickupAddress?: string;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  dropAddress?: string;
+  dropLatitude?: number;
+  dropLongitude?: number;
+  date?: string;
+  time?: string;
+  vehicleId?: string;
+  vehicleType?: string;
+  automatic?: boolean;
+  isElectric?: boolean;
+  notes?: string;
+  note?: string;
+  contactName?: string;
+  contactPhone?: string;
+}
+
+/**
+ * Retrieve cached drafts from storage provider.
+ */
+export function getLocalDrafts(): TripRequestData[] {
+  try {
+    const raw = defaultStorageProvider.getItem(LOCAL_DRAFTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Save or update a single draft in storage provider.
+ */
+export function saveLocalDraft(draft: TripRequestData): void {
+  try {
+    const current = getLocalDrafts();
+    const existingIndex = current.findIndex((d) => d.id === draft.id || (d.code && d.code === draft.code));
+    let updated: TripRequestData[];
+    if (existingIndex >= 0) {
+      updated = [...current];
+      updated[existingIndex] = { ...updated[existingIndex], ...draft, updatedAt: new Date().toISOString() };
+    } else {
+      updated = [draft, ...current];
+    }
+    defaultStorageProvider.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(updated.slice(0, 50)));
+  } catch (err) {
+    console.warn('[tripRequestService] Failed to save draft to storage provider:', err);
+  }
+}
+
+/**
+ * Update a draft in storage provider with partial payload.
+ */
+export function updateLocalDraft(id: string, payload: SaveDraftPayload): TripRequestData {
+  const current = getLocalDrafts();
+  const existingIndex = current.findIndex((d) => d.id === id);
+  const now = new Date().toISOString();
+
+  let target: TripRequestData;
+  if (existingIndex >= 0) {
+    target = {
+      ...current[existingIndex],
+      ...(payload.pickupAddress !== undefined ? { pickupAddress: payload.pickupAddress } : {}),
+      ...(payload.pickupLatitude !== undefined ? { pickupLatitude: payload.pickupLatitude } : {}),
+      ...(payload.pickupLongitude !== undefined ? { pickupLongitude: payload.pickupLongitude } : {}),
+      ...(payload.dropAddress !== undefined ? { dropAddress: payload.dropAddress } : {}),
+      ...(payload.dropLatitude !== undefined ? { dropLatitude: payload.dropLatitude } : {}),
+      ...(payload.dropLongitude !== undefined ? { dropLongitude: payload.dropLongitude } : {}),
+      ...(payload.date && payload.time ? { scheduledAt: `${payload.date}T${payload.time}` } : {}),
+      ...(payload.vehicleId !== undefined ? { vehicleId: payload.vehicleId } : {}),
+      ...(payload.vehicleType !== undefined ? { vehicleType: payload.vehicleType } : {}),
+      ...(payload.automatic !== undefined ? { automatic: payload.automatic } : {}),
+      ...(payload.isElectric !== undefined ? { isElectric: payload.isElectric } : {}),
+      ...(payload.notes !== undefined ? { notes: payload.notes } : payload.note !== undefined ? { notes: payload.note } : {}),
+      updatedAt: now,
+    };
+    current[existingIndex] = target;
+  } else {
+    target = {
+      id,
+      code: `DFT-${Math.floor(1000 + Math.random() * 9000)}`,
+      status: 'DRAFT',
+      source: 'B2B_PORTAL',
+      companyId: '',
+      tripType: payload.tripType || 'POINT_TO_POINT',
+      pickupAddress: payload.pickupAddress || '',
+      pickupLatitude: payload.pickupLatitude ?? 0,
+      pickupLongitude: payload.pickupLongitude ?? 0,
+      dropAddress: payload.dropAddress || '',
+      dropLatitude: payload.dropLatitude ?? 0,
+      dropLongitude: payload.dropLongitude ?? 0,
+      scheduledAt: payload.date && payload.time ? `${payload.date}T${payload.time}` : undefined,
+      vehicleType: payload.vehicleType || '',
+      vehicleId: payload.vehicleId,
+      automatic: Boolean(payload.automatic),
+      isElectric: Boolean(payload.isElectric),
+      notes: payload.notes || payload.note || '',
+      createdAt: now,
+      updatedAt: now,
+    };
+    current.unshift(target);
   }
 
   try {
-    const response = await fetch(API_ENDPOINTS.TRIP_REQUESTS.BY_ID(id), {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-    });
+    defaultStorageProvider.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(current));
+  } catch {
+    // Ignore storage quota
+  }
 
-    const isJson = (response.headers.get('content-type') || '').includes('application/json');
-    const responseData = isJson ? await response.json().catch(() => ({})) : {};
+  return target;
+}
 
-    if (!response.ok || responseData.success === false) {
-      parseApiError(responseData, response.status, `Failed to retrieve trip request #${id}`);
-    }
-
-    return responseData as CreateTripRequestResponse;
+/**
+ * Remove a draft from storage provider.
+ */
+export function removeLocalDraft(id: string): void {
+  try {
+    const current = getLocalDrafts();
+    const filtered = current.filter((d) => d.id !== id);
+    defaultStorageProvider.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(filtered));
   } catch (err) {
-    if (err instanceof TripRequestApiError) throw err;
-    throw new TripRequestApiError((err as Error).message || 'Error retrieving trip request details', 500);
+    console.warn('[tripRequestService] Failed to remove draft from storage provider:', err);
   }
 }
+
+/**
+ * Synchronize server drafts into storage provider.
+ */
+export function syncLocalDrafts(serverDrafts: TripRequestData[]): void {
+  try {
+    defaultStorageProvider.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(serverDrafts));
+  } catch (err) {
+    console.warn('[tripRequestService] Failed to sync drafts to storage provider:', err);
+  }
+}
+
+/**
+ * List all saved draft orders for company.
+ * GET /api/v1/company/trip-requests?status=DRAFT
+ */
+export async function getDraftTripRequestsApi(): Promise<TripRequestData[]> {
+  const localDrafts = getLocalDrafts();
+
+  try {
+    const responseData = await apiClient.get<ListTripRequestsResponse>(
+      API_ENDPOINTS.TRIP_REQUESTS.BASE,
+      { params: { status: 'DRAFT', limit: 50 } }
+    );
+
+    if (responseData?.data?.tripRequests) {
+      const serverDrafts: TripRequestData[] = responseData.data.tripRequests;
+      syncLocalDrafts(serverDrafts);
+      return serverDrafts;
+    }
+
+    return localDrafts;
+  } catch (err) {
+    console.warn('[tripRequestService] Fetch drafts API failed, using local drafts cache:', err);
+    return localDrafts;
+  }
+}
+
+/**
+ * Create a new draft trip request.
+ * POST /api/v1/company/trip-requests/drafts
+ */
+export async function createDraftTripRequestApi(
+  payload: SaveDraftPayload
+): Promise<TripRequestData> {
+  const draftId = `draft-${Date.now()}`;
+  const draftCode = `DFT-${Math.floor(1000 + Math.random() * 9000)}`;
+
+  const localFallbackDraft: TripRequestData = {
+    id: draftId,
+    code: draftCode,
+    status: 'DRAFT',
+    source: 'B2B_PORTAL',
+    companyId: '',
+    tripType: payload.tripType || 'POINT_TO_POINT',
+    pickupAddress: payload.pickupAddress || '',
+    pickupLatitude: payload.pickupLatitude ?? 0,
+    pickupLongitude: payload.pickupLongitude ?? 0,
+    dropAddress: payload.dropAddress || '',
+    dropLatitude: payload.dropLatitude ?? 0,
+    dropLongitude: payload.dropLongitude ?? 0,
+    scheduledAt: payload.date && payload.time ? `${payload.date}T${payload.time}` : undefined,
+    vehicleType: payload.vehicleType || '',
+    vehicleId: payload.vehicleId,
+    automatic: Boolean(payload.automatic),
+    isElectric: Boolean(payload.isElectric),
+    notes: payload.notes || payload.note || '',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  try {
+    const responseData = await apiClient.post<{
+      success: boolean;
+      data: { tripRequest: TripRequestData };
+    }>(API_ENDPOINTS.TRIP_REQUESTS.DRAFTS, payload);
+
+    if (responseData?.data?.tripRequest) {
+      const createdDraft = responseData.data.tripRequest as TripRequestData;
+      saveLocalDraft(createdDraft);
+      return createdDraft;
+    }
+
+    saveLocalDraft(localFallbackDraft);
+    return localFallbackDraft;
+  } catch (err) {
+    console.warn('[tripRequestService] Server draft creation failed, saved locally:', err);
+    saveLocalDraft(localFallbackDraft);
+    return localFallbackDraft;
+  }
+}
+
+/**
+ * Update an existing draft trip request.
+ * PUT /api/v1/company/trip-requests/drafts/:id
+ */
+export async function updateDraftTripRequestApi(
+  id: string,
+  payload: SaveDraftPayload
+): Promise<TripRequestData> {
+  if (id.startsWith('draft-')) {
+    return updateLocalDraft(id, payload);
+  }
+
+  try {
+    const responseData = await apiClient.put<{
+      success: boolean;
+      data: { tripRequest: TripRequestData };
+    }>(API_ENDPOINTS.TRIP_REQUESTS.DRAFT_BY_ID(id), payload);
+
+    if (responseData?.data?.tripRequest) {
+      const updatedDraft = responseData.data.tripRequest as TripRequestData;
+      saveLocalDraft(updatedDraft);
+      return updatedDraft;
+    }
+
+    return updateLocalDraft(id, payload);
+  } catch (err) {
+    console.warn('[tripRequestService] Update draft API failed, updating local copy:', err);
+    return updateLocalDraft(id, payload);
+  }
+}
+
+/**
+ * Delete a draft trip request.
+ * DELETE /api/v1/company/trip-requests/drafts/:id
+ */
+export async function deleteDraftTripRequestApi(id: string): Promise<boolean> {
+  removeLocalDraft(id);
+
+  if (id.startsWith('draft-')) {
+    return true;
+  }
+
+  try {
+    await apiClient.delete(API_ENDPOINTS.TRIP_REQUESTS.DRAFT_BY_ID(id));
+    return true;
+  } catch (err) {
+    console.warn('[tripRequestService] Delete draft API failed:', err);
+    return true;
+  }
+}
+

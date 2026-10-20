@@ -1,11 +1,13 @@
 import React, { useState, useRef } from 'react';
 import { Clock, Calendar, MapPin } from 'lucide-react';
-import type { TransitMode, LocationCoordinate } from './bookingTypes';
+import type { LocationCoordinate } from './bookingTypes';
+import type { CompanyVehicle } from '../dashboard/fleetTypes';
+import type { TripRequestData } from '../../services/tripRequestService';
 import { LocationPickerModal } from './LocationPickerModal';
+import { DraftsDropdown } from './DraftsDropdown';
+import { VehicleDropdownPicker } from './VehicleDropdownPicker';
 
-export interface BookingTransitModeSectionProps {
-  transitMode?: TransitMode;
-  onSelectTransitMode?: (mode: TransitMode) => void;
+export interface BookingRouteConfig {
   pickupLocation: string;
   onPickupLocationChange: (val: string) => void;
   pickupCoords?: LocationCoordinate;
@@ -14,16 +16,74 @@ export interface BookingTransitModeSectionProps {
   onDestinationLocationChange: (val: string) => void;
   destinationCoords?: LocationCoordinate;
   onDestinationCoordsChange?: (coords: LocationCoordinate) => void;
+}
+
+export interface BookingScheduleConfig {
   pickupDate: string;
   onPickupDateChange: (val: string) => void;
   pickupTime: string;
   onPickupTimeChange: (val: string) => void;
-  errors?: {
-    pickupLocation?: string;
-    destinationLocation?: string;
-    pickupDate?: string;
-    pickupTime?: string;
-  };
+}
+
+export interface BookingVehiclePickerConfig {
+  vehicles?: CompanyVehicle[];
+  selectedVehicleId?: string;
+  onSelectVehicle?: (vehicleId: string) => void;
+  isLoadingVehicles?: boolean;
+}
+
+export interface BookingDraftsConfig {
+  drafts?: TripRequestData[];
+  isLoadingDrafts?: boolean;
+  onSelectDraft?: (draft: TripRequestData) => void;
+  onDeleteDraft?: (id: string, e: React.MouseEvent) => void;
+  onRefreshDrafts?: () => void;
+  activeDraftId?: string | null;
+}
+
+export interface BookingSectionErrors {
+  pickupLocation?: string;
+  destinationLocation?: string;
+  pickupDate?: string;
+  pickupTime?: string;
+  selectedVehicle?: string;
+}
+
+/**
+ * Segregated Section Props supporting both grouped domain objects (ISP)
+ * and flat props for backward compatibility.
+ */
+export interface BookingTransitModeSectionProps {
+  // Domain Grouped Props (ISP Preferred)
+  route?: BookingRouteConfig;
+  schedule?: BookingScheduleConfig;
+  vehiclePicker?: BookingVehiclePickerConfig;
+  draftsConfig?: BookingDraftsConfig;
+
+  // Flattened / Direct Props (Preserved for compatibility)
+  pickupLocation?: string;
+  onPickupLocationChange?: (val: string) => void;
+  pickupCoords?: LocationCoordinate;
+  onPickupCoordsChange?: (coords: LocationCoordinate) => void;
+  destinationLocation?: string;
+  onDestinationLocationChange?: (val: string) => void;
+  destinationCoords?: LocationCoordinate;
+  onDestinationCoordsChange?: (coords: LocationCoordinate) => void;
+  pickupDate?: string;
+  onPickupDateChange?: (val: string) => void;
+  pickupTime?: string;
+  onPickupTimeChange?: (val: string) => void;
+  vehicles?: CompanyVehicle[];
+  selectedVehicleId?: string;
+  onSelectVehicle?: (vehicleId: string) => void;
+  isLoadingVehicles?: boolean;
+  errors?: BookingSectionErrors;
+  drafts?: TripRequestData[];
+  isLoadingDrafts?: boolean;
+  onSelectDraft?: (draft: TripRequestData) => void;
+  onDeleteDraft?: (id: string, e: React.MouseEvent) => void;
+  onRefreshDrafts?: () => void;
+  activeDraftId?: string | null;
 }
 
 const getTodayDateStr = (): string => {
@@ -34,21 +94,37 @@ const getTodayDateStr = (): string => {
   return `${year}-${month}-${day}`;
 };
 
-export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps> = ({
-  pickupLocation,
-  onPickupLocationChange,
-  pickupCoords,
-  onPickupCoordsChange,
-  destinationLocation,
-  onDestinationLocationChange,
-  destinationCoords,
-  onDestinationCoordsChange,
-  pickupDate,
-  onPickupDateChange,
-  pickupTime,
-  onPickupTimeChange,
-  errors,
-}) => {
+export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps> = (props) => {
+  // Normalize grouped vs flat props according to ISP
+  const pickupLocation = props.route?.pickupLocation ?? props.pickupLocation ?? '';
+  const onPickupLocationChange = props.route?.onPickupLocationChange ?? props.onPickupLocationChange ?? (() => {});
+  const pickupCoords = props.route?.pickupCoords ?? props.pickupCoords;
+  const onPickupCoordsChange = props.route?.onPickupCoordsChange ?? props.onPickupCoordsChange;
+
+  const destinationLocation = props.route?.destinationLocation ?? props.destinationLocation ?? '';
+  const onDestinationLocationChange = props.route?.onDestinationLocationChange ?? props.onDestinationLocationChange ?? (() => {});
+  const destinationCoords = props.route?.destinationCoords ?? props.destinationCoords;
+  const onDestinationCoordsChange = props.route?.onDestinationCoordsChange ?? props.onDestinationCoordsChange;
+
+  const pickupDate = props.schedule?.pickupDate ?? props.pickupDate ?? '';
+  const onPickupDateChange = props.schedule?.onPickupDateChange ?? props.onPickupDateChange ?? (() => {});
+  const pickupTime = props.schedule?.pickupTime ?? props.pickupTime ?? '';
+  const onPickupTimeChange = props.schedule?.onPickupTimeChange ?? props.onPickupTimeChange ?? (() => {});
+
+  const vehicles = props.vehiclePicker?.vehicles ?? props.vehicles ?? [];
+  const selectedVehicleId = props.vehiclePicker?.selectedVehicleId ?? props.selectedVehicleId;
+  const onSelectVehicle = props.vehiclePicker?.onSelectVehicle ?? props.onSelectVehicle;
+  const isLoadingVehicles = props.vehiclePicker?.isLoadingVehicles ?? props.isLoadingVehicles ?? false;
+
+  const drafts = props.draftsConfig?.drafts ?? props.drafts;
+  const isLoadingDrafts = props.draftsConfig?.isLoadingDrafts ?? props.isLoadingDrafts ?? false;
+  const onSelectDraft = props.draftsConfig?.onSelectDraft ?? props.onSelectDraft;
+  const onDeleteDraft = props.draftsConfig?.onDeleteDraft ?? props.onDeleteDraft;
+  const onRefreshDrafts = props.draftsConfig?.onRefreshDrafts ?? props.onRefreshDrafts;
+  const activeDraftId = props.draftsConfig?.activeDraftId ?? props.activeDraftId;
+
+  const errors = props.errors;
+
   const [activePicker, setActivePicker] = useState<'pickup' | 'destination' | null>(null);
   const dateInputRef = useRef<HTMLInputElement>(null);
   const timeInputRef = useRef<HTMLInputElement>(null);
@@ -77,20 +153,35 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
   return (
     <section className="booking-section-card" aria-labelledby="section-route-schedule-title">
       {/* Section Header */}
-      <div className="booking-section-header">
+      <div className="booking-section-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 id="section-route-schedule-title" className="booking-section-title">
             1. Trip Route &amp; Schedule
           </h2>
-          <p className="booking-section-hint mt-2">
-            Specify pickup, destination, and reporting schedule for the driver allocation.
+          <p className="booking-section-hint">
+            Specify pickup, destination, reporting schedule, and allocated company vehicle.
           </p>
         </div>
+
+        {drafts && onSelectDraft && onDeleteDraft && (
+          <div className="shrink-0 self-start sm:self-center">
+            <DraftsDropdown
+              drafts={drafts}
+              isLoading={isLoadingDrafts}
+              onSelectDraft={onSelectDraft}
+              onDeleteDraft={onDeleteDraft}
+              onRefresh={onRefreshDrafts}
+              vehicles={vehicles}
+              activeDraftId={activeDraftId}
+              variant="section"
+            />
+          </div>
+        )}
       </div>
 
       {/* Route & Schedule Fields Stack */}
       <div className="booking-section-body">
-        {/* 2-column location inputs: Pickup Location and Drop Location */}
+        {/* 2-column location inputs: 1. Pickup Location and 2. Drop Location */}
         <div className="booking-fields-grid-2">
           <div className="form-field-group">
             <div className="form-field-header">
@@ -153,7 +244,7 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
           </div>
         </div>
 
-        {/* 2-column schedule inputs: Pickup Date and Pickup Time with generous spacing */}
+        {/* 2-column schedule inputs: 3. Pickup Date and 4. Pickup Time */}
         <div className="booking-field-row-divider booking-fields-grid-2">
           <div className="form-field-group">
             <div className="form-field-header">
@@ -229,6 +320,17 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
               </p>
             )}
           </div>
+        </div>
+
+        {/* 5th Input Field: Vehicle Selection (Encapsulated Component - SRP / ISP) */}
+        <div className="booking-field-row-divider">
+          <VehicleDropdownPicker
+            vehicles={vehicles}
+            selectedVehicleId={selectedVehicleId}
+            onSelectVehicle={onSelectVehicle}
+            isLoading={isLoadingVehicles}
+            error={errors?.selectedVehicle}
+          />
         </div>
       </div>
 

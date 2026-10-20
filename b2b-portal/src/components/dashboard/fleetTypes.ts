@@ -3,8 +3,7 @@ export type VehicleCategory =
   | 'suv'
   | 'luxury'
   | 'hatchback'
-  | 'van'
-  | 'mpv';
+  | 'van';
 
 export type VehicleTransmission = 'manual' | 'automatic';
 export type VehicleFuelType = 'petrol' | 'diesel' | 'electric' | 'cng';
@@ -19,8 +18,6 @@ export interface CompanyVehicle {
   fuelType: VehicleFuelType;
   status: VehicleStatus;
   addedAt?: string;
-  vin?: string;
-  notes?: string;
 }
 
 export const INITIAL_COMPANY_VEHICLES: CompanyVehicle[] = [
@@ -33,7 +30,6 @@ export const INITIAL_COMPANY_VEHICLES: CompanyVehicle[] = [
     fuelType: 'diesel',
     status: 'on_trip',
     addedAt: '2026-09-15',
-    notes: 'Assigned to Airport Executive Shuttle transfers',
   },
   {
     id: 'veh-2',
@@ -44,7 +40,6 @@ export const INITIAL_COMPANY_VEHICLES: CompanyVehicle[] = [
     fuelType: 'electric',
     status: 'available',
     addedAt: '2026-09-28',
-    notes: 'Fast-charging ready, corporate eco-fleet tier',
   },
   {
     id: 'veh-3',
@@ -55,7 +50,6 @@ export const INITIAL_COMPANY_VEHICLES: CompanyVehicle[] = [
     fuelType: 'cng',
     status: 'available',
     addedAt: '2026-10-02',
-    notes: 'City hub transit & short-distance client transport',
   },
   {
     id: 'veh-4',
@@ -66,7 +60,6 @@ export const INITIAL_COMPANY_VEHICLES: CompanyVehicle[] = [
     fuelType: 'diesel',
     status: 'maintenance',
     addedAt: '2026-08-10',
-    notes: 'Scheduled 30,000 km routine brake inspection & tire rotation',
   },
   {
     id: 'veh-5',
@@ -77,6 +70,5 @@ export const INITIAL_COMPANY_VEHICLES: CompanyVehicle[] = [
     fuelType: 'diesel',
     status: 'available',
     addedAt: '2026-10-10',
-    notes: 'Campus inter-hub shuttle & delegation group transit',
   },
 ];

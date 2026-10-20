@@ -58,11 +58,6 @@ const CATEGORY_CONFIG: Record<VehicleCategory, CategoryConfigItem> = {
     subtitle: 'Force Urbania, Traveller 12-16S, Toyota HiAce',
     icon: Users,
   },
-  mpv: {
-    title: 'SUV / MUV',
-    subtitle: 'Innova Crysta / Hycross, Fortuner, XUV700, Creta',
-    icon: Car,
-  },
 };
 
 const DISPLAY_CATEGORIES: VehicleCategory[] = [
@@ -89,7 +84,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
   );
   const [makeAndModel, setMakeAndModel] = useState(editingVehicle?.makeAndModel || '');
   const [vehicleType, setVehicleType] = useState<VehicleCategory>(
-    editingVehicle?.vehicleType === 'mpv' ? 'suv' : editingVehicle?.vehicleType || 'suv'
+    editingVehicle?.vehicleType || 'suv'
   );
   const [transmission, setTransmission] = useState<VehicleTransmission>(
     editingVehicle?.transmission || 'automatic'
@@ -152,7 +147,6 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
       fuelType,
       status: editingVehicle?.status || 'available',
       addedAt: editingVehicle?.addedAt || new Date().toISOString().split('T')[0],
-      notes: editingVehicle?.notes,
     };
 
     setTimeout(() => {
@@ -330,7 +324,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
           <div className="fleet-category-compact-grid">
             {DISPLAY_CATEGORIES.map((cat) => {
               const config = CATEGORY_CONFIG[cat];
-              const isSelected = vehicleType === cat || (cat === 'suv' && vehicleType === 'mpv');
+              const isSelected = vehicleType === cat;
               const IconComp = config.icon;
 
               return (

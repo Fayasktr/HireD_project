@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import {
   CarFront,
+  Car,
+  Users,
   Plus,
   Search,
   RotateCcw,
@@ -15,6 +17,8 @@ import {
   Sparkles,
   X,
   Check,
+  LayoutGrid,
+  List,
 } from 'lucide-react';
 import type {
   CompanyVehicle,
@@ -49,6 +53,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
   const [fuelFilter, setFuelFilter] = useState<'all' | VehicleFuelType>('all');
   const [transmissionFilter, setTransmissionFilter] = useState<'all' | VehicleTransmission>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | VehicleCategory>('all');
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
 
   // KPI Computations
   const stats = useMemo(() => {
@@ -68,8 +73,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
       const matchesSearch =
         !q ||
         v.registrationNumber.toLowerCase().includes(q) ||
-        v.makeAndModel.toLowerCase().includes(q) ||
-        (v.notes && v.notes.toLowerCase().includes(q));
+        v.makeAndModel.toLowerCase().includes(q);
 
       const matchesStatus = statusFilter === 'all' || v.status === statusFilter;
       const matchesFuel = fuelFilter === 'all' || v.fuelType === fuelFilter;
@@ -146,7 +150,6 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
       case 'sedan':
         return 'Executive Sedan';
       case 'suv':
-      case 'mpv':
         return 'SUV / MUV';
       case 'luxury':
         return 'Luxury / Premium';
@@ -189,6 +192,22 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
     }
   };
 
+  const getCategoryIcon = (cat: VehicleCategory) => {
+    switch (cat) {
+      case 'luxury':
+        return Sparkles;
+      case 'van':
+        return Users;
+      case 'suv':
+        return Car;
+      case 'sedan':
+      case 'hatchback':
+      default:
+        return CarFront;
+    }
+  };
+
+
   return (
     <div className="fleet-view-container">
       {/* 1. Header Banner */}
@@ -211,9 +230,13 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
         <button
           type="button"
           onClick={handleOpenAdd}
-          className="btn-primary-indigo px-4 py-2.5 text-xs flex items-center gap-2 shrink-0 cursor-pointer"
+          className="fleet-add-btn"
+          id="btn-add-new-vehicle"
+          aria-label="Add New Corporate Vehicle"
         >
-          <Plus size={16} />
+          <span className="fleet-add-btn-icon" aria-hidden="true">
+            <Plus size={15} strokeWidth={2.8} />
+          </span>
           <span>Add New Vehicle</span>
         </button>
       </div>
@@ -400,79 +423,97 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                 <span>Reset</span>
               </button>
             )}
+
+            {/* View Mode Toggle */}
+            <div className="fleet-view-toggle ml-auto">
+              <button
+                type="button"
+                onClick={() => setViewMode('cards')}
+                className={`fleet-view-toggle-btn ${viewMode === 'cards' ? 'active' : ''}`}
+                title="Cards view"
+                aria-label="Cards view"
+              >
+                <LayoutGrid size={14} />
+                <span className="hidden sm:inline">Cards</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                className={`fleet-view-toggle-btn ${viewMode === 'table' ? 'active' : ''}`}
+                title="Table view"
+                aria-label="Table view"
+              >
+                <List size={14} />
+                <span className="hidden sm:inline">Table</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Vehicles Data Table */}
+        {/* Vehicles Display (Cards Grid or Data Table) */}
         {filteredVehicles.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="dashboard-table">
-              <thead>
-                <tr>
-                  <th className="min-w-[240px]">Vehicle &amp; Registration</th>
-                  <th className="w-40">Category</th>
-                  <th className="min-w-[180px]">Powertrain &amp; Specs</th>
-                  <th className="w-32 text-center">Status</th>
-                  <th className="w-28 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredVehicles.map((vehicle) => (
-                  <tr key={vehicle.id}>
-                    {/* Vehicle Make/Model & HSRP License Plate */}
-                    <td>
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 border border-slate-200">
-                          <CarFront size={18} className="text-slate-600" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-bold text-slate-900 text-xs truncate">
-                            {vehicle.makeAndModel}
-                          </p>
-                          <div className="flex items-center gap-2 mt-1">
-                            {/* Realistic Indian HSRP License Plate Badge */}
-                            <div className="hsrp-plate" title="High Security Registration Plate (HSRP)">
-                              <div className="hsrp-plate-strip">
-                                <span>IND</span>
-                              </div>
-                              <span className="hsrp-plate-number">{vehicle.registrationNumber}</span>
-                            </div>
-
-                            {vehicle.notes && (
-                              <span className="text-[11px] text-slate-400 truncate max-w-xs" title={vehicle.notes}>
-                                · {vehicle.notes}
-                              </span>
-                            )}
-                          </div>
-                        </div>
+          viewMode === 'cards' ? (
+            /* Cards View */
+            <div className="fleet-cards-grid">
+              {filteredVehicles.map((vehicle) => {
+                const CategoryIcon = getCategoryIcon(vehicle.vehicleType);
+                return (
+                  <div key={vehicle.id} className="fleet-vehicle-card">
+                    {/* Top Row: Category Pill & Status Badge */}
+                    <div className="fleet-vcard-header">
+                      <div className="fleet-vcard-category">
+                        <CategoryIcon size={13} className="text-[#3B50F0] shrink-0" />
+                        <span>{getCategoryLabel(vehicle.vehicleType)}</span>
                       </div>
-                    </td>
-
-                    {/* Category */}
-                    <td>
-                      <span className="font-semibold text-slate-800 text-xs">
-                        {getCategoryLabel(vehicle.vehicleType)}
-                      </span>
-                    </td>
-
-                    {/* Transmission & Fuel */}
-                    <td>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {getFuelBadge(vehicle.fuelType)}
-                        <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 capitalize">
-                          {vehicle.transmission}
-                        </span>
-                      </div>
-                    </td>
-
-
-                    {/* Status Badge */}
-                    <td className="text-center">
                       {getStatusBadge(vehicle.status)}
-                    </td>
+                    </div>
 
-                    {/* Action Buttons */}
-                    <td className="text-right">
+                    {/* Body: Vehicle Make/Model, HSRP Plate & Notes */}
+                    <div className="fleet-vcard-body">
+                      <h3 className="fleet-vcard-title" title={vehicle.makeAndModel}>
+                        {vehicle.makeAndModel}
+                      </h3>
+
+                      <div className="fleet-vcard-plate-row">
+                        {/* Realistic Indian HSRP License Plate Badge */}
+                        <div className="hsrp-plate" title="High Security Registration Plate (HSRP)">
+                          <div className="hsrp-plate-strip">
+                            <span>IND</span>
+                          </div>
+                          <span className="hsrp-plate-number">{vehicle.registrationNumber}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Specs & Powertrain Chips */}
+                    <div className="fleet-vcard-specs">
+                      {getFuelBadge(vehicle.fuelType)}
+                      <span className="fleet-spec-chip capitalize">
+                        {vehicle.transmission}
+                      </span>
+                    </div>
+
+                    {/* Footer: Status Note & Action Buttons */}
+                    <div className="fleet-vcard-footer">
+                      <span className="fleet-vcard-meta">
+                        {vehicle.status === 'available' ? (
+                          <span className="text-emerald-700 font-semibold flex items-center gap-1">
+                            <CheckCircle2 size={12} className="text-emerald-600" />
+                            Ready for dispatch
+                          </span>
+                        ) : vehicle.status === 'on_trip' ? (
+                          <span className="text-blue-700 font-semibold flex items-center gap-1">
+                            <Clock size={12} className="text-blue-600" />
+                            Active on trip
+                          </span>
+                        ) : (
+                          <span className="text-amber-800 font-semibold flex items-center gap-1">
+                            <AlertTriangle size={12} className="text-amber-600" />
+                            Under inspection
+                          </span>
+                        )}
+                      </span>
+
                       {deleteConfirmId === vehicle.id ? (
                         <div className="inline-flex items-center gap-1.5 bg-rose-50 border border-rose-200 rounded-lg p-1">
                           <span className="text-[10.5px] font-bold text-rose-700 px-1">Delete?</span>
@@ -497,11 +538,11 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                           </button>
                         </div>
                       ) : (
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => handleOpenEdit(vehicle)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
+                            className="fleet-action-btn hover:text-indigo-600 hover:bg-indigo-50"
                             title="Edit vehicle details"
                           >
                             <Edit2 size={14} />
@@ -509,19 +550,132 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                           <button
                             type="button"
                             onClick={() => setDeleteConfirmId(vehicle.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                            className="fleet-action-btn hover:text-rose-600 hover:bg-rose-50"
                             title="Remove vehicle from fleet"
                           >
                             <Trash2 size={14} />
                           </button>
                         </div>
                       )}
-                    </td>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            /* Table View */
+            <div className="overflow-x-auto">
+              <table className="dashboard-table">
+                <thead>
+                  <tr>
+                    <th className="min-w-[240px]">Vehicle &amp; Registration</th>
+                    <th className="w-40">Category</th>
+                    <th className="min-w-[180px]">Powertrain &amp; Specs</th>
+                    <th className="w-32 text-center">Status</th>
+                    <th className="w-28 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {filteredVehicles.map((vehicle) => (
+                    <tr key={vehicle.id}>
+                      {/* Vehicle Make/Model & HSRP License Plate */}
+                      <td>
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 border border-slate-200">
+                            <CarFront size={18} className="text-slate-600" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900 text-xs truncate">
+                              {vehicle.makeAndModel}
+                            </p>
+                            <div className="flex items-center gap-2 mt-1">
+                              {/* Realistic Indian HSRP License Plate Badge */}
+                              <div className="hsrp-plate" title="High Security Registration Plate (HSRP)">
+                                <div className="hsrp-plate-strip">
+                                  <span>IND</span>
+                                </div>
+                                <span className="hsrp-plate-number">{vehicle.registrationNumber}</span>
+                              </div>
+
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Category */}
+                      <td>
+                        <span className="font-semibold text-slate-800 text-xs">
+                          {getCategoryLabel(vehicle.vehicleType)}
+                        </span>
+                      </td>
+
+                      {/* Transmission & Fuel */}
+                      <td>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {getFuelBadge(vehicle.fuelType)}
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 capitalize">
+                            {vehicle.transmission}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Status Badge */}
+                      <td className="text-center">
+                        {getStatusBadge(vehicle.status)}
+                      </td>
+
+                      {/* Action Buttons */}
+                      <td className="text-right">
+                        {deleteConfirmId === vehicle.id ? (
+                          <div className="inline-flex items-center gap-1.5 bg-rose-50 border border-rose-200 rounded-lg p-1">
+                            <span className="text-[10.5px] font-bold text-rose-700 px-1">Delete?</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onDeleteVehicle(vehicle.id);
+                                setDeleteConfirmId(null);
+                              }}
+                              className="p-1 rounded bg-rose-600 text-white hover:bg-rose-700 transition"
+                              title="Confirm delete"
+                            >
+                              <Check size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteConfirmId(null)}
+                              className="p-1 rounded text-slate-600 hover:bg-slate-200 transition"
+                              title="Cancel"
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEdit(vehicle)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
+                              title="Edit vehicle details"
+                            >
+                              <Edit2 size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteConfirmId(vehicle.id)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                              title="Remove vehicle from fleet"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
         ) : (
           /* Empty State */
           <div className="py-12 px-4 text-center">
@@ -548,9 +702,12 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
               <button
                 type="button"
                 onClick={handleOpenAdd}
-                className="btn-primary-indigo px-4 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                className="fleet-add-btn fleet-add-btn--center"
+                aria-label="Add Your First Corporate Vehicle"
               >
-                <Plus size={15} />
+                <span className="fleet-add-btn-icon" aria-hidden="true">
+                  <Plus size={15} strokeWidth={2.8} />
+                </span>
                 <span>Add Your First Vehicle</span>
               </button>
             )}

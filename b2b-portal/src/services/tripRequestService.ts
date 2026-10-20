@@ -247,6 +247,8 @@ export async function getTripRequestsApi(params?: {
   page?: number;
   limit?: number;
   status?: string;
+  vehicleId?: string;
+  date?: string;
 }): Promise<ListTripRequestsResponse> {
   const token = tokenStorage.getAccessToken();
   if (!token) {
@@ -261,6 +263,8 @@ export async function getTripRequestsApi(params?: {
   if (params?.page) query.append('page', String(params.page));
   if (params?.limit) query.append('limit', String(params.limit));
   if (params?.status) query.append('status', params.status);
+  if (params?.vehicleId) query.append('vehicleId', params.vehicleId);
+  if (params?.date) query.append('date', params.date);
 
   const url = `${API_ENDPOINTS.TRIP_REQUESTS.BASE}${query.toString() ? `?${query.toString()}` : ''}`;
 
@@ -288,6 +292,68 @@ export async function getTripRequestsApi(params?: {
   } catch (err) {
     if (err instanceof TripRequestApiError) throw err;
     throw new TripRequestApiError((err as Error).message || 'Error fetching trip requests', 500);
+  }
+}
+
+export interface GetVehicleScheduledTripsParams {
+  vehicleId: string;
+  date: string;
+  page?: number;
+  limit?: number;
+  status?: string;
+}
+
+/**
+ * Fetch existing scheduled trip requests for a specific vehicle on a given date.
+ * GET /api/v1/company/trip-requests?vehicleId=:vehicleId&date=:date&page=:page&limit=:limit
+ */
+export async function getVehicleScheduledTripsApi(
+  params: GetVehicleScheduledTripsParams
+): Promise<ListTripRequestsResponse> {
+  const token = tokenStorage.getAccessToken();
+  if (!token) {
+    throw new TripRequestApiError(
+      'Authentication session required. Please log in.',
+      401,
+      'UNAUTHORIZED'
+    );
+  }
+
+  const query = new URLSearchParams();
+  query.append('vehicleId', params.vehicleId.trim());
+  query.append('date', params.date.trim());
+  query.append('page', String(params.page || 1));
+  query.append('limit', String(params.limit || 5));
+  if (params.status) {
+    query.append('status', params.status);
+  }
+
+  const url = `${API_ENDPOINTS.TRIP_REQUESTS.BASE}?${query.toString()}`;
+
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    const isJson = (response.headers.get('content-type') || '').includes('application/json');
+    const responseData = isJson ? await response.json().catch(() => ({})) : {};
+
+    if (!response.ok || responseData.success === false) {
+      parseApiError(
+        responseData,
+        response.status,
+        'Failed to fetch vehicle scheduled trips.'
+      );
+    }
+
+    return responseData as ListTripRequestsResponse;
+  } catch (err) {
+    if (err instanceof TripRequestApiError) throw err;
+    throw new TripRequestApiError((err as Error).message || 'Error fetching vehicle schedule', 500);
   }
 }
 

@@ -494,16 +494,6 @@ export const BookDriverPage: React.FC = () => {
 
         {/* Booking Page Body */}
         <main className="booking-page-container">
-          {/* Page Header Row */}
-          <div className="booking-header-row">
-            <div className="booking-header-left">
-              <h1 className="booking-title">Create Driver Order</h1>
-              <p className="booking-subtitle">
-                Request a verified professional driver for company transit, vehicle relocation, staff commute, or executive duties.
-              </p>
-            </div>
-          </div>
-
           {/* Main 2-Column Booking Content */}
           <div className="booking-main-grid">
             {/* Left Column: Multi-step Form Blocks */}

@@ -5,6 +5,7 @@ import type { CompanyVehicle } from '../dashboard/fleetTypes';
 import type { TripRequestData } from '../../services/tripRequestService';
 import { LocationPickerModal } from './LocationPickerModal';
 import { DraftsDropdown } from './DraftsDropdown';
+import { VehicleScheduleSection } from './VehicleScheduleSection';
 
 export interface BookingTransitModeSectionProps {
   transitMode?: TransitMode;
@@ -528,6 +529,17 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
                 <AlertCircle size={12} />
                 <span>{errors.selectedVehicle}</span>
               </p>
+            )}
+
+            {/* Extended Section: Vehicle Day Schedule & Booking Conflict Inspector */}
+            {selectedVehicleId && pickupDate && (
+              <VehicleScheduleSection
+                key={`${selectedVehicleId}_${pickupDate}`}
+                vehicleId={selectedVehicleId}
+                selectedVehicle={selectedVehicle}
+                date={pickupDate}
+                currentSelectedTime={pickupTime}
+              />
             )}
           </div>
         </div>

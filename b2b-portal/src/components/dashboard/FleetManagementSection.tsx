@@ -29,11 +29,13 @@ import { AddVehicleModal } from './AddVehicleModal';
 import { DeleteVehicleModal } from './DeleteVehicleModal';
 import { VehicleFilterDrawer, type FleetFilters } from './VehicleFilterDrawer';
 import { Pagination, toast } from '../ui';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/useAuthStore';
 import {
   getCompanyVehiclesApi,
+  updateCompanyVehicleApi,
   mapBackendVehicleToCompanyVehicle,
+  VehicleApiError,
   type GetVehiclesQueryParams,
   type VehiclesPagination,
 } from '../../services/vehicleService';
@@ -57,12 +59,14 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
   onDeleteVehicle,
 }) => {
   const accessToken = useAuthStore((state) => state.accessToken);
+  const queryClient = useQueryClient();
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<CompanyVehicle | null>(null);
   const [vehicleToDelete, setVehicleToDelete] = useState<CompanyVehicle | null>(null);
   const [isDeletingVehicle, setIsDeletingVehicle] = useState(false);
+  const [togglingVehicleId, setTogglingVehicleId] = useState<string | null>(null);
 
   // Search State with 400ms Debounce
   const [searchQuery, setSearchQuery] = useState('');
@@ -197,15 +201,14 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
     searchQuery.trim() !== debouncedSearch.trim() ||
     (isFetching && !isBackendLoading);
 
-  // KPI Computations from full fleet list
+  // KPI Computations from full fleet list (Total, Available, On Trip)
   const fullFleetList = initialVehicles.length > 0 ? initialVehicles : displayedVehicles;
   const stats = useMemo(() => {
     const total = fullFleetList.length;
     const available = fullFleetList.filter((v) => v.status === 'available').length;
     const onTrip = fullFleetList.filter((v) => v.status === 'on_trip').length;
-    const evCount = fullFleetList.filter((v) => v.fuelType === 'electric').length;
 
-    return { total, available, onTrip, evCount };
+    return { total, available, onTrip };
   }, [fullFleetList]);
 
   const handleOpenAdd = () => {
@@ -226,20 +229,71 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
     }
   };
 
+  const handleToggleAvailability = async (vehicle: CompanyVehicle) => {
+    const newAvailable = vehicle.status !== 'available';
+    setTogglingVehicleId(vehicle.id);
+    try {
+      const response = await updateCompanyVehicleApi(
+        vehicle.id,
+        { isAvailable: newAvailable },
+        accessToken || undefined
+      );
+      const updatedVehicle = mapBackendVehicleToCompanyVehicle(response.data.vehicle);
+      onEditVehicle(updatedVehicle);
+      queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+      toast.success(
+        newAvailable ? 'Vehicle Available' : 'Vehicle Unavailable',
+        `${vehicle.makeAndModel} (${vehicle.registrationNumber}) is now ${
+          newAvailable ? 'available for dispatch' : 'marked as unavailable'
+        }.`
+      );
+    } catch (err: unknown) {
+      if (err instanceof VehicleApiError) {
+        if (err.statusCode === 404) {
+          toast.error(
+            'Vehicle Not Found (404)',
+            err.message || 'The vehicle does not exist, belongs to another company, or was already deleted.'
+          );
+        } else if (err.statusCode === 401) {
+          toast.error('Unauthorized (401)', err.message);
+        } else {
+          toast.error('Update Failed', err.message);
+        }
+      } else {
+        toast.error('Update Failed', (err as Error).message || 'Unable to update vehicle availability.');
+      }
+    } finally {
+      setTogglingVehicleId(null);
+    }
+  };
+
   const handleConfirmDelete = async (vehicle: CompanyVehicle) => {
     try {
       setIsDeletingVehicle(true);
       await onDeleteVehicle(vehicle.id);
-      toast.info(
-        'Vehicle Removed',
-        `${vehicle.makeAndModel} (${vehicle.registrationNumber}) has been removed from your corporate fleet.`
+      toast.success(
+        'Vehicle Deleted',
+        `${vehicle.makeAndModel} (${vehicle.registrationNumber}) has been deleted successfully.`
       );
       setVehicleToDelete(null);
     } catch (err: unknown) {
-      toast.error(
-        'Deletion Failed',
-        (err as Error).message || 'Unable to delete vehicle. Please try again.'
-      );
+      if (err instanceof VehicleApiError) {
+        if (err.statusCode === 404) {
+          toast.error(
+            'Vehicle Not Found (404)',
+            err.message || 'The vehicle does not exist, belongs to another company, or was already deleted.'
+          );
+        } else if (err.statusCode === 401) {
+          toast.error('Unauthorized (401)', err.message);
+        } else {
+          toast.error('Deletion Failed', err.message);
+        }
+      } else {
+        toast.error(
+          'Deletion Failed',
+          (err as Error).message || 'Unable to delete vehicle. Please try again.'
+        );
+      }
     } finally {
       setIsDeletingVehicle(false);
     }
@@ -365,73 +419,38 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
         </button>
       </div>
 
-      {/* 2. Fleet KPI Summary Cards */}
+      {/* 2. Fleet KPI Summary Cards (Minimal, Focused & Compact) */}
       <section className="kpi-cards-grid kpi-3-cols" aria-label="Fleet Key Performance Indicators">
-        {/* Total Fleet */}
-        <div className="kpi-card">
-          <div>
-            <div className="kpi-top-row">
-              <div className="kpi-icon-container bg-indigo-50 text-[#3B50F0]">
-                <CarFront size={18} />
-              </div>
-              <span className="kpi-highlight-tag text-indigo-600">All Units</span>
-            </div>
-            <div className="kpi-title">Total Fleet</div>
-            <div className="kpi-metric-row">
-              <span className="kpi-big-value">{stats.total}</span>
-              <span className="text-[11px] text-slate-500 font-medium">Registered</span>
-            </div>
-            <p className="kpi-desc text-slate-500">Corporate vehicles on roster</p>
+        {/* Total Registered Vehicles */}
+        <div className="fleet-stat-card">
+          <div className="fleet-stat-icon-wrap bg-indigo-50 text-[#3B50F0]">
+            <CarFront size={16} />
           </div>
-          <div className="kpi-footer-row">
-            <span className="flex items-center gap-1 text-indigo-600 font-semibold">
-              <Sparkles size={11} /> {stats.evCount} Eco-tier EV units
-            </span>
+          <div className="fleet-stat-content">
+            <span className="fleet-stat-label">Total Registered</span>
+            <span className="fleet-stat-value text-slate-900">{stats.total}</span>
           </div>
         </div>
 
         {/* Available Now */}
-        <div className="kpi-card">
-          <div>
-            <div className="kpi-top-row">
-              <div className="kpi-icon-container bg-emerald-50 text-emerald-600">
-                <CheckCircle2 size={18} />
-              </div>
-              <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span>Ready</span>
-              </div>
-            </div>
-            <div className="kpi-title">Available Now</div>
-            <div className="kpi-metric-row">
-              <span className="kpi-big-value text-emerald-600">{stats.available}</span>
-              <span className="kpi-highlight-tag text-emerald-600">Dispatch Ready</span>
-            </div>
-            <p className="kpi-desc text-slate-500">Idle in hub or company bays</p>
+        <div className="fleet-stat-card">
+          <div className="fleet-stat-icon-wrap bg-emerald-50 text-emerald-600">
+            <CheckCircle2 size={16} />
           </div>
-          <div className="kpi-footer-row text-emerald-700">
-            <span>Instant chauffeur matching active</span>
+          <div className="fleet-stat-content">
+            <span className="fleet-stat-label">Available Now</span>
+            <span className="fleet-stat-value text-emerald-600">{stats.available}</span>
           </div>
         </div>
 
-        {/* On Active Trips */}
-        <div className="kpi-card">
-          <div>
-            <div className="kpi-top-row">
-              <div className="kpi-icon-container bg-blue-50 text-blue-600">
-                <Clock size={18} />
-              </div>
-              <span className="kpi-highlight-tag text-blue-600">In Transit</span>
-            </div>
-            <div className="kpi-title">On Active Trips</div>
-            <div className="kpi-metric-row">
-              <span className="kpi-big-value text-blue-600">{stats.onTrip}</span>
-              <span className="kpi-highlight-tag text-blue-600">En Route</span>
-            </div>
-            <p className="kpi-desc text-slate-500">Actively carrying passengers</p>
+        {/* In Transit / On Trip */}
+        <div className="fleet-stat-card">
+          <div className="fleet-stat-icon-wrap bg-blue-50 text-blue-600">
+            <Clock size={16} />
           </div>
-          <div className="kpi-footer-row text-blue-700">
-            <span>Live telemetry &amp; GPS tracked</span>
+          <div className="fleet-stat-content">
+            <span className="fleet-stat-label">In Transit / On Trip</span>
+            <span className="fleet-stat-value text-blue-600">{stats.onTrip}</span>
           </div>
         </div>
       </section>
@@ -493,10 +512,11 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
               <button
                 type="button"
                 onClick={resetFilters}
-                className="h-[38px] px-3 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
-                title="Reset all filters and search"
+                className="fleet-reset-btn"
+                title="Reset search and all filters"
+                aria-label="Reset search and all active filters"
               >
-                <RotateCcw size={13} />
+                <RotateCcw size={13.5} />
                 <span>Reset</span>
               </button>
             )}
@@ -636,7 +656,23 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                       <CategoryIcon size={13} className="text-[#3B50F0] shrink-0" />
                       <span>{getCategoryLabel(vehicle.vehicleType)}</span>
                     </div>
-                    {getStatusBadge(vehicle.status)}
+                    <button
+                      type="button"
+                      onClick={() => handleToggleAvailability(vehicle)}
+                      disabled={togglingVehicleId === vehicle.id}
+                      className="cursor-pointer transition hover:opacity-80 active:scale-95 focus:outline-hidden disabled:opacity-60"
+                      title={`Click to mark as ${vehicle.status === 'available' ? 'unavailable' : 'available'}`}
+                      aria-label={`Toggle dispatch status for ${vehicle.makeAndModel}`}
+                    >
+                      {togglingVehicleId === vehicle.id ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                          <Loader2 size={12} className="animate-spin text-[#3B50F0]" />
+                          Updating...
+                        </span>
+                      ) : (
+                        getStatusBadge(vehicle.status)
+                      )}
+                    </button>
                   </div>
 
                   {/* Body: Vehicle Make/Model, HSRP Plate */}
@@ -697,39 +733,52 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
           </div>
         ) : (
           /* Empty State */
-          <div className="py-12 px-4 text-center">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center mx-auto mb-3">
-              <CarFront size={24} />
+          <div className="fleet-empty-state">
+            <div className="fleet-empty-icon-wrap" aria-hidden="true">
+              {hasActiveFilters ? <Search size={22} strokeWidth={2.2} /> : <CarFront size={22} strokeWidth={2.2} />}
             </div>
-            <h3 className="text-sm font-bold text-slate-800 mb-1">
-              {hasActiveFilters ? 'No vehicles match your active filters' : 'No corporate vehicles registered'}
+            <h3 className="fleet-empty-title">
+              {hasActiveFilters ? (
+                searchQuery.trim() ? (
+                  <>No vehicles found for &ldquo;<span className="text-indigo-600">{searchQuery.trim()}</span>&rdquo;</>
+                ) : (
+                  'No vehicles match your active filters'
+                )
+              ) : (
+                'No corporate vehicles registered'
+              )}
             </h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto mb-4">
+            <p className="fleet-empty-desc">
               {hasActiveFilters
-                ? 'Try adjusting your search query, powertrain type, or operational status.'
-                : 'Register your company fleet vehicles to enable automated chauffeur matching.'}
+                ? 'Try checking for spelling errors, clearing specific filter tags above, or reset your search criteria.'
+                : 'Register company-owned or leased vehicles to unlock automated chauffeur matching and instant corporate dispatch.'}
             </p>
-            {hasActiveFilters ? (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="px-4 py-2 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition cursor-pointer"
-              >
-                Clear All Filters
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleOpenAdd}
-                className="fleet-add-btn fleet-add-btn--center"
-                aria-label="Add Your First Corporate Vehicle"
-              >
-                <span className="fleet-add-btn-icon" aria-hidden="true">
-                  <Plus size={15} strokeWidth={2.8} />
-                </span>
-                <span>Add Your First Vehicle</span>
-              </button>
-            )}
+            <div className="fleet-empty-actions">
+              {hasActiveFilters ? (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="fleet-empty-clear-btn"
+                  title="Clear all active search and filter criteria"
+                  aria-label="Clear all active search and filter criteria"
+                >
+                  <RotateCcw size={13.5} />
+                  <span>Clear All Filters</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleOpenAdd}
+                  className="fleet-add-btn"
+                  aria-label="Add Your First Corporate Vehicle"
+                >
+                  <span className="fleet-add-btn-icon" aria-hidden="true">
+                    <Plus size={15} strokeWidth={2.8} />
+                  </span>
+                  <span>Add First Vehicle</span>
+                </button>
+              )}
+            </div>
           </div>
         )}
 

@@ -422,8 +422,208 @@ export async function getCompanyVehiclesApi(
 }
 
 /**
- * Sends a DELETE request to remove a vehicle from the company fleet.
+ * Request payload for PATCH /api/v1/company/vehicles/:id.
+ * Accepted fields: makeAndModel, registrationNumber, transmission, fuelType, vehicleType, isAvailable.
+ * Only fields being changed need to be sent. At least one field is required.
+ * Unrecognized or extra fields are strictly rejected with 400 VALIDATION_ERROR.
+ */
+export interface UpdateVehiclePayload {
+  makeAndModel?: string;
+  registrationNumber?: string;
+  transmission?: VehicleTransmission;
+  fuelType?: VehicleFuelType;
+  vehicleType?: VehicleCategory;
+  isAvailable?: boolean;
+}
+
+export interface UpdateVehicleApiResponse {
+  success: boolean;
+  statusCode?: number;
+  message: string;
+  data: {
+    vehicle: BackendVehicle;
+  };
+}
+
+/**
+ * Updates one or more vehicle fields.
+ * Endpoint: PATCH /api/v1/company/vehicles/:id
+ * Headers: Authorization: Bearer <companyAccessToken>, Content-Type: application/json
+ * 
+ * Only fields being changed are sent. Unrecognized fields are omitted.
+ * Returns 200 OK and the updated vehicle upon success.
+ */
+export async function updateCompanyVehicleApi(
+  vehicleId: string,
+  payload: UpdateVehiclePayload,
+  explicitToken?: string
+): Promise<UpdateVehicleApiResponse> {
+  const token = explicitToken || tokenStorage.getAccessToken();
+
+  if (!token) {
+    throw new VehicleApiError(
+      'The Company Access Token is absent, invalid, or expired.',
+      401,
+      'UNAUTHORIZED'
+    );
+  }
+
+  // Build strict body with only recognized, provided fields
+  const strictBody: Record<string, any> = {};
+
+  if (payload.makeAndModel !== undefined) {
+    strictBody.makeAndModel = payload.makeAndModel.trim();
+  }
+  if (payload.registrationNumber !== undefined) {
+    strictBody.registrationNumber = payload.registrationNumber.trim().toUpperCase();
+  }
+  if (payload.transmission !== undefined) {
+    strictBody.transmission = payload.transmission;
+  }
+  if (payload.fuelType !== undefined) {
+    strictBody.fuelType = payload.fuelType;
+  }
+  if (payload.vehicleType !== undefined) {
+    strictBody.vehicleType = payload.vehicleType;
+  }
+  if (payload.isAvailable !== undefined) {
+    strictBody.isAvailable = Boolean(payload.isAvailable);
+  }
+
+  // At least one field is required
+  if (Object.keys(strictBody).length === 0) {
+    throw new VehicleApiError(
+      'At least one vehicle field is required to update.',
+      400,
+      'VALIDATION_ERROR'
+    );
+  }
+
+  const url = `${API_ENDPOINTS.COMPANY.VEHICLES}/${encodeURIComponent(vehicleId)}`;
+  console.log('[Vehicle API] PATCH request to:', url, strictBody);
+
+  try {
+    const response = await fetch(url, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${token.trim()}`,
+        'ngrok-skip-browser-warning': 'true',
+      },
+      body: JSON.stringify(strictBody),
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+
+    const data: any = isJson
+      ? await response.json().catch(() => ({}))
+      : await response.text().then((text) => ({ message: text }));
+
+    console.log('[Vehicle API] PATCH response (status ' + response.status + '):', data);
+
+    // 1. Success (200 OK)
+    if (response.ok && data.success !== false) {
+      return data as UpdateVehicleApiResponse;
+    }
+
+    // 2. Handle 400 VALIDATION_ERROR
+    if (response.status === 400 || data.error?.code === 'VALIDATION_ERROR') {
+      const fieldErrors: Record<string, string> = {};
+      const details: VehicleApiErrorDetail[] = Array.isArray(data.error?.details)
+        ? data.error.details
+        : [];
+
+      details.forEach((d) => {
+        if (d.field && d.message) {
+          fieldErrors[d.field] = d.message;
+        }
+      });
+
+      const message =
+        details.length > 0
+          ? details.map((d) => (d.field ? `${d.field}: ${d.message}` : d.message)).join('. ')
+          : data.error?.message || data.message || 'Request payload validation failed.';
+
+      throw new VehicleApiError(
+        message,
+        400,
+        data.error?.code || 'VALIDATION_ERROR',
+        details,
+        fieldErrors
+      );
+    }
+
+    // 3. Handle 401 UNAUTHORIZED
+    if (response.status === 401 || data.error?.code === 'UNAUTHORIZED') {
+      throw new VehicleApiError(
+        data.error?.message || 'The Company Access Token is absent, invalid, or expired.',
+        401,
+        'UNAUTHORIZED'
+      );
+    }
+
+    // 4. Handle 404 NOT_FOUND
+    if (response.status === 404 || data.error?.code === 'NOT_FOUND') {
+      throw new VehicleApiError(
+        data.error?.message || 'The vehicle does not exist, belongs to another company, or was already deleted.',
+        404,
+        'NOT_FOUND'
+      );
+    }
+
+    // 5. Handle 409 CONFLICT
+    if (response.status === 409 || data.error?.code === 'CONFLICT') {
+      const message =
+        data.error?.message ||
+        `The registration number "${strictBody.registrationNumber || ''}" is already registered. Registration numbers are unique across the platform.`;
+
+      throw new VehicleApiError(message, 409, 'CONFLICT', undefined, {
+        registrationNumber: message,
+      });
+    }
+
+    // 6. Generic HTTP errors
+    const errorMessage =
+      data.error?.message ||
+      data.message ||
+      `Server returned error ${response.status}: ${response.statusText || 'Unable to update vehicle'}`;
+
+    throw new VehicleApiError(
+      errorMessage,
+      response.status,
+      data.error?.code || 'SERVER_ERROR'
+    );
+  } catch (err: unknown) {
+    if (err instanceof VehicleApiError) {
+      throw err;
+    }
+
+    if (err instanceof TypeError && err.message.includes('fetch')) {
+      throw new VehicleApiError(
+        'Unable to reach the vehicles API server. Please check your network connection.',
+        503,
+        'NETWORK_ERROR'
+      );
+    }
+
+    throw new VehicleApiError(
+      (err as Error).message || 'An unexpected error occurred while updating the vehicle.',
+      500,
+      'UNKNOWN_ERROR'
+    );
+  }
+}
+
+/**
+ * Sends a DELETE request to soft delete a vehicle from the company fleet.
  * Endpoint: DELETE /api/v1/company/vehicles/:id
+ * Headers: Authorization: Bearer <companyAccessToken>
+ * 
+ * Returns 200 OK with message "Vehicle deleted successfully."
+ * The record remains in the database with a deletion timestamp,
+ * but is excluded from future list, update, and delete calls.
  */
 export async function deleteCompanyVehicleApi(
   vehicleId: string,
@@ -433,7 +633,7 @@ export async function deleteCompanyVehicleApi(
 
   if (!token) {
     throw new VehicleApiError(
-      'Company Access Token is absent or expired. Please sign in again.',
+      'The Company Access Token is absent, invalid, or expired.',
       401,
       'UNAUTHORIZED'
     );
@@ -459,13 +659,60 @@ export async function deleteCompanyVehicleApi(
       ? await response.json().catch(() => ({}))
       : await response.text().then((text) => ({ message: text }));
 
+    console.log('[Vehicle API] DELETE response (status ' + response.status + '):', data);
+
+    // 1. Success (200 OK)
     if (response.ok && data.success !== false) {
       return {
         success: true,
-        message: data.message || 'Vehicle removed successfully.',
+        message: data.message || 'Vehicle deleted successfully.',
       };
     }
 
+    // 2. Handle 400 VALIDATION_ERROR
+    if (response.status === 400 || data.error?.code === 'VALIDATION_ERROR') {
+      const details = Array.isArray(data.error?.details) ? data.error.details : [];
+      const message =
+        details.length > 0
+          ? details.map((d: any) => (d.field ? `${d.field}: ${d.message}` : d.message)).join('. ')
+          : data.error?.message || data.message || 'Request validation failed for vehicle deletion.';
+
+      throw new VehicleApiError(
+        message,
+        400,
+        data.error?.code || 'VALIDATION_ERROR',
+        details
+      );
+    }
+
+    // 3. Handle 401 UNAUTHORIZED
+    if (response.status === 401 || data.error?.code === 'UNAUTHORIZED') {
+      throw new VehicleApiError(
+        data.error?.message || 'The Company Access Token is absent, invalid, or expired.',
+        401,
+        'UNAUTHORIZED'
+      );
+    }
+
+    // 4. Handle 404 NOT_FOUND
+    if (response.status === 404 || data.error?.code === 'NOT_FOUND') {
+      throw new VehicleApiError(
+        data.error?.message || 'The vehicle does not exist, belongs to another company, or was already deleted.',
+        404,
+        'NOT_FOUND'
+      );
+    }
+
+    // 5. Handle 409 CONFLICT
+    if (response.status === 409 || data.error?.code === 'CONFLICT') {
+      throw new VehicleApiError(
+        data.error?.message || 'Conflict occurred while attempting to delete vehicle.',
+        409,
+        'CONFLICT'
+      );
+    }
+
+    // 6. Generic HTTP errors
     throw new VehicleApiError(
       data.error?.message || data.message || `Failed to delete vehicle (${response.status})`,
       response.status,
@@ -475,6 +722,15 @@ export async function deleteCompanyVehicleApi(
     if (err instanceof VehicleApiError) {
       throw err;
     }
+
+    if (err instanceof TypeError && err.message.includes('fetch')) {
+      throw new VehicleApiError(
+        'Unable to reach the vehicles API server. Please check your network connection.',
+        503,
+        'NETWORK_ERROR'
+      );
+    }
+
     throw new VehicleApiError(
       (err as Error).message || 'An unexpected error occurred while deleting the vehicle.',
       500,
@@ -482,5 +738,6 @@ export async function deleteCompanyVehicleApi(
     );
   }
 }
+
 
 

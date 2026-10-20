@@ -22,8 +22,10 @@ import {
 } from './fleetTypes';
 import {
   addCompanyVehicleApi,
+  updateCompanyVehicleApi,
   VehicleApiError,
   mapBackendVehicleToCompanyVehicle,
+  type UpdateVehiclePayload,
 } from '../../services/vehicleService';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '../ui';
@@ -106,6 +108,9 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
   );
   const [fuelType, setFuelType] = useState<VehicleFuelType | ''>(
     editingVehicle?.fuelType || ''
+  );
+  const [isAvailable, setIsAvailable] = useState<boolean>(
+    editingVehicle ? editingVehicle.status === 'available' : true
   );
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -212,23 +217,80 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
 
     setIsSubmitting(true);
 
-    // If editing existing vehicle specifications
+    // If editing existing vehicle specifications -> PATCH /api/v1/company/vehicles/:id
     if (editingVehicle) {
-      const vehicleData: CompanyVehicle = {
-        ...editingVehicle,
-        registrationNumber: registrationNumber.trim().toUpperCase(),
-        makeAndModel: makeAndModel.trim(),
-        vehicleType,
-        transmission,
-        fuelType,
-      };
-      onSave(vehicleData);
-      toast.success(
-        'Vehicle Updated',
-        `${vehicleData.makeAndModel} specifications have been successfully updated.`
-      );
-      setIsSubmitting(false);
-      onClose();
+      const updatePayload: UpdateVehiclePayload = {};
+      const trimmedModel = makeAndModel.trim();
+      const formattedPlate = registrationNumber.trim().toUpperCase();
+
+      if (trimmedModel !== editingVehicle.makeAndModel) {
+        updatePayload.makeAndModel = trimmedModel;
+      }
+      if (formattedPlate !== editingVehicle.registrationNumber) {
+        updatePayload.registrationNumber = formattedPlate;
+      }
+      if (transmission !== editingVehicle.transmission) {
+        updatePayload.transmission = transmission;
+      }
+      if (fuelType !== editingVehicle.fuelType) {
+        updatePayload.fuelType = fuelType;
+      }
+      if (vehicleType !== editingVehicle.vehicleType) {
+        updatePayload.vehicleType = vehicleType;
+      }
+      const currentIsAvailable = editingVehicle.status === 'available';
+      if (isAvailable !== currentIsAvailable) {
+        updatePayload.isAvailable = isAvailable;
+      }
+
+      // If no fields changed
+      if (Object.keys(updatePayload).length === 0) {
+        toast.info('No Changes', 'No vehicle specifications were modified.');
+        setIsSubmitting(false);
+        onClose();
+        return;
+      }
+
+      try {
+        const response = await updateCompanyVehicleApi(editingVehicle.id, updatePayload);
+        const updatedVehicle = mapBackendVehicleToCompanyVehicle(response.data.vehicle);
+
+        onSave(updatedVehicle);
+        queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+
+        toast.success(
+          response.message || 'Vehicle updated successfully.',
+          `${updatedVehicle.makeAndModel} (${updatedVehicle.registrationNumber}) has been updated.`
+        );
+        onClose();
+      } catch (err: unknown) {
+        if (err instanceof VehicleApiError) {
+          if (err.fieldErrors && Object.keys(err.fieldErrors).length > 0) {
+            setErrors((prev) => ({ ...prev, ...err.fieldErrors }));
+          }
+
+          const details = err.details?.map((d) => (d.field ? `${d.field}: ${d.message}` : d.message));
+
+          if (err.statusCode === 409) {
+            toast.error('Registration Conflict (409)', err.message, { details });
+          } else if (err.statusCode === 404) {
+            toast.error('Vehicle Not Found (404)', err.message);
+          } else if (err.statusCode === 400) {
+            toast.error('Validation Error (400)', err.message, { details });
+          } else if (err.statusCode === 401) {
+            toast.error('Unauthorized (401)', err.message);
+          } else {
+            toast.error('Failed to Update Vehicle', err.message, { details });
+          }
+        } else {
+          toast.error(
+            'Error Updating Vehicle',
+            (err as Error).message || 'An unexpected error occurred while updating the vehicle.'
+          );
+        }
+      } finally {
+        setIsSubmitting(false);
+      }
       return;
     }
 
@@ -240,7 +302,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
         transmission,
         fuelType,
         vehicleType,
-        isAvailable: true,
+        isAvailable,
       });
 
       // 1. Success handling (201 Created)
@@ -513,6 +575,37 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
               <AlertCircle size={12} /> {errors.vehicleType}
             </span>
           )}
+        </div>
+
+        {/* 4. Operational Dispatch Availability */}
+        <div className="fleet-form-group">
+          <label className="fleet-label">
+            <span>Operational Dispatch Status</span>
+          </label>
+          <div className="fleet-segmented-control">
+            <button
+              type="button"
+              onClick={() => setIsAvailable(true)}
+              className={`fleet-segment-btn ${isAvailable ? 'active' : ''}`}
+            >
+              {isAvailable && <Check size={13} />}
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+                Available for Dispatch
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsAvailable(false)}
+              className={`fleet-segment-btn ${!isAvailable ? 'active' : ''}`}
+            >
+              {!isAvailable && <Check size={13} />}
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-slate-400 inline-block" />
+                Unavailable / Off Duty
+              </span>
+            </button>
+          </div>
         </div>
       </form>
 

@@ -93,15 +93,25 @@ export const CompanyDashboardPage: React.FC = () => {
   const [selectedRequest, setSelectedRequest] = useState<TransportRequest | null>(null);
   const [helpNoticeModal, setHelpNoticeModal] = useState<boolean>(false);
 
-  const handleAddVehicle = (_newVehicle: CompanyVehicle) => {
+  const handleAddVehicle = (newVehicle: CompanyVehicle) => {
+    queryClient.setQueryData<CompanyVehicle[]>(['companyVehicles', accessToken], (old = []) => [
+      newVehicle,
+      ...old,
+    ]);
     queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
   };
 
-  const handleEditVehicle = (_updatedVehicle: CompanyVehicle) => {
+  const handleEditVehicle = (updatedVehicle: CompanyVehicle) => {
+    queryClient.setQueryData<CompanyVehicle[]>(['companyVehicles', accessToken], (old = []) =>
+      old.map((v) => (v.id === updatedVehicle.id ? updatedVehicle : v))
+    );
     queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
   };
 
   const handleDeleteVehicle = async (vehicleId: string) => {
+    // Snapshot previous cache state for rollback
+    const previousVehicles = queryClient.getQueryData<CompanyVehicle[]>(['companyVehicles', accessToken]);
+
     // Optimistically update React Query cache
     queryClient.setQueryData<CompanyVehicle[]>(['companyVehicles', accessToken], (old = []) =>
       old.filter((v) => v.id !== vehicleId)
@@ -112,7 +122,11 @@ export const CompanyDashboardPage: React.FC = () => {
         await deleteCompanyVehicleApi(vehicleId, accessToken);
       }
     } catch (err) {
-      console.warn('Backend DELETE vehicle warning:', err);
+      // Revert cache on error
+      if (previousVehicles) {
+        queryClient.setQueryData(['companyVehicles', accessToken], previousVehicles);
+      }
+      throw err;
     } finally {
       queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
     }

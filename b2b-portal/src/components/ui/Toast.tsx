@@ -95,46 +95,46 @@ const ToastCard: React.FC<ToastCardProps> = ({ toast, onDismiss }) => {
       aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      className={`relative overflow-hidden pointer-events-auto bg-white/95 backdrop-blur-md rounded-xl border ${config.borderColor} shadow-xl transition-all duration-300 transform translate-y-0 opacity-100 hover:shadow-2xl`}
+      className={`relative overflow-hidden pointer-events-auto bg-white/95 backdrop-blur-md rounded-lg border ${config.borderColor} shadow-lg transition-all duration-300 transform translate-y-0 opacity-100 hover:shadow-xl`}
       style={{
         boxShadow:
-          '0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.08)',
+          '0 8px 20px -4px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.05), 0 0 0 1px rgba(15, 23, 42, 0.06)',
       }}
     >
-      <div className="p-3.5 sm:p-4 flex items-start gap-3">
+      <div className="p-2.5 sm:p-3 flex items-start gap-2.5">
         {/* Type Icon */}
         <div
-          className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${config.iconBg}`}
+          className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${config.iconBg}`}
         >
-          <IconComponent size={20} style={{ color: config.iconColor }} />
+          <IconComponent size={14} style={{ color: config.iconColor }} />
         </div>
 
         {/* Content */}
         <div className="flex-1 min-w-0 pr-1">
-          <div className="flex items-center gap-2 mb-0.5">
-            <h4 className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+          <div className="flex items-center gap-1.5 mb-0.5">
+            <h4 className="text-xs font-semibold text-slate-900 truncate">
               {toast.title}
             </h4>
             <span
-              className={`inline-flex px-1.5 py-0.2 text-[10px] font-bold rounded uppercase border ${config.badgeClass}`}
+              className={`inline-flex px-1 py-0.2 text-[9px] font-semibold rounded uppercase border ${config.badgeClass}`}
             >
               {config.badgeText}
             </span>
           </div>
 
           {toast.message && (
-            <p className="text-[12px] sm:text-[13px] text-slate-600 leading-snug break-words">
+            <p className="text-[11.5px] text-slate-600 leading-snug break-words">
               {toast.message}
             </p>
           )}
 
           {/* Detailed field errors or bullet points if present */}
           {toast.details && toast.details.length > 0 && (
-            <ul className="mt-2 space-y-1 bg-slate-50/80 rounded-lg p-2 border border-slate-100">
+            <ul className="mt-1.5 space-y-0.5 bg-slate-50/80 rounded-md p-1.5 border border-slate-100">
               {toast.details.map((detail, idx) => (
                 <li
                   key={idx}
-                  className="text-[11.5px] text-slate-700 flex items-start gap-1.5 leading-tight"
+                  className="text-[11px] text-slate-700 flex items-start gap-1 leading-tight"
                 >
                   <span className="text-rose-500 font-bold">•</span>
                   <span>{detail}</span>
@@ -148,16 +148,16 @@ const ToastCard: React.FC<ToastCardProps> = ({ toast, onDismiss }) => {
         <button
           type="button"
           onClick={() => onDismiss(toast.id)}
-          className="text-slate-400 hover:text-slate-700 hover:bg-slate-100 p-1 rounded-md transition-colors shrink-0"
+          className="text-slate-400 hover:text-slate-700 hover:bg-slate-100 p-0.5 rounded transition-colors shrink-0"
           aria-label="Dismiss notification"
         >
-          <X size={15} />
+          <X size={13} />
         </button>
       </div>
 
       {/* Progress Bar indicator */}
       {duration > 0 && (
-        <div className="w-full bg-slate-100 h-1 overflow-hidden">
+        <div className="w-full bg-slate-100 h-0.5 overflow-hidden">
           <div
             className={`h-full transition-all duration-75 ease-linear ${config.progressBarColor}`}
             style={{ width: `${progress}%` }}
@@ -177,7 +177,7 @@ export const ToastContainer: React.FC = () => {
   return (
     <aside
       aria-label="Notifications"
-      className="fixed top-5 right-5 z-[99999] flex flex-col gap-2.5 max-w-[420px] w-full pointer-events-none px-4 sm:px-0"
+      className="fixed top-5 right-5 z-[99999] flex flex-col gap-2 max-w-[350px] w-full pointer-events-none px-3 sm:px-0"
     >
       {toasts.map((item) => (
         <ToastCard key={item.id} toast={item} onDismiss={removeToast} />

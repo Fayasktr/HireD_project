@@ -59,21 +59,21 @@ export const B2BTable: React.FC<B2BTableProps> = ({
   }
 
   return (
-    <div className="overflow-x-auto -mx-6 sm:-mx-8">
+    <div className="overflow-x-auto">
       <table className="w-full text-left text-sm border-collapse min-w-[760px]">
         <thead>
-          <tr className="border-b border-gray-100 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-            <th className="py-4 px-6 sm:px-8">COMPANY</th>
-            <th className="py-4 px-6">CONTACT</th>
-            <th className="py-4 px-6">
+          <tr className="border-b border-gray-100 text-[11px] font-semibold uppercase tracking-wider text-text-muted bg-gray-50/70">
+            <th className="py-3.5 px-6">COMPANY</th>
+            <th className="py-3.5 px-6">CONTACT</th>
+            <th className="py-3.5 px-6">
               <div>PAYOUT SPLIT</div>
               <div className="text-[10px] text-gray-400 font-normal lowercase tracking-normal">
                 driver / company
               </div>
             </th>
-            <th className="py-4 px-6">STATUS</th>
-            <th className="py-4 px-6">CREATED</th>
-            <th className="py-4 px-6 sm:px-8 text-right">ACTIONS</th>
+            <th className="py-3.5 px-6">STATUS</th>
+            <th className="py-3.5 px-6">CREATED</th>
+            <th className="py-3.5 px-6 text-right">ACTIONS</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-100">
@@ -85,11 +85,11 @@ export const B2BTable: React.FC<B2BTableProps> = ({
             return (
               <tr
                 key={company.id}
-                className="hover:bg-gray-50/60 transition-colors cursor-pointer group"
+                className="hover:bg-indigo-50/15 transition-colors cursor-pointer group"
                 onClick={() => onSelectCompany(company)}
               >
                 {/* Company Name, SPOC & GSTIN */}
-                <td className="py-5 px-6 sm:px-8 align-middle">
+                <td className="py-4 px-6 align-middle">
                   <div className="flex flex-col">
                     <span className="font-bold text-gray-900 text-sm tracking-tight group-hover:text-[#4F46E5] transition-colors">
                       {company.name}
@@ -104,7 +104,7 @@ export const B2BTable: React.FC<B2BTableProps> = ({
                 </td>
 
                 {/* SPOC Email & Phone */}
-                <td className="py-5 px-6 align-middle">
+                <td className="py-4 px-6 align-middle">
                   <div className="flex flex-col">
                     <span className="text-sm font-medium text-gray-700">
                       {company.spoc?.email || '—'}
@@ -116,7 +116,7 @@ export const B2BTable: React.FC<B2BTableProps> = ({
                 </td>
 
                 {/* Payout Split with Two-Tone Bar */}
-                <td className="py-5 px-6 align-middle">
+                <td className="py-4 px-6 align-middle">
                   <div className="flex flex-col gap-1.5 w-36">
                     <span className="font-extrabold text-sm text-gray-900">
                       {driverSplit} / {hiredSplit}
@@ -132,7 +132,7 @@ export const B2BTable: React.FC<B2BTableProps> = ({
                 </td>
 
                 {/* Status Pill Badge */}
-                <td className="py-5 px-6 align-middle">
+                <td className="py-4 px-6 align-middle">
                   <span
                     className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold ${
                       isActive
@@ -150,7 +150,7 @@ export const B2BTable: React.FC<B2BTableProps> = ({
                 </td>
 
                 {/* Created Date */}
-                <td className="py-5 px-6 align-middle text-xs text-gray-500 font-medium whitespace-nowrap">
+                <td className="py-4 px-6 align-middle text-xs text-gray-500 font-medium whitespace-nowrap">
                   {formatDate(company.createdAt)}
                 </td>
 

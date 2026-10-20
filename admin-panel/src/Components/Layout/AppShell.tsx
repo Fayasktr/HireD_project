@@ -99,9 +99,7 @@ export function AppShell() {
         <div className="flex-1 flex flex-col min-h-0">
           {/* Logo Header */}
           <div className="h-16 px-6 flex items-center border-b border-border gap-2 shrink-0">
-            <span className="text-xl font-bold tracking-tight text-text">
-              Hire<span className="text-primary">D</span>
-            </span>
+            <img src="/logo.png" alt="HireD" className="h-10 w-auto object-contain" />
             <span className="bg-primary/10 text-primary text-[10px] font-semibold tracking-wider px-2 py-0.5 rounded-full uppercase">
               OPS
             </span>

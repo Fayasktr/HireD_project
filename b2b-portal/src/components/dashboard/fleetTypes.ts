@@ -17,7 +17,6 @@ export interface CompanyVehicle {
   vehicleType: VehicleCategory;
   transmission: VehicleTransmission;
   fuelType: VehicleFuelType;
-  seatingCapacity: number;     // e.g. 4, 5, 7, 12
   status: VehicleStatus;
   addedAt?: string;
   vin?: string;
@@ -32,7 +31,6 @@ export const INITIAL_COMPANY_VEHICLES: CompanyVehicle[] = [
     vehicleType: 'suv',
     transmission: 'automatic',
     fuelType: 'diesel',
-    seatingCapacity: 7,
     status: 'on_trip',
     addedAt: '2026-09-15',
     notes: 'Assigned to Airport Executive Shuttle transfers',
@@ -44,7 +42,6 @@ export const INITIAL_COMPANY_VEHICLES: CompanyVehicle[] = [
     vehicleType: 'suv',
     transmission: 'automatic',
     fuelType: 'electric',
-    seatingCapacity: 5,
     status: 'available',
     addedAt: '2026-09-28',
     notes: 'Fast-charging ready, corporate eco-fleet tier',
@@ -56,7 +53,6 @@ export const INITIAL_COMPANY_VEHICLES: CompanyVehicle[] = [
     vehicleType: 'sedan',
     transmission: 'manual',
     fuelType: 'cng',
-    seatingCapacity: 4,
     status: 'available',
     addedAt: '2026-10-02',
     notes: 'City hub transit & short-distance client transport',
@@ -68,7 +64,6 @@ export const INITIAL_COMPANY_VEHICLES: CompanyVehicle[] = [
     vehicleType: 'luxury',
     transmission: 'automatic',
     fuelType: 'diesel',
-    seatingCapacity: 4,
     status: 'maintenance',
     addedAt: '2026-08-10',
     notes: 'Scheduled 30,000 km routine brake inspection & tire rotation',
@@ -80,7 +75,6 @@ export const INITIAL_COMPANY_VEHICLES: CompanyVehicle[] = [
     vehicleType: 'van',
     transmission: 'manual',
     fuelType: 'diesel',
-    seatingCapacity: 12,
     status: 'available',
     addedAt: '2026-10-10',
     notes: 'Campus inter-hub shuttle & delegation group transit',

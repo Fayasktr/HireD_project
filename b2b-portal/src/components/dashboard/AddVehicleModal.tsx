@@ -25,7 +25,6 @@ export interface AddVehicleModalProps {
 }
 
 interface CategoryConfigItem {
-  defaultSeats: number;
   title: string;
   subtitle: string;
   isCommon?: boolean;
@@ -34,38 +33,32 @@ interface CategoryConfigItem {
 
 const CATEGORY_CONFIG: Record<VehicleCategory, CategoryConfigItem> = {
   sedan: {
-    defaultSeats: 4,
     title: 'Executive Sedan',
     subtitle: 'Honda City, Dzire, Verna, Camry, Ciaz',
     icon: CarFront,
   },
   suv: {
-    defaultSeats: 7,
     title: 'SUV / MUV',
     subtitle: 'Innova Crysta / Hycross, Fortuner, XUV700, Creta',
     isCommon: true,
     icon: Car,
   },
   luxury: {
-    defaultSeats: 4,
     title: 'Luxury / Premium',
     subtitle: 'Mercedes E/C-Class, BMW 3/5 Series, Audi A4/A6',
     icon: Sparkles,
   },
   hatchback: {
-    defaultSeats: 4,
     title: 'Hatchback / Compact',
     subtitle: 'Swift, Baleno, i20, Tiago, Altroz',
     icon: CarFront,
   },
   van: {
-    defaultSeats: 12,
     title: 'Commercial Van / Shuttle',
     subtitle: 'Force Urbania, Traveller 12-16S, Toyota HiAce',
     icon: Users,
   },
   mpv: {
-    defaultSeats: 7,
     title: 'SUV / MUV',
     subtitle: 'Innova Crysta / Hycross, Fortuner, XUV700, Creta',
     icon: Car,
@@ -157,7 +150,6 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
       vehicleType,
       transmission,
       fuelType,
-      seatingCapacity: editingVehicle?.seatingCapacity || CATEGORY_CONFIG[vehicleType]?.defaultSeats || 4,
       status: editingVehicle?.status || 'available',
       addedAt: editingVehicle?.addedAt || new Date().toISOString().split('T')[0],
       notes: editingVehicle?.notes,

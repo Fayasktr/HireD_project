@@ -9,7 +9,6 @@ import {
   ShieldCheck,
   Zap,
   Fuel,
-  Users,
   CheckCircle2,
   AlertTriangle,
   Clock,
@@ -411,9 +410,8 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
               <thead>
                 <tr>
                   <th className="min-w-[240px]">Vehicle &amp; Registration</th>
-                  <th className="w-36">Category</th>
-                  <th className="min-w-[170px]">Powertrain &amp; Specs</th>
-                  <th className="w-24">Capacity</th>
+                  <th className="w-40">Category</th>
+                  <th className="min-w-[180px]">Powertrain &amp; Specs</th>
                   <th className="w-32 text-center">Status</th>
                   <th className="w-28 text-right">Actions</th>
                 </tr>
@@ -467,13 +465,6 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                       </div>
                     </td>
 
-                    {/* Seating Capacity */}
-                    <td>
-                      <div className="flex items-center gap-1 text-slate-700 font-semibold text-xs">
-                        <Users size={13} className="text-slate-400" />
-                        <span>{vehicle.seatingCapacity} Pax</span>
-                      </div>
-                    </td>
 
                     {/* Status Badge */}
                     <td className="text-center">

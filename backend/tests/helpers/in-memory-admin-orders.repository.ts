@@ -21,6 +21,7 @@ import {
   FindTriageOrdersParams,
   IAdminOrdersRepository,
   OrderStatus,
+  RejectOrderRepoInput,
   SuggestedDriverDto,
   TriageCompanySummaryDto,
   TriageOrderEntity,
@@ -315,6 +316,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       : null;
 
     const detailedTrip = this.detailedTrips.get(orderId);
+    const basicTrip = this.orderTrips.get(orderId);
     const tripDto: AdminOrderDetailTripDto | null = detailedTrip
       ? {
           id: detailedTrip.id,
@@ -327,6 +329,19 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
           scheduledAt: detailedTrip.scheduledAt.toISOString(),
           startedAt: detailedTrip.startedAt ? detailedTrip.startedAt.toISOString() : null,
           completedAt: detailedTrip.completedAt ? detailedTrip.completedAt.toISOString() : null,
+        }
+      : basicTrip
+      ? {
+          id: randomUUID(),
+          code: 'TRP-AUTOGEN',
+          status: basicTrip.status,
+          driverId: randomUUID(),
+          driverName: 'Assigned Driver',
+          driverPhone: '+919999999999',
+          vehicleNumber: null,
+          scheduledAt: new Date().toISOString(),
+          startedAt: null,
+          completedAt: null,
         }
       : null;
 
@@ -402,6 +417,8 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       updatedAt: order.updatedAt,
       company: companyDto,
       trip: tripDto,
+      rejectionReason: order.rejectionReason,
+      rejectionNotedAt: order.rejectionNotedAt,
     });
   }
 
@@ -444,6 +461,51 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       deliveryOtp: data.deliveryOtp,
       createdAt: existing.createdAt,
       updatedAt: new Date(),
+      rejectionReason: existing.rejectionReason,
+      rejectionNotedAt: existing.rejectionNotedAt,
+    });
+
+    this.orders.set(orderId, updated);
+    return updated;
+  }
+
+  public async rejectOrder(orderId: string, data: RejectOrderRepoInput): Promise<AdminOrderEntity> {
+    const existing = this.orders.get(orderId);
+    if (!existing) {
+      throw new Error(`Order ${orderId} not found in in-memory repository`);
+    }
+
+    const updated = new AdminOrderEntity({
+      id: existing.id,
+      code: existing.code,
+      status: data.status,
+      source: existing.source,
+      companyId: existing.companyId,
+      tripType: existing.tripType,
+      pickupAddress: existing.pickupAddress,
+      pickupLatitude: existing.pickupLatitude,
+      pickupLongitude: existing.pickupLongitude,
+      dropAddress: existing.dropAddress,
+      dropLatitude: existing.dropLatitude,
+      dropLongitude: existing.dropLongitude,
+      scheduledAt: existing.scheduledAt,
+      vehicleNeeded: existing.vehicleNeeded,
+      automatic: existing.automatic,
+      isElectric: existing.isElectric,
+      contactName: existing.contactName,
+      contactPhone: existing.contactPhone,
+      notes: existing.notes,
+      distanceKm: existing.distanceKm,
+      etaMinutes: existing.etaMinutes,
+      amount: existing.amount,
+      fareConfirmedAt: existing.fareConfirmedAt,
+      fareConfirmedBy: existing.fareConfirmedBy,
+      fareAdjustmentNote: existing.fareAdjustmentNote,
+      deliveryOtp: existing.deliveryOtp,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+      rejectionReason: data.rejectionReason,
+      rejectionNotedAt: data.rejectionNotedAt,
     });
 
     this.orders.set(orderId, updated);

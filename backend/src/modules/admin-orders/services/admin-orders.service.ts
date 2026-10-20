@@ -21,16 +21,23 @@ import {
   OrderDetailsWithSuggestionsDto,
   OrderStatus,
   OrderSource,
+  RejectAdminOrderDto,
+  RejectedOrderResponseDto,
   TriageOrdersResponseDto,
 } from '../types/admin-orders.types.js';
 import { NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
 import { estimateTransit } from '../../../shared/utils/distance.util.js';
+import { emailUtil, IEmailService } from '../../../shared/utils/email.util.js';
+import { logger } from '../../../shared/utils/logger.util.js';
 
 /**
  * Service orchestrating manual order intake, pricing desk assignments, and validation
  */
 export class AdminOrdersService implements IAdminOrdersService {
-  constructor(private readonly repo: IAdminOrdersRepository) {}
+  constructor(
+    private readonly repo: IAdminOrdersRepository,
+    private readonly emailService: IEmailService = emailUtil
+  ) {}
 
   /**
    * Generates a unique, collisions-checked order code formatted as ORD-YYYYMMDD-XXXX
@@ -258,5 +265,82 @@ export class AdminOrdersService implements IAdminOrdersService {
 
     return updatedOrder.toAcceptedJSON();
   }
+
+  /**
+   * Rejects an order with mandatory reason and attempts Brevo email dispatch (ADM-016 / US-036)
+   * - Retrieves order with company and trip details
+   * - Invariant checks:
+   *   - 404 if order does not exist
+   *   - 400 if order is already REJECTED
+   *   - 400 if order is ACCEPTED or assigned to an active trip (trip exists and status !== 'CANCELLED')
+   *   - 400 if order is in any state other than RECEIVED (e.g. DRAFT, CANCELLED)
+   * - Updates order status to REJECTED in database with reason and timestamp
+   * - Resiliently sends email via Brevo to corporate client contact email if available
+   * - Returns standardized RejectedOrderResponseDto
+   */
+  public async rejectOrder(
+    orderId: string,
+    dto: RejectAdminOrderDto
+  ): Promise<RejectedOrderResponseDto> {
+    const order = await this.repo.findOrderDetailsById(orderId);
+    if (!order) {
+      throw new NotFoundError('Order not found');
+    }
+
+    if (order.status === OrderStatus.REJECTED) {
+      throw new BadRequestError('Order is already rejected');
+    }
+
+    if (
+      order.status === OrderStatus.ACCEPTED ||
+      (order.trip !== null && order.trip.status !== 'CANCELLED')
+    ) {
+      throw new BadRequestError(
+        'Accepted or dispatched orders cannot be rejected; cancel the order instead'
+      );
+    }
+
+    if (order.status !== OrderStatus.RECEIVED) {
+      throw new BadRequestError('Order cannot be rejected in its current state');
+    }
+
+    const rejectionNotedAt = new Date();
+    const updatedOrder = await this.repo.rejectOrder(orderId, {
+      status: OrderStatus.REJECTED,
+      rejectionReason: dto.reason,
+      rejectionNotedAt,
+    });
+
+    let emailDispatched = false;
+    if (order.company?.contactEmail) {
+      try {
+        const emailResult = await this.emailService.sendOrderRejectionEmail({
+          toEmail: order.company.contactEmail,
+          toName: order.company.contactPerson || order.company.companyName,
+          companyName: order.company.companyName,
+          orderCode: order.code,
+          rejectionReason: dto.reason,
+        });
+
+        emailDispatched = emailResult.success === true;
+        if (!emailResult.success) {
+          logger.warn(
+            { orderId, orderCode: order.code, error: emailResult.error },
+            'Brevo order rejection email failed to dispatch'
+          );
+        }
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        logger.warn(
+          { orderId, orderCode: order.code, error: errorMessage },
+          'Unexpected exception during Brevo order rejection email dispatch'
+        );
+        emailDispatched = false;
+      }
+    }
+
+    return updatedOrder.toRejectedJSON(emailDispatched);
+  }
 }
+
 

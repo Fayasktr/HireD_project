@@ -175,3 +175,20 @@ export const acceptAdminOrderSchema = z
   .strict();
 
 export type AcceptAdminOrderInput = z.infer<typeof acceptAdminOrderSchema>;
+
+/**
+ * Zod validation schema for POST /api/v1/admin/orders/:id/reject
+ * Enforces defensive boundary validation with .strict() per GEMINI.md (ADM-016 / US-036).
+ */
+export const rejectAdminOrderSchema = z
+  .object({
+    reason: z
+      .string({ required_error: 'reason is required', invalid_type_error: 'reason must be a string' })
+      .trim()
+      .min(10, 'reason must be at least 10 characters')
+      .max(1000, 'reason must not exceed 1000 characters'),
+  })
+  .strict();
+
+export type RejectAdminOrderInput = z.infer<typeof rejectAdminOrderSchema>;
+

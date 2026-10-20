@@ -129,6 +129,8 @@ export interface AdminOrderProps {
   fareConfirmedBy: string | null;
   fareAdjustmentNote: string | null;
   deliveryOtp: string | null;
+  rejectionReason?: string | null;
+  rejectionNotedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -165,6 +167,8 @@ export class AdminOrderEntity {
   public get fareConfirmedBy(): string | null { return this.props.fareConfirmedBy; }
   public get fareAdjustmentNote(): string | null { return this.props.fareAdjustmentNote; }
   public get deliveryOtp(): string | null { return this.props.deliveryOtp; }
+  public get rejectionReason(): string | null { return this.props.rejectionReason ?? null; }
+  public get rejectionNotedAt(): Date | null { return this.props.rejectionNotedAt ?? null; }
   public get createdAt(): Date { return this.props.createdAt; }
   public get updatedAt(): Date { return this.props.updatedAt; }
 
@@ -218,6 +222,22 @@ export class AdminOrderEntity {
       fareAdjustmentNote: this.props.fareAdjustmentNote,
     };
   }
+
+  /**
+   * Serializes entity to clean external RejectedOrderResponseDto (ADM-016 / US-036)
+   */
+  public toRejectedJSON(emailDispatched: boolean): RejectedOrderResponseDto {
+    return {
+      id: this.props.id,
+      code: this.props.code,
+      status: this.props.status,
+      rejectionReason: this.props.rejectionReason ?? '',
+      rejectionNotedAt: this.props.rejectionNotedAt
+        ? this.props.rejectionNotedAt.toISOString()
+        : new Date().toISOString(),
+      emailDispatched,
+    };
+  }
 }
 
 /**
@@ -250,6 +270,34 @@ export interface AcceptedOrderResponseDto {
   deliveryOtp: string;
   fareConfirmedAt: string;
   fareAdjustmentNote: string | null;
+}
+
+/**
+ * DTO for rejecting an order with mandatory reason (ADM-016 / US-036)
+ */
+export interface RejectAdminOrderDto {
+  reason: string;
+}
+
+/**
+ * Data required by the repository to reject an order and record reason (ADM-016 / US-036)
+ */
+export interface RejectOrderRepoInput {
+  status: OrderStatus;
+  rejectionReason: string;
+  rejectionNotedAt: Date;
+}
+
+/**
+ * Serialized HTTP JSON Response DTO for a rejected order (ADM-016 / US-036)
+ */
+export interface RejectedOrderResponseDto {
+  id: string;
+  code: string;
+  status: OrderStatus;
+  rejectionReason: string;
+  rejectionNotedAt: string;
+  emailDispatched: boolean;
 }
 
 /**
@@ -618,6 +666,7 @@ export interface IAdminOrdersRepository {
   findOrderDetailsById(orderId: string): Promise<AdminOrderDetailEntity | null>;
   findOrderById(orderId: string): Promise<AdminOrderEntity | null>;
   acceptOrder(orderId: string, data: AcceptOrderRepoInput): Promise<AdminOrderEntity>;
+  rejectOrder(orderId: string, data: RejectOrderRepoInput): Promise<AdminOrderEntity>;
   findMatchingDriversForOrder(params: {
     vehicleNeeded: string;
     scheduledAt: Date | null;
@@ -634,6 +683,7 @@ export interface IAdminOrdersService {
   getTriageOrders(query: ListTriageOrdersQueryDto, now?: Date): Promise<TriageOrdersResponseDto>;
   getOrderDetailsWithSuggestions(orderId: string): Promise<OrderDetailsWithSuggestionsDto>;
   acceptOrder(orderId: string, dto: AcceptAdminOrderDto): Promise<AcceptedOrderResponseDto>;
+  rejectOrder(orderId: string, dto: RejectAdminOrderDto): Promise<RejectedOrderResponseDto>;
 }
 
 /**
@@ -644,4 +694,5 @@ export interface IAdminOrdersController {
   getTriageOrders(req: Request, res: Response, next: NextFunction): Promise<void>;
   getOrderDetails(req: Request, res: Response, next: NextFunction): Promise<void>;
   acceptOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
+  rejectOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
 }

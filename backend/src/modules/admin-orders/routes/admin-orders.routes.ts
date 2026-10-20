@@ -15,6 +15,7 @@ import {
   createAdminOrderSchema,
   listTriageOrdersQuerySchema,
   orderIdParamSchema,
+  rejectAdminOrderSchema,
 } from '../validations/admin-orders.validation.js';
 import {
   honeypotTrap,
@@ -53,6 +54,13 @@ export function createAdminOrdersRouter(controller: IAdminOrdersController): Rou
     validateParams(orderIdParamSchema),
     validateBody(acceptAdminOrderSchema),
     (req, res, next) => controller.acceptOrder(req, res, next)
+  );
+
+  router.post(
+    '/:id/reject',
+    validateParams(orderIdParamSchema),
+    validateBody(rejectAdminOrderSchema),
+    (req, res, next) => controller.rejectOrder(req, res, next)
   );
 
   return router;

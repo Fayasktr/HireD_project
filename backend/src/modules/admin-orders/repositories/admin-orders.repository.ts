@@ -24,6 +24,7 @@ import {
   IAdminOrdersRepository,
   OrderStatus,
   OrderSource,
+  RejectOrderRepoInput,
   SuggestedDriverDto,
   TriageOrderEntity,
 } from '../types/admin-orders.types.js';
@@ -65,6 +66,8 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       fareConfirmedBy: record.fareConfirmedBy,
       fareAdjustmentNote: record.fareAdjustmentNote,
       deliveryOtp: record.deliveryOtp,
+      rejectionReason: record.rejectionReason,
+      rejectionNotedAt: record.rejectionNotedAt,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
     });
@@ -193,6 +196,8 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       fareConfirmedBy: record.fareConfirmedBy,
       fareAdjustmentNote: record.fareAdjustmentNote,
       deliveryOtp: record.deliveryOtp,
+      rejectionReason: record.rejectionReason,
+      rejectionNotedAt: record.rejectionNotedAt,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
     });
@@ -424,6 +429,22 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         deliveryOtp: data.deliveryOtp,
         fareConfirmedAt: data.fareConfirmedAt,
         fareAdjustmentNote: data.fareAdjustmentNote,
+      },
+    });
+
+    return this.toDomain(updated);
+  }
+
+  /**
+   * Updates an order status to REJECTED with rejection reason and timestamp (ADM-016 / US-036)
+   */
+  public async rejectOrder(orderId: string, data: RejectOrderRepoInput): Promise<AdminOrderEntity> {
+    const updated = await this.prisma.order.update({
+      where: { id: orderId },
+      data: {
+        status: data.status,
+        rejectionReason: data.rejectionReason,
+        rejectionNotedAt: data.rejectionNotedAt,
       },
     });
 

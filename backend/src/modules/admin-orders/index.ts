@@ -20,6 +20,7 @@ import { PrismaAdminOrdersRepository } from './repositories/admin-orders.reposit
 import { AdminOrdersService } from './services/admin-orders.service.js';
 import { AdminOrdersController } from './controllers/admin-orders.controller.js';
 import { createAdminOrdersRouter } from './routes/admin-orders.routes.js';
+import { IEmailService } from '../../shared/utils/email.util.js';
 
 export * from './types/admin-orders.types.js';
 export * from './validations/admin-orders.validation.js';
@@ -43,14 +44,15 @@ export interface AdminOrdersModule {
  * Factory creating and wiring the Admin Orders module components with DI
  */
 export function createAdminOrdersModule(
-  dbClientOrRepository: PrismaClient | IAdminOrdersRepository = defaultPrisma
+  dbClientOrRepository: PrismaClient | IAdminOrdersRepository = defaultPrisma,
+  emailService?: IEmailService
 ): AdminOrdersModule {
   const repository =
     typeof (dbClientOrRepository as IAdminOrdersRepository).createOrder === 'function'
       ? (dbClientOrRepository as IAdminOrdersRepository)
       : new PrismaAdminOrdersRepository(dbClientOrRepository as PrismaClient);
 
-  const service = new AdminOrdersService(repository);
+  const service = new AdminOrdersService(repository, emailService);
   const controller = new AdminOrdersController(service);
   const router = createAdminOrdersRouter(controller);
 

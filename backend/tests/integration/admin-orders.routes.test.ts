@@ -8,7 +8,7 @@
  * ==============================================================================
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { createAdminOrdersModule } from '../../src/modules/admin-orders/index.js';
@@ -19,6 +19,7 @@ import {
   OrderStatus,
   TriageOrderEntity,
 } from '../../src/modules/admin-orders/types/admin-orders.types.js';
+import { IEmailService } from '../../src/shared/utils/email.util.js';
 
 describe('Admin Orders API Routes Integration Tests (ADM-012 / US-032)', () => {
   let repo: InMemoryAdminOrdersRepository;
@@ -1136,4 +1137,340 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
     expect(res.body.error.message).toContain('Order not found');
   });
 });
+
+describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration Tests (ADM-016 / US-036)', () => {
+  let repo: InMemoryAdminOrdersRepository;
+  let mockEmailService: IEmailService;
+  let app: ReturnType<typeof createApp>;
+
+  const companyId = 'b8720ec7-b998-479c-99d3-25c2c2426e9d';
+  const receivedOrderId = 'e1111111-1111-1111-1111-111111111111';
+  const acceptedOrderId = 'e2222222-2222-2222-2222-222222222222';
+  const cancelledOrderId = 'e3333333-3333-3333-3333-333333333333';
+  const rejectedOrderId = 'e4444444-4444-4444-4444-444444444444';
+  const dispatchedOrderId = 'e5555555-5555-5555-5555-555555555555';
+
+  beforeEach(() => {
+    repo = new InMemoryAdminOrdersRepository();
+    mockEmailService = {
+      sendEmail: vi.fn().mockResolvedValue({ success: true, messageId: 'msg-1' }),
+      sendCompanyWelcomeEmail: vi.fn().mockResolvedValue({ success: true }),
+      sendCompanyPasswordResetEmail: vi.fn().mockResolvedValue({ success: true }),
+      sendOrderRejectionEmail: vi.fn().mockResolvedValue({ success: true, messageId: 'brevo-msg-999' }),
+    };
+
+    const adminOrdersModule = createAdminOrdersModule(repo, mockEmailService);
+    app = createApp({ customAdminOrdersModule: adminOrdersModule });
+
+    repo.seedCompany({
+      id: companyId,
+      companyName: 'Acme Fleet Solutions',
+      contactPerson: 'Jane Doe',
+      contactEmail: 'jane@acmefleet.com',
+      contactPhone: '+919876543210',
+      isActive: true,
+    });
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: receivedOrderId,
+        code: 'ORD-20261025-2001',
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Willingdon Island Wharf 2, Kochi',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Kalamassery Industrial Estate, Kochi',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: new Date('2026-10-25T10:00:00.000Z'),
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Suresh Port Agent',
+        contactPhone: '+919447123456',
+        notes: null,
+        distanceKm: 15.0,
+        etaMinutes: 30,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: acceptedOrderId,
+        code: 'ORD-20261025-2002',
+        status: OrderStatus.ACCEPTED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Willingdon Island Wharf 2, Kochi',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Kalamassery Industrial Estate, Kochi',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: new Date('2026-10-25T10:00:00.000Z'),
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Suresh Port Agent',
+        contactPhone: '+919447123456',
+        notes: null,
+        distanceKm: 15.0,
+        etaMinutes: 30,
+        amount: 2500.0,
+        fareConfirmedAt: new Date(),
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: '1234',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: cancelledOrderId,
+        code: 'ORD-20261025-2003',
+        status: OrderStatus.CANCELLED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Willingdon Island Wharf 2, Kochi',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Kalamassery Industrial Estate, Kochi',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: new Date('2026-10-25T10:00:00.000Z'),
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Suresh Port Agent',
+        contactPhone: '+919447123456',
+        notes: null,
+        distanceKm: 15.0,
+        etaMinutes: 30,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: rejectedOrderId,
+        code: 'ORD-20261025-2004',
+        status: OrderStatus.REJECTED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Willingdon Island Wharf 2, Kochi',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Kalamassery Industrial Estate, Kochi',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: new Date('2026-10-25T10:00:00.000Z'),
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Suresh Port Agent',
+        contactPhone: '+919447123456',
+        notes: null,
+        distanceKm: 15.0,
+        etaMinutes: 30,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        rejectionReason: 'Already rejected earlier',
+        rejectionNotedAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: dispatchedOrderId,
+        code: 'ORD-20261025-2005',
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Willingdon Island Wharf 2, Kochi',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Kalamassery Industrial Estate, Kochi',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: new Date('2026-10-25T10:00:00.000Z'),
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Suresh Port Agent',
+        contactPhone: '+919447123456',
+        notes: null,
+        distanceKm: 15.0,
+        etaMinutes: 30,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+    repo.assignTrip(dispatchedOrderId, 'ASSIGNED');
+  });
+
+  it('POST /api/v1/admin/orders/:id/reject - returns 200 with REJECTED status, reason, and emailDispatched=true (happy path)', async () => {
+    const reason = 'Vehicle type unavailable in required district for scheduled window';
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${receivedOrderId}/reject`)
+      .send({ reason })
+      .expect(200);
+
+    expect(res.body.status).toBe('success');
+    expect(res.body.data).toBeDefined();
+
+    const data = res.body.data;
+    expect(data.id).toBe(receivedOrderId);
+    expect(data.code).toBe('ORD-20261025-2001');
+    expect(data.status).toBe('REJECTED');
+    expect(data.rejectionReason).toBe(reason);
+    expect(data.rejectionNotedAt).toBeDefined();
+    expect(data.emailDispatched).toBe(true);
+
+    expect(mockEmailService.sendOrderRejectionEmail).toHaveBeenCalledTimes(1);
+    expect(mockEmailService.sendOrderRejectionEmail).toHaveBeenCalledWith({
+      toEmail: 'jane@acmefleet.com',
+      toName: 'Jane Doe',
+      companyName: 'Acme Fleet Solutions',
+      orderCode: 'ORD-20261025-2001',
+      rejectionReason: reason,
+    });
+  });
+
+  it('POST /api/v1/admin/orders/:id/reject - returns 400 validation error when reason is missing', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${receivedOrderId}/reject`)
+      .send({})
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.details).toBeDefined();
+  });
+
+  it('POST /api/v1/admin/orders/:id/reject - returns 400 validation error when reason is shorter than 10 characters', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${receivedOrderId}/reject`)
+      .send({ reason: 'Too short' })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('POST /api/v1/admin/orders/:id/reject - returns 400 validation error on unexpected extra fields (strict schema)', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${receivedOrderId}/reject`)
+      .send({
+        reason: 'Valid rejection reason here that meets min length',
+        unknownField: 'disallowed',
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('POST /api/v1/admin/orders/:id/reject - returns 400 when order is already rejected', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${rejectedOrderId}/reject`)
+      .send({ reason: 'Another rejection attempt with valid length' })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.body.error.message).toContain('Order is already rejected');
+  });
+
+  it('POST /api/v1/admin/orders/:id/reject - returns 400 when order is already accepted', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${acceptedOrderId}/reject`)
+      .send({ reason: 'Attempting to reject an accepted order' })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.body.error.message).toContain(
+      'Accepted or dispatched orders cannot be rejected; cancel the order instead'
+    );
+  });
+
+  it('POST /api/v1/admin/orders/:id/reject - returns 400 when order has an active trip', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${dispatchedOrderId}/reject`)
+      .send({ reason: 'Attempting to reject order with active trip' })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.body.error.message).toContain(
+      'Accepted or dispatched orders cannot be rejected; cancel the order instead'
+    );
+  });
+
+  it('POST /api/v1/admin/orders/:id/reject - returns 400 when order is in cancelled state', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${cancelledOrderId}/reject`)
+      .send({ reason: 'Attempting to reject cancelled order' })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.body.error.message).toContain('Order cannot be rejected in its current state');
+  });
+
+  it('POST /api/v1/admin/orders/:id/reject - returns 400 when id param is not a valid UUID', async () => {
+    const res = await request(app)
+      .post('/api/v1/admin/orders/not-a-valid-uuid/reject')
+      .send({ reason: 'Rejection reason that is long enough' })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('POST /api/v1/admin/orders/:id/reject - returns 404 when order UUID does not exist', async () => {
+    const nonExistentId = '00000000-0000-0000-0000-000000000000';
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${nonExistentId}/reject`)
+      .send({ reason: 'Non existent order rejection reason' })
+      .expect(404);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('NOT_FOUND');
+    expect(res.body.error.message).toContain('Order not found');
+  });
+});
+
 

@@ -86,5 +86,24 @@ export class AdminOrdersController implements IAdminOrdersController {
       next(error);
     }
   }
+
+  /**
+   * Handles POST /api/v1/admin/orders/:id/reject
+   * Rejects order with mandatory reason, dispatches Brevo email, responds with 200 OK (ADM-016 / US-036)
+   */
+  public async rejectOrder(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.rejectOrder(id, req.body);
+
+      res.status(200).json({
+        status: 'success',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
+
 

@@ -11,6 +11,8 @@ export interface DriverLoginDto extends DriverDeviceRegistrationDto {
 }
 export interface RefreshDriverTokenDto extends DriverDeviceRegistrationDto { refreshToken: string; }
 export interface LogoutDriverDto { refreshToken: string; fcmToken?: string; }
+export interface VerifyDriverPasswordResetOtpDto { phone: string; otp: string; }
+export interface ResetDriverPasswordDto { resetToken: string; newPassword: string; }
 
 export type DriverAuthStatus = 'PENDING_ONBOARDING' | 'PENDING_REVIEW' | 'ACTIVE' | 'SUSPENDED';
 

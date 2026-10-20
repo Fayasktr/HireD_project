@@ -25,6 +25,9 @@ Every path below is relative to this origin. The currently available driver rout
 | Optionally validate an OTP | `POST /api/v1/driver-auth/verify` | None |
 | Register a driver | `POST /api/v1/driver-auth/register` | None |
 | Log in | `POST /api/v1/driver-auth/login` | None |
+| Request password-reset OTP | `POST /api/v1/driver-auth/password-reset-otp` | None |
+| Verify password-reset OTP | `POST /api/v1/driver-auth/verify-password-reset-otp` | None |
+| Set reset password | `POST /api/v1/driver-auth/reset-password` | Short-lived reset token in JSON body |
 | Refresh a session | `POST /api/v1/driver-auth/refresh` | Refresh token in JSON body |
 | Log out | `POST /api/v1/driver-auth/logout` | Refresh token in JSON body |
 | Load current driver | `GET /api/v1/driver-auth/me` | Access token |
@@ -163,8 +166,9 @@ that endpoint. The app is responsible for the recovery flow above.
 }
 ```
 
-Required validation: name must not be blank; email must be valid; phone must contain at least seven
-characters; password must be at least eight characters; OTP must have exactly six digits.
+Required validation: name must not be blank; email must be valid; phone must be an Indian mobile
+number (`+91` followed by 10 digits beginning with `6`–`9`); password must be at least eight
+characters; OTP must have exactly six digits.
 
 The optional `/verify` endpoint does not establish a permanent client-side verification state.
 `/register` verifies the OTP again, so always send the OTP in the register request.
@@ -193,7 +197,7 @@ Common registration errors:
 | `409 A driver with this phone already exists` | Offer login rather than another registration attempt. |
 | `409 A driver with this email or phone already exists` | Ask the user to use a different email/phone or log in. |
 | `409 Invalid or expired phone OTP` | Let the user re-enter or resend the OTP. |
-| `422` | Highlight the invalid field. |
+| `400 VALIDATION_ERROR` | Highlight the invalid field. |
 
 ### Login flow
 
@@ -233,6 +237,36 @@ fields must always be provided together.
 Route an `ACTIVE` driver to the app's signed-in home. Route a pending driver to onboarding and use
 the onboarding token there. For login `401`, show the generic “invalid email or password” message;
 do not try to infer whether the email exists. For login `403`, show the suspended-account state.
+
+### Forgot-password flow
+
+Place a **Forgot password?** action on the login screen. It opens a phone-number form, followed by
+an OTP and new-password form.
+
+1. Collect the registered phone number in international format.
+2. Call `POST /api/v1/driver-auth/password-reset-otp` with `{ "phone": "+919999999999" }`.
+3. For every HTTP `200`, show the same confirmation—“If this phone number is registered, an OTP
+   has been sent.”—and open the OTP form. Never reveal whether the phone belongs to a driver.
+4. Collect the six-digit OTP and submit it to
+   `POST /api/v1/driver-auth/verify-password-reset-otp`. Retain the returned `data.resetToken`
+   only in memory.
+5. Collect a new password of at least eight characters and a matching confirmation, then submit
+   `POST /api/v1/driver-auth/reset-password`:
+
+```json
+{
+  "resetToken": "eyJ...",
+  "newPassword": "new-password123"
+}
+```
+
+6. On success, clear all password/OTP fields and all locally stored access, refresh, and onboarding
+   tokens. Route to login; do not auto-login.
+
+The reset request consumes the Twilio Verify check and invalidates every existing refresh session.
+For `401 Invalid or expired phone OTP`, keep the driver on the form and offer a new OTP request.
+For `403`, show the suspended-account support state. For `400 VALIDATION_ERROR`, highlight the
+invalid field.
 
 ### Refresh and logout
 

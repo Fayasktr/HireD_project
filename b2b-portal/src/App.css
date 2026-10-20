@@ -2310,3 +2310,101 @@
   max-height: 94vh;
   overflow-y: auto;
 }
+
+/* ==========================================================================
+   FORGOT PASSWORD RESEND EMAIL MODULE
+   ========================================================================== */
+.resend-email-box {
+  width: 100%;
+  margin: 12px 0 6px;
+  padding: 14px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+}
+
+.resend-feedback-alert {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.resend-feedback-alert.feedback-success {
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #065F46;
+}
+
+.resend-feedback-alert.feedback-error {
+  background: #FFF1F2;
+  border: 1px solid #FECDD3;
+  color: #9F1239;
+}
+
+.resend-button-row {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.btn-resend-email {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 260px;
+  padding: 9px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  border-radius: 8px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #1E293B;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.btn-resend-email:hover:not(:disabled) {
+  background: #F8FAFC;
+  border-color: #94A3B8;
+  color: #0F172A;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+  transform: translateY(-1px);
+}
+
+.btn-resend-email:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-resend-email:disabled {
+  background: #F1F5F9;
+  border-color: #E2E8F0;
+  color: #64748B;
+  cursor: not-allowed;
+  opacity: 0.85;
+  box-shadow: none;
+  transform: none;
+}
+
+.resend-attempts-info {
+  font-size: 12px;
+  color: #64748B;
+  text-align: center;
+  margin: 0;
+  line-height: 1.45;
+}

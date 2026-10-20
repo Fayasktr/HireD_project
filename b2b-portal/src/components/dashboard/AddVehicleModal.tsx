@@ -10,11 +10,12 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import type {
-  CompanyVehicle,
-  VehicleCategory,
-  VehicleTransmission,
-  VehicleFuelType,
+import {
+  type CompanyVehicle,
+  type VehicleCategory,
+  type VehicleTransmission,
+  type VehicleFuelType,
+  formatVehicleRegistration,
 } from './fleetTypes';
 
 export interface AddVehicleModalProps {
@@ -96,10 +97,10 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Auto-uppercase Indian vehicle registration numbers
+  // Auto-formats Indian vehicle registration numbers with hyphens in real-time
   const handleRegChange = (val: string) => {
-    const upper = val.toUpperCase().replace(/[^A-Z0-9-\s]/g, '');
-    setRegistrationNumber(upper);
+    const formatted = formatVehicleRegistration(val, registrationNumber);
+    setRegistrationNumber(formatted);
     if (errors.registrationNumber) {
       setErrors((prev) => ({ ...prev, registrationNumber: '' }));
     }
@@ -112,14 +113,14 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
   const validate = (): boolean => {
     const errs: Record<string, string> = {};
 
-    // Indian license plate pattern (e.g. KA-01-MJ-4052 or DL 3C AB 1234)
-    const plateRegex = /^[A-Z]{2}[-\s]?[0-9]{1,2}[-\s]?[A-Z]{1,3}[-\s]?[0-9]{4}$/;
+    // Standard Indian license plate pattern: State-RTO-Series-Number (e.g. KL-32-AB-1234)
+    const plateRegex = /^[A-Z]{2}-[0-9]{2}-[A-Z]{1,2}-[0-9]{4}$/;
     const cleanPlate = registrationNumber.trim();
 
     if (!cleanPlate) {
       errs.registrationNumber = 'Registration plate number is required';
     } else if (!plateRegex.test(cleanPlate)) {
-      errs.registrationNumber = 'Invalid format (e.g. KA-01-MJ-4052)';
+      errs.registrationNumber = 'Format: State-RTO-Series-Number (e.g. KL-32-AB-1234)';
     }
 
     if (!makeAndModel.trim()) {
@@ -224,7 +225,8 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
               type="text"
               value={registrationNumber}
               onChange={(e) => handleRegChange(e.target.value)}
-              placeholder="e.g. KA-01-MJ-4052"
+              placeholder="e.g. KL-32-AB-1234"
+              maxLength={14}
               className={`fleet-input ${errors.registrationNumber ? 'has-error' : ''}`}
               style={{ fontFamily: 'monospace', fontWeight: 700, letterSpacing: '0.05em' }}
             />
@@ -241,7 +243,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
                     <span>IND</span>
                   </div>
                   <span className="hsrp-plate-number">
-                    {registrationNumber || 'KA-XX-XX-XXXX'}
+                    {registrationNumber || 'KL-32-AB-1234'}
                   </span>
                 </div>
               </div>

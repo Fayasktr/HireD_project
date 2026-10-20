@@ -9,10 +9,11 @@
 
 ## 1. Architectural Overview & Design Decisions
 
-The HireD B2B Company domain is structured as an enterprise-grade, modular monolith subsystem decoupled into three distinct operational contexts:
+The HireD B2B Company domain is structured as an enterprise-grade, modular monolith subsystem decoupled into four distinct operational contexts:
 1. **Admin Company Management (`/api/v1/companies`)**: Platform administration layer responsible for onboarding corporate freight partners, negotiating revenue splits, adjusting operational status, and auditing accounts.
 2. **Company Self-Service Authentication (`/api/v1/company/auth`)**: Corporate partner portal layer responsible for identity verification, credential lifecycle, first-time account activation, session rotation, password reset flows, and FIDO2/WebAuthn biometric passkey authentication.
 3. **Company Trip Requests (`/api/v1/company/trip-requests`)**: Corporate self-service order portal for requesting dedicated point-to-point fleet trips, specifying pickup/drop addresses and coordinates, schedule dates, vehicle types, transmission, and electric vehicle preferences.
+4. **Company Vehicles (`/api/v1/company/vehicles`)**: Corporate self-service fleet registry for adding company-owned vehicles with validated make/model, registration number, category, transmission, and fuel type.
 
 ### Core Architectural Patterns
 * **MVCS + Repository Pattern**: Controllers handle HTTP transport; Services encapsulate business rules, token issuance, and password hashing; Repositories isolate Prisma ORM persistence; Routes enforce fail-fast Zod validation.
@@ -67,7 +68,7 @@ backend/src/modules/
 │   │   └── company-auth.validation.ts         # Zod schemas for login, setup, reset & passkeys
 │   └── index.ts                               # Public module facade & DI factory
 │
-└── company-trip-requests/                    # B2B Corporate Trip Requests (Orders)
+├── company-trip-requests/                    # B2B Corporate Trip Requests (Orders)
     ├── controllers/
     │   └── company-trip-requests.controller.ts # Trip request creation, detail & listing handlers
     ├── repositories/
@@ -80,6 +81,21 @@ backend/src/modules/
     │   └── company-trip-requests.types.ts      # Domain entities, DTOs & query filters
     ├── validations/
     │   └── company-trip-requests.validation.ts # Strict Zod schemas for coordinates, dates & flags
+    └── index.ts                               # Public module facade & DI factory
+│
+└── company-vehicles/                         # B2B Company Fleet Vehicles
+    ├── controllers/
+    │   └── company-vehicles.controller.ts     # Add vehicle HTTP handler
+    ├── repositories/
+    │   └── company-vehicles.repository.ts     # Prisma vehicle persistence
+    ├── routes/
+    │   └── company-vehicles.routes.ts         # Router mounted at /api/v1/company/vehicles
+    ├── services/
+    │   └── company-vehicles.service.ts        # Duplicate registration handling
+    ├── types/
+    │   └── company-vehicles.types.ts          # Vehicle DTOs and enum contracts
+    ├── validations/
+    │   └── company-vehicles.validation.ts     # Strict Zod vehicle payload validation
     └── index.ts                               # Public module facade & DI factory
 ```
 
@@ -952,6 +968,33 @@ export async function createTripRequest(accessToken: string, payload: {
 }
 ```
 For complete endpoint and schema documentation, see [B2B Company Trip Requests API](./company-trip-requests.md).
+
+### 8.4. Registering a Company Vehicle
+
+To add a vehicle to the authenticated company's fleet:
+
+```typescript
+export async function createCompanyVehicle(accessToken: string, payload: {
+  makeAndModel: string;
+  registrationNumber: string;
+  transmission: 'automatic' | 'manual';
+  fuelType: 'diesel' | 'petrol' | 'electric' | 'cng';
+  vehicleType: 'sedan' | 'suv' | 'luxury' | 'hatchback' | 'van';
+  isAvailable: boolean;
+}) {
+  const response = await apiClient.post('/company/vehicles', payload, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  return response.data;
+}
+```
+
+For the endpoint contract, validation rules, and error responses, see [B2B Company Vehicles API](./company-vehicles.md).
+
+Use `GET /api/v1/company/vehicles?page=1&limit=20` to list the authenticated company's vehicles.
+It supports `isAvailable`, `vehicleType`, `transmission`, `fuelType`, and `search` filters.
+Use `PATCH /api/v1/company/vehicles/:id` for partial changes and `DELETE /api/v1/company/vehicles/:id`
+to soft-delete a vehicle.
 
 ---
 

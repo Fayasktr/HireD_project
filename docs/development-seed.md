@@ -76,9 +76,9 @@ Admin users use `SEED_ADMIN_PASSWORD`.
 
 ## Company seed status
 
-The current deployed migration history does not create a `companies` table. The master seed therefore uses `Seed Active Logistics` only as the company label on demo trips; it does not create company-login accounts.
+The master development seed creates the active B2B company account `venkiteshns2001@gmail.com`. After applying migrations, run `npm run seed:company-vehicles` to add five sample fleet vehicles to that company.
 
-Company account seed data can be added after the project includes and deploys a Prisma migration that creates the Company tables.
+The vehicle seed is idempotent: it does not overwrite or reassign an existing registration number.
 
 ## Manual-only seed utilities
 
@@ -88,6 +88,7 @@ These are for a developer's local database only. Do not run them on EC2.
 | --- | --- |
 | `npm run seed:trips` | Adds extra assigned and ongoing demo trips. |
 | `npm run seed:wallet:local` | Deletes and recreates Driver 1 demo data for a fresh wallet/history dashboard. |
+| `npm run seed:company-vehicles` | Adds five idempotent fleet vehicles for `venkiteshns2001@gmail.com`. The company must already exist. |
 
 ## What the master seed does not create
 

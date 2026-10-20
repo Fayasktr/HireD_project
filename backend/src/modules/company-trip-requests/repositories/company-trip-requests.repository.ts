@@ -1,5 +1,6 @@
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { prismaService } from '../../../shared/database/prisma.js';
+import { VehicleAlreadyRequestedError } from '../../../shared/errors/app.error.js';
 import {
   CompanyTripRequestEntity,
   CreateOrderRepoInput,
@@ -86,9 +87,23 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       notes: data.notes ?? null,
     };
 
-    const created = await this.prisma.order.create({
-      data: createData,
-    });
+    let created: Awaited<ReturnType<typeof this.prisma.order.create>>;
+    try {
+      created = await this.prisma.order.create({ data: createData });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002' &&
+        (() => {
+          const target = String(error.meta?.target);
+          return target.includes('orders_active_vehicle_schedule_key') ||
+            (target.includes('company_id') && target.includes('vehicle_id') && target.includes('scheduled_at'));
+        })()
+      ) {
+        throw new VehicleAlreadyRequestedError();
+      }
+      throw error;
+    }
 
     return this.toDomain(created);
   }

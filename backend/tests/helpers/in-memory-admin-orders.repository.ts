@@ -16,6 +16,7 @@ import {
   AdminOrderDetailEntity,
   AdminOrderEntity,
   AcceptOrderRepoInput,
+  AdjustFareRepoInput,
   CountTriageOrdersParams,
   CreateAdminOrderRepoInput,
   FindTriageOrdersParams,
@@ -506,6 +507,49 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       updatedAt: new Date(),
       rejectionReason: data.rejectionReason,
       rejectionNotedAt: data.rejectionNotedAt,
+    });
+
+    this.orders.set(orderId, updated);
+    return updated;
+  }
+
+  public async adjustFare(orderId: string, data: AdjustFareRepoInput): Promise<AdminOrderEntity> {
+    const existing = this.orders.get(orderId);
+    if (!existing) {
+      throw new Error(`Order ${orderId} not found in in-memory repository`);
+    }
+
+    const updated = new AdminOrderEntity({
+      id: existing.id,
+      code: existing.code,
+      status: existing.status,
+      source: existing.source,
+      companyId: existing.companyId,
+      tripType: existing.tripType,
+      pickupAddress: existing.pickupAddress,
+      pickupLatitude: existing.pickupLatitude,
+      pickupLongitude: existing.pickupLongitude,
+      dropAddress: existing.dropAddress,
+      dropLatitude: existing.dropLatitude,
+      dropLongitude: existing.dropLongitude,
+      scheduledAt: existing.scheduledAt,
+      vehicleNeeded: existing.vehicleNeeded,
+      automatic: existing.automatic,
+      isElectric: existing.isElectric,
+      contactName: existing.contactName,
+      contactPhone: existing.contactPhone,
+      notes: existing.notes,
+      distanceKm: existing.distanceKm,
+      etaMinutes: existing.etaMinutes,
+      amount: data.amount,
+      fareConfirmedAt: data.fareConfirmedAt,
+      fareConfirmedBy: existing.fareConfirmedBy,
+      fareAdjustmentNote: data.fareAdjustmentNote,
+      deliveryOtp: existing.deliveryOtp,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+      rejectionReason: existing.rejectionReason,
+      rejectionNotedAt: existing.rejectionNotedAt,
     });
 
     this.orders.set(orderId, updated);

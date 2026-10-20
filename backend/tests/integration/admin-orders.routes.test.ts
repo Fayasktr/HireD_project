@@ -1473,4 +1473,369 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
   });
 });
 
+describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-017 / US-039)', () => {
+  let repo: InMemoryAdminOrdersRepository;
+  let app: ReturnType<typeof createApp>;
+
+  const companyId = 'b8720ec7-b998-479c-99d3-25c2c2426e9d';
+  const acceptedOrderId = 'e1111111-2222-3333-4444-555555555555';
+  const receivedOrderId = 'e2222222-2222-3333-4444-555555555555';
+  const cancelledOrderId = 'e3333333-2222-3333-4444-555555555555';
+  const rejectedOrderId = 'e4444444-2222-3333-4444-555555555555';
+  const draftOrderId = 'e5555555-2222-3333-4444-555555555555';
+
+  beforeEach(() => {
+    repo = new InMemoryAdminOrdersRepository();
+    const adminOrdersModule = createAdminOrdersModule(repo);
+    app = createApp({ customAdminOrdersModule: adminOrdersModule });
+
+    repo.seedCompany({
+      id: companyId,
+      companyName: 'Acme Fleet Solutions',
+      contactPerson: 'Jane Doe',
+      contactEmail: 'jane@acmefleet.com',
+      contactPhone: '+919876543210',
+      isActive: true,
+    });
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: acceptedOrderId,
+        code: 'ORD-20261025-3001',
+        status: OrderStatus.ACCEPTED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Willingdon Island Wharf 2, Kochi',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Kalamassery Industrial Estate, Kochi',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: new Date('2026-10-25T10:00:00.000Z'),
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Suresh Port Agent',
+        contactPhone: '+919447123456',
+        notes: null,
+        distanceKm: 15.0,
+        etaMinutes: 30,
+        amount: 2500.0,
+        fareConfirmedAt: new Date('2026-10-20T05:00:00.000Z'),
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: '1234',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: receivedOrderId,
+        code: 'ORD-20261025-3002',
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Willingdon Island Wharf 2, Kochi',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Kalamassery Industrial Estate, Kochi',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: new Date('2026-10-25T10:00:00.000Z'),
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Suresh Port Agent',
+        contactPhone: '+919447123456',
+        notes: null,
+        distanceKm: 15.0,
+        etaMinutes: 30,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: cancelledOrderId,
+        code: 'ORD-20261025-3003',
+        status: OrderStatus.CANCELLED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Willingdon Island Wharf 2, Kochi',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Kalamassery Industrial Estate, Kochi',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: new Date('2026-10-25T10:00:00.000Z'),
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Suresh Port Agent',
+        contactPhone: '+919447123456',
+        notes: null,
+        distanceKm: 15.0,
+        etaMinutes: 30,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: rejectedOrderId,
+        code: 'ORD-20261025-3004',
+        status: OrderStatus.REJECTED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Willingdon Island Wharf 2, Kochi',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Kalamassery Industrial Estate, Kochi',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: new Date('2026-10-25T10:00:00.000Z'),
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Suresh Port Agent',
+        contactPhone: '+919447123456',
+        notes: null,
+        distanceKm: 15.0,
+        etaMinutes: 30,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: draftOrderId,
+        code: 'ORD-20261025-3005',
+        status: OrderStatus.DRAFT,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Willingdon Island Wharf 2, Kochi',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Kalamassery Industrial Estate, Kochi',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: new Date('2026-10-25T10:00:00.000Z'),
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Suresh Port Agent',
+        contactPhone: '+919447123456',
+        notes: null,
+        distanceKm: 15.0,
+        etaMinutes: 30,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+  });
+
+  it('PATCH /api/v1/admin/orders/:id/fare - returns 200 OK with adjusted fare and audit note (happy path)', async () => {
+    const res = await request(app)
+      .patch(`/api/v1/admin/orders/${acceptedOrderId}/fare`)
+      .send({
+        amount: 3200,
+        reason: 'Highway toll detour approved by client',
+      })
+      .expect(200);
+
+    expect(res.body.status).toBe('success');
+    expect(res.body.data.id).toBe(acceptedOrderId);
+    expect(res.body.data.code).toBe('ORD-20261025-3001');
+    expect(res.body.data.status).toBe(OrderStatus.ACCEPTED);
+    expect(res.body.data.amount).toBe(3200);
+    expect(res.body.data.previousAmount).toBe(2500);
+    expect(res.body.data.fareConfirmedAt).toBeDefined();
+    expect(res.body.data.fareAdjustmentNote).toContain('Fare adjusted from ₹2500 to ₹3200. Reason: Highway toll detour approved by client');
+  });
+
+  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 validation error when amount is missing', async () => {
+    const res = await request(app)
+      .patch(`/api/v1/admin/orders/${acceptedOrderId}/fare`)
+      .send({
+        reason: 'Missing amount field in payload',
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(JSON.stringify(res.body.error.details)).toContain('amount');
+  });
+
+  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 validation error when amount < 100', async () => {
+    const res = await request(app)
+      .patch(`/api/v1/admin/orders/${acceptedOrderId}/fare`)
+      .send({
+        amount: 99.99,
+        reason: 'Fare below minimum allowable boundary',
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(JSON.stringify(res.body.error.details)).toContain('amount must be at least 100.00');
+  });
+
+  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 validation error when amount > 1,000,000', async () => {
+    const res = await request(app)
+      .patch(`/api/v1/admin/orders/${acceptedOrderId}/fare`)
+      .send({
+        amount: 1000000.01,
+        reason: 'Fare above maximum allowable boundary',
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(JSON.stringify(res.body.error.details)).toContain('amount must not exceed 1,000,000.00');
+  });
+
+  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 validation error when reason is shorter than 10 characters', async () => {
+    const res = await request(app)
+      .patch(`/api/v1/admin/orders/${acceptedOrderId}/fare`)
+      .send({
+        amount: 2800,
+        reason: 'Short',
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(JSON.stringify(res.body.error.details)).toContain('reason must be at least 10 characters');
+  });
+
+  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 validation error when unknown fields are included (.strict())', async () => {
+    const res = await request(app)
+      .patch(`/api/v1/admin/orders/${acceptedOrderId}/fare`)
+      .send({
+        amount: 2800,
+        reason: 'Valid adjustment reason exceeding min length',
+        unknownProperty: 'illegal injection',
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 when order is in RECEIVED status', async () => {
+    const res = await request(app)
+      .patch(`/api/v1/admin/orders/${receivedOrderId}/fare`)
+      .send({
+        amount: 3000,
+        reason: 'Attempting to adjust fare on unaccepted order',
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.body.error.message).toContain('Received orders must be accepted before adjusting fare; use accept endpoint instead');
+  });
+
+  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 when order is in DRAFT status', async () => {
+    const res = await request(app)
+      .patch(`/api/v1/admin/orders/${draftOrderId}/fare`)
+      .send({
+        amount: 3000,
+        reason: 'Attempting to adjust fare on draft order',
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.body.error.message).toContain('Draft orders do not have an accepted commercial fare');
+  });
+
+  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 when order is in CANCELLED status', async () => {
+    const res = await request(app)
+      .patch(`/api/v1/admin/orders/${cancelledOrderId}/fare`)
+      .send({
+        amount: 3000,
+        reason: 'Attempting to adjust fare on cancelled order',
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.body.error.message).toContain('Cancelled or rejected orders cannot have their fare adjusted');
+  });
+
+  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 when order is in REJECTED status', async () => {
+    const res = await request(app)
+      .patch(`/api/v1/admin/orders/${rejectedOrderId}/fare`)
+      .send({
+        amount: 3000,
+        reason: 'Attempting to adjust fare on rejected order',
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.body.error.message).toContain('Cancelled or rejected orders cannot have their fare adjusted');
+  });
+
+  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 when id param is not a valid UUID', async () => {
+    const res = await request(app)
+      .patch('/api/v1/admin/orders/not-a-valid-uuid/fare')
+      .send({
+        amount: 3000,
+        reason: 'Adjustment reason exceeding min length',
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('PATCH /api/v1/admin/orders/:id/fare - returns 404 when order UUID does not exist', async () => {
+    const nonExistentId = '00000000-0000-0000-0000-000000000000';
+    const res = await request(app)
+      .patch(`/api/v1/admin/orders/${nonExistentId}/fare`)
+      .send({
+        amount: 3000,
+        reason: 'Adjustment reason exceeding min length',
+      })
+      .expect(404);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('NOT_FOUND');
+    expect(res.body.error.message).toContain('Order not found');
+  });
+});
+
+
 

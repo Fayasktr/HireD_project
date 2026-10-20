@@ -13,6 +13,8 @@ import crypto from 'node:crypto';
 import {
   AcceptAdminOrderDto,
   AcceptedOrderResponseDto,
+  AdjustAdminOrderFareDto,
+  AdjustedFareResponseDto,
   AdminOrderResponseDto,
   CreateAdminOrderDto,
   IAdminOrdersRepository,
@@ -340,6 +342,67 @@ export class AdminOrdersService implements IAdminOrdersService {
     }
 
     return updatedOrder.toRejectedJSON(emailDispatched);
+  }
+
+  /**
+   * Adjusts commercial fare prior to settlement with timestamped audit note (ADM-017 / US-039)
+   * - Retrieves order using findOrderById(orderId); throws NotFoundError('Order not found') if missing.
+   * - Enforces state invariants:
+   *   - DRAFT: BadRequestError('Draft orders do not have an accepted commercial fare')
+   *   - RECEIVED: BadRequestError('Received orders must be accepted before adjusting fare; use accept endpoint instead')
+   *   - CANCELLED or REJECTED: BadRequestError('Cancelled or rejected orders cannot have their fare adjusted')
+   * - Constructs timestamped audit entry:
+   *   `[<ISO_TIMESTAMP>] Fare adjusted from ₹<previousAmount> to ₹<newAmount>. Reason: <reason>`
+   * - Concatenates with existing note using \n if non-empty; truncates to last 1000 characters if length > 1000.
+   * - Updates order fare and audit note via repository.
+   * - Returns serialized AdjustedFareResponseDto.
+   */
+  public async adjustFare(
+    orderId: string,
+    dto: AdjustAdminOrderFareDto
+  ): Promise<AdjustedFareResponseDto> {
+    const order = await this.repo.findOrderById(orderId);
+    if (!order) {
+      throw new NotFoundError('Order not found');
+    }
+
+    if (order.status === OrderStatus.DRAFT) {
+      throw new BadRequestError('Draft orders do not have an accepted commercial fare');
+    }
+
+    if (order.status === OrderStatus.RECEIVED) {
+      throw new BadRequestError(
+        'Received orders must be accepted before adjusting fare; use accept endpoint instead'
+      );
+    }
+
+    if (order.status === OrderStatus.CANCELLED || order.status === OrderStatus.REJECTED) {
+      throw new BadRequestError('Cancelled or rejected orders cannot have their fare adjusted');
+    }
+
+    const previousAmount = order.amount !== null ? Number(order.amount) : null;
+    const fareConfirmedAt = new Date();
+    const timestamp = fareConfirmedAt.toISOString();
+    const newAuditEntry = `[${timestamp}] Fare adjusted from ₹${previousAmount} to ₹${dto.amount}. Reason: ${dto.reason}`;
+
+    let combinedAuditNote: string;
+    if (order.fareAdjustmentNote && order.fareAdjustmentNote.trim().length > 0) {
+      combinedAuditNote = `${order.fareAdjustmentNote}\n${newAuditEntry}`;
+    } else {
+      combinedAuditNote = newAuditEntry;
+    }
+
+    if (combinedAuditNote.length > 1000) {
+      combinedAuditNote = combinedAuditNote.slice(-1000);
+    }
+
+    const updatedOrder = await this.repo.adjustFare(orderId, {
+      amount: dto.amount,
+      fareAdjustmentNote: combinedAuditNote,
+      fareConfirmedAt,
+    });
+
+    return updatedOrder.toAdjustedFareJSON(previousAmount);
   }
 }
 

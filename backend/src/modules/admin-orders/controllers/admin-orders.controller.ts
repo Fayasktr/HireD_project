@@ -104,6 +104,24 @@ export class AdminOrdersController implements IAdminOrdersController {
       next(error);
     }
   }
+
+  /**
+   * Handles PATCH /api/v1/admin/orders/:id/fare
+   * Adjusts commercial fare prior to settlement, responds with 200 OK (ADM-017 / US-039)
+   */
+  public async adjustFare(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.adjustFare(id, req.body);
+
+      res.status(200).json({
+        status: 'success',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 

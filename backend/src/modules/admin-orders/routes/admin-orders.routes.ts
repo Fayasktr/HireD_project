@@ -12,6 +12,7 @@ import { Router } from 'express';
 import { IAdminOrdersController } from '../types/admin-orders.types.js';
 import {
   acceptAdminOrderSchema,
+  adjustAdminOrderFareSchema,
   createAdminOrderSchema,
   listTriageOrdersQuerySchema,
   orderIdParamSchema,
@@ -61,6 +62,13 @@ export function createAdminOrdersRouter(controller: IAdminOrdersController): Rou
     validateParams(orderIdParamSchema),
     validateBody(rejectAdminOrderSchema),
     (req, res, next) => controller.rejectOrder(req, res, next)
+  );
+
+  router.patch(
+    '/:id/fare',
+    validateParams(orderIdParamSchema),
+    validateBody(adjustAdminOrderFareSchema),
+    (req, res, next) => controller.adjustFare(req, res, next)
   );
 
   return router;

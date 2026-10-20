@@ -18,6 +18,7 @@ import {
   AdminOrderDetailEntity,
   AdminOrderEntity,
   AcceptOrderRepoInput,
+  AdjustFareRepoInput,
   CountTriageOrdersParams,
   CreateAdminOrderRepoInput,
   FindTriageOrdersParams,
@@ -445,6 +446,22 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         status: data.status,
         rejectionReason: data.rejectionReason,
         rejectionNotedAt: data.rejectionNotedAt,
+      },
+    });
+
+    return this.toDomain(updated);
+  }
+
+  /**
+   * Updates an order's commercial fare, audit adjustment note, and confirmation timestamp (ADM-017 / US-039)
+   */
+  public async adjustFare(orderId: string, data: AdjustFareRepoInput): Promise<AdminOrderEntity> {
+    const updated = await this.prisma.order.update({
+      where: { id: orderId },
+      data: {
+        amount: data.amount,
+        fareAdjustmentNote: data.fareAdjustmentNote,
+        fareConfirmedAt: data.fareConfirmedAt,
       },
     });
 

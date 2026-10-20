@@ -238,6 +238,21 @@ export class AdminOrderEntity {
       emailDispatched,
     };
   }
+
+  /**
+   * Serializes entity to clean external AdjustedFareResponseDto (ADM-017 / US-039)
+   */
+  public toAdjustedFareJSON(previousAmount: number | null): AdjustedFareResponseDto {
+    return {
+      id: this.props.id,
+      code: this.props.code,
+      status: this.props.status,
+      amount: this.props.amount !== null ? Number(this.props.amount) : 0,
+      previousAmount: previousAmount !== null ? Number(previousAmount) : null,
+      fareAdjustmentNote: this.props.fareAdjustmentNote ?? '',
+      fareConfirmedAt: this.props.fareConfirmedAt ? this.props.fareConfirmedAt.toISOString() : '',
+    };
+  }
 }
 
 /**
@@ -298,6 +313,36 @@ export interface RejectedOrderResponseDto {
   rejectionReason: string;
   rejectionNotedAt: string;
   emailDispatched: boolean;
+}
+
+/**
+ * DTO for adjusting an order's commercial fare prior to settlement (ADM-017 / US-039)
+ */
+export interface AdjustAdminOrderFareDto {
+  amount: number;
+  reason: string;
+}
+
+/**
+ * Data required by the repository to adjust an order's fare and record audit note (ADM-017 / US-039)
+ */
+export interface AdjustFareRepoInput {
+  amount: number;
+  fareAdjustmentNote: string;
+  fareConfirmedAt: Date;
+}
+
+/**
+ * Serialized HTTP JSON Response DTO for adjusted commercial fare (ADM-017 / US-039)
+ */
+export interface AdjustedFareResponseDto {
+  id: string;
+  code: string;
+  status: OrderStatus;
+  amount: number;
+  previousAmount: number | null;
+  fareAdjustmentNote: string;
+  fareConfirmedAt: string;
 }
 
 /**
@@ -667,6 +712,7 @@ export interface IAdminOrdersRepository {
   findOrderById(orderId: string): Promise<AdminOrderEntity | null>;
   acceptOrder(orderId: string, data: AcceptOrderRepoInput): Promise<AdminOrderEntity>;
   rejectOrder(orderId: string, data: RejectOrderRepoInput): Promise<AdminOrderEntity>;
+  adjustFare(orderId: string, data: AdjustFareRepoInput): Promise<AdminOrderEntity>;
   findMatchingDriversForOrder(params: {
     vehicleNeeded: string;
     scheduledAt: Date | null;
@@ -684,6 +730,7 @@ export interface IAdminOrdersService {
   getOrderDetailsWithSuggestions(orderId: string): Promise<OrderDetailsWithSuggestionsDto>;
   acceptOrder(orderId: string, dto: AcceptAdminOrderDto): Promise<AcceptedOrderResponseDto>;
   rejectOrder(orderId: string, dto: RejectAdminOrderDto): Promise<RejectedOrderResponseDto>;
+  adjustFare(orderId: string, dto: AdjustAdminOrderFareDto): Promise<AdjustedFareResponseDto>;
 }
 
 /**
@@ -695,4 +742,5 @@ export interface IAdminOrdersController {
   getOrderDetails(req: Request, res: Response, next: NextFunction): Promise<void>;
   acceptOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   rejectOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
+  adjustFare(req: Request, res: Response, next: NextFunction): Promise<void>;
 }

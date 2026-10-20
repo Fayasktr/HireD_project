@@ -192,3 +192,24 @@ export const rejectAdminOrderSchema = z
 
 export type RejectAdminOrderInput = z.infer<typeof rejectAdminOrderSchema>;
 
+/**
+ * Zod validation schema for PATCH /api/v1/admin/orders/:id/fare
+ * Enforces defensive boundary validation with .strict() per GEMINI.md (ADM-017 / US-039).
+ */
+export const adjustAdminOrderFareSchema = z
+  .object({
+    amount: z
+      .number({ required_error: 'amount is required', invalid_type_error: 'amount must be a number' })
+      .positive('amount must be positive')
+      .min(100.0, 'amount must be at least 100.00')
+      .max(1000000.0, 'amount must not exceed 1,000,000.00'),
+    reason: z
+      .string({ required_error: 'reason is required', invalid_type_error: 'reason must be a string' })
+      .trim()
+      .min(10, 'reason must be at least 10 characters')
+      .max(1000, 'reason must not exceed 1000 characters'),
+  })
+  .strict();
+
+export type AdjustAdminOrderFareInput = z.infer<typeof adjustAdminOrderFareSchema>;
+

@@ -19,6 +19,12 @@ export interface ICompanyTripRequestsRepository {
   update(id: string, data: Partial<CreateOrderRepoInput>): Promise<CompanyTripRequestEntity>;
   delete(id: string): Promise<boolean>;
   findLatestCodeByPrefix(prefix: string): Promise<string | null>;
+  findActiveByVehicleAndSchedule(
+    companyId: string,
+    vehicleId: string,
+    scheduledAt: Date,
+    excludeId?: string
+  ): Promise<CompanyTripRequestEntity | null>;
 }
 
 
@@ -134,6 +140,25 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     };
   }
 
+  public async findActiveByVehicleAndSchedule(
+    companyId: string,
+    vehicleId: string,
+    scheduledAt: Date,
+    excludeId?: string
+  ): Promise<CompanyTripRequestEntity | null> {
+    const record = await this.prisma.order.findFirst({
+      where: {
+        companyId,
+        vehicleId,
+        scheduledAt,
+        status: { in: [OrderStatus.RECEIVED, OrderStatus.ACCEPTED] },
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+    });
+
+    return record ? this.toDomain(record) : null;
+  }
+
   // update order request
   public async update(
     id: string,
@@ -195,4 +220,3 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     return record ? record.code : null;
   }
 }
-

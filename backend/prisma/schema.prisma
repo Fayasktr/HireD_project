@@ -327,6 +327,7 @@ model Order {
 
   @@index([companyId])
   @@index([vehicleId])
+  @@index([companyId, vehicleId, scheduledAt, status])
   @@index([status, scheduledAt])
   @@map("orders")
 }

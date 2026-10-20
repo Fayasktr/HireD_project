@@ -39,6 +39,8 @@ export function getUserFriendlyErrorMessage(error: AppError): string {
     case 'DUPLICATE_ENTITY':
     case 'CONFLICT':
       return 'That information is already in use. Please review it and try again.';
+    case 'VEHICLE_ALREADY_REQUESTED':
+      return 'This vehicle already has a driver request at that time. Choose another vehicle or time.';
     case 'ACCOUNT_SUSPENDED':
       return 'Your account is currently unavailable. Please contact support.';
     case 'ACCOUNT_TEMPORARILY_LOCKED':
@@ -63,6 +65,15 @@ export class DuplicateError extends AppError {
 
   constructor(entityName: string, field: string, value: string) {
     super(`${entityName} with ${field} '${value}' already exists`);
+  }
+}
+
+export class VehicleAlreadyRequestedError extends AppError {
+  public readonly statusCode = 409;
+  public readonly errorCode = 'VEHICLE_ALREADY_REQUESTED';
+
+  constructor() {
+    super('A driver request already exists for this vehicle and scheduled time.');
   }
 }
 

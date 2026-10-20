@@ -1,4 +1,4 @@
-import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error.js';
+import { BadRequestError, NotFoundError, VehicleAlreadyRequestedError } from '../../../shared/errors/app.error.js';
 import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../../shared/database/prisma.js';
 import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
@@ -75,6 +75,9 @@ export class CompanyTripRequestsService {
       ? await this.getCompanyVehicle(companyId, dto.vehicleId)
       : null;
     const scheduledAt = this.parseSchedule(dto.date, dto.time);
+    if (vehicle && await this.repository.findActiveByVehicleAndSchedule(companyId, vehicle.id, scheduledAt)) {
+      throw new VehicleAlreadyRequestedError();
+    }
     const code = await this.generateOrderCode();
     const notes = dto.notes ?? dto.note ?? null;
     const tripType = dto.tripType
@@ -307,6 +310,9 @@ export class CompanyTripRequestsService {
     const vehicle = validation.data.vehicleId
       ? await this.getCompanyVehicle(companyId, validation.data.vehicleId)
       : null;
+    if (vehicle && await this.repository.findActiveByVehicleAndSchedule(companyId, vehicle.id, scheduledAt, id)) {
+      throw new VehicleAlreadyRequestedError();
+    }
     const finalTripType = validation.data.tripType
       ? validation.data.tripType.trim().toUpperCase().replace(/\s+/g, '_')
       : 'POINT_TO_POINT';

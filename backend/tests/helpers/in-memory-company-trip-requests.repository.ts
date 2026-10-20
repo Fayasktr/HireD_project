@@ -93,6 +93,23 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     };
   }
 
+  public async findActiveByVehicleAndSchedule(
+    companyId: string,
+    vehicleId: string,
+    scheduledAt: Date,
+    excludeId?: string
+  ): Promise<CompanyTripRequestEntity | null> {
+    const match = Array.from(this.store.values()).find((request) =>
+      request.companyId === companyId &&
+      request.vehicleId === vehicleId &&
+      request.scheduledAt?.getTime() === scheduledAt.getTime() &&
+      [OrderStatus.RECEIVED, OrderStatus.ACCEPTED].includes(request.status) &&
+      request.id !== excludeId
+    );
+
+    return match ? this.toDomain(match) : null;
+  }
+
   // update order in memory
   public async update(
     id: string,
@@ -143,4 +160,3 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     return matching[0] ?? null;
   }
 }
-

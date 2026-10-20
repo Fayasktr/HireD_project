@@ -6,3 +6,5 @@ ALTER TABLE "orders"
   ON DELETE SET NULL ON UPDATE CASCADE;
 
 CREATE INDEX "orders_vehicle_id_idx" ON "orders"("vehicle_id");
+CREATE INDEX "orders_company_vehicle_schedule_status_idx"
+  ON "orders"("company_id", "vehicle_id", "scheduled_at", "status");

@@ -1,5 +1,5 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios'
-import { AUTH_ENDPOINTS } from '@/Features/Auth/api/Endpoints'
+import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { queryClient } from '@/App/QueryClient'
 import { LOGIN } from '@/Lib/Constants'

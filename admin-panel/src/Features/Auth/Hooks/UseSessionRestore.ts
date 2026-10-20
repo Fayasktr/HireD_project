@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { authApi } from '@/Features/Auth/api/AuthApi'
+import { authApi } from '@/Features/Auth/Api/AuthApi'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { decodeJwtAdmin } from '@/Features/Auth/Utils/Jwt'
 

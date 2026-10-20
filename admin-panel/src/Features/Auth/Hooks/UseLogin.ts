@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { authApi } from '@/Features/Auth/api/AuthApi'
+import { authApi } from '@/Features/Auth/Api/AuthApi'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { LANDING_ROUTE } from '@/Lib/Constants'
 import type { LoginPayload, Session } from '@/Features/Auth/Types'

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Lock, Eye, EyeOff, Check, X } from 'lucide-react'
 import { Modal, Button, Input, Alert } from '@/Components/Ui'
-import { authApi } from '@/Features/Auth/api/AuthApi'
+import { authApi } from '@/Features/Auth/Api/AuthApi'
 import { validatePasswordRules } from '@/Features/Auth/Utils/PasswordRules'
 import type { ApiError } from '@/Lib/Http/Errors'
 

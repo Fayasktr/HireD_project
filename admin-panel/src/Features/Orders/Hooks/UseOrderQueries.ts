@@ -3,6 +3,7 @@ import { orderApi } from '@/Features/Orders/Api/OrderApi'
 import type {
   OrderListParams,
   CreateManualOrderInput,
+  UpdateManualOrderInput,
   AcceptOrderInput,
   AdjustFareInput,
   RejectOrderInput,
@@ -48,6 +49,18 @@ export function useCreateManualOrder() {
     mutationFn: (payload: CreateManualOrderInput) => orderApi.createOrder(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.all })
+    },
+  })
+}
+
+export function useUpdateOrder() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateManualOrderInput }) =>
+      orderApi.updateOrder(id, payload),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.detail(variables.id) })
+      queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.lists() })
     },
   })
 }

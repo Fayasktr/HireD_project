@@ -27,6 +27,7 @@ interface OrderDetailDrawerProps {
   onAdjustFare: (order: Order) => void
   onDispatchOrder: (order: Order, driver?: DriverSuggestion) => void
   onReassignDriver: (order: Order) => void
+  onEditOrder?: (order: Order) => void
 }
 
 function formatCurrency(amount?: number | null): string {
@@ -47,6 +48,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
   onAdjustFare,
   onDispatchOrder,
   onReassignDriver,
+  onEditOrder,
 }) => {
   const [copiedOtp, setCopiedOtp] = useState(false)
   const { data: detailData } = useOrderDetail(order?.id || '')
@@ -108,14 +110,27 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                 Booked via {activeOrder.source === 'PHONE_WHATSAPP' ? 'Phone / WhatsApp' : 'Corporate Portal'}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-text-muted hover:text-text p-1.5 rounded-xl hover:bg-page transition-colors cursor-pointer"
-              title="Close"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-2">
+              {activeOrder.source === 'PHONE_WHATSAPP' && onEditOrder && (
+                <button
+                  type="button"
+                  onClick={() => onEditOrder(activeOrder)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors cursor-pointer"
+                  title="Edit Phone / WhatsApp Order"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  Edit Order
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="text-text-muted hover:text-text p-1.5 rounded-xl hover:bg-page transition-colors cursor-pointer"
+                title="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           {/* Scrollable Body */}

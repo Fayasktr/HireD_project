@@ -10,6 +10,7 @@ import type {
   OrderListResponse,
   OrderDetailResponse,
   CreateManualOrderInput,
+  UpdateManualOrderInput,
   AcceptOrderInput,
   AdjustFareInput,
   RejectOrderInput,
@@ -352,6 +353,88 @@ export const orderApi = {
         }
         localOrders = [simulatedOrder, ...localOrders]
         return simulatedOrder
+      }
+      throw toApiError(err)
+    }
+  },
+
+  updateOrder: async (id: string, payload: UpdateManualOrderInput): Promise<Order> => {
+    try {
+      const scheduledAt =
+        payload.scheduledDate && payload.scheduledTime
+          ? `${payload.scheduledDate}T${payload.scheduledTime}:00.000Z`
+          : undefined
+
+      const backendPayload = {
+        ...payload,
+        ...(scheduledAt && { scheduledAt }),
+      }
+
+      const res = await httpClient.put(ORDER_ENDPOINTS.ORDER_BY_ID(id), backendPayload)
+      const raw = res.data?.data || res.data
+
+      const updatedOrder: Order = {
+        ...raw,
+        id: String(raw.id || id),
+        orderCode: String(raw.orderCode || raw.code || ''),
+        status: raw.status || 'RECEIVED',
+        source: raw.source || 'PHONE_WHATSAPP',
+        fare: raw.fare ?? raw.amount ?? null,
+        amount: raw.amount ?? raw.fare ?? null,
+      }
+
+      localOrders = localOrders.map((o) => (o.id === id ? { ...o, ...updatedOrder } : o))
+      return updatedOrder
+    } catch (err) {
+      if (is404(err)) {
+        const existing = localOrders.find((o) => o.id === id)
+        if (!existing) {
+          throw new Error('Order not found')
+        }
+        if (existing.source !== 'PHONE_WHATSAPP') {
+          throw new Error('Only manual phone/WhatsApp orders can be edited by operations admins.')
+        }
+
+        const fareVal =
+          payload.fare !== undefined
+            ? payload.fare
+            : payload.amount !== undefined
+              ? payload.amount
+              : existing.fare
+
+        const scheduledAt =
+          payload.scheduledDate && payload.scheduledTime
+            ? `${payload.scheduledDate}T${payload.scheduledTime}:00.000Z`
+            : existing.scheduledAt
+
+        const updated: Order = {
+          ...existing,
+          ...(payload.pickupAddress && { pickupAddress: payload.pickupAddress }),
+          ...(payload.pickupLatitude !== undefined && { pickupLatitude: payload.pickupLatitude }),
+          ...(payload.pickupLongitude !== undefined && { pickupLongitude: payload.pickupLongitude }),
+          ...(payload.dropAddress && { dropAddress: payload.dropAddress }),
+          ...(payload.dropLatitude !== undefined && { dropLatitude: payload.dropLatitude }),
+          ...(payload.dropLongitude !== undefined && { dropLongitude: payload.dropLongitude }),
+          ...(payload.vehicleNeeded && { vehicleNeeded: payload.vehicleNeeded }),
+          ...(payload.automatic !== undefined && { automatic: payload.automatic }),
+          ...(payload.isElectric !== undefined && { isElectric: payload.isElectric }),
+          ...(payload.goodsType && { goodsType: payload.goodsType }),
+          ...(payload.cargoWeightKg !== undefined && { cargoWeightKg: Number(payload.cargoWeightKg) }),
+          ...(payload.distanceKm !== undefined && { distanceKm: Number(payload.distanceKm) }),
+          ...(payload.etaMinutes !== undefined && { etaMinutes: Number(payload.etaMinutes) }),
+          ...(payload.scheduledDate && { scheduledDate: payload.scheduledDate }),
+          ...(payload.scheduledTime && { scheduledTime: payload.scheduledTime }),
+          scheduledAt,
+          fare: fareVal,
+          amount: fareVal,
+          contactName: payload.contactName !== undefined ? payload.contactName : existing.contactName,
+          contactPhone: payload.contactPhone !== undefined ? payload.contactPhone : existing.contactPhone,
+          notes: payload.notes !== undefined ? payload.notes : existing.notes,
+          updatedAt: new Date().toISOString(),
+        }
+
+        localOrders = localOrders.map((o) => (o.id === id ? updated : o))
+        return updated
       }
       throw toApiError(err)
     }

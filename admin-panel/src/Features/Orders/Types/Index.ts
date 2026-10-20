@@ -126,6 +126,29 @@ export interface CreateManualOrderInput {
   notes?: string
 }
 
+export interface UpdateManualOrderInput {
+  pickupAddress?: string
+  pickupLatitude?: number
+  pickupLongitude?: number
+  dropAddress?: string
+  dropLatitude?: number
+  dropLongitude?: number
+  vehicleNeeded?: string
+  automatic?: boolean
+  isElectric?: boolean
+  goodsType?: string
+  cargoWeightKg?: number
+  distanceKm?: number
+  etaMinutes?: number
+  scheduledDate?: string
+  scheduledTime?: string
+  fare?: number | null
+  amount?: number | null
+  contactName?: string
+  contactPhone?: string
+  notes?: string
+}
+
 export interface AcceptOrderInput {
   fare: number
 }

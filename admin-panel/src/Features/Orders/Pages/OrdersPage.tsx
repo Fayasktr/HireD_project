@@ -17,6 +17,7 @@ import { RejectOrderModal } from '@/Features/Orders/Components/RejectOrderModal'
 import { DispatchDriverModal } from '@/Features/Orders/Components/DispatchDriverModal'
 import { ReassignDriverModal } from '@/Features/Orders/Components/ReassignDriverModal'
 import { CreateManualOrderModal } from '@/Features/Orders/Components/CreateManualOrderModal'
+import { EditManualOrderModal } from '@/Features/Orders/Components/EditManualOrderModal'
 import { useOrders } from '@/Features/Orders/Hooks/UseOrderQueries'
 import type { Order, OrderStatus, DriverSuggestion } from '@/Features/Orders/Types/Index'
 
@@ -35,6 +36,7 @@ export const OrdersPage: React.FC = () => {
   const [dispatchDriver, setDispatchDriver] = useState<DriverSuggestion | null>(null)
   const [reassigningOrder, setReassigningOrder] = useState<Order | null>(null)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false)
+  const [editingOrder, setEditingOrder] = useState<Order | null>(null)
 
   const { data, isLoading, isFetching, refetch } = useOrders({
     page,
@@ -242,6 +244,9 @@ export const OrdersPage: React.FC = () => {
           setIsDetailDrawerOpen(false)
           handleOpenReassignModal(ord)
         }}
+        onEditOrder={(ord) => {
+          setEditingOrder(ord)
+        }}
       />
 
       {/* Commercial Fare Confirmation Modal */}
@@ -293,6 +298,19 @@ export const OrdersPage: React.FC = () => {
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         onSuccess={() => refetch()}
+      />
+
+      {/* Edit Phone/WhatsApp Booking Modal (Only for admin manual orders) */}
+      <EditManualOrderModal
+        order={editingOrder}
+        isOpen={Boolean(editingOrder)}
+        onClose={() => setEditingOrder(null)}
+        onSuccess={() => {
+          refetch()
+          if (selectedOrder && editingOrder && selectedOrder.id === editingOrder.id) {
+            setSelectedOrder((prev) => (prev ? { ...prev, ...editingOrder } : null))
+          }
+        }}
       />
     </div>
   )

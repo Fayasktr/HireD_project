@@ -221,4 +221,54 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
       ).not.toBeInTheDocument()
     })
   }, 15000)
-})
+  it('allows operations admin to edit a manual phone/WhatsApp order, but does not allow editing portal orders', async () => {
+    const user = userEvent.setup()
+    renderApp('/orders')
+
+    // 1. Check portal order (ORD-261020-0012 is B2B_PORTAL)
+    await screen.findByText('ORD-261020-0012')
+    const portalArrowBtn = await screen.findByRole('button', { name: /view details for ORD-261020-0012/i })
+    await user.click(portalArrowBtn)
+
+    // Drawer opens: Edit Order button MUST NOT be present
+    expect(await screen.findByText(/Route Details/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Edit Order/i })).not.toBeInTheDocument()
+
+    // Close drawer
+    const closeBtn = screen.getByTitle('Close')
+    await user.click(closeBtn)
+
+    // Wait for drawer to close
+    await waitFor(() => {
+      expect(screen.queryByText(/Route Details/i)).not.toBeInTheDocument()
+    })
+
+    // 2. Check manual order (ORD-261020-0014 is PHONE_WHATSAPP)
+    await screen.findByText('ORD-261020-0014')
+    const phoneArrowBtn = await screen.findByRole('button', { name: /view details for ORD-261020-0014/i })
+    await user.click(phoneArrowBtn)
+
+    // Drawer opens: Edit Order button MUST be present
+    expect(await screen.findByText(/Route Details/i)).toBeInTheDocument()
+    const editBtn = await screen.findByRole('button', { name: /Edit Order/i })
+    expect(editBtn).toBeInTheDocument()
+
+    // Click Edit Order to open edit modal
+    await user.click(editBtn)
+    expect(await screen.findByRole('heading', { name: /Edit Phone \/ WhatsApp Order/i })).toBeInTheDocument()
+
+    // Modify pickup address
+    const pickupInput = screen.getByLabelText(/Pickup Address/i)
+    await user.clear(pickupInput)
+    await user.type(pickupInput, 'Updated Willingdon Port Cargo Gate 2')
+
+    // Submit changes
+    const saveBtn = screen.getByRole('button', { name: /Save Changes/i })
+    await user.click(saveBtn)
+
+    // Modal should close
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /Edit Phone \/ WhatsApp Order/i })).not.toBeInTheDocument()
+    })
+  }, 15000)
+});

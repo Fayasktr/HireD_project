@@ -109,6 +109,20 @@ export class CompanyTripRequestsService {
     return request;
   }
 
+  // get a draft owned by the company
+  public async getDraftById(
+    companyId: string,
+    id: string
+  ): Promise<CompanyTripRequestEntity> {
+    const draft = await this.getTripRequestById(companyId, id);
+
+    if (draft.status !== OrderStatus.DRAFT) {
+      throw new NotFoundError('Draft', id);
+    }
+
+    return draft;
+  }
+
   // create draft trip request
   public async createDraft(
     companyId: string,

@@ -99,6 +99,26 @@ export class CompanyTripRequestsController {
     }
   }
 
+  // get a single draft
+  public async getDraftById(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const result = await this.service.getDraftById(companyId, req.params.id);
+
+      sendSuccess(res, { tripRequest: result.toJSON() }, 'Your draft is ready.', 200);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
   // create draft
   public async createDraft(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {

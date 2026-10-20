@@ -72,6 +72,11 @@ const CATEGORY_CONFIG: Record<VehicleCategory, CategoryConfigItem> = {
     subtitle: 'Force Urbania, Traveller 12-16S, Toyota HiAce',
     icon: Users,
   },
+  commercial: {
+    title: 'Commercial Vehicle',
+    subtitle: 'Shuttle, Mini-Bus, Tempo Traveller',
+    icon: Users,
+  },
 };
 
 const DISPLAY_CATEGORIES: VehicleCategory[] = [

@@ -15,6 +15,7 @@ import {
 import { useAuthStore } from '../../store/useAuthStore';
 import { decodeJwtPayload, STORAGE_KEYS } from '../../services/tokenStorage';
 import { SignOutConfirmationModal } from './SignOutConfirmationModal';
+import { resolveRouteTitle } from '../../config/routeRegistry';
 
 /**
  * Resolves the company name from all potential localStorage keys and claims.
@@ -98,26 +99,9 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   const authCompany = useAuthStore((state) => state.company);
   const authUser = useAuthStore((state) => state.user);
 
-  // Dynamically resolve topbar title based on route path / active view
+  // Dynamically resolve topbar title based on route metadata registry (OCP compliant)
   const resolvedTitle = useMemo(() => {
-    if (title && title.trim()) {
-      return title.trim();
-    }
-    const path = location.pathname.toLowerCase();
-    if (path.includes('/book-driver') || path.includes('/book')) {
-      return 'Request a Driver';
-    }
-    if (
-      path.includes('/vehicle') ||
-      path.includes('/fleet') ||
-      path.startsWith('/dashboard/fleet')
-    ) {
-      return 'Fleet & Vehicles';
-    }
-    if (path.includes('/dashboard') || path === '/') {
-      return 'Personal Dashboard';
-    }
-    return 'Personal Dashboard';
+    return resolveRouteTitle(location.pathname, title);
   }, [title, location.pathname]);
 
   // Compute effective company name from state, localStorage, or props

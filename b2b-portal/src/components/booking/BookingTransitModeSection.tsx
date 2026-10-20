@@ -1,14 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Clock, Calendar, MapPin, Car, ChevronDown, Check, AlertCircle } from 'lucide-react';
-import type { TransitMode, LocationCoordinate } from './bookingTypes';
+import type { LocationCoordinate } from './bookingTypes';
 import type { CompanyVehicle } from '../dashboard/fleetTypes';
 import type { TripRequestData } from '../../services/tripRequestService';
 import { LocationPickerModal } from './LocationPickerModal';
 import { DraftsDropdown } from './DraftsDropdown';
 
 export interface BookingTransitModeSectionProps {
-  transitMode?: TransitMode;
-  onSelectTransitMode?: (mode: TransitMode) => void;
   pickupLocation: string;
   onPickupLocationChange: (val: string) => void;
   pickupCoords?: LocationCoordinate;

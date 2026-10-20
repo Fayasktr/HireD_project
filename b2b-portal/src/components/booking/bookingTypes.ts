@@ -1,9 +1,21 @@
+import type {
+  VehicleCategory,
+  VehicleTransmission,
+  TransmissionType,
+  VehicleFuelType,
+  FuelType,
+} from '../../types/vehicle';
+
+export type {
+  VehicleCategory,
+  VehicleTransmission,
+  TransmissionType,
+  VehicleFuelType,
+  FuelType,
+};
+
 export type TransitMode = 'point-to-point' | 'full-day' | 'recurring';
 export type ShiftTier = '8h-80km' | '12h-120km' | 'custom';
-
-export type VehicleCategory = 'sedan' | 'suv' | 'luxury' | 'hatchback' | 'commercial' | 'van';
-export type TransmissionType = 'automatic' | 'manual';
-export type FuelType = 'electric' | 'non-electric' | 'petrol' | 'diesel' | 'hybrid' | 'cng';
 
 // Backward compatibility alias
 export type VehicleTier = VehicleCategory;
@@ -48,7 +60,11 @@ export const VEHICLE_CATEGORIES: VehicleCategoryData[] = [
     name: 'Commercial Van / Shuttle',
     popularExamples: 'Force Urbania, Traveller 12-16S, Toyota HiAce',
   },
+  {
+    id: 'van',
+    name: 'Cargo / Passenger Van',
+    popularExamples: 'Eeco, Omni, Winger',
+  },
 ];
 
-// Helper export for vehicle tiers backwards compatibility if needed
 export const VEHICLE_TIERS = VEHICLE_CATEGORIES;

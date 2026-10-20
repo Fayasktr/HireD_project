@@ -29,11 +29,10 @@ import { AddVehicleModal } from './AddVehicleModal';
 import { DeleteVehicleModal } from './DeleteVehicleModal';
 import { VehicleFilterDrawer, type FleetFilters } from './VehicleFilterDrawer';
 import { Pagination, toast } from '../ui';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/useAuthStore';
 import {
   getCompanyVehiclesApi,
-  updateCompanyVehicleApi,
   mapBackendVehicleToCompanyVehicle,
   VehicleApiError,
   type GetVehiclesQueryParams,
@@ -59,14 +58,12 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
   onDeleteVehicle,
 }) => {
   const accessToken = useAuthStore((state) => state.accessToken);
-  const queryClient = useQueryClient();
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<CompanyVehicle | null>(null);
   const [vehicleToDelete, setVehicleToDelete] = useState<CompanyVehicle | null>(null);
   const [isDeletingVehicle, setIsDeletingVehicle] = useState(false);
-  const [togglingVehicleId, setTogglingVehicleId] = useState<string | null>(null);
 
   // Search State with 400ms Debounce
   const [searchQuery, setSearchQuery] = useState('');
@@ -226,44 +223,6 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
       onEditVehicle(v);
     } else {
       onAddVehicle(v);
-    }
-  };
-
-  const handleToggleAvailability = async (vehicle: CompanyVehicle) => {
-    const newAvailable = vehicle.status !== 'available';
-    setTogglingVehicleId(vehicle.id);
-    try {
-      const response = await updateCompanyVehicleApi(
-        vehicle.id,
-        { isAvailable: newAvailable },
-        accessToken || undefined
-      );
-      const updatedVehicle = mapBackendVehicleToCompanyVehicle(response.data.vehicle);
-      onEditVehicle(updatedVehicle);
-      queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
-      toast.success(
-        newAvailable ? 'Vehicle Available' : 'Vehicle Unavailable',
-        `${vehicle.makeAndModel} (${vehicle.registrationNumber}) is now ${
-          newAvailable ? 'available for dispatch' : 'marked as unavailable'
-        }.`
-      );
-    } catch (err: unknown) {
-      if (err instanceof VehicleApiError) {
-        if (err.statusCode === 404) {
-          toast.error(
-            'Vehicle Not Found (404)',
-            err.message || 'The vehicle does not exist, belongs to another company, or was already deleted.'
-          );
-        } else if (err.statusCode === 401) {
-          toast.error('Unauthorized (401)', err.message);
-        } else {
-          toast.error('Update Failed', err.message);
-        }
-      } else {
-        toast.error('Update Failed', (err as Error).message || 'Unable to update vehicle availability.');
-      }
-    } finally {
-      setTogglingVehicleId(null);
     }
   };
 
@@ -656,23 +615,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                       <CategoryIcon size={13} className="text-[#3B50F0] shrink-0" />
                       <span>{getCategoryLabel(vehicle.vehicleType)}</span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleAvailability(vehicle)}
-                      disabled={togglingVehicleId === vehicle.id}
-                      className="cursor-pointer transition hover:opacity-80 active:scale-95 focus:outline-hidden disabled:opacity-60"
-                      title={`Click to mark as ${vehicle.status === 'available' ? 'unavailable' : 'available'}`}
-                      aria-label={`Toggle dispatch status for ${vehicle.makeAndModel}`}
-                    >
-                      {togglingVehicleId === vehicle.id ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                          <Loader2 size={12} className="animate-spin text-[#3B50F0]" />
-                          Updating...
-                        </span>
-                      ) : (
-                        getStatusBadge(vehicle.status)
-                      )}
-                    </button>
+                    {getStatusBadge(vehicle.status)}
                   </div>
 
                   {/* Body: Vehicle Make/Model, HSRP Plate */}

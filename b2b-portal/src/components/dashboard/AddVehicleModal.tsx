@@ -109,9 +109,6 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
   const [fuelType, setFuelType] = useState<VehicleFuelType | ''>(
     editingVehicle?.fuelType || ''
   );
-  const [isAvailable, setIsAvailable] = useState<boolean>(
-    editingVehicle ? editingVehicle.status === 'available' : true
-  );
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -238,10 +235,6 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
       if (vehicleType !== editingVehicle.vehicleType) {
         updatePayload.vehicleType = vehicleType;
       }
-      const currentIsAvailable = editingVehicle.status === 'available';
-      if (isAvailable !== currentIsAvailable) {
-        updatePayload.isAvailable = isAvailable;
-      }
 
       // If no fields changed
       if (Object.keys(updatePayload).length === 0) {
@@ -302,7 +295,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
         transmission,
         fuelType,
         vehicleType,
-        isAvailable,
+        isAvailable: true,
       });
 
       // 1. Success handling (201 Created)
@@ -575,37 +568,6 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
               <AlertCircle size={12} /> {errors.vehicleType}
             </span>
           )}
-        </div>
-
-        {/* 4. Operational Dispatch Availability */}
-        <div className="fleet-form-group">
-          <label className="fleet-label">
-            <span>Operational Dispatch Status</span>
-          </label>
-          <div className="fleet-segmented-control">
-            <button
-              type="button"
-              onClick={() => setIsAvailable(true)}
-              className={`fleet-segment-btn ${isAvailable ? 'active' : ''}`}
-            >
-              {isAvailable && <Check size={13} />}
-              <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
-                Available for Dispatch
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsAvailable(false)}
-              className={`fleet-segment-btn ${!isAvailable ? 'active' : ''}`}
-            >
-              {!isAvailable && <Check size={13} />}
-              <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-slate-400 inline-block" />
-                Unavailable / Off Duty
-              </span>
-            </button>
-          </div>
         </div>
       </form>
 

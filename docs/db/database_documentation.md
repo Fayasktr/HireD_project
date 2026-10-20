@@ -18,7 +18,7 @@
 3. [Universal Time Standard, Temporal Data Types & Clock Authority](#3-universal-time-standard-temporal-data-types--clock-authority)
 4. [Relational Architecture vs. Document Storage: Referencing vs. Embedding](#4-relational-architecture-vs-document-storage-referencing-vs-embedding)
 5. [Master Entity Catalog & Operational Domain Decomposition](#5-master-entity-catalog--operational-domain-decomposition)
-   - 5.1 [Identity & Corporate Domain (`admins`, `companies`, `drivers`)](#51-identity--corporate-domain)
+   - 5.1 [Identity & Corporate Domain (`admins`, `companies`, `drivers`, `driver_devices`)](#51-identity--corporate-domain)
    - 5.2 [Driver Onboarding, Scheduling & Incident Care Domain (`driver_documents`, `driver_availabilities`, `driver_concerns`)](#52-driver-onboarding-scheduling--incident-care-domain)
    - 5.3 [Commercial Orders & Trip Operations Domain (`orders`, `trips`)](#53-commercial-orders--trip-operations-domain)
    - 5.4 [In-Transit Expenses & Driver Wallet Ledger Domain (`expenses`, `wallet_transactions`)](#54-in-transit-expenses--driver-wallet-ledger-domain)
@@ -151,7 +151,8 @@ HireD's database is structured into **5 core operational domains** containing **
 │  [ Identity & Corporate ]     [ Driver Care & Scheduling ]   [ Commercial & Operations ]               │
 │  • admins                     • driver_documents             • orders                                   │
 │  • companies                  • driver_availabilities        • trips (with commission split)            │
-│  • drivers (with FCM/balance) • driver_concerns (Incidents)                                             │
+│  • drivers                    • driver_concerns (Incidents)                                             │
+│  • driver_devices (FCM tokens)                                                                           │
 │                                                                                                         │
 │  [ Expenses & Wallet Ledger ] [ Invoicing & Audit Governance ]                                          │
 │  • expenses (Tolls, Parking)  • statements (Two-Person Verification)                                    │
@@ -197,7 +198,7 @@ Represents B2B corporate enterprise clients (hotels, logistics hubs, business en
   * `CONSTRAINT chk_companies_company_split_range CHECK (company_split_percent >= 0.00 AND company_split_percent <= 100.00)`
 
 #### 5.1.3 `drivers`
-Stores professional driver profiles, onboarding lifecycle status, real-time GPS coordinates, vehicle qualification, push notification token, and current wallet balance.
+Stores professional driver profiles, onboarding lifecycle status, real-time GPS coordinates, vehicle qualification, and current wallet balance.
 
 * **Primary Key:** `id` (`UUID`)
 * **Key Columns:**
@@ -211,13 +212,28 @@ Stores professional driver profiles, onboarding lifecycle status, real-time GPS 
   * `latitude`, `longitude` (`DECIMAL(10, 7)`): Live coordinates updated during active duty.
   * `vehicle_type` (`VARCHAR(100)`): Qualified vehicle class (`Sedan`, `SUV`, `Heavy Commercial`).
   * `profile_photo_url` (`TEXT`): Verified headshot photo.
-  * `fcm_token` (`VARCHAR(255)`): Direct Firebase Cloud Messaging push token for dispatch dispatches and alerts.
   * `bank_account_number`, `bank_ifsc_code`, `bank_account_name`, `upi_id`: Banking KYC for payouts.
   * `is_bank_verified` (`BOOLEAN` DEFAULT `FALSE`): Bank account verification status.
   * `wallet_balance` (`DECIMAL(12, 2)` NOT NULL DEFAULT `0.00`): Real-time spendable wallet balance.
   * `created_at`, `updated_at` (`TIMESTAMPTZ NOT NULL DEFAULT NOW()`)
 
-#### 5.1.4 Production Authentication Validation Pipeline & Rules
+#### 5.1.4 `driver_devices`
+Stores Firebase Cloud Messaging registrations separately from driver profiles so a driver can use multiple devices and a reissued token can move safely between accounts.
+
+* **Primary Key:** `id` (`UUID`)
+* **Key Columns:**
+  * `driver_id` (`UUID` FK → `drivers.id`): Owning driver; deleted devices cascade when a driver is deleted.
+  * `fcm_token` (`TEXT` UNIQUE): Current Firebase registration token.
+  * `platform` (`VARCHAR(10)`): `android` or `ios`.
+  * `is_active` (`BOOLEAN NOT NULL DEFAULT TRUE`): Only active records are eligible for push delivery; logout deactivates the supplied token.
+  * `last_seen_at` (`TIMESTAMPTZ`): Server timestamp refreshed after a successful login.
+  * `created_at` (`TIMESTAMPTZ NOT NULL DEFAULT NOW()`)
+* **Indexes:** Unique `fcm_token`; indexed `(driver_id, is_active)` for notification fan-out.
+* **Lifecycle:** Delivery loads active registrations only. FCM rejections for unregistered or invalid
+  tokens delete that record; a periodic job can prune registrations whose `last_seen_at` is older than
+  60 days.
+
+#### 5.1.5 Production Authentication Validation Pipeline & Rules
 1. **Driver Mobile Phone Standard:** Verified against Indian E.164 standard: `^\+91[6-9]\d{9}$`. Stored internationally formatted to prevent SMS gateway delivery drops.
 2. **SMS OTP Security:** 6-digit numeric OTP, 5-minute TTL, maximum 3 verification attempts before an automatic 15-minute lockout.
 3. **Admin & Corporate Credentials:** Validated against RFC 5322 regex. Passwords require minimum 10 characters, mixed case, numbers, and symbols, salted and hashed with **Bcrypt (work factor 12)**.

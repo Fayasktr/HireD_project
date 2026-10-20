@@ -51,8 +51,9 @@ const initialHasActiveToken = tokenStorage.hasValidActiveToken();
 const initialAccessToken = initialHasActiveToken ? tokenStorage.getAccessToken() : null;
 const initialSetupToken = tokenStorage.getSetupToken();
 const initialStoredUser = initialHasActiveToken ? tokenStorage.getUserProfile() : null;
+const initialStoredCompany = initialHasActiveToken ? tokenStorage.getCompanyDetails() : null;
 
-// Read user (strictly name and email) from storage or fallback to token claims
+// Read user from storage or fallback to token claims
 let initialUser: CompanyUser | null = initialStoredUser;
 if (!initialUser && initialAccessToken) {
   const jwtClaims = decodeJwtPayload<{
@@ -68,8 +69,13 @@ if (!initialUser && initialAccessToken) {
     initialUser = {
       email: jwtClaims.email,
       name: jwtClaims.name || jwtClaims.companyName || '',
+      companyName: jwtClaims.companyName || jwtClaims.name,
     };
   }
+}
+
+if (initialUser && !initialUser.companyName && initialStoredCompany?.companyName) {
+  initialUser.companyName = initialStoredCompany.companyName;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -78,7 +84,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setupToken: initialSetupToken,
   tempPassword: null,
   user: initialUser,
-  company: null,
+  company: initialStoredCompany,
 
   login: (user, accessToken, company, refreshToken) => {
     if (accessToken) {
@@ -187,10 +193,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
     }
 
+    const storedCompany = tokenStorage.getCompanyDetails();
+    if (userFromToken && !userFromToken.companyName && storedCompany?.companyName) {
+      userFromToken.companyName = storedCompany.companyName;
+    }
+
     set({
       isAuthenticated: true,
       accessToken: token,
       user: userFromToken,
+      company: storedCompany,
       setupToken: tokenStorage.getSetupToken(),
     });
   },

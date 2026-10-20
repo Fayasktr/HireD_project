@@ -22,6 +22,10 @@ export const API_ENDPOINTS = {
     OPERATIONS: `${API_BASE_URL}/api/v1/company/operations`,
     FLEET_STATUS: `${API_BASE_URL}/api/v1/company/fleet`,
   },
+  TRIP_REQUESTS: {
+    BASE: `${API_BASE_URL}/api/v1/company/trip-requests`,
+    BY_ID: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/${id}`,
+  },
 } as const;
 
 export default API_ENDPOINTS;

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import { getCompanyProfileApi } from '../services/authService';
+import { ROUTES } from '../routes/paths';
 
 // Modular Dashboard Components
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
@@ -38,7 +39,7 @@ export const CompanyDashboardPage: React.FC = () => {
   });
 
   const activeCompany = profileQuery.data?.data || company;
-  const companyName = activeCompany?.companyName || user?.companyName || 'ABC Technologies';
+  const companyName = activeCompany?.companyName || user?.companyName || user?.name || '';
   const userRole = user?.role || 'Transport Admin';
 
   // Interactive UI State
@@ -55,13 +56,8 @@ export const CompanyDashboardPage: React.FC = () => {
     navigate('/login');
   };
 
-  const scrollToBooking = () => {
-    const el = document.getElementById('booking-section');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      const firstInput = el.querySelector('input');
-      if (firstInput) (firstInput as HTMLInputElement).focus();
-    }
+  const openBookDriverPage = () => {
+    navigate(ROUTES.BOOK_DRIVER);
   };
 
   return (
@@ -70,7 +66,7 @@ export const CompanyDashboardPage: React.FC = () => {
       <DashboardSidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        onOpenBooking={scrollToBooking}
+        onOpenBooking={openBookDriverPage}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
@@ -93,7 +89,7 @@ export const CompanyDashboardPage: React.FC = () => {
           {/* Welcome Banner */}
           <WelcomeBanner
             companyName={companyName}
-            onBookDriverClick={scrollToBooking}
+            onBookDriverClick={openBookDriverPage}
           />
 
           {/* 4 KPI Summary Cards */}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Search,
   Bell,
@@ -12,6 +12,67 @@ import {
   Car,
   FileCheck,
 } from 'lucide-react';
+import { useAuthStore } from '../../store/useAuthStore';
+import { decodeJwtPayload, STORAGE_KEYS } from '../../services/tokenStorage';
+
+/**
+ * Resolves the company name from all potential localStorage keys and claims.
+ */
+function getStoredCompanyName(): string {
+  try {
+    if (typeof window === 'undefined') return '';
+
+    // 1. Direct 'companyName' key
+    const directName = localStorage.getItem('companyName');
+    if (directName && directName.trim() && directName !== 'undefined' && directName !== 'null') {
+      return directName.trim();
+    }
+
+    // 2. 'hired_company' key
+    const rawCompany = localStorage.getItem(STORAGE_KEYS.COMPANY_DETAILS) || localStorage.getItem('company');
+    if (rawCompany) {
+      try {
+        const parsed = JSON.parse(rawCompany);
+        if (typeof parsed === 'string' && parsed.trim()) return parsed.trim();
+        if (parsed && typeof parsed === 'object') {
+          const name = parsed.companyName || parsed.name;
+          if (typeof name === 'string' && name.trim()) return name.trim();
+        }
+      } catch {
+        if (rawCompany.trim() && !rawCompany.startsWith('{')) return rawCompany.trim();
+      }
+    }
+
+    // 3. 'hired_user' key
+    const rawUser = localStorage.getItem(STORAGE_KEYS.USER_PROFILE) || localStorage.getItem('user');
+    if (rawUser) {
+      try {
+        const parsed = JSON.parse(rawUser);
+        if (parsed && typeof parsed === 'object') {
+          const name = parsed.companyName || parsed.name;
+          if (typeof name === 'string' && name.trim()) return name.trim();
+        }
+      } catch {
+        // Safe fallback
+      }
+    }
+
+    // 4. JWT token claims in localStorage
+    const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+    if (token) {
+      const claims = decodeJwtPayload<{ companyName?: string; name?: string }>(token);
+      if (claims?.companyName && claims.companyName.trim()) {
+        return claims.companyName.trim();
+      }
+      if (claims?.name && claims.name.trim()) {
+        return claims.name.trim();
+      }
+    }
+  } catch {
+    // Safe fallback
+  }
+  return '';
+}
 
 export interface DashboardTopbarProps {
   companyName: string;
@@ -32,17 +93,70 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   onToggleMobileMenu,
   onOpenHelp,
 }) => {
+  const authCompany = useAuthStore((state) => state.company);
+  const authUser = useAuthStore((state) => state.user);
+
+  // Compute effective company name from state, localStorage, or props
+  const effectiveCompanyName = useMemo(() => {
+    // 1. From Zustand auth store
+    if (authCompany?.companyName && authCompany.companyName.trim()) {
+      return authCompany.companyName.trim();
+    }
+    if (authUser?.companyName && authUser.companyName.trim()) {
+      return authUser.companyName.trim();
+    }
+    if (companyName && companyName.trim() && companyName !== 'ABC Technologies') {
+      return companyName.trim();
+    }
+
+    // 2. From localStorage
+    const fromStorage = getStoredCompanyName();
+    if (fromStorage) {
+      return fromStorage;
+    }
+
+    // 3. Fallback to passed prop or user name
+    if (companyName && companyName.trim()) {
+      return companyName.trim();
+    }
+    if (authUser?.name && authUser.name.trim()) {
+      return authUser.name.trim();
+    }
+
+    return 'Company Partner';
+  }, [authCompany, authUser, companyName]);
+
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+  const notificationsRef = useRef<HTMLDivElement>(null);
 
   // Dynamic Date string matching format: "Monday, 4 Oct 2026"
-  const todayFormatted = new Intl.DateTimeFormat('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date());
+  const [todayFormatted] = useState(() =>
+    new Intl.DateTimeFormat('en-GB', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }).format(new Date())
+  );
+
+  // Click-outside listener to auto-close dropdown menus
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (profileMenuRef.current && !profileMenuRef.current.contains(target)) {
+        setShowProfileMenu(false);
+      }
+      if (notificationsRef.current && !notificationsRef.current.contains(target)) {
+        setShowNotifications(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   // Keyboard shortcut listener for Command/Ctrl + K to focus search
   useEffect(() => {
@@ -106,7 +220,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
         </button>
 
         {/* Notifications Popover Trigger */}
-        <div className="relative">
+        <div className="relative" ref={notificationsRef}>
           <button
             type="button"
             onClick={() => setShowNotifications(!showNotifications)}
@@ -119,60 +233,54 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
 
           {showNotifications && (
             <div
-              className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-50 text-left animate-in fade-in slide-in-from-top-1"
+              className="notifications-dropdown-menu"
               role="dialog"
               aria-label="Notifications"
             >
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100 px-1">
-                <span className="text-xs font-bold text-slate-800">Operational Updates</span>
-                <span className="text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
+              <div className="notifications-dropdown-header">
+                <span className="notifications-dropdown-title">Operational Updates</span>
+                <span className="notifications-dropdown-badge">
                   3 New
                 </span>
               </div>
 
-              <div className="divide-y divide-slate-100 text-xs">
-                <div className="py-2.5 px-1 hover:bg-slate-50 rounded-lg cursor-pointer transition">
-                  <div className="flex items-start gap-2.5">
-                    <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600 mt-0.5">
-                      <Car size={13} />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-slate-800">Chauffeur Assigned</p>
-                      <p className="text-slate-500 text-[11px]">
-                        Amit Sharma assigned to #TRP-8490 (Terminal 1)
-                      </p>
-                      <span className="text-[10px] text-slate-400">2 mins ago</span>
-                    </div>
+              <div className="notifications-list">
+                <div className="notification-item">
+                  <div className="notification-icon-box bg-blue-50 text-blue-600">
+                    <Car size={14} />
+                  </div>
+                  <div>
+                    <p className="notification-item-title">Chauffeur Assigned</p>
+                    <p className="notification-item-desc">
+                      Amit Sharma assigned to #TRP-8490 (Terminal 1)
+                    </p>
+                    <span className="notification-item-time">2 mins ago</span>
                   </div>
                 </div>
 
-                <div className="py-2.5 px-1 hover:bg-slate-50 rounded-lg cursor-pointer transition">
-                  <div className="flex items-start gap-2.5">
-                    <div className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 mt-0.5">
-                      <Plane size={13} />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-slate-800">Flight BA-118 Synced</p>
-                      <p className="text-slate-500 text-[11px]">
-                        Client delegation landed on schedule at BLR.
-                      </p>
-                      <span className="text-[10px] text-slate-400">14 mins ago</span>
-                    </div>
+                <div className="notification-item">
+                  <div className="notification-icon-box bg-indigo-50 text-indigo-600">
+                    <Plane size={14} />
+                  </div>
+                  <div>
+                    <p className="notification-item-title">Flight BA-118 Synced</p>
+                    <p className="notification-item-desc">
+                      Client delegation landed on schedule at BLR.
+                    </p>
+                    <span className="notification-item-time">14 mins ago</span>
                   </div>
                 </div>
 
-                <div className="py-2.5 px-1 hover:bg-slate-50 rounded-lg cursor-pointer transition">
-                  <div className="flex items-start gap-2.5">
-                    <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 mt-0.5">
-                      <FileCheck size={13} />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-slate-800">August Statement Verified</p>
-                      <p className="text-slate-500 text-[11px]">
-                        Two-person administrative audit verified ₹1,28,400.
-                      </p>
-                      <span className="text-[10px] text-slate-400">1 hour ago</span>
-                    </div>
+                <div className="notification-item">
+                  <div className="notification-icon-box bg-emerald-50 text-emerald-600">
+                    <FileCheck size={14} />
+                  </div>
+                  <div>
+                    <p className="notification-item-title">August Statement Verified</p>
+                    <p className="notification-item-desc">
+                      Two-person administrative audit verified ₹1,28,400.
+                    </p>
+                    <span className="notification-item-time">1 hour ago</span>
                   </div>
                 </div>
               </div>
@@ -181,54 +289,62 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
         </div>
 
         {/* Profile Pill Trigger */}
-        <div className="relative">
+        <div className="relative" ref={profileMenuRef}>
           <button
             type="button"
             onClick={() => setShowProfileMenu(!showProfileMenu)}
-            className="profile-pill-trigger"
+            className={`profile-pill-trigger ${showProfileMenu ? 'active' : ''}`}
             aria-expanded={showProfileMenu}
             aria-label="User account menu"
           >
             <div className="profile-avatar-circle">
-              {companyName ? companyName.charAt(0).toUpperCase() : 'A'}
+              {effectiveCompanyName ? effectiveCompanyName.charAt(0).toUpperCase() : 'A'}
             </div>
             <div className="text-left hidden sm:block">
               <p className="text-xs font-bold text-slate-900 leading-tight">
-                {companyName || 'ABC Technologies'}
+                {effectiveCompanyName}
               </p>
               <p className="text-[10.5px] text-slate-500 leading-tight">{userRole}</p>
             </div>
-            <ChevronDown size={14} className="text-slate-400 ml-0.5" />
+            <ChevronDown
+              size={14}
+              className={`text-slate-400 ml-0.5 transition-transform duration-200 ${
+                showProfileMenu ? 'rotate-180 text-slate-600' : ''
+              }`}
+            />
           </button>
 
           {showProfileMenu && (
             <div
-              className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50 animate-in fade-in slide-in-from-top-1"
+              className="profile-dropdown-menu"
               role="menu"
             >
-              <div className="px-4 py-2 border-b border-slate-100">
-                <p className="text-xs font-bold text-slate-900">{companyName}</p>
-                <div className="flex items-center gap-1 text-[11px] text-emerald-600 font-semibold mt-0.5">
-                  <CheckCircle2 size={11} />
+              <div className="profile-dropdown-header">
+                <p className="profile-dropdown-company-name">{effectiveCompanyName}</p>
+                <p className="profile-dropdown-user-role">{userRole}</p>
+                <div className="profile-dropdown-badge">
+                  <CheckCircle2 size={12} className="text-emerald-600 shrink-0" />
                   <span>Enterprise SLA Active</span>
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setShowProfileMenu(false);
-                  const el = document.getElementById('support-section');
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="w-full px-4 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2"
-                role="menuitem"
-              >
-                <Building2 size={14} className="text-slate-400" />
-                <span>Company Operations</span>
-              </button>
+              <div className="profile-dropdown-items">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowProfileMenu(false);
+                    const el = document.getElementById('support-section');
+                    if (el) el.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="profile-dropdown-item"
+                  role="menuitem"
+                >
+                  <Building2 size={15} className="profile-dropdown-item-icon" />
+                  <span>Company Operations</span>
+                </button>
+              </div>
 
-              <div className="border-t border-slate-100 my-1" />
+              <div className="profile-dropdown-divider" />
 
               <button
                 type="button"
@@ -236,10 +352,10 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                   setShowProfileMenu(false);
                   onSignOut();
                 }}
-                className="w-full px-4 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2"
+                className="profile-dropdown-item-danger"
                 role="menuitem"
               >
-                <LogOut size={14} />
+                <LogOut size={15} className="profile-dropdown-item-danger-icon" />
                 <span>Sign Out</span>
               </button>
             </div>

@@ -889,3 +889,251 @@ describe('Order Detail Inspection & Driver Match Suggestions API Integration Tes
   });
 });
 
+describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / US-035)', () => {
+  let repo: InMemoryAdminOrdersRepository;
+  let app: ReturnType<typeof createApp>;
+
+  const companyId = 'b8720ec7-b998-479c-99d3-25c2c2426e9d';
+  const receivedOrderId = 'a1111111-2222-3333-4444-555555555555';
+  const acceptedOrderId = 'b1111111-2222-3333-4444-555555555555';
+  const cancelledOrderId = 'c1111111-2222-3333-4444-555555555555';
+
+  beforeEach(() => {
+    repo = new InMemoryAdminOrdersRepository();
+    const adminOrdersModule = createAdminOrdersModule(repo);
+    app = createApp({ customAdminOrdersModule: adminOrdersModule });
+
+    repo.seedCompany({
+      id: companyId,
+      companyName: 'Acme Fleet Solutions',
+      contactPerson: 'Jane Doe',
+      contactEmail: 'jane@acmefleet.com',
+      contactPhone: '+919876543210',
+      isActive: true,
+    });
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: receivedOrderId,
+        code: 'ORD-20261025-1001',
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Willingdon Island Wharf 2, Kochi',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Kalamassery Industrial Estate, Kochi',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: new Date('2026-10-25T10:00:00.000Z'),
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Suresh Port Agent',
+        contactPhone: '+919447123456',
+        notes: null,
+        distanceKm: 15.0,
+        etaMinutes: 30,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: acceptedOrderId,
+        code: 'ORD-20261025-1002',
+        status: OrderStatus.ACCEPTED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Willingdon Island Wharf 2, Kochi',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Kalamassery Industrial Estate, Kochi',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: new Date('2026-10-25T10:00:00.000Z'),
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Suresh Port Agent',
+        contactPhone: '+919447123456',
+        notes: null,
+        distanceKm: 15.0,
+        etaMinutes: 30,
+        amount: 2500.0,
+        fareConfirmedAt: new Date(),
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: '1234',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: cancelledOrderId,
+        code: 'ORD-20261025-1003',
+        status: OrderStatus.CANCELLED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Willingdon Island Wharf 2, Kochi',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Kalamassery Industrial Estate, Kochi',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: new Date('2026-10-25T10:00:00.000Z'),
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Suresh Port Agent',
+        contactPhone: '+919447123456',
+        notes: null,
+        distanceKm: 15.0,
+        etaMinutes: 30,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+  });
+
+  it('POST /api/v1/admin/orders/:id/accept - returns 200 with ACCEPTED status, OTP, and fare details (happy path)', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${receivedOrderId}/accept`)
+      .send({
+        amount: 3200.5,
+        note: 'Special corporate agreed rate',
+      })
+      .expect(200);
+
+    expect(res.body.status).toBe('success');
+    expect(res.body.data).toBeDefined();
+
+    const data = res.body.data;
+    expect(data.id).toBe(receivedOrderId);
+    expect(data.code).toBe('ORD-20261025-1001');
+    expect(data.status).toBe('ACCEPTED');
+    expect(data.amount).toBe(3200.5);
+    expect(data.deliveryOtp).toMatch(/^\d{4}$/);
+    expect(data.fareConfirmedAt).toBeDefined();
+    expect(data.fareAdjustmentNote).toBe('Special corporate agreed rate');
+  });
+
+  it('POST /api/v1/admin/orders/:id/accept - returns 400 validation error when amount is missing', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${receivedOrderId}/accept`)
+      .send({
+        note: 'Missing amount',
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.details).toBeDefined();
+  });
+
+  it('POST /api/v1/admin/orders/:id/accept - returns 400 validation error when amount is below 100', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${receivedOrderId}/accept`)
+      .send({
+        amount: 99.99,
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('POST /api/v1/admin/orders/:id/accept - returns 400 validation error when amount exceeds 1,000,000', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${receivedOrderId}/accept`)
+      .send({
+        amount: 1000000.01,
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('POST /api/v1/admin/orders/:id/accept - returns 400 validation error on unexpected extra fields (strict schema)', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${receivedOrderId}/accept`)
+      .send({
+        amount: 2500.0,
+        extraUnexpectedKey: 'not_allowed',
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('POST /api/v1/admin/orders/:id/accept - returns 400 when order is already accepted', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${acceptedOrderId}/accept`)
+      .send({
+        amount: 2500.0,
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.body.error.message).toContain('Order is already accepted');
+  });
+
+  it('POST /api/v1/admin/orders/:id/accept - returns 400 when order is cancelled or in invalid status', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${cancelledOrderId}/accept`)
+      .send({
+        amount: 2500.0,
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.body.error.message).toContain('Order cannot be accepted in its current state');
+  });
+
+  it('POST /api/v1/admin/orders/:id/accept - returns 400 when id param is not a valid UUID', async () => {
+    const res = await request(app)
+      .post('/api/v1/admin/orders/not-a-valid-uuid/accept')
+      .send({
+        amount: 2500.0,
+      })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('POST /api/v1/admin/orders/:id/accept - returns 404 when order UUID does not exist', async () => {
+    const nonExistentId = '00000000-0000-0000-0000-000000000000';
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${nonExistentId}/accept`)
+      .send({
+        amount: 2500.0,
+      })
+      .expect(404);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('NOT_FOUND');
+    expect(res.body.error.message).toContain('Order not found');
+  });
+});
+

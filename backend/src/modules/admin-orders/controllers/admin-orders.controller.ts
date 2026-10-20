@@ -68,5 +68,23 @@ export class AdminOrdersController implements IAdminOrdersController {
       next(error);
     }
   }
+
+  /**
+   * Handles POST /api/v1/admin/orders/:id/accept
+   * Accepts order, locks commercial fare, generates delivery OTP, responds with 200 OK (ADM-015 / US-035)
+   */
+  public async acceptOrder(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.acceptOrder(id, req.body);
+
+      res.status(200).json({
+        status: 'success',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 

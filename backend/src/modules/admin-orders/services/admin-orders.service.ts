@@ -11,6 +11,8 @@
 
 import crypto from 'node:crypto';
 import {
+  AcceptAdminOrderDto,
+  AcceptedOrderResponseDto,
   AdminOrderResponseDto,
   CreateAdminOrderDto,
   IAdminOrdersRepository,
@@ -216,6 +218,45 @@ export class AdminOrdersService implements IAdminOrdersService {
       order: order.toDetailJSON(),
       suggestedDrivers,
     };
+  }
+
+  /**
+   * Accepts an order, locks commercial fare, and generates delivery OTP (ADM-015 / US-035)
+   * - Validates order existence (404 Not Found)
+   * - Checks order status:
+   *   - If already ACCEPTED, throws BadRequestError('Order is already accepted')
+   *   - If CANCELLED, REJECTED, DRAFT, or any other non-RECEIVED status, throws BadRequestError('Order cannot be accepted in its current state')
+   * - Generates secure 4-digit Delivery OTP (1000-9999)
+   * - Atomically updates order status to ACCEPTED with amount, otp, timestamp, and optional note
+   */
+  public async acceptOrder(
+    orderId: string,
+    dto: AcceptAdminOrderDto
+  ): Promise<AcceptedOrderResponseDto> {
+    const order = await this.repo.findOrderById(orderId);
+    if (!order) {
+      throw new NotFoundError('Order not found');
+    }
+
+    if (order.status === OrderStatus.ACCEPTED) {
+      throw new BadRequestError('Order is already accepted');
+    }
+
+    if (order.status !== OrderStatus.RECEIVED) {
+      throw new BadRequestError('Order cannot be accepted in its current state');
+    }
+
+    const deliveryOtp = crypto.randomInt(1000, 10000).toString();
+
+    const updatedOrder = await this.repo.acceptOrder(orderId, {
+      status: OrderStatus.ACCEPTED,
+      amount: dto.amount,
+      deliveryOtp,
+      fareConfirmedAt: new Date(),
+      fareAdjustmentNote: dto.note ?? null,
+    });
+
+    return updatedOrder.toAcceptedJSON();
   }
 }
 

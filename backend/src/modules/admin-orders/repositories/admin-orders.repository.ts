@@ -17,6 +17,7 @@ import {
   AdminOrderDetailTripDto,
   AdminOrderDetailEntity,
   AdminOrderEntity,
+  AcceptOrderRepoInput,
   CountTriageOrdersParams,
   CreateAdminOrderRepoInput,
   FindTriageOrdersParams,
@@ -394,6 +395,39 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       rejectionReason: record.rejectionReason,
       rejectionNotedAt: record.rejectionNotedAt,
     });
+  }
+
+  /**
+   * Finds an order by its unique UUID (ADM-015 / US-035)
+   */
+  public async findOrderById(orderId: string): Promise<AdminOrderEntity | null> {
+    const record = await this.prisma.order.findUnique({
+      where: { id: orderId },
+    });
+
+    if (!record) {
+      return null;
+    }
+
+    return this.toDomain(record);
+  }
+
+  /**
+   * Updates an order status to ACCEPTED with commercial fare, OTP, and adjustment note (ADM-015 / US-035)
+   */
+  public async acceptOrder(orderId: string, data: AcceptOrderRepoInput): Promise<AdminOrderEntity> {
+    const updated = await this.prisma.order.update({
+      where: { id: orderId },
+      data: {
+        status: data.status,
+        amount: data.amount,
+        deliveryOtp: data.deliveryOtp,
+        fareConfirmedAt: data.fareConfirmedAt,
+        fareAdjustmentNote: data.fareAdjustmentNote,
+      },
+    });
+
+    return this.toDomain(updated);
   }
 
   /**

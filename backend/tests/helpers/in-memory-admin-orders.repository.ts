@@ -15,6 +15,7 @@ import {
   AdminOrderDetailTripDto,
   AdminOrderDetailEntity,
   AdminOrderEntity,
+  AcceptOrderRepoInput,
   CountTriageOrdersParams,
   CreateAdminOrderRepoInput,
   FindTriageOrdersParams,
@@ -402,6 +403,51 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       company: companyDto,
       trip: tripDto,
     });
+  }
+
+  public async findOrderById(orderId: string): Promise<AdminOrderEntity | null> {
+    return this.orders.get(orderId) ?? null;
+  }
+
+  public async acceptOrder(orderId: string, data: AcceptOrderRepoInput): Promise<AdminOrderEntity> {
+    const existing = this.orders.get(orderId);
+    if (!existing) {
+      throw new Error(`Order ${orderId} not found in in-memory repository`);
+    }
+
+    const updated = new AdminOrderEntity({
+      id: existing.id,
+      code: existing.code,
+      status: data.status,
+      source: existing.source,
+      companyId: existing.companyId,
+      tripType: existing.tripType,
+      pickupAddress: existing.pickupAddress,
+      pickupLatitude: existing.pickupLatitude,
+      pickupLongitude: existing.pickupLongitude,
+      dropAddress: existing.dropAddress,
+      dropLatitude: existing.dropLatitude,
+      dropLongitude: existing.dropLongitude,
+      scheduledAt: existing.scheduledAt,
+      vehicleNeeded: existing.vehicleNeeded,
+      automatic: existing.automatic,
+      isElectric: existing.isElectric,
+      contactName: existing.contactName,
+      contactPhone: existing.contactPhone,
+      notes: existing.notes,
+      distanceKm: existing.distanceKm,
+      etaMinutes: existing.etaMinutes,
+      amount: data.amount,
+      fareConfirmedAt: data.fareConfirmedAt,
+      fareConfirmedBy: existing.fareConfirmedBy,
+      fareAdjustmentNote: data.fareAdjustmentNote,
+      deliveryOtp: data.deliveryOtp,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+    });
+
+    this.orders.set(orderId, updated);
+    return updated;
   }
 
   public async findMatchingDriversForOrder(params: {

@@ -153,3 +153,25 @@ export const orderIdParamSchema = z
   .strict();
 
 export type OrderIdParamInput = z.infer<typeof orderIdParamSchema>;
+
+/**
+ * Zod validation schema for POST /api/v1/admin/orders/:id/accept
+ * Enforces defensive boundary validation with .strict() per GEMINI.md (ADM-015 / US-035).
+ */
+export const acceptAdminOrderSchema = z
+  .object({
+    amount: z
+      .number({ required_error: 'amount is required', invalid_type_error: 'amount must be a number' })
+      .positive('amount must be positive')
+      .min(100.0, 'amount must be at least 100.00')
+      .max(1000000.0, 'amount must not exceed 1,000,000.00'),
+    note: z
+      .string()
+      .trim()
+      .max(500, 'note must not exceed 500 characters')
+      .optional()
+      .nullable(),
+  })
+  .strict();
+
+export type AcceptAdminOrderInput = z.infer<typeof acceptAdminOrderSchema>;

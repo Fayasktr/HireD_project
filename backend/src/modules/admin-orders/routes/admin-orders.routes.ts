@@ -11,6 +11,7 @@
 import { Router } from 'express';
 import { IAdminOrdersController } from '../types/admin-orders.types.js';
 import {
+  acceptAdminOrderSchema,
   createAdminOrderSchema,
   listTriageOrdersQuerySchema,
   orderIdParamSchema,
@@ -45,6 +46,13 @@ export function createAdminOrdersRouter(controller: IAdminOrdersController): Rou
     honeypotTrap,
     validateBody(createAdminOrderSchema),
     (req, res, next) => controller.createOrder(req, res, next)
+  );
+
+  router.post(
+    '/:id/accept',
+    validateParams(orderIdParamSchema),
+    validateBody(acceptAdminOrderSchema),
+    (req, res, next) => controller.acceptOrder(req, res, next)
   );
 
   return router;

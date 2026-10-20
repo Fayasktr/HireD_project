@@ -203,6 +203,53 @@ export class AdminOrderEntity {
       updatedAt: this.props.updatedAt.toISOString(),
     };
   }
+
+  /**
+   * Serializes entity to clean external AcceptedOrderResponseDto (ADM-015 / US-035)
+   */
+  public toAcceptedJSON(): AcceptedOrderResponseDto {
+    return {
+      id: this.props.id,
+      code: this.props.code,
+      status: this.props.status,
+      amount: this.props.amount !== null ? Number(this.props.amount) : 0,
+      deliveryOtp: this.props.deliveryOtp ?? '',
+      fareConfirmedAt: this.props.fareConfirmedAt ? this.props.fareConfirmedAt.toISOString() : '',
+      fareAdjustmentNote: this.props.fareAdjustmentNote,
+    };
+  }
+}
+
+/**
+ * DTO for accepting an order and confirming commercial fare (ADM-015 / US-035)
+ */
+export interface AcceptAdminOrderDto {
+  amount: number;
+  note?: string | null;
+}
+
+/**
+ * Data required by the repository to accept an order and record fare details
+ */
+export interface AcceptOrderRepoInput {
+  status: OrderStatus;
+  amount: number;
+  deliveryOtp: string;
+  fareConfirmedAt: Date;
+  fareAdjustmentNote: string | null;
+}
+
+/**
+ * Serialized HTTP JSON Response DTO for an accepted order (ADM-015 / US-035)
+ */
+export interface AcceptedOrderResponseDto {
+  id: string;
+  code: string;
+  status: OrderStatus;
+  amount: number;
+  deliveryOtp: string;
+  fareConfirmedAt: string;
+  fareAdjustmentNote: string | null;
 }
 
 /**
@@ -569,6 +616,8 @@ export interface IAdminOrdersRepository {
   findTriageOrders(params: FindTriageOrdersParams): Promise<TriageOrderEntity[]>;
   countTriageOrders(params: CountTriageOrdersParams): Promise<number>;
   findOrderDetailsById(orderId: string): Promise<AdminOrderDetailEntity | null>;
+  findOrderById(orderId: string): Promise<AdminOrderEntity | null>;
+  acceptOrder(orderId: string, data: AcceptOrderRepoInput): Promise<AdminOrderEntity>;
   findMatchingDriversForOrder(params: {
     vehicleNeeded: string;
     scheduledAt: Date | null;
@@ -584,6 +633,7 @@ export interface IAdminOrdersService {
   createOrder(dto: CreateAdminOrderDto): Promise<AdminOrderResponseDto>;
   getTriageOrders(query: ListTriageOrdersQueryDto, now?: Date): Promise<TriageOrdersResponseDto>;
   getOrderDetailsWithSuggestions(orderId: string): Promise<OrderDetailsWithSuggestionsDto>;
+  acceptOrder(orderId: string, dto: AcceptAdminOrderDto): Promise<AcceptedOrderResponseDto>;
 }
 
 /**
@@ -593,4 +643,5 @@ export interface IAdminOrdersController {
   createOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   getTriageOrders(req: Request, res: Response, next: NextFunction): Promise<void>;
   getOrderDetails(req: Request, res: Response, next: NextFunction): Promise<void>;
+  acceptOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
 }

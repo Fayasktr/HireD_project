@@ -3,7 +3,7 @@ import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
 import { ADMIN_ENDPOINTS } from '@/Features/AdminManagement/Api/Endpoints'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
 import { GSTIN_REGEX } from '@/Features/B2B/Schemas/CompanySchemas'
-import type { Company, CreateCompanyPayload, UpdateCompanyPayload, UpdateCompanyStatusPayload, ScheduleCommissionPayload } from '@/Features/B2B/Types/Index'
+import type { Company, CreateCompanyPayload, UpdateCompanyPayload, UpdateCompanyStatusPayload, ScheduleCommissionPayload } from '@/Features/B2B/Types'
 
 export interface MockAdminRecord {
   id: string

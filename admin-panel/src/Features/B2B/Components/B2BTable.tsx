@@ -6,7 +6,7 @@ import {
   ShieldAlert,
   CheckCircle2,
 } from 'lucide-react'
-import type { Company, CompanyStatus } from '@/Features/B2B/Types/Index'
+import type { Company, CompanyStatus } from '@/Features/B2B/Types'
 
 interface B2BTableProps {
   companies: Company[]

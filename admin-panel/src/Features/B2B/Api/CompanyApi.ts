@@ -11,7 +11,7 @@ import type {
   UpdateCompanyPayload,
   UpdateCompanyStatusPayload,
   ScheduleCommissionPayload,
-} from '@/Features/B2B/Types/Index'
+} from '@/Features/B2B/Types'
 
 // Local in-memory store initialized with reference companies
 let localCompanies: Company[] = [...REFERENCE_COMPANIES]

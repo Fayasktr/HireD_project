@@ -6,7 +6,7 @@ import { Textarea } from '@/Components/Ui/Textarea'
 import { Alert } from '@/Components/Ui/Alert'
 import { useToggleCompanyStatus } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
-import type { Company, CompanyStatus } from '@/Features/B2B/Types/Index'
+import type { Company, CompanyStatus } from '@/Features/B2B/Types'
 
 interface SuspendCompanyModalProps {
   company: Company | null

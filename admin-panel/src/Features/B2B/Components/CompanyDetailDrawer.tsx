@@ -15,7 +15,7 @@ import {
   Percent,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
-import type { Company, CompanyStatus } from '@/Features/B2B/Types/Index'
+import type { Company, CompanyStatus } from '@/Features/B2B/Types'
 
 interface CompanyDetailDrawerProps {
   company: Company | null

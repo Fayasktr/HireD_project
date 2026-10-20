@@ -11,12 +11,16 @@
 import { randomUUID } from 'node:crypto';
 import {
   AdminCompanySummaryDto,
+  AdminOrderDetailCompanyDto,
+  AdminOrderDetailTripDto,
+  AdminOrderDetailEntity,
   AdminOrderEntity,
   CountTriageOrdersParams,
   CreateAdminOrderRepoInput,
   FindTriageOrdersParams,
   IAdminOrdersRepository,
   OrderStatus,
+  SuggestedDriverDto,
   TriageCompanySummaryDto,
   TriageOrderEntity,
 } from '../../src/modules/admin-orders/types/admin-orders.types.js';
@@ -25,6 +29,32 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
   private companies = new Map<string, AdminCompanySummaryDto>();
   private orders = new Map<string, AdminOrderEntity>();
   private orderTrips = new Map<string, { status: string }>();
+  private drivers = new Map<string, {
+    id: string;
+    driverCode: string;
+    fullName: string;
+    phone: string;
+    status: string;
+    district?: string | null;
+    locality?: string | null;
+    vehicleType?: string | null;
+    vehicleNumber?: string | null;
+    vehicleModel?: string | null;
+    unavailableDates?: (Date | string)[];
+    trips?: Array<{ id: string; status: string; scheduledAt: Date }>;
+  }>();
+  private detailedTrips = new Map<string, {
+    id: string;
+    code: string;
+    status: string;
+    driverId: string;
+    driverName?: string;
+    driverPhone?: string;
+    vehicleNumber?: string | null;
+    scheduledAt: Date;
+    startedAt?: Date | null;
+    completedAt?: Date | null;
+  }>();
 
   public seedCompany(company: AdminCompanySummaryDto): void {
     this.companies.set(company.id, company);
@@ -38,6 +68,39 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     this.orderTrips.set(orderId, { status });
   }
 
+  public seedDriver(driver: {
+    id: string;
+    driverCode: string;
+    fullName: string;
+    phone: string;
+    status: string;
+    district?: string | null;
+    locality?: string | null;
+    vehicleType?: string | null;
+    vehicleNumber?: string | null;
+    vehicleModel?: string | null;
+    unavailableDates?: (Date | string)[];
+    trips?: Array<{ id: string; status: string; scheduledAt: Date }>;
+  }): void {
+    this.drivers.set(driver.id, driver);
+  }
+
+  public seedDetailedTrip(orderId: string, trip: {
+    id: string;
+    code: string;
+    status: string;
+    driverId: string;
+    driverName?: string;
+    driverPhone?: string;
+    vehicleNumber?: string | null;
+    scheduledAt: Date;
+    startedAt?: Date | null;
+    completedAt?: Date | null;
+  }): void {
+    this.detailedTrips.set(orderId, trip);
+    this.orderTrips.set(orderId, { status: trip.status });
+  }
+
   public getAllOrders(): AdminOrderEntity[] {
     return Array.from(this.orders.values());
   }
@@ -46,6 +109,8 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     this.companies.clear();
     this.orders.clear();
     this.orderTrips.clear();
+    this.drivers.clear();
+    this.detailedTrips.clear();
   }
 
   public async findCompanyById(companyId: string): Promise<AdminCompanySummaryDto | null> {
@@ -229,5 +294,202 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
   public async countTriageOrders(params: CountTriageOrdersParams): Promise<number> {
     const matched = this.filterTriageOrders(params);
     return matched.length;
+  }
+
+  public async findOrderDetailsById(orderId: string): Promise<AdminOrderDetailEntity | null> {
+    const order = this.orders.get(orderId);
+    if (!order) {
+      return null;
+    }
+
+    const company = this.companies.get(order.companyId);
+    const companyDto: AdminOrderDetailCompanyDto | null = company
+      ? {
+          id: company.id,
+          companyName: company.companyName,
+          contactPerson: company.contactPerson,
+          contactPhone: company.contactPhone,
+          contactEmail: company.contactEmail,
+        }
+      : null;
+
+    const detailedTrip = this.detailedTrips.get(orderId);
+    const tripDto: AdminOrderDetailTripDto | null = detailedTrip
+      ? {
+          id: detailedTrip.id,
+          code: detailedTrip.code,
+          status: detailedTrip.status,
+          driverId: detailedTrip.driverId,
+          driverName: detailedTrip.driverName ?? '',
+          driverPhone: detailedTrip.driverPhone ?? '',
+          vehicleNumber: detailedTrip.vehicleNumber ?? null,
+          scheduledAt: detailedTrip.scheduledAt.toISOString(),
+          startedAt: detailedTrip.startedAt ? detailedTrip.startedAt.toISOString() : null,
+          completedAt: detailedTrip.completedAt ? detailedTrip.completedAt.toISOString() : null,
+        }
+      : null;
+
+    if (order instanceof AdminOrderDetailEntity) {
+      return new AdminOrderDetailEntity({
+        id: order.id,
+        code: order.code,
+        status: order.status,
+        source: order.source,
+        companyId: order.companyId,
+        tripType: order.tripType,
+        pickupAddress: order.pickupAddress,
+        pickupLatitude: order.pickupLatitude,
+        pickupLongitude: order.pickupLongitude,
+        dropAddress: order.dropAddress,
+        dropLatitude: order.dropLatitude,
+        dropLongitude: order.dropLongitude,
+        scheduledAt: order.scheduledAt,
+        vehicleNeeded: order.vehicleNeeded,
+        automatic: order.automatic,
+        isElectric: order.isElectric,
+        contactName: order.contactName,
+        contactPhone: order.contactPhone,
+        notes: order.notes,
+        distanceKm: order.distanceKm,
+        etaMinutes: order.etaMinutes,
+        amount: order.amount,
+        fareConfirmedAt: order.fareConfirmedAt,
+        fareConfirmedBy: order.fareConfirmedBy,
+        fareAdjustmentNote: order.fareAdjustmentNote,
+        deliveryOtp: order.deliveryOtp,
+        createdAt: order.createdAt,
+        updatedAt: order.updatedAt,
+        company: order.company ?? companyDto,
+        trip: order.trip ?? tripDto,
+        cancellationFee: order.cancellationFee,
+        cancellationReason: order.cancellationReason,
+        cancelledAt: order.cancelledAt,
+        cancelledBy: order.cancelledBy,
+        rejectionReason: order.rejectionReason,
+        rejectionNotedAt: order.rejectionNotedAt,
+      });
+    }
+
+    return new AdminOrderDetailEntity({
+      id: order.id,
+      code: order.code,
+      status: order.status,
+      source: order.source,
+      companyId: order.companyId,
+      tripType: order.tripType,
+      pickupAddress: order.pickupAddress,
+      pickupLatitude: order.pickupLatitude,
+      pickupLongitude: order.pickupLongitude,
+      dropAddress: order.dropAddress,
+      dropLatitude: order.dropLatitude,
+      dropLongitude: order.dropLongitude,
+      scheduledAt: order.scheduledAt,
+      vehicleNeeded: order.vehicleNeeded,
+      automatic: order.automatic,
+      isElectric: order.isElectric,
+      contactName: order.contactName,
+      contactPhone: order.contactPhone,
+      notes: order.notes,
+      distanceKm: order.distanceKm,
+      etaMinutes: order.etaMinutes,
+      amount: order.amount,
+      fareConfirmedAt: order.fareConfirmedAt,
+      fareConfirmedBy: order.fareConfirmedBy,
+      fareAdjustmentNote: order.fareAdjustmentNote,
+      deliveryOtp: order.deliveryOtp,
+      createdAt: order.createdAt,
+      updatedAt: order.updatedAt,
+      company: companyDto,
+      trip: tripDto,
+    });
+  }
+
+  public async findMatchingDriversForOrder(params: {
+    vehicleNeeded: string;
+    scheduledAt: Date | null;
+    pickupLatitude?: number | null;
+    pickupLongitude?: number | null;
+  }): Promise<SuggestedDriverDto[]> {
+    const allDrivers = Array.from(this.drivers.values());
+    const orderScheduledAt = params.scheduledAt;
+    const orderDateStr = orderScheduledAt ? orderScheduledAt.toISOString().slice(0, 10) : null;
+    const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
+
+    const matchedDrivers: SuggestedDriverDto[] = [];
+
+    for (const driver of allDrivers) {
+      if (driver.status !== 'ACTIVE') {
+        continue;
+      }
+
+      // 1. Vehicle matching
+      const driverVehicle = (driver.vehicleType || '').trim().toLowerCase();
+      const orderVehicle = (params.vehicleNeeded || '').trim().toLowerCase();
+      const vehicleMatches =
+        driverVehicle.length > 0 &&
+        orderVehicle.length > 0 &&
+        (driverVehicle.includes(orderVehicle) || orderVehicle.includes(driverVehicle));
+
+      if (!vehicleMatches) {
+        continue;
+      }
+
+      // 2. Availability check
+      if (orderDateStr && driver.unavailableDates && driver.unavailableDates.length > 0) {
+        const isUnavailable = driver.unavailableDates.some((item) => {
+          const dStr =
+            item instanceof Date
+              ? item.toISOString().slice(0, 10)
+              : typeof item === 'string'
+              ? item.slice(0, 10)
+              : (item as any).unavailableDate instanceof Date
+              ? (item as any).unavailableDate.toISOString().slice(0, 10)
+              : String((item as any).unavailableDate).slice(0, 10);
+          return dStr === orderDateStr;
+        });
+        if (isUnavailable) {
+          continue;
+        }
+      }
+
+      // 3. Conflict check
+      const driverTrips = driver.trips || [];
+      const activeTrips = driverTrips.filter(
+        (t) => t.status === 'ASSIGNED' || t.status === 'ONGOING'
+      );
+
+      if (orderScheduledAt && activeTrips.length > 0) {
+        const orderMs = orderScheduledAt.getTime();
+        const hasConflict = activeTrips.some((trip) => {
+          const diffMs = Math.abs(trip.scheduledAt.getTime() - orderMs);
+          return diffMs <= THREE_HOURS_MS;
+        });
+        if (hasConflict) {
+          continue;
+        }
+      }
+
+      matchedDrivers.push({
+        id: driver.id,
+        driverCode: driver.driverCode,
+        fullName: driver.fullName,
+        phone: driver.phone,
+        district: driver.district ?? null,
+        locality: driver.locality ?? null,
+        vehicleType: driver.vehicleType ?? null,
+        vehicleNumber: driver.vehicleNumber ?? null,
+        vehicleModel: driver.vehicleModel ?? null,
+        activeTripsCount: activeTrips.length,
+      });
+    }
+
+    matchedDrivers.sort((a, b) => {
+      if (a.activeTripsCount !== b.activeTripsCount) {
+        return a.activeTripsCount - b.activeTripsCount;
+      }
+      return a.fullName.localeCompare(b.fullName);
+    });
+
+    return matchedDrivers;
   }
 }

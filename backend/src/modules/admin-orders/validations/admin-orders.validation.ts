@@ -141,3 +141,15 @@ export const listTriageOrdersQuerySchema = z
   .strict();
 
 export type ListTriageOrdersQueryInput = z.infer<typeof listTriageOrdersQuerySchema>;
+
+/**
+ * Zod validation schema for order ID path parameter (RFC 4122 UUID)
+ * Enforces defensive boundary validation with .strict() per GEMINI.md.
+ */
+export const orderIdParamSchema = z
+  .object({
+    id: z.string().uuid({ message: 'Invalid order ID format. Must be an RFC 4122 UUID.' }),
+  })
+  .strict();
+
+export type OrderIdParamInput = z.infer<typeof orderIdParamSchema>;

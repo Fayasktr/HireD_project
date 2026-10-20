@@ -412,6 +412,154 @@ export class TriageOrderEntity extends AdminOrderEntity {
 }
 
 /**
+ * Corporate company details embedded in order details inspection
+ */
+export interface AdminOrderDetailCompanyDto {
+  id: string;
+  companyName: string;
+  contactPerson: string;
+  contactPhone: string;
+  contactEmail: string;
+}
+
+/**
+ * Associated Trip details embedded in order details inspection
+ */
+export interface AdminOrderDetailTripDto {
+  id: string;
+  code: string;
+  status: string;
+  driverId: string;
+  driverName: string;
+  driverPhone: string;
+  vehicleNumber: string | null;
+  scheduledAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+}
+
+/**
+ * Serialized HTTP JSON Response DTO for full Order Details inspection (ADM-014 / US-034)
+ */
+export interface AdminOrderDetailDto extends AdminOrderResponseDto {
+  company: AdminOrderDetailCompanyDto | null;
+  trip: AdminOrderDetailTripDto | null;
+  cancellationFee: number | null;
+  cancellationReason: string | null;
+  cancelledAt: string | null;
+  cancelledBy: string | null;
+  rejectionReason: string | null;
+  rejectionNotedAt: string | null;
+}
+
+/**
+ * Candidate driver suggested for manual/auto dispatch match
+ */
+export interface SuggestedDriverDto {
+  id: string;
+  driverCode: string;
+  fullName: string;
+  phone: string;
+  district: string | null;
+  locality: string | null;
+  vehicleType: string | null;
+  vehicleNumber: string | null;
+  vehicleModel: string | null;
+  activeTripsCount: number;
+}
+
+/**
+ * Top-level response envelope for GET /api/v1/admin/orders/:id
+ */
+export interface OrderDetailsWithSuggestionsDto {
+  order: AdminOrderDetailDto;
+  suggestedDrivers: SuggestedDriverDto[];
+}
+
+/**
+ * Parameters for finding matching drivers
+ */
+export interface FindMatchingDriversParams {
+  vehicleNeeded: string;
+  scheduledAt: Date | null;
+  pickupLatitude?: number | null;
+  pickupLongitude?: number | null;
+}
+
+/**
+ * Properties required to construct an AdminOrderDetailEntity
+ */
+export interface AdminOrderDetailProps extends AdminOrderProps {
+  company: AdminOrderDetailCompanyDto | null;
+  trip: AdminOrderDetailTripDto | null;
+  cancellationFee?: number | null;
+  cancellationReason?: string | null;
+  cancelledAt?: Date | null;
+  cancelledBy?: string | null;
+  rejectionReason?: string | null;
+  rejectionNotedAt?: Date | null;
+}
+
+/**
+ * Domain entity encapsulating full order details with company, trip, and lifecycle auditing
+ */
+export class AdminOrderDetailEntity extends AdminOrderEntity {
+  constructor(private readonly detailProps: AdminOrderDetailProps) {
+    super(detailProps);
+  }
+
+  public get company(): AdminOrderDetailCompanyDto | null {
+    return this.detailProps.company;
+  }
+
+  public get trip(): AdminOrderDetailTripDto | null {
+    return this.detailProps.trip;
+  }
+
+  public get cancellationFee(): number | null {
+    return this.detailProps.cancellationFee ?? null;
+  }
+
+  public get cancellationReason(): string | null {
+    return this.detailProps.cancellationReason ?? null;
+  }
+
+  public get cancelledAt(): Date | null {
+    return this.detailProps.cancelledAt ?? null;
+  }
+
+  public get cancelledBy(): string | null {
+    return this.detailProps.cancelledBy ?? null;
+  }
+
+  public get rejectionReason(): string | null {
+    return this.detailProps.rejectionReason ?? null;
+  }
+
+  public get rejectionNotedAt(): Date | null {
+    return this.detailProps.rejectionNotedAt ?? null;
+  }
+
+  /**
+   * Serializes entity to clean external AdminOrderDetailDto without internal leaks
+   */
+  public toDetailJSON(): AdminOrderDetailDto {
+    const base = this.toJSON();
+    return {
+      ...base,
+      company: this.detailProps.company,
+      trip: this.detailProps.trip,
+      cancellationFee: this.cancellationFee,
+      cancellationReason: this.cancellationReason,
+      cancelledAt: this.cancelledAt ? this.cancelledAt.toISOString() : null,
+      cancelledBy: this.cancelledBy,
+      rejectionReason: this.rejectionReason,
+      rejectionNotedAt: this.rejectionNotedAt ? this.rejectionNotedAt.toISOString() : null,
+    };
+  }
+}
+
+/**
  * Abstract Repository interface for Admin Orders (Dependency Inversion)
  */
 export interface IAdminOrdersRepository {
@@ -420,6 +568,13 @@ export interface IAdminOrdersRepository {
   existsByCode(code: string): Promise<boolean>;
   findTriageOrders(params: FindTriageOrdersParams): Promise<TriageOrderEntity[]>;
   countTriageOrders(params: CountTriageOrdersParams): Promise<number>;
+  findOrderDetailsById(orderId: string): Promise<AdminOrderDetailEntity | null>;
+  findMatchingDriversForOrder(params: {
+    vehicleNeeded: string;
+    scheduledAt: Date | null;
+    pickupLatitude?: number | null;
+    pickupLongitude?: number | null;
+  }): Promise<SuggestedDriverDto[]>;
 }
 
 /**
@@ -428,6 +583,7 @@ export interface IAdminOrdersRepository {
 export interface IAdminOrdersService {
   createOrder(dto: CreateAdminOrderDto): Promise<AdminOrderResponseDto>;
   getTriageOrders(query: ListTriageOrdersQueryDto, now?: Date): Promise<TriageOrdersResponseDto>;
+  getOrderDetailsWithSuggestions(orderId: string): Promise<OrderDetailsWithSuggestionsDto>;
 }
 
 /**
@@ -436,4 +592,5 @@ export interface IAdminOrdersService {
 export interface IAdminOrdersController {
   createOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   getTriageOrders(req: Request, res: Response, next: NextFunction): Promise<void>;
+  getOrderDetails(req: Request, res: Response, next: NextFunction): Promise<void>;
 }

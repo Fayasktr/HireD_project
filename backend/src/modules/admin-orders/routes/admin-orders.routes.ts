@@ -13,10 +13,12 @@ import { IAdminOrdersController } from '../types/admin-orders.types.js';
 import {
   createAdminOrderSchema,
   listTriageOrdersQuerySchema,
+  orderIdParamSchema,
 } from '../validations/admin-orders.validation.js';
 import {
   honeypotTrap,
   validateBody,
+  validateParams,
   validateQuery,
 } from '../middlewares/admin-orders.middleware.js';
 
@@ -30,6 +32,12 @@ export function createAdminOrdersRouter(controller: IAdminOrdersController): Rou
     '/triage',
     validateQuery(listTriageOrdersQuerySchema),
     (req, res, next) => controller.getTriageOrders(req, res, next)
+  );
+
+  router.get(
+    '/:id',
+    validateParams(orderIdParamSchema),
+    (req, res, next) => controller.getOrderDetails(req, res, next)
   );
 
   router.post(

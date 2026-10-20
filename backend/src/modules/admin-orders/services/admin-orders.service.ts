@@ -16,6 +16,7 @@ import {
   IAdminOrdersRepository,
   IAdminOrdersService,
   ListTriageOrdersQueryDto,
+  OrderDetailsWithSuggestionsDto,
   OrderStatus,
   OrderSource,
   TriageOrdersResponseDto,
@@ -177,4 +178,44 @@ export class AdminOrdersService implements IAdminOrdersService {
       },
     };
   }
+
+  /**
+   * Retrieves order details and intelligent candidate driver match suggestions (ADM-014 / US-034)
+   * - Throws NotFoundError if order does not exist
+   * - If order is CANCELLED, REJECTED, or already assigned to an active trip, returns empty suggestions
+   * - Otherwise, recommends compatible, available, conflict-free drivers sorted by workload
+   */
+  public async getOrderDetailsWithSuggestions(
+    orderId: string
+  ): Promise<OrderDetailsWithSuggestionsDto> {
+    const order = await this.repo.findOrderDetailsById(orderId);
+    if (!order) {
+      throw new NotFoundError('Order not found');
+    }
+
+    const isTerminalOrAssigned =
+      order.status === OrderStatus.CANCELLED ||
+      order.status === OrderStatus.REJECTED ||
+      (order.trip !== null && (order.trip.status === 'ASSIGNED' || order.trip.status === 'ONGOING'));
+
+    if (isTerminalOrAssigned) {
+      return {
+        order: order.toDetailJSON(),
+        suggestedDrivers: [],
+      };
+    }
+
+    const suggestedDrivers = await this.repo.findMatchingDriversForOrder({
+      vehicleNeeded: order.vehicleNeeded,
+      scheduledAt: order.scheduledAt,
+      pickupLatitude: order.pickupLatitude,
+      pickupLongitude: order.pickupLongitude,
+    });
+
+    return {
+      order: order.toDetailJSON(),
+      suggestedDrivers,
+    };
+  }
 }
+

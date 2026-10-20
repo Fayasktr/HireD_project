@@ -14,6 +14,7 @@ import { createApp } from '../../src/app.js';
 import { createAdminOrdersModule } from '../../src/modules/admin-orders/index.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
 import {
+  AdminOrderEntity,
   OrderSource,
   OrderStatus,
   TriageOrderEntity,
@@ -646,3 +647,245 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
     expect(resStrict.body.error.code).toBe('VALIDATION_ERROR');
   });
 });
+
+describe('Order Detail Inspection & Driver Match Suggestions API Integration Tests (ADM-014 / US-034)', () => {
+  let repo: InMemoryAdminOrdersRepository;
+  let app: ReturnType<typeof createApp>;
+
+  const companyId = 'b8720ec7-b998-479c-99d3-25c2c2426e9d';
+  const orderId = 'd8205f2a-77e8-466d-9781-fb8f3f88fba2';
+  const orderScheduledAt = new Date('2026-10-25T10:00:00.000Z');
+
+  beforeEach(() => {
+    repo = new InMemoryAdminOrdersRepository();
+    const adminOrdersModule = createAdminOrdersModule(repo);
+    app = createApp({ customAdminOrdersModule: adminOrdersModule });
+
+    repo.seedCompany({
+      id: companyId,
+      companyName: 'Acme Fleet Solutions',
+      contactPerson: 'Jane Doe',
+      contactEmail: 'jane@acmefleet.com',
+      contactPhone: '+919876543210',
+      isActive: true,
+    });
+  });
+
+  const seedStandardOrder = (status: OrderStatus = OrderStatus.RECEIVED) => {
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: orderId,
+        code: 'ORD-20261025-5678',
+        status,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Cochin Shipyard, Kochi',
+        pickupLatitude: 9.953,
+        pickupLongitude: 76.289,
+        dropAddress: 'KINFRA Park, Kalamassery',
+        dropLatitude: 10.052,
+        dropLongitude: 76.342,
+        scheduledAt: orderScheduledAt,
+        vehicleNeeded: 'Tata Ace (1.5T)',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Mohan Lal',
+        contactPhone: '+919447111222',
+        notes: 'Priority industrial equipment',
+        distanceKm: 18.2,
+        etaMinutes: 34,
+        amount: 2200.0,
+        fareConfirmedAt: new Date('2026-10-25T08:00:00.000Z'),
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: '7890',
+        createdAt: new Date('2026-10-25T07:30:00.000Z'),
+        updatedAt: new Date('2026-10-25T08:00:00.000Z'),
+      })
+    );
+  };
+
+  it('GET /api/v1/admin/orders/:id - 200 with complete order details + suggested matching active drivers', async () => {
+    seedStandardOrder(OrderStatus.RECEIVED);
+
+    repo.seedDriver({
+      id: 'd1111111-0000-0000-0000-000000000001',
+      driverCode: 'DRV-101',
+      fullName: 'Biju Varghese',
+      phone: '+919800011111',
+      status: 'ACTIVE',
+      vehicleType: 'Tata Ace (1.5T)',
+      vehicleNumber: 'KL-07-AW-1001',
+      vehicleModel: '2024 High Deck',
+      district: 'Ernakulam',
+      locality: 'Vyttila',
+      trips: [],
+    });
+
+    const res = await request(app)
+      .get(`/api/v1/admin/orders/${orderId}`)
+      .expect(200);
+
+    expect(res.body.status).toBe('success');
+    expect(res.body.data).toBeDefined();
+
+    const { order, suggestedDrivers } = res.body.data;
+    expect(order.id).toBe(orderId);
+    expect(order.code).toBe('ORD-20261025-5678');
+    expect(order.company).toEqual({
+      id: companyId,
+      companyName: 'Acme Fleet Solutions',
+      contactPerson: 'Jane Doe',
+      contactPhone: '+919876543210',
+      contactEmail: 'jane@acmefleet.com',
+    });
+    expect(order.vehicleNeeded).toBe('Tata Ace (1.5T)');
+    expect(suggestedDrivers).toHaveLength(1);
+    expect(suggestedDrivers[0].driverCode).toBe('DRV-101');
+    expect(suggestedDrivers[0].fullName).toBe('Biju Varghese');
+    expect(suggestedDrivers[0].activeTripsCount).toBe(0);
+  });
+
+  it('GET /api/v1/admin/orders/:id - excludes drivers with conflicting trips or unavailable date', async () => {
+    seedStandardOrder(OrderStatus.RECEIVED);
+
+    // Driver 1: Available & compatible
+    repo.seedDriver({
+      id: 'd1111111-0000-0000-0000-000000000001',
+      driverCode: 'DRV-OK',
+      fullName: 'Anoop Available',
+      phone: '+919800011111',
+      status: 'ACTIVE',
+      vehicleType: 'Tata Ace',
+      trips: [],
+    });
+
+    // Driver 2: Unavailable calendar date (matches order scheduled date 2026-10-25)
+    repo.seedDriver({
+      id: 'd1111111-0000-0000-0000-000000000002',
+      driverCode: 'DRV-UNAVAIL',
+      fullName: 'Unni Unavailable',
+      phone: '+919800022222',
+      status: 'ACTIVE',
+      vehicleType: 'Tata Ace',
+      unavailableDates: ['2026-10-25'],
+    });
+
+    // Driver 3: Conflicting trip at 11:00 UTC (1 hour difference -> within +/- 3h)
+    repo.seedDriver({
+      id: 'd1111111-0000-0000-0000-000000000003',
+      driverCode: 'DRV-CONFLICT',
+      fullName: 'Chandran Conflicted',
+      phone: '+919800033333',
+      status: 'ACTIVE',
+      vehicleType: 'Tata Ace',
+      trips: [
+        { id: 'trip-c1', status: 'ASSIGNED', scheduledAt: new Date('2026-10-25T11:00:00.000Z') },
+      ],
+    });
+
+    const res = await request(app)
+      .get(`/api/v1/admin/orders/${orderId}`)
+      .expect(200);
+
+    const { suggestedDrivers } = res.body.data;
+    expect(suggestedDrivers).toHaveLength(1);
+    expect(suggestedDrivers[0].driverCode).toBe('DRV-OK');
+  });
+
+  it('GET /api/v1/admin/orders/:id - returns empty suggestions for terminal/cancelled/already assigned orders', async () => {
+    // 1. Cancelled order
+    seedStandardOrder(OrderStatus.CANCELLED);
+
+    repo.seedDriver({
+      id: 'd1111111-0000-0000-0000-000000000001',
+      driverCode: 'DRV-101',
+      fullName: 'Available Driver',
+      phone: '+919800011111',
+      status: 'ACTIVE',
+      vehicleType: 'Tata Ace',
+    });
+
+    const resCancelled = await request(app)
+      .get(`/api/v1/admin/orders/${orderId}`)
+      .expect(200);
+
+    expect(resCancelled.body.data.order.status).toBe(OrderStatus.CANCELLED);
+    expect(resCancelled.body.data.suggestedDrivers).toEqual([]);
+
+    // 2. Already assigned order
+    const assignedOrderId = 'e931603b-88f9-477e-9892-0c9f4f990cb3';
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: assignedOrderId,
+        code: 'ORD-20261025-9999',
+        status: OrderStatus.ACCEPTED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Port',
+        pickupLatitude: 9.9,
+        pickupLongitude: 76.2,
+        dropAddress: 'City',
+        dropLatitude: 10.0,
+        dropLongitude: 76.3,
+        scheduledAt: orderScheduledAt,
+        vehicleNeeded: 'Tata Ace',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Contact',
+        contactPhone: '+919447111222',
+        notes: null,
+        distanceKm: 10,
+        etaMinutes: 20,
+        amount: 1000,
+        fareConfirmedAt: new Date(),
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: '1111',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedDetailedTrip(assignedOrderId, {
+      id: 't-assigned-1',
+      code: 'TRP-ASSIGNED-1',
+      status: 'ASSIGNED',
+      driverId: 'd1111111-0000-0000-0000-000000000001',
+      driverName: 'Assigned Driver',
+      driverPhone: '+919800011111',
+      scheduledAt: orderScheduledAt,
+    });
+
+    const resAssigned = await request(app)
+      .get(`/api/v1/admin/orders/${assignedOrderId}`)
+      .expect(200);
+
+    expect(resAssigned.body.data.suggestedDrivers).toEqual([]);
+    expect(resAssigned.body.data.order.trip?.status).toBe('ASSIGNED');
+  });
+
+  it('GET /api/v1/admin/orders/:id - returns 400 for invalid UUID param', async () => {
+    const res = await request(app)
+      .get('/api/v1/admin/orders/not-a-valid-uuid')
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.message).toContain('Request path parameters validation failed');
+  });
+
+  it('GET /api/v1/admin/orders/:id - returns 404 for non-existent order UUID', async () => {
+    const nonExistentId = '00000000-0000-0000-0000-000000000000';
+    const res = await request(app)
+      .get(`/api/v1/admin/orders/${nonExistentId}`)
+      .expect(404);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('NOT_FOUND');
+    expect(res.body.error.message).toContain('Order not found');
+  });
+});
+

@@ -50,4 +50,23 @@ export class AdminOrdersController implements IAdminOrdersController {
       next(error);
     }
   }
+
+  /**
+   * Handles GET /api/v1/admin/orders/:id
+   * Returns full order details and candidate driver match suggestions with 200 OK
+   */
+  public async getOrderDetails(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.getOrderDetailsWithSuggestions(id);
+
+      res.status(200).json({
+        status: 'success',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
+

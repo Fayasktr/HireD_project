@@ -13,6 +13,9 @@ import { PrismaClient, Order as PrismaOrderModel } from '@prisma/client';
 import { prismaService } from '../../../shared/database/prisma.js';
 import {
   AdminCompanySummaryDto,
+  AdminOrderDetailCompanyDto,
+  AdminOrderDetailTripDto,
+  AdminOrderDetailEntity,
   AdminOrderEntity,
   CountTriageOrdersParams,
   CreateAdminOrderRepoInput,
@@ -20,6 +23,7 @@ import {
   IAdminOrdersRepository,
   OrderStatus,
   OrderSource,
+  SuggestedDriverDto,
   TriageOrderEntity,
 } from '../types/admin-orders.types.js';
 
@@ -291,4 +295,212 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
     const where = this.buildTriageWhere(params);
     return this.prisma.order.count({ where });
   }
+
+  /**
+   * Retrieves full details of an order including corporate company and assigned trip (ADM-014 / US-034)
+   */
+  public async findOrderDetailsById(orderId: string): Promise<AdminOrderDetailEntity | null> {
+    const record = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        company: {
+          select: {
+            id: true,
+            companyName: true,
+            contactPerson: true,
+            contactPhone: true,
+            contactEmail: true,
+          },
+        },
+        trip: {
+          include: {
+            driver: {
+              select: {
+                id: true,
+                fullName: true,
+                phone: true,
+                vehicleNumber: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!record) {
+      return null;
+    }
+
+    const companyDto: AdminOrderDetailCompanyDto | null = record.company
+      ? {
+          id: record.company.id,
+          companyName: record.company.companyName,
+          contactPerson: record.company.contactPerson,
+          contactPhone: record.company.contactPhone,
+          contactEmail: record.company.contactEmail,
+        }
+      : null;
+
+    const tripDto: AdminOrderDetailTripDto | null = record.trip
+      ? {
+          id: record.trip.id,
+          code: record.trip.code,
+          status: record.trip.status,
+          driverId: record.trip.driverId,
+          driverName: record.trip.driver?.fullName ?? '',
+          driverPhone: record.trip.driver?.phone ?? '',
+          vehicleNumber: record.trip.driver?.vehicleNumber ?? null,
+          scheduledAt: record.trip.scheduledAt.toISOString(),
+          startedAt: record.trip.startedAt ? record.trip.startedAt.toISOString() : null,
+          completedAt: record.trip.completedAt ? record.trip.completedAt.toISOString() : null,
+        }
+      : null;
+
+    return new AdminOrderDetailEntity({
+      id: record.id,
+      code: record.code,
+      status: record.status as OrderStatus,
+      source: record.source as OrderSource,
+      companyId: record.companyId || '',
+      tripType: record.tripType,
+      pickupAddress: record.pickupAddress || '',
+      pickupLatitude: record.pickupLatitude !== null ? Number(record.pickupLatitude) : 0,
+      pickupLongitude: record.pickupLongitude !== null ? Number(record.pickupLongitude) : 0,
+      dropAddress: record.dropAddress || '',
+      dropLatitude: record.dropLatitude !== null ? Number(record.dropLatitude) : 0,
+      dropLongitude: record.dropLongitude !== null ? Number(record.dropLongitude) : 0,
+      scheduledAt: record.scheduledAt ?? new Date(),
+      vehicleNeeded: record.vehicleNeeded || '',
+      automatic: record.automatic,
+      isElectric: record.isElectric,
+      contactName: record.contactName || '',
+      contactPhone: record.contactPhone || '',
+      notes: record.notes,
+      distanceKm: record.distanceKm !== null ? Number(record.distanceKm) : null,
+      etaMinutes: record.etaMinutes,
+      amount: record.amount !== null ? Number(record.amount) : null,
+      fareConfirmedAt: record.fareConfirmedAt,
+      fareConfirmedBy: record.fareConfirmedBy,
+      fareAdjustmentNote: record.fareAdjustmentNote,
+      deliveryOtp: record.deliveryOtp,
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
+      company: companyDto,
+      trip: tripDto,
+      cancellationFee: record.cancellationFee !== null ? Number(record.cancellationFee) : null,
+      cancellationReason: record.cancellationReason,
+      cancelledAt: record.cancelledAt,
+      cancelledBy: record.cancelledBy,
+      rejectionReason: record.rejectionReason,
+      rejectionNotedAt: record.rejectionNotedAt,
+    });
+  }
+
+  /**
+   * Finds matching active drivers for manual dispatch recommendations (ADM-014 / US-034)
+   * - Active status
+   * - Vehicle compatibility matching (case-insensitive substring/equality)
+   * - Unavailable dates check (excludes drivers unavailable on scheduled date)
+   * - Conflict check (excludes drivers with ASSIGNED/ONGOING trips within +/- 3 hours)
+   * - Active trips count calculation
+   * - Sorted by activeTripsCount asc, then fullName asc
+   */
+  public async findMatchingDriversForOrder(params: {
+    vehicleNeeded: string;
+    scheduledAt: Date | null;
+    pickupLatitude?: number | null;
+    pickupLongitude?: number | null;
+  }): Promise<SuggestedDriverDto[]> {
+    const drivers = await this.prisma.driver.findMany({
+      where: {
+        status: 'ACTIVE',
+      },
+      include: {
+        unavailableDates: true,
+        trips: {
+          where: {
+            status: { in: ['ASSIGNED', 'ONGOING'] },
+          },
+          select: {
+            id: true,
+            status: true,
+            scheduledAt: true,
+          },
+        },
+      },
+    });
+
+    const orderScheduledAt = params.scheduledAt;
+    const orderDateStr = orderScheduledAt ? orderScheduledAt.toISOString().slice(0, 10) : null;
+    const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
+
+    const matchedDrivers: SuggestedDriverDto[] = [];
+
+    for (const driver of drivers) {
+      // 1. Vehicle matching
+      const driverVehicle = (driver.vehicleType || '').trim().toLowerCase();
+      const orderVehicle = (params.vehicleNeeded || '').trim().toLowerCase();
+      const vehicleMatches =
+        driverVehicle.length > 0 &&
+        orderVehicle.length > 0 &&
+        (driverVehicle.includes(orderVehicle) || orderVehicle.includes(driverVehicle));
+
+      if (!vehicleMatches) {
+        continue;
+      }
+
+      // 2. Availability check (exclude if driver marked unavailable on scheduledAt date)
+      if (orderDateStr && driver.unavailableDates && driver.unavailableDates.length > 0) {
+        const isUnavailable = driver.unavailableDates.some((item) => {
+          const dStr =
+            item.unavailableDate instanceof Date
+              ? item.unavailableDate.toISOString().slice(0, 10)
+              : String(item.unavailableDate).slice(0, 10);
+          return dStr === orderDateStr;
+        });
+        if (isUnavailable) {
+          continue;
+        }
+      }
+
+      // 3. Conflict check (exclude if driver has trip within +/- 3 hours)
+      if (orderScheduledAt && driver.trips && driver.trips.length > 0) {
+        const orderMs = orderScheduledAt.getTime();
+        const hasConflict = driver.trips.some((trip) => {
+          const diffMs = Math.abs(trip.scheduledAt.getTime() - orderMs);
+          return diffMs <= THREE_HOURS_MS;
+        });
+        if (hasConflict) {
+          continue;
+        }
+      }
+
+      // 4. Calculate active trips count (ASSIGNED or ONGOING)
+      const activeTripsCount = driver.trips.length;
+
+      matchedDrivers.push({
+        id: driver.id,
+        driverCode: driver.driverCode,
+        fullName: driver.fullName,
+        phone: driver.phone,
+        district: driver.district ?? null,
+        locality: driver.locality ?? null,
+        vehicleType: driver.vehicleType ?? null,
+        vehicleNumber: driver.vehicleNumber ?? null,
+        vehicleModel: driver.vehicleModel ?? null,
+        activeTripsCount,
+      });
+    }
+
+    // 5. Sort by activeTripsCount asc, then fullName asc
+    matchedDrivers.sort((a, b) => {
+      if (a.activeTripsCount !== b.activeTripsCount) {
+        return a.activeTripsCount - b.activeTripsCount;
+      }
+      return a.fullName.localeCompare(b.fullName);
+    });
+
+    return matchedDrivers;
+  }
 }
+

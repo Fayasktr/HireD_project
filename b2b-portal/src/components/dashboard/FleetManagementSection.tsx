@@ -300,27 +300,27 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
     switch (fuel) {
       case 'electric':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-            <Zap size={11} className="text-emerald-600" /> EV
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 leading-tight">
+            <Zap size={11} className="text-emerald-600 shrink-0" /> EV
           </span>
         );
       case 'cng':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-200 leading-tight">
             CNG
           </span>
         );
       case 'diesel':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-            <Fuel size={11} className="text-amber-600" /> Diesel
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 leading-tight">
+            <Fuel size={11} className="text-amber-600 shrink-0" /> Diesel
           </span>
         );
       case 'petrol':
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-            <Fuel size={11} className="text-blue-600" /> Petrol
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 leading-tight">
+            <Fuel size={11} className="text-blue-600 shrink-0" /> Petrol
           </span>
         );
     }

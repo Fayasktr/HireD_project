@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { decodeJwtPayload, STORAGE_KEYS } from '../../services/tokenStorage';
+import { SignOutConfirmationModal } from './SignOutConfirmationModal';
 
 /**
  * Resolves the company name from all potential localStorage keys and claims.
@@ -128,6 +129,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
 
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [showSignOutModal, setShowSignOutModal] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const notificationsRef = useRef<HTMLDivElement>(null);
@@ -350,7 +352,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                 type="button"
                 onClick={() => {
                   setShowProfileMenu(false);
-                  onSignOut();
+                  setShowSignOutModal(true);
                 }}
                 className="profile-dropdown-item-danger"
                 role="menuitem"
@@ -362,6 +364,19 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
           )}
         </div>
       </div>
+
+      {/* Sign Out Confirmation Modal */}
+      <SignOutConfirmationModal
+        isOpen={showSignOutModal}
+        onClose={() => setShowSignOutModal(false)}
+        onConfirm={() => {
+          setShowSignOutModal(false);
+          onSignOut();
+        }}
+        companyName={effectiveCompanyName}
+        userRole={userRole}
+        userEmail={authUser?.email}
+      />
     </header>
   );
 };

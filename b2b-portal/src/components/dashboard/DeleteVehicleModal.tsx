@@ -44,15 +44,15 @@ const getCategoryLabel = (cat: VehicleCategory) => {
 const renderCategoryIcon = (cat: VehicleCategory) => {
   switch (cat) {
     case 'luxury':
-      return <Sparkles size={16} className="text-amber-600" />;
+      return <Sparkles size={14} className="text-amber-500" />;
     case 'van':
-      return <Users size={16} className="text-blue-600" />;
+      return <Users size={14} className="text-blue-500" />;
     case 'suv':
-      return <Car size={16} className="text-[#3B50F0]" />;
+      return <Car size={14} className="text-[#3B50F0]" />;
     case 'sedan':
     case 'hatchback':
     default:
-      return <CarFront size={16} className="text-[#3B50F0]" />;
+      return <CarFront size={14} className="text-[#3B50F0]" />;
   }
 };
 
@@ -60,29 +60,29 @@ const getFuelBadge = (fuel: VehicleFuelType) => {
   switch (fuel) {
     case 'electric':
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-          <Zap size={11} className="text-emerald-600" />
+        <span className="delete-vehicle-badge bg-emerald-50 text-emerald-700 border-emerald-200">
+          <Zap size={10.5} className="text-emerald-600 shrink-0" />
           <span>Electric (EV)</span>
         </span>
       );
     case 'cng':
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
+        <span className="delete-vehicle-badge bg-teal-50 text-teal-700 border-teal-200">
           <span>CNG</span>
         </span>
       );
     case 'diesel':
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-          <Fuel size={11} className="text-amber-600" />
+        <span className="delete-vehicle-badge bg-amber-50 text-amber-800 border-amber-200">
+          <Fuel size={10.5} className="text-amber-600 shrink-0" />
           <span>Diesel</span>
         </span>
       );
     case 'petrol':
     default:
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-          <Fuel size={11} className="text-blue-600" />
+        <span className="delete-vehicle-badge bg-blue-50 text-blue-700 border-blue-200">
+          <Fuel size={10.5} className="text-blue-600 shrink-0" />
           <span>Petrol</span>
         </span>
       );
@@ -93,15 +93,15 @@ const getStatusBadge = (status: VehicleStatus) => {
   switch (status) {
     case 'available':
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+        <span className="delete-vehicle-status-badge bg-emerald-50 text-emerald-700 border-emerald-200">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
           <span>Available</span>
         </span>
       );
     case 'on_trip':
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs">
-          <Clock size={11} className="text-blue-600" />
+        <span className="delete-vehicle-status-badge bg-blue-50 text-blue-700 border-blue-200">
+          <Clock size={10.5} className="text-blue-600 shrink-0" />
           <span>On Trip</span>
         </span>
       );
@@ -152,7 +152,7 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fleet-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-labelledby="delete-vehicle-modal-title"
@@ -162,26 +162,18 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
         }
       }}
     >
-      <div
-        className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 max-w-md w-full overflow-hidden text-left flex flex-col transition-all animate-in zoom-in-95 duration-150"
-        style={{
-          boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.25)',
-        }}
-      >
-        {/* Header */}
-        <div className="px-6 pt-6 pb-4 flex items-start justify-between gap-4 border-b border-slate-100">
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center shrink-0 shadow-xs">
-              <Trash2 size={20} strokeWidth={2} />
+      <div className="delete-vehicle-modal-dialog">
+        {/* 1. Header */}
+        <div className="delete-vehicle-header">
+          <div className="delete-vehicle-header-left">
+            <div className="delete-vehicle-header-icon">
+              <Trash2 size={15} strokeWidth={2} />
             </div>
             <div>
-              <h2
-                id="delete-vehicle-modal-title"
-                className="text-base sm:text-lg font-bold text-slate-900 tracking-tight"
-              >
+              <h2 id="delete-vehicle-modal-title" className="delete-vehicle-title">
                 Delete Vehicle
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="delete-vehicle-subtitle">
                 Confirm removal from corporate fleet roster
               </p>
             </div>
@@ -191,22 +183,22 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
             type="button"
             onClick={onClose}
             disabled={isDeleting}
-            className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition disabled:opacity-40 cursor-pointer"
+            className="delete-vehicle-close-btn"
             aria-label="Close dialog"
           >
-            <X size={18} />
+            <X size={14} />
           </button>
         </div>
 
-        {/* Modal Body */}
-        <div className="p-6 flex flex-col gap-4">
+        {/* 2. Modal Body */}
+        <div className="delete-vehicle-body">
           {/* Active Trip Warning (if on trip) */}
           {vehicle.status === 'on_trip' && (
-            <div className="p-3 bg-amber-50/90 border border-amber-200 rounded-xl flex items-start gap-2.5 text-xs text-amber-900">
-              <ShieldAlert size={16} className="text-amber-600 shrink-0 mt-0.5" />
+            <div className="delete-vehicle-active-trip-box">
+              <ShieldAlert size={13.5} className="text-amber-600 shrink-0 mt-0.5" />
               <div>
-                <p className="font-semibold text-amber-950">Active Journey in Progress</p>
-                <p className="text-amber-800/90 text-[11px] mt-0.5">
+                <p className="font-semibold text-amber-950 text-xs">Active Journey in Progress</p>
+                <p className="text-amber-800/90 text-[10.5px] mt-0.5 leading-normal">
                   This vehicle is currently dispatched. Deleting it will decouple real-time tracking for active trips.
                 </p>
               </div>
@@ -214,21 +206,18 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
           )}
 
           {/* Vehicle Snapshot Details Card */}
-          <div className="bg-slate-50/80 rounded-xl p-4 border border-slate-200/80 flex flex-col gap-3">
+          <div className="delete-vehicle-card">
             {/* Top row: Icon + Name & Category + Status */}
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 shadow-2xs">
+            <div className="delete-vehicle-card-top">
+              <div className="delete-vehicle-info-group">
+                <div className="delete-vehicle-category-icon">
                   {renderCategoryIcon(vehicle.vehicleType)}
                 </div>
                 <div className="min-w-0">
-                  <h4
-                    className="font-bold text-slate-900 text-sm sm:text-base leading-tight truncate"
-                    title={vehicle.makeAndModel}
-                  >
+                  <h4 className="delete-vehicle-name" title={vehicle.makeAndModel}>
                     {vehicle.makeAndModel}
                   </h4>
-                  <p className="text-[11.5px] text-slate-500 font-medium mt-0.5">
+                  <p className="delete-vehicle-category-label">
                     {getCategoryLabel(vehicle.vehicleType)}
                   </p>
                 </div>
@@ -240,7 +229,7 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
             </div>
 
             {/* License Plate Row */}
-            <div className="pt-0.5 flex items-center justify-between gap-2 flex-wrap">
+            <div className="delete-vehicle-plate-row">
               <div
                 className="hsrp-plate shadow-xs"
                 title="High Security Registration Plate (HSRP)"
@@ -252,44 +241,44 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
               </div>
 
               {formattedDate && (
-                <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 font-medium">
-                  <Calendar size={12} className="text-slate-400" />
+                <span className="delete-vehicle-meta-date">
+                  <Calendar size={11} className="text-slate-400" />
                   <span>Added {formattedDate}</span>
                 </span>
               )}
             </div>
 
             {/* Specs Row */}
-            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200/70">
+            <div className="delete-vehicle-chips-row">
               {getFuelBadge(vehicle.fuelType)}
 
-              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white text-slate-700 border border-slate-200 capitalize shadow-2xs">
+              <span className="delete-vehicle-badge bg-white text-slate-700 border-slate-200 capitalize">
                 {vehicle.transmission}
               </span>
             </div>
           </div>
 
-          {/* Irreversible Caution Notice */}
-          <div className="p-3.5 bg-rose-50/60 border border-rose-200/70 rounded-xl text-xs flex items-start gap-3">
-            <AlertTriangle size={16} className="text-rose-600 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p className="font-semibold text-rose-900">
+          {/* Destructive Caution Box */}
+          <div className="delete-vehicle-warning-box">
+            <AlertTriangle size={13.5} className="delete-vehicle-warning-icon" />
+            <div className="delete-vehicle-warning-content">
+              <p className="delete-vehicle-warning-title">
                 This action is permanent and cannot be undone
               </p>
-              <p className="text-slate-600 text-[11.5px] leading-relaxed">
+              <p className="delete-vehicle-warning-desc">
                 Removing this vehicle unlinks it from corporate dispatch rosters. Future chauffeur booking requests cannot be assigned to this unit.
               </p>
             </div>
           </div>
         </div>
 
-        {/* Footer Actions */}
-        <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-3">
+        {/* 3. Modal Actions Footer */}
+        <div className="delete-vehicle-footer">
           <button
             type="button"
             onClick={onClose}
             disabled={isDeleting}
-            className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl transition cursor-pointer shadow-2xs disabled:opacity-50"
+            className="delete-vehicle-btn-cancel"
           >
             Cancel
           </button>
@@ -298,16 +287,16 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
             type="button"
             onClick={() => onConfirm(vehicle)}
             disabled={isDeleting}
-            className="px-5 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 rounded-xl shadow-sm hover:shadow transition flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
+            className="delete-vehicle-btn-delete"
           >
             {isDeleting ? (
               <>
-                <Loader2 size={13} className="animate-spin" />
+                <Loader2 size={12.5} className="animate-spin" />
                 <span>Deleting...</span>
               </>
             ) : (
               <>
-                <Trash2 size={13} />
+                <Trash2 size={12.5} />
                 <span>Delete Vehicle</span>
               </>
             )}

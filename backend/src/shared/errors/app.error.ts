@@ -102,7 +102,7 @@ export class PasswordReusedError extends AppError {
   public readonly errorCode = 'PASSWORD_REUSED';
 
   constructor() {
-    super('The new password matches the previous password.');
+    super('New password cannot be the same as the previous password.');
   }
 }
 

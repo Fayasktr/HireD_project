@@ -85,7 +85,11 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/driver', driverTripsModule.driverRouter);
   app.use('/api/v1/driver/wallet', createDriverWalletModule().router);
   app.use('/api/v1/driver', createDriverDetailsModule().router);
-  app.use('/api/v1/dev/notifications', createDriverNotificationModule().router);
+  const driverNotificationModule = createDriverNotificationModule();
+  app.use('/api/v1/dev/notifications', driverNotificationModule.router);
+  // Compatibility mount for the development notification console, which calls
+  // unversioned endpoints. The module itself rejects non-development traffic.
+  app.use('/dev/notifications', driverNotificationModule.router);
 
   // Scaffolding Health Check Endpoint (Verifies Database Liveness)
   app.get('/health', async (_req: Request, res: Response) => {

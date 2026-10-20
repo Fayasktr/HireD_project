@@ -92,6 +92,7 @@ export function mapBackendVehicleToCompanyVehicle(v: BackendVehicle | any): Comp
     transmission: v.transmission || 'automatic',
     fuelType: v.fuelType || 'petrol',
     status: isAvail ? 'available' : 'on_trip',
+    isAvailable: isAvail,
     addedAt: v.createdAt ? v.createdAt.split('T')[0] : (v.addedAt || new Date().toISOString().split('T')[0]),
   };
 }

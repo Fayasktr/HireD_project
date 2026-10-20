@@ -1,7 +1,7 @@
 export type TransitMode = 'point-to-point' | 'full-day' | 'recurring';
 export type ShiftTier = '8h-80km' | '12h-120km' | 'custom';
 
-export type VehicleCategory = 'sedan' | 'suv' | 'luxury' | 'hatchback' | 'commercial';
+export type VehicleCategory = 'sedan' | 'suv' | 'luxury' | 'hatchback' | 'commercial' | 'van';
 export type TransmissionType = 'automatic' | 'manual';
 export type FuelType = 'electric' | 'non-electric' | 'petrol' | 'diesel' | 'hybrid' | 'cng';
 

@@ -17,6 +17,7 @@ export interface CompanyVehicle {
   transmission: VehicleTransmission;
   fuelType: VehicleFuelType;
   status: VehicleStatus;
+  isAvailable?: boolean;
   addedAt?: string;
 }
 

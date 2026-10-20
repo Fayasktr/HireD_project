@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
-  Search,
   Bell,
   HelpCircle,
   Menu,
@@ -78,24 +78,49 @@ function getStoredCompanyName(): string {
 export interface DashboardTopbarProps {
   companyName: string;
   userRole?: string;
-  searchQuery: string;
-  onSearchChange: (q: string) => void;
+  title?: string;
+  searchQuery?: string;
+  onSearchChange?: (q: string) => void;
   onSignOut: () => void;
   onToggleMobileMenu: () => void;
   onOpenHelp: () => void;
+  draftsSlot?: React.ReactNode;
 }
 
 export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   companyName,
   userRole = 'Transport Admin',
-  searchQuery,
-  onSearchChange,
+  title,
   onSignOut,
   onToggleMobileMenu,
   onOpenHelp,
+  draftsSlot,
 }) => {
+  const location = useLocation();
   const authCompany = useAuthStore((state) => state.company);
   const authUser = useAuthStore((state) => state.user);
+
+  // Dynamically resolve topbar title based on route path / active view
+  const resolvedTitle = useMemo(() => {
+    if (title && title.trim()) {
+      return title.trim();
+    }
+    const path = location.pathname.toLowerCase();
+    if (path.includes('/book-driver') || path.includes('/book')) {
+      return 'Request a Driver';
+    }
+    if (
+      path.includes('/vehicle') ||
+      path.includes('/fleet') ||
+      path.startsWith('/dashboard/fleet')
+    ) {
+      return 'Fleet & Vehicles';
+    }
+    if (path.includes('/dashboard') || path === '/') {
+      return 'Personal Dashboard';
+    }
+    return 'Personal Dashboard';
+  }, [title, location.pathname]);
 
   // Compute effective company name from state, localStorage, or props
   const effectiveCompanyName = useMemo(() => {
@@ -130,7 +155,6 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showSignOutModal, setShowSignOutModal] = useState(false);
-  const searchInputRef = useRef<HTMLInputElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const notificationsRef = useRef<HTMLDivElement>(null);
 
@@ -160,18 +184,6 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Keyboard shortcut listener for Command/Ctrl + K to focus search
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
   return (
     <header className="dashboard-topbar">
       {/* Left: Mobile Toggle & Page Header */}
@@ -186,26 +198,9 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
         </button>
 
         <div>
-          <h1 className="topbar-page-title">Operations Dashboard</h1>
+          <h1 className="topbar-page-title">{resolvedTitle}</h1>
           <p className="topbar-page-date">{todayFormatted}</p>
         </div>
-      </div>
-
-      {/* Center: Global Search Input */}
-      <div className="topbar-search-wrapper">
-        <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input
-          ref={searchInputRef}
-          type="text"
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search by Trip ID, Booking Ref, Passenger, Destination..."
-          className="topbar-search-input"
-          aria-label="Global search trips and requests"
-        />
-        <span className="topbar-search-shortcut" title="Press ⌘K to search">
-          ⌘ K
-        </span>
       </div>
 
       {/* Right: Actions, Notifications, Profile */}
@@ -310,9 +305,8 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
             </div>
             <ChevronDown
               size={14}
-              className={`text-slate-400 ml-0.5 transition-transform duration-200 ${
-                showProfileMenu ? 'rotate-180 text-slate-600' : ''
-              }`}
+              className={`text-slate-400 ml-0.5 transition-transform duration-200 ${showProfileMenu ? 'rotate-180 text-slate-600' : ''
+                }`}
             />
           </button>
 

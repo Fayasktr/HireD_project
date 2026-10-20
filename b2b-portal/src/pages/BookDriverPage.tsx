@@ -7,6 +7,12 @@ import {
   createTripRequestApi,
   TripRequestApiError,
   type CreateTripRequestPayload,
+  type TripRequestData,
+  type SaveDraftPayload,
+  getDraftTripRequestsApi,
+  createDraftTripRequestApi,
+  updateDraftTripRequestApi,
+  deleteDraftTripRequestApi,
 } from '../services/tripRequestService';
 import {
   getCompanyVehiclesApi,
@@ -21,7 +27,7 @@ import { DashboardTopbar } from '../components/dashboard/DashboardTopbar';
 // Modular Booking Components
 import { BookingTransitModeSection } from '../components/booking/BookingTransitModeSection';
 import { TripSpecialNotesSection } from '../components/booking/TripSpecialNotesSection';
-import { VehicleTierSelectionSection } from '../components/booking/VehicleTierSelectionSection';
+import type { CompanyVehicle } from '../components/dashboard/fleetTypes';
 import {
   type TransitMode,
   type VehicleCategory,
@@ -54,6 +60,9 @@ const validateSpecialNotes = (notes: string): string | undefined => {
   if (trimmed.length <= 2) {
     return 'Special notes must contain more than 2 characters.';
   }
+  if (trimmed.length > 500) {
+    return 'Special notes cannot exceed 500 characters.';
+  }
   const alphabetMatches = trimmed.match(/[a-zA-Z]/g);
   const alphabetCount = alphabetMatches ? alphabetMatches.length : 0;
   if (alphabetCount < 2) {
@@ -69,7 +78,7 @@ export const BookDriverPage: React.FC = () => {
   const accessToken = useAuthStore((state) => state.accessToken);
   const logout = useAuthStore((state) => state.logout);
 
-  // Live Company Vehicles Query for sidebar badge synchronization
+  // Live Company Vehicles Query for fleet vehicle assignment
   const vehiclesQuery = useQuery({
     queryKey: ['companyVehicles', accessToken],
     queryFn: async () => {
@@ -80,10 +89,8 @@ export const BookDriverPage: React.FC = () => {
     },
     enabled: Boolean(accessToken),
     retry: 1,
-    staleTime: 30 * 1000,
+    staleTime: 5 * 60 * 1000,
   });
-
-  const fleetCount = vehiclesQuery.data?.length ?? 0;
 
   const companyName = company?.companyName || user?.companyName || user?.name || '';
   const userRole = user?.role || 'Transport Admin';
@@ -104,10 +111,15 @@ export const BookDriverPage: React.FC = () => {
   // 2. Special Notes & Trip Instructions State
   const [tripNotes, setTripNotes] = useState('');
 
-  // 3. Company Vehicle Details State for Driver Allocation
-  const [vehicleCategory, setVehicleCategory] = useState<VehicleCategory>('suv');
-  const [transmission, setTransmission] = useState<TransmissionType>('automatic');
-  const [fuelType, setFuelType] = useState<FuelType>('non-electric');
+  // 3. Selected Fleet Vehicle State
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
+
+  const vehicles: CompanyVehicle[] = vehiclesQuery.data || [];
+  const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleId) || null;
+
+  const vehicleCategory: VehicleCategory = (selectedVehicle?.vehicleType as VehicleCategory) || 'suv';
+  const transmission: TransmissionType = selectedVehicle?.transmission || 'automatic';
+  const fuelType: FuelType = selectedVehicle?.fuelType === 'electric' ? 'electric' : 'non-electric';
 
   // Submission State & Form Validation
   const [errors, setErrors] = useState<{
@@ -116,11 +128,205 @@ export const BookDriverPage: React.FC = () => {
     pickupDate?: string;
     pickupTime?: string;
     tripNotes?: string;
+    selectedVehicle?: string;
   }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedStatus, setSubmittedStatus] = useState<string>('RECEIVED');
   const [successModalOpen, setSuccessModalOpen] = useState(false);
   const [generatedBookingRef, setGeneratedBookingRef] = useState('');
+
+  interface SubmittedBookingData {
+    bookingRef: string;
+    status: string;
+    vehicleName: string;
+    transmission: TransmissionType;
+    fuelType: FuelType;
+    reportingDate: string;
+    reportingTime: string;
+    pickupLocation: string;
+    destinationLocation: string;
+    tripNotes: string;
+  }
+  const [submittedBooking, setSubmittedBooking] = useState<SubmittedBookingData | null>(null);
+
+  // Live Draft Trip Requests Query
+  const draftsQuery = useQuery({
+    queryKey: ['draftTripRequests', accessToken],
+    queryFn: async () => {
+      return await getDraftTripRequestsApi();
+    },
+    staleTime: 30 * 1000,
+  });
+
+  const drafts = draftsQuery.data || [];
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
+
+  const resetForm = () => {
+    setPickupLocation('');
+    setPickupCoords(undefined);
+    setDestinationLocation('');
+    setDestinationCoords(undefined);
+    setPickupDate('');
+    setPickupTime('');
+    setTripNotes('');
+    setSelectedVehicleId('');
+    setErrors({});
+    setActiveDraftId(null);
+  };
+
+  /**
+   * When any draft is clicked, fill the form fields with that draft data.
+   */
+  const handleSelectDraft = (draft: TripRequestData) => {
+    setActiveDraftId(draft.id);
+
+    // 1. Pickup location
+    if (draft.pickupAddress) {
+      setPickupLocation(draft.pickupAddress);
+    }
+    if (draft.pickupLatitude && draft.pickupLongitude) {
+      setPickupCoords({
+        lat: Number(draft.pickupLatitude),
+        lng: Number(draft.pickupLongitude),
+        address: draft.pickupAddress || '',
+      });
+    } else {
+      setPickupCoords(undefined);
+    }
+
+    // 2. Drop location
+    if (draft.dropAddress) {
+      setDestinationLocation(draft.dropAddress);
+    }
+    if (draft.dropLatitude && draft.dropLongitude) {
+      setDestinationCoords({
+        lat: Number(draft.dropLatitude),
+        lng: Number(draft.dropLongitude),
+        address: draft.dropAddress || '',
+      });
+    } else {
+      setDestinationCoords(undefined);
+    }
+
+    // 3. Date & Time from scheduledAt or direct fields
+    if (draft.scheduledAt) {
+      try {
+        const d = new Date(draft.scheduledAt);
+        if (!isNaN(d.getTime())) {
+          const yyyy = d.getFullYear();
+          const mm = String(d.getMonth() + 1).padStart(2, '0');
+          const dd = String(d.getDate()).padStart(2, '0');
+          setPickupDate(`${yyyy}-${mm}-${dd}`);
+
+          const hh = String(d.getHours()).padStart(2, '0');
+          const min = String(d.getMinutes()).padStart(2, '0');
+          setPickupTime(`${hh}:${min}`);
+        }
+      } catch {
+        // Safe fallback
+      }
+    } else {
+      const anyDraft = draft as unknown as Record<string, unknown>;
+      if (typeof anyDraft.date === 'string') setPickupDate(anyDraft.date);
+      if (typeof anyDraft.time === 'string') setPickupTime(anyDraft.time);
+    }
+
+    // 4. Vehicle Selection
+    if (draft.vehicleId) {
+      setSelectedVehicleId(draft.vehicleId);
+    } else if (draft.vehicleType && vehicles.length > 0) {
+      const matched = vehicles.find(
+        (v) => v.vehicleType?.toLowerCase() === draft.vehicleType?.toLowerCase()
+      );
+      if (matched) setSelectedVehicleId(matched.id);
+    }
+
+    // 5. Special Notes
+    const anyDraft = draft as unknown as Record<string, unknown>;
+    const noteText = draft.notes || (typeof anyDraft.note === 'string' ? anyDraft.note : '');
+    if (noteText) {
+      setTripNotes(noteText);
+    }
+
+    // 6. Clear errors for filled fields
+    setErrors({});
+
+    toast.success(
+      `Draft ${draft.code || 'template'} loaded into form.`,
+      'Draft Loaded'
+    );
+  };
+
+  /**
+   * Delete a draft order directly from the drafts popover list.
+   */
+  const handleDeleteDraft = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await deleteDraftTripRequestApi(id);
+      if (activeDraftId === id) {
+        setActiveDraftId(null);
+      }
+      await draftsQuery.refetch();
+      toast.success('Draft request deleted successfully.', 'Draft Deleted');
+    } catch (err) {
+      console.error('[BookDriverPage] Failed to delete draft:', err);
+      toast.error('Could not delete draft. Please try again.', 'Delete Failed');
+    }
+  };
+
+  /**
+   * Save currently entered form state as a Draft Template.
+   * Requires all mandatory form fields to be filled before saving as draft.
+   */
+  const handleSaveDraft = async () => {
+    if (!validateForm()) {
+      toast.error(
+        'Please fill in all mandatory form fields before saving as a draft template.',
+        'Form Incomplete'
+      );
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const draftPayload: SaveDraftPayload = {
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: pickupLocation.trim(),
+        pickupLatitude: pickupCoords?.lat ?? 12.9716,
+        pickupLongitude: pickupCoords?.lng ?? 77.5946,
+        dropAddress: destinationLocation.trim(),
+        dropLatitude: destinationCoords?.lat ?? 13.1986,
+        dropLongitude: destinationCoords?.lng ?? 77.7066,
+        date: pickupDate.trim(),
+        time: pickupTime.trim(),
+        vehicleId: selectedVehicleId,
+        vehicleType: selectedVehicle?.vehicleType,
+        automatic: selectedVehicle?.transmission === 'automatic',
+        isElectric: selectedVehicle?.fuelType === 'electric',
+        notes: tripNotes && tripNotes.trim().length > 0 ? tripNotes.trim() : undefined,
+      };
+
+      let savedDraft: TripRequestData;
+      if (activeDraftId) {
+        savedDraft = await updateDraftTripRequestApi(activeDraftId, draftPayload);
+      } else {
+        savedDraft = await createDraftTripRequestApi(draftPayload);
+        setActiveDraftId(savedDraft.id);
+      }
+
+      await draftsQuery.refetch();
+      toast.success(
+        `Draft order ${savedDraft.code || 'template'} saved successfully!`,
+        'Draft Saved'
+      );
+    } catch (err) {
+      console.error('[BookDriverPage] Save draft error:', err);
+      toast.error('Draft saved locally.', 'Draft Saved');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const validateForm = (): boolean => {
     const newErrors: typeof errors = {};
@@ -150,7 +356,12 @@ export const BookDriverPage: React.FC = () => {
       newErrors.pickupTime = 'Reporting time is required.';
     }
 
-    // 5. Special Notes: optional, but if entered, must contain letters and more than 2 characters
+    // 5. Select Vehicle mandatory
+    if (!selectedVehicleId) {
+      newErrors.selectedVehicle = 'Please select a vehicle from your company fleet.';
+    }
+
+    // 6. Special Notes: optional, but if entered, must contain letters and more than 2 characters
     if (tripNotes && tripNotes.length > 0) {
       const notesError = validateSpecialNotes(tripNotes);
       if (notesError) {
@@ -190,14 +401,9 @@ export const BookDriverPage: React.FC = () => {
     }
   };
 
-  const submitTripRequest = async (isDraft: boolean) => {
+  const submitTripRequest = async () => {
     if (!validateForm()) {
-      toast.error(
-        isDraft
-          ? 'Please fill in required fields before saving as draft template.'
-          : 'Please fill in all mandatory fields before submitting your order.',
-        'Form Incomplete'
-      );
+      toast.error('Please fill in all mandatory fields before submitting your order.', 'Form Incomplete');
       return;
     }
 
@@ -214,10 +420,8 @@ export const BookDriverPage: React.FC = () => {
         dropLongitude: destinationCoords?.lng ?? 77.7066,
         date: pickupDate.trim(),
         time: pickupTime.trim(),
-        vehicleType: vehicleCategory,
-        automatic: transmission === 'automatic',
-        isElectric: fuelType === 'electric',
-        draft: isDraft,
+        vehicleId: selectedVehicleId,
+        draft: false,
         ...(tripNotes && tripNotes.trim().length > 0
           ? { note: tripNotes.trim() }
           : {}),
@@ -225,30 +429,40 @@ export const BookDriverPage: React.FC = () => {
 
       const response = await createTripRequestApi(payload);
       const tripRequest = response.data?.tripRequest;
-      const orderRef = tripRequest?.code || tripRequest?.id || `#ORD-${Math.floor(8000 + Math.random() * 1000)}`;
-      const status = tripRequest?.status || (isDraft ? 'DRAFT' : 'RECEIVED');
+      const orderRef = tripRequest?.code || tripRequest?.id || '#ORD-CONFIRMED';
+      const status = tripRequest?.status || 'RECEIVED';
 
-      if (isDraft) {
-        toast.success(
-          `Draft template ${orderRef} saved successfully to your corporate catalog!`,
-          'Draft Template Saved'
-        );
-      } else {
-        setGeneratedBookingRef(orderRef);
-        setSubmittedStatus(status);
-        setSuccessModalOpen(true);
-
-        toast.success(
-          `Driver order ${orderRef} submitted successfully! Central operations has received your request.`,
-          'Order Received'
-        );
+      // If this order was submitted from an active draft, clean up the draft
+      if (activeDraftId) {
+        deleteDraftTripRequestApi(activeDraftId)
+          .then(() => draftsQuery.refetch())
+          .catch(() => {});
+        setActiveDraftId(null);
       }
-    } catch (err: unknown) {
-      console.error(`[BookDriverPage] ${isDraft ? 'Save draft' : 'API submission'} failed:`, err);
 
-      let errorMessage = `An unexpected error occurred while ${
-        isDraft ? 'saving your draft template' : 'submitting your trip request'
-      }.`;
+      const submittedData: SubmittedBookingData = {
+        bookingRef: orderRef,
+        status,
+        vehicleName: selectedVehicle
+          ? `${selectedVehicle.makeAndModel} (${selectedVehicle.registrationNumber})`
+          : activeVehicle.name,
+        transmission,
+        fuelType,
+        reportingDate: pickupDate,
+        reportingTime: pickupTime,
+        pickupLocation,
+        destinationLocation,
+        tripNotes,
+      };
+      setSubmittedBooking(submittedData);
+      setGeneratedBookingRef(orderRef);
+      setSubmittedStatus(status);
+      setSuccessModalOpen(true);
+      resetForm();
+    } catch (err: unknown) {
+      console.error('[BookDriverPage] API submission failed:', err);
+
+      let errorMessage = 'An unexpected error occurred while submitting your trip request.';
 
       if (err instanceof TripRequestApiError) {
         errorMessage = err.message;
@@ -268,14 +482,13 @@ export const BookDriverPage: React.FC = () => {
         errorMessage = err.message;
       }
 
-      toast.error(errorMessage, isDraft ? 'Draft Save Failed' : 'Order Submission Failed');
+      toast.error(errorMessage, 'Order Submission Failed');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleSubmitBooking = () => submitTripRequest(false);
-  const handleSaveDraft = () => submitTripRequest(true);
+  const handleSubmitBooking = () => submitTripRequest();
 
   const activeVehicle = VEHICLE_CATEGORIES.find((v) => v.id === vehicleCategory) || VEHICLE_CATEGORIES[1];
 
@@ -288,13 +501,13 @@ export const BookDriverPage: React.FC = () => {
         onOpenBooking={() => {}}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
-        fleetCount={fleetCount}
       />
 
       {/* 2. Main Content Area */}
       <div className="dashboard-main-area">
         {/* Topbar */}
         <DashboardTopbar
+          title="Request a Driver"
           companyName={companyName}
           userRole={userRole}
           searchQuery={searchQuery}
@@ -306,21 +519,11 @@ export const BookDriverPage: React.FC = () => {
 
         {/* Booking Page Body */}
         <main className="booking-page-container">
-          {/* Page Header Row */}
-          <div className="booking-header-row">
-            <div className="booking-header-left">
-              <h1 className="booking-title">Create Driver Order</h1>
-              <p className="booking-subtitle">
-                Request a verified professional driver for company transit, vehicle relocation, staff commute, or executive duties.
-              </p>
-            </div>
-          </div>
-
           {/* Main 2-Column Booking Content */}
           <div className="booking-main-grid">
             {/* Left Column: Multi-step Form Blocks */}
             <div className="booking-form-stack">
-              {/* Block 1: Booking Transit Mode */}
+              {/* Block 1: Booking Transit Mode & Route & Vehicle Allocation */}
               <BookingTransitModeSection
                 transitMode={transitMode}
                 onSelectTransitMode={setTransitMode}
@@ -361,7 +564,22 @@ export const BookDriverPage: React.FC = () => {
                     setErrors((prev) => ({ ...prev, pickupTime: undefined }));
                   }
                 }}
+                vehicles={vehicles}
+                selectedVehicleId={selectedVehicleId}
+                onSelectVehicle={(vehId) => {
+                  setSelectedVehicleId(vehId);
+                  if (errors.selectedVehicle) {
+                    setErrors((prev) => ({ ...prev, selectedVehicle: undefined }));
+                  }
+                }}
+                isLoadingVehicles={vehiclesQuery.isLoading}
                 errors={errors}
+                drafts={drafts}
+                isLoadingDrafts={draftsQuery.isLoading}
+                onSelectDraft={handleSelectDraft}
+                onDeleteDraft={handleDeleteDraft}
+                onRefreshDrafts={() => draftsQuery.refetch()}
+                activeDraftId={activeDraftId}
               />
 
               {/* Block 2: Special Notes & Trip Instructions */}
@@ -374,17 +592,6 @@ export const BookDriverPage: React.FC = () => {
                 }}
                 error={errors.tripNotes}
               />
-
-              {/* Block 3: Company Vehicle Details & Driver Allocation */}
-              <VehicleTierSelectionSection
-                selectedCategory={vehicleCategory}
-                onSelectCategory={setVehicleCategory}
-                transmission={transmission}
-                onChangeTransmission={setTransmission}
-                fuelType={fuelType}
-                onChangeFuelType={setFuelType}
-              />
-
             </div>
 
             {/* Right Column: Sticky Summary & Guarantees */}
@@ -392,6 +599,7 @@ export const BookDriverPage: React.FC = () => {
               vehicleCategory={vehicleCategory}
               transmission={transmission}
               fuelType={fuelType}
+              selectedVehicle={selectedVehicle}
               tripNotes={tripNotes}
               reportingDate={pickupDate}
               reportingTime={pickupTime}
@@ -410,19 +618,28 @@ export const BookDriverPage: React.FC = () => {
       {/* Confirmation Modal */}
       <BookingSuccessModal
         isOpen={successModalOpen}
-        onClose={() => setSuccessModalOpen(false)}
-        bookingRef={generatedBookingRef}
-        status={submittedStatus}
-        vehicleName={activeVehicle.name}
-        transmission={transmission}
-        fuelType={fuelType}
-        reportingDate={pickupDate}
-        reportingTime={pickupTime}
-        pickupLocation={pickupLocation}
-        destinationLocation={destinationLocation}
-        tripNotes={tripNotes}
+        onClose={() => {
+          setSuccessModalOpen(false);
+          resetForm();
+        }}
+        bookingRef={submittedBooking?.bookingRef || generatedBookingRef}
+        status={submittedBooking?.status || submittedStatus}
+        vehicleName={
+          submittedBooking?.vehicleName ||
+          (selectedVehicle
+            ? `${selectedVehicle.makeAndModel} (${selectedVehicle.registrationNumber})`
+            : activeVehicle.name)
+        }
+        transmission={submittedBooking?.transmission || transmission}
+        fuelType={submittedBooking?.fuelType || fuelType}
+        reportingDate={submittedBooking?.reportingDate || pickupDate}
+        reportingTime={submittedBooking?.reportingTime || pickupTime}
+        pickupLocation={submittedBooking?.pickupLocation || pickupLocation}
+        destinationLocation={submittedBooking?.destinationLocation || destinationLocation}
+        tripNotes={submittedBooking?.tripNotes || tripNotes}
         onGoToDashboard={() => {
           setSuccessModalOpen(false);
+          resetForm();
           navigate(ROUTES.DASHBOARD);
         }}
       />

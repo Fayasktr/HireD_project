@@ -7,6 +7,7 @@ import {
   CompanyVehicleRecord,
   CreateCompanyVehicleDto,
   ICompanyVehiclesRepository,
+  ListCompanyVehiclesQuery,
   createCompanyVehiclesModule,
 } from '../../src/modules/company-vehicles/index.js';
 
@@ -22,6 +23,23 @@ class InMemoryCompanyVehiclesRepository implements ICompanyVehiclesRepository {
     const record: CompanyVehicleRecord = { id: randomUUID(), companyId, ...vehicle, createdAt: now, updatedAt: now };
     this.vehicles.set(record.id, record);
     return record;
+  }
+
+  async findByCompanyId(companyId: string, query: ListCompanyVehiclesQuery): Promise<{ items: CompanyVehicleRecord[]; total: number }> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const normalizedSearch = query.search?.toLowerCase();
+    const filtered = [...this.vehicles.values()].filter((vehicle) =>
+      vehicle.companyId === companyId
+      && (query.isAvailable === undefined || vehicle.isAvailable === query.isAvailable)
+      && (!query.vehicleType || vehicle.vehicleType === query.vehicleType)
+      && (!query.transmission || vehicle.transmission === query.transmission)
+      && (!query.fuelType || vehicle.fuelType === query.fuelType)
+      && (!normalizedSearch
+        || vehicle.makeAndModel.toLowerCase().includes(normalizedSearch)
+        || vehicle.registrationNumber.toLowerCase().includes(normalizedSearch))
+    );
+    return { items: filtered.slice((page - 1) * limit, page * limit), total: filtered.length };
   }
 }
 
@@ -75,6 +93,37 @@ describe('Company vehicles API routes', () => {
       .post('/api/v1/company/vehicles')
       .set('Authorization', `Bearer ${token}`)
       .send({ ...payload, isAvailable: 'yes' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('lists only the authenticated company vehicles with pagination and filters', async () => {
+    await request(app).post('/api/v1/company/vehicles').set('Authorization', `Bearer ${token}`).send(payload);
+    await request(app).post('/api/v1/company/vehicles').set('Authorization', `Bearer ${token}`).send({
+      ...payload,
+      makeAndModel: 'Maruti Suzuki Ertiga',
+      registrationNumber: 'KL-07-CD-5678',
+      transmission: 'manual',
+      fuelType: 'cng',
+      vehicleType: 'van',
+      isAvailable: false,
+    });
+
+    const response = await request(app)
+      .get('/api/v1/company/vehicles?isAvailable=false&vehicleType=van&search=ertiga&page=1&limit=1')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.vehicles).toHaveLength(1);
+    expect(response.body.data.vehicles[0]).toMatchObject({ registrationNumber: 'KL-07-CD-5678', isAvailable: false });
+    expect(response.body.data.pagination).toEqual({ total: 1, page: 1, limit: 1, totalPages: 1 });
+  });
+
+  it('rejects invalid list filters', async () => {
+    const response = await request(app)
+      .get('/api/v1/company/vehicles?isAvailable=maybe')
+      .set('Authorization', `Bearer ${token}`);
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION_ERROR');

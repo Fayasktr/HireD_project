@@ -17,3 +17,13 @@ export const createCompanyVehicleSchema = z
     isAvailable: z.boolean({ required_error: 'Vehicle availability is required' }),
   })
   .strict();
+
+export const listCompanyVehiclesSchema = z.object({
+  page: z.coerce.number().int().min(1).optional().default(1),
+  limit: z.coerce.number().int().min(1).max(100).optional().default(20),
+  isAvailable: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
+  vehicleType: z.enum(VEHICLE_CATEGORIES).optional(),
+  transmission: z.enum(VEHICLE_TRANSMISSIONS).optional(),
+  fuelType: z.enum(VEHICLE_FUEL_TYPES).optional(),
+  search: z.string().trim().min(1).max(150).optional(),
+}).strict();

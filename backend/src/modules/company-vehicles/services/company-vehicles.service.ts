@@ -1,6 +1,6 @@
 import { ConflictError } from '../../../shared/errors/app.error.js';
 import { ICompanyVehiclesRepository } from '../repositories/company-vehicles.repository.js';
-import { CompanyVehicleRecord, CreateCompanyVehicleDto } from '../types/company-vehicles.types.js';
+import { CompanyVehicleRecord, CreateCompanyVehicleDto, ListCompanyVehiclesQuery } from '../types/company-vehicles.types.js';
 
 export class CompanyVehiclesService {
   constructor(private readonly repository: ICompanyVehiclesRepository) {}
@@ -14,5 +14,18 @@ export class CompanyVehiclesService {
       }
       throw error;
     }
+  }
+
+  async list(companyId: string, query: ListCompanyVehiclesQuery): Promise<{
+    items: CompanyVehicleRecord[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const { items, total } = await this.repository.findByCompanyId(companyId, query);
+    return { items, total, page, limit, totalPages: Math.ceil(total / limit) || 1 };
   }
 }

@@ -76,6 +76,58 @@ The request body is strict: unrecognized fields are rejected.
 }
 ```
 
+## List vehicles
+
+Returns detailed vehicles belonging only to the authenticated company, newest first.
+
+```http
+GET /api/v1/company/vehicles?page=1&limit=20&isAvailable=true&vehicleType=suv
+Authorization: Bearer <companyAccessToken>
+```
+
+### Query parameters
+
+| Parameter | Type | Default | Constraints |
+| --- | --- | --- | --- |
+| `page` | integer | `1` | Minimum `1` |
+| `limit` | integer | `20` | `1`–`100` |
+| `isAvailable` | string | — | `true` or `false` |
+| `vehicleType` | string | — | `sedan`, `suv`, `luxury`, `hatchback`, `van` |
+| `transmission` | string | — | `automatic`, `manual` |
+| `fuelType` | string | — | `diesel`, `petrol`, `electric`, `cng` |
+| `search` | string | — | 1–150 characters; case-insensitive partial match against make/model or registration number |
+
+### Success response — `200 OK`
+
+```json
+{
+  "success": true,
+  "message": "Vehicles retrieved successfully.",
+  "data": {
+    "vehicles": [
+      {
+        "id": "7b0a70f4-5fc7-4581-8071-897db674d812",
+        "companyId": "c0000000-0000-0000-0000-000000000001",
+        "makeAndModel": "Toyota Innova Crysta / Fortuner",
+        "registrationNumber": "KL-32-AB-1234",
+        "transmission": "automatic",
+        "fuelType": "diesel",
+        "vehicleType": "suv",
+        "isAvailable": true,
+        "createdAt": "2026-10-20T14:26:57.000Z",
+        "updatedAt": "2026-10-20T14:26:57.000Z"
+      }
+    ],
+    "pagination": {
+      "total": 1,
+      "page": 1,
+      "limit": 20,
+      "totalPages": 1
+    }
+  }
+}
+```
+
 ## Error responses
 
 | Status | Error code | When it occurs |

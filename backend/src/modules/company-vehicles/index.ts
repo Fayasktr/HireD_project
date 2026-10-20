@@ -7,7 +7,7 @@ import { CompanyVehiclesService } from './services/company-vehicles.service.js';
 
 export { ICompanyVehiclesRepository } from './repositories/company-vehicles.repository.js';
 export * from './types/company-vehicles.types.js';
-export { createCompanyVehicleSchema } from './validations/company-vehicles.validation.js';
+export { createCompanyVehicleSchema, listCompanyVehiclesSchema } from './validations/company-vehicles.validation.js';
 
 export interface CompanyVehiclesModule {
   repository: ICompanyVehiclesRepository;

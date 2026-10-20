@@ -991,6 +991,9 @@ export async function createCompanyVehicle(accessToken: string, payload: {
 
 For the endpoint contract, validation rules, and error responses, see [B2B Company Vehicles API](./company-vehicles.md).
 
+Use `GET /api/v1/company/vehicles?page=1&limit=20` to list the authenticated company's vehicles.
+It supports `isAvailable`, `vehicleType`, `transmission`, `fuelType`, and `search` filters.
+
 ---
 
 ## 9. Live Verification Evidence

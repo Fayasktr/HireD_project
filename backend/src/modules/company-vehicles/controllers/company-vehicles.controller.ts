@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { UnauthorizedError } from '../../../shared/errors/app.error.js';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
 import { CompanyVehiclesService } from '../services/company-vehicles.service.js';
-import { CreateCompanyVehicleDto } from '../types/company-vehicles.types.js';
+import { CreateCompanyVehicleDto, ListCompanyVehiclesQuery } from '../types/company-vehicles.types.js';
 
 export class CompanyVehiclesController {
   constructor(private readonly service: CompanyVehiclesService) {}
@@ -12,5 +12,20 @@ export class CompanyVehiclesController {
     if (!companyId) throw new UnauthorizedError('Company access token is required');
     const vehicle = await this.service.create(companyId, req.body as CreateCompanyVehicleDto);
     sendSuccess(res, { vehicle }, 'Vehicle added successfully.', 201);
+  }
+
+  async list(req: Request, res: Response): Promise<void> {
+    const companyId = res.locals.companyId as string | undefined;
+    if (!companyId) throw new UnauthorizedError('Company access token is required');
+    const result = await this.service.list(companyId, req.query as ListCompanyVehiclesQuery);
+    sendSuccess(res, {
+      vehicles: result.items,
+      pagination: {
+        total: result.total,
+        page: result.page,
+        limit: result.limit,
+        totalPages: result.totalPages,
+      },
+    }, 'Vehicles retrieved successfully.');
   }
 }

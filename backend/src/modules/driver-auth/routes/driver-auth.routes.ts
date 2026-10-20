@@ -3,7 +3,7 @@ import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
 import { DriverAuthController } from '../controllers/driver-auth.controller.js';
 import { createDriverAccessTokenMiddleware } from '../middlewares/driver-auth.middleware.js';
 import { validateBody } from '../../auth/middlewares/auth.middleware.js';
-import { driverLoginSchema, logoutDriverSchema, refreshDriverTokenSchema, registerDriverSchema, resetDriverPasswordSchema, sendOtpSchema, verifyDriverPasswordResetOtpSchema, verifyOtpSchema } from '../validations/driver-auth.validation.js';
+import { driverLoginSchema, refreshDriverTokenSchema, registerDriverSchema, resetDriverPasswordSchema, sendOtpSchema, verifyDriverPasswordResetOtpSchema, verifyOtpSchema } from '../validations/driver-auth.validation.js';
 export function createDriverAuthRouter(controller: DriverAuthController): Router {
   const router = Router();
   router.post('/send-otp', validateBody(sendOtpSchema), asyncHandler(controller.sendOtp.bind(controller)));
@@ -14,7 +14,7 @@ export function createDriverAuthRouter(controller: DriverAuthController): Router
   router.post('/register', validateBody(registerDriverSchema), asyncHandler(controller.register.bind(controller)));
   router.post('/login', validateBody(driverLoginSchema), asyncHandler(controller.login.bind(controller)));
   router.post('/refresh', validateBody(refreshDriverTokenSchema), asyncHandler(controller.refresh.bind(controller)));
-  router.post('/logout', validateBody(logoutDriverSchema), asyncHandler(controller.logout.bind(controller)));
+  router.post('/logout', validateBody(refreshDriverTokenSchema), asyncHandler(controller.logout.bind(controller)));
   router.get('/me', createDriverAccessTokenMiddleware(), asyncHandler(controller.getMe.bind(controller)));
   return router;
 }

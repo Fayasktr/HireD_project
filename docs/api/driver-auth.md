@@ -75,9 +75,7 @@ Content-Type: application/json
   "email": "driver@example.com",
   "phone": "+919999999999",
   "password": "password123",
-  "otp": "123456",
-  "fcmToken": "firebase-registration-token",
-  "platform": "android"
+  "otp": "123456"
 }
 ```
 
@@ -166,17 +164,9 @@ Content-Type: application/json
 ```json
 {
   "email": "driver@example.com",
-  "password": "password123",
-  "fcmToken": "firebase-registration-token",
-  "platform": "android"
+  "password": "password123"
 }
 ```
-
-`fcmToken` and `platform` are optional for compatibility with existing clients, but must be sent
-together when push notifications are enabled. `platform` is either `android` or `ios`. The same
-optional pair is accepted by registration and token refresh. After each successful request, the API
-upserts the token against the authenticated driver, sets `is_active` to `true`, and updates the
-server-generated `last_seen_at`; reusing a token moves it to the current driver/device record.
 
 Successful responses include a short-lived access token and a refresh token. Drivers in
 `PENDING_ONBOARDING` or `PENDING_REVIEW` also receive an `onboardingToken`, which is the bearer
@@ -367,11 +357,7 @@ Content-Type: application/json
 ```
 
 ```json
-{
-  "refreshToken": "eyJ...",
-  "fcmToken": "firebase-registration-token",
-  "platform": "android"
-}
+{ "refreshToken": "eyJ..." }
 ```
 
 The endpoint returns a replacement access/refresh pair (and an onboarding token while applicable).
@@ -388,15 +374,11 @@ Content-Type: application/json
 ```
 
 ```json
-{
-  "refreshToken": "eyJ...",
-  "fcmToken": "firebase-registration-token"
-}
+{ "refreshToken": "eyJ..." }
 ```
 
-Logout revokes that refresh token. When `fcmToken` is supplied, it also marks that driver's device
-record inactive, so it no longer receives pushes. Clients must remove both tokens locally. Access
-tokens remain valid until their normal expiry.
+Logout revokes that refresh token. Clients must remove both tokens locally. Access tokens remain
+valid until their normal expiry.
 
 ### Current driver profile
 

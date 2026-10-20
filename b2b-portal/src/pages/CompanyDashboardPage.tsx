@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import { getCompanyProfileApi } from '../services/authService';
+import { ROUTES } from '../routes/paths';
 
 // Modular Dashboard Components
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
@@ -26,6 +27,7 @@ import '../components/dashboard/dashboard.css';
 
 export const CompanyDashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const user = useAuthStore((state) => state.user);
   const company = useAuthStore((state) => state.company);
   const accessToken = useAuthStore((state) => state.accessToken);
@@ -43,8 +45,14 @@ export const CompanyDashboardPage: React.FC = () => {
   const companyName = activeCompany?.companyName || user?.companyName || 'ABC Technologies';
   const userRole = user?.role || 'Transport Admin';
 
-  // Interactive UI State
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
+  // Interactive UI State (Route-driven tab synchronization)
+  const isFleetRoute =
+    location.pathname.startsWith(ROUTES.VEHICLES) ||
+    location.pathname.startsWith('/vehicle') ||
+    location.pathname.startsWith('/fleet') ||
+    location.pathname.startsWith('/dashboard/fleet');
+  const activeTab = isFleetRoute ? 'fleet' : 'dashboard';
+
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [activeTrackingTripId, setActiveTrackingTripId] = useState<string | null>(null);
@@ -88,12 +96,31 @@ export const CompanyDashboardPage: React.FC = () => {
 
   const handleSignOut = () => {
     logout();
-    navigate('/login');
+    navigate(ROUTES.LOGIN);
+  };
+
+  const handleSelectTab = (tabId: string) => {
+    if (tabId === 'fleet') {
+      navigate(ROUTES.VEHICLES);
+    } else if (tabId === 'dashboard') {
+      navigate(ROUTES.DASHBOARD);
+    } else {
+      // If navigating to other tabs (like requests), ensure we switch back to dashboard
+      if (isFleetRoute) {
+        navigate(ROUTES.DASHBOARD);
+      }
+      if (tabId === 'requests') {
+        setTimeout(() => {
+          const el = document.getElementById('requests-section');
+          if (el) el.scrollIntoView({ behavior: 'smooth' });
+        }, 100);
+      }
+    }
   };
 
   const scrollToBooking = () => {
-    if (activeTab !== 'dashboard') {
-      setActiveTab('dashboard');
+    if (isFleetRoute) {
+      navigate(ROUTES.DASHBOARD);
       setTimeout(() => {
         const el = document.getElementById('booking-section');
         if (el) {
@@ -117,7 +144,7 @@ export const CompanyDashboardPage: React.FC = () => {
       {/* 1. Left Persistent Sidebar */}
       <DashboardSidebar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleSelectTab}
         onOpenBooking={scrollToBooking}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}

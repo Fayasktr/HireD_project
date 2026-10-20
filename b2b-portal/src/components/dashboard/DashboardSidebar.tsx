@@ -58,7 +58,11 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       <aside className={`dashboard-sidebar ${isOpenMobile ? 'mobile-open' : ''}`}>
         {/* Brand Row with HireD logo and B2B Partner Pill */}
         <div className="sidebar-brand-row">
-          <div className="flex items-center gap-2">
+          <div
+            className="flex items-center gap-2 cursor-pointer"
+            onClick={() => handleNavClick('dashboard')}
+            title="Go to Dashboard"
+          >
             <HeaderLogo />
             <span className="b2b-partner-badge">B2B Partner</span>
           </div>

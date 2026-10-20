@@ -8,7 +8,6 @@ import {
   RotateCcw,
   Edit2,
   Trash2,
-  ShieldCheck,
   Zap,
   Fuel,
   CheckCircle2,
@@ -622,16 +621,6 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
           />
         )}
 
-        {/* Verification Summary Footer */}
-        <div className="px-4 py-2.5 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-          <div className="flex items-center gap-1.5 text-emerald-700 font-semibold text-[11.5px]">
-            <ShieldCheck size={14} className="text-emerald-600" />
-            <span>All vehicles verified for commercial chauffeur transit</span>
-          </div>
-          <span className="text-[11px] font-medium text-slate-500">
-            {vehicles.length} total units registered
-          </span>
-        </div>
       </div>
 
       {/* Add / Edit Vehicle Modal */}

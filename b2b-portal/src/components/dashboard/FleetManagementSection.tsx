@@ -732,6 +732,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
         onClose={() => setIsModalOpen(false)}
         onSave={handleModalSave}
         editingVehicle={editingVehicle}
+        existingVehicles={vehicles}
       />
     </div>
   );

@@ -16,6 +16,8 @@ import {
   type VehicleTransmission,
   type VehicleFuelType,
   formatVehicleRegistration,
+  validateVehicleMakeAndModel,
+  validateVehicleRegistration,
 } from './fleetTypes';
 
 export interface AddVehicleModalProps {
@@ -23,6 +25,7 @@ export interface AddVehicleModalProps {
   onClose: () => void;
   onSave: (vehicle: CompanyVehicle) => void;
   editingVehicle?: CompanyVehicle | null;
+  existingVehicles?: CompanyVehicle[];
 }
 
 interface CategoryConfigItem {
@@ -71,12 +74,14 @@ const DISPLAY_CATEGORIES: VehicleCategory[] = [
 
 interface VehicleFormContentProps {
   editingVehicle?: CompanyVehicle | null;
+  existingVehicles?: CompanyVehicle[];
   onClose: () => void;
   onSave: (vehicle: CompanyVehicle) => void;
 }
 
 const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
   editingVehicle,
+  existingVehicles,
   onClose,
   onSave,
 }) => {
@@ -84,49 +89,107 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
     editingVehicle?.registrationNumber || ''
   );
   const [makeAndModel, setMakeAndModel] = useState(editingVehicle?.makeAndModel || '');
-  const [vehicleType, setVehicleType] = useState<VehicleCategory>(
-    editingVehicle?.vehicleType || 'suv'
+  const [vehicleType, setVehicleType] = useState<VehicleCategory | ''>(
+    editingVehicle?.vehicleType || ''
   );
-  const [transmission, setTransmission] = useState<VehicleTransmission>(
-    editingVehicle?.transmission || 'automatic'
+  const [transmission, setTransmission] = useState<VehicleTransmission | ''>(
+    editingVehicle?.transmission || ''
   );
-  const [fuelType, setFuelType] = useState<VehicleFuelType>(
-    editingVehicle?.fuelType || 'diesel'
+  const [fuelType, setFuelType] = useState<VehicleFuelType | ''>(
+    editingVehicle?.fuelType || ''
   );
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Auto-formats Indian vehicle registration numbers with hyphens in real-time
+  // Real-time Make & Model validation
+  const handleMakeModelChange = (val: string) => {
+    setMakeAndModel(val);
+    if (errors.makeAndModel) {
+      const err = validateVehicleMakeAndModel(val);
+      setErrors((prev) => ({ ...prev, makeAndModel: err || '' }));
+    }
+  };
+
+  const handleMakeModelBlur = () => {
+    const err = validateVehicleMakeAndModel(makeAndModel);
+    if (err) {
+      setErrors((prev) => ({ ...prev, makeAndModel: err }));
+    }
+  };
+
+  // Real-time auto-hyphenation and validation for registration number
   const handleRegChange = (val: string) => {
     const formatted = formatVehicleRegistration(val, registrationNumber);
     setRegistrationNumber(formatted);
     if (errors.registrationNumber) {
-      setErrors((prev) => ({ ...prev, registrationNumber: '' }));
+      const err = validateVehicleRegistration(formatted, existingVehicles, editingVehicle?.id);
+      setErrors((prev) => ({ ...prev, registrationNumber: err || '' }));
+    }
+  };
+
+  const handleRegBlur = () => {
+    const err = validateVehicleRegistration(registrationNumber, existingVehicles, editingVehicle?.id);
+    if (err) {
+      setErrors((prev) => ({ ...prev, registrationNumber: err }));
+    }
+  };
+
+  const handleTransmissionSelect = (trans: VehicleTransmission) => {
+    setTransmission(trans);
+    if (errors.transmission) {
+      setErrors((prev) => ({ ...prev, transmission: '' }));
+    }
+  };
+
+  const handleFuelSelect = (f: VehicleFuelType) => {
+    setFuelType(f);
+    if (errors.fuelType) {
+      setErrors((prev) => ({ ...prev, fuelType: '' }));
     }
   };
 
   const handleCategorySelect = (cat: VehicleCategory) => {
     setVehicleType(cat);
+    if (errors.vehicleType) {
+      setErrors((prev) => ({ ...prev, vehicleType: '' }));
+    }
   };
 
   const validate = (): boolean => {
     const errs: Record<string, string> = {};
 
-    // Standard Indian license plate pattern: State-RTO-Series-Number (e.g. KL-32-AB-1234)
-    const plateRegex = /^[A-Z]{2}-[0-9]{2}-[A-Z]{1,2}-[0-9]{4}$/;
-    const cleanPlate = registrationNumber.trim();
-
-    if (!cleanPlate) {
-      errs.registrationNumber = 'Registration plate number is required';
-    } else if (!plateRegex.test(cleanPlate)) {
-      errs.registrationNumber = 'Format: State-RTO-Series-Number (e.g. KL-32-AB-1234)';
+    // 1. Make & Model (mandatory, min 3 chars, letters required, safe chars)
+    const makeModelErr = validateVehicleMakeAndModel(makeAndModel);
+    if (makeModelErr) {
+      errs.makeAndModel = makeModelErr;
     }
 
-    if (!makeAndModel.trim()) {
-      errs.makeAndModel = 'Make & Model name is required';
-    } else if (makeAndModel.trim().length < 3) {
-      errs.makeAndModel = 'Make & Model must be at least 3 characters';
+    // 2. Registration Number (mandatory, exact Indian syntax: State-RTO-Series-Number)
+    const regErr = validateVehicleRegistration(registrationNumber, existingVehicles, editingVehicle?.id);
+    if (regErr) {
+      errs.registrationNumber = regErr;
+    }
+
+    // 3. Transmission (mandatory)
+    if (!transmission) {
+      errs.transmission = 'Transmission is mandatory. Please select Automatic or Manual';
+    } else if (transmission !== 'automatic' && transmission !== 'manual') {
+      errs.transmission = 'Invalid transmission selected';
+    }
+
+    // 4. Powertrain & Fuel Type (mandatory)
+    if (!fuelType) {
+      errs.fuelType = 'Powertrain & Fuel Type is mandatory. Please select an option';
+    } else if (!['diesel', 'petrol', 'electric', 'cng'].includes(fuelType)) {
+      errs.fuelType = 'Invalid fuel type selected';
+    }
+
+    // 5. Vehicle Category / Body Type (mandatory)
+    if (!vehicleType) {
+      errs.vehicleType = 'Vehicle category is mandatory. Please select a category';
+    } else if (!['sedan', 'suv', 'luxury', 'hatchback', 'van'].includes(vehicleType)) {
+      errs.vehicleType = 'Invalid vehicle category selected';
     }
 
     setErrors(errs);
@@ -136,6 +199,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
+    if (!transmission || !fuelType || !vehicleType) return;
 
     setIsSubmitting(true);
 
@@ -199,12 +263,8 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
             <input
               type="text"
               value={makeAndModel}
-              onChange={(e) => {
-                setMakeAndModel(e.target.value);
-                if (errors.makeAndModel) {
-                  setErrors((prev) => ({ ...prev, makeAndModel: '' }));
-                }
-              }}
+              onChange={(e) => handleMakeModelChange(e.target.value)}
+              onBlur={handleMakeModelBlur}
               placeholder="e.g. Toyota Innova Crysta / Fortuner"
               className={`fleet-input ${errors.makeAndModel ? 'has-error' : ''}`}
             />
@@ -225,6 +285,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
               type="text"
               value={registrationNumber}
               onChange={(e) => handleRegChange(e.target.value)}
+              onBlur={handleRegBlur}
               placeholder="e.g. KL-32-AB-1234"
               maxLength={14}
               className={`fleet-input ${errors.registrationNumber ? 'has-error' : ''}`}
@@ -259,14 +320,14 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
               <span>Transmission</span>
               <span className="fleet-label-req">*</span>
             </label>
-            <div className="fleet-segmented-control">
+            <div className={`fleet-segmented-control ${errors.transmission ? 'has-error' : ''}`}>
               {(['automatic', 'manual'] as VehicleTransmission[]).map((trans) => {
                 const isSelected = transmission === trans;
                 return (
                   <button
                     key={trans}
                     type="button"
-                    onClick={() => setTransmission(trans)}
+                    onClick={() => handleTransmissionSelect(trans)}
                     className={`fleet-segment-btn ${isSelected ? 'active' : ''}`}
                   >
                     {isSelected && <Check size={13} />}
@@ -275,6 +336,11 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
                 );
               })}
             </div>
+            {errors.transmission && (
+              <span className="fleet-input-error-msg">
+                <AlertCircle size={12} /> {errors.transmission}
+              </span>
+            )}
           </div>
 
           {/* Powertrain & Fuel Type */}
@@ -283,7 +349,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
               <span>Powertrain &amp; Fuel Type</span>
               <span className="fleet-label-req">*</span>
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
+            <div className={`fleet-fuel-grid ${errors.fuelType ? 'has-error' : ''}`}>
               {(
                 [
                   { type: 'diesel', label: 'Diesel', icon: Fuel },
@@ -298,7 +364,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
                   <button
                     key={f.type}
                     type="button"
-                    onClick={() => setFuelType(f.type)}
+                    onClick={() => handleFuelSelect(f.type)}
                     className={`fleet-fuel-btn ${isSelected ? 'active' : ''}`}
                     style={{ height: '40px', padding: '0 4px', fontSize: '11px' }}
                   >
@@ -308,6 +374,11 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
                 );
               })}
             </div>
+            {errors.fuelType && (
+              <span className="fleet-input-error-msg">
+                <AlertCircle size={12} /> {errors.fuelType}
+              </span>
+            )}
           </div>
         </div>
 
@@ -323,7 +394,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
             </span>
           </div>
 
-          <div className="fleet-category-compact-grid">
+          <div className={`fleet-category-compact-grid ${errors.vehicleType ? 'has-error' : ''}`}>
             {DISPLAY_CATEGORIES.map((cat) => {
               const config = CATEGORY_CONFIG[cat];
               const isSelected = vehicleType === cat;
@@ -352,6 +423,11 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
               );
             })}
           </div>
+          {errors.vehicleType && (
+            <span className="fleet-input-error-msg">
+              <AlertCircle size={12} /> {errors.vehicleType}
+            </span>
+          )}
         </div>
       </form>
 
@@ -390,6 +466,7 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
   onClose,
   onSave,
   editingVehicle,
+  existingVehicles,
 }) => {
   if (!isOpen) return null;
 
@@ -406,6 +483,7 @@ export const AddVehicleModal: React.FC<AddVehicleModalProps> = ({
       <VehicleFormContent
         key={editingVehicle?.id || 'new-vehicle'}
         editingVehicle={editingVehicle}
+        existingVehicles={existingVehicles}
         onClose={onClose}
         onSave={onSave}
       />

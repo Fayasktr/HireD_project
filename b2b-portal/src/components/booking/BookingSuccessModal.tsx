@@ -132,7 +132,7 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
             <div className="success-modal-meta-item">
               <Car size={15} className="success-modal-meta-icon" />
               <div>
-                <div className="success-modal-meta-label">Vehicle Tier</div>
+                <div className="success-modal-meta-label">Company Vehicle</div>
                 <div className="success-modal-meta-val">
                   {vehicleName || 'Standard Fleet'}
                   {transmission ? ` • ${transmission === 'automatic' ? 'Auto' : 'Manual'}` : ''}

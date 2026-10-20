@@ -15,6 +15,7 @@ import type {
 import { VEHICLE_CATEGORIES } from './bookingTypes';
 
 export interface BookingSummarySidebarProps {
+  vehicleName?: string;
   vehicleCategory?: VehicleCategory;
   transmission?: TransmissionType;
   fuelType?: FuelType;
@@ -35,9 +36,10 @@ export interface BookingSummarySidebarProps {
 
 export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
   vehicleCategory,
+  vehicleName,
   selectedVehicleTier,
-  transmission = 'automatic',
-  fuelType = 'non-electric',
+  transmission,
+  fuelType,
   tripNotes,
   reportingDate,
   reportingTime,
@@ -150,23 +152,27 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
         {/* Key-Value Details List */}
         <div className="summary-details-list">
           <div className="summary-detail-row">
-            <span className="summary-detail-label">Client Vehicle</span>
-            <span className="summary-detail-value font-medium" title={categoryData?.name}>
-              {categoryData?.name || 'SUV / MUV'}
+            <span className="summary-detail-label">Company Vehicle</span>
+            <span className="summary-detail-value font-medium" title={vehicleName || categoryData?.name}>
+              {vehicleName || categoryData?.name || 'Select a company vehicle'}
             </span>
           </div>
 
           <div className="summary-detail-row">
             <span className="summary-detail-label">Transmission</span>
             <span className="summary-detail-value font-semibold">
-              {transmission === 'automatic' ? '⚡ Automatic (Gearless)' : '🕹️ Manual (Geared)'}
+              {transmission
+                ? transmission === 'automatic' ? '⚡ Automatic (Gearless)' : '🕹️ Manual (Geared)'
+                : 'Select a company vehicle'}
             </span>
           </div>
 
           <div className="summary-detail-row">
             <span className="summary-detail-label">Powertrain</span>
             <span className="summary-detail-value font-semibold">
-              {fuelType === 'electric' ? '⚡ Electric (EV)' : '⛽ Non-Electric (Fuel Engine)'}
+              {fuelType
+                ? fuelType === 'electric' ? '⚡ Electric (EV)' : '⛽ Non-Electric (Fuel Engine)'
+                : 'Select a company vehicle'}
             </span>
           </div>
 

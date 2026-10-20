@@ -21,14 +21,9 @@ import { DashboardTopbar } from '../components/dashboard/DashboardTopbar';
 // Modular Booking Components
 import { BookingTransitModeSection } from '../components/booking/BookingTransitModeSection';
 import { TripSpecialNotesSection } from '../components/booking/TripSpecialNotesSection';
-import { VehicleTierSelectionSection } from '../components/booking/VehicleTierSelectionSection';
 import {
   type TransitMode,
-  type VehicleCategory,
-  type TransmissionType,
-  type FuelType,
   type LocationCoordinate,
-  VEHICLE_CATEGORIES,
 } from '../components/booking/bookingTypes';
 import { BookingSummarySidebar } from '../components/booking/BookingSummarySidebar';
 import { BookingSuccessModal } from '../components/booking/BookingSuccessModal';
@@ -104,10 +99,7 @@ export const BookDriverPage: React.FC = () => {
   // 2. Special Notes & Trip Instructions State
   const [tripNotes, setTripNotes] = useState('');
 
-  // 3. Company Vehicle Details State for Driver Allocation
-  const [vehicleCategory, setVehicleCategory] = useState<VehicleCategory>('suv');
-  const [transmission, setTransmission] = useState<TransmissionType>('automatic');
-  const [fuelType, setFuelType] = useState<FuelType>('non-electric');
+  // The selected company vehicle is the single source of truth for its details.
   const [vehicleId, setVehicleId] = useState('');
 
   // Submission State & Form Validation
@@ -125,6 +117,13 @@ export const BookDriverPage: React.FC = () => {
   const [generatedBookingRef, setGeneratedBookingRef] = useState('');
 
   const availableVehicles = (vehiclesQuery.data ?? []).filter((vehicle) => vehicle.status === 'available');
+  const selectedVehicle = availableVehicles.find((vehicle) => vehicle.id === vehicleId);
+  const selectedVehicleName = selectedVehicle
+    ? `${selectedVehicle.makeAndModel} (${selectedVehicle.registrationNumber})`
+    : '';
+  const selectedVehicleFuelType = selectedVehicle
+    ? selectedVehicle.fuelType === 'electric' ? 'electric' : 'non-electric'
+    : undefined;
 
   const validateForm = (): boolean => {
     const newErrors: typeof errors = {};
@@ -284,8 +283,6 @@ export const BookDriverPage: React.FC = () => {
   const handleSubmitBooking = () => submitTripRequest(false);
   const handleSaveDraft = () => submitTripRequest(true);
 
-  const activeVehicle = VEHICLE_CATEGORIES.find((v) => v.id === vehicleCategory) || VEHICLE_CATEGORIES[1];
-
   return (
     <div className="dashboard-shell">
       {/* 1. Left Persistent Sidebar */}
@@ -394,12 +391,6 @@ export const BookDriverPage: React.FC = () => {
                         onChange={(event) => {
                           const selectedId = event.target.value;
                           setVehicleId(selectedId);
-                          const selectedVehicle = availableVehicles.find((vehicle) => vehicle.id === selectedId);
-                          if (selectedVehicle) {
-                            setVehicleCategory(selectedVehicle.vehicleType);
-                            setTransmission(selectedVehicle.transmission);
-                            setFuelType(selectedVehicle.fuelType === 'electric' ? 'electric' : 'non-electric');
-                          }
                           if (errors.vehicleId) {
                             setErrors((previous) => ({ ...previous, vehicleId: undefined }));
                           }
@@ -436,23 +427,14 @@ export const BookDriverPage: React.FC = () => {
                 error={errors.tripNotes}
               />
 
-              {/* Block 3: Company Vehicle Details & Driver Allocation */}
-              <VehicleTierSelectionSection
-                selectedCategory={vehicleCategory}
-                onSelectCategory={setVehicleCategory}
-                transmission={transmission}
-                onChangeTransmission={setTransmission}
-                fuelType={fuelType}
-                onChangeFuelType={setFuelType}
-              />
-
             </div>
 
             {/* Right Column: Sticky Summary & Guarantees */}
             <BookingSummarySidebar
-              vehicleCategory={vehicleCategory}
-              transmission={transmission}
-              fuelType={fuelType}
+              vehicleName={selectedVehicleName}
+              vehicleCategory={selectedVehicle?.vehicleType}
+              transmission={selectedVehicle?.transmission}
+              fuelType={selectedVehicleFuelType}
               tripNotes={tripNotes}
               reportingDate={pickupDate}
               reportingTime={pickupTime}
@@ -474,9 +456,9 @@ export const BookDriverPage: React.FC = () => {
         onClose={() => setSuccessModalOpen(false)}
         bookingRef={generatedBookingRef}
         status={submittedStatus}
-        vehicleName={activeVehicle.name}
-        transmission={transmission}
-        fuelType={fuelType}
+        vehicleName={selectedVehicleName}
+        transmission={selectedVehicle?.transmission}
+        fuelType={selectedVehicleFuelType}
         reportingDate={pickupDate}
         reportingTime={pickupTime}
         pickupLocation={pickupLocation}

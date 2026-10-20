@@ -9,7 +9,12 @@ export interface ICompanyVehiclesRepository {
   softDelete(companyId: string, id: string): Promise<boolean>;
 }
 
-export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesRepository {
+/** Narrow dependency used by other modules that only need vehicle lookup. */
+export interface ICompanyVehicleLookupRepository {
+  findAvailableById(companyId: string, vehicleId: string): Promise<CompanyVehicleRecord | null>;
+}
+
+export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesRepository, ICompanyVehicleLookupRepository {
   constructor(private readonly db: PrismaClient = defaultPrisma) {}
 
   private toRecord(vehicle: any): CompanyVehicleRecord {
@@ -72,6 +77,18 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
       `),
     ]);
     return { items: records.map((vehicle) => this.toRecord(vehicle)), total: Number(total[0]?.count ?? 0) };
+  }
+
+  async findAvailableById(companyId: string, vehicleId: string): Promise<CompanyVehicleRecord | null> {
+    const rows = await this.db.$queryRaw<any[]>(Prisma.sql`
+      SELECT ${this.vehicleColumns()}
+      FROM "company_vehicles"
+      WHERE "id" = ${vehicleId}::uuid
+        AND "company_id" = ${companyId}::uuid
+        AND "is_available" = true
+        AND "deleted_at" IS NULL
+    `);
+    return rows[0] ? this.toRecord(rows[0]) : null;
   }
 
   async update(companyId: string, id: string, vehicle: UpdateCompanyVehicleDto): Promise<CompanyVehicleRecord | null> {

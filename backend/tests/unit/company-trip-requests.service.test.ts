@@ -65,15 +65,20 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     const schedule = getFutureSchedule();
     const vehicleId = 'd64a3888-87db-4b38-983c-ec4cca6f5461';
     const vehicleService = new CompanyTripRequestsService(repository, {
-      companyVehicle: {
-        findFirst: async () => ({
+      findAvailableById: async () => ({
           id: vehicleId,
-          vehicleType: 'SUV',
-          transmission: 'AUTOMATIC',
-          fuelType: 'PETROL',
+          vehicleType: 'suv',
+          transmission: 'automatic',
+          fuelType: 'petrol',
+          makeAndModel: 'Test vehicle',
+          registrationNumber: 'KA-01-AB-1234',
+          isAvailable: true,
+          companyId,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          deletedAt: null,
         }),
-      },
-    } as any);
+    });
     const payload = {
       pickupAddress: 'Infopark Phase 2, Kakkanad, Kochi',
       pickupLatitude: 9.9312,

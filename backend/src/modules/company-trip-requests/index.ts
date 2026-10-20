@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
 import { ICompanyTripRequestsRepository, PrismaCompanyTripRequestsRepository } from './repositories/company-trip-requests.repository.js';
+import { ICompanyVehicleLookupRepository, PrismaCompanyVehiclesRepository } from '../company-vehicles/repositories/company-vehicles.repository.js';
 import { CompanyTripRequestsService } from './services/company-trip-requests.service.js';
 import { CompanyTripRequestsController } from './controllers/company-trip-requests.controller.js';
 import { createCompanyTripRequestsRouter } from './routes/company-trip-requests.routes.js';
@@ -22,14 +23,19 @@ export interface CompanyTripRequestsModule {
 
 // factory wiring module components
 export function createCompanyTripRequestsModule(
-  dbClientOrRepository: PrismaClient | ICompanyTripRequestsRepository = defaultPrisma
+  dbClientOrRepository: PrismaClient | ICompanyTripRequestsRepository = defaultPrisma,
+  vehicleLookupRepository?: ICompanyVehicleLookupRepository
 ): CompanyTripRequestsModule {
   const repository =
     typeof (dbClientOrRepository as ICompanyTripRequestsRepository).create === 'function'
       ? (dbClientOrRepository as ICompanyTripRequestsRepository)
       : new PrismaCompanyTripRequestsRepository(dbClientOrRepository as PrismaClient);
 
-  const service = new CompanyTripRequestsService(repository);
+  const dbClient = typeof (dbClientOrRepository as ICompanyTripRequestsRepository).create === 'function'
+    ? defaultPrisma
+    : dbClientOrRepository as PrismaClient;
+  const vehicleRepository = vehicleLookupRepository ?? new PrismaCompanyVehiclesRepository(dbClient);
+  const service = new CompanyTripRequestsService(repository, vehicleRepository);
   const controller = new CompanyTripRequestsController(service);
   const router = createCompanyTripRequestsRouter(controller);
 

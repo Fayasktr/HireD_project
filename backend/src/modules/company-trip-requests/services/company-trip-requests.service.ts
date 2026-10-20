@@ -1,7 +1,7 @@
-import { BadRequestError, NotFoundError, VehicleAlreadyRequestedError } from '../../../shared/errors/app.error.js';
-import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../../shared/database/prisma.js';
+import { BadRequestError, NotFoundError, OrderCodeConflictError, VehicleAlreadyRequestedError } from '../../../shared/errors/app.error.js';
 import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
+import { ICompanyVehicleLookupRepository } from '../../company-vehicles/repositories/company-vehicles.repository.js';
+import { parseLocalSchedule } from '../../../shared/utils/schedule-date.util.js';
 import {
   CompanyTripRequestEntity,
   CreateCompanyTripRequestDto,
@@ -9,19 +9,20 @@ import {
   ListCompanyTripRequestsQuery,
   OrderStatus,
   OrderSource,
+  CreateOrderRepoInput,
 } from '../types/company-trip-requests.types.js';
 import { createCompanyTripRequestSchema } from '../validations/company-trip-requests.validation.js';
 
 export class CompanyTripRequestsService {
   constructor(
     private readonly repository: ICompanyTripRequestsRepository,
-    private readonly prisma: PrismaClient = defaultPrisma
+    private readonly vehicleLookupRepository: ICompanyVehicleLookupRepository = {
+      findAvailableById: async () => null,
+    }
   ) {}
 
   private async getCompanyVehicle(companyId: string, vehicleId: string) {
-    const vehicle = await this.prisma.companyVehicle.findFirst({
-      where: { id: vehicleId, companyId, isAvailable: true, deletedAt: null },
-    });
+    const vehicle = await this.vehicleLookupRepository.findAvailableById(companyId, vehicleId);
 
     if (!vehicle) {
       throw new BadRequestError('The selected company vehicle is unavailable.');
@@ -32,11 +33,9 @@ export class CompanyTripRequestsService {
 
   // parse combined date and time
   private parseSchedule(date: string, time: string): Date {
-    const timeFormatted = time.length === 5 ? `${time}:00` : time;
-    const combined = `${date}T${timeFormatted}`;
-    const parsed = new Date(combined);
+    const parsed = parseLocalSchedule(date, time);
 
-    if (isNaN(parsed.getTime())) {
+    if (!parsed) {
       throw new BadRequestError('Invalid date or time provided');
     }
 
@@ -66,6 +65,20 @@ export class CompanyTripRequestsService {
     return `${prefix}${seqFormatted}`;
   }
 
+  private async createWithGeneratedCode(
+    data: Omit<CreateOrderRepoInput, 'code'>
+  ): Promise<CompanyTripRequestEntity> {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        return await this.repository.create({ ...data, code: await this.generateOrderCode() });
+      } catch (error) {
+        if (!(error instanceof OrderCodeConflictError) || attempt === 2) throw error;
+      }
+    }
+
+    throw new OrderCodeConflictError();
+  }
+
   // submit new trip request
   public async createTripRequest(
     companyId: string,
@@ -78,14 +91,12 @@ export class CompanyTripRequestsService {
     if (vehicle && await this.repository.findActiveByVehicleAndSchedule(companyId, vehicle.id, scheduledAt)) {
       throw new VehicleAlreadyRequestedError();
     }
-    const code = await this.generateOrderCode();
     const notes = dto.notes ?? dto.note ?? null;
     const tripType = dto.tripType
       ? dto.tripType.trim().toUpperCase().replace(/\s+/g, '_')
       : 'POINT_TO_POINT';
 
-    return this.repository.create({
-      code,
+    return this.createWithGeneratedCode({
       companyId,
       status: OrderStatus.RECEIVED,
       source: OrderSource.B2B_PORTAL,
@@ -99,8 +110,8 @@ export class CompanyTripRequestsService {
       scheduledAt,
       vehicleId: vehicle?.id ?? null,
       vehicleNeeded: vehicle ? vehicle.vehicleType.toLowerCase() : dto.vehicleType,
-      automatic: vehicle ? vehicle.transmission === 'AUTOMATIC' : dto.automatic,
-      isElectric: vehicle ? vehicle.fuelType === 'ELECTRIC' : dto.isElectric,
+      automatic: vehicle ? vehicle.transmission === 'automatic' : dto.automatic,
+      isElectric: vehicle ? vehicle.fuelType === 'electric' : dto.isElectric,
       contactName: dto.contactName ?? null,
       contactPhone: dto.contactPhone ?? null,
       notes,
@@ -156,14 +167,12 @@ export class CompanyTripRequestsService {
       scheduledAt = this.parseSchedule(dto.date, dto.time);
     }
 
-    const code = await this.generateOrderCode();
     const notes = dto.notes ?? dto.note ?? null;
     const tripType = dto.tripType
       ? dto.tripType.trim().toUpperCase().replace(/\s+/g, '_')
       : 'POINT_TO_POINT';
 
-    return this.repository.create({
-      code,
+    return this.createWithGeneratedCode({
       companyId,
       status: OrderStatus.DRAFT,
       source: OrderSource.B2B_PORTAL,
@@ -330,8 +339,8 @@ export class CompanyTripRequestsService {
       scheduledAt,
       vehicleId: vehicle?.id ?? null,
       vehicleNeeded: vehicle ? vehicle.vehicleType.toLowerCase() : validation.data.vehicleType,
-      automatic: vehicle ? vehicle.transmission === 'AUTOMATIC' : validation.data.automatic,
-      isElectric: vehicle ? vehicle.fuelType === 'ELECTRIC' : validation.data.isElectric,
+      automatic: vehicle ? vehicle.transmission === 'automatic' : validation.data.automatic,
+      isElectric: vehicle ? vehicle.fuelType === 'electric' : validation.data.isElectric,
       contactName: validation.data.contactName ?? null,
       contactPhone: validation.data.contactPhone ?? null,
       notes: finalNotes,

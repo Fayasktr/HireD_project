@@ -1,6 +1,7 @@
-import { Prisma, PrismaClient } from '@prisma/client';
+import { Order, Prisma, PrismaClient } from '@prisma/client';
 import { prismaService } from '../../../shared/database/prisma.js';
-import { VehicleAlreadyRequestedError } from '../../../shared/errors/app.error.js';
+import { OrderCodeConflictError, VehicleAlreadyRequestedError } from '../../../shared/errors/app.error.js';
+import { getLocalDateRange } from '../../../shared/utils/schedule-date.util.js';
 import {
   CompanyTripRequestEntity,
   CreateOrderRepoInput,
@@ -34,7 +35,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
   constructor(private readonly prisma: PrismaClient = prismaService.client) {}
 
   // map prisma model to domain entity
-  private toDomain(record: any): CompanyTripRequestEntity {
+  private toDomain(record: Order): CompanyTripRequestEntity {
     return new CompanyTripRequestEntity({
       id: record.id,
       code: record.code,
@@ -65,10 +66,10 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
 
   // create order request
   public async create(data: CreateOrderRepoInput): Promise<CompanyTripRequestEntity> {
-    const createData: any = {
+    const createData: Prisma.OrderUncheckedCreateInput = {
       code: data.code,
-      status: data.status,
-      source: data.source,
+      status: data.status as Prisma.OrderUncheckedCreateInput['status'],
+      source: data.source as Prisma.OrderUncheckedCreateInput['source'],
       companyId: data.companyId,
       tripType: data.tripType,
       pickupAddress: data.pickupAddress ?? null,
@@ -91,16 +92,19 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     try {
       created = await this.prisma.order.create({ data: createData });
     } catch (error) {
+      const target = error instanceof Prisma.PrismaClientKnownRequestError
+        ? String(error.meta?.target)
+        : '';
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002' &&
-        (() => {
-          const target = String(error.meta?.target);
-          return target.includes('orders_active_vehicle_schedule_key') ||
-            (target.includes('company_id') && target.includes('vehicle_id') && target.includes('scheduled_at'));
-        })()
+        (target.includes('orders_active_vehicle_schedule_key') ||
+          (target.includes('company_id') && target.includes('vehicle_id') && target.includes('scheduled_at')))
       ) {
         throw new VehicleAlreadyRequestedError();
+      }
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002' && target.includes('code')) {
+        throw new OrderCodeConflictError();
       }
       throw error;
     }
@@ -131,21 +135,19 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     const limit = options.limit ?? 20;
     const skip = (page - 1) * limit;
 
-    const where: any = {
+    const where: Prisma.OrderWhereInput = {
       companyId,
     };
 
     if (options.status) {
-      where.status = options.status;
+      where.status = options.status as Prisma.OrderWhereInput['status'];
     }
     if (options.vehicleId) {
       where.vehicleId = options.vehicleId;
     }
     if (options.date) {
-      const startOfDay = new Date(`${options.date}T00:00:00`);
-      const startOfNextDay = new Date(startOfDay);
-      startOfNextDay.setDate(startOfNextDay.getDate() + 1);
-      where.scheduledAt = { gte: startOfDay, lt: startOfNextDay };
+      const { start, end } = getLocalDateRange(options.date);
+      where.scheduledAt = { gte: start, lt: end };
     }
 
     const [records, total] = await Promise.all([
@@ -188,7 +190,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     id: string,
     data: Partial<CreateOrderRepoInput>
   ): Promise<CompanyTripRequestEntity> {
-    const updateData: any = {
+    const updateData: Prisma.OrderUncheckedUpdateInput = {
       ...(data.code !== undefined && { code: data.code }),
       ...(data.status !== undefined && { status: data.status }),
       ...(data.tripType !== undefined && { tripType: data.tripType }),

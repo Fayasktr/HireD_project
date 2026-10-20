@@ -77,6 +77,15 @@ export class VehicleAlreadyRequestedError extends AppError {
   }
 }
 
+export class OrderCodeConflictError extends AppError {
+  public readonly statusCode = 409;
+  public readonly errorCode = 'ORDER_CODE_CONFLICT';
+
+  constructor() {
+    super('A generated order code already exists.');
+  }
+}
+
 export class BadRequestError extends AppError {
   public readonly statusCode = 400;
   public readonly errorCode = 'BAD_REQUEST';

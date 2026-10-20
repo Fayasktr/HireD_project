@@ -8,6 +8,7 @@ import {
   OrderSource,
   CompanyTripRequestProps,
 } from '../../src/modules/company-trip-requests/index.js';
+import { formatLocalDate } from '../../src/shared/utils/schedule-date.util.js';
 
 // in-memory repository for tests
 export class InMemoryCompanyTripRequestsRepository implements ICompanyTripRequestsRepository {
@@ -80,7 +81,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       items = items.filter((r) => r.vehicleId === options.vehicleId);
     }
     if (options.date) {
-      items = items.filter((r) => r.scheduledAt?.toISOString().startsWith(options.date!));
+      items = items.filter((r) => r.scheduledAt && formatLocalDate(r.scheduledAt) === options.date);
     }
 
     items.sort((a, b) => {

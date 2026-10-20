@@ -492,6 +492,10 @@
   gap: 14px;
 }
 
+.kpi-cards-grid.kpi-3-cols {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .kpi-card {
   background-color: #FFFFFF;
   border: 1px solid var(--hired-border);

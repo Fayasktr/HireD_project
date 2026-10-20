@@ -7,7 +7,7 @@ export type VehicleCategory =
 
 export type VehicleTransmission = 'manual' | 'automatic';
 export type VehicleFuelType = 'petrol' | 'diesel' | 'electric' | 'cng';
-export type VehicleStatus = 'available' | 'on_trip' | 'maintenance';
+export type VehicleStatus = 'available' | 'on_trip';
 
 export interface CompanyVehicle {
   id: string;
@@ -230,7 +230,7 @@ export const INITIAL_COMPANY_VEHICLES: CompanyVehicle[] = [
     vehicleType: 'luxury',
     transmission: 'automatic',
     fuelType: 'diesel',
-    status: 'maintenance',
+    status: 'available',
     addedAt: '2026-08-10',
   },
   {

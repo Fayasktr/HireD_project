@@ -12,7 +12,6 @@ import {
   Zap,
   Fuel,
   CheckCircle2,
-  AlertTriangle,
   Clock,
   Sparkles,
   X,
@@ -60,10 +59,9 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
     const total = vehicles.length;
     const available = vehicles.filter((v) => v.status === 'available').length;
     const onTrip = vehicles.filter((v) => v.status === 'on_trip').length;
-    const maintenance = vehicles.filter((v) => v.status === 'maintenance').length;
     const evCount = vehicles.filter((v) => v.fuelType === 'electric').length;
 
-    return { total, available, onTrip, maintenance, evCount };
+    return { total, available, onTrip, evCount };
   }, [vehicles]);
 
   // Filtered List
@@ -131,13 +129,6 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
             <Clock size={12} className="text-blue-500" />
             On Trip
-          </span>
-        );
-      case 'maintenance':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-            <AlertTriangle size={12} className="text-amber-500" />
-            Maintenance
           </span>
         );
       default:
@@ -242,7 +233,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
       </div>
 
       {/* 2. Fleet KPI Summary Cards (Using exact dashboard.css tokens) */}
-      <section className="kpi-cards-grid" aria-label="Fleet Key Performance Indicators">
+      <section className="kpi-cards-grid kpi-3-cols" aria-label="Fleet Key Performance Indicators">
         {/* Total Fleet */}
         <div className="kpi-card">
           <div>
@@ -310,27 +301,6 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
             <span>Live telemetry &amp; GPS tracked</span>
           </div>
         </div>
-
-        {/* Under Maintenance */}
-        <div className="kpi-card">
-          <div>
-            <div className="kpi-top-row">
-              <div className="kpi-icon-container bg-amber-50 text-amber-600">
-                <AlertTriangle size={18} />
-              </div>
-              <span className="kpi-highlight-tag text-amber-600">Service</span>
-            </div>
-            <div className="kpi-title">Maintenance</div>
-            <div className="kpi-metric-row">
-              <span className="kpi-big-value text-amber-600">{stats.maintenance}</span>
-              <span className="kpi-highlight-tag text-amber-600">Inspection</span>
-            </div>
-            <p className="kpi-desc text-slate-500">Scheduled checks &amp; repair</p>
-          </div>
-          <div className="kpi-footer-row text-amber-700">
-            <span>Tier-1 safety SLA compliance</span>
-          </div>
-        </div>
       </section>
 
       {/* 3. Unified Fleet Card (Integrated Toolbar & Table) */}
@@ -370,7 +340,6 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
               <option value="all">All Statuses</option>
               <option value="available">Available (Ready)</option>
               <option value="on_trip">On Active Trip</option>
-              <option value="maintenance">In Maintenance</option>
             </select>
 
             {/* Fuel Filter */}
@@ -493,25 +462,10 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                       </span>
                     </div>
 
-                    {/* Footer: Status Note & Action Buttons */}
+                    {/* Footer: Date Added & Action Buttons */}
                     <div className="fleet-vcard-footer">
-                      <span className="fleet-vcard-meta">
-                        {vehicle.status === 'available' ? (
-                          <span className="text-emerald-700 font-semibold flex items-center gap-1">
-                            <CheckCircle2 size={12} className="text-emerald-600" />
-                            Ready for dispatch
-                          </span>
-                        ) : vehicle.status === 'on_trip' ? (
-                          <span className="text-blue-700 font-semibold flex items-center gap-1">
-                            <Clock size={12} className="text-blue-600" />
-                            Active on trip
-                          </span>
-                        ) : (
-                          <span className="text-amber-800 font-semibold flex items-center gap-1">
-                            <AlertTriangle size={12} className="text-amber-600" />
-                            Under inspection
-                          </span>
-                        )}
+                      <span className="fleet-vcard-meta text-slate-400 font-medium">
+                        {vehicle.addedAt ? `Added ${vehicle.addedAt}` : ''}
                       </span>
 
                       {deleteConfirmId === vehicle.id ? (

@@ -16,6 +16,7 @@ import { VEHICLE_CATEGORIES } from './bookingTypes';
 import type { CompanyVehicle } from '../dashboard/fleetTypes';
 
 export interface BookingSummarySidebarProps {
+  vehicleName?: string;
   vehicleCategory?: VehicleCategory;
   transmission?: TransmissionType;
   fuelType?: FuelType;
@@ -37,6 +38,7 @@ export interface BookingSummarySidebarProps {
 
 export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
   vehicleCategory,
+  vehicleName,
   selectedVehicleTier,
   selectedVehicle,
   transmission = 'automatic',
@@ -153,13 +155,13 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
         {/* Key-Value Details List */}
         <div className="summary-details-list">
           <div className="summary-detail-row">
-            <span className="summary-detail-label">Client Vehicle</span>
+            <span className="summary-detail-label">Company Vehicle</span>
             <span
               className="summary-detail-value font-medium"
               title={
                 selectedVehicle
                   ? `${selectedVehicle.makeAndModel} (${selectedVehicle.registrationNumber})`
-                  : categoryData?.name
+                  : vehicleName || categoryData?.name
               }
             >
               {selectedVehicle ? (
@@ -169,8 +171,10 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
                     {selectedVehicle.registrationNumber}
                   </span>
                 </span>
+              ) : vehicleName ? (
+                <span>{vehicleName}</span>
               ) : (
-                <span className="text-slate-400 italic">Not selected</span>
+                <span className="text-slate-400 italic">Select a company vehicle</span>
               )}
             </span>
           </div>

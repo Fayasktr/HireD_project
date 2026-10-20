@@ -1,6 +1,7 @@
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
 import { apiClient } from './api/apiClient';
 import { TripRequestApiError, AppApiError, type ApiValidationErrorDetail } from './api/errors';
+import { defaultStorageProvider } from './storage/storageProvider';
 
 export { TripRequestApiError };
 export type { ApiValidationErrorDetail };
@@ -226,12 +227,11 @@ export interface SaveDraftPayload {
 }
 
 /**
- * Retrieve cached drafts from browser localStorage.
+ * Retrieve cached drafts from storage provider.
  */
 export function getLocalDrafts(): TripRequestData[] {
-  if (typeof window === 'undefined') return [];
   try {
-    const raw = localStorage.getItem(LOCAL_DRAFTS_KEY);
+    const raw = defaultStorageProvider.getItem(LOCAL_DRAFTS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -241,10 +241,9 @@ export function getLocalDrafts(): TripRequestData[] {
 }
 
 /**
- * Save or update a single draft in localStorage.
+ * Save or update a single draft in storage provider.
  */
 export function saveLocalDraft(draft: TripRequestData): void {
-  if (typeof window === 'undefined') return;
   try {
     const current = getLocalDrafts();
     const existingIndex = current.findIndex((d) => d.id === draft.id || (d.code && d.code === draft.code));
@@ -255,14 +254,14 @@ export function saveLocalDraft(draft: TripRequestData): void {
     } else {
       updated = [draft, ...current];
     }
-    localStorage.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(updated.slice(0, 50)));
+    defaultStorageProvider.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(updated.slice(0, 50)));
   } catch (err) {
-    console.warn('[tripRequestService] Failed to save draft to localStorage:', err);
+    console.warn('[tripRequestService] Failed to save draft to storage provider:', err);
   }
 }
 
 /**
- * Update a draft in localStorage with partial payload.
+ * Update a draft in storage provider with partial payload.
  */
 export function updateLocalDraft(id: string, payload: SaveDraftPayload): TripRequestData {
   const current = getLocalDrafts();
@@ -315,7 +314,7 @@ export function updateLocalDraft(id: string, payload: SaveDraftPayload): TripReq
   }
 
   try {
-    localStorage.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(current));
+    defaultStorageProvider.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(current));
   } catch {
     // Ignore storage quota
   }
@@ -324,28 +323,26 @@ export function updateLocalDraft(id: string, payload: SaveDraftPayload): TripReq
 }
 
 /**
- * Remove a draft from localStorage.
+ * Remove a draft from storage provider.
  */
 export function removeLocalDraft(id: string): void {
-  if (typeof window === 'undefined') return;
   try {
     const current = getLocalDrafts();
     const filtered = current.filter((d) => d.id !== id);
-    localStorage.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(filtered));
+    defaultStorageProvider.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(filtered));
   } catch (err) {
-    console.warn('[tripRequestService] Failed to remove draft from localStorage:', err);
+    console.warn('[tripRequestService] Failed to remove draft from storage provider:', err);
   }
 }
 
 /**
- * Synchronize server drafts into localStorage.
+ * Synchronize server drafts into storage provider.
  */
 export function syncLocalDrafts(serverDrafts: TripRequestData[]): void {
-  if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(serverDrafts));
+    defaultStorageProvider.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(serverDrafts));
   } catch (err) {
-    console.warn('[tripRequestService] Failed to sync drafts to localStorage:', err);
+    console.warn('[tripRequestService] Failed to sync drafts to storage provider:', err);
   }
 }
 

@@ -396,24 +396,113 @@ export function useBookDriverForm() {
     }
   };
 
+  // Cohesive domain change handlers that automatically reset field error state
+  const handlePickupLocationChange = (val: string) => {
+    setPickupLocation(val);
+    if (errors.pickupLocation) {
+      setErrors((prev) => ({ ...prev, pickupLocation: undefined }));
+    }
+  };
+
+  const handleDestinationLocationChange = (val: string) => {
+    setDestinationLocation(val);
+    if (errors.destinationLocation) {
+      setErrors((prev) => ({ ...prev, destinationLocation: undefined }));
+    }
+  };
+
+  const handlePickupDateChange = (val: string) => {
+    setPickupDate(val);
+    if (errors.pickupDate) {
+      setErrors((prev) => ({ ...prev, pickupDate: undefined }));
+    }
+  };
+
+  const handlePickupTimeChange = (val: string) => {
+    setPickupTime(val);
+    if (errors.pickupTime) {
+      setErrors((prev) => ({ ...prev, pickupTime: undefined }));
+    }
+  };
+
+  const handleSelectVehicle = (vehId: string) => {
+    setSelectedVehicleId(vehId);
+    if (errors.selectedVehicle) {
+      setErrors((prev) => ({ ...prev, selectedVehicle: undefined }));
+    }
+  };
+
+  const handleNotesChange = (val: string) => {
+    setTripNotes(val);
+    const notesError = validateSpecialNotes(val);
+    setErrors((prev) => ({ ...prev, tripNotes: notesError || undefined }));
+  };
+
+  // Pre-configured ISP Domain Slices
+  const routeConfig = {
+    pickupLocation,
+    onPickupLocationChange: handlePickupLocationChange,
+    pickupCoords,
+    onPickupCoordsChange: setPickupCoords,
+    destinationLocation,
+    onDestinationLocationChange: handleDestinationLocationChange,
+    destinationCoords,
+    onDestinationCoordsChange: setDestinationCoords,
+  };
+
+  const scheduleConfig = {
+    pickupDate,
+    onPickupDateChange: handlePickupDateChange,
+    pickupTime,
+    onPickupTimeChange: handlePickupTimeChange,
+  };
+
+  const vehiclePickerConfig = {
+    vehicles,
+    selectedVehicleId,
+    onSelectVehicle: handleSelectVehicle,
+    isLoadingVehicles: vehiclesQuery.isLoading,
+  };
+
+  const draftsConfig = {
+    drafts,
+    isLoadingDrafts: draftsQuery.isLoading,
+    onSelectDraft: handleSelectDraft,
+    onDeleteDraft: handleDeleteDraft,
+    onRefreshDrafts: () => draftsQuery.refetch(),
+    activeDraftId,
+  };
+
   return {
     // Form fields & setters
     pickupLocation,
     setPickupLocation,
+    handlePickupLocationChange,
     pickupCoords,
     setPickupCoords,
     destinationLocation,
     setDestinationLocation,
+    handleDestinationLocationChange,
     destinationCoords,
     setDestinationCoords,
     pickupDate,
     setPickupDate,
+    handlePickupDateChange,
     pickupTime,
     setPickupTime,
+    handlePickupTimeChange,
     tripNotes,
     setTripNotes,
+    handleNotesChange,
     selectedVehicleId,
     setSelectedVehicleId,
+    handleSelectVehicle,
+
+    // Pre-grouped domain configurations (ISP)
+    routeConfig,
+    scheduleConfig,
+    vehiclePickerConfig,
+    draftsConfig,
 
     // Derived vehicle values
     vehicles,

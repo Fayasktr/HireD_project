@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import { getCompanyProfileApi } from '../services/authService';
+import { defaultStorageProvider } from '../services/storage/storageProvider';
 import { ROUTES } from '../routes/paths';
 
 // Modular Dashboard Components
@@ -48,10 +49,10 @@ export const CompanyDashboardPage: React.FC = () => {
   const companyName = activeCompany?.companyName || user?.companyName || user?.name || '';
   const userRole = user?.role || 'Transport Admin';
 
-  // Clean up any legacy fallback data from localStorage
+  // Clean up any legacy fallback data from storage provider
   React.useEffect(() => {
     try {
-      localStorage.removeItem('hired_b2b_fleet');
+      defaultStorageProvider.removeItem('hired_b2b_fleet');
     } catch {}
   }, []);
 

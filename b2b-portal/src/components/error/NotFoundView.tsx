@@ -3,14 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { Route, ArrowLeft, LayoutDashboard, LogIn } from 'lucide-react';
 import { ROUTES } from '../../routes/paths';
 import { useAuthStore } from '../../store/useAuthStore';
+import { tokenStorage } from '../../services/tokenStorage';
 
 export const NotFoundView: React.FC = () => {
   const navigate = useNavigate();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
-  const hasStoredToken = Boolean(
-    typeof window !== 'undefined' && localStorage.getItem('hired_auth_token')
-  );
+  const hasStoredToken = tokenStorage.hasValidActiveToken();
 
   const isUserLoggedIn = isAuthenticated || hasStoredToken;
 

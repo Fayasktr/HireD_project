@@ -33,44 +33,37 @@ export const BookDriverPage: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Form Logic & State extracted into custom hook conforming to SRP
+  // Form Logic & State extracted into custom hook conforming to SRP & ISP
   const {
+    // Segregated configs (ISP)
+    routeConfig,
+    scheduleConfig,
+    vehiclePickerConfig,
+    draftsConfig,
+
+    // Form values needed for Sidebar Summary & Modals
     pickupLocation,
-    setPickupLocation,
     pickupCoords,
-    setPickupCoords,
     destinationLocation,
-    setDestinationLocation,
     destinationCoords,
-    setDestinationCoords,
     pickupDate,
-    setPickupDate,
     pickupTime,
-    setPickupTime,
     tripNotes,
-    setTripNotes,
-    selectedVehicleId,
-    setSelectedVehicleId,
-    vehicles,
+    handleNotesChange,
     selectedVehicle,
     vehicleCategory,
     transmission,
     fuelType,
     activeVehicle,
-    isLoadingVehicles,
-    drafts,
-    activeDraftId,
-    isLoadingDrafts,
-    handleSelectDraft,
-    handleDeleteDraft,
-    handleSaveDraft,
-    refetchDrafts,
+
+    // Validation & Action Handlers
     errors,
-    setErrors,
     isSubmitting,
-    validateSpecialNotes,
+    handleSaveDraft,
     submitTripRequest,
     resetForm,
+
+    // Confirmation Modal State
     successModalOpen,
     setSuccessModalOpen,
     submittedBooking,
@@ -136,64 +129,19 @@ export const BookDriverPage: React.FC = () => {
           <div className="booking-main-grid">
             {/* Left Column: Multi-step Form Blocks */}
             <div className="booking-form-stack">
-              {/* Block 1: Booking Route & Vehicle Allocation */}
+              {/* Block 1: Booking Route & Vehicle Allocation (ISP Grouped Configs) */}
               <BookingTransitModeSection
-                pickupLocation={pickupLocation}
-                onPickupLocationChange={(val) => {
-                  setPickupLocation(val);
-                  if (errors.pickupLocation) {
-                    setErrors((prev) => ({ ...prev, pickupLocation: undefined }));
-                  }
-                }}
-                pickupCoords={pickupCoords}
-                onPickupCoordsChange={setPickupCoords}
-                destinationLocation={destinationLocation}
-                onDestinationLocationChange={(val) => {
-                  setDestinationLocation(val);
-                  if (errors.destinationLocation) {
-                    setErrors((prev) => ({ ...prev, destinationLocation: undefined }));
-                  }
-                }}
-                destinationCoords={destinationCoords}
-                onDestinationCoordsChange={setDestinationCoords}
-                pickupDate={pickupDate}
-                onPickupDateChange={(val) => {
-                  setPickupDate(val);
-                  setErrors((prev) => ({ ...prev, pickupDate: undefined }));
-                }}
-                pickupTime={pickupTime}
-                onPickupTimeChange={(val) => {
-                  setPickupTime(val);
-                  if (errors.pickupTime) {
-                    setErrors((prev) => ({ ...prev, pickupTime: undefined }));
-                  }
-                }}
-                vehicles={vehicles}
-                selectedVehicleId={selectedVehicleId}
-                onSelectVehicle={(vehId) => {
-                  setSelectedVehicleId(vehId);
-                  if (errors.selectedVehicle) {
-                    setErrors((prev) => ({ ...prev, selectedVehicle: undefined }));
-                  }
-                }}
-                isLoadingVehicles={isLoadingVehicles}
+                route={routeConfig}
+                schedule={scheduleConfig}
+                vehiclePicker={vehiclePickerConfig}
+                draftsConfig={draftsConfig}
                 errors={errors}
-                drafts={drafts}
-                isLoadingDrafts={isLoadingDrafts}
-                onSelectDraft={handleSelectDraft}
-                onDeleteDraft={handleDeleteDraft}
-                onRefreshDrafts={refetchDrafts}
-                activeDraftId={activeDraftId}
               />
 
               {/* Block 2: Special Notes & Trip Instructions */}
               <TripSpecialNotesSection
                 notes={tripNotes}
-                onNotesChange={(val) => {
-                  setTripNotes(val);
-                  const notesError = validateSpecialNotes(val);
-                  setErrors((prev) => ({ ...prev, tripNotes: notesError || undefined }));
-                }}
+                onNotesChange={handleNotesChange}
                 error={errors.tripNotes}
               />
             </div>

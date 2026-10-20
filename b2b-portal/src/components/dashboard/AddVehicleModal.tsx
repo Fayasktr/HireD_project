@@ -193,66 +193,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
 
       {/* 2. Modal Form Body */}
       <form onSubmit={handleSubmit} className="fleet-modal-body">
-        {/* Row 1: Vehicle Category / Body Type */}
-        <div className="fleet-form-group">
-          <div className="fleet-category-header-row">
-            <span className="fleet-category-header-title">
-              SELECT VEHICLE CATEGORY / BODY TYPE
-            </span>
-            <span className="fleet-category-header-helper">
-              Determines driver license class &amp; handling skill
-            </span>
-          </div>
-
-          <div className="fleet-category-grid">
-            {DISPLAY_CATEGORIES.map((cat) => {
-              const config = CATEGORY_CONFIG[cat];
-              const isSelected = vehicleType === cat || (cat === 'suv' && vehicleType === 'mpv');
-              const IconComp = config.icon;
-
-              return (
-                <div
-                  key={cat}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => handleCategorySelect(cat)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleCategorySelect(cat);
-                    }
-                  }}
-                  className={`fleet-category-card ${isSelected ? 'active' : ''}`}
-                >
-                  {config.isCommon && (
-                    <div className="fleet-common-badge">
-                      COMMON FLEET
-                    </div>
-                  )}
-
-                  <div className="fleet-category-top-row">
-                    <div className="fleet-category-icon-box">
-                      <IconComp size={16} />
-                    </div>
-
-                    <div className="fleet-category-radio">
-                      {isSelected && <Check size={11} strokeWidth={3} />}
-                    </div>
-                  </div>
-
-                  <div className="fleet-category-card-name">
-                    {config.title}
-                  </div>
-                  <div className="fleet-category-card-desc">
-                    {config.subtitle}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Row 2: Make & Model + Registration Plate */}
+        {/* 1. Make & Model + Registration Plate (First Section) */}
         <div className="fleet-form-row">
           {/* Make & Model */}
           <div className="fleet-form-group">
@@ -314,7 +255,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
           </div>
         </div>
 
-        {/* Row 3: Transmission & Powertrain */}
+        {/* 2. Transmission & Powertrain */}
         <div className="fleet-form-row">
           {/* Transmission */}
           <div className="fleet-form-group">
@@ -371,6 +312,49 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
                 );
               })}
             </div>
+          </div>
+        </div>
+
+        {/* 3. Vehicle Category / Body Type (Last Input Section, kept small & compact) */}
+        <div className="fleet-form-group">
+          <div className="fleet-category-header-row">
+            <label className="fleet-label">
+              <span>Vehicle Category / Body Type</span>
+              <span className="fleet-label-req">*</span>
+            </label>
+            <span className="fleet-category-header-helper">
+              Determines driver license class &amp; handling skill
+            </span>
+          </div>
+
+          <div className="fleet-category-compact-grid">
+            {DISPLAY_CATEGORIES.map((cat) => {
+              const config = CATEGORY_CONFIG[cat];
+              const isSelected = vehicleType === cat || (cat === 'suv' && vehicleType === 'mpv');
+              const IconComp = config.icon;
+
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => handleCategorySelect(cat)}
+                  className={`fleet-category-compact-btn ${isSelected ? 'active' : ''}`}
+                  title={`${config.title}: ${config.subtitle}`}
+                >
+                  {isSelected && (
+                    <div className="fleet-category-compact-check">
+                      <Check size={11} strokeWidth={3} />
+                    </div>
+                  )}
+                  <div className="fleet-category-compact-icon">
+                    <IconComp size={16} />
+                  </div>
+                  <span className="fleet-category-compact-name">
+                    {config.title}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </form>

@@ -1685,7 +1685,7 @@
   font-weight: 600;
 }
 
-/* Body Type Header Row */
+/* Compact Category / Body Type Section */
 .fleet-category-header-row {
   display: flex;
   align-items: center;
@@ -1707,109 +1707,77 @@
   font-weight: 500;
 }
 
-/* Category Grid - 3 columns */
-.fleet-category-grid {
+/* Category Compact Grid - 5 columns */
+.fleet-category-compact-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
 }
 
-.fleet-category-card {
+@media (max-width: 640px) {
+  .fleet-category-compact-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.fleet-category-compact-btn {
   position: relative;
-  padding: 14px 14px 16px;
-  border: 1.5px solid #E2E8F0;
-  border-radius: 14px;
-  background-color: #FFFFFF;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 6px;
+  min-height: 52px;
+  background-color: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 10px;
   cursor: pointer;
   transition: all 0.15s ease;
-  overflow: hidden;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  text-align: center;
+  color: #334155;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
 }
 
-.fleet-category-card:hover {
+.fleet-category-compact-btn:hover {
   border-color: #CBD5E1;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+  background-color: #F8FAFC;
 }
 
-.fleet-category-card.active {
+.fleet-category-compact-btn.active {
   border-color: #3B50F0;
+  background-color: #EEF2FF;
+  color: #3B50F0;
   box-shadow: 0 0 0 1px #3B50F0;
 }
 
-.fleet-category-top-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  margin-bottom: 10px;
-}
-
-.fleet-category-icon-box {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background-color: #F1F5F9;
+.fleet-category-compact-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #475569;
+  color: #64748B;
+  transition: color 0.15s ease;
 }
 
-.fleet-category-card.active .fleet-category-icon-box {
-  background-color: #EEF2FF;
+.fleet-category-compact-btn.active .fleet-category-compact-icon {
   color: #3B50F0;
 }
 
-.fleet-category-radio {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 1.5px solid #CBD5E1;
+.fleet-category-compact-name {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.fleet-category-compact-check {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  color: #3B50F0;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s ease;
-}
-
-.fleet-category-card.active .fleet-category-radio {
-  border-color: #3B50F0;
-  background-color: #3B50F0;
-  color: #FFFFFF;
-}
-
-/* Common Fleet Tag */
-.fleet-common-badge {
-  position: absolute;
-  top: 0;
-  right: 0;
-  background-color: #3B50F0;
-  color: #FFFFFF;
-  font-size: 8.5px;
-  font-weight: 800;
-  padding: 3px 8px;
-  border-bottom-left-radius: 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  line-height: 1.1;
-}
-
-.fleet-category-card-name {
-  font-size: 13.5px;
-  font-weight: 800;
-  color: #0F172A;
-  margin-bottom: 4px;
-  line-height: 1.25;
-}
-
-.fleet-category-card-desc {
-  font-size: 11px;
-  color: #64748B;
-  line-height: 1.35;
-  font-weight: 500;
 }
 
 /* Transmission Segmented Control */

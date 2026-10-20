@@ -305,7 +305,8 @@ describe('Company Auth API Routes Integration Tests', () => {
       .expect(400);
 
     expect(res.body.success).toBe(false);
-    expect(res.body.error.message).toContain('New password cannot be the same as the previous password.');
+    expect(res.body.error.code).toBe('PASSWORD_REUSED');
+    expect(res.body.error.message).toBe('Please choose a password you have not used before.');
   });
 
   it('15. Reset Password: Consumes token, updates password, and allows login with new password', async () => {

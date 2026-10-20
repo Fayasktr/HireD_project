@@ -25,7 +25,7 @@ import type {
 } from './fleetTypes';
 import { AddVehicleModal } from './AddVehicleModal';
 import { VehicleFilterDrawer, type FleetFilters } from './VehicleFilterDrawer';
-import { Pagination } from '../ui';
+import { Pagination, toast } from '../ui';
 
 export interface FleetManagementSectionProps {
   vehicles: CompanyVehicle[];
@@ -525,6 +525,10 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                             type="button"
                             onClick={() => {
                               onDeleteVehicle(vehicle.id);
+                              toast.info(
+                                'Vehicle Removed',
+                                `${vehicle.makeAndModel} (${vehicle.registrationNumber}) has been removed from your corporate fleet.`
+                              );
                               setDeleteConfirmId(null);
                             }}
                             className="p-1 rounded bg-rose-600 text-white hover:bg-rose-700 transition"

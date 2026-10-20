@@ -21,6 +21,7 @@ export const API_ENDPOINTS = {
     PROFILE: `${API_BASE_URL}/api/v1/company/profile`,
     OPERATIONS: `${API_BASE_URL}/api/v1/company/operations`,
     FLEET_STATUS: `${API_BASE_URL}/api/v1/company/fleet`,
+    VEHICLES: `${API_BASE_URL}/api/v1/company/vehicles`,
   },
 } as const;
 

@@ -114,14 +114,14 @@ export const validateVehicleMakeAndModel = (val: string): string | null => {
   if (!trimmed) {
     return 'Vehicle make and model is mandatory';
   }
-  if (trimmed.length < 3) {
-    return 'Make & model must be at least 3 characters (e.g. Tata Tiago)';
+  if (trimmed.length < 2) {
+    return 'Make & model must be at least 2 characters (e.g. Tata Tiago)';
   }
-  if (trimmed.length > 50) {
-    return 'Make & model cannot exceed 50 characters';
+  if (trimmed.length > 150) {
+    return 'Make & model cannot exceed 150 characters';
   }
-  // Must contain at least two letters (cannot be purely numbers like "12345" or "---")
-  if (!/[A-Za-z].*[A-Za-z]/.test(trimmed)) {
+  // Must contain at least one letter
+  if (!/[A-Za-z]/.test(trimmed)) {
     return 'Please enter a valid brand and model name (e.g. Toyota Innova, Tata Nexon EV)';
   }
   // Disallowed dangerous or non-vehicle characters

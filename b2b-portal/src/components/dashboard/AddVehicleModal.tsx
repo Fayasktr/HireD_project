@@ -9,6 +9,7 @@ import {
   Fuel,
   Sparkles,
   Users,
+  Loader2,
 } from 'lucide-react';
 import {
   type CompanyVehicle,
@@ -19,6 +20,12 @@ import {
   validateVehicleMakeAndModel,
   validateVehicleRegistration,
 } from './fleetTypes';
+import {
+  addCompanyVehicleApi,
+  VehicleApiError,
+  mapBackendVehicleToCompanyVehicle,
+} from '../../services/vehicleService';
+import { toast } from '../ui';
 
 export interface AddVehicleModalProps {
   isOpen: boolean;
@@ -196,29 +203,102 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!validate()) return;
     if (!transmission || !fuelType || !vehicleType) return;
 
     setIsSubmitting(true);
 
-    const vehicleData: CompanyVehicle = {
-      id: editingVehicle ? editingVehicle.id : `veh-${Date.now()}`,
-      registrationNumber: registrationNumber.trim(),
-      makeAndModel: makeAndModel.trim(),
-      vehicleType,
-      transmission,
-      fuelType,
-      status: editingVehicle?.status || 'available',
-      addedAt: editingVehicle?.addedAt || new Date().toISOString().split('T')[0],
-    };
-
-    setTimeout(() => {
+    // If editing existing vehicle specifications
+    if (editingVehicle) {
+      const vehicleData: CompanyVehicle = {
+        ...editingVehicle,
+        registrationNumber: registrationNumber.trim().toUpperCase(),
+        makeAndModel: makeAndModel.trim(),
+        vehicleType,
+        transmission,
+        fuelType,
+      };
       onSave(vehicleData);
+      toast.success(
+        'Vehicle Updated',
+        `${vehicleData.makeAndModel} specifications have been successfully updated.`
+      );
       setIsSubmitting(false);
       onClose();
-    }, 150);
+      return;
+    }
+
+    // Adding new vehicle -> POST /api/v1/company/vehicles
+    try {
+      const response = await addCompanyVehicleApi({
+        makeAndModel: makeAndModel.trim(),
+        registrationNumber: registrationNumber.trim().toUpperCase(),
+        transmission,
+        fuelType,
+        vehicleType,
+        isAvailable: true,
+      });
+
+      // 1. Success handling (201 Created)
+      const newVehicle = mapBackendVehicleToCompanyVehicle(response.data.vehicle);
+      onSave(newVehicle);
+
+      // 2. Success Toast notification
+      toast.success(
+        response.message || 'Vehicle added successfully.',
+        `${newVehicle.makeAndModel} (${newVehicle.registrationNumber}) has been added to your corporate fleet.`
+      );
+
+      onClose();
+    } catch (err: unknown) {
+      // 3. Error handling (400 VALIDATION_ERROR, 401 UNAUTHORIZED, 409 CONFLICT, etc.)
+      if (err instanceof VehicleApiError) {
+        // Set inline field errors on the form if returned by backend
+        if (err.fieldErrors && Object.keys(err.fieldErrors).length > 0) {
+          setErrors((prev) => ({ ...prev, ...err.fieldErrors }));
+        }
+
+        const details = err.details?.map((d) => (d.field ? `${d.field}: ${d.message}` : d.message));
+
+        if (err.statusCode === 409) {
+          // Registration number already exists across the platform
+          toast.error(
+            'Registration Conflict (409)',
+            err.message,
+            { details }
+          );
+        } else if (err.statusCode === 400) {
+          // Payload validation failed
+          toast.error(
+            'Validation Error (400)',
+            err.message,
+            { details }
+          );
+        } else if (err.statusCode === 401) {
+          // Token absent, invalid, or expired
+          toast.error(
+            'Unauthorized (401)',
+            err.message
+          );
+        } else {
+          // General HTTP error or network error
+          toast.error(
+            'Failed to Add Vehicle',
+            err.message,
+            { details }
+          );
+        }
+      } else {
+        toast.error(
+          'Error Adding Vehicle',
+          (err as Error).message || 'An unexpected error occurred while saving the vehicle.'
+        );
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -443,12 +523,15 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
         </button>
         <button
           type="button"
-          onClick={handleSubmit}
+          onClick={() => handleSubmit()}
           disabled={isSubmitting}
           className="fleet-btn-primary"
         >
           {isSubmitting ? (
-            <span>Saving Vehicle...</span>
+            <>
+              <Loader2 size={15} className="animate-spin" />
+              <span>{editingVehicle ? 'Updating Vehicle...' : 'Registering Vehicle...'}</span>
+            </>
           ) : (
             <>
               <Check size={15} />

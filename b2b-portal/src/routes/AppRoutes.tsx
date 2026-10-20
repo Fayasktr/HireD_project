@@ -12,6 +12,7 @@ import { CompanySetupPasswordPage } from '../pages/CompanySetupPasswordPage';
 import { CompanyForgotPasswordPage } from '../pages/CompanyForgotPasswordPage';
 import { CompanyResetPasswordPage } from '../pages/CompanyResetPasswordPage';
 import { CompanyDashboardPage } from '../pages/CompanyDashboardPage';
+import { BookDriverPage } from '../pages/BookDriverPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 /**
@@ -88,6 +89,7 @@ export const AppRoutes: React.FC = () => {
         }
       >
         <Route path={ROUTES.DASHBOARD} element={<CompanyDashboardPage />} />
+        <Route path={ROUTES.BOOK_DRIVER} element={<BookDriverPage />} />
         <Route path={ROUTES.VEHICLES} element={<CompanyDashboardPage />} />
         <Route path="/vehicle" element={<Navigate to={ROUTES.VEHICLES} replace />} />
         <Route path="/vehicles/*" element={<CompanyDashboardPage />} />

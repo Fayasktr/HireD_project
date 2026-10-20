@@ -1,32 +1,31 @@
 import { create } from 'zustand';
 
-export type ToastType = 'success' | 'error' | 'warning' | 'info';
+export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
 export interface ToastItem {
   id: string;
   type: ToastType;
-  title: string;
-  message?: string;
+  title?: string;
+  message: string;
   details?: string[];
-  duration?: number; // Duration in milliseconds, default 5000
+  duration?: number; // milliseconds, default 5000
 }
 
-interface ToastStoreState {
+interface ToastState {
   toasts: ToastItem[];
-  addToast: (item: Omit<ToastItem, 'id'> & { id?: string }) => string;
+  addToast: (toast: Omit<ToastItem, 'id'> & { id?: string }) => string;
   removeToast: (id: string) => void;
   clearToasts: () => void;
 }
 
-export const useToastStore = create<ToastStoreState>((set) => ({
+export const useToastStore = create<ToastState>((set) => ({
   toasts: [],
-
-  addToast: (item) => {
-    const id = item.id || `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  addToast: (toastItem) => {
+    const id = toastItem.id || `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const newToast: ToastItem = {
-      ...item,
+      ...toastItem,
       id,
-      duration: item.duration ?? 5000,
+      duration: toastItem.duration ?? 5000,
     };
 
     set((state) => ({
@@ -36,55 +35,85 @@ export const useToastStore = create<ToastStoreState>((set) => ({
 
     return id;
   },
-
-  removeToast: (id: string) => {
+  removeToast: (id) =>
     set((state) => ({
       toasts: state.toasts.filter((t) => t.id !== id),
-    }));
-  },
-
-  clearToasts: () => {
-    set({ toasts: [] });
-  },
+    })),
+  clearToasts: () => set({ toasts: [] }),
 }));
 
 /**
- * Global imperatively callable toast utility
+ * Universal imperative toast helper usable in any service, hook, or component.
+ * Supports both signatures:
+ * - toast.success(message, title, duration)
+ * - toast.success(title, message, options)
  */
 export const toast = {
-  success(title: string, message?: string, options?: Partial<ToastItem>): string {
+  success(primary: string, secondary?: string, third?: number | Partial<ToastItem>): string {
+    const isDuration = typeof third === 'number';
+    const duration = isDuration ? third : (third as Partial<ToastItem>)?.duration ?? 5000;
+    const details = typeof third === 'object' ? third?.details : undefined;
+
+    const title = secondary ? primary : 'Success';
+    const message = secondary || primary;
+
     return useToastStore.getState().addToast({
       type: 'success',
       title,
       message,
-      ...options,
+      details,
+      duration,
     });
   },
 
-  error(title: string, message?: string, options?: Partial<ToastItem>): string {
+  error(primary: string, secondary?: string, third?: number | Partial<ToastItem>): string {
+    const isDuration = typeof third === 'number';
+    const duration = isDuration ? third : (third as Partial<ToastItem>)?.duration ?? 6000;
+    const details = typeof third === 'object' ? third?.details : undefined;
+
+    const title = secondary ? primary : 'Request Error';
+    const message = secondary || primary;
+
     return useToastStore.getState().addToast({
       type: 'error',
       title,
       message,
-      ...options,
+      details,
+      duration,
     });
   },
 
-  warning(title: string, message?: string, options?: Partial<ToastItem>): string {
-    return useToastStore.getState().addToast({
-      type: 'warning',
-      title,
-      message,
-      ...options,
-    });
-  },
+  info(primary: string, secondary?: string, third?: number | Partial<ToastItem>): string {
+    const isDuration = typeof third === 'number';
+    const duration = isDuration ? third : (third as Partial<ToastItem>)?.duration ?? 5000;
+    const details = typeof third === 'object' ? third?.details : undefined;
 
-  info(title: string, message?: string, options?: Partial<ToastItem>): string {
+    const title = secondary ? primary : 'Information';
+    const message = secondary || primary;
+
     return useToastStore.getState().addToast({
       type: 'info',
       title,
       message,
-      ...options,
+      details,
+      duration,
+    });
+  },
+
+  warning(primary: string, secondary?: string, third?: number | Partial<ToastItem>): string {
+    const isDuration = typeof third === 'number';
+    const duration = isDuration ? third : (third as Partial<ToastItem>)?.duration ?? 5500;
+    const details = typeof third === 'object' ? third?.details : undefined;
+
+    const title = secondary ? primary : 'Warning';
+    const message = secondary || primary;
+
+    return useToastStore.getState().addToast({
+      type: 'warning',
+      title,
+      message,
+      details,
+      duration,
     });
   },
 

@@ -1,8 +1,8 @@
 import React from 'react';
 import {
   LayoutDashboard,
-  Car,
   CarFront,
+  CirclePlus,
   FileText,
   Navigation,
   RotateCcw,
@@ -99,8 +99,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             onClick={() => handleNavClick('book-driver')}
           >
             <div className="sidebar-nav-left">
-              <Car size={17} />
-              <span>Book a Driver</span>
+              <CirclePlus size={17} />
+              <span>Request a Driver</span>
             </div>
           </button>
 

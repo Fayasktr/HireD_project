@@ -42,7 +42,7 @@ export const CompanyDashboardPage: React.FC = () => {
   });
 
   const activeCompany = profileQuery.data?.data || company;
-  const companyName = activeCompany?.companyName || user?.companyName || 'ABC Technologies';
+  const companyName = activeCompany?.companyName || user?.companyName || user?.name || '';
   const userRole = user?.role || 'Transport Admin';
 
   // Interactive UI State (Route-driven tab synchronization)
@@ -118,25 +118,8 @@ export const CompanyDashboardPage: React.FC = () => {
     }
   };
 
-  const scrollToBooking = () => {
-    if (isFleetRoute) {
-      navigate(ROUTES.DASHBOARD);
-      setTimeout(() => {
-        const el = document.getElementById('booking-section');
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          const firstInput = el.querySelector('input');
-          if (firstInput) (firstInput as HTMLInputElement).focus();
-        }
-      }, 100);
-      return;
-    }
-    const el = document.getElementById('booking-section');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      const firstInput = el.querySelector('input');
-      if (firstInput) (firstInput as HTMLInputElement).focus();
-    }
+  const openBookDriverPage = () => {
+    navigate(ROUTES.BOOK_DRIVER);
   };
 
   return (
@@ -145,7 +128,7 @@ export const CompanyDashboardPage: React.FC = () => {
       <DashboardSidebar
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
-        onOpenBooking={scrollToBooking}
+        onOpenBooking={openBookDriverPage}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         fleetCount={vehicles.length}
@@ -178,7 +161,7 @@ export const CompanyDashboardPage: React.FC = () => {
               {/* Welcome Banner */}
               <WelcomeBanner
                 companyName={companyName}
-                onBookDriverClick={scrollToBooking}
+                onBookDriverClick={openBookDriverPage}
               />
 
               {/* 4 KPI Summary Cards */}

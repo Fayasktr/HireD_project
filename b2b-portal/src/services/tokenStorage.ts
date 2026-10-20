@@ -49,21 +49,20 @@ export function isJwtExpired(token: string): boolean {
   }
 }
 
-// Proactively purge unneeded keys and sanitize hired_user to contain strictly name and email
+// Proactively sanitize stored session items safely without discarding company identity
 if (typeof window !== 'undefined') {
   try {
-    // 1. Permanently remove hired_company (address, phone, passkeys, splits, etc. are not stored)
-    localStorage.removeItem(STORAGE_KEYS.COMPANY_DETAILS);
-
-    // 2. Sanitize hired_user so only name and email exist
     const rawUser = localStorage.getItem(STORAGE_KEYS.USER_PROFILE);
     if (rawUser) {
       const parsed = JSON.parse(rawUser);
       if (parsed && typeof parsed === 'object') {
+        const companyName = parsed.companyName || parsed.name || '';
         localStorage.setItem(
           STORAGE_KEYS.USER_PROFILE,
           JSON.stringify({
-            name: parsed.name || parsed.companyName || '',
+            ...parsed,
+            name: parsed.name || companyName,
+            companyName: companyName,
             email: parsed.email || '',
           })
         );
@@ -128,9 +127,19 @@ export const tokenStorage = {
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return null;
+      const resolvedCompanyName =
+        typeof parsed.companyName === 'string' && parsed.companyName.trim()
+          ? parsed.companyName.trim()
+          : typeof parsed.name === 'string' && parsed.name.trim()
+          ? parsed.name.trim()
+          : undefined;
+
       return {
+        id: typeof parsed.id === 'string' ? parsed.id : undefined,
         email: typeof parsed.email === 'string' ? parsed.email : '',
         name: typeof parsed.name === 'string' ? parsed.name : '',
+        companyName: resolvedCompanyName,
+        role: typeof parsed.role === 'string' ? parsed.role : undefined,
       };
     } catch {
       return null;
@@ -140,30 +149,67 @@ export const tokenStorage = {
   setUserProfile(user: CompanyUser): void {
     try {
       if (typeof window === 'undefined') return;
-      // Strictly store only name and email in localStorage - all other attributes are excluded
-      const minimalUser = {
-        name: user.name || user.companyName || '',
+      const companyName = user.companyName || user.name || '';
+      const profileToStore = {
+        id: user.id || '',
+        name: user.name || companyName,
+        companyName: companyName,
         email: user.email || '',
+        role: user.role || '',
       };
-      localStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(minimalUser));
+      localStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(profileToStore));
     } catch (err) {
       console.warn('[tokenStorage] Unable to save user profile to localStorage:', err);
     }
   },
 
   getCompanyDetails(): CompanyDetails | null {
-    // Company details are queried via API and kept in memory, not stored in localStorage
-    return null;
+    try {
+      if (typeof window === 'undefined') return null;
+      const raw = localStorage.getItem(STORAGE_KEYS.COMPANY_DETAILS);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            id: typeof parsed.id === 'string' ? parsed.id : '',
+            companyName:
+              typeof parsed.companyName === 'string'
+                ? parsed.companyName
+                : typeof parsed.name === 'string'
+                ? parsed.name
+                : '',
+            contactEmail:
+              typeof parsed.contactEmail === 'string'
+                ? parsed.contactEmail
+                : typeof parsed.email === 'string'
+                ? parsed.email
+                : '',
+            isActive: parsed.isActive !== false,
+          };
+        }
+      }
+      return null;
+    } catch {
+      return null;
+    }
   },
 
-  setCompanyDetails(_company: CompanyDetails): void {
-    // Explicitly purge from localStorage to prevent storing unneeded company attributes
+  setCompanyDetails(company: CompanyDetails): void {
     try {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem(STORAGE_KEYS.COMPANY_DETAILS);
+      if (typeof window === 'undefined') return;
+      if (company && typeof company === 'object') {
+        localStorage.setItem(
+          STORAGE_KEYS.COMPANY_DETAILS,
+          JSON.stringify({
+            id: company.id || '',
+            companyName: company.companyName || '',
+            contactEmail: company.contactEmail || '',
+            isActive: company.isActive !== false,
+          })
+        );
       }
-    } catch {
-      // Ignore
+    } catch (err) {
+      console.warn('[tokenStorage] Unable to save company details to localStorage:', err);
     }
   },
 

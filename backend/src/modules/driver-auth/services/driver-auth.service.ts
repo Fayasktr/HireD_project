@@ -4,7 +4,7 @@ import { twilioClient } from '../../../config/twilio.config.js';
 import { env } from '../../../config/env.config.js';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../../shared/errors/app.error.js';
 import { DriverRecord, IDriverAuthRepository } from '../repositories/driver-auth.repository.js';
-import { DriverDeviceRegistrationDto, DriverLoginDto, DriverProfile, DriverRegistrationResult, DriverSessionResult, LogoutDriverDto, RefreshDriverTokenDto, RegisterDriverDto, ResetDriverPasswordDto, VerifyDriverPasswordResetOtpDto, VerifyOtpDto } from '../types/driver-auth.types.js';
+import { DriverLoginDto, DriverProfile, DriverRegistrationResult, DriverSessionResult, RefreshDriverTokenDto, RegisterDriverDto, ResetDriverPasswordDto, VerifyDriverPasswordResetOtpDto, VerifyOtpDto } from '../types/driver-auth.types.js';
 import { OnboardingTokenIssuer, onboardingTokenService } from '../../driver-onboarding/services/onboarding-token.service.js';
 import { DriverTokenService, driverTokenService } from './driver-token.service.js';
 import { DriverPasswordResetTokenService, driverPasswordResetTokenService } from './driver-password-reset-token.service.js';
@@ -18,7 +18,7 @@ export interface IDriverAuthService {
   register(dto: RegisterDriverDto): Promise<DriverRegistrationResult>;
   login(dto: DriverLoginDto, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult>;
   refresh(dto: RefreshDriverTokenDto, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult>;
-  logout(dto: LogoutDriverDto): Promise<void>;
+  logout(dto: RefreshDriverTokenDto): Promise<void>;
   getProfile(driverId: string): Promise<DriverProfile>;
 }
 export class DriverAuthService implements IDriverAuthService {
@@ -85,14 +85,12 @@ export class DriverAuthService implements IDriverAuthService {
     // Argon2id protects passwords against modern cracking hardware.
     const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
     const driver = await this.repository.createDriver({ ...dto, email, phone, passwordHash, driverCode: `DRV-${randomUUID().slice(0, 8).toUpperCase()}` });
-    await this.upsertDevice(driver.id, dto);
     return { driverId: driver.id, status: 'PENDING', nextStep: 'VEHICLE', onboardingToken: await this.tokenIssuer.issue(driver.id) };
   }
   async login(dto: DriverLoginDto, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult> {
     const driver = await this.repository.findByEmail(dto.email.toLowerCase().trim());
     if (!driver || !(await argon2.verify(driver.passwordHash, dto.password))) throw new UnauthorizedError('Invalid email or password');
     if (driver.status === 'SUSPENDED') throw new ForbiddenError('Driver account is suspended');
-    await this.upsertDevice(driver.id, dto);
     return this.issueSession(driver, ipAddress, userAgent);
   }
   async refresh(dto: RefreshDriverTokenDto, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult> {
@@ -104,14 +102,9 @@ export class DriverAuthService implements IDriverAuthService {
     }
     if (persistedToken.driver.status === 'SUSPENDED') throw new ForbiddenError('Driver account is suspended');
     if (!(await this.repository.revokeRefreshToken(tokenHash))) throw new UnauthorizedError('Invalid or expired refresh token');
-    await this.upsertDevice(driverId, dto);
     return this.issueSession({ ...persistedToken.driver, passwordHash: '' }, ipAddress, userAgent);
   }
-  async logout(dto: LogoutDriverDto): Promise<void> {
-    if (dto.fcmToken) {
-      const driverId = await this.tokenService.verifyRefreshToken(dto.refreshToken);
-      await this.repository.deactivateDriverDevice(driverId, dto.fcmToken);
-    }
+  async logout(dto: RefreshDriverTokenDto): Promise<void> {
     await this.repository.revokeRefreshToken(this.tokenService.hashRefreshToken(dto.refreshToken));
   }
   async getProfile(driverId: string): Promise<DriverProfile> {
@@ -131,8 +124,5 @@ export class DriverAuthService implements IDriverAuthService {
       refreshToken: refresh.token,
       ...(pendingOnboarding ? { onboardingToken: await this.tokenIssuer.issue(driver.id) } : {}),
     };
-  }
-  private async upsertDevice(driverId: string, dto: DriverDeviceRegistrationDto): Promise<void> {
-    if (dto.fcmToken && dto.platform) await this.repository.upsertDriverDevice(driverId, dto.fcmToken, dto.platform);
   }
 }

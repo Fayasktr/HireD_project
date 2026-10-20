@@ -1,6 +1,5 @@
 import { applicationDefault, cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { getMessaging } from 'firebase-admin/messaging';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -15,4 +14,3 @@ const credential = process.env.FIREBASE_SERVICE_ACCOUNT_JSON
 const app = getApps()[0] ?? initializeApp({ credential });
 
 export const firebaseAuth = getAuth(app);
-export const firebaseMessaging = getMessaging(app);

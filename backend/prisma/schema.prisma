@@ -196,24 +196,8 @@ model Driver {
   tripExpenses          TripExpense[]
   expenseReceiptUploads TripExpenseReceiptUpload[]
   concerns              Concern[]
-  devices               DriverDevice[]
 
   @@map("drivers")
-}
-
-model DriverDevice {
-  id         String    @id @default(uuid()) @db.Uuid
-  driverId   String    @map("driver_id") @db.Uuid
-  fcmToken   String    @unique @map("fcm_token")
-  platform   String    @db.VarChar(10)
-  isActive   Boolean   @default(true) @map("is_active")
-  lastSeenAt DateTime? @map("last_seen_at") @db.Timestamptz(6)
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
-
-  @@index([driverId])
-  @@map("driver_devices")
 }
 
 model DriverAvailability {
@@ -531,3 +515,4 @@ model CompanyLoginLog {
   @@index([loginMethod])
   @@map("company_login_logs")
 }
+

@@ -20,6 +20,7 @@ import { createDriverTripsModule } from './modules/driver-trips/index.js';
 import { createDriverWalletModule } from './modules/driver-wallet/index.js';
 import { createDriverDetailsModule } from './modules/driver-details/index.js';
 import { createCompanyTripRequestsModule, CompanyTripRequestsModule } from './modules/company-trip-requests/index.js';
+import { createDriverNotificationModule } from './modules/driver-notifications/index.js';
 
 export interface AppCustomModules {
   customAuthModule?: AuthModule;
@@ -84,6 +85,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/driver', driverTripsModule.driverRouter);
   app.use('/api/v1/driver/wallet', createDriverWalletModule().router);
   app.use('/api/v1/driver', createDriverDetailsModule().router);
+  app.use('/api/v1/dev/notifications', createDriverNotificationModule().router);
 
   // Scaffolding Health Check Endpoint (Verifies Database Liveness)
   app.get('/health', async (_req: Request, res: Response) => {

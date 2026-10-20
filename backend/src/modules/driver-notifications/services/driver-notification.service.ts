@@ -1,6 +1,6 @@
 import { Messaging } from 'firebase-admin/messaging';
 import { firebaseMessaging } from '../../../config/firebase.config.js';
-import { DriverDeviceToken, IDriverDeviceRepository } from '../repositories/driver-device.repository.js';
+import { ActiveDriverRecipient, DriverDeviceToken, IDriverDeviceRepository } from '../repositories/driver-device.repository.js';
 
 const FCM_BATCH_SIZE = 500;
 const INVALID_FCM_CODES = new Set([
@@ -25,6 +25,22 @@ export class DriverNotificationService {
     for (let index = 0; index < devices.length; index += FCM_BATCH_SIZE) {
       await this.sendBatch(devices.slice(index, index + FCM_BATCH_SIZE), message);
     }
+  }
+
+  async getActiveDriverRecipients(): Promise<ActiveDriverRecipient[]> {
+    return this.repository.findActiveDriverRecipients();
+  }
+
+  async sendToActiveDrivers(message: DriverPushMessage, driverIds?: string[]): Promise<{ recipientCount: number; deviceCount: number }> {
+    const recipients = await this.getActiveDriverRecipients();
+    const selectedRecipients = driverIds?.length
+      ? recipients.filter((recipient) => driverIds.includes(recipient.id))
+      : recipients;
+    await Promise.all(selectedRecipients.map((recipient) => this.sendToDriver(recipient.id, message)));
+    return {
+      recipientCount: selectedRecipients.length,
+      deviceCount: selectedRecipients.reduce((total, recipient) => total + recipient.deviceCount, 0),
+    };
   }
 
   async pruneStaleDevices(now = new Date()): Promise<number> {

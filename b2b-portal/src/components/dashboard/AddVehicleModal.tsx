@@ -8,9 +8,6 @@ import {
   Zap,
   Fuel,
   Sparkles,
-  ShieldCheck,
-  Minus,
-  Plus,
   Users,
 } from 'lucide-react';
 import type {
@@ -18,7 +15,6 @@ import type {
   VehicleCategory,
   VehicleTransmission,
   VehicleFuelType,
-  VehicleStatus,
 } from './fleetTypes';
 
 export interface AddVehicleModalProps {
@@ -108,11 +104,6 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
   const [fuelType, setFuelType] = useState<VehicleFuelType>(
     editingVehicle?.fuelType || 'diesel'
   );
-  const [seatingCapacity, setSeatingCapacity] = useState<number>(
-    editingVehicle?.seatingCapacity || 7
-  );
-  const [status, setStatus] = useState<VehicleStatus>(editingVehicle?.status || 'available');
-  const [notes, setNotes] = useState(editingVehicle?.notes || '');
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -128,13 +119,6 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
 
   const handleCategorySelect = (cat: VehicleCategory) => {
     setVehicleType(cat);
-    if (!editingVehicle) {
-      setSeatingCapacity(CATEGORY_CONFIG[cat].defaultSeats);
-    }
-  };
-
-  const handleSeatChange = (delta: number) => {
-    setSeatingCapacity((prev) => Math.max(1, Math.min(30, prev + delta)));
   };
 
   const validate = (): boolean => {
@@ -156,10 +140,6 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
       errs.makeAndModel = 'Make & Model must be at least 3 characters';
     }
 
-    if (!seatingCapacity || seatingCapacity < 1 || seatingCapacity > 30) {
-      errs.seatingCapacity = 'Enter capacity between 1 and 30';
-    }
-
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -177,10 +157,10 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
       vehicleType,
       transmission,
       fuelType,
-      seatingCapacity: Number(seatingCapacity),
-      status,
+      seatingCapacity: editingVehicle?.seatingCapacity || CATEGORY_CONFIG[vehicleType]?.defaultSeats || 4,
+      status: editingVehicle?.status || 'available',
       addedAt: editingVehicle?.addedAt || new Date().toISOString().split('T')[0],
-      notes: notes.trim() || undefined,
+      notes: editingVehicle?.notes,
     };
 
     setTimeout(() => {
@@ -221,7 +201,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
 
       {/* 2. Modal Form Body */}
       <form onSubmit={handleSubmit} className="fleet-modal-body">
-        {/* Row 1: Vehicle Category / Body Type (Directly from reference) */}
+        {/* Row 1: Vehicle Category / Body Type */}
         <div className="fleet-form-group">
           <div className="fleet-category-header-row">
             <span className="fleet-category-header-title">
@@ -342,55 +322,8 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
           </div>
         </div>
 
-        {/* Row 3: Seating Capacity + Transmission */}
+        {/* Row 3: Transmission & Powertrain */}
         <div className="fleet-form-row">
-          {/* Seating Capacity */}
-          <div className="fleet-form-group">
-            <label className="fleet-label">
-              <span>Seating Capacity (Excl. Chauffeur)</span>
-              <span className="fleet-label-req">*</span>
-            </label>
-            <div className="fleet-stepper-row">
-              <div className="fleet-stepper-box">
-                <button
-                  type="button"
-                  onClick={() => handleSeatChange(-1)}
-                  className="fleet-stepper-btn"
-                  title="Decrease seats"
-                >
-                  <Minus size={13} />
-                </button>
-                <span className="fleet-stepper-val">{seatingCapacity}</span>
-                <button
-                  type="button"
-                  onClick={() => handleSeatChange(1)}
-                  className="fleet-stepper-btn"
-                  title="Increase seats"
-                >
-                  <Plus size={13} />
-                </button>
-              </div>
-
-              <div style={{ display: 'flex', gap: '5px' }}>
-                {[4, 5, 7, 12].map((num) => (
-                  <button
-                    key={num}
-                    type="button"
-                    onClick={() => setSeatingCapacity(num)}
-                    className={`fleet-seat-chip ${seatingCapacity === num ? 'active' : ''}`}
-                  >
-                    {num} Pax
-                  </button>
-                ))}
-              </div>
-            </div>
-            {errors.seatingCapacity && (
-              <span className="fleet-input-error-msg">
-                <AlertCircle size={12} /> {errors.seatingCapacity}
-              </span>
-            )}
-          </div>
-
           {/* Transmission */}
           <div className="fleet-form-group">
             <label className="fleet-label">
@@ -414,102 +347,39 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
               })}
             </div>
           </div>
-        </div>
 
-        {/* Row 4: Powertrain & Fuel Type */}
-        <div className="fleet-form-group">
-          <label className="fleet-label">
-            <span>Powertrain &amp; Fuel Type</span>
-            <span className="fleet-label-req">*</span>
-          </label>
-          <div className="fleet-fuel-grid">
-            {(
-              [
-                { type: 'diesel', label: 'Diesel', icon: Fuel },
-                { type: 'petrol', label: 'Petrol', icon: Fuel },
-                { type: 'electric', label: 'Electric (EV)', icon: Zap },
-                { type: 'cng', label: 'CNG Green', icon: Zap },
-              ] as const
-            ).map((f) => {
-              const IconComponent = f.icon;
-              const isSelected = fuelType === f.type;
-              return (
-                <button
-                  key={f.type}
-                  type="button"
-                  onClick={() => setFuelType(f.type)}
-                  className={`fleet-fuel-btn ${isSelected ? 'active' : ''}`}
-                >
-                  <IconComponent size={14} />
-                  <span>{f.label}</span>
-                </button>
-              );
-            })}
+          {/* Powertrain & Fuel Type */}
+          <div className="fleet-form-group">
+            <label className="fleet-label">
+              <span>Powertrain &amp; Fuel Type</span>
+              <span className="fleet-label-req">*</span>
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
+              {(
+                [
+                  { type: 'diesel', label: 'Diesel', icon: Fuel },
+                  { type: 'petrol', label: 'Petrol', icon: Fuel },
+                  { type: 'electric', label: 'EV', icon: Zap },
+                  { type: 'cng', label: 'CNG', icon: Zap },
+                ] as const
+              ).map((f) => {
+                const IconComponent = f.icon;
+                const isSelected = fuelType === f.type;
+                return (
+                  <button
+                    key={f.type}
+                    type="button"
+                    onClick={() => setFuelType(f.type)}
+                    className={`fleet-fuel-btn ${isSelected ? 'active' : ''}`}
+                    style={{ height: '40px', padding: '0 4px', fontSize: '11px' }}
+                  >
+                    <IconComponent size={13} />
+                    <span>{f.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
-
-        {/* Row 5: Operational Status */}
-        <div className="fleet-form-group">
-          <label className="fleet-label">
-            <span>Operational Dispatch Status</span>
-          </label>
-          <div className="fleet-status-grid">
-            {(
-              [
-                { val: 'available', label: 'Available (Ready)' },
-                { val: 'on_trip', label: 'On Active Trip' },
-                { val: 'maintenance', label: 'In Maintenance' },
-              ] as const
-            ).map((st) => {
-              const isSelected = status === st.val;
-              return (
-                <button
-                  key={st.val}
-                  type="button"
-                  onClick={() => setStatus(st.val)}
-                  className={`fleet-status-btn ${isSelected ? `active-${st.val}` : ''}`}
-                >
-                  {isSelected && <Check size={13} />}
-                  <span>{st.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Row 6: Internal Fleet Notes */}
-        <div className="fleet-form-group">
-          <label className="fleet-label">
-            <span>Internal Fleet Notes (Optional)</span>
-          </label>
-          <input
-            type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="e.g. Assigned to Airport Executive Shuttle, Fastag active, comprehensive insurance"
-            className="fleet-input"
-          />
-        </div>
-
-        {/* Informational Compliance Badge */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            padding: '10px 14px',
-            backgroundColor: '#ECFDF5',
-            border: '1px solid #A7F3D0',
-            borderRadius: '9px',
-            fontSize: '11.5px',
-            color: '#065F46',
-            fontWeight: 500,
-          }}
-        >
-          <ShieldCheck size={16} color="#059669" style={{ flexShrink: 0 }} />
-          <span>
-            Registered vehicles automatically sync with your Corporate Booking &amp; Dispatch Desk.
-          </span>
         </div>
       </form>
 

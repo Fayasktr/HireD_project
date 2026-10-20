@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { CompanyTripRequestsService } from '../../src/modules/company-trip-requests/services/company-trip-requests.service.js';
+import { OrderCodeService } from '../../src/modules/company-trip-requests/services/order-code.service.js';
+import { TripRequestScheduleService } from '../../src/modules/company-trip-requests/services/trip-request-schedule.service.js';
 import { InMemoryCompanyTripRequestsRepository } from '../helpers/in-memory-company-trip-requests.repository.js';
 import { OrderStatus, OrderSource } from '../../src/modules/company-trip-requests/types/company-trip-requests.types.js';
 import { NotFoundError, BadRequestError, VehicleAlreadyRequestedError } from '../../src/shared/errors/app.error.js';
@@ -19,7 +21,12 @@ describe('CompanyTripRequestsService Unit Tests', () => {
 
   beforeEach(() => {
     repository = new InMemoryCompanyTripRequestsRepository();
-    service = new CompanyTripRequestsService(repository);
+    service = new CompanyTripRequestsService(
+      repository,
+      { findAvailableById: async () => null },
+      new TripRequestScheduleService(repository),
+      new OrderCodeService(repository)
+    );
   });
 
   it('creates a trip request with status RECEIVED and source B2B_PORTAL', async () => {
@@ -64,8 +71,10 @@ describe('CompanyTripRequestsService Unit Tests', () => {
   it('rejects a second active request for the same vehicle and scheduled time', async () => {
     const schedule = getFutureSchedule();
     const vehicleId = 'd64a3888-87db-4b38-983c-ec4cca6f5461';
-    const vehicleService = new CompanyTripRequestsService(repository, {
-      findAvailableById: async () => ({
+    const vehicleService = new CompanyTripRequestsService(
+      repository,
+      {
+        findAvailableById: async () => ({
           id: vehicleId,
           vehicleType: 'suv',
           transmission: 'automatic',
@@ -78,7 +87,10 @@ describe('CompanyTripRequestsService Unit Tests', () => {
           updatedAt: new Date(),
           deletedAt: null,
         }),
-    });
+      },
+      new TripRequestScheduleService(repository),
+      new OrderCodeService(repository)
+    );
     const payload = {
       pickupAddress: 'Infopark Phase 2, Kakkanad, Kochi',
       pickupLatitude: 9.9312,

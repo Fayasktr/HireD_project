@@ -1,7 +1,8 @@
-import { BadRequestError, NotFoundError, OrderCodeConflictError, VehicleAlreadyRequestedError } from '../../../shared/errors/app.error.js';
+import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error.js';
 import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
 import { ICompanyVehicleLookupRepository } from '../../company-vehicles/repositories/company-vehicles.repository.js';
-import { parseLocalSchedule } from '../../../shared/utils/schedule-date.util.js';
+import { OrderCodeService } from './order-code.service.js';
+import { TripRequestScheduleService } from './trip-request-schedule.service.js';
 import {
   CompanyTripRequestEntity,
   CreateCompanyTripRequestDto,
@@ -9,16 +10,15 @@ import {
   ListCompanyTripRequestsQuery,
   OrderStatus,
   OrderSource,
-  CreateOrderRepoInput,
 } from '../types/company-trip-requests.types.js';
 import { createCompanyTripRequestSchema } from '../validations/company-trip-requests.validation.js';
 
 export class CompanyTripRequestsService {
   constructor(
     private readonly repository: ICompanyTripRequestsRepository,
-    private readonly vehicleLookupRepository: ICompanyVehicleLookupRepository = {
-      findAvailableById: async () => null,
-    }
+    private readonly vehicleLookupRepository: ICompanyVehicleLookupRepository,
+    private readonly scheduleService: TripRequestScheduleService,
+    private readonly orderCodeService: OrderCodeService
   ) {}
 
   private async getCompanyVehicle(companyId: string, vehicleId: string) {
@@ -31,54 +31,6 @@ export class CompanyTripRequestsService {
     return vehicle;
   }
 
-  // parse combined date and time
-  private parseSchedule(date: string, time: string): Date {
-    const parsed = parseLocalSchedule(date, time);
-
-    if (!parsed) {
-      throw new BadRequestError('Invalid date or time provided');
-    }
-
-    return parsed;
-  }
-
-  // generate order code
-  private async generateOrderCode(): Promise<string> {
-    const now = new Date();
-    const yy = String(now.getFullYear()).slice(-2);
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const dd = String(now.getDate()).padStart(2, '0');
-    const prefix = `ORD-${yy}${mm}${dd}-`;
-
-    const latestCode = await this.repository.findLatestCodeByPrefix(prefix);
-    let nextSeq = 1;
-
-    if (latestCode) {
-      const parts = latestCode.split('-');
-      const lastSeq = parseInt(parts[parts.length - 1], 10);
-      if (!isNaN(lastSeq)) {
-        nextSeq = lastSeq + 1;
-      }
-    }
-
-    const seqFormatted = String(nextSeq).padStart(4, '0');
-    return `${prefix}${seqFormatted}`;
-  }
-
-  private async createWithGeneratedCode(
-    data: Omit<CreateOrderRepoInput, 'code'>
-  ): Promise<CompanyTripRequestEntity> {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      try {
-        return await this.repository.create({ ...data, code: await this.generateOrderCode() });
-      } catch (error) {
-        if (!(error instanceof OrderCodeConflictError) || attempt === 2) throw error;
-      }
-    }
-
-    throw new OrderCodeConflictError();
-  }
-
   // submit new trip request
   public async createTripRequest(
     companyId: string,
@@ -87,16 +39,16 @@ export class CompanyTripRequestsService {
     const vehicle = dto.vehicleId
       ? await this.getCompanyVehicle(companyId, dto.vehicleId)
       : null;
-    const scheduledAt = this.parseSchedule(dto.date, dto.time);
-    if (vehicle && await this.repository.findActiveByVehicleAndSchedule(companyId, vehicle.id, scheduledAt)) {
-      throw new VehicleAlreadyRequestedError();
+    const scheduledAt = this.scheduleService.parse(dto.date, dto.time);
+    if (vehicle) {
+      await this.scheduleService.ensureVehicleIsAvailable(companyId, vehicle.id, scheduledAt);
     }
     const notes = dto.notes ?? dto.note ?? null;
     const tripType = dto.tripType
       ? dto.tripType.trim().toUpperCase().replace(/\s+/g, '_')
       : 'POINT_TO_POINT';
 
-    return this.createWithGeneratedCode({
+    return this.orderCodeService.createWithUniqueCode({
       companyId,
       status: OrderStatus.RECEIVED,
       source: OrderSource.B2B_PORTAL,
@@ -164,7 +116,7 @@ export class CompanyTripRequestsService {
   ): Promise<CompanyTripRequestEntity> {
     let scheduledAt: Date | null = null;
     if (dto.date && dto.time) {
-      scheduledAt = this.parseSchedule(dto.date, dto.time);
+      scheduledAt = this.scheduleService.parse(dto.date, dto.time);
     }
 
     const notes = dto.notes ?? dto.note ?? null;
@@ -172,7 +124,7 @@ export class CompanyTripRequestsService {
       ? dto.tripType.trim().toUpperCase().replace(/\s+/g, '_')
       : 'POINT_TO_POINT';
 
-    return this.createWithGeneratedCode({
+    return this.orderCodeService.createWithUniqueCode({
       companyId,
       status: OrderStatus.DRAFT,
       source: OrderSource.B2B_PORTAL,
@@ -212,18 +164,18 @@ export class CompanyTripRequestsService {
 
     let scheduledAt = existing.scheduledAt;
     if (dto.date && dto.time) {
-      scheduledAt = this.parseSchedule(dto.date, dto.time);
+      scheduledAt = this.scheduleService.parse(dto.date, dto.time);
     } else if (dto.date && existing.scheduledAt) {
       const prev = existing.scheduledAt;
       const hours = String(prev.getHours()).padStart(2, '0');
       const minutes = String(prev.getMinutes()).padStart(2, '0');
-      scheduledAt = this.parseSchedule(dto.date, `${hours}:${minutes}`);
+      scheduledAt = this.scheduleService.parse(dto.date, `${hours}:${minutes}`);
     } else if (dto.time && existing.scheduledAt) {
       const prev = existing.scheduledAt;
       const y = prev.getFullYear();
       const m = String(prev.getMonth() + 1).padStart(2, '0');
       const d = String(prev.getDate()).padStart(2, '0');
-      scheduledAt = this.parseSchedule(`${y}-${m}-${d}`, dto.time);
+      scheduledAt = this.scheduleService.parse(`${y}-${m}-${d}`, dto.time);
     }
 
     const tripType = dto.tripType
@@ -315,12 +267,12 @@ export class CompanyTripRequestsService {
       throw new BadRequestError('Validation failed for submitting draft', issues);
     }
 
-    const scheduledAt = this.parseSchedule(validation.data.date, validation.data.time);
+    const scheduledAt = this.scheduleService.parse(validation.data.date, validation.data.time);
     const vehicle = validation.data.vehicleId
       ? await this.getCompanyVehicle(companyId, validation.data.vehicleId)
       : null;
-    if (vehicle && await this.repository.findActiveByVehicleAndSchedule(companyId, vehicle.id, scheduledAt, id)) {
-      throw new VehicleAlreadyRequestedError();
+    if (vehicle) {
+      await this.scheduleService.ensureVehicleIsAvailable(companyId, vehicle.id, scheduledAt, id);
     }
     const finalTripType = validation.data.tripType
       ? validation.data.tripType.trim().toUpperCase().replace(/\s+/g, '_')

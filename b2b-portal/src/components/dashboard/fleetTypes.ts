@@ -1,4 +1,11 @@
-export type VehicleCategory = 'hatchback' | 'sedan' | 'suv' | 'mpv' | 'luxury';
+export type VehicleCategory =
+  | 'sedan'
+  | 'suv'
+  | 'luxury'
+  | 'hatchback'
+  | 'van'
+  | 'mpv';
+
 export type VehicleTransmission = 'manual' | 'automatic';
 export type VehicleFuelType = 'petrol' | 'diesel' | 'electric' | 'cng';
 export type VehicleStatus = 'available' | 'on_trip' | 'maintenance';
@@ -10,7 +17,7 @@ export interface CompanyVehicle {
   vehicleType: VehicleCategory;
   transmission: VehicleTransmission;
   fuelType: VehicleFuelType;
-  seatingCapacity: number;     // e.g. 4, 5, 6, 7
+  seatingCapacity: number;     // e.g. 4, 5, 7, 12
   status: VehicleStatus;
   addedAt?: string;
   vin?: string;
@@ -22,7 +29,7 @@ export const INITIAL_COMPANY_VEHICLES: CompanyVehicle[] = [
     id: 'veh-1',
     registrationNumber: 'KA-01-MJ-4920',
     makeAndModel: 'Toyota Innova Crysta 2.4 ZX',
-    vehicleType: 'mpv',
+    vehicleType: 'suv',
     transmission: 'automatic',
     fuelType: 'diesel',
     seatingCapacity: 7,
@@ -65,5 +72,17 @@ export const INITIAL_COMPANY_VEHICLES: CompanyVehicle[] = [
     status: 'maintenance',
     addedAt: '2026-08-10',
     notes: 'Scheduled 30,000 km routine brake inspection & tire rotation',
+  },
+  {
+    id: 'veh-5',
+    registrationNumber: 'KA-02-VC-7721',
+    makeAndModel: 'Force Urbania Premium Executive 12S',
+    vehicleType: 'van',
+    transmission: 'manual',
+    fuelType: 'diesel',
+    seatingCapacity: 12,
+    status: 'available',
+    addedAt: '2026-10-10',
+    notes: 'Campus inter-hub shuttle & delegation group transit',
   },
 ];

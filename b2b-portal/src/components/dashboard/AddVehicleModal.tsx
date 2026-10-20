@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Minus,
   Plus,
+  Users,
 } from 'lucide-react';
 import type {
   CompanyVehicle,
@@ -27,16 +28,61 @@ export interface AddVehicleModalProps {
   editingVehicle?: CompanyVehicle | null;
 }
 
-const CATEGORY_CONFIG: Record<
-  VehicleCategory,
-  { defaultSeats: number; label: string; icon: typeof CarFront }
-> = {
-  sedan: { defaultSeats: 4, label: 'Sedan', icon: CarFront },
-  suv: { defaultSeats: 5, label: 'SUV', icon: Car },
-  mpv: { defaultSeats: 7, label: 'MPV', icon: Car },
-  luxury: { defaultSeats: 4, label: 'Luxury', icon: Sparkles },
-  hatchback: { defaultSeats: 4, label: 'Hatchback', icon: CarFront },
+interface CategoryConfigItem {
+  defaultSeats: number;
+  title: string;
+  subtitle: string;
+  isCommon?: boolean;
+  icon: React.ComponentType<{ size?: number; className?: string; color?: string }>;
+}
+
+const CATEGORY_CONFIG: Record<VehicleCategory, CategoryConfigItem> = {
+  sedan: {
+    defaultSeats: 4,
+    title: 'Executive Sedan',
+    subtitle: 'Honda City, Dzire, Verna, Camry, Ciaz',
+    icon: CarFront,
+  },
+  suv: {
+    defaultSeats: 7,
+    title: 'SUV / MUV',
+    subtitle: 'Innova Crysta / Hycross, Fortuner, XUV700, Creta',
+    isCommon: true,
+    icon: Car,
+  },
+  luxury: {
+    defaultSeats: 4,
+    title: 'Luxury / Premium',
+    subtitle: 'Mercedes E/C-Class, BMW 3/5 Series, Audi A4/A6',
+    icon: Sparkles,
+  },
+  hatchback: {
+    defaultSeats: 4,
+    title: 'Hatchback / Compact',
+    subtitle: 'Swift, Baleno, i20, Tiago, Altroz',
+    icon: CarFront,
+  },
+  van: {
+    defaultSeats: 12,
+    title: 'Commercial Van / Shuttle',
+    subtitle: 'Force Urbania, Traveller 12-16S, Toyota HiAce',
+    icon: Users,
+  },
+  mpv: {
+    defaultSeats: 7,
+    title: 'SUV / MUV',
+    subtitle: 'Innova Crysta / Hycross, Fortuner, XUV700, Creta',
+    icon: Car,
+  },
 };
+
+const DISPLAY_CATEGORIES: VehicleCategory[] = [
+  'sedan',
+  'suv',
+  'luxury',
+  'hatchback',
+  'van',
+];
 
 interface VehicleFormContentProps {
   editingVehicle?: CompanyVehicle | null;
@@ -54,16 +100,16 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
   );
   const [makeAndModel, setMakeAndModel] = useState(editingVehicle?.makeAndModel || '');
   const [vehicleType, setVehicleType] = useState<VehicleCategory>(
-    editingVehicle?.vehicleType || 'sedan'
+    editingVehicle?.vehicleType === 'mpv' ? 'suv' : editingVehicle?.vehicleType || 'suv'
   );
   const [transmission, setTransmission] = useState<VehicleTransmission>(
     editingVehicle?.transmission || 'automatic'
   );
   const [fuelType, setFuelType] = useState<VehicleFuelType>(
-    editingVehicle?.fuelType || 'petrol'
+    editingVehicle?.fuelType || 'diesel'
   );
   const [seatingCapacity, setSeatingCapacity] = useState<number>(
-    editingVehicle?.seatingCapacity || 4
+    editingVehicle?.seatingCapacity || 7
   );
   const [status, setStatus] = useState<VehicleStatus>(editingVehicle?.status || 'available');
   const [notes, setNotes] = useState(editingVehicle?.notes || '');
@@ -88,7 +134,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
   };
 
   const handleSeatChange = (delta: number) => {
-    setSeatingCapacity((prev) => Math.max(1, Math.min(20, prev + delta)));
+    setSeatingCapacity((prev) => Math.max(1, Math.min(30, prev + delta)));
   };
 
   const validate = (): boolean => {
@@ -110,8 +156,8 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
       errs.makeAndModel = 'Make & Model must be at least 3 characters';
     }
 
-    if (!seatingCapacity || seatingCapacity < 1 || seatingCapacity > 20) {
-      errs.seatingCapacity = 'Enter capacity between 1 and 20';
+    if (!seatingCapacity || seatingCapacity < 1 || seatingCapacity > 30) {
+      errs.seatingCapacity = 'Enter capacity between 1 and 30';
     }
 
     setErrors(errs);
@@ -175,7 +221,66 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
 
       {/* 2. Modal Form Body */}
       <form onSubmit={handleSubmit} className="fleet-modal-body">
-        {/* Row 1: Make & Model + Registration Plate */}
+        {/* Row 1: Vehicle Category / Body Type (Directly from reference) */}
+        <div className="fleet-form-group">
+          <div className="fleet-category-header-row">
+            <span className="fleet-category-header-title">
+              SELECT VEHICLE CATEGORY / BODY TYPE
+            </span>
+            <span className="fleet-category-header-helper">
+              Determines driver license class &amp; handling skill
+            </span>
+          </div>
+
+          <div className="fleet-category-grid">
+            {DISPLAY_CATEGORIES.map((cat) => {
+              const config = CATEGORY_CONFIG[cat];
+              const isSelected = vehicleType === cat || (cat === 'suv' && vehicleType === 'mpv');
+              const IconComp = config.icon;
+
+              return (
+                <div
+                  key={cat}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleCategorySelect(cat)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleCategorySelect(cat);
+                    }
+                  }}
+                  className={`fleet-category-card ${isSelected ? 'active' : ''}`}
+                >
+                  {config.isCommon && (
+                    <div className="fleet-common-badge">
+                      COMMON FLEET
+                    </div>
+                  )}
+
+                  <div className="fleet-category-top-row">
+                    <div className="fleet-category-icon-box">
+                      <IconComp size={16} />
+                    </div>
+
+                    <div className="fleet-category-radio">
+                      {isSelected && <Check size={11} strokeWidth={3} />}
+                    </div>
+                  </div>
+
+                  <div className="fleet-category-card-name">
+                    {config.title}
+                  </div>
+                  <div className="fleet-category-card-desc">
+                    {config.subtitle}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Row 2: Make & Model + Registration Plate */}
         <div className="fleet-form-row">
           {/* Make & Model */}
           <div className="fleet-form-group">
@@ -192,7 +297,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
                   setErrors((prev) => ({ ...prev, makeAndModel: '' }));
                 }
               }}
-              placeholder="e.g. Toyota Innova Crysta"
+              placeholder="e.g. Toyota Innova Crysta / Fortuner"
               className={`fleet-input ${errors.makeAndModel ? 'has-error' : ''}`}
             />
             {errors.makeAndModel && (
@@ -237,37 +342,6 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
           </div>
         </div>
 
-        {/* Row 2: Category Selector */}
-        <div className="fleet-form-group">
-          <label className="fleet-label">
-            <span>Vehicle Category</span>
-            <span className="fleet-label-req">*</span>
-          </label>
-          <div className="fleet-category-grid">
-            {(['sedan', 'suv', 'mpv', 'luxury', 'hatchback'] as VehicleCategory[]).map((cat) => {
-              const isSelected = vehicleType === cat;
-              const IconComp = CATEGORY_CONFIG[cat].icon;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => handleCategorySelect(cat)}
-                  className={`fleet-category-card ${isSelected ? 'active' : ''}`}
-                >
-                  <IconComp
-                    size={16}
-                    color={isSelected ? '#3B50F0' : '#64748B'}
-                  />
-                  <span className="fleet-category-card-name">{CATEGORY_CONFIG[cat].label}</span>
-                  <span className="fleet-category-card-seats">
-                    {CATEGORY_CONFIG[cat].defaultSeats} Seats
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
         {/* Row 3: Seating Capacity + Transmission */}
         <div className="fleet-form-row">
           {/* Seating Capacity */}
@@ -298,7 +372,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
               </div>
 
               <div style={{ display: 'flex', gap: '5px' }}>
-                {[4, 5, 7].map((num) => (
+                {[4, 5, 7, 12].map((num) => (
                   <button
                     key={num}
                     type="button"
@@ -351,9 +425,9 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
           <div className="fleet-fuel-grid">
             {(
               [
-                { type: 'electric', label: 'Electric (EV)', icon: Zap },
-                { type: 'petrol', label: 'Petrol', icon: Fuel },
                 { type: 'diesel', label: 'Diesel', icon: Fuel },
+                { type: 'petrol', label: 'Petrol', icon: Fuel },
+                { type: 'electric', label: 'Electric (EV)', icon: Zap },
                 { type: 'cng', label: 'CNG Green', icon: Zap },
               ] as const
             ).map((f) => {

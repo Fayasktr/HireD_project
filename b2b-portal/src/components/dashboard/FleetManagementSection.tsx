@@ -142,6 +142,24 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
     }
   };
 
+  const getCategoryLabel = (cat: VehicleCategory) => {
+    switch (cat) {
+      case 'sedan':
+        return 'Executive Sedan';
+      case 'suv':
+      case 'mpv':
+        return 'SUV / MUV';
+      case 'luxury':
+        return 'Luxury / Premium';
+      case 'hatchback':
+        return 'Hatchback / Compact';
+      case 'van':
+        return 'Commercial Van / Shuttle';
+      default:
+        return cat;
+    }
+  };
+
   const getFuelBadge = (fuel: VehicleFuelType) => {
     switch (fuel) {
       case 'electric':
@@ -364,11 +382,11 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
               className="fleet-filter-select"
             >
               <option value="all">All Categories</option>
-              <option value="sedan">Sedan</option>
-              <option value="suv">SUV</option>
-              <option value="mpv">MPV</option>
-              <option value="luxury">Luxury</option>
-              <option value="hatchback">Hatchback</option>
+              <option value="sedan">Executive Sedan</option>
+              <option value="suv">SUV / MUV</option>
+              <option value="luxury">Luxury / Premium</option>
+              <option value="hatchback">Hatchback / Compact</option>
+              <option value="van">Commercial Van / Shuttle</option>
             </select>
 
             {/* Reset Filter Button */}
@@ -393,7 +411,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
               <thead>
                 <tr>
                   <th className="min-w-[240px]">Vehicle &amp; Registration</th>
-                  <th className="w-28">Category</th>
+                  <th className="w-36">Category</th>
                   <th className="min-w-[170px]">Powertrain &amp; Specs</th>
                   <th className="w-24">Capacity</th>
                   <th className="w-32 text-center">Status</th>
@@ -434,8 +452,8 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
 
                     {/* Category */}
                     <td>
-                      <span className="capitalize font-semibold text-slate-800 text-xs">
-                        {vehicle.vehicleType}
+                      <span className="font-semibold text-slate-800 text-xs">
+                        {getCategoryLabel(vehicle.vehicleType)}
                       </span>
                     </td>
 

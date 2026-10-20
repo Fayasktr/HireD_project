@@ -15,6 +15,7 @@ import {
   AdminOrderDetailTripDto,
   AdminOrderDetailEntity,
   AdminOrderEntity,
+  AdminTripEntity,
   AcceptOrderRepoInput,
   AdjustFareRepoInput,
   CountTriageOrdersParams,
@@ -25,6 +26,8 @@ import {
   FindTriageOrdersParams,
   IAdminOrdersRepository,
   OrderStatus,
+  ReassignTripRepoInput,
+  ReassignedTripDriverDto,
   RejectOrderRepoInput,
   SuggestedDriverDto,
   TriageCompanySummaryDto,
@@ -35,6 +38,8 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
   private companies = new Map<string, AdminCompanySummaryDto>();
   private orders = new Map<string, AdminOrderEntity>();
   private orderTrips = new Map<string, { status: string }>();
+  private trips = new Map<string, AdminTripEntity>();
+
   private drivers = new Map<string, {
     id: string;
     driverCode: string;
@@ -91,6 +96,10 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     this.drivers.set(driver.id, driver);
   }
 
+  public seedTrip(trip: AdminTripEntity): void {
+    this.trips.set(trip.id, trip);
+  }
+
   public seedDetailedTrip(orderId: string, trip: {
     id: string;
     code: string;
@@ -105,6 +114,19 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
   }): void {
     this.detailedTrips.set(orderId, trip);
     this.orderTrips.set(orderId, { status: trip.status });
+    this.trips.set(
+      trip.id,
+      new AdminTripEntity({
+        id: trip.id,
+        code: trip.code,
+        orderId,
+        driverId: trip.driverId,
+        status: trip.status,
+        scheduledAt: trip.scheduledAt,
+        notes: null,
+        closureNote: null,
+      })
+    );
   }
 
   public getAllOrders(): AdminOrderEntity[] {
@@ -117,6 +139,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     this.orderTrips.clear();
     this.drivers.clear();
     this.detailedTrips.clear();
+    this.trips.clear();
   }
 
   public async findCompanyById(companyId: string): Promise<AdminCompanySummaryDto | null> {
@@ -737,7 +760,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
 
     this.orders.set(orderId, updatedOrder);
 
-    // Register trip in orderTrips and detailedTrips
+    // Register trip in orderTrips, detailedTrips, and trips
     this.orderTrips.set(orderId, { status: 'ASSIGNED' });
     this.detailedTrips.set(orderId, {
       id: tripId,
@@ -751,6 +774,19 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       startedAt: null,
       completedAt: null,
     });
+    this.trips.set(
+      tripId,
+      new AdminTripEntity({
+        id: tripId,
+        code: tripCode,
+        orderId,
+        driverId: input.driverId,
+        status: 'ASSIGNED',
+        scheduledAt: input.scheduledAt,
+        notes: null,
+        closureNote: null,
+      })
+    );
 
     // Also update driver's active trips in this.drivers if present
     const driver = this.drivers.get(input.driverId);
@@ -780,5 +816,88 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       },
     };
   }
+
+  public async findTripById(tripId: string): Promise<AdminTripEntity | null> {
+    return this.trips.get(tripId) ?? null;
+  }
+
+  public async reassignTripDriver(
+    tripId: string,
+    input: ReassignTripRepoInput
+  ): Promise<{ trip: AdminTripEntity; newDriver: ReassignedTripDriverDto }> {
+    const existing = this.trips.get(tripId);
+    if (!existing) {
+      throw new Error(`Trip ${tripId} not found in in-memory repository`);
+    }
+
+    const driver = this.drivers.get(input.newDriverId);
+    if (!driver) {
+      throw new Error(`Driver ${input.newDriverId} not found in in-memory repository`);
+    }
+
+    const combinedNotes = existing.notes
+      ? `${existing.notes}\n${input.auditNote}`
+      : input.auditNote;
+
+    const updatedTrip = new AdminTripEntity({
+      id: existing.id,
+      code: existing.code,
+      orderId: existing.orderId,
+      driverId: input.newDriverId,
+      status: existing.status,
+      scheduledAt: existing.scheduledAt,
+      notes: combinedNotes,
+      closureNote: existing.closureNote,
+    });
+
+    this.trips.set(tripId, updatedTrip);
+
+    // Also update detailedTrips if it exists
+    for (const [orderId, detailed] of this.detailedTrips.entries()) {
+      if (detailed.id === tripId) {
+        this.detailedTrips.set(orderId, {
+          ...detailed,
+          driverId: input.newDriverId,
+          driverName: driver.fullName,
+          driverPhone: driver.phone,
+          vehicleNumber: driver.vehicleNumber,
+        });
+      }
+    }
+
+    // Also update driver trips in this.drivers
+    const oldDriver = this.drivers.get(existing.driverId);
+    if (oldDriver && oldDriver.trips) {
+      oldDriver.trips = oldDriver.trips.filter((t) => t.id !== tripId);
+    }
+
+    if (driver.trips) {
+      driver.trips.push({
+        id: tripId,
+        status: existing.status,
+        scheduledAt: existing.scheduledAt,
+      });
+    } else {
+      driver.trips = [
+        {
+          id: tripId,
+          status: existing.status,
+          scheduledAt: existing.scheduledAt,
+        },
+      ];
+    }
+
+    return {
+      trip: updatedTrip,
+      newDriver: {
+        id: driver.id,
+        driverCode: driver.driverCode,
+        fullName: driver.fullName,
+        phone: driver.phone,
+        vehicleNumber: driver.vehicleNumber ?? null,
+      },
+    };
+  }
 }
+
 

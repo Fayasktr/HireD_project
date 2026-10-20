@@ -71,10 +71,11 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     '/api/v1/companies',
     customModules.customAdminCompanyModule?.router ?? createAdminCompanyManagementModule().router
   );
-  app.use(
-    '/api/v1/admin/orders',
-    customModules.customAdminOrdersModule?.router ?? createAdminOrdersModule().router
-  );
+  const adminOrdersModule =
+    customModules.customAdminOrdersModule ?? createAdminOrdersModule();
+  app.use('/api/v1/admin/orders', adminOrdersModule.router);
+  app.use('/api/v1/admin/trips', adminOrdersModule.tripsRouter);
+
   app.use(
     '/api/v1/company/auth',
     customModules.customCompanyAuthModule?.router ?? createCompanyAuthModule().router

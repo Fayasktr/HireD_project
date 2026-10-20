@@ -25,6 +25,8 @@ import {
   OrderDetailsWithSuggestionsDto,
   OrderStatus,
   OrderSource,
+  ReassignTripDto,
+  ReassignedTripResponseDto,
   RejectAdminOrderDto,
   RejectedOrderResponseDto,
   TriageOrdersResponseDto,
@@ -509,7 +511,114 @@ export class AdminOrdersService implements IAdminOrdersService {
       trip: result.trip,
     };
   }
+
+  /**
+   * Reassigns driver for an assigned trip before departure (ADM-019 / US-042)
+   * - Validates trip existence (404 Not Found)
+   * - Enforces status invariants:
+   *   - If ONGOING: throws BadRequestError('In-transit trips cannot be reassigned; driver has already departed')
+   *   - If CLOSED: throws BadRequestError('Completed trips cannot be reassigned')
+   *   - If CANCELLED: throws BadRequestError('Cancelled trips cannot be reassigned')
+   *   - If status !== 'ASSIGNED': throws BadRequestError('Trip cannot be reassigned in its current status')
+   * - Validates replacement driver:
+   *   - Must be different from current driver
+   *   - Must exist and be 'ACTIVE'
+   *   - Must not be unavailable on trip scheduled date
+   *   - Must not have conflicting active trips within +/- 3 hours
+   * - Appends audit note and updates driver via repository
+   * - Returns standardized ReassignedTripResponseDto
+   */
+  public async reassignTrip(
+    tripId: string,
+    dto: ReassignTripDto
+  ): Promise<ReassignedTripResponseDto> {
+    // 1. Retrieve trip
+    const trip = await this.repo.findTripById(tripId);
+    if (!trip) {
+      throw new NotFoundError('Trip not found');
+    }
+
+    // 2. Invariant state checks
+    if (trip.status === 'ONGOING') {
+      throw new BadRequestError('In-transit trips cannot be reassigned; driver has already departed');
+    }
+
+    if (trip.status === 'CLOSED') {
+      throw new BadRequestError('Completed trips cannot be reassigned');
+    }
+
+    if (trip.status === 'CANCELLED') {
+      throw new BadRequestError('Cancelled trips cannot be reassigned');
+    }
+
+    if (trip.status !== 'ASSIGNED') {
+      throw new BadRequestError('Trip cannot be reassigned in its current status');
+    }
+
+    // 3. Check replacement driver
+    if (dto.newDriverId === trip.driverId) {
+      throw new BadRequestError('New driver must be different from the currently assigned driver');
+    }
+
+    const driver = await this.repo.findDriverForDispatch(dto.newDriverId);
+    if (!driver || driver.status !== 'ACTIVE') {
+      throw new BadRequestError('Selected replacement driver is not active or not found');
+    }
+
+    // Availability check on scheduled date (YYYY-MM-DD)
+    const scheduledDateStr = trip.scheduledAt.toISOString().slice(0, 10);
+    const isUnavailable = driver.unavailableDates.some((item) => {
+      const dStr =
+        item.unavailableDate instanceof Date
+          ? item.unavailableDate.toISOString().slice(0, 10)
+          : String(item.unavailableDate).slice(0, 10);
+      return dStr === scheduledDateStr;
+    });
+
+    if (isUnavailable) {
+      throw new BadRequestError('Replacement driver is marked unavailable on the scheduled date');
+    }
+
+    // Conflict check within +/- 3 hours
+    const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
+    const scheduledMs = trip.scheduledAt.getTime();
+    const hasConflict = driver.activeTrips.some((t) => {
+      if (t.id === tripId) return false;
+      const tripMs =
+        t.scheduledAt instanceof Date
+          ? t.scheduledAt.getTime()
+          : new Date(t.scheduledAt).getTime();
+      return Math.abs(tripMs - scheduledMs) <= THREE_HOURS_MS;
+    });
+
+    if (hasConflict) {
+      throw new BadRequestError('Replacement driver has a conflicting scheduled trip within the 3-hour window');
+    }
+
+    // 4. Format audit note
+    const reassignedAt = new Date().toISOString();
+    const auditNote = `[${reassignedAt}] Reassigned from driver ${trip.driverId} to ${dto.newDriverId}. Reason: ${dto.reason.trim()}`;
+
+    // 5. Persist reassignment via repository
+    const result = await this.repo.reassignTripDriver(tripId, {
+      newDriverId: dto.newDriverId,
+      auditNote,
+    });
+
+    // 6. Return response DTO
+    return {
+      tripId: result.trip.id,
+      tripCode: result.trip.code,
+      orderId: result.trip.orderId,
+      status: result.trip.status,
+      previousDriverId: trip.driverId,
+      newDriver: result.newDriver,
+      reassignmentReason: dto.reason.trim(),
+      reassignedAt,
+    };
+  }
 }
+
 
 
 

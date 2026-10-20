@@ -140,7 +140,26 @@ export class AdminOrdersController implements IAdminOrdersController {
       next(error);
     }
   }
+
+  /**
+   * Handles POST /api/v1/admin/trips/:id/reassign
+   * Reassigns driver for an assigned trip before departure and responds with 200 OK (ADM-019 / US-042)
+   */
+  public async reassignTrip(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.reassignTrip(id, req.body);
+
+      res.status(200).json({
+        status: 'success',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
+
 
 
 

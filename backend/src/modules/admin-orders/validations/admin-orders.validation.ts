@@ -233,4 +233,36 @@ export const dispatchAdminOrderSchema = z
 
 export type DispatchAdminOrderInput = z.infer<typeof dispatchAdminOrderSchema>;
 
+/**
+ * Zod validation schema for trip ID path parameter (RFC 4122 UUID) (ADM-019 / US-042)
+ * Enforces defensive boundary validation with .strict() per GEMINI.md.
+ */
+export const tripIdParamSchema = z
+  .object({
+    id: z.string().uuid('Invalid trip ID format. Must be an RFC 4122 UUID.'),
+  })
+  .strict();
+
+export type TripIdParamInput = z.infer<typeof tripIdParamSchema>;
+
+/**
+ * Zod validation schema for POST /api/v1/admin/trips/:id/reassign (ADM-019 / US-042)
+ * Enforces defensive boundary validation with .strict() per GEMINI.md.
+ */
+export const reassignTripSchema = z
+  .object({
+    newDriverId: z
+      .string({ required_error: 'newDriverId is required' })
+      .uuid('newDriverId must be a valid UUID'),
+    reason: z
+      .string({ required_error: 'reason is required' })
+      .trim()
+      .min(10, 'reason must be at least 10 characters')
+      .max(500, 'reason must not exceed 500 characters'),
+  })
+  .strict();
+
+export type ReassignTripInput = z.infer<typeof reassignTripSchema>;
+
+
 

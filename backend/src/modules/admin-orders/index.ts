@@ -20,6 +20,7 @@ import { PrismaAdminOrdersRepository } from './repositories/admin-orders.reposit
 import { AdminOrdersService } from './services/admin-orders.service.js';
 import { AdminOrdersController } from './controllers/admin-orders.controller.js';
 import { createAdminOrdersRouter } from './routes/admin-orders.routes.js';
+import { createAdminTripsRouter } from './routes/admin-trips.routes.js';
 import { IEmailService } from '../../shared/utils/email.util.js';
 
 export * from './types/admin-orders.types.js';
@@ -29,6 +30,7 @@ export * from './services/admin-orders.service.js';
 export * from './controllers/admin-orders.controller.js';
 export * from './middlewares/admin-orders.middleware.js';
 export * from './routes/admin-orders.routes.js';
+export * from './routes/admin-trips.routes.js';
 
 /**
  * Composite container for the Admin Orders Module
@@ -38,6 +40,7 @@ export interface AdminOrdersModule {
   service: IAdminOrdersService;
   controller: IAdminOrdersController;
   router: Router;
+  tripsRouter: Router;
 }
 
 /**
@@ -55,11 +58,13 @@ export function createAdminOrdersModule(
   const service = new AdminOrdersService(repository, emailService);
   const controller = new AdminOrdersController(service);
   const router = createAdminOrdersRouter(controller);
+  const tripsRouter = createAdminTripsRouter(controller);
 
   return {
     repository,
     service,
     controller,
     router,
+    tripsRouter,
   };
 }

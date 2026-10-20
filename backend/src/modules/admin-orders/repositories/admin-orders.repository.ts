@@ -10,7 +10,7 @@
  */
 
 import crypto from 'node:crypto';
-import { PrismaClient, Order as PrismaOrderModel, TripStatus } from '@prisma/client';
+import { PrismaClient, Order as PrismaOrderModel, Trip as PrismaTripModel, TripStatus } from '@prisma/client';
 import { prismaService } from '../../../shared/database/prisma.js';
 import {
   AdminCompanySummaryDto,
@@ -18,6 +18,7 @@ import {
   AdminOrderDetailTripDto,
   AdminOrderDetailEntity,
   AdminOrderEntity,
+  AdminTripEntity,
   AcceptOrderRepoInput,
   AdjustFareRepoInput,
   CountTriageOrdersParams,
@@ -29,6 +30,8 @@ import {
   IAdminOrdersRepository,
   OrderStatus,
   OrderSource,
+  ReassignTripRepoInput,
+  ReassignedTripDriverDto,
   RejectOrderRepoInput,
   SuggestedDriverDto,
   TriageOrderEntity,
@@ -77,6 +80,23 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       updatedAt: record.updatedAt,
     });
   }
+
+  /**
+   * Transforms a raw Prisma Trip record into a domain AdminTripEntity
+   */
+  private toTripDomain(record: PrismaTripModel): AdminTripEntity {
+    return new AdminTripEntity({
+      id: record.id,
+      code: record.code,
+      orderId: record.orderId,
+      driverId: record.driverId,
+      status: record.status,
+      scheduledAt: record.scheduledAt,
+      notes: record.notes,
+      closureNote: record.closureNote,
+    });
+  }
+
 
   /**
    * Retrieves summary details of a corporate company by its primary key UUID
@@ -721,6 +741,61 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       };
     });
   }
+
+  /**
+   * Finds a Trip by its primary key UUID (ADM-019 / US-042)
+   */
+  public async findTripById(tripId: string): Promise<AdminTripEntity | null> {
+    const trip = await this.prisma.trip.findUnique({
+      where: { id: tripId },
+    });
+
+    if (!trip) {
+      return null;
+    }
+
+    return this.toTripDomain(trip);
+  }
+
+  /**
+   * Reassigns driver for a trip and appends audit note to notes (ADM-019 / US-042)
+   */
+  public async reassignTripDriver(
+    tripId: string,
+    input: ReassignTripRepoInput
+  ): Promise<{ trip: AdminTripEntity; newDriver: ReassignedTripDriverDto }> {
+    const existing = await this.prisma.trip.findUniqueOrThrow({
+      where: { id: tripId },
+      select: { notes: true },
+    });
+
+    const combinedNotes = existing.notes
+      ? `${existing.notes}\n${input.auditNote}`
+      : input.auditNote;
+
+    const updated = await this.prisma.trip.update({
+      where: { id: tripId },
+      data: {
+        driverId: input.newDriverId,
+        notes: combinedNotes,
+      },
+      include: {
+        driver: true,
+      },
+    });
+
+    return {
+      trip: this.toTripDomain(updated),
+      newDriver: {
+        id: updated.driver.id,
+        driverCode: updated.driver.driverCode,
+        fullName: updated.driver.fullName,
+        phone: updated.driver.phone,
+        vehicleNumber: updated.driver.vehicleNumber,
+      },
+    };
+  }
 }
+
 
 

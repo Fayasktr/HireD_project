@@ -769,6 +769,77 @@ export class AdminOrderDetailEntity extends AdminOrderEntity {
 }
 
 /**
+ * DTO for reassigning a driver to an assigned trip (ADM-019 / US-042)
+ */
+export interface ReassignTripDto {
+  newDriverId: string;
+  reason: string;
+}
+
+/**
+ * Driver summary details returned upon trip reassignment (ADM-019 / US-042)
+ */
+export interface ReassignedTripDriverDto {
+  id: string;
+  driverCode: string;
+  fullName: string;
+  phone: string;
+  vehicleNumber: string | null;
+}
+
+/**
+ * Serialized HTTP JSON Response DTO for trip driver reassignment (ADM-019 / US-042)
+ */
+export interface ReassignedTripResponseDto {
+  tripId: string;
+  tripCode: string;
+  orderId: string | null;
+  status: string;
+  previousDriverId: string;
+  newDriver: ReassignedTripDriverDto;
+  reassignmentReason: string;
+  reassignedAt: string;
+}
+
+/**
+ * Data required by the repository to persist trip reassignment and append audit note (ADM-019 / US-042)
+ */
+export interface ReassignTripRepoInput {
+  newDriverId: string;
+  auditNote: string;
+}
+
+/**
+ * Properties required to construct an AdminTripEntity (ADM-019 / US-042)
+ */
+export interface AdminTripProps {
+  id: string;
+  code: string;
+  orderId: string | null;
+  driverId: string;
+  status: string;
+  scheduledAt: Date;
+  notes?: string | null;
+  closureNote?: string | null;
+}
+
+/**
+ * Domain entity encapsulating Trip invariants for administrative reassignment (ADM-019 / US-042)
+ */
+export class AdminTripEntity {
+  constructor(private readonly tripProps: AdminTripProps) {}
+
+  public get id(): string { return this.tripProps.id; }
+  public get code(): string { return this.tripProps.code; }
+  public get orderId(): string | null { return this.tripProps.orderId; }
+  public get driverId(): string { return this.tripProps.driverId; }
+  public get status(): string { return this.tripProps.status; }
+  public get scheduledAt(): Date { return this.tripProps.scheduledAt; }
+  public get notes(): string | null { return this.tripProps.notes ?? null; }
+  public get closureNote(): string | null { return this.tripProps.closureNote ?? null; }
+}
+
+/**
  * Abstract Repository interface for Admin Orders (Dependency Inversion)
  */
 export interface IAdminOrdersRepository {
@@ -793,6 +864,11 @@ export interface IAdminOrdersRepository {
     orderId: string,
     input: CreateTripFromOrderRepoInput
   ): Promise<DispatchedOrderResult>;
+  findTripById(tripId: string): Promise<AdminTripEntity | null>;
+  reassignTripDriver(
+    tripId: string,
+    input: ReassignTripRepoInput
+  ): Promise<{ trip: AdminTripEntity; newDriver: ReassignedTripDriverDto }>;
 }
 
 /**
@@ -806,6 +882,7 @@ export interface IAdminOrdersService {
   rejectOrder(orderId: string, dto: RejectAdminOrderDto): Promise<RejectedOrderResponseDto>;
   adjustFare(orderId: string, dto: AdjustAdminOrderFareDto): Promise<AdjustedFareResponseDto>;
   dispatchOrder(orderId: string, dto: DispatchAdminOrderDto): Promise<DispatchOrderResponseDto>;
+  reassignTrip(tripId: string, dto: ReassignTripDto): Promise<ReassignedTripResponseDto>;
 }
 
 /**
@@ -819,5 +896,7 @@ export interface IAdminOrdersController {
   rejectOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   adjustFare(req: Request, res: Response, next: NextFunction): Promise<void>;
   dispatchOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
+  reassignTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
 }
+
 

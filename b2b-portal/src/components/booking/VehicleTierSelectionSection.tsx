@@ -54,7 +54,7 @@ export const VehicleTierSelectionSection: React.FC<VehicleTierSelectionSectionPr
       <div className="booking-section-header">
         <div>
           <h2 id="section-vehicle-tier-title" className="booking-section-title">
-            3. Company Vehicle Details &amp; Driver Allocation
+            4. Company Vehicle Details &amp; Driver Allocation
           </h2>
           <p className="booking-section-hint mt-2">
             Specify your company vehicle specifications so our operations desk can allocate a vetted driver certified for your transmission and powertrain.

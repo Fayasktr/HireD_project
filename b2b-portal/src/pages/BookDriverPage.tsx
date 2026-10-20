@@ -108,6 +108,7 @@ export const BookDriverPage: React.FC = () => {
   const [vehicleCategory, setVehicleCategory] = useState<VehicleCategory>('suv');
   const [transmission, setTransmission] = useState<TransmissionType>('automatic');
   const [fuelType, setFuelType] = useState<FuelType>('non-electric');
+  const [vehicleId, setVehicleId] = useState('');
 
   // Submission State & Form Validation
   const [errors, setErrors] = useState<{
@@ -116,11 +117,14 @@ export const BookDriverPage: React.FC = () => {
     pickupDate?: string;
     pickupTime?: string;
     tripNotes?: string;
+    vehicleId?: string;
   }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedStatus, setSubmittedStatus] = useState<string>('RECEIVED');
   const [successModalOpen, setSuccessModalOpen] = useState(false);
   const [generatedBookingRef, setGeneratedBookingRef] = useState('');
+
+  const availableVehicles = (vehiclesQuery.data ?? []).filter((vehicle) => vehicle.status === 'available');
 
   const validateForm = (): boolean => {
     const newErrors: typeof errors = {};
@@ -148,6 +152,10 @@ export const BookDriverPage: React.FC = () => {
     // 4. Reporting Time mandatory
     if (!pickupTime || !pickupTime.trim()) {
       newErrors.pickupTime = 'Reporting time is required.';
+    }
+
+    if (!vehicleId) {
+      newErrors.vehicleId = 'Select an available company vehicle.';
     }
 
     // 5. Special Notes: optional, but if entered, must contain letters and more than 2 characters
@@ -214,9 +222,7 @@ export const BookDriverPage: React.FC = () => {
         dropLongitude: destinationCoords?.lng ?? 77.7066,
         date: pickupDate.trim(),
         time: pickupTime.trim(),
-        vehicleType: vehicleCategory,
-        automatic: transmission === 'automatic',
-        isElectric: fuelType === 'electric',
+        vehicleId,
         draft: isDraft,
         ...(tripNotes && tripNotes.trim().length > 0
           ? { note: tripNotes.trim() }
@@ -261,6 +267,7 @@ export const BookDriverPage: React.FC = () => {
             if (item.field === 'date') mappedErrors.pickupDate = item.message;
             if (item.field === 'time') mappedErrors.pickupTime = item.message;
             if (item.field === 'note' || item.field === 'notes') mappedErrors.tripNotes = item.message;
+            if (item.field === 'vehicleId') mappedErrors.vehicleId = item.message;
           });
           setErrors((prev) => ({ ...prev, ...mappedErrors }));
         }
@@ -363,6 +370,60 @@ export const BookDriverPage: React.FC = () => {
                 }}
                 errors={errors}
               />
+
+              <section className="booking-section-card" aria-labelledby="section-fleet-vehicle-title">
+                <div className="booking-section-header">
+                  <div>
+                    <h2 id="section-fleet-vehicle-title" className="booking-section-title">
+                      2. Select Company Vehicle
+                    </h2>
+                    <p className="booking-section-hint mt-2">
+                      Choose the available fleet vehicle that needs a driver.
+                    </p>
+                  </div>
+                </div>
+                <div className="booking-section-body">
+                  <div className="form-field-group">
+                    <label className="form-field-label" htmlFor="company-vehicle">
+                      COMPANY VEHICLE
+                    </label>
+                    <div className={`form-input-container ${errors.vehicleId ? 'has-error' : ''}`}>
+                      <select
+                        id="company-vehicle"
+                        value={vehicleId}
+                        onChange={(event) => {
+                          const selectedId = event.target.value;
+                          setVehicleId(selectedId);
+                          const selectedVehicle = availableVehicles.find((vehicle) => vehicle.id === selectedId);
+                          if (selectedVehicle) {
+                            setVehicleCategory(selectedVehicle.vehicleType);
+                            setTransmission(selectedVehicle.transmission);
+                            setFuelType(selectedVehicle.fuelType === 'electric' ? 'electric' : 'non-electric');
+                          }
+                          if (errors.vehicleId) {
+                            setErrors((previous) => ({ ...previous, vehicleId: undefined }));
+                          }
+                        }}
+                        disabled={vehiclesQuery.isLoading || availableVehicles.length === 0}
+                      >
+                        <option value="">
+                          {vehiclesQuery.isLoading
+                            ? 'Loading available vehicles…'
+                            : availableVehicles.length === 0
+                              ? 'No available vehicles in your fleet'
+                              : 'Select a vehicle'}
+                        </option>
+                        {availableVehicles.map((vehicle) => (
+                          <option key={vehicle.id} value={vehicle.id}>
+                            {vehicle.makeAndModel} — {vehicle.registrationNumber}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {errors.vehicleId && <p className="field-error-message">{errors.vehicleId}</p>}
+                  </div>
+                </div>
+              </section>
 
               {/* Block 2: Special Notes & Trip Instructions */}
               <TripSpecialNotesSection

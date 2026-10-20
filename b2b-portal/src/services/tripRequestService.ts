@@ -3,10 +3,10 @@ import { tokenStorage } from './tokenStorage';
 
 /**
  * Payload interface for submitting a corporate trip request.
- * Matches backend POST /api/v1/company/trip-requests schema.
+ * Matches the B2B trip-request API contract.
  */
 export interface CreateTripRequestPayload {
-  tripType?: string;
+  tripType: 'POINT_TO_POINT';
   pickupAddress: string;
   pickupLatitude: number;
   pickupLongitude: number;
@@ -15,10 +15,8 @@ export interface CreateTripRequestPayload {
   dropLongitude: number;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm or HH:mm:ss
-  vehicleType: string;
-  automatic: boolean;
-  isElectric: boolean;
-  draft?: boolean;
+  vehicleId: string;
+  draft: boolean;
   note?: string;
   contactName?: string;
   contactPhone?: string;
@@ -41,6 +39,7 @@ export interface TripRequestData {
   dropLatitude: number;
   dropLongitude: number;
   scheduledAt?: string;
+  vehicleId?: string;
   vehicleType: string;
   automatic: boolean;
   isElectric: boolean;
@@ -160,7 +159,7 @@ export async function createTripRequestApi(
 
   // Sanitize and normalize payload according to API contract
   const requestBody = {
-    tripType: payload.tripType || 'POINT_TO_POINT',
+    tripType: payload.tripType,
     pickupAddress: payload.pickupAddress.trim(),
     pickupLatitude: Number(payload.pickupLatitude),
     pickupLongitude: Number(payload.pickupLongitude),
@@ -169,10 +168,8 @@ export async function createTripRequestApi(
     dropLongitude: Number(payload.dropLongitude),
     date: payload.date.trim(),
     time: payload.time.trim(),
-    vehicleType: payload.vehicleType.trim(),
-    automatic: Boolean(payload.automatic),
-    isElectric: Boolean(payload.isElectric),
-    draft: Boolean(payload.draft),
+    vehicleId: payload.vehicleId.trim(),
+    draft: payload.draft,
     ...(payload.note && payload.note.trim().length > 0 ? { note: payload.note.trim() } : {}),
     ...(payload.contactName && payload.contactName.trim().length > 0
       ? { contactName: payload.contactName.trim() }

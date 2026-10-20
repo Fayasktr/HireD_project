@@ -266,6 +266,16 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(createDraftRes.body.data.tripRequest.status).toBe('DRAFT');
     const draftId = createDraftRes.body.data.tripRequest.id;
 
+    const listDraftsRes = await request(app)
+      .get('/api/v1/company/trip-requests/drafts')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(listDraftsRes.status).toBe(200);
+    expect(listDraftsRes.body.message).toBe('Your drafts are ready.');
+    expect(listDraftsRes.body.data.drafts).toHaveLength(1);
+    expect(listDraftsRes.body.data.drafts[0]).toMatchObject({ id: draftId, status: 'DRAFT' });
+    expect(listDraftsRes.body.data.pagination).toMatchObject({ page: 1, limit: 5, total: 1, totalPages: 1 });
+
     const getDraftRes = await request(app)
       .get(`/api/v1/company/trip-requests/drafts/${draftId}`)
       .set('Authorization', `Bearer ${token}`);

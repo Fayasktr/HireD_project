@@ -233,3 +233,184 @@ export async function addCompanyVehicleApi(
     );
   }
 }
+
+export interface GetVehiclesQueryParams {
+  page?: number;
+  limit?: number;
+  isAvailable?: 'true' | 'false';
+  vehicleType?: VehicleCategory;
+  transmission?: VehicleTransmission;
+  fuelType?: VehicleFuelType;
+  search?: string;
+}
+
+export interface VehiclesPagination {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface ListVehiclesApiResponse {
+  success: boolean;
+  message: string;
+  data: {
+    vehicles: BackendVehicle[];
+    pagination: VehiclesPagination;
+  };
+}
+
+/**
+ * Retrieves the paginated and filtered list of vehicles belonging to the authenticated company.
+ * Endpoint: GET /api/v1/company/vehicles
+ * Query parameters:
+ * - page: integer (default 1, min 1)
+ * - limit: integer (default 20, 1-100)
+ * - isAvailable: string ('true' | 'false')
+ * - vehicleType: string ('sedan' | 'suv' | 'luxury' | 'hatchback' | 'van')
+ * - transmission: string ('automatic' | 'manual')
+ * - fuelType: string ('diesel' | 'petrol' | 'electric' | 'cng')
+ * - search: string (1-150 characters; case-insensitive partial match against make/model or plate)
+ */
+export async function getCompanyVehiclesApi(
+  params: GetVehiclesQueryParams = {},
+  explicitToken?: string
+): Promise<ListVehiclesApiResponse> {
+  const token = explicitToken || tokenStorage.getAccessToken();
+
+  if (!token) {
+    throw new VehicleApiError(
+      'Company Access Token is absent or expired. Please sign in again.',
+      401,
+      'UNAUTHORIZED'
+    );
+  }
+
+  const queryParams = new URLSearchParams();
+
+  if (params.page && params.page >= 1) {
+    queryParams.set('page', String(params.page));
+  }
+  if (params.limit && params.limit >= 1) {
+    queryParams.set('limit', String(params.limit));
+  }
+  if (params.isAvailable === 'true' || params.isAvailable === 'false') {
+    queryParams.set('isAvailable', params.isAvailable);
+  }
+  if (params.vehicleType && params.vehicleType !== ('all' as any)) {
+    queryParams.set('vehicleType', params.vehicleType);
+  }
+  if (params.transmission && params.transmission !== ('all' as any)) {
+    queryParams.set('transmission', params.transmission);
+  }
+  if (params.fuelType && params.fuelType !== ('all' as any)) {
+    queryParams.set('fuelType', params.fuelType);
+  }
+  if (params.search && params.search.trim().length > 0) {
+    queryParams.set('search', params.search.trim().slice(0, 150));
+  }
+
+  const queryString = queryParams.toString();
+  const url = queryString
+    ? `${API_ENDPOINTS.COMPANY.VEHICLES}?${queryString}`
+    : API_ENDPOINTS.COMPANY.VEHICLES;
+
+  console.log('[Vehicle API] GET request to:', url);
+
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token.trim()}`,
+      },
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+
+    const data: any = isJson
+      ? await response.json().catch(() => ({}))
+      : await response.text().then((text) => ({ message: text }));
+
+    console.log('[Vehicle API] GET response received (status ' + response.status + '):', data);
+
+    // 1. Success 200 OK
+    if (response.ok && data.success !== false) {
+      return data as ListVehiclesApiResponse;
+    }
+
+    // 2. Handle 400 VALIDATION_ERROR
+    if (response.status === 400 || data.error?.code === 'VALIDATION_ERROR') {
+      const fieldErrors: Record<string, string> = {};
+      const details = Array.isArray(data.error?.details) ? data.error.details : [];
+      details.forEach((d: any) => {
+        if (d.field && d.message) {
+          fieldErrors[d.field] = d.message;
+        }
+      });
+
+      const message =
+        details.length > 0
+          ? details.map((d: any) => (d.field ? `${d.field}: ${d.message}` : d.message)).join('. ')
+          : data.error?.message || data.message || 'Request query validation failed.';
+
+      throw new VehicleApiError(
+        message,
+        400,
+        data.error?.code || 'VALIDATION_ERROR',
+        details,
+        fieldErrors
+      );
+    }
+
+    // 3. Handle 401 UNAUTHORIZED
+    if (response.status === 401 || data.error?.code === 'UNAUTHORIZED') {
+      throw new VehicleApiError(
+        data.error?.message || 'The Company Access Token is absent, invalid, or expired.',
+        401,
+        'UNAUTHORIZED'
+      );
+    }
+
+    // 4. Handle 409 CONFLICT
+    if (response.status === 409 || data.error?.code === 'CONFLICT') {
+      throw new VehicleApiError(
+        data.error?.message || 'Conflict in vehicle operation.',
+        409,
+        'CONFLICT'
+      );
+    }
+
+    // 5. Generic HTTP errors
+    const errorMessage =
+      data.error?.message ||
+      data.message ||
+      `Server returned error ${response.status}: ${response.statusText || 'Unable to list vehicles'}`;
+
+    throw new VehicleApiError(
+      errorMessage,
+      response.status,
+      data.error?.code || 'SERVER_ERROR'
+    );
+  } catch (err: unknown) {
+    if (err instanceof VehicleApiError) {
+      throw err;
+    }
+
+    if (err instanceof TypeError && err.message.includes('fetch')) {
+      throw new VehicleApiError(
+        'Unable to reach the vehicles API server. Please check your network connection.',
+        503,
+        'NETWORK_ERROR'
+      );
+    }
+
+    throw new VehicleApiError(
+      (err as Error).message || 'An unexpected error occurred while fetching vehicles.',
+      500,
+      'UNKNOWN_ERROR'
+    );
+  }
+}
+

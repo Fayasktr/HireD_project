@@ -25,6 +25,7 @@ import {
   VehicleApiError,
   mapBackendVehicleToCompanyVehicle,
 } from '../../services/vehicleService';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '../ui';
 
 export interface AddVehicleModalProps {
@@ -92,6 +93,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
   onClose,
   onSave,
 }) => {
+  const queryClient = useQueryClient();
   const [registrationNumber, setRegistrationNumber] = useState(
     editingVehicle?.registrationNumber || ''
   );
@@ -244,6 +246,9 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
       // 1. Success handling (201 Created)
       const newVehicle = mapBackendVehicleToCompanyVehicle(response.data.vehicle);
       onSave(newVehicle);
+
+      // Invalidate React Query cache for company vehicles so newest data is refetched
+      queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
 
       // 2. Success Toast notification
       toast.success(

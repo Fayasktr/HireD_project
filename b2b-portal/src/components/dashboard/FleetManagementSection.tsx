@@ -29,6 +29,7 @@ import { Pagination, toast } from '../ui';
 
 export interface FleetManagementSectionProps {
   vehicles: CompanyVehicle[];
+  isLoading?: boolean;
   onAddVehicle: (vehicle: CompanyVehicle) => void;
   onEditVehicle: (vehicle: CompanyVehicle) => void;
   onDeleteVehicle: (vehicleId: string) => void;
@@ -36,6 +37,7 @@ export interface FleetManagementSectionProps {
 
 export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
   vehicles,
+  isLoading = false,
   onAddVehicle,
   onEditVehicle,
   onDeleteVehicle,
@@ -471,7 +473,22 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
         )}
 
         {/* Vehicles Display (Always Cards View) */}
-        {filteredVehicles.length > 0 ? (
+        {isLoading && vehicles.length === 0 ? (
+          <div className="fleet-cards-grid">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="fleet-vehicle-card animate-pulse"
+                style={{ minHeight: '190px', opacity: 0.6 }}
+              >
+                <div className="h-4 bg-slate-200 rounded w-1/3 mb-4" />
+                <div className="h-6 bg-slate-200 rounded w-2/3 mb-3" />
+                <div className="h-4 bg-slate-100 rounded w-1/2 mb-4" />
+                <div className="h-8 bg-slate-100 rounded w-full mt-4" />
+              </div>
+            ))}
+          </div>
+        ) : filteredVehicles.length > 0 ? (
           /* Cards View */
           <div className="fleet-cards-grid">
             {paginatedVehicles.map((vehicle) => {

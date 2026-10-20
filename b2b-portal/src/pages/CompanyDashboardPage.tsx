@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import { getCompanyProfileApi } from '../services/authService';
 import { ROUTES } from '../routes/paths';
@@ -20,7 +20,11 @@ import { LiveTrackingModal } from '../components/dashboard/LiveTrackingModal';
 import { DriverCallModal } from '../components/dashboard/DriverCallModal';
 import { RequestDetailsModal } from '../components/dashboard/RequestDetailsModal';
 import { FleetManagementSection } from '../components/dashboard/FleetManagementSection';
-import { INITIAL_COMPANY_VEHICLES, type CompanyVehicle } from '../components/dashboard/fleetTypes';
+import type { CompanyVehicle } from '../components/dashboard/fleetTypes';
+import {
+  getCompanyVehiclesApi,
+  mapBackendVehicleToCompanyVehicle,
+} from '../services/vehicleService';
 
 // Dedicated Dashboard Styles
 import '../components/dashboard/dashboard.css';
@@ -32,6 +36,7 @@ export const CompanyDashboardPage: React.FC = () => {
   const company = useAuthStore((state) => state.company);
   const accessToken = useAuthStore((state) => state.accessToken);
   const logout = useAuthStore((state) => state.logout);
+  const queryClient = useQueryClient();
 
   // Profile Query for live company metadata
   const profileQuery = useQuery({
@@ -44,6 +49,29 @@ export const CompanyDashboardPage: React.FC = () => {
   const activeCompany = profileQuery.data?.data || company;
   const companyName = activeCompany?.companyName || user?.companyName || user?.name || '';
   const userRole = user?.role || 'Transport Admin';
+
+  // Live Company Vehicles Query from GET /api/v1/company/vehicles
+  const vehiclesQuery = useQuery({
+    queryKey: ['companyVehicles', accessToken],
+    queryFn: async () => {
+      if (!accessToken) return [];
+      const response = await getCompanyVehiclesApi({}, accessToken);
+      const list = response?.data?.vehicles || [];
+      return list.map(mapBackendVehicleToCompanyVehicle);
+    },
+    enabled: Boolean(accessToken),
+    retry: 1,
+    staleTime: 30 * 1000,
+  });
+
+  const vehicles = vehiclesQuery.data ?? [];
+
+  // Clean up any legacy fallback data from localStorage
+  React.useEffect(() => {
+    try {
+      localStorage.removeItem('hired_b2b_fleet');
+    } catch {}
+  }, []);
 
   // Interactive UI State (Route-driven tab synchronization)
   const isFleetRoute =
@@ -60,38 +88,26 @@ export const CompanyDashboardPage: React.FC = () => {
   const [selectedRequest, setSelectedRequest] = useState<TransportRequest | null>(null);
   const [helpNoticeModal, setHelpNoticeModal] = useState<boolean>(false);
 
-  // Corporate Fleet State (Persisted in localStorage with realistic mock fallback)
-  const [vehicles, setVehicles] = useState<CompanyVehicle[]>(() => {
-    try {
-      const saved = localStorage.getItem('hired_b2b_fleet');
-      return saved ? JSON.parse(saved) : INITIAL_COMPANY_VEHICLES;
-    } catch {
-      return INITIAL_COMPANY_VEHICLES;
-    }
-  });
-
-  const saveVehicles = (nextVehicles: CompanyVehicle[]) => {
-    setVehicles(nextVehicles);
-    try {
-      localStorage.setItem('hired_b2b_fleet', JSON.stringify(nextVehicles));
-    } catch (err) {
-      console.warn('Failed to persist fleet to localStorage:', err);
-    }
-  };
-
   const handleAddVehicle = (newVehicle: CompanyVehicle) => {
-    const updated = [newVehicle, ...vehicles];
-    saveVehicles(updated);
+    queryClient.setQueryData<CompanyVehicle[]>(['companyVehicles', accessToken], (old = []) => [
+      newVehicle,
+      ...old.filter((v) => v.id !== newVehicle.id),
+    ]);
+    queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
   };
 
   const handleEditVehicle = (updatedVehicle: CompanyVehicle) => {
-    const updated = vehicles.map((v) => (v.id === updatedVehicle.id ? updatedVehicle : v));
-    saveVehicles(updated);
+    queryClient.setQueryData<CompanyVehicle[]>(['companyVehicles', accessToken], (old = []) =>
+      old.map((v) => (v.id === updatedVehicle.id ? updatedVehicle : v))
+    );
+    queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
   };
 
   const handleDeleteVehicle = (vehicleId: string) => {
-    const updated = vehicles.filter((v) => v.id !== vehicleId);
-    saveVehicles(updated);
+    queryClient.setQueryData<CompanyVehicle[]>(['companyVehicles', accessToken], (old = []) =>
+      old.filter((v) => v.id !== vehicleId)
+    );
+    queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
   };
 
   const handleSignOut = () => {
@@ -152,6 +168,7 @@ export const CompanyDashboardPage: React.FC = () => {
           {activeTab === 'fleet' ? (
             <FleetManagementSection
               vehicles={vehicles}
+              isLoading={vehiclesQuery.isLoading}
               onAddVehicle={handleAddVehicle}
               onEditVehicle={handleEditVehicle}
               onDeleteVehicle={handleDeleteVehicle}

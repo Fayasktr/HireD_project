@@ -113,7 +113,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <CarFront size={17} />
               <span>Fleet &amp; Vehicles</span>
             </div>
-            <span className="sidebar-badge badge-blue">{fleetCount ?? 4}</span>
+            <span className="sidebar-badge badge-blue">{fleetCount ?? 0}</span>
           </button>
 
           <button

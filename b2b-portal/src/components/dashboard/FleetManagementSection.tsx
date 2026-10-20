@@ -24,6 +24,7 @@ import type {
   VehicleStatus,
 } from './fleetTypes';
 import { AddVehicleModal } from './AddVehicleModal';
+import { Pagination } from '../ui';
 
 export interface FleetManagementSectionProps {
   vehicles: CompanyVehicle[];
@@ -47,6 +48,20 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | VehicleStatus>('all');
 
+  // Pagination State
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(6);
+
+  const handleSearchChange = (val: string) => {
+    setSearchQuery(val);
+    setCurrentPage(1);
+  };
+
+  const handleStatusFilterChange = (val: 'all' | VehicleStatus) => {
+    setStatusFilter(val);
+    setCurrentPage(1);
+  };
+
   // KPI Computations
   const stats = useMemo(() => {
     const total = vehicles.length;
@@ -68,11 +83,19 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
     });
   }, [vehicles, searchQuery, statusFilter]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredVehicles.length / pageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const paginatedVehicles = useMemo(() => {
+    const startIndex = (safeCurrentPage - 1) * pageSize;
+    return filteredVehicles.slice(startIndex, startIndex + pageSize);
+  }, [filteredVehicles, safeCurrentPage, pageSize]);
+
   const hasActiveFilters = searchQuery !== '' || statusFilter !== 'all';
 
   const resetFilters = () => {
     setSearchQuery('');
     setStatusFilter('all');
+    setCurrentPage(1);
   };
 
   const handleOpenAdd = () => {
@@ -291,14 +314,14 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="Search by vehicle make or model (e.g. Toyota Innova, Tata Nexon EV)..."
               className="fleet-search-input"
             />
             {searchQuery && (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
+                onClick={() => handleSearchChange('')}
                 className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 p-1"
                 title="Clear search"
               >
@@ -312,7 +335,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
             {/* Status Filter */}
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as any)}
+              onChange={(e) => handleStatusFilterChange(e.target.value as any)}
               className="fleet-filter-select"
             >
               <option value="all">All Statuses</option>
@@ -339,7 +362,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
         {filteredVehicles.length > 0 ? (
           /* Cards View */
           <div className="fleet-cards-grid">
-              {filteredVehicles.map((vehicle) => {
+            {paginatedVehicles.map((vehicle) => {
                 const CategoryIcon = getCategoryIcon(vehicle.vehicleType);
                 return (
                   <div key={vehicle.id} className="fleet-vehicle-card">
@@ -469,14 +492,31 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
           </div>
         )}
 
-        {/* Table Footer Summary */}
-        <div className="px-4 py-3 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+        {/* Reusable Pagination Controls */}
+        {filteredVehicles.length > 0 && (
+          <Pagination
+            currentPage={safeCurrentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+            totalItems={filteredVehicles.length}
+            pageSize={pageSize}
+            onPageSizeChange={(newSize) => {
+              setPageSize(newSize);
+              setCurrentPage(1);
+            }}
+            pageSizeOptions={[6, 12, 24]}
+            itemLabel="vehicles"
+          />
+        )}
+
+        {/* Verification Summary Footer */}
+        <div className="px-4 py-2.5 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <div className="flex items-center gap-1.5 text-emerald-700 font-semibold text-[11.5px]">
             <ShieldCheck size={14} className="text-emerald-600" />
             <span>All vehicles verified for commercial chauffeur transit</span>
           </div>
           <span className="text-[11px] font-medium text-slate-500">
-            Showing {filteredVehicles.length} of {vehicles.length} units
+            {vehicles.length} total units registered
           </span>
         </div>
       </div>

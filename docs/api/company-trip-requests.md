@@ -12,10 +12,11 @@ The B2B Company Trip Requests module enables corporate clients to request dedica
 - **Database Model:** PostgreSQL via Prisma (`Order` model, associated with `Company` and `Trip`)
 - **Authentication:** Bearer JWT Access Token issued via Company Auth (`/api/v1/company/auth/login`)
 - **Lifecycle Flow:**
-  1. Corporate client posts trip request with required pickup/drop addresses, coordinates, date, time, vehicle type, automatic transmission, and `isElectric` boolean flag.
-  2. Order is created with status `RECEIVED` and linked to the authenticated company.
-  3. Platform dispatchers/administrators review and approve (`ACCEPTED`) or reject (`REJECTED`) the request.
-  4. Once approved, the order is transitioned into an active `Trip` with driver and vehicle assignment.
+  1. Corporate client posts a trip request with pickup/drop addresses, coordinates, date, time, and an available company `vehicleId`.
+  2. The server verifies the vehicle belongs to the company, derives its type/transmission/fuel details, and prevents duplicate active requests for the same vehicle and schedule.
+  3. Order is created with status `RECEIVED` and linked to the authenticated company.
+  4. Platform dispatchers/administrators review and approve (`ACCEPTED`) or reject (`REJECTED`) the request.
+  5. Once approved, the order is transitioned into an active `Trip` with driver and vehicle assignment.
 
 ---
 
@@ -77,9 +78,8 @@ Content-Type: application/json
 | `dropLongitude` | `number` | **Yes** | $-180.0 \le x \le 180.0$ | Destination longitude coordinate |
 | `date` | `string` | **Yes** | `YYYY-MM-DD` | Scheduled trip date (must be today or after today's date) |
 | `time` | `string` | **Yes** | `HH:mm` or `HH:mm:ss` | Scheduled pickup time (date + time must be at or after submission time) |
-| `vehicleType` | `string` | **Yes** | 1 - 100 characters | Required vehicle category (e.g. `"sedan"`, `"suv"`, `"hatchback"`) |
-| `automatic` | `boolean` | **Yes** | `true` or `false` | Whether automatic transmission is required |
-| `isElectric` | `boolean` | **Yes** | `true` or `false` | Whether electric vehicle (EV) is required |
+| `vehicleId` | `UUID` | **Yes** | Must be an available vehicle owned by the authenticated company | The company vehicle that requires a driver; its vehicle details are derived by the API |
+| `draft` | `boolean` | No | Default: `false` | Accepted for B2B form compatibility; submitted requests are created as `RECEIVED` |
 | `note` / `notes` | `string` | No | More than 2 letters, max 2000 | Optional remarks; rejected if empty, only spaces, or only special characters |
 | `contactName` | `string` | No | Max 150 characters | Passenger or onsite contact person |
 | `contactPhone` | `string` | No | Max 30 characters | Contact phone number |
@@ -87,19 +87,18 @@ Content-Type: application/json
 #### Example Request Body
 ```json
 {
-  "tripType": "point to point",
-  "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
-  "pickupLatitude": 9.9312,
-  "pickupLongitude": 76.2673,
-  "dropAddress": "Cochin International Airport, Nedumbassery",
-  "dropLatitude": 10.1518,
-  "dropLongitude": 76.3930,
-  "date": "2026-10-25",
-  "time": "14:30",
-  "note": "Executive airport transfer",
-  "vehicleType": "sedan",
-  "automatic": true,
-  "isElectric": true
+  "tripType": "POINT_TO_POINT",
+  "pickupAddress": "Nandhini Deluxe, Saint Mark's Road, Bengaluru",
+  "pickupLatitude": 12.97182255009128,
+  "pickupLongitude": 77.60089203715324,
+  "dropAddress": "Nisarga, Nrupatunga Road, Bengaluru",
+  "dropLatitude": 12.97076397480208,
+  "dropLongitude": 77.58808985352516,
+  "date": "2026-10-22",
+  "time": "11:57",
+  "note": "Executive transfer",
+  "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
+  "draft": false
 }
 ```
 
@@ -108,7 +107,7 @@ Content-Type: application/json
 {
   "success": true,
   "statusCode": 201,
-  "message": "Trip request submitted successfully.",
+  "message": "Your driver request has been sent. We will update you when a driver is assigned.",
   "data": {
     "tripRequest": {
       "id": "7b0a70f4-5fc7-4581-8071-897db674d812",
@@ -125,6 +124,7 @@ Content-Type: application/json
       "dropLatitude": 10.1518,
       "dropLongitude": 76.393,
       "scheduledAt": "2026-10-25T09:00:00.000Z",
+      "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
       "vehicleType": "sedan",
       "automatic": true,
       "isElectric": true,
@@ -151,7 +151,7 @@ Content-Type: application/json
 Retrieves a paginated list of trip requests submitted by the authenticated company.
 
 ```http
-GET /api/v1/company/trip-requests?page=1&limit=20&status=RECEIVED
+GET /api/v1/company/trip-requests?vehicleId=d64a3888-87db-4b38-983c-ec4cca6f5461&date=2026-10-22
 Authorization: Bearer <companyAccessToken>
 ```
 
@@ -160,15 +160,17 @@ Authorization: Bearer <companyAccessToken>
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `page` | `integer` | No | `1` | Page number ($\ge 1$) |
-| `limit` | `integer` | No | `20` | Items per page ($1 \le x \le 100$) |
+| `limit` | `integer` | No | `5` without `date`, `100` with `date` | Items per page ($1 \le x \le 100$) |
 | `status` | `string` | No | `undefined` | Filter by status (`RECEIVED`, `ACCEPTED`, `REJECTED`, `CANCELLED`) |
+| `vehicleId` | `UUID` | No | `undefined` | Return only requests for this company vehicle |
+| `date` | `YYYY-MM-DD` | No | `undefined` | Return all requests scheduled on this date; use with `vehicleId` to see that vehicle's orders for the day |
 
 #### Success Response (`200 OK`)
 ```json
 {
   "success": true,
   "statusCode": 200,
-  "message": "Trip requests retrieved successfully.",
+  "message": "Your driver requests are ready.",
   "data": {
     "tripRequests": [
       {
@@ -186,6 +188,7 @@ Authorization: Bearer <companyAccessToken>
         "dropLatitude": 10.1518,
         "dropLongitude": 76.393,
         "scheduledAt": "2026-10-25T09:00:00.000Z",
+        "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
         "vehicleType": "sedan",
         "automatic": true,
         "isElectric": true,
@@ -201,7 +204,7 @@ Authorization: Bearer <companyAccessToken>
     "pagination": {
       "total": 1,
       "page": 1,
-      "limit": 20,
+      "limit": 5,
       "totalPages": 1
     }
   },
@@ -234,7 +237,7 @@ Authorization: Bearer <companyAccessToken>
 {
   "success": true,
   "statusCode": 200,
-  "message": "Trip request retrieved successfully.",
+  "message": "Your driver request is ready.",
   "data": {
     "tripRequest": {
       "id": "7b0a70f4-5fc7-4581-8071-897db674d812",
@@ -251,6 +254,7 @@ Authorization: Bearer <companyAccessToken>
       "dropLatitude": 10.1518,
       "dropLongitude": 76.393,
       "scheduledAt": "2026-10-25T09:00:00.000Z",
+      "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
       "vehicleType": "sedan",
       "automatic": true,
       "isElectric": true,
@@ -293,9 +297,7 @@ All fields in the payload are optional:
 - `dropLongitude`: Optional number (-180.0 to 180.0).
 - `date`: Optional date string in `YYYY-MM-DD` format.
 - `time`: Optional time string in `HH:mm` or `HH:mm:ss` format.
-- `vehicleType`: Optional string.
-- `automatic`: Optional boolean.
-- `isElectric`: Optional boolean.
+- `vehicleId`: Optional UUID for the company vehicle. Its derived details are populated when the draft is submitted.
 - `note` / `notes`: Optional string. If provided, must contain > 2 letters and not just spaces/special characters.
 - `contactName` / `contactPhone`: Optional strings.
 
@@ -305,7 +307,7 @@ All fields in the payload are optional:
   "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
   "pickupLatitude": 9.9312,
   "pickupLongitude": 76.2673,
-  "vehicleType": "sedan"
+  "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461"
 }
 ```
 
@@ -314,7 +316,7 @@ All fields in the payload are optional:
 {
   "success": true,
   "statusCode": 201,
-  "message": "Draft trip request created successfully.",
+  "message": "Your draft has been saved.",
   "data": {
     "tripRequest": {
       "id": "e2f1a3b4-1111-2222-3333-444455556666",
@@ -331,7 +333,8 @@ All fields in the payload are optional:
       "dropLatitude": null,
       "dropLongitude": null,
       "scheduledAt": null,
-      "vehicleType": "sedan",
+      "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
+      "vehicleType": null,
       "automatic": false,
       "isElectric": false,
       "contactName": null,
@@ -366,8 +369,7 @@ Content-Type: application/json
   "dropLongitude": 76.3930,
   "date": "2026-10-25",
   "time": "14:30",
-  "automatic": true,
-  "isElectric": true
+  "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461"
 }
 ```
 
@@ -376,15 +378,14 @@ Content-Type: application/json
 {
   "success": true,
   "statusCode": 200,
-  "message": "Draft trip request updated successfully.",
+  "message": "Your draft has been updated.",
   "data": {
     "tripRequest": {
       "id": "e2f1a3b4-1111-2222-3333-444455556666",
       "status": "DRAFT",
       "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
       "dropAddress": "Cochin International Airport",
-      "automatic": true,
-      "isElectric": true,
+      "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
       "updatedAt": "2026-10-19T06:05:00.000Z"
     }
   }
@@ -415,7 +416,7 @@ Content-Type: application/json
 {
   "success": true,
   "statusCode": 200,
-  "message": "Trip request submitted successfully.",
+  "message": "Your driver request has been sent. We will update you when a driver is assigned.",
   "data": {
     "tripRequest": {
       "id": "e2f1a3b4-1111-2222-3333-444455556666",
@@ -450,7 +451,7 @@ Authorization: Bearer <companyAccessToken>
 {
   "success": true,
   "statusCode": 200,
-  "message": "Draft trip request deleted successfully.",
+  "message": "Your draft has been deleted.",
   "data": null
 }
 ```
@@ -459,6 +460,21 @@ Authorization: Bearer <companyAccessToken>
 
 ## Error Responses
 
+### Duplicate Vehicle Schedule (`409 Conflict`)
+
+An active `RECEIVED` or `ACCEPTED` order already exists for the selected company vehicle at the same scheduled date and time.
+
+```json
+{
+  "success": false,
+  "statusCode": 409,
+  "error": {
+    "code": "VEHICLE_ALREADY_REQUESTED",
+    "message": "This vehicle already has a driver request at that time. Choose another vehicle or time.",
+    "details": null
+  }
+}
+```
 
 ### Missing / Invalid Authentication (`401 Unauthorized`)
 ```json
@@ -467,7 +483,7 @@ Authorization: Bearer <companyAccessToken>
   "statusCode": 401,
   "error": {
     "code": "UNAUTHORIZED",
-    "message": "Company access token is required",
+    "message": "Please sign in to continue.",
     "details": null
   },
   "timestamp": "2026-10-19T05:00:12.000Z",
@@ -482,7 +498,7 @@ Authorization: Bearer <companyAccessToken>
   "statusCode": 400,
   "error": {
     "code": "VALIDATION_ERROR",
-    "message": "Request payload validation failed.",
+    "message": "Please check the information and try again.",
     "details": [
       {
         "field": "pickupAddress",
@@ -490,11 +506,11 @@ Authorization: Bearer <companyAccessToken>
       },
       {
         "field": "pickupLatitude",
-        "message": "Expected number, received undefined"
+        "message": "Pickup latitude is required"
       },
       {
-        "field": "isElectric",
-        "message": "Expected boolean, received undefined"
+        "field": "vehicleId",
+        "message": "Select a company vehicle."
       }
     ]
   },
@@ -510,7 +526,7 @@ Authorization: Bearer <companyAccessToken>
   "statusCode": 404,
   "error": {
     "code": "NOT_FOUND",
-    "message": "TripRequest with identifier '7b0a70f4-5fc7-4581-8071-897db674d812' was not found",
+    "message": "We couldn't find what you were looking for.",
     "details": null
   },
   "timestamp": "2026-10-19T05:00:18.000Z",

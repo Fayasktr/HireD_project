@@ -152,6 +152,11 @@ export const BookDriverPage: React.FC = () => {
               transmission={transmission}
               fuelType={fuelType}
               selectedVehicle={selectedVehicle}
+              vehicleName={
+                selectedVehicle
+                  ? `${selectedVehicle.makeAndModel} (${selectedVehicle.registrationNumber})`
+                  : activeVehicle.name
+              }
               tripNotes={tripNotes}
               reportingDate={pickupDate}
               reportingTime={pickupTime}

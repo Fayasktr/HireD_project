@@ -3,10 +3,12 @@ import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
 import {
   createCompanyAuthMiddleware,
   validateBody,
+  validateQuery,
 } from '../../company-auth/middlewares/company-auth.middleware.js';
 import { CompanyTripRequestsController } from '../controllers/company-trip-requests.controller.js';
 import {
   createCompanyTripRequestSchema,
+  listCompanyTripRequestsSchema,
   saveCompanyTripRequestDraftSchema,
 } from '../validations/company-trip-requests.validation.js';
 
@@ -56,6 +58,7 @@ export function createCompanyTripRequestsRouter(
   // list trip requests
   router.get(
     '/',
+    validateQuery(listCompanyTripRequestsSchema),
     asyncHandler(controller.listTripRequests.bind(controller))
   );
 
@@ -67,4 +70,3 @@ export function createCompanyTripRequestsRouter(
 
   return router;
 }
-

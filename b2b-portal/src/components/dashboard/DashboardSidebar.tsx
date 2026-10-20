@@ -2,6 +2,7 @@ import React from 'react';
 import {
   LayoutDashboard,
   Car,
+  CarFront,
   FileText,
   Navigation,
   RotateCcw,
@@ -21,6 +22,7 @@ export interface DashboardSidebarProps {
   onOpenBooking: () => void;
   isOpenMobile?: boolean;
   onCloseMobile?: () => void;
+  fleetCount?: number;
 }
 
 export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
@@ -29,6 +31,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   onOpenBooking,
   isOpenMobile,
   onCloseMobile,
+  fleetCount,
 }) => {
   const handleNavClick = (tabId: string) => {
     if (tabId === 'book-driver') {
@@ -95,6 +98,18 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <Car size={17} />
               <span>Book a Driver</span>
             </div>
+          </button>
+
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'fleet' ? 'active' : ''}`}
+            onClick={() => handleNavClick('fleet')}
+          >
+            <div className="sidebar-nav-left">
+              <CarFront size={17} />
+              <span>Fleet &amp; Vehicles</span>
+            </div>
+            <span className="sidebar-badge badge-blue">{fleetCount ?? 4}</span>
           </button>
 
           <button

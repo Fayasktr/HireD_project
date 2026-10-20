@@ -18,6 +18,8 @@ import { BillingSummaryCard } from '../components/dashboard/BillingSummaryCard';
 import { LiveTrackingModal } from '../components/dashboard/LiveTrackingModal';
 import { DriverCallModal } from '../components/dashboard/DriverCallModal';
 import { RequestDetailsModal } from '../components/dashboard/RequestDetailsModal';
+import { FleetManagementSection } from '../components/dashboard/FleetManagementSection';
+import { INITIAL_COMPANY_VEHICLES, type CompanyVehicle } from '../components/dashboard/fleetTypes';
 
 // Dedicated Dashboard Styles
 import '../components/dashboard/dashboard.css';
@@ -50,12 +52,58 @@ export const CompanyDashboardPage: React.FC = () => {
   const [selectedRequest, setSelectedRequest] = useState<TransportRequest | null>(null);
   const [helpNoticeModal, setHelpNoticeModal] = useState<boolean>(false);
 
+  // Corporate Fleet State (Persisted in localStorage with realistic mock fallback)
+  const [vehicles, setVehicles] = useState<CompanyVehicle[]>(() => {
+    try {
+      const saved = localStorage.getItem('hired_b2b_fleet');
+      return saved ? JSON.parse(saved) : INITIAL_COMPANY_VEHICLES;
+    } catch {
+      return INITIAL_COMPANY_VEHICLES;
+    }
+  });
+
+  const saveVehicles = (nextVehicles: CompanyVehicle[]) => {
+    setVehicles(nextVehicles);
+    try {
+      localStorage.setItem('hired_b2b_fleet', JSON.stringify(nextVehicles));
+    } catch (err) {
+      console.warn('Failed to persist fleet to localStorage:', err);
+    }
+  };
+
+  const handleAddVehicle = (newVehicle: CompanyVehicle) => {
+    const updated = [newVehicle, ...vehicles];
+    saveVehicles(updated);
+  };
+
+  const handleEditVehicle = (updatedVehicle: CompanyVehicle) => {
+    const updated = vehicles.map((v) => (v.id === updatedVehicle.id ? updatedVehicle : v));
+    saveVehicles(updated);
+  };
+
+  const handleDeleteVehicle = (vehicleId: string) => {
+    const updated = vehicles.filter((v) => v.id !== vehicleId);
+    saveVehicles(updated);
+  };
+
   const handleSignOut = () => {
     logout();
     navigate('/login');
   };
 
   const scrollToBooking = () => {
+    if (activeTab !== 'dashboard') {
+      setActiveTab('dashboard');
+      setTimeout(() => {
+        const el = document.getElementById('booking-section');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          const firstInput = el.querySelector('input');
+          if (firstInput) (firstInput as HTMLInputElement).focus();
+        }
+      }, 100);
+      return;
+    }
     const el = document.getElementById('booking-section');
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -73,6 +121,7 @@ export const CompanyDashboardPage: React.FC = () => {
         onOpenBooking={scrollToBooking}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
+        fleetCount={vehicles.length}
       />
 
       {/* 2. Main Scrollable Content Area */}
@@ -90,51 +139,62 @@ export const CompanyDashboardPage: React.FC = () => {
 
         {/* Dashboard Body Content */}
         <main className="dashboard-content-container">
-          {/* Welcome Banner */}
-          <WelcomeBanner
-            companyName={companyName}
-            onBookDriverClick={scrollToBooking}
-          />
-
-          {/* 4 KPI Summary Cards */}
-          <KpiSummaryCards />
-
-          {/* Main 2-Column Content Layout (Left: Live Journeys + Requests, Right: Booking + Schedule + Ops + Billing) */}
-          <div className="dashboard-columns-grid">
-            {/* Left Column (Main Operational Feed) */}
-            <div className="dashboard-column-stack dashboard-column-stack--primary">
-              {/* Live Active Journeys */}
-              <ActiveJourneysSection
-                onOpenLiveTracking={(tripId) => setActiveTrackingTripId(tripId)}
-                onCallDriver={(name, phone) => setCallDriverData({ name, phone })}
+          {activeTab === 'fleet' ? (
+            <FleetManagementSection
+              vehicles={vehicles}
+              onAddVehicle={handleAddVehicle}
+              onEditVehicle={handleEditVehicle}
+              onDeleteVehicle={handleDeleteVehicle}
+            />
+          ) : (
+            <>
+              {/* Welcome Banner */}
+              <WelcomeBanner
+                companyName={companyName}
+                onBookDriverClick={scrollToBooking}
               />
 
-              {/* Recent Transportation Requests */}
-              <RequestsTable
-                searchQuery={searchQuery}
-                onViewDetails={(req) => setSelectedRequest(req)}
-                onViewAllRequests={() => {
-                  const el = document.getElementById('requests-section');
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
-                }}
-              />
-            </div>
+              {/* 4 KPI Summary Cards */}
+              <KpiSummaryCards />
 
-            {/* Right Column (Dispatch & Management Utilities) */}
-            <div className="dashboard-column-stack dashboard-column-stack--secondary">
-              {/* Book a Driver Panel */}
-              <DriverBookingCard />
+              {/* Main 2-Column Content Layout (Left: Live Journeys + Requests, Right: Booking + Schedule + Ops + Billing) */}
+              <div className="dashboard-columns-grid">
+                {/* Left Column (Main Operational Feed) */}
+                <div className="dashboard-column-stack dashboard-column-stack--primary">
+                  {/* Live Active Journeys */}
+                  <ActiveJourneysSection
+                    onOpenLiveTracking={(tripId) => setActiveTrackingTripId(tripId)}
+                    onCallDriver={(name, phone) => setCallDriverData({ name, phone })}
+                  />
 
-              {/* Today's Schedule */}
-              <ScheduleCard />
+                  {/* Recent Transportation Requests */}
+                  <RequestsTable
+                    searchQuery={searchQuery}
+                    onViewDetails={(req) => setSelectedRequest(req)}
+                    onViewAllRequests={() => {
+                      const el = document.getElementById('requests-section');
+                      if (el) el.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                  />
+                </div>
 
-              {/* Dedicated Ops Support Desk 24/7 */}
-              <OpsSupportCard />
+                {/* Right Column (Dispatch & Management Utilities) */}
+                <div className="dashboard-column-stack dashboard-column-stack--secondary">
+                  {/* Book a Driver Panel */}
+                  <DriverBookingCard />
 
-              {/* Billing & Statements */}
-              <BillingSummaryCard />
-            </div>
-          </div>
+                  {/* Today's Schedule */}
+                  <ScheduleCard />
+
+                  {/* Dedicated Ops Support Desk 24/7 */}
+                  <OpsSupportCard />
+
+                  {/* Billing & Statements */}
+                  <BillingSummaryCard />
+                </div>
+              </div>
+            </>
+          )}
         </main>
       </div>
 

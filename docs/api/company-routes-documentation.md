@@ -12,7 +12,7 @@
 The HireD B2B Company domain is structured as an enterprise-grade, modular monolith subsystem decoupled into four distinct operational contexts:
 1. **Admin Company Management (`/api/v1/companies`)**: Platform administration layer responsible for onboarding corporate freight partners, negotiating revenue splits, adjusting operational status, and auditing accounts.
 2. **Company Self-Service Authentication (`/api/v1/company/auth`)**: Corporate partner portal layer responsible for identity verification, credential lifecycle, first-time account activation, session rotation, password reset flows, and FIDO2/WebAuthn biometric passkey authentication.
-3. **Company Trip Requests (`/api/v1/company/trip-requests`)**: Corporate self-service order portal for requesting dedicated point-to-point fleet trips, specifying pickup/drop addresses and coordinates, schedule dates, vehicle types, transmission, and electric vehicle preferences.
+3. **Company Trip Requests (`/api/v1/company/trip-requests`)**: Corporate self-service order portal for requesting a driver for a selected company vehicle, specifying pickup/drop addresses, coordinates, and schedule. The API derives vehicle type, transmission, and fuel details from `vehicleId`.
 4. **Company Vehicles (`/api/v1/company/vehicles`)**: Corporate self-service fleet registry for adding company-owned vehicles with validated make/model, registration number, category, transmission, and fuel type.
 
 ### Core Architectural Patterns
@@ -956,9 +956,8 @@ export async function createTripRequest(accessToken: string, payload: {
   dropLongitude: number;
   date: string;
   time: string;
-  vehicleType: string;
-  automatic: boolean;
-  isElectric: boolean;
+  vehicleId: string;
+  draft?: boolean;
   notes?: string;
 }) {
   const response = await apiClient.post('/company/trip-requests', payload, {

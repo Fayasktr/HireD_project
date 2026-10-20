@@ -1,0 +1,418 @@
+{
+  "info": {
+    "_postman_id": "admin-orders-v1",
+    "name": "HireD - Operations & Pricing Desk (Admin Orders) API",
+    "description": "Comprehensive Postman Collection for testing Operations & Pricing Desk workflows (ADM-012 through ADM-019). Covers manual phone/whatsapp order intake, central triage inbox, detail inspection with driver matching, fare confirmation, rejection with Brevo dispatch, fare adjustments, direct dispatch, and driver reassignment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "orderId",
+      "value": "4d271bc7-37c2-4d5a-9c3c-57a8c440f726",
+      "type": "string"
+    },
+    {
+      "key": "tripId",
+      "value": "t1000000-0000-0000-0000-000000000001",
+      "type": "string"
+    },
+    {
+      "key": "companyId",
+      "value": "c1000000-0000-0000-0000-000000000001",
+      "type": "string"
+    },
+    {
+      "key": "driverId1",
+      "value": "d1000000-0000-0000-0000-000000000001",
+      "type": "string"
+    },
+    {
+      "key": "driverId2",
+      "value": "d2000000-0000-0000-0000-000000000002",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Admin Authentication",
+      "item": [
+        {
+          "name": "Admin Login (Saves Token Automatically)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var json = pm.response.json();",
+                  "    var token = null;",
+                  "    if (json.data && json.data.tokens && json.data.tokens.accessToken) {",
+                  "        token = json.data.tokens.accessToken;",
+                  "    } else if (json.data && json.data.accessToken) {",
+                  "        token = json.data.accessToken;",
+                  "    }",
+                  "    if (token) {",
+                  "        pm.collectionVariables.set('adminToken', token);",
+                  "        console.log('Saved adminToken to collection variables successfully.');",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@hired.com\",\n  \"password\": \"AdminPassword@2026\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            },
+            "description": "Authenticates platform administrator/dispatcher and automatically populates {{adminToken}} in collection variables."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Manual Intake & Triage (ADM-012, ADM-013)",
+      "item": [
+        {
+          "name": "Manual Phone / WhatsApp Order Intake - ADM-012",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var json = pm.response.json();",
+                  "    if (json.data && json.data.id) {",
+                  "        pm.collectionVariables.set('orderId', json.data.id);",
+                  "        console.log('Captured orderId for workflow: ' + json.data.id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"source\": \"PHONE_WHATSAPP\",\n  \"pickupAddress\": \"Kochi Infopark Phase 2 Cargo Hub, Kakkanad, Kerala\",\n  \"pickupLatitude\": 10.0084,\n  \"pickupLongitude\": 76.3639,\n  \"dropAddress\": \"Lulu Logistics Distribution Center, Kalamassery, Kochi\",\n  \"dropLatitude\": 10.0538,\n  \"dropLongitude\": 76.3218,\n  \"vehicleNeeded\": \"TATA_407\",\n  \"goodsType\": \"ELECTRONICS\",\n  \"cargoWeightKg\": 1200,\n  \"distanceKm\": 18.5,\n  \"etaMinutes\": 45,\n  \"contactName\": \"Rajesh Kumar\",\n  \"contactPhone\": \"+919876543210\",\n  \"notes\": \"Urgent phone intake haul. Handle sensitive industrial electronics with care.\",\n  \"scheduledAt\": \"2026-10-22T09:30:00.000Z\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "orders"]
+            },
+            "description": "Records an unassigned corporate haul received over phone or WhatsApp. Returns 201 with generated code ORD-YYYYMMDD-XXXX."
+          }
+        },
+        {
+          "name": "Central Orders Triage Inbox (Urgent SLA First) - ADM-013",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/orders/triage?page=1&limit=15&status=RECEIVED&sort=scheduledAt:asc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "orders", "triage"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "15"
+                },
+                {
+                  "key": "status",
+                  "value": "RECEIVED"
+                },
+                {
+                  "key": "sort",
+                  "value": "scheduledAt:asc"
+                }
+              ]
+            },
+            "description": "Lists unassigned freight orders prioritized by SLA urgency (URGENT <= 2h, NORMAL <= 24h, ADVANCE > 24h)."
+          }
+        },
+        {
+          "name": "Central Orders Triage Inbox (All Unassigned Hauls) - ADM-013",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/orders/triage?page=1&limit=20&status=ALL_TRIAGE",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "orders", "triage"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "status",
+                  "value": "ALL_TRIAGE"
+                }
+              ]
+            },
+            "description": "Fetches all pending unassigned triage orders across RECEIVED and ACCEPTED states."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Inspection & Suggestions (ADM-014)",
+      "item": [
+        {
+          "name": "Order Detail & Suggested Driver Matches - ADM-014",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var json = pm.response.json();",
+                  "    if (json.data && json.data.suggestedDrivers && json.data.suggestedDrivers.length > 0) {",
+                  "        pm.collectionVariables.set('driverId1', json.data.suggestedDrivers[0].id);",
+                  "        if (json.data.suggestedDrivers.length > 1) {",
+                  "            pm.collectionVariables.set('driverId2', json.data.suggestedDrivers[1].id);",
+                  "        }",
+                  "        console.log('Intelligently mapped suggested drivers to collection variables.');",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "orders", "{{orderId}}"]
+            },
+            "description": "Inspects comprehensive order details and returns ranked suggested drivers matching vehicle type and date availability."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Pricing & Commercial Fare Desk (ADM-015, ADM-017)",
+      "item": [
+        {
+          "name": "Accept Order & Confirm Commercial Fare - ADM-015",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 14500.00,\n  \"note\": \"Commercial freight rate negotiated and confirmed with partner logistics desk.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/accept",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "orders", "{{orderId}}", "accept"]
+            },
+            "description": "Confirms freight fare, moves status to ACCEPTED, and creates secure 4-digit Delivery OTP."
+          }
+        },
+        {
+          "name": "Pre-Settlement Commercial Fare Adjustment - ADM-017",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 16200.00,\n  \"reason\": \"Detention waiting charge for 3 hours loading delay at pickup warehouse depot.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/fare",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "orders", "{{orderId}}", "fare"]
+            },
+            "description": "Adjusts freight fare before settlement with mandatory audit reason appending to the audit log."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Dispatch Operations & Trips (ADM-018, ADM-019)",
+      "item": [
+        {
+          "name": "Direct Driver Assignment & Trip Initialization - ADM-018",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var json = pm.response.json();",
+                  "    if (json.data && json.data.trip && json.data.trip.id) {",
+                  "        pm.collectionVariables.set('tripId', json.data.trip.id);",
+                  "        console.log('Captured dispatched tripId: ' + json.data.trip.id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"driverId\": \"{{driverId1}}\",\n  \"scheduledAt\": \"2026-10-22T09:30:00.000Z\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/dispatch",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "orders", "{{orderId}}", "dispatch"]
+            },
+            "description": "Assigns eligible active driver to accepted order, atomically initializing Trip record inside a database transaction."
+          }
+        },
+        {
+          "name": "Driver Reassignment Before Departure - ADM-019",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newDriverId\": \"{{driverId2}}\",\n  \"reason\": \"Primary driver reported sudden vehicle mechanical issue prior to departure.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/trips/{{tripId}}/reassign",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "trips", "{{tripId}}", "reassign"]
+            },
+            "description": "Reassigns an ASSIGNED trip to a replacement driver before departure with mandatory audit log note."
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Order Rejection (ADM-016)",
+      "item": [
+        {
+          "name": "Order Rejection with Brevo Dispatch - ADM-016",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Heavy flatbed trailer fleet unavailable for requested oversized haul route on this date.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/reject",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "orders", "{{orderId}}", "reject"]
+            },
+            "description": "Rejects an unserviceable RECEIVED order with mandatory reason and sends Brevo email to corporate partner."
+          }
+        }
+      ]
+    }
+  ]
+}

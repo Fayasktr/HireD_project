@@ -23,6 +23,7 @@ import { FleetManagementSection } from '../components/dashboard/FleetManagementS
 import type { CompanyVehicle } from '../components/dashboard/fleetTypes';
 import {
   getCompanyVehiclesApi,
+  deleteCompanyVehicleApi,
   mapBackendVehicleToCompanyVehicle,
 } from '../services/vehicleService';
 
@@ -50,13 +51,17 @@ export const CompanyDashboardPage: React.FC = () => {
   const companyName = activeCompany?.companyName || user?.companyName || user?.name || '';
   const userRole = user?.role || 'Transport Admin';
 
-  // Live Company Vehicles Query from GET /api/v1/company/vehicles
+  // Live Company Vehicles Query from GET /api/v1/company/vehicles (for Sidebar & Fleet Stats)
   const vehiclesQuery = useQuery({
-    queryKey: ['companyVehicles', accessToken],
+    queryKey: ['companyVehicles', 'all', accessToken],
     queryFn: async () => {
       if (!accessToken) return [];
-      const response = await getCompanyVehiclesApi({}, accessToken);
-      const list = response?.data?.vehicles || [];
+      const response = await getCompanyVehiclesApi({ limit: 100 }, accessToken);
+      const list = Array.isArray(response?.data?.vehicles)
+        ? response.data.vehicles
+        : Array.isArray(response?.data)
+        ? (response.data as any)
+        : [];
       return list.map(mapBackendVehicleToCompanyVehicle);
     },
     enabled: Boolean(accessToken),
@@ -88,26 +93,29 @@ export const CompanyDashboardPage: React.FC = () => {
   const [selectedRequest, setSelectedRequest] = useState<TransportRequest | null>(null);
   const [helpNoticeModal, setHelpNoticeModal] = useState<boolean>(false);
 
-  const handleAddVehicle = (newVehicle: CompanyVehicle) => {
-    queryClient.setQueryData<CompanyVehicle[]>(['companyVehicles', accessToken], (old = []) => [
-      newVehicle,
-      ...old.filter((v) => v.id !== newVehicle.id),
-    ]);
+  const handleAddVehicle = (_newVehicle: CompanyVehicle) => {
     queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
   };
 
-  const handleEditVehicle = (updatedVehicle: CompanyVehicle) => {
-    queryClient.setQueryData<CompanyVehicle[]>(['companyVehicles', accessToken], (old = []) =>
-      old.map((v) => (v.id === updatedVehicle.id ? updatedVehicle : v))
-    );
+  const handleEditVehicle = (_updatedVehicle: CompanyVehicle) => {
     queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
   };
 
-  const handleDeleteVehicle = (vehicleId: string) => {
+  const handleDeleteVehicle = async (vehicleId: string) => {
+    // Optimistically update React Query cache
     queryClient.setQueryData<CompanyVehicle[]>(['companyVehicles', accessToken], (old = []) =>
       old.filter((v) => v.id !== vehicleId)
     );
-    queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+
+    try {
+      if (accessToken) {
+        await deleteCompanyVehicleApi(vehicleId, accessToken);
+      }
+    } catch (err) {
+      console.warn('Backend DELETE vehicle warning:', err);
+    } finally {
+      queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+    }
   };
 
   const handleSignOut = () => {
@@ -120,6 +128,8 @@ export const CompanyDashboardPage: React.FC = () => {
       navigate(ROUTES.VEHICLES);
     } else if (tabId === 'dashboard') {
       navigate(ROUTES.DASHBOARD);
+    } else if (tabId === 'book-driver') {
+      navigate(ROUTES.BOOK_DRIVER);
     } else {
       // If navigating to other tabs (like requests), ensure we switch back to dashboard
       if (isFleetRoute) {
@@ -128,6 +138,11 @@ export const CompanyDashboardPage: React.FC = () => {
       if (tabId === 'requests') {
         setTimeout(() => {
           const el = document.getElementById('requests-section');
+          if (el) el.scrollIntoView({ behavior: 'smooth' });
+        }, 100);
+      } else if (tabId === 'active-trips') {
+        setTimeout(() => {
+          const el = document.getElementById('active-journeys-section');
           if (el) el.scrollIntoView({ behavior: 'smooth' });
         }, 100);
       }

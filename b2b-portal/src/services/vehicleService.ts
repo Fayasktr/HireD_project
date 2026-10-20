@@ -78,16 +78,21 @@ export class VehicleApiError extends Error {
 /**
  * Maps backend API vehicle schema to frontend CompanyVehicle model.
  */
-export function mapBackendVehicleToCompanyVehicle(v: BackendVehicle): CompanyVehicle {
+export function mapBackendVehicleToCompanyVehicle(v: BackendVehicle | any): CompanyVehicle {
+  const isAvail =
+    v.isAvailable !== undefined
+      ? Boolean(v.isAvailable)
+      : v.status === 'available' || v.status === 'AVAILABLE';
+
   return {
-    id: v.id,
-    registrationNumber: v.registrationNumber,
-    makeAndModel: v.makeAndModel,
-    vehicleType: v.vehicleType,
-    transmission: v.transmission,
-    fuelType: v.fuelType,
-    status: v.isAvailable ? 'available' : 'on_trip',
-    addedAt: v.createdAt ? v.createdAt.split('T')[0] : new Date().toISOString().split('T')[0],
+    id: v.id || v._id || String(Math.random()),
+    registrationNumber: v.registrationNumber || '',
+    makeAndModel: v.makeAndModel || '',
+    vehicleType: v.vehicleType || 'sedan',
+    transmission: v.transmission || 'automatic',
+    fuelType: v.fuelType || 'petrol',
+    status: isAvail ? 'available' : 'on_trip',
+    addedAt: v.createdAt ? v.createdAt.split('T')[0] : (v.addedAt || new Date().toISOString().split('T')[0]),
   };
 }
 
@@ -137,6 +142,7 @@ export async function addCompanyVehicleApi(
         'Content-Type': 'application/json',
         Accept: 'application/json',
         Authorization: `Bearer ${token.trim()}`,
+        'ngrok-skip-browser-warning': 'true',
       },
       body: JSON.stringify(strictBody),
     });
@@ -323,6 +329,7 @@ export async function getCompanyVehiclesApi(
       headers: {
         Accept: 'application/json',
         Authorization: `Bearer ${token.trim()}`,
+        'ngrok-skip-browser-warning': 'true',
       },
     });
 
@@ -413,4 +420,67 @@ export async function getCompanyVehiclesApi(
     );
   }
 }
+
+/**
+ * Sends a DELETE request to remove a vehicle from the company fleet.
+ * Endpoint: DELETE /api/v1/company/vehicles/:id
+ */
+export async function deleteCompanyVehicleApi(
+  vehicleId: string,
+  explicitToken?: string
+): Promise<{ success: boolean; message: string }> {
+  const token = explicitToken || tokenStorage.getAccessToken();
+
+  if (!token) {
+    throw new VehicleApiError(
+      'Company Access Token is absent or expired. Please sign in again.',
+      401,
+      'UNAUTHORIZED'
+    );
+  }
+
+  const url = `${API_ENDPOINTS.COMPANY.VEHICLES}/${encodeURIComponent(vehicleId)}`;
+  console.log('[Vehicle API] DELETE request to:', url);
+
+  try {
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token.trim()}`,
+        'ngrok-skip-browser-warning': 'true',
+      },
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+
+    const data: any = isJson
+      ? await response.json().catch(() => ({}))
+      : await response.text().then((text) => ({ message: text }));
+
+    if (response.ok && data.success !== false) {
+      return {
+        success: true,
+        message: data.message || 'Vehicle removed successfully.',
+      };
+    }
+
+    throw new VehicleApiError(
+      data.error?.message || data.message || `Failed to delete vehicle (${response.status})`,
+      response.status,
+      data.error?.code || 'DELETE_FAILED'
+    );
+  } catch (err: unknown) {
+    if (err instanceof VehicleApiError) {
+      throw err;
+    }
+    throw new VehicleApiError(
+      (err as Error).message || 'An unexpected error occurred while deleting the vehicle.',
+      500,
+      'UNKNOWN_ERROR'
+    );
+  }
+}
+
 

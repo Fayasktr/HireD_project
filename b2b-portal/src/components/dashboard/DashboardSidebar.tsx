@@ -34,7 +34,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   fleetCount,
 }) => {
   const handleNavClick = (tabId: string) => {
-    if (tabId === 'book-driver') {
+    if (tabId === 'book-driver' && onOpenBooking) {
       onOpenBooking();
     } else {
       onSelectTab(tabId);

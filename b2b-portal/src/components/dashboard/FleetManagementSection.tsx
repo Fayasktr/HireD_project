@@ -14,8 +14,10 @@ import {
   Clock,
   Sparkles,
   X,
-  Check,
   SlidersHorizontal,
+  Loader2,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import type {
   CompanyVehicle,
@@ -24,11 +26,23 @@ import type {
   VehicleStatus,
 } from './fleetTypes';
 import { AddVehicleModal } from './AddVehicleModal';
+import { DeleteVehicleModal } from './DeleteVehicleModal';
 import { VehicleFilterDrawer, type FleetFilters } from './VehicleFilterDrawer';
 import { Pagination, toast } from '../ui';
+import { useQuery } from '@tanstack/react-query';
+import { useAuthStore } from '../../store/useAuthStore';
+import {
+  getCompanyVehiclesApi,
+  mapBackendVehicleToCompanyVehicle,
+  type GetVehiclesQueryParams,
+  type VehiclesPagination,
+} from '../../services/vehicleService';
+import { useDebounce } from '../../hooks/useDebounce';
 
 export interface FleetManagementSectionProps {
-  vehicles: CompanyVehicle[];
+  /** Full list of company vehicles for top KPI statistics */
+  vehicles?: CompanyVehicle[];
+  /** Parent-level initial loading indicator */
   isLoading?: boolean;
   onAddVehicle: (vehicle: CompanyVehicle) => void;
   onEditVehicle: (vehicle: CompanyVehicle) => void;
@@ -36,19 +50,25 @@ export interface FleetManagementSectionProps {
 }
 
 export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
-  vehicles,
-  isLoading = false,
+  vehicles: initialVehicles = [],
+  isLoading: isParentLoading = false,
   onAddVehicle,
   onEditVehicle,
   onDeleteVehicle,
 }) => {
+  const accessToken = useAuthStore((state) => state.accessToken);
+
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<CompanyVehicle | null>(null);
-  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [vehicleToDelete, setVehicleToDelete] = useState<CompanyVehicle | null>(null);
+  const [isDeletingVehicle, setIsDeletingVehicle] = useState(false);
 
-  // Search & Filter State
+  // Search State with 400ms Debounce
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearch = useDebounce(searchQuery, 400);
+
+  // Filter Drawer State
   const [filters, setFilters] = useState<FleetFilters>({
     status: 'all',
     category: 'all',
@@ -57,7 +77,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
   });
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
 
-  // Pagination State
+  // Server-driven Pagination State
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(6);
 
@@ -80,44 +100,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
     return count;
   }, [filters]);
 
-  // KPI Computations
-  const stats = useMemo(() => {
-    const total = vehicles.length;
-    const available = vehicles.filter((v) => v.status === 'available').length;
-    const onTrip = vehicles.filter((v) => v.status === 'on_trip').length;
-    const evCount = vehicles.filter((v) => v.fuelType === 'electric').length;
-
-    return { total, available, onTrip, evCount };
-  }, [vehicles]);
-
-  // Filtered List: strictly matches make & model name and all active filters
-  const filteredVehicles = useMemo(() => {
-    return vehicles.filter((v) => {
-      const q = searchQuery.toLowerCase().trim();
-      const matchesSearch = !q || v.makeAndModel.toLowerCase().includes(q);
-      const matchesStatus = filters.status === 'all' || v.status === filters.status;
-      const matchesCategory = filters.category === 'all' || v.vehicleType === filters.category;
-      const matchesFuel = filters.fuelType === 'all' || v.fuelType === filters.fuelType;
-      const matchesTransmission = filters.transmission === 'all' || v.transmission === filters.transmission;
-
-      return (
-        matchesSearch &&
-        matchesStatus &&
-        matchesCategory &&
-        matchesFuel &&
-        matchesTransmission
-      );
-    });
-  }, [vehicles, searchQuery, filters]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredVehicles.length / pageSize));
-  const safeCurrentPage = Math.min(currentPage, totalPages);
-  const paginatedVehicles = useMemo(() => {
-    const startIndex = (safeCurrentPage - 1) * pageSize;
-    return filteredVehicles.slice(startIndex, startIndex + pageSize);
-  }, [filteredVehicles, safeCurrentPage, pageSize]);
-
-  const hasActiveFilters = searchQuery !== '' || activeFilterCount > 0;
+  const hasActiveFilters = searchQuery.trim() !== '' || activeFilterCount > 0;
 
   const resetFilters = () => {
     setSearchQuery('');
@@ -129,6 +112,101 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
     });
     setCurrentPage(1);
   };
+
+  // Build query parameters for backend search & filter API
+  const queryParams: GetVehiclesQueryParams = useMemo(() => {
+    const params: GetVehiclesQueryParams = {
+      page: currentPage,
+      limit: pageSize,
+    };
+
+    const trimmedSearch = debouncedSearch.trim();
+    if (trimmedSearch) {
+      params.search = trimmedSearch;
+    }
+
+    if (filters.status === 'available') {
+      params.isAvailable = 'true';
+    } else if (filters.status === 'on_trip') {
+      params.isAvailable = 'false';
+    }
+
+    if (filters.category !== 'all') {
+      params.vehicleType = filters.category;
+    }
+
+    if (filters.transmission !== 'all') {
+      params.transmission = filters.transmission;
+    }
+
+    if (filters.fuelType !== 'all') {
+      params.fuelType = filters.fuelType;
+    }
+
+    return params;
+  }, [currentPage, pageSize, debouncedSearch, filters]);
+
+  // Execute backend search and filter via React Query
+  const {
+    data: apiResponse,
+    isLoading: isBackendLoading,
+    isFetching,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ['companyVehicles', 'search', queryParams, accessToken],
+    queryFn: () => getCompanyVehiclesApi(queryParams, accessToken || undefined),
+    enabled: Boolean(accessToken),
+    placeholderData: (previousData) => previousData,
+    staleTime: 10 * 1000,
+  });
+
+  // Extract mapped vehicle objects from backend response
+  const backendVehicles: CompanyVehicle[] = useMemo(() => {
+    if (!apiResponse) return [];
+    const rawList = Array.isArray(apiResponse.data?.vehicles)
+      ? apiResponse.data.vehicles
+      : Array.isArray(apiResponse.data)
+      ? (apiResponse.data as any)
+      : [];
+    return rawList.map(mapBackendVehicleToCompanyVehicle);
+  }, [apiResponse]);
+
+  // Extract pagination details from backend response
+  const pagination: VehiclesPagination = useMemo(() => {
+    if (apiResponse?.data?.pagination) {
+      return apiResponse.data.pagination;
+    }
+    return {
+      total: backendVehicles.length,
+      page: currentPage,
+      limit: pageSize,
+      totalPages: Math.max(1, Math.ceil(backendVehicles.length / pageSize)),
+    };
+  }, [apiResponse, backendVehicles.length, currentPage, pageSize]);
+
+  // Determine vehicles to render
+  const displayedVehicles = apiResponse ? backendVehicles : initialVehicles;
+  const totalMatching = apiResponse?.data?.pagination?.total ?? (apiResponse ? backendVehicles.length : displayedVehicles.length);
+  const totalPages = Math.max(1, pagination.totalPages || Math.ceil(totalMatching / pageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+
+  // Search input typing or in-flight debounce/fetching status
+  const isSearching =
+    searchQuery.trim() !== debouncedSearch.trim() ||
+    (isFetching && !isBackendLoading);
+
+  // KPI Computations from full fleet list
+  const fullFleetList = initialVehicles.length > 0 ? initialVehicles : displayedVehicles;
+  const stats = useMemo(() => {
+    const total = fullFleetList.length;
+    const available = fullFleetList.filter((v) => v.status === 'available').length;
+    const onTrip = fullFleetList.filter((v) => v.status === 'on_trip').length;
+    const evCount = fullFleetList.filter((v) => v.fuelType === 'electric').length;
+
+    return { total, available, onTrip, evCount };
+  }, [fullFleetList]);
 
   const handleOpenAdd = () => {
     setEditingVehicle(null);
@@ -145,6 +223,25 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
       onEditVehicle(v);
     } else {
       onAddVehicle(v);
+    }
+  };
+
+  const handleConfirmDelete = async (vehicle: CompanyVehicle) => {
+    try {
+      setIsDeletingVehicle(true);
+      await onDeleteVehicle(vehicle.id);
+      toast.info(
+        'Vehicle Removed',
+        `${vehicle.makeAndModel} (${vehicle.registrationNumber}) has been removed from your corporate fleet.`
+      );
+      setVehicleToDelete(null);
+    } catch (err: unknown) {
+      toast.error(
+        'Deletion Failed',
+        (err as Error).message || 'Unable to delete vehicle. Please try again.'
+      );
+    } finally {
+      setIsDeletingVehicle(false);
     }
   };
 
@@ -231,6 +328,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
     }
   };
 
+  const isInitialLoading = (isBackendLoading || isParentLoading) && !apiResponse;
 
   return (
     <div className="fleet-view-container">
@@ -243,7 +341,9 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
           <div>
             <div className="fleet-header-title-row">
               <h1 className="fleet-header-title">Corporate Fleet Management</h1>
-              <span className="fleet-header-badge">{stats.total} Vehicles</span>
+              <span className="fleet-header-badge">
+                {hasActiveFilters ? `${totalMatching} Matching` : `${stats.total} Vehicles`}
+              </span>
             </div>
             <p className="fleet-header-subtitle">
               Register, monitor, and assign company-owned &amp; leased vehicles for instant chauffeur dispatch.
@@ -265,7 +365,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
         </button>
       </div>
 
-      {/* 2. Fleet KPI Summary Cards (Using exact dashboard.css tokens) */}
+      {/* 2. Fleet KPI Summary Cards */}
       <section className="kpi-cards-grid kpi-3-cols" aria-label="Fleet Key Performance Indicators">
         {/* Total Fleet */}
         <div className="kpi-card">
@@ -340,22 +440,31 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
       <div className="fleet-card">
         {/* Search & Filter Toolbar */}
         <div className="fleet-toolbar">
-          {/* Search Box (Search by make & model name only) */}
+          {/* Search Box with Debounce and Live Spinner */}
           <div className="fleet-search-box">
-            <Search size={15} className="absolute left-3 top-3 text-slate-400 pointer-events-none" />
+            {isSearching ? (
+              <div className="absolute left-3 top-3 text-[#3B50F0] animate-spin" aria-hidden="true">
+                <Loader2 size={15} />
+              </div>
+            ) : (
+              <Search size={15} className="absolute left-3 top-3 text-slate-400 pointer-events-none" aria-hidden="true" />
+            )}
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Search by vehicle make or model (e.g. Toyota Innova, Tata Nexon EV)..."
+              placeholder="Search by vehicle make, model, or plate number..."
               className="fleet-search-input"
+              aria-label="Search corporate fleet"
+              id="vehicle-backend-search-input"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => handleSearchChange('')}
-                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 p-1"
+                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
                 title="Clear search"
+                aria-label="Clear search query"
               >
                 <X size={14} />
               </button>
@@ -409,6 +518,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                   }}
                   className="fleet-active-chip-remove"
                   title="Remove status filter"
+                  aria-label="Remove status filter"
                 >
                   <X size={11} />
                 </button>
@@ -425,6 +535,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                   }}
                   className="fleet-active-chip-remove"
                   title="Remove category filter"
+                  aria-label="Remove category filter"
                 >
                   <X size={11} />
                 </button>
@@ -441,6 +552,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                   }}
                   className="fleet-active-chip-remove"
                   title="Remove fuel filter"
+                  aria-label="Remove fuel filter"
                 >
                   <X size={11} />
                 </button>
@@ -457,6 +569,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                   }}
                   className="fleet-active-chip-remove"
                   title="Remove transmission filter"
+                  aria-label="Remove transmission filter"
                 >
                   <X size={11} />
                 </button>
@@ -472,14 +585,15 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
           </div>
         )}
 
-        {/* Vehicles Display (Always Cards View) */}
-        {isLoading && vehicles.length === 0 ? (
+        {/* Vehicles Display State: Loading, Error, Empty, or Cards Grid */}
+        {isInitialLoading ? (
+          /* Loading Skeletons */
           <div className="fleet-cards-grid">
-            {[1, 2, 3].map((i) => (
+            {Array.from({ length: pageSize }).map((_, idx) => (
               <div
-                key={i}
+                key={idx}
                 className="fleet-vehicle-card animate-pulse"
-                style={{ minHeight: '190px', opacity: 0.6 }}
+                style={{ minHeight: '190px', opacity: 0.7 }}
               >
                 <div className="h-4 bg-slate-200 rounded w-1/3 mb-4" />
                 <div className="h-6 bg-slate-200 rounded w-2/3 mb-3" />
@@ -488,105 +602,99 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
               </div>
             ))}
           </div>
-        ) : filteredVehicles.length > 0 ? (
+        ) : isError && displayedVehicles.length === 0 ? (
+          /* Error State */
+          <div className="py-12 px-4 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center mx-auto mb-3">
+              <AlertCircle size={24} />
+            </div>
+            <h3 className="text-sm font-bold text-slate-800 mb-1">
+              Unable to load vehicles from server
+            </h3>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto mb-4">
+              {error instanceof Error ? error.message : 'A network error occurred while querying the vehicle server.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition cursor-pointer"
+            >
+              <RefreshCw size={13} />
+              <span>Retry</span>
+            </button>
+          </div>
+        ) : displayedVehicles.length > 0 ? (
           /* Cards View */
-          <div className="fleet-cards-grid">
-            {paginatedVehicles.map((vehicle) => {
-                const CategoryIcon = getCategoryIcon(vehicle.vehicleType);
-                return (
-                  <div key={vehicle.id} className="fleet-vehicle-card">
-                    {/* Top Row: Category Pill & Status Badge */}
-                    <div className="fleet-vcard-header">
-                      <div className="fleet-vcard-category">
-                        <CategoryIcon size={13} className="text-[#3B50F0] shrink-0" />
-                        <span>{getCategoryLabel(vehicle.vehicleType)}</span>
+          <div className={`fleet-cards-grid ${isFetching ? 'opacity-85 transition-opacity' : ''}`}>
+            {displayedVehicles.map((vehicle) => {
+              const CategoryIcon = getCategoryIcon(vehicle.vehicleType);
+              return (
+                <div key={vehicle.id} className="fleet-vehicle-card">
+                  {/* Top Row: Category Pill & Status Badge */}
+                  <div className="fleet-vcard-header">
+                    <div className="fleet-vcard-category">
+                      <CategoryIcon size={13} className="text-[#3B50F0] shrink-0" />
+                      <span>{getCategoryLabel(vehicle.vehicleType)}</span>
+                    </div>
+                    {getStatusBadge(vehicle.status)}
+                  </div>
+
+                  {/* Body: Vehicle Make/Model, HSRP Plate */}
+                  <div className="fleet-vcard-body">
+                    <h3 className="fleet-vcard-title" title={vehicle.makeAndModel}>
+                      {vehicle.makeAndModel}
+                    </h3>
+
+                    <div className="fleet-vcard-plate-row">
+                      {/* Realistic Indian HSRP License Plate Badge */}
+                      <div className="hsrp-plate" title="High Security Registration Plate (HSRP)">
+                        <div className="hsrp-plate-strip">
+                          <span>IND</span>
+                        </div>
+                        <span className="hsrp-plate-number">{vehicle.registrationNumber}</span>
                       </div>
-                      {getStatusBadge(vehicle.status)}
-                    </div>
-
-                    {/* Body: Vehicle Make/Model, HSRP Plate & Notes */}
-                    <div className="fleet-vcard-body">
-                      <h3 className="fleet-vcard-title" title={vehicle.makeAndModel}>
-                        {vehicle.makeAndModel}
-                      </h3>
-
-                      <div className="fleet-vcard-plate-row">
-                        {/* Realistic Indian HSRP License Plate Badge */}
-                        <div className="hsrp-plate" title="High Security Registration Plate (HSRP)">
-                          <div className="hsrp-plate-strip">
-                            <span>IND</span>
-                          </div>
-                          <span className="hsrp-plate-number">{vehicle.registrationNumber}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Specs & Powertrain Chips */}
-                    <div className="fleet-vcard-specs">
-                      {getFuelBadge(vehicle.fuelType)}
-                      <span className="fleet-spec-chip capitalize">
-                        {vehicle.transmission}
-                      </span>
-                    </div>
-
-                    {/* Footer: Date Added & Action Buttons */}
-                    <div className="fleet-vcard-footer">
-                      <span className="fleet-vcard-meta text-slate-400 font-medium">
-                        {vehicle.addedAt ? `Added ${vehicle.addedAt}` : ''}
-                      </span>
-
-                      {deleteConfirmId === vehicle.id ? (
-                        <div className="inline-flex items-center gap-1.5 bg-rose-50 border border-rose-200 rounded-lg p-1">
-                          <span className="text-[10.5px] font-bold text-rose-700 px-1">Delete?</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onDeleteVehicle(vehicle.id);
-                              toast.info(
-                                'Vehicle Removed',
-                                `${vehicle.makeAndModel} (${vehicle.registrationNumber}) has been removed from your corporate fleet.`
-                              );
-                              setDeleteConfirmId(null);
-                            }}
-                            className="p-1 rounded bg-rose-600 text-white hover:bg-rose-700 transition"
-                            title="Confirm delete"
-                          >
-                            <Check size={12} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteConfirmId(null)}
-                            className="p-1 rounded text-slate-600 hover:bg-slate-200 transition"
-                            title="Cancel"
-                          >
-                            <X size={12} />
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEdit(vehicle)}
-                            className="fleet-action-btn hover:text-indigo-600 hover:bg-indigo-50"
-                            title="Edit vehicle details"
-                          >
-                            <Edit2 size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteConfirmId(vehicle.id)}
-                            className="fleet-action-btn hover:text-rose-600 hover:bg-rose-50"
-                            title="Remove vehicle from fleet"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      )}
                     </div>
                   </div>
-                );
-              })}
-            </div>
+
+                  {/* Specs & Powertrain Chips */}
+                  <div className="fleet-vcard-specs">
+                    {getFuelBadge(vehicle.fuelType)}
+                    <span className="fleet-spec-chip capitalize">
+                      {vehicle.transmission}
+                    </span>
+                  </div>
+
+                  {/* Footer: Date Added & Action Buttons */}
+                  <div className="fleet-vcard-footer">
+                    <span className="fleet-vcard-meta text-slate-400 font-medium">
+                      {vehicle.addedAt ? `Added ${vehicle.addedAt}` : ''}
+                    </span>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEdit(vehicle)}
+                        className="fleet-action-btn hover:text-indigo-600 hover:bg-indigo-50"
+                        title="Edit vehicle details"
+                        aria-label={`Edit ${vehicle.makeAndModel}`}
+                      >
+                        <Edit2 size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVehicleToDelete(vehicle)}
+                        className="fleet-action-btn hover:text-rose-600 hover:bg-rose-50"
+                        title="Delete vehicle from fleet"
+                        aria-label={`Delete ${vehicle.makeAndModel}`}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         ) : (
           /* Empty State */
           <div className="py-12 px-4 text-center">
@@ -598,7 +706,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
             </h3>
             <p className="text-xs text-slate-500 max-w-sm mx-auto mb-4">
               {hasActiveFilters
-                ? 'Try adjusting your search criteria, fuel type, or dispatch status.'
+                ? 'Try adjusting your search query, powertrain type, or operational status.'
                 : 'Register your company fleet vehicles to enable automated chauffeur matching.'}
             </p>
             {hasActiveFilters ? (
@@ -625,13 +733,13 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
           </div>
         )}
 
-        {/* Reusable Pagination Controls */}
-        {filteredVehicles.length > 0 && (
+        {/* Server-Driven Pagination Controls */}
+        {totalMatching > 0 && (
           <Pagination
             currentPage={safeCurrentPage}
             totalPages={totalPages}
             onPageChange={setCurrentPage}
-            totalItems={filteredVehicles.length}
+            totalItems={totalMatching}
             pageSize={pageSize}
             onPageSizeChange={(newSize) => {
               setPageSize(newSize);
@@ -641,7 +749,6 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
             itemLabel="vehicles"
           />
         )}
-
       </div>
 
       {/* Add / Edit Vehicle Modal */}
@@ -650,7 +757,18 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
         onClose={() => setIsModalOpen(false)}
         onSave={handleModalSave}
         editingVehicle={editingVehicle}
-        existingVehicles={vehicles}
+        existingVehicles={displayedVehicles}
+      />
+
+      {/* Delete Vehicle Confirmation Modal */}
+      <DeleteVehicleModal
+        isOpen={Boolean(vehicleToDelete)}
+        vehicle={vehicleToDelete}
+        onClose={() => {
+          if (!isDeletingVehicle) setVehicleToDelete(null);
+        }}
+        onConfirm={handleConfirmDelete}
+        isDeleting={isDeletingVehicle}
       />
 
       {/* Right Slide-Over Filter Drawer */}
@@ -660,7 +778,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
         filters={filters}
         onApplyFilters={handleApplyFilters}
         onResetFilters={resetFilters}
-        totalFilteredCount={filteredVehicles.length}
+        totalFilteredCount={totalMatching}
       />
     </div>
   );

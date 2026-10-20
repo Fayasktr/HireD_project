@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import { ROUTES } from '../routes/paths';
 import {
@@ -7,6 +8,10 @@ import {
   TripRequestApiError,
   type CreateTripRequestPayload,
 } from '../services/tripRequestService';
+import {
+  getCompanyVehiclesApi,
+  mapBackendVehicleToCompanyVehicle,
+} from '../services/vehicleService';
 import { toast } from '../store/useToastStore';
 
 // Shell Navigation Components
@@ -61,7 +66,24 @@ export const BookDriverPage: React.FC = () => {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const company = useAuthStore((state) => state.company);
+  const accessToken = useAuthStore((state) => state.accessToken);
   const logout = useAuthStore((state) => state.logout);
+
+  // Live Company Vehicles Query for sidebar badge synchronization
+  const vehiclesQuery = useQuery({
+    queryKey: ['companyVehicles', accessToken],
+    queryFn: async () => {
+      if (!accessToken) return [];
+      const response = await getCompanyVehiclesApi({}, accessToken);
+      const list = response?.data?.vehicles || [];
+      return list.map(mapBackendVehicleToCompanyVehicle);
+    },
+    enabled: Boolean(accessToken),
+    retry: 1,
+    staleTime: 30 * 1000,
+  });
+
+  const fleetCount = vehiclesQuery.data?.length ?? 0;
 
   const companyName = company?.companyName || user?.companyName || user?.name || '';
   const userRole = user?.role || 'Transport Admin';
@@ -146,12 +168,25 @@ export const BookDriverPage: React.FC = () => {
   };
 
   const handleSidebarTabSelect = (tab: string) => {
-    if (tab === 'dashboard') {
+    if (tab === 'fleet') {
+      navigate(ROUTES.VEHICLES);
+    } else if (tab === 'dashboard') {
       navigate(ROUTES.DASHBOARD);
     } else if (tab === 'book-driver') {
       // already on book-driver
     } else {
       navigate(ROUTES.DASHBOARD);
+      if (tab === 'requests') {
+        setTimeout(() => {
+          const el = document.getElementById('requests-section');
+          if (el) el.scrollIntoView({ behavior: 'smooth' });
+        }, 150);
+      } else if (tab === 'active-trips') {
+        setTimeout(() => {
+          const el = document.getElementById('active-journeys-section');
+          if (el) el.scrollIntoView({ behavior: 'smooth' });
+        }, 150);
+      }
     }
   };
 
@@ -253,6 +288,7 @@ export const BookDriverPage: React.FC = () => {
         onOpenBooking={() => {}}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
+        fleetCount={fleetCount}
       />
 
       {/* 2. Main Content Area */}

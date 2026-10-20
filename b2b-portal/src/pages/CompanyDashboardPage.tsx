@@ -24,6 +24,7 @@ import { FleetManagementSection } from '../components/dashboard/FleetManagementS
 import {
   deleteCompanyVehicleApi,
 } from '../services/vehicleService';
+import { QUERY_KEYS } from '../config/queryKeys';
 
 // Dedicated Dashboard Styles
 import '../components/dashboard/dashboard.css';
@@ -39,10 +40,12 @@ export const CompanyDashboardPage: React.FC = () => {
 
   // Profile Query for live company metadata
   const profileQuery = useQuery({
-    queryKey: ['companyProfile', accessToken],
+    queryKey: QUERY_KEYS.profile.byToken(accessToken),
     queryFn: () => getCompanyProfileApi(accessToken!),
     enabled: Boolean(accessToken),
     retry: 1,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 
   const activeCompany = profileQuery.data?.data || company;
@@ -85,7 +88,11 @@ export const CompanyDashboardPage: React.FC = () => {
         await deleteCompanyVehicleApi(vehicleId, accessToken);
       }
     } finally {
-      queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+      await queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.vehicles.searchRoot,
+        exact: false,
+        refetchType: 'active',
+      });
     }
   };
 

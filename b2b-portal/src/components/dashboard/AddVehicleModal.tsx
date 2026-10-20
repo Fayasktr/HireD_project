@@ -29,6 +29,7 @@ import {
 } from '../../services/vehicleService';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '../ui';
+import { QUERY_KEYS } from '../../config/queryKeys';
 
 export interface AddVehicleModalProps {
   isOpen: boolean;
@@ -253,7 +254,11 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
         const response = await updateCompanyVehicleApi(editingVehicle.id, updatePayload);
         const updatedVehicle = mapBackendVehicleToCompanyVehicle(response.data.vehicle);
 
-        await queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+        await queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.vehicles.searchRoot,
+          exact: false,
+          refetchType: 'active',
+        });
         onSave(updatedVehicle);
 
         toast.success(
@@ -306,8 +311,12 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
       // 1. Success handling (201 Created)
       const newVehicle = mapBackendVehicleToCompanyVehicle(response.data.vehicle);
 
-      // Invalidate React Query cache once so newest data is refetched
-      await queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+      // Targeted Invalidation: Only refetch the active fleet vehicle view
+      await queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.vehicles.searchRoot,
+        exact: false,
+        refetchType: 'active',
+      });
       onSave(newVehicle);
 
       // 2. Success Toast notification

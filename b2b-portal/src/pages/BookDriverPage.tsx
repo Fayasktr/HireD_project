@@ -69,6 +69,41 @@ const validateSpecialNotes = (notes: string): string | undefined => {
   return undefined;
 };
 
+const validateReportingSchedule = (
+  dateStr: string,
+  timeStr: string
+): string | undefined => {
+  if (!dateStr || !dateStr.trim()) return undefined;
+  if (!timeStr || !timeStr.trim()) return undefined;
+
+  const now = new Date();
+  const todayStr = getTodayLocalDateStr();
+
+  if (dateStr < todayStr) {
+    return 'Reporting date must be today or a future date.';
+  }
+
+  if (dateStr === todayStr) {
+    const timeParts = timeStr.trim().split(':');
+    if (timeParts.length < 2) return 'Invalid reporting time.';
+    const selectedHour = parseInt(timeParts[0], 10);
+    const selectedMinute = parseInt(timeParts[1], 10);
+
+    if (isNaN(selectedHour) || isNaN(selectedMinute)) {
+      return 'Invalid reporting time.';
+    }
+
+    const currentTotalMinutes = now.getHours() * 60 + now.getMinutes();
+    const selectedTotalMinutes = selectedHour * 60 + selectedMinute;
+
+    if (selectedTotalMinutes <= currentTotalMinutes) {
+      return 'Reporting date and time must be at or after the submission time';
+    }
+  }
+
+  return undefined;
+};
+
 export const BookDriverPage: React.FC = () => {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
@@ -268,9 +303,10 @@ export const BookDriverPage: React.FC = () => {
    */
   const handleSaveDraft = async () => {
     if (!validateForm()) {
+      const scheduleError = validateReportingSchedule(pickupDate, pickupTime);
       toast.error(
-        'Please fill in all mandatory form fields before saving as a draft template.',
-        'Form Incomplete'
+        scheduleError || 'Please fill in all mandatory form fields before saving as a draft template.',
+        scheduleError ? 'Invalid Schedule' : 'Form Incomplete'
       );
       return;
     }
@@ -338,9 +374,14 @@ export const BookDriverPage: React.FC = () => {
       }
     }
 
-    // 4. Reporting Time mandatory
+    // 4. Reporting Time mandatory & cannot be in past for today
     if (!pickupTime || !pickupTime.trim()) {
       newErrors.pickupTime = 'Reporting time is required.';
+    } else if (pickupDate) {
+      const scheduleError = validateReportingSchedule(pickupDate, pickupTime);
+      if (scheduleError) {
+        newErrors.pickupTime = scheduleError;
+      }
     }
 
     // 5. Select Vehicle mandatory
@@ -390,7 +431,11 @@ export const BookDriverPage: React.FC = () => {
 
   const submitTripRequest = async () => {
     if (!validateForm()) {
-      toast.error('Please fill in all mandatory fields before submitting your order.', 'Form Incomplete');
+      const scheduleError = validateReportingSchedule(pickupDate, pickupTime);
+      toast.error(
+        scheduleError || 'Please fill in all mandatory fields before submitting your order.',
+        scheduleError ? 'Invalid Schedule' : 'Form Incomplete'
+      );
       return;
     }
 
@@ -526,7 +571,19 @@ export const BookDriverPage: React.FC = () => {
                   if (val) {
                     const todayStr = getTodayLocalDateStr();
                     if (val < todayStr) {
-                      setErrors((prev) => ({ ...prev, pickupDate: 'Reporting date must be today or a future date.' }));
+                      setErrors((prev) => ({
+                        ...prev,
+                        pickupDate: 'Reporting date must be today or a future date.',
+                      }));
+                      return;
+                    }
+                    if (pickupTime) {
+                      const timeErr = validateReportingSchedule(val, pickupTime);
+                      setErrors((prev) => ({
+                        ...prev,
+                        pickupDate: undefined,
+                        pickupTime: timeErr,
+                      }));
                       return;
                     }
                   }
@@ -535,7 +592,10 @@ export const BookDriverPage: React.FC = () => {
                 pickupTime={pickupTime}
                 onPickupTimeChange={(val) => {
                   setPickupTime(val);
-                  if (errors.pickupTime) {
+                  if (val && pickupDate) {
+                    const timeErr = validateReportingSchedule(pickupDate, val);
+                    setErrors((prev) => ({ ...prev, pickupTime: timeErr }));
+                  } else {
                     setErrors((prev) => ({ ...prev, pickupTime: undefined }));
                   }
                 }}

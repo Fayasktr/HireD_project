@@ -16,6 +16,7 @@ import {
   Sparkles,
   X,
   Check,
+  SlidersHorizontal,
 } from 'lucide-react';
 import type {
   CompanyVehicle,
@@ -24,6 +25,7 @@ import type {
   VehicleStatus,
 } from './fleetTypes';
 import { AddVehicleModal } from './AddVehicleModal';
+import { VehicleFilterDrawer, type FleetFilters } from './VehicleFilterDrawer';
 import { Pagination } from '../ui';
 
 export interface FleetManagementSectionProps {
@@ -46,7 +48,13 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | VehicleStatus>('all');
+  const [filters, setFilters] = useState<FleetFilters>({
+    status: 'all',
+    category: 'all',
+    fuelType: 'all',
+    transmission: 'all',
+  });
+  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
@@ -57,10 +65,19 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
     setCurrentPage(1);
   };
 
-  const handleStatusFilterChange = (val: 'all' | VehicleStatus) => {
-    setStatusFilter(val);
+  const handleApplyFilters = (newFilters: FleetFilters) => {
+    setFilters(newFilters);
     setCurrentPage(1);
   };
+
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (filters.status !== 'all') count++;
+    if (filters.category !== 'all') count++;
+    if (filters.fuelType !== 'all') count++;
+    if (filters.transmission !== 'all') count++;
+    return count;
+  }, [filters]);
 
   // KPI Computations
   const stats = useMemo(() => {
@@ -72,16 +89,25 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
     return { total, available, onTrip, evCount };
   }, [vehicles]);
 
-  // Filtered List: strictly matches make & model name and vehicle operational status
+  // Filtered List: strictly matches make & model name and all active filters
   const filteredVehicles = useMemo(() => {
     return vehicles.filter((v) => {
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch = !q || v.makeAndModel.toLowerCase().includes(q);
-      const matchesStatus = statusFilter === 'all' || v.status === statusFilter;
+      const matchesStatus = filters.status === 'all' || v.status === filters.status;
+      const matchesCategory = filters.category === 'all' || v.vehicleType === filters.category;
+      const matchesFuel = filters.fuelType === 'all' || v.fuelType === filters.fuelType;
+      const matchesTransmission = filters.transmission === 'all' || v.transmission === filters.transmission;
 
-      return matchesSearch && matchesStatus;
+      return (
+        matchesSearch &&
+        matchesStatus &&
+        matchesCategory &&
+        matchesFuel &&
+        matchesTransmission
+      );
     });
-  }, [vehicles, searchQuery, statusFilter]);
+  }, [vehicles, searchQuery, filters]);
 
   const totalPages = Math.max(1, Math.ceil(filteredVehicles.length / pageSize));
   const safeCurrentPage = Math.min(currentPage, totalPages);
@@ -90,11 +116,16 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
     return filteredVehicles.slice(startIndex, startIndex + pageSize);
   }, [filteredVehicles, safeCurrentPage, pageSize]);
 
-  const hasActiveFilters = searchQuery !== '' || statusFilter !== 'all';
+  const hasActiveFilters = searchQuery !== '' || activeFilterCount > 0;
 
   const resetFilters = () => {
     setSearchQuery('');
-    setStatusFilter('all');
+    setFilters({
+      status: 'all',
+      category: 'all',
+      fuelType: 'all',
+      transmission: 'all',
+    });
     setCurrentPage(1);
   };
 
@@ -330,18 +361,22 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
             )}
           </div>
 
-          {/* Filter Dropdowns Stack */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Status Filter */}
-            <select
-              value={statusFilter}
-              onChange={(e) => handleStatusFilterChange(e.target.value as any)}
-              className="fleet-filter-select"
+          {/* Filter Trigger Button & Reset */}
+          <div className="flex items-center gap-2">
+            {/* Filter Trigger Button */}
+            <button
+              type="button"
+              onClick={() => setIsFilterDrawerOpen(true)}
+              className={`fleet-filter-trigger-btn ${activeFilterCount > 0 ? 'active' : ''}`}
+              title="Open filter options"
+              aria-label="Open filter options"
             >
-              <option value="all">All Statuses</option>
-              <option value="available">Available</option>
-              <option value="on_trip">On Active Trip</option>
-            </select>
+              <SlidersHorizontal size={15} />
+              <span>Filters</span>
+              {activeFilterCount > 0 && (
+                <span className="fleet-filter-badge">{activeFilterCount}</span>
+              )}
+            </button>
 
             {/* Reset Filter Button */}
             {hasActiveFilters && (
@@ -349,7 +384,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                 type="button"
                 onClick={resetFilters}
                 className="h-[38px] px-3 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
-                title="Reset all filters"
+                title="Reset all filters and search"
               >
                 <RotateCcw size={13} />
                 <span>Reset</span>
@@ -357,6 +392,84 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
             )}
           </div>
         </div>
+
+        {/* Active Filter Chips Bar */}
+        {activeFilterCount > 0 && (
+          <div className="fleet-active-chips-row">
+            <span className="text-[11px] font-semibold text-slate-500">Active:</span>
+            {filters.status !== 'all' && (
+              <span className="fleet-active-chip">
+                <span>Status: {filters.status === 'available' ? 'Available' : 'On Trip'}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilters((prev) => ({ ...prev, status: 'all' }));
+                    setCurrentPage(1);
+                  }}
+                  className="fleet-active-chip-remove"
+                  title="Remove status filter"
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            )}
+            {filters.category !== 'all' && (
+              <span className="fleet-active-chip">
+                <span>Category: {getCategoryLabel(filters.category)}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilters((prev) => ({ ...prev, category: 'all' }));
+                    setCurrentPage(1);
+                  }}
+                  className="fleet-active-chip-remove"
+                  title="Remove category filter"
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            )}
+            {filters.fuelType !== 'all' && (
+              <span className="fleet-active-chip uppercase">
+                <span>Fuel: {filters.fuelType}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilters((prev) => ({ ...prev, fuelType: 'all' }));
+                    setCurrentPage(1);
+                  }}
+                  className="fleet-active-chip-remove"
+                  title="Remove fuel filter"
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            )}
+            {filters.transmission !== 'all' && (
+              <span className="fleet-active-chip capitalize">
+                <span>Transmission: {filters.transmission}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilters((prev) => ({ ...prev, transmission: 'all' }));
+                    setCurrentPage(1);
+                  }}
+                  className="fleet-active-chip-remove"
+                  title="Remove transmission filter"
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="fleet-active-clear-all"
+            >
+              Clear all
+            </button>
+          </div>
+        )}
 
         {/* Vehicles Display (Always Cards View) */}
         {filteredVehicles.length > 0 ? (
@@ -528,6 +641,16 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
         onSave={handleModalSave}
         editingVehicle={editingVehicle}
         existingVehicles={vehicles}
+      />
+
+      {/* Right Slide-Over Filter Drawer */}
+      <VehicleFilterDrawer
+        isOpen={isFilterDrawerOpen}
+        onClose={() => setIsFilterDrawerOpen(false)}
+        filters={filters}
+        onApplyFilters={handleApplyFilters}
+        onResetFilters={resetFilters}
+        totalFilteredCount={filteredVehicles.length}
       />
     </div>
   );

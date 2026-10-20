@@ -41,6 +41,8 @@ export function getUserFriendlyErrorMessage(error: AppError): string {
       return 'That information is already in use. Please review it and try again.';
     case 'VEHICLE_ALREADY_REQUESTED':
       return 'This vehicle already has a driver request at that time. Choose another vehicle or time.';
+    case 'PASSWORD_REUSED':
+      return 'Please choose a password you have not used before.';
     case 'ACCOUNT_SUSPENDED':
       return 'Your account is currently unavailable. Please contact support.';
     case 'ACCOUNT_TEMPORARILY_LOCKED':
@@ -92,6 +94,15 @@ export class BadRequestError extends AppError {
 
   constructor(message: string, details?: unknown) {
     super(message, details);
+  }
+}
+
+export class PasswordReusedError extends AppError {
+  public readonly statusCode = 400;
+  public readonly errorCode = 'PASSWORD_REUSED';
+
+  constructor() {
+    super('The new password matches the previous password.');
   }
 }
 

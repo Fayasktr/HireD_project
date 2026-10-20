@@ -66,7 +66,37 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
-    expect(res.body.error.message).toBe('Please check the information and try again.');
+    expect(res.body.error.message).toBe(res.body.error.details[0].message);
+  });
+
+  it('uses the validation detail as the top-level error message', async () => {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+    const res = await request(app)
+      .post('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        tripType: 'point to point',
+        pickupAddress: 'Infopark Phase 2, Kochi',
+        pickupLatitude: 12.9716,
+        pickupLongitude: 77.5946,
+        dropAddress: 'Cochin Airport',
+        dropLatitude: 13.0827,
+        dropLongitude: 80.2707,
+        date: today,
+        time: '00:00',
+        vehicleType: 'sedan',
+        automatic: true,
+        isElectric: true,
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toBe('Reporting date and time must be at or after the submission time');
+    expect(res.body.error.details).toContainEqual({
+      field: 'time',
+      message: 'Reporting date and time must be at or after the submission time',
+    });
   });
 
   it('creates trip request successfully with 201', async () => {
@@ -144,7 +174,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.data.pagination.total).toBe(1);
   });
 
-  it('filters a vehicle’s requests by date and uses a default page size of five without a date', async () => {
+  it('filters a vehicle’s requests by date and paginates them with a default page size of five', async () => {
     const schedule = getFutureSchedule();
     const vehicleId = 'd64a3888-87db-4b38-983c-ec4cca6f5461';
 
@@ -167,8 +197,14 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .set('Authorization', `Bearer ${token}`);
 
     expect(byVehicleAndDate.status).toBe(200);
-    expect(byVehicleAndDate.body.data.tripRequests).toHaveLength(6);
+    expect(byVehicleAndDate.body.data.tripRequests).toHaveLength(5);
     expect(byVehicleAndDate.body.data.tripRequests.every((item: { vehicleId: string }) => item.vehicleId === vehicleId)).toBe(true);
+    expect(byVehicleAndDate.body.data.pagination).toMatchObject({
+      total: 6,
+      page: 1,
+      limit: 5,
+      totalPages: 2,
+    });
 
     const paginated = await request(app)
       .get('/api/v1/company/trip-requests')

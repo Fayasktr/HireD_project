@@ -160,10 +160,10 @@ Authorization: Bearer <companyAccessToken>
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `page` | `integer` | No | `1` | Page number ($\ge 1$) |
-| `limit` | `integer` | No | `5` without `date`, `100` with `date` | Items per page ($1 \le x \le 100$) |
+| `limit` | `integer` | No | `5` | Items per page ($1 \le x \le 100$); the default remains five when filtering by `date` and/or `vehicleId` |
 | `status` | `string` | No | `undefined` | Filter by status (`RECEIVED`, `ACCEPTED`, `REJECTED`, `CANCELLED`) |
 | `vehicleId` | `UUID` | No | `undefined` | Return only requests for this company vehicle |
-| `date` | `YYYY-MM-DD` | No | `undefined` | Return all requests scheduled on this date; use with `vehicleId` to see that vehicle's orders for the day |
+| `date` | `YYYY-MM-DD` | No | `undefined` | Return requests scheduled on this date; use with `vehicleId` to see that vehicle's orders for the day, paginated in groups of five unless `limit` is provided |
 
 #### Success Response (`200 OK`)
 ```json

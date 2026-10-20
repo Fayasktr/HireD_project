@@ -2,8 +2,6 @@ import { useState, useEffect } from 'react'
 import {
   Search,
   Plus,
-  HelpCircle,
-  Bell,
 } from 'lucide-react'
 import { B2BMetricsCards } from '@/Features/B2B/Components/B2BMetricsCards'
 import { B2BTable } from '@/Features/B2B/Components/B2BTable'
@@ -81,29 +79,6 @@ export function B2BAccountsPage() {
 
   return (
     <div className="py-8 px-6 sm:px-10 max-w-[1440px] mx-auto space-y-8 font-sans">
-      {/* Top Bar with Help & Notification Bell */}
-      <div className="flex items-center justify-end gap-3 text-gray-500">
-        <button
-          type="button"
-          aria-label="Help & Documentation"
-          className="p-2 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
-        >
-          <HelpCircle className="w-5 h-5" />
-        </button>
-        <div className="relative">
-          <button
-            type="button"
-            aria-label="Notifications"
-            className="p-2 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
-          >
-            <Bell className="w-5 h-5" />
-          </button>
-          <span className="absolute top-1.5 right-1.5 w-3.5 h-3.5 bg-rose-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
-            3
-          </span>
-        </div>
-      </div>
-
       {/* Page Title & Add Company Button */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>

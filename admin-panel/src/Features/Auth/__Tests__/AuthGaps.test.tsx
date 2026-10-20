@@ -148,6 +148,8 @@ describe('Auth Gaps Verification Suite', () => {
 
     const { router } = renderApp('/dashboard')
 
+    const accountBtn = screen.getByRole('button', { name: /account menu/i })
+    await user.click(accountBtn)
     const signOutBtn = screen.getByRole('button', { name: /^sign out$/i })
     await user.click(signOutBtn)
     const confirmBtn = screen.getByRole('button', { name: /confirm sign out/i })

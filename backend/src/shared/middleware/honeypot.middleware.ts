@@ -11,7 +11,7 @@ import { sendError } from '../utils/response.util.js';
 import { logger } from '../utils/logger.util.js';
 
 export async function honeypotTrap(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const honeypotFields = ['_hp_company_url', '_hp_website', '_hp_fax_number'];
+  const honeypotFields = ['_hp_company_url', '_hp_website', '_hp_fax_number', 'website_url_hp'];
   let isBot = false;
 
   if (req.body && typeof req.body === 'object') {

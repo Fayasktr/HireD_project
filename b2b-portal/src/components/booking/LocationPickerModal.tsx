@@ -1,5 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
+  APIProvider,
+  Map as GoogleMap,
+  AdvancedMarker,
+  useMap as useGoogleMap,
+} from '@vis.gl/react-google-maps';
+import {
   MapContainer,
   TileLayer,
   Marker,
@@ -23,6 +29,11 @@ import {
   type GeocodingResult,
   POPULAR_CORPORATE_HUBS,
 } from '../../services/geocodingService';
+import {
+  GOOGLE_MAPS_API_KEY,
+  GOOGLE_MAPS_MAP_ID,
+  GMP_INTERNAL_USAGE_ATTRIBUTION_ID,
+} from '../../config/maps';
 
 export interface LocationPickerModalProps {
   isOpen: boolean;
@@ -124,6 +135,25 @@ const MapController: React.FC<{
     if (flyTarget) {
       map.invalidateSize();
       map.flyTo(flyTarget, zoom, { duration: 0.9 });
+    }
+  }, [flyTarget, zoom, map]);
+
+  return null;
+};
+
+/**
+ * Camera controller for Google Maps view
+ */
+const GoogleMapController: React.FC<{
+  flyTarget: [number, number] | null;
+  zoom: number;
+}> = ({ flyTarget, zoom }) => {
+  const map = useGoogleMap();
+
+  useEffect(() => {
+    if (flyTarget && map) {
+      map.panTo({ lat: flyTarget[0], lng: flyTarget[1] });
+      map.setZoom(zoom);
     }
   }, [flyTarget, zoom, map]);
 
@@ -375,37 +405,97 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
           )}
         </div>
 
-        {/* 3. Interactive Leaflet Map Canvas */}
+        {/* 3. Interactive Map Canvas (Google Maps Platform or Leaflet Fallback) */}
         <div className="location-picker-map-wrap">
-          <MapContainer
-            center={coords}
-            zoom={streetZoomLevel}
-            scrollWheelZoom={true}
-            style={{ width: '100%', height: '100%', minHeight: '400px' }}
-          >
-            <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, Tiles style by <a href="https://www.hotosm.org/" target="_blank" rel="noreferrer">Humanitarian OpenStreetMap Team</a>'
-              url="https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png"
-              maxZoom={19}
-            />
+          {GOOGLE_MAPS_API_KEY ? (
+            <APIProvider apiKey={GOOGLE_MAPS_API_KEY} libraries={['places', 'marker', 'geometry']}>
+              <GoogleMap
+                mapId={GOOGLE_MAPS_MAP_ID}
+                defaultCenter={{ lat: coords[0], lng: coords[1] }}
+                center={{ lat: coords[0], lng: coords[1] }}
+                defaultZoom={streetZoomLevel}
+                internalUsageAttributionIds={[GMP_INTERNAL_USAGE_ATTRIBUTION_ID]}
+                style={{ width: '100%', height: '100%', minHeight: '400px' }}
+                gestureHandling="greedy"
+                onClick={(e) => {
+                  if (e.detail.latLng) {
+                    handlePinpointCoordinates(e.detail.latLng.lat, e.detail.latLng.lng);
+                  }
+                }}
+              >
+                <GoogleMapController flyTarget={flyTarget} zoom={streetZoomLevel} />
+                <AdvancedMarker
+                  position={{ lat: coords[0], lng: coords[1] }}
+                  draggable={true}
+                  onDragEnd={(e) => {
+                    if (e.latLng) {
+                      handlePinpointCoordinates(e.latLng.lat(), e.latLng.lng());
+                    }
+                  }}
+                  title="Selected Location Pinpoint"
+                >
+                  <div style={{ width: 40, height: 52, position: 'relative', cursor: 'grab' }}>
+                    <svg
+                      width="40"
+                      height="52"
+                      viewBox="0 0 40 52"
+                      fill="none"
+                      xmlns="http://www.w3.org/2000/svg"
+                      style={{ filter: 'drop-shadow(0 4px 10px rgba(65, 73, 245, 0.35))' }}
+                    >
+                      <defs>
+                        <linearGradient id="gmapPrecisionPinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stopColor="#4F46E5" />
+                          <stop offset="100%" stopColor="#2563EB" />
+                        </linearGradient>
+                      </defs>
+                      <ellipse cx="20" cy="50" rx="8" ry="2.5" fill="none" stroke="#4149F5" strokeWidth="1.2" opacity="0.6" />
+                      <ellipse cx="20" cy="50" rx="3" ry="1.2" fill="#4149F5" />
+                      <path
+                        d="M20 48C20 48 35 28 35 17.5C35 9.21573 28.2843 2.5 20 2.5C11.7157 2.5 5 9.21573 5 17.5C5 28 20 48 20 48Z"
+                        fill="url(#gmapPrecisionPinGrad)"
+                        stroke="#FFFFFF"
+                        strokeWidth="2.2"
+                        strokeLinejoin="round"
+                      />
+                      <circle cx="20" cy="17.5" r="6.5" fill="#FFFFFF" />
+                      <circle cx="20" cy="17.5" r="3" fill="#2563EB" />
+                    </svg>
+                  </div>
+                </AdvancedMarker>
+              </GoogleMap>
+            </APIProvider>
+          ) : (
+            <MapContainer
+              center={coords}
+              zoom={streetZoomLevel}
+              scrollWheelZoom={true}
+              style={{ width: '100%', height: '100%', minHeight: '400px' }}
+            >
+              <TileLayer
+                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, Tiles style by <a href="https://www.hotosm.org/" target="_blank" rel="noreferrer">Humanitarian OpenStreetMap Team</a>'
+                url="https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png"
+                maxZoom={19}
+              />
 
-            <MapEventsBridge onMapClick={handlePinpointCoordinates} />
+              <MapEventsBridge onMapClick={handlePinpointCoordinates} />
 
-            <MapController flyTarget={flyTarget} zoom={streetZoomLevel} />
+              <MapController flyTarget={flyTarget} zoom={streetZoomLevel} />
 
-            <Marker
-              position={coords}
-              icon={createPinIcon()}
-              draggable={true}
-              eventHandlers={{
-                dragend: (e) => {
-                  const marker = e.target;
-                  const latLng = marker.getLatLng();
-                  handlePinpointCoordinates(latLng.lat, latLng.lng);
-                },
-              }}
-            />
-          </MapContainer>
+              <Marker
+                position={coords}
+                icon={createPinIcon()}
+                draggable={true}
+                eventHandlers={{
+                  dragend: (e) => {
+                    const marker = e.target;
+                    const latLng = marker.getLatLng();
+                    handlePinpointCoordinates(latLng.lat, latLng.lng);
+                  },
+                }}
+              />
+            </MapContainer>
+          )}
 
           {/* Floating Instructions Pill */}
           <div className="location-picker-hint-pill">

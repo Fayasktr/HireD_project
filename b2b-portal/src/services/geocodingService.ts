@@ -1,3 +1,9 @@
+/**
+ * Source: Google Maps Platform Code Assist
+ * Geocoding & Places Service for HireD B2B Portal
+ * Powered exclusively by Google Maps Platform (Places API New & Geocoder)
+ */
+
 export interface GeocodingResult {
   placeId: string;
   displayName: string;
@@ -8,7 +14,7 @@ export interface GeocodingResult {
 }
 
 /**
- * Common corporate hubs in Bengaluru for instant fallback or autocomplete bootstrapping
+ * Common corporate hubs in Bengaluru for instant autocomplete bootstrapping & offline fallback
  */
 export const POPULAR_CORPORATE_HUBS: GeocodingResult[] = [
   {
@@ -96,108 +102,163 @@ export function deduplicateLocations(locations: GeocodingResult[]): GeocodingRes
 }
 
 /**
- * Search locations via OpenStreetMap Nominatim with deduplication
+ * Search locations and collect coordinates via Google Maps Platform Places API (New) & Geocoder
  */
 export async function searchLocationsApi(
   query: string,
-  signal?: AbortSignal
+  _signal?: AbortSignal
 ): Promise<GeocodingResult[]> {
   const trimmed = query.trim();
   if (!trimmed || trimmed.length < 2) {
     return POPULAR_CORPORATE_HUBS;
   }
 
-  try {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
-      trimmed
-    )}&addressdetails=1&limit=10`;
+  // Check if Google Maps JS SDK is loaded
+  if (typeof window !== 'undefined' && window.google?.maps) {
+    // 1. Places API (New) - AutocompleteSuggestion (Standard replacement for post-March 2025 projects)
+    const placesLib = window.google.maps.places as Record<string, unknown> | undefined;
+    const AutocompleteSuggestion = placesLib?.AutocompleteSuggestion as
+      | {
+          fetchAutocompleteSuggestions: (req: { input: string }) => Promise<{
+            suggestions: Array<{
+              placePrediction?: {
+                placeId?: string;
+                text?: { text: string };
+                mainText?: { text: string };
+                toPlace: () => {
+                  id?: string;
+                  displayName?: string;
+                  formattedAddress?: string;
+                  location?: { lat: () => number; lng: () => number };
+                  fetchFields: (opts: { fields: string[] }) => Promise<void>;
+                };
+              };
+            }>;
+          }>;
+        }
+      | undefined;
 
-    const res = await fetch(url, {
-      signal,
-      headers: {
-        'Accept-Language': 'en',
-      },
-    });
+    if (AutocompleteSuggestion?.fetchAutocompleteSuggestions) {
+      try {
+        const response = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+          input: trimmed,
+        });
 
-    if (!res.ok) {
-      // If API fails or throttles, fallback to matching popular hubs
-      return filterLocalHubs(trimmed);
+        if (response?.suggestions && response.suggestions.length > 0) {
+          const topSuggestions = response.suggestions.slice(0, 5);
+          const resolvedItems: GeocodingResult[] = [];
+
+          for (const item of topSuggestions) {
+            const pred = item.placePrediction;
+            if (!pred) continue;
+            try {
+              const place = pred.toPlace();
+              await place.fetchFields({
+                fields: ['location', 'displayName', 'formattedAddress'],
+              });
+              if (place.location) {
+                resolvedItems.push({
+                  placeId: pred.placeId || place.id || `${place.location.lat()},${place.location.lng()}`,
+                  shortName: pred.mainText?.text || place.displayName || pred.text?.text || trimmed,
+                  displayName: place.formattedAddress || pred.text?.text || trimmed,
+                  lat: place.location.lat(),
+                  lng: place.location.lng(),
+                  type: 'location',
+                });
+              }
+            } catch {
+              // Ignore single place resolution failure
+            }
+          }
+
+          if (resolvedItems.length > 0) {
+            return deduplicateLocations(resolvedItems);
+          }
+        }
+      } catch {
+        // Fallback to Geocoder below
+      }
     }
 
-    interface NominatimItem {
-      place_id: number | string;
-      display_name: string;
-      lat: string;
-      lon: string;
-      type?: string;
-      name?: string;
-      address?: Record<string, string>;
+    // 2. Direct Google Maps Geocoder by address string
+    if (window.google.maps.Geocoder) {
+      try {
+        const googleResults = await new Promise<GeocodingResult[]>((resolve) => {
+          const geocoder = new window.google.maps.Geocoder();
+          geocoder.geocode({ address: trimmed }, (results, status) => {
+            if (
+              status === window.google.maps.GeocoderStatus.OK &&
+              results &&
+              results.length > 0
+            ) {
+              const mapped: GeocodingResult[] = results.map((r: google.maps.GeocoderResult) => {
+                const lat = r.geometry.location.lat();
+                const lng = r.geometry.location.lng();
+                const parts = r.formatted_address.split(',').map((p) => p.trim());
+                const shortName = parts[0] || r.formatted_address;
+                return {
+                  placeId: r.place_id || `${lat},${lng}`,
+                  shortName,
+                  displayName: r.formatted_address,
+                  lat,
+                  lng,
+                  type: r.types?.[0] || 'location',
+                };
+              });
+              resolve(deduplicateLocations(mapped));
+            } else {
+              resolve([]);
+            }
+          });
+        });
+
+        if (googleResults.length > 0) {
+          return googleResults;
+        }
+      } catch {
+        // Fallback to corporate hubs below
+      }
     }
-
-    const data: NominatimItem[] = await res.json();
-    if (!Array.isArray(data) || data.length === 0) {
-      return filterLocalHubs(trimmed);
-    }
-
-    const mapped: GeocodingResult[] = data.map((d) => {
-      const parts = d.display_name.split(',').map((p) => p.trim());
-      const shortName = d.name || parts[0] || d.display_name;
-      const cleanParts = parts.filter((_, idx) => idx < 4).join(', ');
-
-      return {
-        placeId: String(d.place_id),
-        shortName: shortName,
-        displayName: cleanParts || d.display_name,
-        lat: parseFloat(d.lat),
-        lng: parseFloat(d.lon),
-        type: d.type || 'location',
-      };
-    });
-
-    return deduplicateLocations(mapped);
-  } catch (err: unknown) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      throw err;
-    }
-    return filterLocalHubs(trimmed);
   }
+
+  // Graceful fallback to corporate hubs if SDK is loading or billing pending
+  return filterLocalHubs(trimmed);
 }
 
 /**
- * Reverse geocode latitude and longitude into human-readable address
+ * Reverse geocode latitude and longitude into human-readable address via Google Maps Geocoder
  */
 export async function reverseGeocodeApi(
   lat: number,
   lng: number,
-  signal?: AbortSignal
+  _signal?: AbortSignal
 ): Promise<string> {
-  try {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`;
-    const res = await fetch(url, {
-      signal,
-      headers: {
-        'Accept-Language': 'en',
-      },
-    });
+  if (typeof window !== 'undefined' && window.google?.maps?.Geocoder) {
+    try {
+      const googleAddress = await new Promise<string | null>((resolve) => {
+        const geocoder = new window.google.maps.Geocoder();
+        geocoder.geocode({ location: { lat, lng } }, (results, status) => {
+          if (
+            status === window.google.maps.GeocoderStatus.OK &&
+            results &&
+            results[0]
+          ) {
+            resolve(results[0].formatted_address);
+          } else {
+            resolve(null);
+          }
+        });
+      });
 
-    if (!res.ok) {
-      return 'Pinned Point on Map';
+      if (googleAddress) {
+        return googleAddress;
+      }
+    } catch {
+      return 'Selected Location on Map';
     }
-
-    const data = await res.json();
-    if (data && data.display_name) {
-      const parts: string[] = data.display_name.split(',').map((s: string) => s.trim());
-      // Return first 3-4 segments to avoid gigantic strings
-      return parts.slice(0, 4).join(', ');
-    }
-
-    return 'Selected Location on Map';
-  } catch (err: unknown) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      throw err;
-    }
-    return 'Selected Location on Map';
   }
+
+  return 'Selected Location on Map';
 }
 
 function filterLocalHubs(query: string): GeocodingResult[] {

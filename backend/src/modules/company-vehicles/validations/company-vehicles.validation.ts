@@ -18,6 +18,20 @@ export const createCompanyVehicleSchema = z
   })
   .strict();
 
+export const vehicleIdParamSchema = z.object({ id: z.string().uuid('Vehicle ID must be a valid UUID') });
+
+export const updateCompanyVehicleSchema = z
+  .object({
+    makeAndModel: z.string().trim().min(2, 'Make and model is required').max(150).optional(),
+    registrationNumber: z.string().trim().toUpperCase().regex(indianRegistrationNumber, 'Registration number must be a valid Indian registration number').optional(),
+    transmission: z.enum(VEHICLE_TRANSMISSIONS).optional(),
+    fuelType: z.enum(VEHICLE_FUEL_TYPES).optional(),
+    vehicleType: z.enum(VEHICLE_CATEGORIES).optional(),
+    isAvailable: z.boolean().optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, 'At least one vehicle field must be supplied');
+
 export const listCompanyVehiclesSchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(100).optional().default(20),

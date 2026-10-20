@@ -993,6 +993,8 @@ For the endpoint contract, validation rules, and error responses, see [B2B Compa
 
 Use `GET /api/v1/company/vehicles?page=1&limit=20` to list the authenticated company's vehicles.
 It supports `isAvailable`, `vehicleType`, `transmission`, `fuelType`, and `search` filters.
+Use `PATCH /api/v1/company/vehicles/:id` for partial changes and `DELETE /api/v1/company/vehicles/:id`
+to soft-delete a vehicle.
 
 ---
 

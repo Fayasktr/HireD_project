@@ -128,12 +128,44 @@ Authorization: Bearer <companyAccessToken>
 }
 ```
 
+## Update vehicle
+
+Updates one or more vehicle fields. Only fields being changed need to be sent.
+
+```http
+PATCH /api/v1/company/vehicles/:id
+Authorization: Bearer <companyAccessToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "isAvailable": false,
+  "transmission": "manual"
+}
+```
+
+The accepted fields are `makeAndModel`, `registrationNumber`, `transmission`, `fuelType`,
+`vehicleType`, and `isAvailable`; they use the same validation rules as vehicle creation. At
+least one field is required. A successful update returns `200 OK` and the updated vehicle.
+
+## Delete vehicle (soft delete)
+
+```http
+DELETE /api/v1/company/vehicles/:id
+Authorization: Bearer <companyAccessToken>
+```
+
+Returns `200 OK` with the message `Vehicle deleted successfully.` The record remains in the
+database with a deletion timestamp, but is excluded from future list, update, and delete calls.
+
 ## Error responses
 
 | Status | Error code | When it occurs |
 | --- | --- | --- |
 | `400` | `VALIDATION_ERROR` | A required field is missing, an enum value or `isAvailable` boolean is invalid, the plate format is invalid, or an extra field is sent. |
 | `401` | `UNAUTHORIZED` | The Company Access Token is absent, invalid, or expired. |
+| `404` | `NOT_FOUND` | The vehicle does not exist, belongs to another company, or was already deleted. |
 | `409` | `CONFLICT` | The registration number is already registered. Registration numbers are unique across the platform. |
 
 Example validation error:

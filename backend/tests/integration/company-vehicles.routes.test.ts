@@ -7,6 +7,7 @@ import {
   CompanyVehicleRecord,
   CreateCompanyVehicleDto,
   ListCompanyVehiclesQuery,
+  UpdateCompanyVehicleDto,
   createCompanyVehiclesModule,
 } from '../../src/modules/company-vehicles/index.js';
 import type { ICompanyVehiclesRepository } from '../../src/modules/company-vehicles/index.js';
@@ -20,7 +21,7 @@ class InMemoryCompanyVehiclesRepository implements ICompanyVehiclesRepository {
       throw error;
     }
     const now = new Date();
-    const record: CompanyVehicleRecord = { id: randomUUID(), companyId, ...vehicle, createdAt: now, updatedAt: now };
+    const record: CompanyVehicleRecord = { id: randomUUID(), companyId, ...vehicle, createdAt: now, updatedAt: now, deletedAt: null };
     this.vehicles.set(record.id, record);
     return record;
   }
@@ -31,6 +32,7 @@ class InMemoryCompanyVehiclesRepository implements ICompanyVehiclesRepository {
     const normalizedSearch = query.search?.toLowerCase();
     const filtered = [...this.vehicles.values()].filter((vehicle) =>
       vehicle.companyId === companyId
+      && vehicle.deletedAt === null
       && (query.isAvailable === undefined || vehicle.isAvailable === query.isAvailable)
       && (!query.vehicleType || vehicle.vehicleType === query.vehicleType)
       && (!query.transmission || vehicle.transmission === query.transmission)
@@ -40,6 +42,21 @@ class InMemoryCompanyVehiclesRepository implements ICompanyVehiclesRepository {
         || vehicle.registrationNumber.toLowerCase().includes(normalizedSearch))
     );
     return { items: filtered.slice((page - 1) * limit, page * limit), total: filtered.length };
+  }
+
+  async update(companyId: string, id: string, vehicle: UpdateCompanyVehicleDto): Promise<CompanyVehicleRecord | null> {
+    const existing = this.vehicles.get(id);
+    if (!existing || existing.companyId !== companyId || existing.deletedAt !== null) return null;
+    const updated = { ...existing, ...vehicle, updatedAt: new Date() };
+    this.vehicles.set(id, updated);
+    return updated;
+  }
+
+  async softDelete(companyId: string, id: string): Promise<boolean> {
+    const existing = this.vehicles.get(id);
+    if (!existing || existing.companyId !== companyId || existing.deletedAt !== null) return false;
+    this.vehicles.set(id, { ...existing, deletedAt: new Date(), updatedAt: new Date() });
+    return true;
   }
 }
 
@@ -127,6 +144,37 @@ describe('Company vehicles API routes', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('partially updates and soft-deletes a vehicle', async () => {
+    const created = await request(app)
+      .post('/api/v1/company/vehicles')
+      .set('Authorization', `Bearer ${token}`)
+      .send(payload);
+    const id = created.body.data.vehicle.id;
+
+    const updated = await request(app)
+      .patch(`/api/v1/company/vehicles/${id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ isAvailable: false, transmission: 'manual' });
+
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.vehicle).toMatchObject({ isAvailable: false, transmission: 'manual' });
+
+    const deleted = await request(app)
+      .delete(`/api/v1/company/vehicles/${id}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(deleted.status).toBe(200);
+
+    const listed = await request(app)
+      .get('/api/v1/company/vehicles')
+      .set('Authorization', `Bearer ${token}`);
+    expect(listed.body.data.vehicles).toHaveLength(0);
+
+    const deletedAgain = await request(app)
+      .delete(`/api/v1/company/vehicles/${id}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(deletedAgain.status).toBe(404);
   });
 
   it('rejects unexpected payload fields', async () => {

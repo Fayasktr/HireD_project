@@ -20,6 +20,16 @@ export interface CompanyVehicleRecord extends CreateCompanyVehicleDto {
   companyId: string;
   createdAt: Date;
   updatedAt: Date;
+  deletedAt: Date | null;
+}
+
+export interface UpdateCompanyVehicleDto {
+  makeAndModel?: string;
+  registrationNumber?: string;
+  transmission?: VehicleTransmission;
+  fuelType?: VehicleFuelType;
+  vehicleType?: VehicleCategory;
+  isAvailable?: boolean;
 }
 
 export interface ListCompanyVehiclesQuery {

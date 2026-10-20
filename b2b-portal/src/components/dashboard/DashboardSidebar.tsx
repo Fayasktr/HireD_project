@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   LayoutDashboard,
+  CarFront,
   CirclePlus,
   FileText,
   Navigation,
@@ -21,6 +22,7 @@ export interface DashboardSidebarProps {
   onOpenBooking: () => void;
   isOpenMobile?: boolean;
   onCloseMobile?: () => void;
+  fleetCount?: number;
 }
 
 export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
@@ -29,9 +31,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   onOpenBooking,
   isOpenMobile,
   onCloseMobile,
+  fleetCount,
 }) => {
   const handleNavClick = (tabId: string) => {
-    if (tabId === 'book-driver') {
+    if (tabId === 'book-driver' && onOpenBooking) {
       onOpenBooking();
     } else {
       onSelectTab(tabId);
@@ -55,7 +58,11 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       <aside className={`dashboard-sidebar ${isOpenMobile ? 'mobile-open' : ''}`}>
         {/* Brand Row with HireD logo and B2B Partner Pill */}
         <div className="sidebar-brand-row">
-          <div className="flex items-center gap-2">
+          <div
+            className="flex items-center gap-2 cursor-pointer"
+            onClick={() => handleNavClick('dashboard')}
+            title="Go to Dashboard"
+          >
             <HeaderLogo />
             <span className="b2b-partner-badge">B2B Partner</span>
           </div>
@@ -95,6 +102,18 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <CirclePlus size={17} />
               <span>Request a Driver</span>
             </div>
+          </button>
+
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'fleet' ? 'active' : ''}`}
+            onClick={() => handleNavClick('fleet')}
+          >
+            <div className="sidebar-nav-left">
+              <CarFront size={17} />
+              <span>Fleet &amp; Vehicles</span>
+            </div>
+            <span className="sidebar-badge badge-blue">{fleetCount ?? 0}</span>
           </button>
 
           <button

@@ -90,6 +90,11 @@ export const AppRoutes: React.FC = () => {
       >
         <Route path={ROUTES.DASHBOARD} element={<CompanyDashboardPage />} />
         <Route path={ROUTES.BOOK_DRIVER} element={<BookDriverPage />} />
+        <Route path={ROUTES.VEHICLES} element={<CompanyDashboardPage />} />
+        <Route path="/vehicle" element={<Navigate to={ROUTES.VEHICLES} replace />} />
+        <Route path="/vehicles/*" element={<CompanyDashboardPage />} />
+        <Route path="/fleet" element={<Navigate to={ROUTES.VEHICLES} replace />} />
+        <Route path="/dashboard/fleet" element={<Navigate to={ROUTES.VEHICLES} replace />} />
         {/* Wildcard nested support for future dashboard sub-views */}
         <Route path={`${ROUTES.DASHBOARD}/*`} element={<CompanyDashboardPage />} />
       </Route>

@@ -45,9 +45,10 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         vehicleType: 'sedan',
         automatic: true,
         isElectric: true,
-      });
+    });
 
     expect(res.status).toBe(401);
+    expect(res.body.error.message).toBe('Please sign in to continue.');
   });
 
   it('rejects malformed payload with 400 validation error', async () => {
@@ -64,6 +65,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.message).toBe('Please check the information and try again.');
   });
 
   it('creates trip request successfully with 201', async () => {
@@ -91,6 +93,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
+    expect(res.body.message).toBe('Your driver request has been sent. We will update you when a driver is assigned.');
     expect(res.body.data.tripRequest).toBeDefined();
 
     const tripReq = res.body.data.tripRequest;
@@ -247,6 +250,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .get(`/api/v1/company/trip-requests/${draft2Id}`)
       .set('Authorization', `Bearer ${token}`);
     expect(getRes.status).toBe(404);
+    expect(getRes.body.error.message).toBe("We couldn't find what you were looking for.");
   });
 });
-

@@ -16,7 +16,7 @@ export const ROUTE_REGISTRY: RouteMetadata[] = [
     title: 'Request a Driver',
   },
   {
-    pathPattern: /^\/(vehicle|fleet|dashboard\/fleet)(\/.*)?$/i,
+    pathPattern: /^\/(vehicles?|fleet|dashboard\/fleet)(\/.*)?$/i,
     title: 'Fleet & Vehicles',
   },
   {

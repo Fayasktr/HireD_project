@@ -72,11 +72,11 @@ export const CompanyDashboardPage: React.FC = () => {
   const [helpNoticeModal, setHelpNoticeModal] = useState<boolean>(false);
 
   const handleAddVehicle = () => {
-    queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+    // Cache invalidation and refetch is already handled by AddVehicleModal
   };
 
   const handleEditVehicle = () => {
-    queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+    // Cache invalidation and refetch is already handled by AddVehicleModal
   };
 
   const handleDeleteVehicle = async (vehicleId: string) => {

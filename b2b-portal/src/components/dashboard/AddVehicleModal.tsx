@@ -253,8 +253,8 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
         const response = await updateCompanyVehicleApi(editingVehicle.id, updatePayload);
         const updatedVehicle = mapBackendVehicleToCompanyVehicle(response.data.vehicle);
 
+        await queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
         onSave(updatedVehicle);
-        queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
 
         toast.success(
           response.message || 'Vehicle updated successfully.',
@@ -305,10 +305,10 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
 
       // 1. Success handling (201 Created)
       const newVehicle = mapBackendVehicleToCompanyVehicle(response.data.vehicle);
-      onSave(newVehicle);
 
-      // Invalidate React Query cache for company vehicles so newest data is refetched
-      queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+      // Invalidate React Query cache once so newest data is refetched
+      await queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+      onSave(newVehicle);
 
       // 2. Success Toast notification
       toast.success(

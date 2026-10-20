@@ -138,6 +138,15 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     if (options.status) {
       where.status = options.status;
     }
+    if (options.vehicleId) {
+      where.vehicleId = options.vehicleId;
+    }
+    if (options.date) {
+      const startOfDay = new Date(`${options.date}T00:00:00`);
+      const startOfNextDay = new Date(startOfDay);
+      startOfNextDay.setDate(startOfNextDay.getDate() + 1);
+      where.scheduledAt = { gte: startOfDay, lt: startOfNextDay };
+    }
 
     const [records, total] = await Promise.all([
       this.prisma.order.findMany({

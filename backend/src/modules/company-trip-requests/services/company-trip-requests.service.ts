@@ -119,9 +119,9 @@ export class CompanyTripRequestsService {
     totalPages: number;
   }> {
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? (query.date ? 100 : 5);
 
-    const { items, total } = await this.repository.findByCompanyId(companyId, query);
+    const { items, total } = await this.repository.findByCompanyId(companyId, { ...query, page, limit });
 
     return {
       items,

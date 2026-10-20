@@ -151,7 +151,7 @@ Content-Type: application/json
 Retrieves a paginated list of trip requests submitted by the authenticated company.
 
 ```http
-GET /api/v1/company/trip-requests?page=1&limit=20&status=RECEIVED
+GET /api/v1/company/trip-requests?vehicleId=d64a3888-87db-4b38-983c-ec4cca6f5461&date=2026-10-22
 Authorization: Bearer <companyAccessToken>
 ```
 
@@ -160,8 +160,10 @@ Authorization: Bearer <companyAccessToken>
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `page` | `integer` | No | `1` | Page number ($\ge 1$) |
-| `limit` | `integer` | No | `20` | Items per page ($1 \le x \le 100$) |
+| `limit` | `integer` | No | `5` | Items per page ($1 \le x \le 100$) |
 | `status` | `string` | No | `undefined` | Filter by status (`RECEIVED`, `ACCEPTED`, `REJECTED`, `CANCELLED`) |
+| `vehicleId` | `UUID` | No | `undefined` | Return only requests for this company vehicle |
+| `date` | `YYYY-MM-DD` | No | `undefined` | Return requests scheduled on this date; use with `vehicleId` to see a vehicle's orders for that day |
 
 #### Success Response (`200 OK`)
 ```json

@@ -76,6 +76,12 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     if (options.status) {
       items = items.filter((r) => r.status === options.status);
     }
+    if (options.vehicleId) {
+      items = items.filter((r) => r.vehicleId === options.vehicleId);
+    }
+    if (options.date) {
+      items = items.filter((r) => r.scheduledAt?.toISOString().startsWith(options.date!));
+    }
 
     items.sort((a, b) => {
       const timeA = a.scheduledAt ? a.scheduledAt.getTime() : 0;

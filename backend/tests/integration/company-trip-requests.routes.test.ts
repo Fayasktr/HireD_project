@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { companyTokenService } from '../../src/modules/company-auth/services/company-token.service.js';
 import { createCompanyTripRequestsModule } from '../../src/modules/company-trip-requests/index.js';
+import { OrderSource, OrderStatus } from '../../src/modules/company-trip-requests/types/company-trip-requests.types.js';
 import { InMemoryCompanyTripRequestsRepository } from '../helpers/in-memory-company-trip-requests.repository.js';
 
 describe('Company Trip Requests API Routes Integration Tests', () => {
@@ -141,6 +142,41 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.data.tripRequests.length).toBe(1);
     expect(res.body.data.pagination.total).toBe(1);
+  });
+
+  it('filters a vehicle’s requests by date and uses a default page size of five without a date', async () => {
+    const schedule = getFutureSchedule();
+    const vehicleId = 'd64a3888-87db-4b38-983c-ec4cca6f5461';
+
+    for (let index = 0; index < 6; index += 1) {
+      await repository.create({
+        code: `ORD-TEST-${index}`,
+        companyId,
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.B2B_PORTAL,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: `Pickup ${index}`,
+        dropAddress: `Drop ${index}`,
+        scheduledAt: new Date(`${schedule.date}T${String(10 + index).padStart(2, '0')}:00:00`),
+        vehicleId,
+      });
+    }
+
+    const byVehicleAndDate = await request(app)
+      .get(`/api/v1/company/trip-requests?vehicleId=${vehicleId}&date=${schedule.date}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(byVehicleAndDate.status).toBe(200);
+    expect(byVehicleAndDate.body.data.tripRequests).toHaveLength(6);
+    expect(byVehicleAndDate.body.data.tripRequests.every((item: { vehicleId: string }) => item.vehicleId === vehicleId)).toBe(true);
+
+    const paginated = await request(app)
+      .get('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(paginated.status).toBe(200);
+    expect(paginated.body.data.tripRequests).toHaveLength(5);
+    expect(paginated.body.data.pagination.limit).toBe(5);
   });
 
   it('retrieves single trip request by id with 200', async () => {

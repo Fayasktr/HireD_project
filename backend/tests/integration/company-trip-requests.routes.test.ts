@@ -144,7 +144,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.data.pagination.total).toBe(1);
   });
 
-  it('filters a vehicle’s requests by date and uses a default page size of five without a date', async () => {
+  it('filters a vehicle’s requests by date and paginates them with a default page size of five', async () => {
     const schedule = getFutureSchedule();
     const vehicleId = 'd64a3888-87db-4b38-983c-ec4cca6f5461';
 
@@ -167,8 +167,14 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .set('Authorization', `Bearer ${token}`);
 
     expect(byVehicleAndDate.status).toBe(200);
-    expect(byVehicleAndDate.body.data.tripRequests).toHaveLength(6);
+    expect(byVehicleAndDate.body.data.tripRequests).toHaveLength(5);
     expect(byVehicleAndDate.body.data.tripRequests.every((item: { vehicleId: string }) => item.vehicleId === vehicleId)).toBe(true);
+    expect(byVehicleAndDate.body.data.pagination).toMatchObject({
+      total: 6,
+      page: 1,
+      limit: 5,
+      totalPages: 2,
+    });
 
     const paginated = await request(app)
       .get('/api/v1/company/trip-requests')

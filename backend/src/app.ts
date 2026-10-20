@@ -20,12 +20,14 @@ import { createDriverTripsModule } from './modules/driver-trips/index.js';
 import { createDriverWalletModule } from './modules/driver-wallet/index.js';
 import { createDriverDetailsModule } from './modules/driver-details/index.js';
 import { createCompanyTripRequestsModule, CompanyTripRequestsModule } from './modules/company-trip-requests/index.js';
+import { createCompanyVehiclesModule, CompanyVehiclesModule } from './modules/company-vehicles/index.js';
 
 export interface AppCustomModules {
   customAuthModule?: AuthModule;
   customAdminCompanyModule?: AdminCompanyManagementModule;
   customCompanyAuthModule?: CompanyAuthModule;
   customCompanyTripRequestsModule?: CompanyTripRequestsModule;
+  customCompanyVehiclesModule?: CompanyVehiclesModule;
 }
 
 export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModules): express.Application {
@@ -76,6 +78,10 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use(
     '/api/v1/company/trip-requests',
     customModules.customCompanyTripRequestsModule?.router ?? createCompanyTripRequestsModule().router
+  );
+  app.use(
+    '/api/v1/company/vehicles',
+    customModules.customCompanyVehiclesModule?.router ?? createCompanyVehiclesModule().router
   );
   app.use('/api/v1/driver', createDriverAvailabilityModule().router);
   const driverTripsModule = createDriverTripsModule();

@@ -1,0 +1,16 @@
+import { Request, Response } from 'express';
+import { UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { sendSuccess } from '../../../shared/utils/response.util.js';
+import { CompanyVehiclesService } from '../services/company-vehicles.service.js';
+import { CreateCompanyVehicleDto } from '../types/company-vehicles.types.js';
+
+export class CompanyVehiclesController {
+  constructor(private readonly service: CompanyVehiclesService) {}
+
+  async create(req: Request, res: Response): Promise<void> {
+    const companyId = res.locals.companyId as string | undefined;
+    if (!companyId) throw new UnauthorizedError('Company access token is required');
+    const vehicle = await this.service.create(companyId, req.body as CreateCompanyVehicleDto);
+    sendSuccess(res, { vehicle }, 'Vehicle added successfully.', 201);
+  }
+}

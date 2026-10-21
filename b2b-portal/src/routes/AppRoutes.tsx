@@ -13,6 +13,7 @@ import { CompanyForgotPasswordPage } from '../pages/CompanyForgotPasswordPage';
 import { CompanyResetPasswordPage } from '../pages/CompanyResetPasswordPage';
 import { CompanyDashboardPage } from '../pages/CompanyDashboardPage';
 import { BookDriverPage } from '../pages/BookDriverPage';
+import { TripHistoryPage } from '../pages/TripHistoryPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 /**
@@ -95,6 +96,10 @@ export const AppRoutes: React.FC = () => {
         <Route path="/vehicles/*" element={<CompanyDashboardPage />} />
         <Route path="/fleet" element={<Navigate to={ROUTES.VEHICLES} replace />} />
         <Route path="/dashboard/fleet" element={<Navigate to={ROUTES.VEHICLES} replace />} />
+        <Route path={ROUTES.TRIP_HISTORY} element={<TripHistoryPage />} />
+        <Route path="/history" element={<Navigate to={ROUTES.TRIP_HISTORY} replace />} />
+        <Route path="/trip-history/*" element={<TripHistoryPage />} />
+        <Route path="/dashboard/history" element={<Navigate to={ROUTES.TRIP_HISTORY} replace />} />
         {/* Wildcard nested support for future dashboard sub-views */}
         <Route path={`${ROUTES.DASHBOARD}/*`} element={<CompanyDashboardPage />} />
       </Route>

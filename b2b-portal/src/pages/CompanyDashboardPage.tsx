@@ -108,6 +108,8 @@ export const CompanyDashboardPage: React.FC = () => {
       navigate(ROUTES.DASHBOARD);
     } else if (tabId === 'book-driver') {
       navigate(ROUTES.BOOK_DRIVER);
+    } else if (tabId === 'history') {
+      navigate(ROUTES.TRIP_HISTORY);
     } else {
       // If navigating to other tabs (like requests), ensure we switch back to dashboard
       if (isFleetRoute) {

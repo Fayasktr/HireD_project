@@ -192,6 +192,18 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       });
     }
 
+    await repository.create({
+      code: 'ORD-DRAFT-TEST',
+      companyId,
+      status: OrderStatus.DRAFT,
+      source: OrderSource.B2B_PORTAL,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Draft pickup',
+      dropAddress: 'Draft drop',
+      scheduledAt: new Date(`${schedule.date}T09:00:00`),
+      vehicleId,
+    });
+
     const byVehicleAndDate = await request(app)
       .get(`/api/v1/company/trip-requests?vehicleId=${vehicleId}&date=${schedule.date}`)
       .set('Authorization', `Bearer ${token}`);
@@ -199,6 +211,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(byVehicleAndDate.status).toBe(200);
     expect(byVehicleAndDate.body.data.tripRequests).toHaveLength(5);
     expect(byVehicleAndDate.body.data.tripRequests.every((item: { vehicleId: string }) => item.vehicleId === vehicleId)).toBe(true);
+    expect(byVehicleAndDate.body.data.tripRequests.every((item: { status: string }) => item.status !== OrderStatus.DRAFT)).toBe(true);
     expect(byVehicleAndDate.body.data.pagination).toMatchObject({
       total: 6,
       page: 1,
@@ -265,6 +278,28 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(createDraftRes.status).toBe(201);
     expect(createDraftRes.body.data.tripRequest.status).toBe('DRAFT');
     const draftId = createDraftRes.body.data.tripRequest.id;
+
+    const listDraftsRes = await request(app)
+      .get('/api/v1/company/trip-requests/drafts')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(listDraftsRes.status).toBe(200);
+    expect(listDraftsRes.body.message).toBe('Your drafts are ready.');
+    expect(listDraftsRes.body.data.drafts).toHaveLength(1);
+    expect(listDraftsRes.body.data.drafts[0]).toMatchObject({ id: draftId, status: 'DRAFT' });
+    expect(listDraftsRes.body.data.pagination).toMatchObject({ page: 1, limit: 5, total: 1, totalPages: 1 });
+
+    const getDraftRes = await request(app)
+      .get(`/api/v1/company/trip-requests/drafts/${draftId}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(getDraftRes.status).toBe(200);
+    expect(getDraftRes.body.message).toBe('Your draft is ready.');
+    expect(getDraftRes.body.data.tripRequest).toMatchObject({
+      id: draftId,
+      status: 'DRAFT',
+      pickupAddress: 'Draft Infopark',
+    });
 
     // 2. Update draft
     const updateDraftRes = await request(app)

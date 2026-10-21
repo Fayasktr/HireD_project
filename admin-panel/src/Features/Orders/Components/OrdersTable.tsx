@@ -42,10 +42,7 @@ function formatVehicleLabel(vehicle: string): string {
     SUV_MUV: 'SUV / MUV',
     LUXURY_PREMIUM: 'Luxury / Premium',
     SEDAN: 'Sedan',
-    HATCHBACK_COMPACT: 'Hatchback',
-    TATA_407: 'Tata 407',
-    EICHER_PRO: 'Eicher Pro',
-    MAHINDRA_BOLERO: 'Mahindra Bolero',
+    HATCHBACK_COMPACT: 'Hatchback / Compact',
   }
   return map[vehicle] || vehicle.replace(/_/g, ' ')
 }
@@ -144,11 +141,28 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({
                   </div>
                 </td>
 
-                {/* 3. VEHICLE (Clean Overview Only) */}
+                {/* 3. VEHICLE */}
                 <td className="py-4 px-6 whitespace-nowrap">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-800 bg-gray-100 px-2.5 py-1 rounded-lg">
-                    <Truck className="w-3.5 h-3.5 text-gray-500 shrink-0" />
-                    <span>{formatVehicleLabel(order.vehicleNeeded)}</span>
+                  <div className="flex flex-col gap-1 items-start">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-900 bg-gray-100 px-2.5 py-1 rounded-lg">
+                      <Truck className="w-3.5 h-3.5 text-gray-500 shrink-0" />
+                      <span>{formatVehicleLabel(order.vehicleNeeded)}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[11px] text-text-muted">
+                      <span className="font-medium bg-gray-50 px-1.5 py-0.5 rounded border border-gray-200">
+                        {order.gearType === 'AUTOMATIC' || order.automatic ? 'Auto' : 'Manual'}
+                      </span>
+                      {(order.fuelType === 'ELECTRIC' || order.isElectric) && (
+                        <span className="font-semibold bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-200">
+                          EV
+                        </span>
+                      )}
+                      {order.vehicleNumber && (
+                        <span className="font-mono text-gray-600 font-medium tracking-tight">
+                          {order.vehicleNumber}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </td>
 

@@ -19,11 +19,8 @@ interface CreateManualOrderModalProps {
 const VEHICLE_OPTIONS = [
   { value: 'SUV_MUV', label: 'SUV / MUV' },
   { value: 'LUXURY_PREMIUM', label: 'Luxury / Premium' },
-  { value: 'SEDAN', label: 'Sedan' },
   { value: 'HATCHBACK_COMPACT', label: 'Hatchback / Compact' },
-  { value: 'TATA_407', label: 'Tata 407 (Cargo Truck)' },
-  { value: 'EICHER_PRO', label: 'Eicher Pro (Heavy Truck)' },
-  { value: 'MAHINDRA_BOLERO', label: 'Mahindra Bolero Maxi Truck' },
+  { value: 'SEDAN', label: 'Sedan' },
 ]
 
 const GOODS_OPTIONS = [
@@ -49,8 +46,9 @@ export const CreateManualOrderModal: React.FC<CreateManualOrderModalProps> = ({
   const [pickupAddress, setPickupAddress] = useState<string>('')
   const [dropAddress, setDropAddress] = useState<string>('')
   const [vehicleNeeded, setVehicleNeeded] = useState<string>('SUV_MUV')
-  const [automatic, setAutomatic] = useState<boolean>(false)
+  const [gearType, setGearType] = useState<'AUTOMATIC' | 'MANUAL'>('AUTOMATIC')
   const [isElectric, setIsElectric] = useState<boolean>(false)
+  const [vehicleNumber, setVehicleNumber] = useState<string>('')
   const [goodsType, setGoodsType] = useState<string>('ELECTRONICS')
   const [cargoWeightKg, setCargoWeightKg] = useState<number | string>(1200)
   const [distanceKm, setDistanceKm] = useState<number | string>(18.5)
@@ -75,8 +73,9 @@ export const CreateManualOrderModal: React.FC<CreateManualOrderModalProps> = ({
       setPickupAddress('')
       setDropAddress('')
       setVehicleNeeded('SUV_MUV')
-      setAutomatic(false)
+      setGearType('AUTOMATIC')
       setIsElectric(false)
+      setVehicleNumber('')
       setGoodsType('ELECTRONICS')
       setCargoWeightKg(1200)
       setDistanceKm(18.5)
@@ -183,8 +182,11 @@ export const CreateManualOrderModal: React.FC<CreateManualOrderModalProps> = ({
         dropLatitude: 10.0538,
         dropLongitude: 76.3218,
         vehicleNeeded,
-        automatic,
+        gearType,
+        automatic: gearType === 'AUTOMATIC',
+        fuelType: isElectric ? 'ELECTRIC' : 'FUEL',
         isElectric,
+        vehicleNumber: vehicleNumber.trim() || undefined,
         goodsType,
         cargoWeightKg: Number(cargoWeightKg),
         distanceKm: Number(distanceKm),
@@ -438,26 +440,80 @@ export const CreateManualOrderModal: React.FC<CreateManualOrderModalProps> = ({
             </div>
           </div>
 
-          {/* Vehicle Feature Toggles */}
-          <div className="flex items-center gap-6 pt-1">
-            <label className="flex items-center gap-2.5 text-xs font-medium text-text cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={automatic}
-                onChange={(e) => setAutomatic(e.target.checked)}
-                className="rounded border-border text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer"
+          {/* Vehicle Number, Gear (Automatic/Manual), and Fuel Type */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+            <div>
+              <label htmlFor="vehicleNumberInput" className="block text-xs font-semibold text-text mb-1.5">
+                Vehicle Number <span className="text-text-muted font-normal">(Optional)</span>
+              </label>
+              <Input
+                id="vehicleNumberInput"
+                value={vehicleNumber}
+                onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())}
+                placeholder="e.g. KL-07-AB-1234"
+                className="uppercase font-mono text-xs"
               />
-              <span>Automatic Transmission</span>
-            </label>
-            <label className="flex items-center gap-2.5 text-xs font-medium text-text cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={isElectric}
-                onChange={(e) => setIsElectric(e.target.checked)}
-                className="rounded border-border text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer"
-              />
-              <span>Electric Vehicle (EV)</span>
-            </label>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-text mb-1.5">
+                Gear
+              </label>
+              <div className="grid grid-cols-2 gap-1.5 bg-gray-100 p-1 rounded-xl border border-gray-200">
+                <button
+                  type="button"
+                  onClick={() => setGearType('AUTOMATIC')}
+                  className={`py-1.5 text-xs font-semibold rounded-lg transition-all text-center cursor-pointer ${
+                    gearType === 'AUTOMATIC'
+                      ? 'bg-white text-indigo-700 shadow-2xs'
+                      : 'text-text-muted hover:text-text'
+                  }`}
+                >
+                  Automatic
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGearType('MANUAL')}
+                  className={`py-1.5 text-xs font-semibold rounded-lg transition-all text-center cursor-pointer ${
+                    gearType === 'MANUAL'
+                      ? 'bg-white text-indigo-700 shadow-2xs'
+                      : 'text-text-muted hover:text-text'
+                  }`}
+                >
+                  Manual
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-text mb-1.5">
+                Fuel
+              </label>
+              <div className="grid grid-cols-2 gap-1.5 bg-gray-100 p-1 rounded-xl border border-gray-200">
+                <button
+                  type="button"
+                  onClick={() => setIsElectric(false)}
+                  className={`py-1.5 text-xs font-semibold rounded-lg transition-all text-center cursor-pointer ${
+                    !isElectric
+                      ? 'bg-white text-indigo-700 shadow-2xs'
+                      : 'text-text-muted hover:text-text'
+                  }`}
+                >
+                  Standard Fuel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsElectric(true)}
+                  className={`py-1.5 text-xs font-semibold rounded-lg transition-all text-center cursor-pointer ${
+                    isElectric
+                      ? 'bg-white text-emerald-700 shadow-2xs'
+                      : 'text-text-muted hover:text-text'
+                  }`}
+                >
+                  Electric (EV)
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 

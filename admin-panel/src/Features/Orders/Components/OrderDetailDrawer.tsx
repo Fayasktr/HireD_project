@@ -30,6 +30,16 @@ interface OrderDetailDrawerProps {
   onEditOrder?: (order: Order) => void
 }
 
+function formatVehicleLabel(vehicle: string): string {
+  const map: Record<string, string> = {
+    SUV_MUV: 'SUV / MUV',
+    LUXURY_PREMIUM: 'Luxury / Premium',
+    SEDAN: 'Sedan',
+    HATCHBACK_COMPACT: 'Hatchback / Compact',
+  }
+  return map[vehicle] || vehicle.replace(/_/g, ' ')
+}
+
 function formatCurrency(amount?: number | null): string {
   if (amount == null) return 'Not quoted'
   return new Intl.NumberFormat('en-IN', {
@@ -199,17 +209,35 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                 <Truck className="w-4 h-4 text-gray-500" />
                 Vehicle Details
               </h4>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div className="p-2.5 rounded-lg bg-page/60 border border-border">
-                  <span className="text-[10px] font-medium text-text-muted uppercase">Vehicle</span>
-                  <p className="text-xs font-bold text-text mt-1">{activeOrder.vehicleNeeded.replace(/_/g, ' ')}</p>
+                  <span className="text-[10px] font-medium text-text-muted uppercase">Vehicle Type</span>
+                  <p className="text-xs font-bold text-text mt-1">{formatVehicleLabel(activeOrder.vehicleNeeded)}</p>
+                </div>
+                <div className="p-2.5 rounded-lg bg-page/60 border border-border">
+                  <span className="text-[10px] font-medium text-text-muted uppercase">Gear</span>
+                  <p className="text-xs font-bold text-text mt-1">
+                    {activeOrder.gearType === 'AUTOMATIC' || activeOrder.automatic ? 'Automatic' : 'Manual'}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-lg bg-page/60 border border-border">
+                  <span className="text-[10px] font-medium text-text-muted uppercase">Fuel</span>
+                  <p className="text-xs font-bold text-text mt-1">
+                    {activeOrder.fuelType === 'ELECTRIC' || activeOrder.isElectric ? 'Electric (EV)' : 'Standard Fuel'}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-lg bg-page/60 border border-border">
+                  <span className="text-[10px] font-medium text-text-muted uppercase">Vehicle Number</span>
+                  <p className="text-xs font-bold font-mono text-text mt-1">
+                    {activeOrder.vehicleNumber || 'To be assigned'}
+                  </p>
                 </div>
                 <div className="p-2.5 rounded-lg bg-page/60 border border-border">
                   <span className="text-[10px] font-medium text-text-muted uppercase">Package Weight</span>
                   <p className="text-xs font-bold text-text mt-1">{activeOrder.cargoWeightKg.toLocaleString()} kg</p>
                 </div>
                 <div className="p-2.5 rounded-lg bg-page/60 border border-border">
-                  <span className="text-[10px] font-medium text-text-muted uppercase">Item Type</span>
+                  <span className="text-[10px] font-medium text-text-muted uppercase">Item Category</span>
                   <p className="text-xs font-bold text-text mt-1">{activeOrder.goodsType.replace(/_/g, ' ')}</p>
                 </div>
               </div>

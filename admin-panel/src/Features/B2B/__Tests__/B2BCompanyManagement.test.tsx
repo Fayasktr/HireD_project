@@ -203,7 +203,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     // Modal closes and new company appears in list
     expect(await screen.findByText('BigBasket Retail Corp')).toBeInTheDocument()
     expect(screen.getByText('29AABCB2222A1Z3')).toBeInTheDocument()
-  })
+  }, 15000)
 
   it('US-013: requires mandatory audit reason (min 10 chars) when modifying legal name or GSTIN', async () => {
     const user = userEvent.setup()

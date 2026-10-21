@@ -3,13 +3,10 @@ export type OrderStatus = 'DRAFT' | 'RECEIVED' | 'ACCEPTED' | 'ASSIGNED' | 'REJE
 export type OrderSource = 'PHONE_WHATSAPP' | 'B2B_PORTAL'
 
 export type VehicleCategory =
-  | 'TATA_407'
-  | 'EICHER_PRO'
-  | 'MAHINDRA_BOLERO'
+  | 'SUV_MUV'
+  | 'LUXURY_PREMIUM'
+  | 'HATCHBACK_COMPACT'
   | 'SEDAN'
-  | 'SUV'
-  | 'HATCHBACK'
-  | 'HEAVY_TRAILER_20FT'
   | (string & {})
 
 export interface DriverSuggestion {
@@ -38,6 +35,9 @@ export interface Order {
   dropLatitude: number
   dropLongitude: number
   vehicleNeeded: string
+  vehicleNumber?: string | null
+  gearType?: 'AUTOMATIC' | 'MANUAL' | string | null
+  fuelType?: 'ELECTRIC' | 'FUEL' | string | null
   automatic?: boolean
   isElectric?: boolean
   goodsType: string
@@ -111,6 +111,9 @@ export interface CreateManualOrderInput {
   dropLatitude: number
   dropLongitude: number
   vehicleNeeded: string
+  vehicleNumber?: string | null
+  gearType?: 'AUTOMATIC' | 'MANUAL' | string
+  fuelType?: 'ELECTRIC' | 'FUEL' | string
   automatic?: boolean
   isElectric?: boolean
   goodsType: string
@@ -134,6 +137,9 @@ export interface UpdateManualOrderInput {
   dropLatitude?: number
   dropLongitude?: number
   vehicleNeeded?: string
+  vehicleNumber?: string | null
+  gearType?: 'AUTOMATIC' | 'MANUAL' | string
+  fuelType?: 'ELECTRIC' | 'FUEL' | string
   automatic?: boolean
   isElectric?: boolean
   goodsType?: string

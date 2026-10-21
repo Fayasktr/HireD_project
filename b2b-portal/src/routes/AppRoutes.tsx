@@ -14,6 +14,7 @@ import { CompanyResetPasswordPage } from '../pages/CompanyResetPasswordPage';
 import { CompanyDashboardPage } from '../pages/CompanyDashboardPage';
 import { BookDriverPage } from '../pages/BookDriverPage';
 import { MyRequestsPage } from '../pages/MyRequestsPage';
+import { FleetVehiclesPage } from '../pages/FleetVehiclesPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 /**
@@ -93,10 +94,10 @@ export const AppRoutes: React.FC = () => {
         <Route path={ROUTES.BOOK_DRIVER} element={<BookDriverPage />} />
         <Route path={ROUTES.MY_REQUESTS} element={<MyRequestsPage />} />
 
-        {/* Fleet & Vehicles — rendered via CompanyDashboardPage with fleet tab active */}
-        <Route path={ROUTES.VEHICLES} element={<CompanyDashboardPage />} />
+        {/* Fleet & Vehicles — dedicated standalone page */}
+        <Route path={ROUTES.VEHICLES} element={<FleetVehiclesPage />} />
         <Route path="/vehicle" element={<Navigate to={ROUTES.VEHICLES} replace />} />
-        <Route path="/vehicles/*" element={<CompanyDashboardPage />} />
+        <Route path="/vehicles/*" element={<FleetVehiclesPage />} />
         <Route path="/fleet" element={<Navigate to={ROUTES.VEHICLES} replace />} />
         <Route path="/dashboard/fleet" element={<Navigate to={ROUTES.VEHICLES} replace />} />
 

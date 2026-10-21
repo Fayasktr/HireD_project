@@ -54,7 +54,7 @@ async function ensureDriver(input: DemoDriver, passwordHash: string) {
 }
 
 async function ensureOrder(input: {
-  number: number; scheduledAt: Date; pickupAddress: string; pickupLatitude: number;
+  number: number; companyId: string; scheduledAt: Date; pickupAddress: string; pickupLatitude: number;
   pickupLongitude: number; dropAddress: string; dropLatitude: number; dropLongitude: number;
   vehicleNeeded: string; contactName: string; contactPhone: string; notes: string;
   distanceKm: number; etaMinutes: number;
@@ -62,7 +62,7 @@ async function ensureOrder(input: {
   const { number, ...order } = input;
   const savedOrder = await prisma.order.upsert({
     where: { code: orderCode(number) },
-    update: {},
+    update: { companyId: order.companyId },
     create: { code: orderCode(number), status: OrderStatus.ACCEPTED, source: OrderSource.B2B_PORTAL, ...order },
   });
 
@@ -82,7 +82,7 @@ async function main() {
   const adminPasswordHash = await bcrypt.hash(adminPassword, 12);
   const companyPasswordHash = await argon2.hash(dummyCompanyPassword, { type: argon2.argon2id });
 
-  await prisma.company.upsert({
+  const company = await prisma.company.upsert({
     where: { contactEmail: seedCompanyEmail },
     // Do not overwrite data changed through the shared development URL.
     update: {},
@@ -114,7 +114,7 @@ async function main() {
 
   // Driver 1: active ongoing trip — expense, OTP, close-trip, and emergency-concern testing.
   const driver1Order = await ensureOrder({
-    number: 1, scheduledAt: new Date(now.getTime() - 90 * 60_000),
+    number: 1, companyId: company.id, scheduledAt: new Date(now.getTime() - 90 * 60_000),
     pickupAddress: 'Koramangala 5th Block, Bengaluru', pickupLatitude: 12.9352, pickupLongitude: 77.6245,
     dropAddress: 'Kempegowda International Airport, Bengaluru', dropLatitude: 13.1986, dropLongitude: 77.7066,
     vehicleNeeded: 'Sedan', contactName: 'Demo Contact One', contactPhone: '+919900000081',
@@ -138,7 +138,7 @@ async function main() {
 
   // Driver 2: active assigned trip — start-trip and pre-trip-concern testing.
   const driver2Order = await ensureOrder({
-    number: 2, scheduledAt: new Date(now.getTime() - 30 * 60_000),
+    number: 2, companyId: company.id, scheduledAt: new Date(now.getTime() - 30 * 60_000),
     pickupAddress: 'Indiranagar Metro Station, Bengaluru', pickupLatitude: 12.9784, pickupLongitude: 77.6408,
     dropAddress: 'Electronic City Phase 1, Bengaluru', dropLatitude: 12.8399, dropLongitude: 77.677,
     vehicleNeeded: 'SUV', contactName: 'Demo Contact Two', contactPhone: '+919900000082',
@@ -160,7 +160,7 @@ async function main() {
   // Driver 3: completed trip — history, wallet, expense, and resolved-concern testing.
   const completedAt = new Date(now.getTime() - 2 * 24 * 60 * 60_000);
   const driver3Order = await ensureOrder({
-    number: 3, scheduledAt: new Date(completedAt.getTime() - 75 * 60_000),
+    number: 3, companyId: company.id, scheduledAt: new Date(completedAt.getTime() - 75 * 60_000),
     pickupAddress: 'Whitefield Main Road, Bengaluru', pickupLatitude: 12.9698, pickupLongitude: 77.7499,
     dropAddress: 'MG Road Metro Station, Bengaluru', dropLatitude: 12.9757, dropLongitude: 77.6068,
     vehicleNeeded: 'Mini Truck', contactName: 'Demo Contact Three', contactPhone: '+919900000083',

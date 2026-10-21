@@ -16,6 +16,7 @@
     "prisma:migrate:deploy": "prisma migrate deploy && prisma generate",
     "prisma:seed": "tsx seed/seed.ts",
     "seed:company-vehicles": "tsx seed/company-vehicles.ts",
+    "seed:company-trip-assignments": "tsx seed/company-trip-assignments.ts",
     "seed:trips": "tsx seed/trips.ts",
     "seed:wallet:local": "tsx seed/local-wallet-dashboard.ts"
   },

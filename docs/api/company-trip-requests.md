@@ -36,6 +36,52 @@ All endpoints require a valid Company Access Token passed in the `Authorization`
 Authorization: Bearer <companyAccessToken>
 ```
 
+## Assignment Projection
+
+Trip-request responses include a read-only `assignment` field. It is `null` while a request is waiting for dispatch or has only been accepted. Once operations creates the linked trip and assigns a driver, it contains that trip's identifier, status, and the assigned driver's operational contact and vehicle summary.
+
+This projection is available only through the authenticated company's own list and detail endpoints; it does not grant access to another company's orders or to unassigned drivers.
+
+```json
+{
+  "assignment": {
+    "tripId": "d338b5f3-c053-4c8f-8b89-ae96bc08e1d1",
+    "tripCode": "B2B-TRIP-ASSIGNED-001",
+    "status": "ASSIGNED",
+    "driver": {
+      "id": "9f54a371-fd4e-402c-bd9c-a41408e05e2f",
+      "fullName": "Demo Driver 2",
+      "phone": "+919900000002",
+      "vehicleType": "SUV",
+      "vehicleNumber": "KA02CD2345"
+    }
+  }
+}
+```
+
+For a request without a linked trip, the field is:
+
+```json
+{ "assignment": null }
+```
+
+## Development Seed Scenario
+
+The normal development seed now associates its demo orders with the seeded B2B company. To create explicit B2B lifecycle examples after the baseline seed, run:
+
+```bash
+NODE_ENV=development npm run prisma:seed
+NODE_ENV=development npm run seed:company-trip-assignments
+```
+
+The second command is idempotent and creates orders for the seeded company in these states:
+
+| Order code | Order status | Assignment response |
+|---|---|---|
+| `B2B-ORDER-RECEIVED-001` | `RECEIVED` | `assignment: null` |
+| `B2B-ORDER-ACCEPTED-001` | `ACCEPTED` | `assignment: null` |
+| `B2B-ORDER-ASSIGNED-001` | `ACCEPTED` | linked `ASSIGNED` trip with Demo Driver 2 |
+
 ---
 
 ## Endpoints Index

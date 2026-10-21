@@ -36,9 +36,11 @@ export interface BookingTransitModeSectionProps {
   drafts?: TripRequestData[];
   isLoadingDrafts?: boolean;
   onSelectDraft?: (draft: TripRequestData) => void;
-  onDeleteDraft?: (id: string, e: React.MouseEvent) => void;
+  onDeleteDraft?: (id: string, e?: React.MouseEvent) => void;
   onRefreshDrafts?: () => void;
   activeDraftId?: string | null;
+  /** When true, plays the draft-fill glow/shimmer animation on the card */
+  isDraftHighlighted?: boolean;
 }
 
 const getTodayDateStr = (): string => {
@@ -73,6 +75,7 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
   onDeleteDraft,
   onRefreshDrafts,
   activeDraftId,
+  isDraftHighlighted = false,
 }) => {
   const [activePicker, setActivePicker] = useState<'pickup' | 'destination' | null>(null);
   const [vehicleDropdownOpen, setVehicleDropdownOpen] = useState(false);
@@ -122,7 +125,10 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
   const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleId);
 
   return (
-    <section className="booking-section-card" aria-labelledby="section-route-schedule-title">
+    <section
+      className={`booking-section-card${isDraftHighlighted ? ' draft-fill-highlighted' : ''}`}
+      aria-labelledby="section-route-schedule-title"
+    >
       {/* Section Header */}
       <div className="booking-section-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -134,17 +140,17 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
           </p>
         </div>
 
-        {drafts && onSelectDraft && onDeleteDraft && (
+        {onSelectDraft && (
           <div className="shrink-0 self-start sm:self-center">
             <DraftsDropdown
-              drafts={drafts}
-              isLoading={isLoadingDrafts}
               onSelectDraft={onSelectDraft}
               onDeleteDraft={onDeleteDraft}
               onRefresh={onRefreshDrafts}
               vehicles={vehicles}
               activeDraftId={activeDraftId}
               variant="section"
+              drafts={drafts}
+              isLoading={isLoadingDrafts}
             />
           </div>
         )}

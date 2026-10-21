@@ -2508,6 +2508,18 @@
   border-radius: 9999px;
 }
 
+.drafts-hint-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  background-color: #FFFBEB;
+  border-bottom: 1px solid #FEF3C7;
+  font-size: 11.5px;
+  color: #92400E;
+  line-height: 1.4;
+}
+
 .drafts-list-container {
   max-height: 350px;
   overflow-y: auto;
@@ -2567,6 +2579,29 @@
   border-radius: 5px;
 }
 
+.draft-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #4338CA;
+  background-color: #EEF2FF;
+  border: 1px solid #C7D2FE;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.draft-edit-btn:hover {
+  color: #312E81;
+  background-color: #E0E7FF;
+  border-color: #A5B4FC;
+  transform: translateY(-0.5px);
+}
+
 .draft-delete-btn {
   width: 26px;
   height: 26px;
@@ -2576,7 +2611,7 @@
   border-radius: 6px;
   color: #94A3B8;
   background-color: transparent;
-  border: none;
+  border: 1px solid transparent;
   cursor: pointer;
   transition: all 0.15s ease;
   flex-shrink: 0;
@@ -2585,6 +2620,7 @@
 .draft-delete-btn:hover {
   color: #E11D48;
   background-color: #FFE4E6;
+  border-color: #FECDD3;
   transform: scale(1.05);
 }
 
@@ -2662,6 +2698,59 @@
   padding: 10px 12px;
   text-align: left;
   width: 100%;
+}
+
+/* Saved Drafts Pagination Footer */
+.drafts-pagination-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background-color: #FFFFFF;
+  border-top: 1px solid #E2E8F0;
+  font-size: 11.5px;
+  color: #64748B;
+}
+
+.drafts-pagination-info {
+  font-size: 11.5px;
+  color: #64748B;
+  white-space: nowrap;
+}
+
+.drafts-pagination-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid #CBD5E1;
+  background-color: #FFFFFF;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.drafts-pagination-btn:hover:not(:disabled) {
+  background-color: #F8FAFC;
+  border-color: #94A3B8;
+  color: #0F172A;
+}
+
+.drafts-pagination-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.drafts-pagination-counter {
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 /* ============================================================
@@ -3150,4 +3239,95 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+.v-sched-pagination-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #64748B;
+}
+
+.v-sched-pagination-limit-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #475569;
+  background-color: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  padding: 1px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.02em;
+}
+
+/* ============================================================
+   DRAFT FILL HIGHLIGHT ANIMATION
+   Triggered when the user loads a saved draft into the form.
+   Replaces toast notifications with a tactile, in-place glow.
+   ============================================================ */
+
+@keyframes draft-fill-pulse {
+  0% {
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+    border-color: #E2E8F0;
+    background-color: #FFFFFF;
+  }
+  15% {
+    box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.12), 0 4px 20px rgba(99, 102, 241, 0.18);
+    border-color: #818CF8;
+    background-color: #FAFAFE;
+  }
+  35% {
+    box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.1), 0 4px 24px rgba(245, 158, 11, 0.15);
+    border-color: #F59E0B;
+    background-color: #FFFBF0;
+  }
+  60% {
+    box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.08), 0 4px 20px rgba(99, 102, 241, 0.1);
+    border-color: #A5B4FC;
+    background-color: #FAFAFE;
+  }
+  100% {
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+    border-color: #E2E8F0;
+    background-color: #FFFFFF;
+  }
+}
+
+@keyframes draft-field-ripple {
+  0% { opacity: 0; transform: scaleX(0); }
+  40% { opacity: 1; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+
+.booking-section-card.draft-fill-highlighted {
+  animation: draft-fill-pulse 1.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Shimmer sweep overlay effect */
+.booking-section-card.draft-fill-highlighted::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgba(99, 102, 241, 0.06) 50%,
+    rgba(245, 158, 11, 0.07) 55%,
+    transparent 75%
+  );
+  background-size: 250% 100%;
+  animation: draft-shimmer-sweep 0.9s ease-out forwards;
+  pointer-events: none;
+  border-radius: 14px;
+  z-index: 0;
+}
+
+@keyframes draft-shimmer-sweep {
+  0%   { background-position: 200% center; opacity: 0; }
+  10%  { opacity: 1; }
+  100% { background-position: -50% center; opacity: 0; }
+}
+
 

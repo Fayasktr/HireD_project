@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import { ROUTES } from '../routes/paths';
 import {
@@ -13,6 +13,7 @@ import {
   createDraftTripRequestApi,
   updateDraftTripRequestApi,
   deleteDraftTripRequestApi,
+  submitDraftTripRequestApi,
 } from '../services/tripRequestService';
 import {
   getCompanyVehiclesApi,
@@ -170,6 +171,20 @@ export const BookDriverPage: React.FC = () => {
   const [submittedStatus, setSubmittedStatus] = useState<string>('RECEIVED');
   const [successModalOpen, setSuccessModalOpen] = useState(false);
   const [generatedBookingRef, setGeneratedBookingRef] = useState('');
+  const [submittedDetails, setSubmittedDetails] = useState<{
+    bookingRef: string;
+    status: string;
+    vehicleName: string;
+    transmission?: TransmissionType;
+    fuelType?: FuelType;
+    reportingDate: string;
+    reportingTime: string;
+    pickupLocation: string;
+    destinationLocation?: string;
+    tripNotes?: string;
+  } | null>(null);
+
+  const queryClient = useQueryClient();
 
   // Live Draft Trip Requests Query
   const draftsQuery = useQuery({
@@ -181,8 +196,11 @@ export const BookDriverPage: React.FC = () => {
     staleTime: 30 * 1000,
   });
 
-  const drafts = draftsQuery.data || [];
+  const drafts = draftsQuery.data?.drafts || [];
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
+  /** Controls the draft-fill glow animation on the form card */
+  const [isDraftHighlighted, setIsDraftHighlighted] = useState(false);
+  const draftHighlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const resetForm = () => {
     setPickupLocation('');
@@ -274,22 +292,27 @@ export const BookDriverPage: React.FC = () => {
     // 6. Clear errors for filled fields
     setErrors({});
 
-    toast.success(
-      `Draft ${draft.code || 'template'} loaded into form.`,
-      'Draft Loaded'
-    );
+    // 7. Trigger the in-place glow animation instead of a toast
+    if (draftHighlightTimer.current) clearTimeout(draftHighlightTimer.current);
+    setIsDraftHighlighted(false);
+    // tiny frame delay lets React flush the class removal so re-add re-triggers CSS animation
+    requestAnimationFrame(() => {
+      setIsDraftHighlighted(true);
+      draftHighlightTimer.current = setTimeout(() => setIsDraftHighlighted(false), 1500);
+    });
   };
 
   /**
    * Delete a draft order directly from the drafts popover list.
    */
-  const handleDeleteDraft = async (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleDeleteDraft = async (id: string, e?: React.MouseEvent) => {
+    e?.stopPropagation();
     try {
       await deleteDraftTripRequestApi(id);
       if (activeDraftId === id) {
         setActiveDraftId(null);
       }
+      await queryClient.invalidateQueries({ queryKey: ['draftTripRequests'] });
       await draftsQuery.refetch();
       toast.success('Draft request deleted successfully.', 'Draft Deleted');
     } catch (err) {
@@ -338,11 +361,13 @@ export const BookDriverPage: React.FC = () => {
         setActiveDraftId(savedDraft.id);
       }
 
+      await queryClient.invalidateQueries({ queryKey: ['draftTripRequests'] });
       await draftsQuery.refetch();
       toast.success(
         `Draft order ${savedDraft.code || 'template'} saved successfully!`,
         'Draft Saved'
       );
+      resetForm();
     } catch (err) {
       console.error('[BookDriverPage] Save draft error:', err);
       toast.error('Draft saved locally.', 'Draft Saved');
@@ -459,22 +484,47 @@ export const BookDriverPage: React.FC = () => {
           : {}),
       };
 
-      const response = await createTripRequestApi(payload);
-      const tripRequest = response.data?.tripRequest;
-      const orderRef = tripRequest?.code || tripRequest?.id || `#ORD-${Math.floor(8000 + Math.random() * 1000)}`;
-      const status = tripRequest?.status || 'RECEIVED';
+      let tripRequest: TripRequestData | undefined;
+      let status = 'RECEIVED';
 
-      // If this order was submitted from an active draft, clean up the draft
       if (activeDraftId) {
-        deleteDraftTripRequestApi(activeDraftId)
-          .then(() => draftsQuery.refetch())
-          .catch(() => {});
+        try {
+          tripRequest = await submitDraftTripRequestApi(activeDraftId, payload);
+          status = tripRequest?.status || 'RECEIVED';
+        } catch (submitErr) {
+          console.warn('[BookDriverPage] submitDraftTripRequestApi failed, falling back to createTripRequestApi:', submitErr);
+          const response = await createTripRequestApi(payload);
+          tripRequest = response.data?.tripRequest;
+          status = tripRequest?.status || 'RECEIVED';
+          deleteDraftTripRequestApi(activeDraftId).catch(() => {});
+        }
+        await queryClient.invalidateQueries({ queryKey: ['draftTripRequests'] });
+        await draftsQuery.refetch();
         setActiveDraftId(null);
+      } else {
+        const response = await createTripRequestApi(payload);
+        tripRequest = response.data?.tripRequest;
+        status = tripRequest?.status || 'RECEIVED';
       }
 
+      const orderRef = tripRequest?.code || tripRequest?.id || `#ORD-${Math.floor(8000 + Math.random() * 1000)}`;
+
+      setSubmittedDetails({
+        bookingRef: orderRef,
+        status,
+        vehicleName: selectedVehicleName,
+        transmission,
+        fuelType,
+        reportingDate: pickupDate,
+        reportingTime: pickupTime,
+        pickupLocation,
+        destinationLocation,
+        tripNotes,
+      });
       setGeneratedBookingRef(orderRef);
       setSubmittedStatus(status);
       setSuccessModalOpen(true);
+      resetForm();
 
       toast.success(
         `Driver order ${orderRef} submitted successfully! Central operations has received your request.`,
@@ -621,6 +671,7 @@ export const BookDriverPage: React.FC = () => {
                 onDeleteDraft={handleDeleteDraft}
                 onRefreshDrafts={() => draftsQuery.refetch()}
                 activeDraftId={activeDraftId}
+                isDraftHighlighted={isDraftHighlighted}
               />
 
               {/* Block 2: Special Notes & Trip Instructions */}
@@ -662,20 +713,22 @@ export const BookDriverPage: React.FC = () => {
         isOpen={successModalOpen}
         onClose={() => {
           setSuccessModalOpen(false);
+          setSubmittedDetails(null);
           resetForm();
         }}
-        bookingRef={generatedBookingRef}
-        status={submittedStatus}
-        vehicleName={selectedVehicleName}
-        transmission={transmission}
-        fuelType={fuelType}
-        reportingDate={pickupDate}
-        reportingTime={pickupTime}
-        pickupLocation={pickupLocation}
-        destinationLocation={destinationLocation}
-        tripNotes={tripNotes}
+        bookingRef={submittedDetails?.bookingRef || generatedBookingRef}
+        status={submittedDetails?.status || submittedStatus}
+        vehicleName={submittedDetails?.vehicleName || selectedVehicleName}
+        transmission={submittedDetails?.transmission || transmission}
+        fuelType={submittedDetails?.fuelType || fuelType}
+        reportingDate={submittedDetails?.reportingDate || pickupDate}
+        reportingTime={submittedDetails?.reportingTime || pickupTime}
+        pickupLocation={submittedDetails?.pickupLocation || pickupLocation}
+        destinationLocation={submittedDetails?.destinationLocation || destinationLocation}
+        tripNotes={submittedDetails?.tripNotes || tripNotes}
         onGoToDashboard={() => {
           setSuccessModalOpen(false);
+          setSubmittedDetails(null);
           resetForm();
           navigate(ROUTES.DASHBOARD);
         }}

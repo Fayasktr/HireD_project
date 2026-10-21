@@ -3,7 +3,7 @@
  * Admin Drivers Middlewares
  * File: src/modules/admin-drivers/middlewares/admin-drivers.middleware.ts
  *
- * Integrates Honeypot Bot Trap and Zod body validation.
+ * Integrates Honeypot Bot Trap, Zod body validation, and Zod params validation.
  * ==============================================================================
  */
 
@@ -26,6 +26,25 @@ export function validateBody(schema: ZodSchema) {
           message: err.message,
         }));
         sendError(res, 'VALIDATION_ERROR', 'Request payload validation failed.', 400, issues);
+        return;
+      }
+      next(error);
+    }
+  };
+}
+
+export function validateParams(schema: ZodSchema) {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      req.params = (await schema.parseAsync(req.params)) as any;
+      next();
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const issues = error.errors.map((err) => ({
+          field: err.path.join('.'),
+          message: err.message,
+        }));
+        sendError(res, 'VALIDATION_ERROR', 'Request path parameters validation failed.', 400, issues);
         return;
       }
       next(error);

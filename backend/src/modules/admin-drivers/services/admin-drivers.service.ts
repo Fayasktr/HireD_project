@@ -3,9 +3,12 @@
  * Admin Drivers Service: Business Logic Layer (S in MVCS)
  * File: src/modules/admin-drivers/services/admin-drivers.service.ts
  *
- * Enforces business invariants: phone/email uniqueness, temporary password generation,
- * Argon2id hashing, collision-resistant code generation, and PENDING_ONBOARDING status.
- * Adheres strictly to Section 4.5 of adm-007-walk-in-driver-blueprint.md.
+ * Enforces business invariants:
+ * ADM-007: phone/email uniqueness, temporary password generation, Argon2id hashing,
+ *          collision-resistant code generation, and PENDING_ONBOARDING status.
+ * ADM-008: Driver KYC document inspection desk, side topology verification, rejection reason
+ *          validation, and atomic state machine promotion to ACTIVE.
+ * Adheres strictly to Section 4.5 of adm-007 and Section 6 & 7 of adm-008 blueprints.
  * ==============================================================================
  */
 
@@ -13,17 +16,35 @@ import crypto from 'node:crypto';
 import argon2 from 'argon2';
 import {
   AdminDriverEntity,
+  AdminDriverDocumentEntity,
   CreateAdminDriverDto,
   CreateAdminDriverResult,
   DriverStatus,
+  DriverDocumentType,
+  DriverDocumentSide,
+  DriverDocumentStatus,
+  REQUIRED_KYC_SLOTS,
+  AdminDriverKYCSlotDto,
+  AdminDriverKYCOverviewDto,
+  ReviewDriverDocumentDto,
+  ReviewDriverDocumentResult,
   IAdminDriversRepository,
   IAdminDriversService,
 } from '../types/admin-drivers.types.js';
-import { DuplicateError, ConflictError } from '../../../shared/errors/app.error.js';
+import {
+  DuplicateError,
+  ConflictError,
+  NotFoundError,
+  BadRequestError,
+} from '../../../shared/errors/app.error.js';
 import { logger } from '../../../shared/utils/logger.util.js';
 
 export class AdminDriversService implements IAdminDriversService {
   constructor(private readonly repository: IAdminDriversRepository) {}
+
+  // ==============================================================================
+  // ADM-007: Walk-in Driver Manual Registration
+  // ==============================================================================
 
   /**
    * Generates a cryptographically strong temporary password.
@@ -124,6 +145,208 @@ export class AdminDriversService implements IAdminDriversService {
     return {
       driver: driverEntity.toJSON(),
       temporaryPassword,
+    };
+  }
+
+  // ==============================================================================
+  // ADM-008: Driver KYC Document Inspection & Verification Desk
+  // ==============================================================================
+
+  /**
+   * GET /api/v1/admin/drivers/:id/documents
+   * Fetches KYC overview and compliance breakdown for a driver across the 6 mandatory slots.
+   */
+  public async getDriverDocuments(driverId: string): Promise<AdminDriverKYCOverviewDto> {
+    // 1. Invariant 1: Driver Existence Check
+    const driver = await this.repository.findById(driverId);
+    if (!driver) {
+      throw new NotFoundError('Driver', driverId);
+    }
+
+    // 2. Fetch existing document records
+    const documents = await this.repository.findDocumentsByDriverId(driverId);
+
+    // Map existing records by composite key: `${documentType}_${side}`
+    const docMap = new Map<string, AdminDriverDocumentEntity>();
+    for (const doc of documents) {
+      docMap.set(`${doc.documentType}_${doc.side}`, doc);
+    }
+
+    // 3. Build slot view against REQUIRED_KYC_SLOTS
+    let approvedCount = 0;
+    let pendingCount = 0;
+    let rejectedCount = 0;
+    let missingCount = 0;
+
+    const slots: AdminDriverKYCSlotDto[] = REQUIRED_KYC_SLOTS.map((slot) => {
+      const key = `${slot.documentType}_${slot.side}`;
+      const doc = docMap.get(key);
+
+      if (!doc || doc.status === DriverDocumentStatus.PENDING_UPLOAD) {
+        missingCount++;
+        return {
+          documentType: slot.documentType,
+          side: slot.side,
+          status: 'NOT_UPLOADED',
+          isApproved: false,
+          document: doc ? doc.toJSON() : null,
+        };
+      }
+
+      if (doc.status === DriverDocumentStatus.APPROVED) {
+        approvedCount++;
+      } else if (doc.status === DriverDocumentStatus.REJECTED) {
+        rejectedCount++;
+      } else if (
+        doc.status === DriverDocumentStatus.PENDING_REVIEW ||
+        doc.status === DriverDocumentStatus.UPLOADED
+      ) {
+        pendingCount++;
+      }
+
+      return {
+        documentType: slot.documentType,
+        side: slot.side,
+        status: doc.status,
+        isApproved: doc.isApproved(),
+        document: doc.toJSON(),
+      };
+    });
+
+    const isFullyCompliant = approvedCount === REQUIRED_KYC_SLOTS.length;
+
+    return {
+      driver: {
+        id: driver.id,
+        driverCode: driver.driverCode,
+        fullName: driver.fullName,
+        phone: driver.phone,
+        email: driver.email,
+        status: driver.status,
+      },
+      slots,
+      compliance: {
+        totalRequired: REQUIRED_KYC_SLOTS.length,
+        approvedCount,
+        pendingCount,
+        rejectedCount,
+        missingCount,
+        isFullyCompliant,
+      },
+    };
+  }
+
+  /**
+   * PATCH /api/v1/admin/drivers/:id/documents/:docType
+   * Reviews a driver KYC document slot and triggers atomic state machine promotion.
+   */
+  public async reviewDriverDocument(
+    driverId: string,
+    documentType: DriverDocumentType,
+    dto: ReviewDriverDocumentDto
+  ): Promise<ReviewDriverDocumentResult> {
+    // 1. Invariant 1: Driver Existence
+    const driver = await this.repository.findById(driverId);
+    if (!driver) {
+      throw new NotFoundError('Driver', driverId);
+    }
+
+    // 2. Invariant 4: Side Topology Verification
+    let side = dto.side;
+    if (documentType === DriverDocumentType.PCC || documentType === DriverDocumentType.PAN) {
+      if (side && side !== DriverDocumentSide.SINGLE) {
+        throw new BadRequestError(`Document type ${documentType} only supports side SINGLE`);
+      }
+      side = DriverDocumentSide.SINGLE;
+    } else {
+      if (!side) {
+        throw new BadRequestError(`Document side (FRONT or BACK) is required for ${documentType}`);
+      }
+      if (side === DriverDocumentSide.SINGLE) {
+        throw new BadRequestError(`Document type ${documentType} requires side FRONT or BACK`);
+      }
+    }
+
+    // 3. Invariant 2: Slot Existence & Upload Verification
+    const existingDoc = await this.repository.findDocumentBySlot(driverId, documentType, side);
+    if (!existingDoc) {
+      throw new NotFoundError('DriverDocument', `${driverId}/${documentType}/${side}`);
+    }
+
+    if (existingDoc.status === DriverDocumentStatus.PENDING_UPLOAD || !existingDoc.objectKey) {
+      throw new BadRequestError(`Document ${documentType} (${side}) has not been uploaded yet.`);
+    }
+
+    // 4. Invariant 3: Rejection Reason Integrity
+    const reviewedAt = new Date();
+    const newStatus = dto.status;
+    let rejectionReason: string | null = null;
+
+    if (newStatus === DriverDocumentStatus.REJECTED) {
+      if (!dto.rejectionReason || dto.rejectionReason.trim().length < 3) {
+        throw new BadRequestError(
+          'Rejection reason is mandatory when rejecting a document (minimum 3 characters)'
+        );
+      }
+      rejectionReason = dto.rejectionReason.trim();
+    }
+
+    // 5. Invariant 5: Compliance Evaluation & Automatic Activation
+    const allDocs = await this.repository.findDocumentsByDriverId(driverId);
+
+    let willAllSlotsBeApproved = false;
+    if (newStatus === DriverDocumentStatus.APPROVED) {
+      const approvedSlotKeys = new Set<string>();
+      for (const d of allDocs) {
+        if (d.documentType === documentType && d.side === side) {
+          // Current slot being approved
+          approvedSlotKeys.add(`${documentType}_${side}`);
+        } else if (d.status === DriverDocumentStatus.APPROVED) {
+          approvedSlotKeys.add(`${d.documentType}_${d.side}`);
+        }
+      }
+      approvedSlotKeys.add(`${documentType}_${side}`);
+
+      willAllSlotsBeApproved = REQUIRED_KYC_SLOTS.every((slot) =>
+        approvedSlotKeys.has(`${slot.documentType}_${slot.side}`)
+      );
+    }
+
+    // Driver can be promoted only if currently PENDING_ONBOARDING or PENDING_REVIEW
+    const shouldPromoteDriver =
+      willAllSlotsBeApproved &&
+      (driver.status === DriverStatus.PENDING_ONBOARDING ||
+        driver.status === DriverStatus.PENDING_REVIEW);
+
+    // 6. Atomic Persistence
+    const { document: updatedDoc, updatedDriverStatus } =
+      await this.repository.reviewDocumentWithPromotion(
+        driverId,
+        documentType,
+        side,
+        newStatus,
+        rejectionReason,
+        reviewedAt,
+        shouldPromoteDriver
+      );
+
+    logger.info(
+      {
+        driverId,
+        documentType,
+        side,
+        status: newStatus,
+        driverPromoted: shouldPromoteDriver,
+        newDriverStatus: updatedDriverStatus ?? driver.status,
+      },
+      'Driver KYC document reviewed by admin'
+    );
+
+    return {
+      document: updatedDoc.toJSON(),
+      driverStatus: updatedDriverStatus ?? driver.status,
+      isFullyCompliant: willAllSlotsBeApproved,
+      allSlotsApproved: willAllSlotsBeApproved,
     };
   }
 }

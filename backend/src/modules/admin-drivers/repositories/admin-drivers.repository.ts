@@ -5,13 +5,18 @@
  *
  * Implements IAdminDriversRepository for PostgreSQL via Prisma ORM.
  * Strictly encapsulates all database access and Prisma queries.
+ * Supports ADM-007 (US-018) and ADM-008 (US-019).
  * ==============================================================================
  */
 
 import { PrismaClient } from '@prisma/client';
 import {
   AdminDriverEntity,
+  AdminDriverDocumentEntity,
   CreateDriverPersistenceInput,
+  DriverDocumentSide,
+  DriverDocumentStatus,
+  DriverDocumentType,
   DriverStatus,
   IAdminDriversRepository,
 } from '../types/admin-drivers.types.js';
@@ -43,6 +48,29 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
       updatedAt: record.updatedAt,
     });
   }
+
+  private mapDocumentToEntity(record: any): AdminDriverDocumentEntity {
+    return new AdminDriverDocumentEntity({
+      id: record.id,
+      driverId: record.driverId,
+      documentType: record.documentType as DriverDocumentType,
+      side: record.side as DriverDocumentSide,
+      objectKey: record.objectKey,
+      originalFileName: record.originalFileName,
+      contentType: record.contentType,
+      sizeBytes: record.sizeBytes,
+      status: record.status as DriverDocumentStatus,
+      submittedAt: record.submittedAt,
+      reviewedAt: record.reviewedAt,
+      rejectionReason: record.rejectionReason,
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
+    });
+  }
+
+  // ==============================================================================
+  // ADM-007 Walk-in Registration Queries
+  // ==============================================================================
 
   public async findByPhone(phone: string): Promise<AdminDriverEntity | null> {
     const record = await this.db.driver.findUnique({
@@ -92,5 +120,115 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
       }
       throw error;
     }
+  }
+
+  // ==============================================================================
+  // ADM-008 KYC Inspection & Verification Desk Queries
+  // ==============================================================================
+
+  public async findById(id: string): Promise<AdminDriverEntity | null> {
+    const record = await this.db.driver.findUnique({
+      where: { id },
+    });
+    return record ? this.mapToEntity(record) : null;
+  }
+
+  public async findDocumentsByDriverId(driverId: string): Promise<AdminDriverDocumentEntity[]> {
+    const records = await this.db.driverDocument.findMany({
+      where: { driverId },
+      orderBy: [{ documentType: 'asc' }, { side: 'asc' }],
+    });
+    return records.map((r: any) => this.mapDocumentToEntity(r));
+  }
+
+  public async findDocumentBySlot(
+    driverId: string,
+    documentType: DriverDocumentType,
+    side: DriverDocumentSide
+  ): Promise<AdminDriverDocumentEntity | null> {
+    const record = await this.db.driverDocument.findUnique({
+      where: {
+        driverId_documentType_side: {
+          driverId,
+          documentType,
+          side,
+        },
+      },
+    });
+    return record ? this.mapDocumentToEntity(record) : null;
+  }
+
+  public async updateDocumentReview(
+    driverId: string,
+    documentType: DriverDocumentType,
+    side: DriverDocumentSide,
+    status: DriverDocumentStatus,
+    rejectionReason: string | null,
+    reviewedAt: Date
+  ): Promise<AdminDriverDocumentEntity> {
+    const record = await this.db.driverDocument.update({
+      where: {
+        driverId_documentType_side: {
+          driverId,
+          documentType,
+          side,
+        },
+      },
+      data: {
+        status,
+        rejectionReason,
+        reviewedAt,
+      },
+    });
+    return this.mapDocumentToEntity(record);
+  }
+
+  public async updateDriverStatus(driverId: string, status: DriverStatus): Promise<AdminDriverEntity> {
+    const record = await this.db.driver.update({
+      where: { id: driverId },
+      data: { status },
+    });
+    return this.mapToEntity(record);
+  }
+
+  public async reviewDocumentWithPromotion(
+    driverId: string,
+    documentType: DriverDocumentType,
+    side: DriverDocumentSide,
+    status: DriverDocumentStatus,
+    rejectionReason: string | null,
+    reviewedAt: Date,
+    promoteToActive: boolean
+  ): Promise<{ document: AdminDriverDocumentEntity; updatedDriverStatus?: DriverStatus }> {
+    return await this.prisma.$transaction(async (tx: any) => {
+      const updatedRecord = await tx.driverDocument.update({
+        where: {
+          driverId_documentType_side: {
+            driverId,
+            documentType,
+            side,
+          },
+        },
+        data: {
+          status,
+          rejectionReason,
+          reviewedAt,
+        },
+      });
+
+      let newDriverStatus: DriverStatus | undefined;
+      if (promoteToActive) {
+        const driverRecord = await tx.driver.update({
+          where: { id: driverId },
+          data: { status: DriverStatus.ACTIVE },
+        });
+        newDriverStatus = driverRecord.status as DriverStatus;
+      }
+
+      return {
+        document: this.mapDocumentToEntity(updatedRecord),
+        updatedDriverStatus: newDriverStatus,
+      };
+    });
   }
 }

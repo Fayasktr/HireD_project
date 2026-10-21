@@ -3,23 +3,50 @@
  * Admin Drivers Route Definitions
  * File: src/modules/admin-drivers/routes/admin-drivers.routes.ts
  *
- * Mounts honeypot trap, strict body validation, and controller handlers.
+ * Mounts honeypot trap, strict body & param validation, and controller handlers.
+ * Implements ADM-007 (US-018) and ADM-008 (US-019).
  * ==============================================================================
  */
 
 import { Router } from 'express';
 import { IAdminDriversController } from '../types/admin-drivers.types.js';
-import { createAdminDriverSchema } from '../validations/admin-drivers.validation.js';
-import { honeypotTrap, validateBody } from '../middlewares/admin-drivers.middleware.js';
+import {
+  createAdminDriverSchema,
+  driverIdParamSchema,
+  reviewDocumentParamsSchema,
+  reviewDriverDocumentSchema,
+} from '../validations/admin-drivers.validation.js';
+import {
+  honeypotTrap,
+  validateBody,
+  validateParams,
+} from '../middlewares/admin-drivers.middleware.js';
 
 export function createAdminDriversRouter(controller: IAdminDriversController): Router {
   const router = Router();
 
+  // ADM-007 Walk-in Registration
   router.post(
     '/',
     honeypotTrap,
     validateBody(createAdminDriverSchema),
     (req, res, next) => controller.createDriver(req, res, next)
+  );
+
+  // ADM-008 GET KYC Documents
+  router.get(
+    '/:id/documents',
+    validateParams(driverIdParamSchema),
+    (req, res, next) => controller.getDriverDocuments(req, res, next)
+  );
+
+  // ADM-008 PATCH Review KYC Document
+  router.patch(
+    '/:id/documents/:docType',
+    validateParams(reviewDocumentParamsSchema),
+    honeypotTrap,
+    validateBody(reviewDriverDocumentSchema),
+    (req, res, next) => controller.reviewDriverDocument(req, res, next)
   );
 
   return router;

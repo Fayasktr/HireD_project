@@ -4,19 +4,26 @@
  * File: tests/helpers/in-memory-admin-drivers.repository.ts
  *
  * Implements Liskov Substitution Principle (LSP) for fast, isolated testing.
+ * Supports ADM-007 (US-018) and ADM-008 (US-019).
  * ==============================================================================
  */
 
 import { randomUUID } from 'node:crypto';
 import {
   AdminDriverEntity,
+  AdminDriverDocumentEntity,
   CreateDriverPersistenceInput,
+  DriverDocumentSide,
+  DriverDocumentStatus,
+  DriverDocumentType,
+  DriverStatus,
   IAdminDriversRepository,
 } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
-import { DuplicateError } from '../../src/shared/errors/app.error.js';
+import { DuplicateError, NotFoundError } from '../../src/shared/errors/app.error.js';
 
 export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
   public drivers = new Map<string, AdminDriverEntity>();
+  public documents = new Map<string, AdminDriverDocumentEntity>();
 
   public async findByPhone(phone: string): Promise<AdminDriverEntity | null> {
     for (const driver of this.drivers.values()) {
@@ -80,5 +87,163 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
 
     this.drivers.set(id, entity);
     return entity;
+  }
+
+  public async findById(id: string): Promise<AdminDriverEntity | null> {
+    return this.drivers.get(id) ?? null;
+  }
+
+  public async findDocumentsByDriverId(driverId: string): Promise<AdminDriverDocumentEntity[]> {
+    const result: AdminDriverDocumentEntity[] = [];
+    for (const doc of this.documents.values()) {
+      if (doc.driverId === driverId) {
+        result.push(doc);
+      }
+    }
+    return result;
+  }
+
+  public async findDocumentBySlot(
+    driverId: string,
+    documentType: DriverDocumentType,
+    side: DriverDocumentSide
+  ): Promise<AdminDriverDocumentEntity | null> {
+    const key = `${driverId}_${documentType}_${side}`;
+    return this.documents.get(key) ?? null;
+  }
+
+  public async updateDocumentReview(
+    driverId: string,
+    documentType: DriverDocumentType,
+    side: DriverDocumentSide,
+    status: DriverDocumentStatus,
+    rejectionReason: string | null,
+    reviewedAt: Date
+  ): Promise<AdminDriverDocumentEntity> {
+    const key = `${driverId}_${documentType}_${side}`;
+    const existing = this.documents.get(key);
+    if (!existing) {
+      throw new NotFoundError('DriverDocument', `${driverId}/${documentType}/${side}`);
+    }
+
+    const updated = new AdminDriverDocumentEntity({
+      id: existing.id,
+      driverId: existing.driverId,
+      documentType: existing.documentType,
+      side: existing.side,
+      objectKey: existing.objectKey,
+      originalFileName: existing.originalFileName,
+      contentType: existing.contentType,
+      sizeBytes: existing.sizeBytes,
+      status,
+      submittedAt: existing.submittedAt,
+      reviewedAt,
+      rejectionReason,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+    });
+    this.documents.set(key, updated);
+    return updated;
+  }
+
+  public async updateDriverStatus(driverId: string, status: DriverStatus): Promise<AdminDriverEntity> {
+    const existing = this.drivers.get(driverId);
+    if (!existing) {
+      throw new NotFoundError('Driver', driverId);
+    }
+    const updated = new AdminDriverEntity({
+      id: existing.id,
+      driverCode: existing.driverCode,
+      fullName: existing.fullName,
+      email: existing.email,
+      phone: existing.phone,
+      passwordHash: existing.passwordHash,
+      status,
+      district: existing.district,
+      pincode: existing.pincode,
+      locality: existing.locality,
+      vehicleType: existing.vehicleType,
+      vehicleNumber: existing.vehicleNumber,
+      vehicleModel: existing.vehicleModel,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+    });
+    this.drivers.set(driverId, updated);
+    return updated;
+  }
+
+  public async reviewDocumentWithPromotion(
+    driverId: string,
+    documentType: DriverDocumentType,
+    side: DriverDocumentSide,
+    status: DriverDocumentStatus,
+    rejectionReason: string | null,
+    reviewedAt: Date,
+    promoteToActive: boolean
+  ): Promise<{ document: AdminDriverDocumentEntity; updatedDriverStatus?: DriverStatus }> {
+    const key = `${driverId}_${documentType}_${side}`;
+    const existingDoc = this.documents.get(key);
+    if (!existingDoc) {
+      throw new NotFoundError('DriverDocument', `${driverId}/${documentType}/${side}`);
+    }
+
+    const updatedDoc = new AdminDriverDocumentEntity({
+      id: existingDoc.id,
+      driverId: existingDoc.driverId,
+      documentType: existingDoc.documentType,
+      side: existingDoc.side,
+      objectKey: existingDoc.objectKey,
+      originalFileName: existingDoc.originalFileName,
+      contentType: existingDoc.contentType,
+      sizeBytes: existingDoc.sizeBytes,
+      status,
+      submittedAt: existingDoc.submittedAt,
+      reviewedAt,
+      rejectionReason,
+      createdAt: existingDoc.createdAt,
+      updatedAt: new Date(),
+    });
+    this.documents.set(key, updatedDoc);
+
+    let newDriverStatus: DriverStatus | undefined;
+    if (promoteToActive) {
+      const existingDriver = this.drivers.get(driverId);
+      if (existingDriver) {
+        const updatedDriver = new AdminDriverEntity({
+          id: existingDriver.id,
+          driverCode: existingDriver.driverCode,
+          fullName: existingDriver.fullName,
+          email: existingDriver.email,
+          phone: existingDriver.phone,
+          passwordHash: existingDriver.passwordHash,
+          status: DriverStatus.ACTIVE,
+          district: existingDriver.district,
+          pincode: existingDriver.pincode,
+          locality: existingDriver.locality,
+          vehicleType: existingDriver.vehicleType,
+          vehicleNumber: existingDriver.vehicleNumber,
+          vehicleModel: existingDriver.vehicleModel,
+          createdAt: existingDriver.createdAt,
+          updatedAt: new Date(),
+        });
+        this.drivers.set(driverId, updatedDriver);
+        newDriverStatus = DriverStatus.ACTIVE;
+      }
+    }
+
+    return {
+      document: updatedDoc,
+      updatedDriverStatus: newDriverStatus,
+    };
+  }
+
+  // Helpers for test fixtures
+  public seedDocument(doc: AdminDriverDocumentEntity): void {
+    const key = `${doc.driverId}_${doc.documentType}_${doc.side}`;
+    this.documents.set(key, doc);
+  }
+
+  public seedDriver(driver: AdminDriverEntity): void {
+    this.drivers.set(driver.id, driver);
   }
 }

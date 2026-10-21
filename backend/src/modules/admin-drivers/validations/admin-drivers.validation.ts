@@ -3,14 +3,20 @@
  * Admin Drivers Validation Schemas
  * File: src/modules/admin-drivers/validations/admin-drivers.validation.ts
  *
- * Strict Zod validation with .strict() enforcing zero unexpected properties
+ * Strict Zod validation with .strict() enforcing zero unexpected properties.
+ * Implements ADM-007 (US-018) and ADM-008 (US-019) validation schemas.
  * ==============================================================================
  */
 
 import { z } from 'zod';
+import { DriverDocumentType, DriverDocumentSide } from '../types/admin-drivers.types.js';
 
 const INDIAN_MOBILE_REGEX = /^\+91[6-9]\d{9}$/;
 const PINCODE_REGEX = /^\d{6}$/;
+
+// ==============================================================================
+// ADM-007: Walk-in Driver Creation Schema
+// ==============================================================================
 
 export const createAdminDriverSchema = z
   .object({
@@ -95,3 +101,78 @@ export const createAdminDriverSchema = z
   .strict();
 
 export type CreateAdminDriverInput = z.infer<typeof createAdminDriverSchema>;
+
+// ==============================================================================
+// ADM-008: 1. Driver ID Path Parameter Schema
+// GET /api/v1/admin/drivers/:id/documents
+// ==============================================================================
+export const driverIdParamSchema = z
+  .object({
+    id: z
+      .string({ required_error: 'Driver ID is required' })
+      .trim()
+      .uuid('Driver ID must be a valid UUID'),
+  })
+  .strict();
+
+export type DriverIdParamInput = z.infer<typeof driverIdParamSchema>;
+
+// ==============================================================================
+// ADM-008: 2. Review Document Path Parameters Schema
+// PATCH /api/v1/admin/drivers/:id/documents/:docType
+// ==============================================================================
+export const reviewDocumentParamsSchema = z
+  .object({
+    id: z
+      .string({ required_error: 'Driver ID is required' })
+      .trim()
+      .uuid('Driver ID must be a valid UUID'),
+    docType: z.nativeEnum(DriverDocumentType, {
+      errorMap: () => ({
+        message: 'Invalid document type. Must be one of PCC, PAN, AADHAAR, DRIVING_LICENCE',
+      }),
+    }),
+  })
+  .strict();
+
+export type ReviewDocumentParamsInput = z.infer<typeof reviewDocumentParamsSchema>;
+
+// ==============================================================================
+// ADM-008: 3. Review Document Request Body Schema
+// PATCH /api/v1/admin/drivers/:id/documents/:docType
+// ==============================================================================
+export const reviewDriverDocumentSchema = z
+  .object({
+    status: z.enum(['APPROVED', 'REJECTED'], {
+      errorMap: () => ({
+        message: 'Status must be either APPROVED or REJECTED',
+      }),
+    }),
+    side: z
+      .nativeEnum(DriverDocumentSide, {
+        errorMap: () => ({
+          message: 'Side must be one of SINGLE, FRONT, BACK',
+        }),
+      })
+      .optional(),
+    rejectionReason: z
+      .string()
+      .trim()
+      .max(1000, 'Rejection reason must not exceed 1000 characters')
+      .optional()
+      .nullable(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.status === 'REJECTED') {
+      if (!data.rejectionReason || data.rejectionReason.trim().length < 3) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['rejectionReason'],
+          message: 'Rejection reason is mandatory when rejecting a document (minimum 3 characters)',
+        });
+      }
+    }
+  });
+
+export type ReviewDriverDocumentInput = z.infer<typeof reviewDriverDocumentSchema>;

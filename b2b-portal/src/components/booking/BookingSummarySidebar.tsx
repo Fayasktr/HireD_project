@@ -13,11 +13,14 @@ import type {
   FuelType,
 } from './bookingTypes';
 import { VEHICLE_CATEGORIES } from './bookingTypes';
+import type { CompanyVehicle } from '../dashboard/fleetTypes';
 
 export interface BookingSummarySidebarProps {
+  vehicleName?: string;
   vehicleCategory?: VehicleCategory;
   transmission?: TransmissionType;
   fuelType?: FuelType;
+  selectedVehicle?: CompanyVehicle | null;
   tripNotes?: string;
   reportingDate: string;
   reportingTime: string;
@@ -35,7 +38,9 @@ export interface BookingSummarySidebarProps {
 
 export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
   vehicleCategory,
+  vehicleName,
   selectedVehicleTier,
+  selectedVehicle,
   transmission = 'automatic',
   fuelType = 'non-electric',
   tripNotes,
@@ -150,23 +155,61 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
         {/* Key-Value Details List */}
         <div className="summary-details-list">
           <div className="summary-detail-row">
-            <span className="summary-detail-label">Client Vehicle</span>
-            <span className="summary-detail-value font-medium" title={categoryData?.name}>
-              {categoryData?.name || 'SUV / MUV'}
+            <span className="summary-detail-label">Company Vehicle</span>
+            <span
+              className="summary-detail-value font-medium"
+              title={
+                selectedVehicle
+                  ? `${selectedVehicle.makeAndModel} (${selectedVehicle.registrationNumber})`
+                  : vehicleName || categoryData?.name
+              }
+            >
+              {selectedVehicle ? (
+                <span className="inline-flex items-center gap-1.5 flex-wrap justify-end">
+                  <span>{selectedVehicle.makeAndModel}</span>
+                  <span className="text-[11px] font-mono font-bold bg-slate-100 text-slate-700 px-1 rounded border border-slate-200">
+                    {selectedVehicle.registrationNumber}
+                  </span>
+                </span>
+              ) : vehicleName ? (
+                <span>{vehicleName}</span>
+              ) : (
+                <span className="text-slate-400 italic">Select a company vehicle</span>
+              )}
             </span>
           </div>
 
           <div className="summary-detail-row">
             <span className="summary-detail-label">Transmission</span>
             <span className="summary-detail-value font-semibold">
-              {transmission === 'automatic' ? '⚡ Automatic (Gearless)' : '🕹️ Manual (Geared)'}
+              {selectedVehicle ? (
+                selectedVehicle.transmission === 'automatic' ? (
+                  '⚡ Automatic (Gearless)'
+                ) : (
+                  '🕹️ Manual (Geared)'
+                )
+              ) : transmission ? (
+                transmission === 'automatic' ? '⚡ Automatic (Gearless)' : '🕹️ Manual (Geared)'
+              ) : (
+                <span className="text-slate-400 italic font-normal">Pending vehicle selection</span>
+              )}
             </span>
           </div>
 
           <div className="summary-detail-row">
             <span className="summary-detail-label">Powertrain</span>
             <span className="summary-detail-value font-semibold">
-              {fuelType === 'electric' ? '⚡ Electric (EV)' : '⛽ Non-Electric (Fuel Engine)'}
+              {selectedVehicle ? (
+                selectedVehicle.fuelType === 'electric' ? (
+                  '⚡ Electric (EV)'
+                ) : (
+                  `⛽ ${selectedVehicle.fuelType.toUpperCase()} Engine`
+                )
+              ) : fuelType ? (
+                fuelType === 'electric' ? '⚡ Electric (EV)' : '⛽ Non-Electric (Fuel Engine)'
+              ) : (
+                <span className="text-slate-400 italic font-normal">Pending vehicle selection</span>
+              )}
             </span>
           </div>
 
@@ -191,12 +234,12 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
           {isSubmitting ? (
             <span className="inline-flex items-center gap-2">
               <Loader2 size={15} className="animate-spin text-white" />
-              <span>Submitting Order...</span>
+              <span>Submitting Request...</span>
             </span>
           ) : (
             <>
               <Send size={15} />
-              <span>Submit Driver Order Request</span>
+              <span>Submit Driver Request</span>
             </>
           )}
         </button>

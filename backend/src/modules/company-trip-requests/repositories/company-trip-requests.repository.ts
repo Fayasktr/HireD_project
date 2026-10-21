@@ -1,5 +1,7 @@
-import { PrismaClient } from '@prisma/client';
+import { Order, Prisma, PrismaClient } from '@prisma/client';
 import { prismaService } from '../../../shared/database/prisma.js';
+import { OrderCodeConflictError, VehicleAlreadyRequestedError } from '../../../shared/errors/app.error.js';
+import { getLocalDateRange } from '../../../shared/utils/schedule-date.util.js';
 import {
   CompanyTripRequestEntity,
   CreateOrderRepoInput,
@@ -19,6 +21,12 @@ export interface ICompanyTripRequestsRepository {
   update(id: string, data: Partial<CreateOrderRepoInput>): Promise<CompanyTripRequestEntity>;
   delete(id: string): Promise<boolean>;
   findLatestCodeByPrefix(prefix: string): Promise<string | null>;
+  findActiveByVehicleAndSchedule(
+    companyId: string,
+    vehicleId: string,
+    scheduledAt: Date,
+    excludeId?: string
+  ): Promise<CompanyTripRequestEntity | null>;
 }
 
 
@@ -27,7 +35,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
   constructor(private readonly prisma: PrismaClient = prismaService.client) {}
 
   // map prisma model to domain entity
-  private toDomain(record: any): CompanyTripRequestEntity {
+  private toDomain(record: Order): CompanyTripRequestEntity {
     return new CompanyTripRequestEntity({
       id: record.id,
       code: record.code,
@@ -42,6 +50,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       dropLatitude: record.dropLatitude !== null && record.dropLatitude !== undefined ? Number(record.dropLatitude) : null,
       dropLongitude: record.dropLongitude !== null && record.dropLongitude !== undefined ? Number(record.dropLongitude) : null,
       scheduledAt: record.scheduledAt,
+      vehicleId: record.vehicleId,
       vehicleNeeded: record.vehicleNeeded,
       automatic: record.automatic,
       isElectric: record.isElectric,
@@ -57,10 +66,10 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
 
   // create order request
   public async create(data: CreateOrderRepoInput): Promise<CompanyTripRequestEntity> {
-    const createData: any = {
+    const createData: Prisma.OrderUncheckedCreateInput = {
       code: data.code,
-      status: data.status,
-      source: data.source,
+      status: data.status as Prisma.OrderUncheckedCreateInput['status'],
+      source: data.source as Prisma.OrderUncheckedCreateInput['source'],
       companyId: data.companyId,
       tripType: data.tripType,
       pickupAddress: data.pickupAddress ?? null,
@@ -70,6 +79,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       dropLatitude: data.dropLatitude ?? null,
       dropLongitude: data.dropLongitude ?? null,
       scheduledAt: data.scheduledAt ?? null,
+      vehicleId: data.vehicleId ?? null,
       vehicleNeeded: data.vehicleNeeded ?? null,
       automatic: data.automatic ?? false,
       isElectric: data.isElectric ?? false,
@@ -78,9 +88,26 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       notes: data.notes ?? null,
     };
 
-    const created = await this.prisma.order.create({
-      data: createData,
-    });
+    let created: Awaited<ReturnType<typeof this.prisma.order.create>>;
+    try {
+      created = await this.prisma.order.create({ data: createData });
+    } catch (error) {
+      const target = error instanceof Prisma.PrismaClientKnownRequestError
+        ? String(error.meta?.target)
+        : '';
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002' &&
+        (target.includes('orders_active_vehicle_schedule_key') ||
+          (target.includes('company_id') && target.includes('vehicle_id') && target.includes('scheduled_at')))
+      ) {
+        throw new VehicleAlreadyRequestedError();
+      }
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002' && target.includes('code')) {
+        throw new OrderCodeConflictError();
+      }
+      throw error;
+    }
 
     return this.toDomain(created);
   }
@@ -108,12 +135,22 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     const limit = options.limit ?? 20;
     const skip = (page - 1) * limit;
 
-    const where: any = {
+    const where: Prisma.OrderWhereInput = {
       companyId,
     };
 
     if (options.status) {
-      where.status = options.status;
+      where.status = options.status as Prisma.OrderWhereInput['status'];
+    }
+    if (options.excludeDrafts) {
+      where.AND = [{ status: { not: OrderStatus.DRAFT } }];
+    }
+    if (options.vehicleId) {
+      where.vehicleId = options.vehicleId;
+    }
+    if (options.date) {
+      const { start, end } = getLocalDateRange(options.date);
+      where.scheduledAt = { gte: start, lt: end };
     }
 
     const [records, total] = await Promise.all([
@@ -132,12 +169,31 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     };
   }
 
+  public async findActiveByVehicleAndSchedule(
+    companyId: string,
+    vehicleId: string,
+    scheduledAt: Date,
+    excludeId?: string
+  ): Promise<CompanyTripRequestEntity | null> {
+    const record = await this.prisma.order.findFirst({
+      where: {
+        companyId,
+        vehicleId,
+        scheduledAt,
+        status: { in: [OrderStatus.RECEIVED, OrderStatus.ACCEPTED] },
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+    });
+
+    return record ? this.toDomain(record) : null;
+  }
+
   // update order request
   public async update(
     id: string,
     data: Partial<CreateOrderRepoInput>
   ): Promise<CompanyTripRequestEntity> {
-    const updateData: any = {
+    const updateData: Prisma.OrderUncheckedUpdateInput = {
       ...(data.code !== undefined && { code: data.code }),
       ...(data.status !== undefined && { status: data.status }),
       ...(data.tripType !== undefined && { tripType: data.tripType }),
@@ -148,6 +204,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       ...(data.dropLatitude !== undefined && { dropLatitude: data.dropLatitude }),
       ...(data.dropLongitude !== undefined && { dropLongitude: data.dropLongitude }),
       ...(data.scheduledAt !== undefined && { scheduledAt: data.scheduledAt }),
+      ...(data.vehicleId !== undefined && { vehicleId: data.vehicleId }),
       ...(data.vehicleNeeded !== undefined && { vehicleNeeded: data.vehicleNeeded }),
       ...(data.automatic !== undefined && { automatic: data.automatic }),
       ...(data.isElectric !== undefined && { isElectric: data.isElectric }),
@@ -192,5 +249,3 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     return record ? record.code : null;
   }
 }
-
-

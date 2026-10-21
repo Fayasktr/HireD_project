@@ -11,6 +11,7 @@ export const ROUTES = {
   DASHBOARD: '/dashboard',
   BOOK_DRIVER: '/book-driver',
   MY_REQUESTS: '/requests',
+  VEHICLES: '/vehicles',
   NOT_FOUND: '/404',
 } as const;
 

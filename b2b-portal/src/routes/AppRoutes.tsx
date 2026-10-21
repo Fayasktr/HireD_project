@@ -34,7 +34,7 @@ const RootRedirect: React.FC = () => {
 
 /**
  * Enterprise Application Routing Architecture
- * 
+ *
  * Guarantees:
  * 1. Logged-in partners only see protected dashboard & operational modules.
  * 2. Logged-in partners visiting login/auth routes are redirected to dashboard.
@@ -92,6 +92,14 @@ export const AppRoutes: React.FC = () => {
         <Route path={ROUTES.DASHBOARD} element={<CompanyDashboardPage />} />
         <Route path={ROUTES.BOOK_DRIVER} element={<BookDriverPage />} />
         <Route path={ROUTES.MY_REQUESTS} element={<MyRequestsPage />} />
+
+        {/* Fleet & Vehicles — rendered via CompanyDashboardPage with fleet tab active */}
+        <Route path={ROUTES.VEHICLES} element={<CompanyDashboardPage />} />
+        <Route path="/vehicle" element={<Navigate to={ROUTES.VEHICLES} replace />} />
+        <Route path="/vehicles/*" element={<CompanyDashboardPage />} />
+        <Route path="/fleet" element={<Navigate to={ROUTES.VEHICLES} replace />} />
+        <Route path="/dashboard/fleet" element={<Navigate to={ROUTES.VEHICLES} replace />} />
+
         {/* Wildcard nested support for future dashboard sub-views */}
         <Route path={`${ROUTES.DASHBOARD}/*`} element={<CompanyDashboardPage />} />
       </Route>

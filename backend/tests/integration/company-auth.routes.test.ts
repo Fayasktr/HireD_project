@@ -150,9 +150,15 @@ describe('Company Auth API Routes Integration Tests', () => {
       .expect(200);
 
     expect(res.body.success).toBe(true);
-    expect(res.body.data.requiresPasswordChange).toBe(false);
+    expect(res.body.data).toEqual({
+      mustChangePassword: false,
+      accessToken: expect.any(String),
+      id: companyId,
+      companyName: testCompanyPayload.companyName,
+      contactEmail: testCompanyPayload.contactEmail,
+    });
     expect(res.body.data.accessToken).toBeDefined();
-    expect(res.body.data.company.isActive).toBe(true);
+    expect(res.body.data.refreshToken).toBeUndefined();
 
     const cookies = res.headers['set-cookie'];
     refreshCookie = (Array.isArray(cookies) ? cookies : [cookies]).find((c: string) =>
@@ -299,7 +305,8 @@ describe('Company Auth API Routes Integration Tests', () => {
       .expect(400);
 
     expect(res.body.success).toBe(false);
-    expect(res.body.error.message).toContain('New password cannot be the same as the previous password.');
+    expect(res.body.error.code).toBe('PASSWORD_REUSED');
+    expect(res.body.error.message).toBe('Please choose a password you have not used before.');
   });
 
   it('15. Reset Password: Consumes token, updates password, and allows login with new password', async () => {
@@ -344,8 +351,7 @@ describe('Company Auth API Routes Integration Tests', () => {
       .expect(200);
 
     expect(newLoginRes.body.success).toBe(true);
-    expect(newLoginRes.body.data.requiresPasswordChange).toBe(false);
+    expect(newLoginRes.body.data.mustChangePassword).toBe(false);
     expect(newLoginRes.body.data.accessToken).toBeDefined();
   });
 });
-

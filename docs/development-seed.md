@@ -4,11 +4,12 @@ This guide explains the demo data created for local development and the shared d
 
 ## Passwords and security
 
-Passwords are intentionally **not** stored in Git or in the seed source code.
+The seed supports an environment-configured driver password. If it is not supplied for a local
+development database, the development-only fallback is `DummySeed@2026`.
 
 | Environment | Where the password comes from |
 | --- | --- |
-| Your local database | Set your own values in `backend/.env`. |
+| Your local database | Set values in `backend/.env`; otherwise the driver fallback is `DummySeed@2026`. |
 | Shared development URL | Ask the team lead for the shared development credentials through the approved private channel. |
 
 Every local developer needs these values in `backend/.env`:
@@ -19,7 +20,7 @@ SEED_DRIVER_PASSWORD=choose-a-local-demo-password
 SEED_ADMIN_PASSWORD=choose-a-local-admin-password
 ```
 
-The EC2 `backend/.env` must have the same variable names, with the team-approved shared passwords. Never add actual passwords to `.env.example`, source code, pull requests, or chat messages.
+The EC2 `backend/.env` must have the same variable names, with the team-approved shared passwords. Never add shared or production passwords to `.env.example`, source code, pull requests, or chat messages.
 
 ## Local developer flow
 
@@ -50,16 +51,21 @@ The seed runs only for deployments from `develop`, and uses fixed identifiers an
 
 ## Demo accounts
 
-All driver accounts use the value of `SEED_DRIVER_PASSWORD`.
+All driver accounts use `SEED_DRIVER_PASSWORD`. When that variable is absent in local development,
+the fallback is `DummySeed@2026`. The phone number is needed for the password-recovery flow.
 
-| Account | Email | Scenario |
-| --- | --- | --- |
-| Driver 1 | `driver1@seed.hired.local` | Active driver with an ongoing trip. Use OTP `123456` for the close-trip flow. |
-| Driver 2 | `driver2@seed.hired.local` | Active driver with an assigned trip, for start-trip testing. |
-| Driver 3 | `driver3@seed.hired.local` | Active driver with completed trip history, fuel expense, wallet credit, and a resolved concern. |
-| Driver 4 | `driver4@seed.hired.local` | Active driver with no trips, for empty-state testing. |
-| Driver 5 | `driver5@seed.hired.local` | Pending onboarding driver with document checklist entries. |
-| Driver 6 | `driver6@seed.hired.local` | Suspended driver; login should be blocked. |
+| Account | Email | Phone | Password | Scenario |
+| --- | --- | --- | --- | --- |
+| Driver 1 | `driver1@seed.hired.local` | `+919900000001` | `SEED_DRIVER_PASSWORD` or local fallback | Active driver with an ongoing trip. Use OTP `123456` for the close-trip flow. |
+| Driver 2 | `driver2@seed.hired.local` | `+919900000002` | `SEED_DRIVER_PASSWORD` or local fallback | Active driver with an assigned trip, for start-trip testing. |
+| Driver 3 | `driver3@seed.hired.local` | `+919900000003` | `SEED_DRIVER_PASSWORD` or local fallback | Active driver with completed trip history, fuel expense, wallet credit, and a resolved concern. |
+| Driver 4 | `driver4@seed.hired.local` | `+919900000004` | `SEED_DRIVER_PASSWORD` or local fallback | Active driver with no trips, for empty-state testing. |
+| Driver 5 | `driver5@seed.hired.local` | `+919900000005` | `SEED_DRIVER_PASSWORD` or local fallback | Pending onboarding driver with document checklist entries. |
+| Driver 6 | `driver6@seed.hired.local` | `+919900000006` | `SEED_DRIVER_PASSWORD` or local fallback | Suspended driver; login should be blocked. |
+
+For local password recovery, submit the relevant seed phone number. When the backend runs with
+`NODE_ENV=development`, the SMS verification OTP is `123456`. This is the password-recovery OTP;
+the Driver 1 trip-close OTP is also `123456` by coincidence and belongs to a different API flow.
 
 Admin users use `SEED_ADMIN_PASSWORD`.
 
@@ -70,9 +76,9 @@ Admin users use `SEED_ADMIN_PASSWORD`.
 
 ## Company seed status
 
-The current deployed migration history does not create a `companies` table. The master seed therefore uses `Seed Active Logistics` only as the company label on demo trips; it does not create company-login accounts.
+The master development seed creates the active B2B company account `venkiteshns2001@gmail.com`. After applying migrations, run `npm run seed:company-vehicles` to add five sample fleet vehicles to that company.
 
-Company account seed data can be added after the project includes and deploys a Prisma migration that creates the Company tables.
+The vehicle seed is idempotent: it does not overwrite or reassign an existing registration number.
 
 ## Manual-only seed utilities
 
@@ -82,6 +88,7 @@ These are for a developer's local database only. Do not run them on EC2.
 | --- | --- |
 | `npm run seed:trips` | Adds extra assigned and ongoing demo trips. |
 | `npm run seed:wallet:local` | Deletes and recreates Driver 1 demo data for a fresh wallet/history dashboard. |
+| `npm run seed:company-vehicles` | Adds five idempotent fleet vehicles for `venkiteshns2001@gmail.com`. The company must already exist. |
 
 ## What the master seed does not create
 

@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { companyTokenService } from '../../src/modules/company-auth/services/company-token.service.js';
 import { createCompanyTripRequestsModule } from '../../src/modules/company-trip-requests/index.js';
+import { OrderSource, OrderStatus } from '../../src/modules/company-trip-requests/types/company-trip-requests.types.js';
 import { InMemoryCompanyTripRequestsRepository } from '../helpers/in-memory-company-trip-requests.repository.js';
 
 describe('Company Trip Requests API Routes Integration Tests', () => {
@@ -45,9 +46,10 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         vehicleType: 'sedan',
         automatic: true,
         isElectric: true,
-      });
+    });
 
     expect(res.status).toBe(401);
+    expect(res.body.error.message).toBe('Please sign in to continue.');
   });
 
   it('rejects malformed payload with 400 validation error', async () => {
@@ -64,6 +66,37 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.message).toBe(res.body.error.details[0].message);
+  });
+
+  it('uses the validation detail as the top-level error message', async () => {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+    const res = await request(app)
+      .post('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        tripType: 'point to point',
+        pickupAddress: 'Infopark Phase 2, Kochi',
+        pickupLatitude: 12.9716,
+        pickupLongitude: 77.5946,
+        dropAddress: 'Cochin Airport',
+        dropLatitude: 13.0827,
+        dropLongitude: 80.2707,
+        date: today,
+        time: '00:00',
+        vehicleType: 'sedan',
+        automatic: true,
+        isElectric: true,
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toBe('Reporting date and time must be at or after the submission time');
+    expect(res.body.error.details).toContainEqual({
+      field: 'time',
+      message: 'Reporting date and time must be at or after the submission time',
+    });
   });
 
   it('creates trip request successfully with 201', async () => {
@@ -91,6 +124,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
+    expect(res.body.message).toBe('Your driver request has been sent. We will update you when a driver is assigned.');
     expect(res.body.data.tripRequest).toBeDefined();
 
     const tripReq = res.body.data.tripRequest;
@@ -138,6 +172,60 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.data.tripRequests.length).toBe(1);
     expect(res.body.data.pagination.total).toBe(1);
+  });
+
+  it('filters a vehicle’s requests by date and paginates them with a default page size of five', async () => {
+    const schedule = getFutureSchedule();
+    const vehicleId = 'd64a3888-87db-4b38-983c-ec4cca6f5461';
+
+    for (let index = 0; index < 6; index += 1) {
+      await repository.create({
+        code: `ORD-TEST-${index}`,
+        companyId,
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.B2B_PORTAL,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: `Pickup ${index}`,
+        dropAddress: `Drop ${index}`,
+        scheduledAt: new Date(`${schedule.date}T${String(10 + index).padStart(2, '0')}:00:00`),
+        vehicleId,
+      });
+    }
+
+    await repository.create({
+      code: 'ORD-DRAFT-TEST',
+      companyId,
+      status: OrderStatus.DRAFT,
+      source: OrderSource.B2B_PORTAL,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Draft pickup',
+      dropAddress: 'Draft drop',
+      scheduledAt: new Date(`${schedule.date}T09:00:00`),
+      vehicleId,
+    });
+
+    const byVehicleAndDate = await request(app)
+      .get(`/api/v1/company/trip-requests?vehicleId=${vehicleId}&date=${schedule.date}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(byVehicleAndDate.status).toBe(200);
+    expect(byVehicleAndDate.body.data.tripRequests).toHaveLength(5);
+    expect(byVehicleAndDate.body.data.tripRequests.every((item: { vehicleId: string }) => item.vehicleId === vehicleId)).toBe(true);
+    expect(byVehicleAndDate.body.data.tripRequests.every((item: { status: string }) => item.status !== OrderStatus.DRAFT)).toBe(true);
+    expect(byVehicleAndDate.body.data.pagination).toMatchObject({
+      total: 6,
+      page: 1,
+      limit: 5,
+      totalPages: 2,
+    });
+
+    const paginated = await request(app)
+      .get('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(paginated.status).toBe(200);
+    expect(paginated.body.data.tripRequests).toHaveLength(5);
+    expect(paginated.body.data.pagination.limit).toBe(5);
   });
 
   it('retrieves single trip request by id with 200', async () => {
@@ -190,6 +278,28 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(createDraftRes.status).toBe(201);
     expect(createDraftRes.body.data.tripRequest.status).toBe('DRAFT');
     const draftId = createDraftRes.body.data.tripRequest.id;
+
+    const listDraftsRes = await request(app)
+      .get('/api/v1/company/trip-requests/drafts')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(listDraftsRes.status).toBe(200);
+    expect(listDraftsRes.body.message).toBe('Your drafts are ready.');
+    expect(listDraftsRes.body.data.drafts).toHaveLength(1);
+    expect(listDraftsRes.body.data.drafts[0]).toMatchObject({ id: draftId, status: 'DRAFT' });
+    expect(listDraftsRes.body.data.pagination).toMatchObject({ page: 1, limit: 5, total: 1, totalPages: 1 });
+
+    const getDraftRes = await request(app)
+      .get(`/api/v1/company/trip-requests/drafts/${draftId}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(getDraftRes.status).toBe(200);
+    expect(getDraftRes.body.message).toBe('Your draft is ready.');
+    expect(getDraftRes.body.data.tripRequest).toMatchObject({
+      id: draftId,
+      status: 'DRAFT',
+      pickupAddress: 'Draft Infopark',
+    });
 
     // 2. Update draft
     const updateDraftRes = await request(app)
@@ -247,6 +357,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .get(`/api/v1/company/trip-requests/${draft2Id}`)
       .set('Authorization', `Bearer ${token}`);
     expect(getRes.status).toBe(404);
+    expect(getRes.body.error.message).toBe("We couldn't find what you were looking for.");
   });
 });
-

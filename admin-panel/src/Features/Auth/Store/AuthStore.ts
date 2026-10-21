@@ -1,0 +1,51 @@
+import { create } from 'zustand'
+import type { AuthAdmin, AuthStatus, Session } from '@/Features/Auth/Types'
+
+export interface AuthState {
+  accessToken: string | null
+  admin: AuthAdmin | null
+  status: AuthStatus
+  sessionExpired: boolean
+  setSession: (session: Session) => void
+  clearSession: () => void
+  setStatus: (status: AuthStatus) => void
+  setSessionExpired: (expired: boolean) => void
+}
+
+export const useAuthStore = create<AuthState>((set) => ({
+  accessToken: null,
+  admin: null,
+  status: 'checking',
+  sessionExpired: false,
+  setSession: (session: Session) =>
+    set({
+      accessToken: session.accessToken,
+      admin: session.admin ?? null,
+      status: 'authenticated',
+      sessionExpired: false,
+    }),
+  clearSession: () =>
+    set({
+      accessToken: null,
+      admin: null,
+      status: 'unauthenticated',
+    }),
+  setStatus: (status: AuthStatus) =>
+    set({
+      status,
+    }),
+  setSessionExpired: (sessionExpired: boolean) =>
+    set({
+      sessionExpired,
+    }),
+}))
+
+export const selectAccessToken = (state: AuthState) => state.accessToken
+export const selectAdmin = (state: AuthState) => state.admin
+export const selectAuthStatus = (state: AuthState) => state.status
+export const selectIsAuthenticated = (state: AuthState) => state.status === 'authenticated'
+export const selectSessionExpired = (state: AuthState) => state.sessionExpired
+
+export function useIsSuperAdmin(): boolean {
+  return useAuthStore((state) => Boolean(state.admin?.isSuperAdmin))
+}

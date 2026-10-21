@@ -30,20 +30,20 @@ const ToastMessage: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void
       aria-live="polite"
       className={`toast-card-item toast-${toast.type}`}
       style={{
-        padding: '18px 22px',
+        padding: '10px 14px',
         display: 'flex',
         alignItems: 'flex-start',
-        gap: '16px',
+        gap: '10px',
         backgroundColor: '#FFFFFF',
-        borderRadius: '16px',
-        boxShadow: '0 16px 36px -8px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.08)',
+        borderRadius: '10px',
+        boxShadow: '0 8px 20px -4px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.05), 0 0 0 1px rgba(15, 23, 42, 0.06)',
         position: 'relative',
         overflow: 'hidden',
         pointerEvents: 'auto',
       }}
     >
       <div className="toast-icon-wrap">
-        <Icon size={20} strokeWidth={2.4} />
+        <Icon size={14} strokeWidth={2.2} />
       </div>
 
       <div className="toast-body">
@@ -55,6 +55,13 @@ const ToastMessage: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void
         <div className="toast-message">
           {toast.message}
         </div>
+        {toast.details && toast.details.length > 0 && (
+          <ul style={{ margin: '6px 0 0 0', paddingLeft: '14px', fontSize: '11px', color: '#64748B' }}>
+            {toast.details.map((detail, idx) => (
+              <li key={idx} style={{ marginTop: '1px' }}>{detail}</li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <button
@@ -63,7 +70,7 @@ const ToastMessage: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void
         className="toast-dismiss-btn"
         aria-label="Dismiss notification"
       >
-        <X size={16} />
+        <X size={13} strokeWidth={2} />
       </button>
 
       {/* Auto-dismiss progress countdown indicator */}
@@ -95,7 +102,7 @@ export const ToastContainer: React.FC = () => {
         @keyframes toast-slide-in {
           from {
             opacity: 0;
-            transform: translateY(-12px) scale(0.97);
+            transform: translateY(-8px) scale(0.98);
           }
           to {
             opacity: 1;
@@ -104,28 +111,28 @@ export const ToastContainer: React.FC = () => {
         }
         .toast-overlay-container {
           position: fixed;
-          top: 24px;
-          right: 24px;
+          top: 20px;
+          right: 20px;
           z-index: 99999;
           display: flex;
           flex-direction: column;
-          gap: 12px;
-          max-width: 480px;
-          width: calc(100vw - 48px);
+          gap: 8px;
+          max-width: 350px;
+          width: calc(100vw - 32px);
           pointer-events: none;
         }
         .toast-card-item {
-          animation: toast-slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+          animation: toast-slide-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
-        .toast-card-item.toast-success { border-left: 4px solid #10B981 !important; }
-        .toast-card-item.toast-error { border-left: 4px solid #EF4444 !important; }
-        .toast-card-item.toast-info { border-left: 4px solid #3B82F6 !important; }
-        .toast-card-item.toast-warning { border-left: 4px solid #F59E0B !important; }
+        .toast-card-item.toast-success { border-left: 3px solid #10B981 !important; }
+        .toast-card-item.toast-error { border-left: 3px solid #EF4444 !important; }
+        .toast-card-item.toast-info { border-left: 3px solid #3B82F6 !important; }
+        .toast-card-item.toast-warning { border-left: 3px solid #F59E0B !important; }
         .toast-icon-wrap {
-          width: 38px;
-          height: 38px;
-          min-width: 38px;
-          border-radius: 12px;
+          width: 24px;
+          height: 24px;
+          min-width: 24px;
+          border-radius: 6px;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -139,32 +146,31 @@ export const ToastContainer: React.FC = () => {
         .toast-body {
           flex: 1;
           min-width: 0;
-          padding-right: 6px;
+          padding-right: 4px;
         }
         .toast-title {
-          font-size: 13px;
-          font-weight: 800;
-          text-transform: uppercase;
-          letter-spacing: 0.5px;
+          font-size: 12.5px;
+          font-weight: 600;
+          letter-spacing: -0.1px;
           color: #0F172A;
-          margin: 0 0 4px 0;
-          line-height: 1.3;
+          margin: 0 0 1px 0;
+          line-height: 1.35;
         }
         .toast-message {
-          font-size: 13px;
-          line-height: 1.5;
+          font-size: 11.5px;
+          line-height: 1.4;
           color: #475569;
-          font-weight: 500;
+          font-weight: 450;
           word-break: break-word;
-          max-height: 180px;
+          max-height: 160px;
           overflow-y: auto;
           margin: 0;
         }
         .toast-dismiss-btn {
-          width: 28px;
-          height: 28px;
-          min-width: 28px;
-          border-radius: 8px;
+          width: 20px;
+          height: 20px;
+          min-width: 20px;
+          border-radius: 4px;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -173,8 +179,8 @@ export const ToastContainer: React.FC = () => {
           color: #94A3B8;
           cursor: pointer;
           transition: all 0.15s ease;
-          margin-top: -2px;
-          margin-right: -4px;
+          margin-top: 1px;
+          margin-right: -2px;
           flex-shrink: 0;
         }
         .toast-dismiss-btn:hover {
@@ -185,7 +191,7 @@ export const ToastContainer: React.FC = () => {
           position: absolute;
           bottom: 0;
           left: 0;
-          height: 3px;
+          height: 2px;
           width: 100%;
         }
         .toast-success .toast-progress-bar { background-color: #10B981; }

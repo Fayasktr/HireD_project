@@ -19,6 +19,39 @@ export abstract class AppError extends Error {
   }
 }
 
+/**
+ * Returns text that is safe and useful to show in a client application.
+ * Error codes and details remain available to clients that need to handle a
+ * specific failure without exposing implementation terms in the message.
+ */
+export function getUserFriendlyErrorMessage(error: AppError): string {
+  switch (error.errorCode) {
+    case 'UNAUTHORIZED':
+    case 'INVALID_CREDENTIALS':
+      return 'Please sign in to continue.';
+    case 'FORBIDDEN':
+      return 'You do not have permission to do that.';
+    case 'NOT_FOUND':
+      return "We couldn't find what you were looking for.";
+    case 'VALIDATION_ERROR':
+    case 'BAD_REQUEST':
+      return 'Please check the information and try again.';
+    case 'DUPLICATE_ENTITY':
+    case 'CONFLICT':
+      return 'That information is already in use. Please review it and try again.';
+    case 'VEHICLE_ALREADY_REQUESTED':
+      return 'This vehicle already has a driver request at that time. Choose another vehicle or time.';
+    case 'PASSWORD_REUSED':
+      return 'Please choose a password you have not used before.';
+    case 'ACCOUNT_SUSPENDED':
+      return 'Your account is currently unavailable. Please contact support.';
+    case 'ACCOUNT_TEMPORARILY_LOCKED':
+      return 'Too many attempts were made. Please try again later.';
+    default:
+      return 'We could not complete your request. Please try again.';
+  }
+}
+
 export class NotFoundError extends AppError {
   public readonly statusCode = 404;
   public readonly errorCode = 'NOT_FOUND';
@@ -37,12 +70,39 @@ export class DuplicateError extends AppError {
   }
 }
 
+export class VehicleAlreadyRequestedError extends AppError {
+  public readonly statusCode = 409;
+  public readonly errorCode = 'VEHICLE_ALREADY_REQUESTED';
+
+  constructor() {
+    super('A driver request already exists for this vehicle and scheduled time.');
+  }
+}
+
+export class OrderCodeConflictError extends AppError {
+  public readonly statusCode = 409;
+  public readonly errorCode = 'ORDER_CODE_CONFLICT';
+
+  constructor() {
+    super('A generated order code already exists.');
+  }
+}
+
 export class BadRequestError extends AppError {
   public readonly statusCode = 400;
   public readonly errorCode = 'BAD_REQUEST';
 
   constructor(message: string, details?: unknown) {
     super(message, details);
+  }
+}
+
+export class PasswordReusedError extends AppError {
+  public readonly statusCode = 400;
+  public readonly errorCode = 'PASSWORD_REUSED';
+
+  constructor() {
+    super('New password cannot be the same as the previous password.');
   }
 }
 

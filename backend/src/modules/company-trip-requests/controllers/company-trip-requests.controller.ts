@@ -1,7 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { CompanyTripRequestsService } from '../services/company-trip-requests.service.js';
 import { sendSuccess, sendError } from '../../../shared/utils/response.util.js';
-import { AppError, UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { AppError, getUserFriendlyErrorMessage, UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { OrderStatus } from '../types/company-trip-requests.types.js';
 
 export class CompanyTripRequestsController {
   constructor(private readonly service: CompanyTripRequestsService) {}
@@ -10,7 +11,7 @@ export class CompanyTripRequestsController {
   private getCompanyId(req: Request, res: Response): string {
     const companyId = res.locals.companyId || (req as any).company?.companyId;
     if (!companyId) {
-      throw new UnauthorizedError('Company access token is required');
+      throw new UnauthorizedError();
     }
     return companyId;
   }
@@ -24,18 +25,18 @@ export class CompanyTripRequestsController {
       sendSuccess(
         res,
         { tripRequest: result.toJSON() },
-        'Trip request submitted successfully.',
+        'Your driver request has been sent. We will update you when a driver is assigned.',
         201
       );
     } catch (error) {
       if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
         return;
       }
       if (next) {
         next(error);
       } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
       }
     }
   }
@@ -44,7 +45,10 @@ export class CompanyTripRequestsController {
   public async listTripRequests(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const companyId = this.getCompanyId(req, res);
-      const result = await this.service.listTripRequests(companyId, req.query as any);
+      const result = await this.service.listTripRequests(companyId, {
+        ...(req.query as any),
+        excludeDrafts: true,
+      });
 
       sendSuccess(
         res,
@@ -57,18 +61,54 @@ export class CompanyTripRequestsController {
             totalPages: result.totalPages,
           },
         },
-        'Trip requests retrieved successfully.',
+        'Your driver requests are ready.',
         200
       );
     } catch (error) {
       if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
         return;
       }
       if (next) {
         next(error);
       } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // list drafts for company
+  public async listDrafts(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const result = await this.service.listTripRequests(companyId, {
+        ...(req.query as any),
+        status: OrderStatus.DRAFT,
+      });
+
+      sendSuccess(
+        res,
+        {
+          drafts: result.items.map((item) => item.toJSON()),
+          pagination: {
+            total: result.total,
+            page: result.page,
+            limit: result.limit,
+            totalPages: result.totalPages,
+          },
+        },
+        'Your drafts are ready.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
       }
     }
   }
@@ -83,18 +123,38 @@ export class CompanyTripRequestsController {
       sendSuccess(
         res,
         { tripRequest: result.toJSON() },
-        'Trip request retrieved successfully.',
+        'Your driver request is ready.',
         200
       );
     } catch (error) {
       if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
         return;
       }
       if (next) {
         next(error);
       } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // get a single draft
+  public async getDraftById(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const result = await this.service.getDraftById(companyId, req.params.id);
+
+      sendSuccess(res, { tripRequest: result.toJSON() }, 'Your draft is ready.', 200);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
       }
     }
   }
@@ -108,18 +168,18 @@ export class CompanyTripRequestsController {
       sendSuccess(
         res,
         { tripRequest: result.toJSON() },
-        'Draft trip request created successfully.',
+        'Your draft has been saved.',
         201
       );
     } catch (error) {
       if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
         return;
       }
       if (next) {
         next(error);
       } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
       }
     }
   }
@@ -134,18 +194,18 @@ export class CompanyTripRequestsController {
       sendSuccess(
         res,
         { tripRequest: result.toJSON() },
-        'Draft trip request updated successfully.',
+        'Your draft has been updated.',
         200
       );
     } catch (error) {
       if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
         return;
       }
       if (next) {
         next(error);
       } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
       }
     }
   }
@@ -160,18 +220,18 @@ export class CompanyTripRequestsController {
       sendSuccess(
         res,
         { tripRequest: result.toJSON() },
-        'Trip request submitted successfully.',
+        'Your driver request has been sent. We will update you when a driver is assigned.',
         200
       );
     } catch (error) {
       if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
         return;
       }
       if (next) {
         next(error);
       } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
       }
     }
   }
@@ -186,20 +246,19 @@ export class CompanyTripRequestsController {
       sendSuccess(
         res,
         null,
-        'Draft trip request deleted successfully.',
+        'Your draft has been deleted.',
         200
       );
     } catch (error) {
       if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
         return;
       }
       if (next) {
         next(error);
       } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
       }
     }
   }
 }
-

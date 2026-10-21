@@ -33,6 +33,7 @@ export interface CompanyTripRequestProps {
   dropLatitude: number | null;
   dropLongitude: number | null;
   scheduledAt: Date | null;
+  vehicleId: string | null;
   vehicleNeeded: string | null;
   automatic: boolean;
   isElectric: boolean;
@@ -62,6 +63,7 @@ export class CompanyTripRequestEntity {
   public get dropLatitude(): number | null { return this.props.dropLatitude; }
   public get dropLongitude(): number | null { return this.props.dropLongitude; }
   public get scheduledAt(): Date | null { return this.props.scheduledAt; }
+  public get vehicleId(): string | null { return this.props.vehicleId; }
   public get vehicleNeeded(): string | null { return this.props.vehicleNeeded; }
   public get automatic(): boolean { return this.props.automatic; }
   public get isElectric(): boolean { return this.props.isElectric; }
@@ -89,6 +91,7 @@ export class CompanyTripRequestEntity {
       dropLatitude: this.props.dropLatitude,
       dropLongitude: this.props.dropLongitude,
       scheduledAt: this.props.scheduledAt ? this.props.scheduledAt.toISOString() : null,
+      vehicleId: this.props.vehicleId,
       vehicleType: this.props.vehicleNeeded,
       automatic: this.props.automatic,
       isElectric: this.props.isElectric,
@@ -114,6 +117,7 @@ export interface CreateCompanyTripRequestDto {
   dropLongitude: number;
   date: string;
   time: string;
+  vehicleId?: string;
   note?: string;
   notes?: string;
   vehicleType: string;
@@ -134,6 +138,7 @@ export interface SaveCompanyTripRequestDraftDto {
   dropLongitude?: number;
   date?: string;
   time?: string;
+  vehicleId?: string;
   note?: string;
   notes?: string;
   vehicleType?: string;
@@ -157,6 +162,7 @@ export interface CreateOrderRepoInput {
   dropLatitude?: number | null;
   dropLongitude?: number | null;
   scheduledAt?: Date | null;
+  vehicleId?: string | null;
   vehicleNeeded?: string | null;
   automatic?: boolean;
   isElectric?: boolean;
@@ -170,4 +176,7 @@ export interface ListCompanyTripRequestsQuery {
   page?: number;
   limit?: number;
   status?: OrderStatus;
+  excludeDrafts?: boolean;
+  vehicleId?: string;
+  date?: string;
 }

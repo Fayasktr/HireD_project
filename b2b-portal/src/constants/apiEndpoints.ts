@@ -21,10 +21,14 @@ export const API_ENDPOINTS = {
     PROFILE: `${API_BASE_URL}/api/v1/company/profile`,
     OPERATIONS: `${API_BASE_URL}/api/v1/company/operations`,
     FLEET_STATUS: `${API_BASE_URL}/api/v1/company/fleet`,
+    VEHICLES: `${API_BASE_URL}/api/v1/company/vehicles`,
   },
   TRIP_REQUESTS: {
     BASE: `${API_BASE_URL}/api/v1/company/trip-requests`,
     BY_ID: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/${id}`,
+    DRAFTS: `${API_BASE_URL}/api/v1/company/trip-requests/drafts`,
+    DRAFT_BY_ID: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/drafts/${id}`,
+    SUBMIT_DRAFT: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/drafts/${id}/submit`,
   },
 } as const;
 

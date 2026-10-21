@@ -47,6 +47,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       notes: data.notes ?? null,
       distanceKm: null,
       etaMinutes: null,
+      assignment: null,
       createdAt: now,
       updatedAt: now,
     };

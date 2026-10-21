@@ -42,8 +42,23 @@ export interface CompanyTripRequestProps {
   notes: string | null;
   distanceKm: number | null;
   etaMinutes: number | null;
+  assignment: TripAssignment | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** Read-only dispatch information available to the company that owns an order. */
+export interface TripAssignment {
+  tripId: string;
+  tripCode: string;
+  status: string;
+  driver: {
+    id: string;
+    fullName: string;
+    phone: string;
+    vehicleType: string | null;
+    vehicleNumber: string | null;
+  };
 }
 
 // domain entity for company trip request
@@ -72,6 +87,7 @@ export class CompanyTripRequestEntity {
   public get notes(): string | null { return this.props.notes; }
   public get distanceKm(): number | null { return this.props.distanceKm; }
   public get etaMinutes(): number | null { return this.props.etaMinutes; }
+  public get assignment(): TripAssignment | null { return this.props.assignment; }
   public get createdAt(): Date { return this.props.createdAt; }
   public get updatedAt(): Date { return this.props.updatedAt; }
 
@@ -100,6 +116,7 @@ export class CompanyTripRequestEntity {
       notes: this.props.notes,
       distanceKm: this.props.distanceKm,
       etaMinutes: this.props.etaMinutes,
+      assignment: this.props.assignment,
       createdAt: this.props.createdAt.toISOString(),
       updatedAt: this.props.updatedAt.toISOString(),
     };

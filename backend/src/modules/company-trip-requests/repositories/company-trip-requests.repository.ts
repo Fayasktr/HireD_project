@@ -1,4 +1,4 @@
-import { Order, Prisma, PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { prismaService } from '../../../shared/database/prisma.js';
 import { OrderCodeConflictError, VehicleAlreadyRequestedError } from '../../../shared/errors/app.error.js';
 import { getLocalDateRange } from '../../../shared/utils/schedule-date.util.js';
@@ -9,6 +9,26 @@ import {
   OrderStatus,
   OrderSource,
 } from '../types/company-trip-requests.types.js';
+
+const tripAssignmentInclude = {
+  trip: {
+    include: {
+      driver: {
+        select: {
+          id: true,
+          fullName: true,
+          phone: true,
+          vehicleType: true,
+          vehicleNumber: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.OrderInclude;
+
+type OrderWithTripAssignment = Prisma.OrderGetPayload<{
+  include: typeof tripAssignmentInclude;
+}>;
 
 // repository interface
 export interface ICompanyTripRequestsRepository {
@@ -35,7 +55,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
   constructor(private readonly prisma: PrismaClient = prismaService.client) {}
 
   // map prisma model to domain entity
-  private toDomain(record: Order): CompanyTripRequestEntity {
+  private toDomain(record: OrderWithTripAssignment): CompanyTripRequestEntity {
     return new CompanyTripRequestEntity({
       id: record.id,
       code: record.code,
@@ -59,6 +79,20 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       notes: record.notes,
       distanceKm: record.distanceKm !== null ? Number(record.distanceKm) : null,
       etaMinutes: record.etaMinutes,
+      assignment: record.trip
+        ? {
+            tripId: record.trip.id,
+            tripCode: record.trip.code,
+            status: record.trip.status,
+            driver: {
+              id: record.trip.driver.id,
+              fullName: record.trip.driver.fullName,
+              phone: record.trip.driver.phone,
+              vehicleType: record.trip.driver.vehicleType,
+              vehicleNumber: record.trip.driver.vehicleNumber,
+            },
+          }
+        : null,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
     });
@@ -88,9 +122,12 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       notes: data.notes ?? null,
     };
 
-    let created: Awaited<ReturnType<typeof this.prisma.order.create>>;
+    let created: OrderWithTripAssignment;
     try {
-      created = await this.prisma.order.create({ data: createData });
+      created = await this.prisma.order.create({
+        data: createData,
+        include: tripAssignmentInclude,
+      });
     } catch (error) {
       const target = error instanceof Prisma.PrismaClientKnownRequestError
         ? String(error.meta?.target)
@@ -117,6 +154,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
   public async findById(id: string): Promise<CompanyTripRequestEntity | null> {
     const record = await this.prisma.order.findUnique({
       where: { id },
+      include: tripAssignmentInclude,
     });
 
     if (!record) {
@@ -159,6 +197,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
         skip,
         take: limit,
         orderBy: { scheduledAt: 'desc' },
+        include: tripAssignmentInclude,
       }),
       this.prisma.order.count({ where }),
     ]);
@@ -183,6 +222,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
         status: { in: [OrderStatus.RECEIVED, OrderStatus.ACCEPTED] },
         ...(excludeId ? { id: { not: excludeId } } : {}),
       },
+      include: tripAssignmentInclude,
     });
 
     return record ? this.toDomain(record) : null;
@@ -216,6 +256,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     const updated = await this.prisma.order.update({
       where: { id },
       data: updateData,
+      include: tripAssignmentInclude,
     });
 
     return this.toDomain(updated);

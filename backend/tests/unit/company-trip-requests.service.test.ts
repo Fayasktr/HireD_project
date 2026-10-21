@@ -3,7 +3,11 @@ import { CompanyTripRequestsService } from '../../src/modules/company-trip-reque
 import { OrderCodeService } from '../../src/modules/company-trip-requests/services/order-code.service.js';
 import { TripRequestScheduleService } from '../../src/modules/company-trip-requests/services/trip-request-schedule.service.js';
 import { InMemoryCompanyTripRequestsRepository } from '../helpers/in-memory-company-trip-requests.repository.js';
-import { OrderStatus, OrderSource } from '../../src/modules/company-trip-requests/types/company-trip-requests.types.js';
+import {
+  CompanyTripRequestEntity,
+  OrderStatus,
+  OrderSource,
+} from '../../src/modules/company-trip-requests/types/company-trip-requests.types.js';
 import { NotFoundError, BadRequestError, VehicleAlreadyRequestedError } from '../../src/shared/errors/app.error.js';
 
 describe('CompanyTripRequestsService Unit Tests', () => {
@@ -66,6 +70,62 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     expect(result.isElectric).toBe(true);
     expect(result.notes).toBe('Urgent airport drop');
     expect(result.scheduledAt).toBeInstanceOf(Date);
+    expect(result.assignment).toBeNull();
+  });
+
+  it('serializes the assigned trip and driver summary for the owning company', () => {
+    const now = new Date('2026-10-21T10:00:00.000Z');
+    const request = new CompanyTripRequestEntity({
+      id: 'order-1',
+      code: 'ORD-261021-0001',
+      status: OrderStatus.ACCEPTED,
+      source: OrderSource.B2B_PORTAL,
+      companyId,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Pickup',
+      pickupLatitude: 9.93,
+      pickupLongitude: 76.26,
+      dropAddress: 'Drop',
+      dropLatitude: 10.01,
+      dropLongitude: 76.34,
+      scheduledAt: now,
+      vehicleId: null,
+      vehicleNeeded: 'sedan',
+      automatic: true,
+      isElectric: false,
+      contactName: 'Passenger',
+      contactPhone: '9999999999',
+      notes: null,
+      distanceKm: null,
+      etaMinutes: null,
+      assignment: {
+        tripId: 'trip-1',
+        tripCode: 'TRP-261021-0001',
+        status: 'ASSIGNED',
+        driver: {
+          id: 'driver-1',
+          fullName: 'Alex Driver',
+          phone: '9888888888',
+          vehicleType: 'sedan',
+          vehicleNumber: 'KL-07-AB-1234',
+        },
+      },
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    expect(request.toJSON().assignment).toEqual({
+      tripId: 'trip-1',
+      tripCode: 'TRP-261021-0001',
+      status: 'ASSIGNED',
+      driver: {
+        id: 'driver-1',
+        fullName: 'Alex Driver',
+        phone: '9888888888',
+        vehicleType: 'sedan',
+        vehicleNumber: 'KL-07-AB-1234',
+      },
+    });
   });
 
   it('rejects a second active request for the same vehicle and scheduled time', async () => {

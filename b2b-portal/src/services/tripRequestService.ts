@@ -1,10 +1,5 @@
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
-import { apiClient } from './api/apiClient';
-import { TripRequestApiError, AppApiError, type ApiValidationErrorDetail } from './api/errors';
-import { defaultStorageProvider } from './storage/storageProvider';
-
-export { TripRequestApiError };
-export type { ApiValidationErrorDetail };
+import { tokenStorage } from './tokenStorage';
 
 /**
  * Payload interface for submitting a corporate trip request.
@@ -60,6 +55,11 @@ export interface TripRequestData {
   updatedAt: string;
 }
 
+export interface ApiValidationErrorDetail {
+  field?: string;
+  message: string;
+}
+
 export interface CreateTripRequestResponse {
   success: boolean;
   statusCode: number;
@@ -92,6 +92,58 @@ export interface ListTripRequestsResponse {
   };
 }
 
+export class TripRequestApiError extends Error {
+  statusCode: number;
+  code: string;
+  details: ApiValidationErrorDetail[] | null;
+
+  constructor(
+    message: string,
+    statusCode: number = 400,
+    code: string = 'TRIP_REQUEST_ERROR',
+    details: ApiValidationErrorDetail[] | null = null
+  ) {
+    super(message);
+    this.name = 'TripRequestApiError';
+    this.statusCode = statusCode;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+/**
+ * Helper to parse backend error responses and construct detailed TripRequestApiError
+ */
+function parseApiError(errorData: unknown, statusCode: number, fallbackMsg: string): never {
+  let message = fallbackMsg;
+  let code = 'ERROR';
+  let details: ApiValidationErrorDetail[] | null = null;
+
+  if (errorData && typeof errorData === 'object') {
+    const errObj = errorData as Record<string, unknown>;
+
+    // Case 1: Standard error wrapper { error: { code, message, details } }
+    if (errObj.error && typeof errObj.error === 'object') {
+      const nested = errObj.error as Record<string, unknown>;
+      if (typeof nested.message === 'string') message = nested.message;
+      if (typeof nested.code === 'string') code = nested.code;
+      if (Array.isArray(nested.details)) {
+        details = nested.details as ApiValidationErrorDetail[];
+      }
+    }
+    // Case 2: Direct message or detail { message: string, details?: [] }
+    else if (typeof errObj.message === 'string') {
+      message = errObj.message;
+      if (typeof errObj.code === 'string') code = errObj.code;
+      if (Array.isArray(errObj.details)) {
+        details = errObj.details as ApiValidationErrorDetail[];
+      }
+    }
+  }
+
+  throw new TripRequestApiError(message, statusCode, code, details);
+}
+
 /**
  * Submit a new B2B driver order request.
  * POST /api/v1/company/trip-requests
@@ -99,6 +151,16 @@ export interface ListTripRequestsResponse {
 export async function createTripRequestApi(
   payload: CreateTripRequestPayload
 ): Promise<CreateTripRequestResponse> {
+  const token = tokenStorage.getAccessToken();
+  if (!token) {
+    throw new TripRequestApiError(
+      'Authentication session required. Please log in with your corporate credentials to book a driver.',
+      401,
+      'UNAUTHORIZED'
+    );
+  }
+
+  // Sanitize and normalize payload according to API contract
   const requestBody: Record<string, unknown> = {
     tripType: payload.tripType || 'POINT_TO_POINT',
     pickupAddress: payload.pickupAddress.trim(),
@@ -131,21 +193,49 @@ export async function createTripRequestApi(
   }
 
   try {
-    return await apiClient.post<CreateTripRequestResponse>(
-      API_ENDPOINTS.TRIP_REQUESTS.BASE,
-      requestBody
-    );
-  } catch (err) {
-    if (err instanceof AppApiError) {
-      throw new TripRequestApiError(
-        err.message,
-        err.statusCode,
-        err.code,
-        err.details,
-        err.fieldErrors
+    const response = await fetch(API_ENDPOINTS.TRIP_REQUESTS.BASE, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(requestBody),
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+    const responseData = isJson ? await response.json().catch(() => ({})) : {};
+
+    if (!response.ok || responseData.success === false) {
+      parseApiError(
+        responseData,
+        response.status,
+        response.status === 401
+          ? 'Session expired or unauthorized. Please re-authenticate.'
+          : 'Failed to submit driver trip request. Please review the form fields.'
       );
     }
-    throw err;
+
+    return responseData as CreateTripRequestResponse;
+  } catch (err) {
+    if (err instanceof TripRequestApiError) {
+      throw err;
+    }
+
+    if (err instanceof TypeError && err.message.includes('fetch')) {
+      throw new TripRequestApiError(
+        'Unable to reach backend operations server. Please check your network connection or try again shortly.',
+        0,
+        'NETWORK_ERROR'
+      );
+    }
+
+    throw new TripRequestApiError(
+      (err as Error).message || 'An unexpected error occurred while submitting your trip request.',
+      500,
+      'UNKNOWN_ERROR'
+    );
   }
 }
 
@@ -157,23 +247,113 @@ export async function getTripRequestsApi(params?: {
   page?: number;
   limit?: number;
   status?: string;
+  vehicleId?: string;
+  date?: string;
 }): Promise<ListTripRequestsResponse> {
-  try {
-    return await apiClient.get<ListTripRequestsResponse>(
-      API_ENDPOINTS.TRIP_REQUESTS.BASE,
-      { params: params as Record<string, string | number | boolean | undefined> }
+  const token = tokenStorage.getAccessToken();
+  if (!token) {
+    throw new TripRequestApiError(
+      'Authentication session required. Please log in.',
+      401,
+      'UNAUTHORIZED'
     );
-  } catch (err) {
-    if (err instanceof AppApiError) {
-      throw new TripRequestApiError(
-        err.message,
-        err.statusCode,
-        err.code,
-        err.details,
-        err.fieldErrors
+  }
+
+  const query = new URLSearchParams();
+  if (params?.page) query.append('page', String(params.page));
+  if (params?.limit) query.append('limit', String(params.limit));
+  if (params?.status) query.append('status', params.status);
+  if (params?.vehicleId) query.append('vehicleId', params.vehicleId);
+  if (params?.date) query.append('date', params.date);
+
+  const url = `${API_ENDPOINTS.TRIP_REQUESTS.BASE}${query.toString() ? `?${query.toString()}` : ''}`;
+
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    const isJson = (response.headers.get('content-type') || '').includes('application/json');
+    const responseData = isJson ? await response.json().catch(() => ({})) : {};
+
+    if (!response.ok || responseData.success === false) {
+      parseApiError(
+        responseData,
+        response.status,
+        'Failed to fetch company trip requests list.'
       );
     }
-    throw err;
+
+    return responseData as ListTripRequestsResponse;
+  } catch (err) {
+    if (err instanceof TripRequestApiError) throw err;
+    throw new TripRequestApiError((err as Error).message || 'Error fetching trip requests', 500);
+  }
+}
+
+export interface GetVehicleScheduledTripsParams {
+  vehicleId: string;
+  date: string;
+  page?: number;
+  limit?: number;
+  status?: string;
+}
+
+/**
+ * Fetch existing scheduled trip requests for a specific vehicle on a given date.
+ * GET /api/v1/company/trip-requests?vehicleId=:vehicleId&date=:date&page=:page&limit=:limit
+ */
+export async function getVehicleScheduledTripsApi(
+  params: GetVehicleScheduledTripsParams
+): Promise<ListTripRequestsResponse> {
+  const token = tokenStorage.getAccessToken();
+  if (!token) {
+    throw new TripRequestApiError(
+      'Authentication session required. Please log in.',
+      401,
+      'UNAUTHORIZED'
+    );
+  }
+
+  const query = new URLSearchParams();
+  query.append('vehicleId', params.vehicleId.trim());
+  query.append('date', params.date.trim());
+  query.append('page', String(params.page || 1));
+  query.append('limit', String(params.limit || 5));
+  if (params.status) {
+    query.append('status', params.status);
+  }
+
+  const url = `${API_ENDPOINTS.TRIP_REQUESTS.BASE}?${query.toString()}`;
+
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    const isJson = (response.headers.get('content-type') || '').includes('application/json');
+    const responseData = isJson ? await response.json().catch(() => ({})) : {};
+
+    if (!response.ok || responseData.success === false) {
+      parseApiError(
+        responseData,
+        response.status,
+        'Failed to fetch vehicle scheduled trips.'
+      );
+    }
+
+    return responseData as ListTripRequestsResponse;
+  } catch (err) {
+    if (err instanceof TripRequestApiError) throw err;
+    throw new TripRequestApiError((err as Error).message || 'Error fetching vehicle schedule', 500);
   }
 }
 
@@ -182,21 +362,31 @@ export async function getTripRequestsApi(params?: {
  * GET /api/v1/company/trip-requests/:id
  */
 export async function getTripRequestByIdApi(id: string): Promise<CreateTripRequestResponse> {
+  const token = tokenStorage.getAccessToken();
+  if (!token) {
+    throw new TripRequestApiError('Authentication session required.', 401, 'UNAUTHORIZED');
+  }
+
   try {
-    return await apiClient.get<CreateTripRequestResponse>(
-      API_ENDPOINTS.TRIP_REQUESTS.BY_ID(id)
-    );
-  } catch (err) {
-    if (err instanceof AppApiError) {
-      throw new TripRequestApiError(
-        err.message,
-        err.statusCode,
-        err.code,
-        err.details,
-        err.fieldErrors
-      );
+    const response = await fetch(API_ENDPOINTS.TRIP_REQUESTS.BY_ID(id), {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    const isJson = (response.headers.get('content-type') || '').includes('application/json');
+    const responseData = isJson ? await response.json().catch(() => ({})) : {};
+
+    if (!response.ok || responseData.success === false) {
+      parseApiError(responseData, response.status, `Failed to retrieve trip request #${id}`);
     }
-    throw err;
+
+    return responseData as CreateTripRequestResponse;
+  } catch (err) {
+    if (err instanceof TripRequestApiError) throw err;
+    throw new TripRequestApiError((err as Error).message || 'Error retrieving trip request details', 500);
   }
 }
 
@@ -227,11 +417,12 @@ export interface SaveDraftPayload {
 }
 
 /**
- * Retrieve cached drafts from storage provider.
+ * Retrieve cached drafts from browser localStorage.
  */
 export function getLocalDrafts(): TripRequestData[] {
+  if (typeof window === 'undefined') return [];
   try {
-    const raw = defaultStorageProvider.getItem(LOCAL_DRAFTS_KEY);
+    const raw = localStorage.getItem(LOCAL_DRAFTS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -241,9 +432,10 @@ export function getLocalDrafts(): TripRequestData[] {
 }
 
 /**
- * Save or update a single draft in storage provider.
+ * Save or update a single draft in localStorage.
  */
 export function saveLocalDraft(draft: TripRequestData): void {
+  if (typeof window === 'undefined') return;
   try {
     const current = getLocalDrafts();
     const existingIndex = current.findIndex((d) => d.id === draft.id || (d.code && d.code === draft.code));
@@ -254,14 +446,14 @@ export function saveLocalDraft(draft: TripRequestData): void {
     } else {
       updated = [draft, ...current];
     }
-    defaultStorageProvider.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(updated.slice(0, 50)));
+    localStorage.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(updated.slice(0, 50)));
   } catch (err) {
-    console.warn('[tripRequestService] Failed to save draft to storage provider:', err);
+    console.warn('[tripRequestService] Failed to save draft to localStorage:', err);
   }
 }
 
 /**
- * Update a draft in storage provider with partial payload.
+ * Update a draft in localStorage with partial payload.
  */
 export function updateLocalDraft(id: string, payload: SaveDraftPayload): TripRequestData {
   const current = getLocalDrafts();
@@ -314,7 +506,7 @@ export function updateLocalDraft(id: string, payload: SaveDraftPayload): TripReq
   }
 
   try {
-    defaultStorageProvider.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(current));
+    localStorage.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(current));
   } catch {
     // Ignore storage quota
   }
@@ -323,53 +515,217 @@ export function updateLocalDraft(id: string, payload: SaveDraftPayload): TripReq
 }
 
 /**
- * Remove a draft from storage provider.
+ * Remove a draft from localStorage.
  */
 export function removeLocalDraft(id: string): void {
+  if (typeof window === 'undefined') return;
   try {
     const current = getLocalDrafts();
     const filtered = current.filter((d) => d.id !== id);
-    defaultStorageProvider.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(filtered));
+    localStorage.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(filtered));
   } catch (err) {
-    console.warn('[tripRequestService] Failed to remove draft from storage provider:', err);
+    console.warn('[tripRequestService] Failed to remove draft from localStorage:', err);
   }
 }
 
 /**
- * Synchronize server drafts into storage provider.
+ * Synchronize server drafts into localStorage.
  */
 export function syncLocalDrafts(serverDrafts: TripRequestData[]): void {
+  if (typeof window === 'undefined') return;
   try {
-    defaultStorageProvider.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(serverDrafts));
+    localStorage.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(serverDrafts));
   } catch (err) {
-    console.warn('[tripRequestService] Failed to sync drafts to storage provider:', err);
+    console.warn('[tripRequestService] Failed to sync drafts to localStorage:', err);
   }
+}
+
+export interface GetDraftTripRequestsParams {
+  page?: number;
+  limit?: number;
+  vehicleId?: string;
+  date?: string;
+}
+
+export interface ListDraftTripRequestsResponse {
+  drafts: TripRequestData[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
 }
 
 /**
  * List all saved draft orders for company.
- * GET /api/v1/company/trip-requests?status=DRAFT
+ * GET /api/v1/company/trip-requests/drafts?page=:page&limit=:limit
  */
-export async function getDraftTripRequestsApi(): Promise<TripRequestData[]> {
+export async function getDraftTripRequestsApi(
+  params: GetDraftTripRequestsParams = {}
+): Promise<ListDraftTripRequestsResponse> {
+  const token = tokenStorage.getAccessToken();
   const localDrafts = getLocalDrafts();
 
-  try {
-    const responseData = await apiClient.get<ListTripRequestsResponse>(
-      API_ENDPOINTS.TRIP_REQUESTS.BASE,
-      { params: { status: 'DRAFT', limit: 50 } }
-    );
+  const page = params.page || 1;
+  const limit = params.limit || 5;
 
-    if (responseData?.data?.tripRequests) {
-      const serverDrafts: TripRequestData[] = responseData.data.tripRequests;
+  if (!token) {
+    const total = localDrafts.length;
+    const start = (page - 1) * limit;
+    const paginated = localDrafts.slice(start, start + limit);
+    return {
+      drafts: paginated,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    };
+  }
+
+  const query = new URLSearchParams();
+  query.append('page', String(page));
+  query.append('limit', String(limit));
+  if (params.vehicleId) query.append('vehicleId', params.vehicleId);
+  if (params.date) query.append('date', params.date);
+
+  try {
+    const response = await fetch(`${API_ENDPOINTS.TRIP_REQUESTS.DRAFTS}?${query.toString()}`, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    const isJson = (response.headers.get('content-type') || '').includes('application/json');
+    const responseData = isJson ? await response.json().catch(() => ({})) : {};
+
+    if (response.ok && responseData?.data) {
+      const serverDrafts: TripRequestData[] =
+        responseData.data.drafts || responseData.data.tripRequests || [];
+      const pagination = responseData.data.pagination || {
+        total: serverDrafts.length,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(serverDrafts.length / limit)),
+      };
+
       syncLocalDrafts(serverDrafts);
-      return serverDrafts;
+      return {
+        drafts: serverDrafts,
+        pagination,
+      };
     }
 
-    return localDrafts;
+    const total = localDrafts.length;
+    return {
+      drafts: localDrafts.slice((page - 1) * limit, page * limit),
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    };
   } catch (err) {
     console.warn('[tripRequestService] Fetch drafts API failed, using local drafts cache:', err);
-    return localDrafts;
+    const total = localDrafts.length;
+    return {
+      drafts: localDrafts.slice((page - 1) * limit, page * limit),
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    };
   }
+}
+
+/**
+ * Get Trip Request Draft (GET /api/v1/company/trip-requests/drafts/:id)
+ * Retrieves a saved DRAFT request owned by the authenticated company.
+ */
+export async function getDraftTripRequestByIdApi(id: string): Promise<TripRequestData> {
+  const token = tokenStorage.getAccessToken();
+
+  if (!token || id.startsWith('draft-')) {
+    const local = getLocalDrafts().find((d) => d.id === id);
+    if (!local) {
+      throw new TripRequestApiError('Draft not found.', 404, 'NOT_FOUND');
+    }
+    return local;
+  }
+
+  try {
+    const response = await fetch(API_ENDPOINTS.TRIP_REQUESTS.DRAFT_BY_ID(id), {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    const isJson = (response.headers.get('content-type') || '').includes('application/json');
+    const responseData = isJson ? await response.json().catch(() => ({})) : {};
+
+    if (!response.ok || responseData.success === false) {
+      parseApiError(responseData, response.status, 'Failed to fetch draft details.');
+    }
+
+    const draft = responseData?.data?.tripRequest || responseData?.data?.draft;
+    if (!draft) {
+      throw new TripRequestApiError('Draft not found.', 404, 'NOT_FOUND');
+    }
+
+    return draft as TripRequestData;
+  } catch (err) {
+    if (err instanceof TripRequestApiError) throw err;
+    throw new TripRequestApiError((err as Error).message || 'Failed to fetch draft', 500);
+  }
+}
+
+/**
+ * Submit Draft Trip Request (POST /api/v1/company/trip-requests/drafts/:id/submit)
+ * Validates all mandatory trip request fields and promotes the draft status to RECEIVED.
+ */
+export async function submitDraftTripRequestApi(
+  id: string,
+  payload?: Partial<CreateTripRequestPayload>
+): Promise<TripRequestData> {
+  const token = tokenStorage.getAccessToken();
+  if (!token) {
+    throw new TripRequestApiError('Authentication session required.', 401, 'UNAUTHORIZED');
+  }
+
+  const url = API_ENDPOINTS.TRIP_REQUESTS.SUBMIT_DRAFT(id);
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload || {}),
+  });
+
+  const isJson = (response.headers.get('content-type') || '').includes('application/json');
+  const responseData = isJson ? await response.json().catch(() => ({})) : {};
+
+  if (!response.ok || responseData.success === false) {
+    parseApiError(responseData, response.status, 'Failed to submit draft trip request.');
+  }
+
+  const tripRequest = responseData?.data?.tripRequest;
+  if (!tripRequest) {
+    throw new TripRequestApiError('Failed to submit draft.', 500);
+  }
+
+  removeLocalDraft(id);
+  return tripRequest as TripRequestData;
 }
 
 /**
@@ -379,6 +735,7 @@ export async function getDraftTripRequestsApi(): Promise<TripRequestData[]> {
 export async function createDraftTripRequestApi(
   payload: SaveDraftPayload
 ): Promise<TripRequestData> {
+  const token = tokenStorage.getAccessToken();
   const draftId = `draft-${Date.now()}`;
   const draftCode = `DFT-${Math.floor(1000 + Math.random() * 9000)}`;
 
@@ -405,13 +762,26 @@ export async function createDraftTripRequestApi(
     updatedAt: new Date().toISOString(),
   };
 
-  try {
-    const responseData = await apiClient.post<{
-      success: boolean;
-      data: { tripRequest: TripRequestData };
-    }>(API_ENDPOINTS.TRIP_REQUESTS.DRAFTS, payload);
+  if (!token) {
+    saveLocalDraft(localFallbackDraft);
+    return localFallbackDraft;
+  }
 
-    if (responseData?.data?.tripRequest) {
+  try {
+    const response = await fetch(API_ENDPOINTS.TRIP_REQUESTS.DRAFTS, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const isJson = (response.headers.get('content-type') || '').includes('application/json');
+    const responseData = isJson ? await response.json().catch(() => ({})) : {};
+
+    if (response.ok && responseData?.data?.tripRequest) {
       const createdDraft = responseData.data.tripRequest as TripRequestData;
       saveLocalDraft(createdDraft);
       return createdDraft;
@@ -434,17 +804,27 @@ export async function updateDraftTripRequestApi(
   id: string,
   payload: SaveDraftPayload
 ): Promise<TripRequestData> {
-  if (id.startsWith('draft-')) {
+  const token = tokenStorage.getAccessToken();
+
+  if (!token || id.startsWith('draft-')) {
     return updateLocalDraft(id, payload);
   }
 
   try {
-    const responseData = await apiClient.put<{
-      success: boolean;
-      data: { tripRequest: TripRequestData };
-    }>(API_ENDPOINTS.TRIP_REQUESTS.DRAFT_BY_ID(id), payload);
+    const response = await fetch(API_ENDPOINTS.TRIP_REQUESTS.DRAFT_BY_ID(id), {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
 
-    if (responseData?.data?.tripRequest) {
+    const isJson = (response.headers.get('content-type') || '').includes('application/json');
+    const responseData = isJson ? await response.json().catch(() => ({})) : {};
+
+    if (response.ok && responseData?.data?.tripRequest) {
       const updatedDraft = responseData.data.tripRequest as TripRequestData;
       saveLocalDraft(updatedDraft);
       return updatedDraft;
@@ -463,14 +843,22 @@ export async function updateDraftTripRequestApi(
  */
 export async function deleteDraftTripRequestApi(id: string): Promise<boolean> {
   removeLocalDraft(id);
+  const token = tokenStorage.getAccessToken();
 
-  if (id.startsWith('draft-')) {
+  if (!token || id.startsWith('draft-')) {
     return true;
   }
 
   try {
-    await apiClient.delete(API_ENDPOINTS.TRIP_REQUESTS.DRAFT_BY_ID(id));
-    return true;
+    const response = await fetch(API_ENDPOINTS.TRIP_REQUESTS.DRAFT_BY_ID(id), {
+      method: 'DELETE',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    return response.ok;
   } catch (err) {
     console.warn('[tripRequestService] Delete draft API failed:', err);
     return true;

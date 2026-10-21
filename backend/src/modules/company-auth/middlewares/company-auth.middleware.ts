@@ -30,7 +30,7 @@ export function validateBody(schema: ZodSchema) {
           field: err.path.join('.'),
           message: err.message,
         }));
-        sendError(res, 'VALIDATION_ERROR', 'Please check the information and try again.', 400, issues);
+        sendError(res, 'VALIDATION_ERROR', issues[0]?.message ?? 'Please check the information and try again.', 400, issues);
         return;
       }
       next(error);
@@ -52,7 +52,7 @@ export function validateParams(schema: ZodSchema) {
           field: err.path.join('.'),
           message: err.message,
         }));
-        sendError(res, 'VALIDATION_ERROR', 'Please check the information and try again.', 400, issues);
+        sendError(res, 'VALIDATION_ERROR', issues[0]?.message ?? 'Please check the information and try again.', 400, issues);
         return;
       }
       next(error);
@@ -72,7 +72,7 @@ export function validateQuery(schema: ZodSchema) {
           field: err.path.join('.'),
           message: err.message,
         }));
-        sendError(res, 'VALIDATION_ERROR', 'Please check the information and try again.', 400, issues);
+        sendError(res, 'VALIDATION_ERROR', issues[0]?.message ?? 'Please check the information and try again.', 400, issues);
         return;
       }
       next(error);

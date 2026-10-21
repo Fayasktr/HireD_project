@@ -48,6 +48,19 @@ export function createCompanyTripRequestsRouter(
     asyncHandler(controller.deleteDraft.bind(controller))
   );
 
+  // list drafts
+  router.get(
+    '/drafts',
+    validateQuery(listCompanyTripRequestsSchema),
+    asyncHandler(controller.listDrafts.bind(controller))
+  );
+
+  // get draft details
+  router.get(
+    '/drafts/:id',
+    asyncHandler(controller.getDraftById.bind(controller))
+  );
+
   // submit trip request
   router.post(
     '/',

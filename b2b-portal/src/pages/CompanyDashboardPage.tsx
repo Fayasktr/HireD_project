@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import { getCompanyProfileApi } from '../services/authService';
+import { defaultStorageProvider } from '../services/storage/storageProvider';
 import { ROUTES } from '../routes/paths';
 
 // Modular Dashboard Components
@@ -23,6 +24,7 @@ import { FleetManagementSection } from '../components/dashboard/FleetManagementS
 import {
   deleteCompanyVehicleApi,
 } from '../services/vehicleService';
+import { QUERY_KEYS } from '../config/queryKeys';
 
 // Dedicated Dashboard Styles
 import '../components/dashboard/dashboard.css';
@@ -38,20 +40,22 @@ export const CompanyDashboardPage: React.FC = () => {
 
   // Profile Query for live company metadata
   const profileQuery = useQuery({
-    queryKey: ['companyProfile', accessToken],
+    queryKey: QUERY_KEYS.profile.byToken(accessToken),
     queryFn: () => getCompanyProfileApi(accessToken!),
     enabled: Boolean(accessToken),
     retry: 1,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 
   const activeCompany = profileQuery.data?.data || company;
   const companyName = activeCompany?.companyName || user?.companyName || user?.name || '';
   const userRole = user?.role || 'Transport Admin';
 
-  // Clean up any legacy fallback data from localStorage
+  // Clean up any legacy fallback data from storage provider
   React.useEffect(() => {
     try {
-      localStorage.removeItem('hired_b2b_fleet');
+      defaultStorageProvider.removeItem('hired_b2b_fleet');
     } catch {}
   }, []);
 
@@ -71,11 +75,11 @@ export const CompanyDashboardPage: React.FC = () => {
   const [helpNoticeModal, setHelpNoticeModal] = useState<boolean>(false);
 
   const handleAddVehicle = () => {
-    queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+    // Cache invalidation and refetch is already handled by AddVehicleModal
   };
 
   const handleEditVehicle = () => {
-    queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+    // Cache invalidation and refetch is already handled by AddVehicleModal
   };
 
   const handleDeleteVehicle = async (vehicleId: string) => {
@@ -84,7 +88,11 @@ export const CompanyDashboardPage: React.FC = () => {
         await deleteCompanyVehicleApi(vehicleId, accessToken);
       }
     } finally {
-      queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+      await queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.vehicles.searchRoot,
+        exact: false,
+        refetchType: 'active',
+      });
     }
   };
 

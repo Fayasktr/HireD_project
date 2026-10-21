@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { CompanyTripRequestsService } from '../services/company-trip-requests.service.js';
 import { sendSuccess, sendError } from '../../../shared/utils/response.util.js';
 import { AppError, getUserFriendlyErrorMessage, UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { OrderStatus } from '../types/company-trip-requests.types.js';
 
 export class CompanyTripRequestsController {
   constructor(private readonly service: CompanyTripRequestsService) {}
@@ -44,7 +45,10 @@ export class CompanyTripRequestsController {
   public async listTripRequests(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const companyId = this.getCompanyId(req, res);
-      const result = await this.service.listTripRequests(companyId, req.query as any);
+      const result = await this.service.listTripRequests(companyId, {
+        ...(req.query as any),
+        excludeDrafts: true,
+      });
 
       sendSuccess(
         res,
@@ -73,6 +77,42 @@ export class CompanyTripRequestsController {
     }
   }
 
+  // list drafts for company
+  public async listDrafts(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const result = await this.service.listTripRequests(companyId, {
+        ...(req.query as any),
+        status: OrderStatus.DRAFT,
+      });
+
+      sendSuccess(
+        res,
+        {
+          drafts: result.items.map((item) => item.toJSON()),
+          pagination: {
+            total: result.total,
+            page: result.page,
+            limit: result.limit,
+            totalPages: result.totalPages,
+          },
+        },
+        'Your drafts are ready.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
   // get trip request details
   public async getTripRequestById(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
@@ -86,6 +126,26 @@ export class CompanyTripRequestsController {
         'Your driver request is ready.',
         200
       );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // get a single draft
+  public async getDraftById(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const result = await this.service.getDraftById(companyId, req.params.id);
+
+      sendSuccess(res, { tripRequest: result.toJSON() }, 'Your draft is ready.', 200);
     } catch (error) {
       if (error instanceof AppError) {
         sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);

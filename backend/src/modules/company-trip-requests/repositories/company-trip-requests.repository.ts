@@ -142,6 +142,9 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     if (options.status) {
       where.status = options.status as Prisma.OrderWhereInput['status'];
     }
+    if (options.excludeDrafts) {
+      where.AND = [{ status: { not: OrderStatus.DRAFT } }];
+    }
     if (options.vehicleId) {
       where.vehicleId = options.vehicleId;
     }

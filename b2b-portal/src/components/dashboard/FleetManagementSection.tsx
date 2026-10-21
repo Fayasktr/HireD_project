@@ -39,6 +39,7 @@ import {
   type VehiclesPagination,
 } from '../../services/vehicleService';
 import { useDebounce } from '../../hooks/useDebounce';
+import { QUERY_KEYS } from '../../config/queryKeys';
 
 export interface FleetManagementSectionProps {
   /** Full list of company vehicles for top KPI statistics */
@@ -156,11 +157,12 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
     error,
     refetch,
   } = useQuery({
-    queryKey: ['companyVehicles', 'search', queryParams, accessToken],
+    queryKey: QUERY_KEYS.vehicles.search(queryParams, accessToken),
     queryFn: () => getCompanyVehiclesApi(queryParams, accessToken || undefined),
     enabled: Boolean(accessToken),
     placeholderData: (previousData) => previousData,
-    staleTime: 10 * 1000,
+    staleTime: 2 * 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 
   // Extract mapped vehicle objects from backend response

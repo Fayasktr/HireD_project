@@ -82,7 +82,7 @@ export class CompanyTripRequestsService {
     totalPages: number;
   }> {
     const page = query.page ?? 1;
-    const limit = query.limit ?? (query.date ? 100 : 5);
+    const limit = query.limit ?? 5;
 
     const { items, total } = await this.repository.findByCompanyId(companyId, { ...query, page, limit });
 
@@ -107,6 +107,20 @@ export class CompanyTripRequestsService {
     }
 
     return request;
+  }
+
+  // get a draft owned by the company
+  public async getDraftById(
+    companyId: string,
+    id: string
+  ): Promise<CompanyTripRequestEntity> {
+    const draft = await this.getTripRequestById(companyId, id);
+
+    if (draft.status !== OrderStatus.DRAFT) {
+      throw new NotFoundError('Draft', id);
+    }
+
+    return draft;
   }
 
   // create draft trip request

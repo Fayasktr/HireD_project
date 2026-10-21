@@ -45,6 +45,8 @@ Authorization: Bearer <companyAccessToken>
 | `POST` | `/api/v1/company/trip-requests` | Submit a new trip request | `201 Created` |
 | `GET` | `/api/v1/company/trip-requests` | List trip requests for authenticated company | `200 OK` |
 | `GET` | `/api/v1/company/trip-requests/:id` | Fetch trip request details by ID | `200 OK` |
+| `GET` | `/api/v1/company/trip-requests/drafts` | List saved drafts for authenticated company | `200 OK` |
+| `GET` | `/api/v1/company/trip-requests/drafts/:id` | Fetch a saved draft by ID | `200 OK` |
 | `POST` | `/api/v1/company/trip-requests/drafts` | Create a partial trip request draft | `201 Created` |
 | `PUT` | `/api/v1/company/trip-requests/drafts/:id` | Update an existing trip request draft | `200 OK` |
 | `POST` | `/api/v1/company/trip-requests/drafts/:id/submit` | Finalize, validate, and submit draft to `RECEIVED` | `200 OK` |
@@ -160,10 +162,10 @@ Authorization: Bearer <companyAccessToken>
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `page` | `integer` | No | `1` | Page number ($\ge 1$) |
-| `limit` | `integer` | No | `5` without `date`, `100` with `date` | Items per page ($1 \le x \le 100$) |
+| `limit` | `integer` | No | `5` | Items per page ($1 \le x \le 100$); the default remains five when filtering by `date` and/or `vehicleId` |
 | `status` | `string` | No | `undefined` | Filter by status (`RECEIVED`, `ACCEPTED`, `REJECTED`, `CANCELLED`) |
 | `vehicleId` | `UUID` | No | `undefined` | Return only requests for this company vehicle |
-| `date` | `YYYY-MM-DD` | No | `undefined` | Return all requests scheduled on this date; use with `vehicleId` to see that vehicle's orders for the day |
+| `date` | `YYYY-MM-DD` | No | `undefined` | Return requests scheduled on this date; use with `vehicleId` to see that vehicle's orders for the day, paginated in groups of five unless `limit` is provided |
 
 #### Success Response (`200 OK`)
 ```json
@@ -276,7 +278,68 @@ Authorization: Bearer <companyAccessToken>
 
 ---
 
-### 4. Create Trip Request Draft (`POST /api/v1/company/trip-requests/drafts`)
+### 4. List Trip Request Drafts (`GET /api/v1/company/trip-requests/drafts`)
+
+Retrieves a paginated list of the authenticated company's requests with status `DRAFT`. The endpoint always filters to drafts, even if a different `status` query value is supplied.
+
+```http
+GET /api/v1/company/trip-requests/drafts?page=1&limit=5
+Authorization: Bearer <companyAccessToken>
+```
+
+`page`, `limit`, `vehicleId`, and `date` use the same validation as the trip-request list endpoint. The default limit is `5`.
+
+#### Success Response (`200 OK`)
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Your drafts are ready.",
+  "data": {
+    "drafts": [
+      {
+        "id": "e2f1a3b4-1111-2222-3333-444455556666",
+        "status": "DRAFT",
+        "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi"
+      }
+    ],
+    "pagination": { "total": 1, "page": 1, "limit": 5, "totalPages": 1 }
+  }
+}
+```
+
+---
+
+### 5. Get Trip Request Draft (`GET /api/v1/company/trip-requests/drafts/:id`)
+
+Retrieves a saved `DRAFT` request owned by the authenticated company. A submitted request, a request owned by another company, or an unknown ID returns `404 Not Found`.
+
+```http
+GET /api/v1/company/trip-requests/drafts/e2f1a3b4-1111-2222-3333-444455556666
+Authorization: Bearer <companyAccessToken>
+```
+
+#### Success Response (`200 OK`)
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Your draft is ready.",
+  "data": {
+    "tripRequest": {
+      "id": "e2f1a3b4-1111-2222-3333-444455556666",
+      "status": "DRAFT",
+      "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
+      "dropAddress": null,
+      "scheduledAt": null
+    }
+  }
+}
+```
+
+---
+
+### 6. Create Trip Request Draft (`POST /api/v1/company/trip-requests/drafts`)
 
 Creates an incomplete or preliminary trip request saved with status `DRAFT`. All fields are optional, enabling users to save form progress.
 
@@ -351,7 +414,7 @@ All fields in the payload are optional:
 
 ---
 
-### 5. Update Trip Request Draft (`PUT /api/v1/company/trip-requests/drafts/:id`)
+### 7. Update Trip Request Draft (`PUT /api/v1/company/trip-requests/drafts/:id`)
 
 Updates an existing draft with new or revised fields. Only requests with status `DRAFT` can be updated through this endpoint.
 
@@ -394,7 +457,7 @@ Content-Type: application/json
 
 ---
 
-### 6. Submit Draft Trip Request (`POST /api/v1/company/trip-requests/drafts/:id/submit`)
+### 8. Submit Draft Trip Request (`POST /api/v1/company/trip-requests/drafts/:id/submit`)
 
 Validates all mandatory trip request fields and promotes the draft status to `RECEIVED`. Any remaining fields can optionally be supplied in the request body. If any required field is missing or invalid, a `400 Bad Request` validation error is returned and the draft remains in `DRAFT` status.
 
@@ -437,7 +500,7 @@ Content-Type: application/json
 
 ---
 
-### 7. Delete Trip Request Draft (`DELETE /api/v1/company/trip-requests/drafts/:id`)
+### 9. Delete Trip Request Draft (`DELETE /api/v1/company/trip-requests/drafts/:id`)
 
 Permanently discards a draft trip request. Only requests in `DRAFT` status can be deleted.
 

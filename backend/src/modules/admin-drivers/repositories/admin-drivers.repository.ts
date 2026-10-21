@@ -15,6 +15,7 @@ import {
   DriverStatus,
   IAdminDriversRepository,
 } from '../types/admin-drivers.types.js';
+import { DuplicateError } from '../../../shared/errors/app.error.js';
 
 export class PrismaAdminDriversRepository implements IAdminDriversRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -65,23 +66,31 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
   }
 
   public async createDriver(data: CreateDriverPersistenceInput): Promise<AdminDriverEntity> {
-    const record = await this.db.driver.create({
-      data: {
-        driverCode: data.driverCode,
-        fullName: data.fullName,
-        email: data.email,
-        phone: data.phone,
-        passwordHash: data.passwordHash,
-        district: data.district,
-        pincode: data.pincode,
-        locality: data.locality,
-        vehicleType: data.vehicleType,
-        vehicleNumber: data.vehicleNumber,
-        vehicleModel: data.vehicleModel,
-        status: data.status,
-      },
-    });
+    try {
+      const record = await this.db.driver.create({
+        data: {
+          driverCode: data.driverCode,
+          fullName: data.fullName,
+          email: data.email,
+          phone: data.phone,
+          passwordHash: data.passwordHash,
+          district: data.district,
+          pincode: data.pincode,
+          locality: data.locality,
+          vehicleType: data.vehicleType,
+          vehicleNumber: data.vehicleNumber,
+          vehicleModel: data.vehicleModel,
+          status: data.status,
+        },
+      });
 
-    return this.mapToEntity(record);
+      return this.mapToEntity(record);
+    } catch (error: any) {
+      if (error?.code === 'P2002') {
+        const target = Array.isArray(error.meta?.target) ? error.meta.target.join(', ') : 'field';
+        throw new DuplicateError('Driver', target, 'unique constraint violated');
+      }
+      throw error;
+    }
   }
 }

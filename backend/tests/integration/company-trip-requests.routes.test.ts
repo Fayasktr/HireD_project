@@ -192,6 +192,18 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       });
     }
 
+    await repository.create({
+      code: 'ORD-DRAFT-TEST',
+      companyId,
+      status: OrderStatus.DRAFT,
+      source: OrderSource.B2B_PORTAL,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Draft pickup',
+      dropAddress: 'Draft drop',
+      scheduledAt: new Date(`${schedule.date}T09:00:00`),
+      vehicleId,
+    });
+
     const byVehicleAndDate = await request(app)
       .get(`/api/v1/company/trip-requests?vehicleId=${vehicleId}&date=${schedule.date}`)
       .set('Authorization', `Bearer ${token}`);
@@ -199,6 +211,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(byVehicleAndDate.status).toBe(200);
     expect(byVehicleAndDate.body.data.tripRequests).toHaveLength(5);
     expect(byVehicleAndDate.body.data.tripRequests.every((item: { vehicleId: string }) => item.vehicleId === vehicleId)).toBe(true);
+    expect(byVehicleAndDate.body.data.tripRequests.every((item: { status: string }) => item.status !== OrderStatus.DRAFT)).toBe(true);
     expect(byVehicleAndDate.body.data.pagination).toMatchObject({
       total: 6,
       page: 1,

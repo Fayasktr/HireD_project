@@ -176,6 +176,7 @@ export interface ListCompanyTripRequestsQuery {
   page?: number;
   limit?: number;
   status?: OrderStatus;
+  excludeDrafts?: boolean;
   vehicleId?: string;
   date?: string;
 }

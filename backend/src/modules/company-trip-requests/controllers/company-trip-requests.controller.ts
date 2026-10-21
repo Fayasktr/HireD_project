@@ -45,7 +45,10 @@ export class CompanyTripRequestsController {
   public async listTripRequests(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const companyId = this.getCompanyId(req, res);
-      const result = await this.service.listTripRequests(companyId, req.query as any);
+      const result = await this.service.listTripRequests(companyId, {
+        ...(req.query as any),
+        excludeDrafts: true,
+      });
 
       sendSuccess(
         res,

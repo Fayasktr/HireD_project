@@ -77,6 +77,9 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     if (options.status) {
       items = items.filter((r) => r.status === options.status);
     }
+    if (options.excludeDrafts) {
+      items = items.filter((r) => r.status !== OrderStatus.DRAFT);
+    }
     if (options.vehicleId) {
       items = items.filter((r) => r.vehicleId === options.vehicleId);
     }

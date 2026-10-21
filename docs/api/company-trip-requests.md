@@ -67,14 +67,13 @@ For a request without a linked trip, the field is:
 
 ## Development Seed Scenario
 
-The normal development seed now associates its demo orders with the seeded B2B company. To create explicit B2B lifecycle examples after the baseline seed, run:
+The normal development seed associates its demo orders with the seeded B2B company and creates explicit B2B lifecycle examples. Run:
 
 ```bash
 NODE_ENV=development npm run prisma:seed
-NODE_ENV=development npm run seed:company-trip-assignments
 ```
 
-The second command is idempotent and creates orders for the seeded company in these states:
+The seed is idempotent and creates orders for the seeded company in these states:
 
 | Order code | Order status | Assignment response |
 |---|---|---|

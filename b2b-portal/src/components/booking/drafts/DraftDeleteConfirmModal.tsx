@@ -96,7 +96,7 @@ export const DraftDeleteConfirmModal: React.FC<DraftDeleteConfirmModalProps> = (
           {/* Header Row: Danger Icon + Close Button */}
           <div className="draft-delete-header-row">
             <div className="draft-delete-icon-box">
-              <Trash2 size={22} strokeWidth={2.2} />
+              <Trash2 size={18} strokeWidth={2.2} />
             </div>
 
             <button
@@ -106,7 +106,7 @@ export const DraftDeleteConfirmModal: React.FC<DraftDeleteConfirmModalProps> = (
               className="draft-delete-close-btn"
               aria-label="Close dialog"
             >
-              <X size={18} />
+              <X size={15} />
             </button>
           </div>
 
@@ -187,12 +187,12 @@ export const DraftDeleteConfirmModal: React.FC<DraftDeleteConfirmModalProps> = (
             >
               {isDeleting ? (
                 <>
-                  <Loader2 size={15} className="animate-spin" />
-                  <span>Deleting Draft...</span>
+                  <Loader2 size={13} className="animate-spin" />
+                  <span>Deleting...</span>
                 </>
               ) : (
                 <>
-                  <Trash2 size={15} />
+                  <Trash2 size={13} />
                   <span>Delete Draft</span>
                 </>
               )}

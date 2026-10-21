@@ -21,6 +21,7 @@ import { createDriverWalletModule } from './modules/driver-wallet/index.js';
 import { createDriverDetailsModule } from './modules/driver-details/index.js';
 import { createCompanyTripRequestsModule, CompanyTripRequestsModule } from './modules/company-trip-requests/index.js';
 import { createAdminOrdersModule, AdminOrdersModule } from './modules/admin-orders/index.js';
+import { createAdminDriversModule, AdminDriversModule } from './modules/admin-drivers/index.js';
 
 export interface AppCustomModules {
   customAuthModule?: AuthModule;
@@ -28,6 +29,7 @@ export interface AppCustomModules {
   customCompanyAuthModule?: CompanyAuthModule;
   customCompanyTripRequestsModule?: CompanyTripRequestsModule;
   customAdminOrdersModule?: AdminOrdersModule;
+  customAdminDriversModule?: AdminDriversModule;
 }
 
 export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModules): express.Application {
@@ -75,6 +77,10 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     customModules.customAdminOrdersModule ?? createAdminOrdersModule();
   app.use('/api/v1/admin/orders', adminOrdersModule.router);
   app.use('/api/v1/admin/trips', adminOrdersModule.tripsRouter);
+
+  const adminDriversModule =
+    customModules.customAdminDriversModule ?? createAdminDriversModule();
+  app.use('/api/v1/admin/drivers', adminDriversModule.router);
 
   app.use(
     '/api/v1/company/auth',

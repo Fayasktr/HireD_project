@@ -1,5 +1,6 @@
-import React from 'react';
-import { AlertTriangle, Trash2, X } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { Trash2, X, Calendar, Clock, Car, Loader2 } from 'lucide-react';
 import type { TripRequestData } from '../../../services/tripRequestService';
 
 export interface DraftDeleteConfirmModalProps {
@@ -11,8 +12,9 @@ export interface DraftDeleteConfirmModalProps {
 }
 
 /**
- * Confirmation modal for deleting a saved draft.
- * Single Responsibility (SRP): Confirms user intent before permanent draft deletion.
+ * Enterprise Confirmation Modal for deleting a saved draft.
+ * - Rendered via React Portal directly into document.body to ensure it appears in front of all popovers (z-index: 99999).
+ * - Implements strong visual hierarchy, spacing theory, accessible keyboard navigation (Esc), and clean preview details.
  */
 export const DraftDeleteConfirmModal: React.FC<DraftDeleteConfirmModalProps> = ({
   isOpen,
@@ -21,86 +23,186 @@ export const DraftDeleteConfirmModal: React.FC<DraftDeleteConfirmModalProps> = (
   onConfirm,
   onCancel,
 }) => {
+  // Close modal on Escape key press
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isDeleting) {
+        onCancel();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isDeleting, onCancel]);
+
   if (!isOpen || !draft) return null;
+  if (typeof document === 'undefined') return null;
 
   const draftCode = draft.code || `#${draft.id.slice(0, 8)}`;
 
-  return (
+  // Parse draft date & time formatted cleanly
+  let formattedDate = '';
+  let formattedTime = '';
+  if (draft.scheduledAt) {
+    try {
+      const d = new Date(draft.scheduledAt);
+      if (!isNaN(d.getTime())) {
+        formattedDate = d.toLocaleDateString(undefined, {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+        formattedTime = d.toLocaleTimeString(undefined, {
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true,
+        });
+      }
+    } catch {
+      // Safe fallback
+    }
+  }
+
+  const anyDraft = draft as unknown as Record<string, unknown>;
+  if (!formattedDate && typeof anyDraft.date === 'string') {
+    formattedDate = anyDraft.date;
+  }
+  if (!formattedTime && typeof anyDraft.time === 'string') {
+    formattedTime = anyDraft.time;
+  }
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fade-in"
+      className="draft-delete-modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="delete-draft-title"
+      aria-labelledby="draft-delete-dialog-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isDeleting) {
+          onCancel();
+        }
+      }}
     >
       <div
-        className="bg-white rounded-xl border border-slate-200 shadow-2xl max-w-sm w-full p-5 relative animate-scale-up"
+        className="draft-delete-modal-dialog"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Close Button */}
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={isDeleting}
-          className="absolute top-3 right-3 text-slate-400 hover:text-slate-600 p-1 rounded-md transition"
-          aria-label="Close dialog"
-        >
-          <X size={16} />
-        </button>
+        {/* Top Decorative Gradient Accent Bar */}
+        <div className="draft-delete-modal-bar" />
 
-        {/* Modal Header Icon & Title */}
-        <div className="flex items-start gap-3 mb-3">
-          <div className="w-10 h-10 rounded-full bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center shrink-0">
-            <AlertTriangle size={20} />
+        <div className="draft-delete-modal-body">
+          {/* Header Row: Danger Icon + Close Button */}
+          <div className="draft-delete-header-row">
+            <div className="draft-delete-icon-box">
+              <Trash2 size={22} strokeWidth={2.2} />
+            </div>
+
+            <button
+              type="button"
+              onClick={onCancel}
+              disabled={isDeleting}
+              className="draft-delete-close-btn"
+              aria-label="Close dialog"
+            >
+              <X size={18} />
+            </button>
           </div>
 
-          <div className="min-w-0 pr-4">
-            <h3 id="delete-draft-title" className="text-sm font-bold text-slate-900 m-0">
-              Delete Saved Draft?
-            </h3>
-            <p className="text-xs text-slate-500 m-0 mt-0.5">
-              Draft <strong className="font-mono text-slate-700">{draftCode}</strong> will be permanently removed.
-            </p>
+          {/* Heading & Contextual Description */}
+          <h2 id="draft-delete-dialog-title" className="draft-delete-title">
+            Delete Saved Draft?
+          </h2>
+          <p className="draft-delete-desc">
+            Are you sure you want to permanently delete draft{' '}
+            <span className="draft-delete-code-badge">{draftCode}</span>? This action cannot be undone.
+          </p>
+
+          {/* Structured Draft Preview Card with Clear Visual Hierarchy */}
+          <div className="draft-delete-preview-card">
+            {/* Pickup Address */}
+            <div className="draft-delete-preview-row">
+              <span className="draft-delete-dot pickup" />
+              <div className="min-w-0 flex-1">
+                <div className="draft-delete-preview-label">Pickup Location</div>
+                <div className="draft-delete-preview-value" title={draft.pickupAddress}>
+                  {draft.pickupAddress || 'Not specified'}
+                </div>
+              </div>
+            </div>
+
+            {/* Drop Address */}
+            <div className="draft-delete-preview-row">
+              <span className="draft-delete-dot drop" />
+              <div className="min-w-0 flex-1">
+                <div className="draft-delete-preview-label">Drop Location</div>
+                <div className="draft-delete-preview-value" title={draft.dropAddress}>
+                  {draft.dropAddress || 'Not specified'}
+                </div>
+              </div>
+            </div>
+
+            {/* Meta Information Tags (Schedule, Vehicle) */}
+            {(formattedDate || formattedTime || draft.vehicleType) && (
+              <div className="draft-delete-preview-meta">
+                {formattedDate && (
+                  <span className="draft-delete-meta-pill">
+                    <Calendar size={12} className="text-slate-400" />
+                    <span>{formattedDate}</span>
+                  </span>
+                )}
+                {formattedTime && (
+                  <span className="draft-delete-meta-pill">
+                    <Clock size={12} className="text-slate-400" />
+                    <span>{formattedTime}</span>
+                  </span>
+                )}
+                {draft.vehicleType && (
+                  <span className="draft-delete-meta-pill">
+                    <Car size={12} className="text-indigo-500" />
+                    <span className="capitalize">{draft.vehicleType}</span>
+                  </span>
+                )}
+              </div>
+            )}
           </div>
-        </div>
 
-        {/* Draft Summary Details */}
-        <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-2.5 mb-4 text-xs text-slate-600 space-y-1">
-          {draft.pickupAddress && (
-            <div className="truncate">
-              <span className="font-semibold text-slate-500 mr-1">Pickup:</span>
-              <span>{draft.pickupAddress}</span>
-            </div>
-          )}
-          {draft.dropAddress && (
-            <div className="truncate">
-              <span className="font-semibold text-slate-500 mr-1">Drop:</span>
-              <span>{draft.dropAddress}</span>
-            </div>
-          )}
-        </div>
+          {/* Action Buttons Row */}
+          <div className="draft-delete-actions">
+            <button
+              type="button"
+              onClick={onCancel}
+              disabled={isDeleting}
+              className="draft-delete-btn-cancel"
+            >
+              Cancel
+            </button>
 
-        {/* Action Buttons */}
-        <div className="flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={isDeleting}
-            className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition disabled:opacity-50"
-          >
-            Cancel
-          </button>
-
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={isDeleting}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition disabled:opacity-60 shadow-sm"
-          >
-            <Trash2 size={13} className={isDeleting ? 'animate-pulse' : ''} />
-            {isDeleting ? 'Deleting...' : 'Delete Draft'}
-          </button>
+            <button
+              type="button"
+              onClick={onConfirm}
+              disabled={isDeleting}
+              className="draft-delete-btn-confirm"
+            >
+              {isDeleting ? (
+                <>
+                  <Loader2 size={15} className="animate-spin" />
+                  <span>Deleting Draft...</span>
+                </>
+              ) : (
+                <>
+                  <Trash2 size={15} />
+                  <span>Delete Draft</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
+
+export default DraftDeleteConfirmModal;

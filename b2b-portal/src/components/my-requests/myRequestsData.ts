@@ -1,4 +1,4 @@
-import type { TransportationRequestItem } from './myRequestsTypes';
+import type { TransportationRequestItem, DriverInfo } from './myRequestsTypes';
 import type { TripRequestData } from '../../services/tripRequestService';
 
 export const INITIAL_REQUESTS_MOCK: TransportationRequestItem[] = [
@@ -360,6 +360,10 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
     mappedStatus = 'DRAFT';
     statusDisplay = 'Draft';
     statusColor = 'slate';
+  } else if (s === 'COMPLETED') {
+    mappedStatus = 'COMPLETED';
+    statusDisplay = 'Completed';
+    statusColor = 'green';
   }
 
   const scheduledDate = item.scheduledAt ? new Date(item.scheduledAt) : new Date(item.createdAt);
@@ -379,6 +383,13 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
         hour12: false,
       }).format(scheduledDate);
 
+  const formattedScheduledFull = isNaN(scheduledDate.getTime())
+    ? 'Flexible Timing'
+    : new Intl.DateTimeFormat('en-IN', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }).format(scheduledDate);
+
   const pickup = item.pickupAddress || 'Corporate Pickup Location';
   const drop = item.dropAddress || 'Corporate Drop-off Location';
   const vehicleName = item.vehicleMakeAndModel
@@ -388,6 +399,53 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
     : 'Executive Vehicle';
 
   const isInProgress = mappedStatus === 'IN_PROGRESS';
+  const isCompleted = mappedStatus === 'COMPLETED';
+
+  // Resolve distance and ETA (use API values, fallback to coordinates calculation if distance is missing)
+  let distanceKm = item.distanceKm;
+  if (!distanceKm && item.pickupLatitude && item.pickupLongitude && item.dropLatitude && item.dropLongitude) {
+    const R = 6371;
+    const dLat = ((item.dropLatitude - item.pickupLatitude) * Math.PI) / 180;
+    const dLon = ((item.dropLongitude - item.pickupLongitude) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos((item.pickupLatitude * Math.PI) / 180) *
+        Math.cos((item.dropLatitude * Math.PI) / 180) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    distanceKm = Math.max(1, Math.round(R * c * 1.25 * 10) / 10);
+  }
+
+  const etaMinutes = item.etaMinutes ?? (distanceKm ? Math.max(10, Math.round(distanceKm * 2.1 + 6)) : null);
+  const formattedEta = etaMinutes
+    ? etaMinutes < 60
+      ? `${etaMinutes} mins`
+      : `${Math.floor(etaMinutes / 60)}h ${etaMinutes % 60}m`
+    : null;
+
+  const routeTag = distanceKm && formattedEta
+    ? `${distanceKm} km • ETA: ${formattedEta}`
+    : distanceKm
+    ? `${distanceKm} km route`
+    : formattedEta
+    ? `ETA: ${formattedEta}`
+    : undefined;
+
+  // Check driver assignment from response
+  const driverData = item.assignment?.driver;
+  const assignedDriver: DriverInfo | undefined =
+    driverData && (driverData.fullName || driverData.phone)
+      ? {
+          name: driverData.fullName || 'Assigned Driver',
+          phone: driverData.phone || '',
+          vehicleText: (item.vehicleNumber || driverData.vehicleNumber)
+            ? `${item.vehicleNumber || driverData.vehicleNumber} • ${driverData.vehicleType || vehicleName}`
+            : driverData.vehicleType || vehicleName,
+          avatarUrl: driverData.avatarUrl,
+          languages: 'English / Hindi',
+        }
+      : undefined;
 
   return {
     id: item.id,
@@ -395,6 +453,7 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
     tripType: item.tripType || 'POINT_TO_POINT',
     tripTypeDisplay: item.tripType ? item.tripType.replace(/_/g, '-') : 'POINT-TO-POINT',
     scheduledDateLabel: formattedScheduled,
+    scheduledTripDate: formattedScheduledFull,
     timingLabel: 'SCHEDULED PICKUP',
     timingBadge: {
       type: isInProgress ? 'pickup_soon' : 'upcoming',
@@ -403,7 +462,7 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
     origin: {
       label: 'ORIGIN',
       address: pickup,
-      tag: item.distanceKm ? `${item.distanceKm} km route` : undefined,
+      tag: routeTag,
     },
     destination: {
       label: 'DESTINATION',
@@ -411,6 +470,7 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
     },
     vehicle: {
       name: vehicleName,
+      plateNumber: item.vehicleNumber || driverData?.vehicleNumber || undefined,
       tier: (() => {
         // Prefer the vehicle-level transmission string ('automatic' / 'manual')
         if (item.transmission) {
@@ -421,15 +481,18 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
         return item.automatic ? 'Automatic' : 'Manual';
       })(),
     },
+    assignedDriver,
     status: mappedStatus,
     statusDisplay,
     statusColor,
-    billingCode: `Company: ${item.companyId?.slice(0, 8)}`,
+    billingCode: item.companyName
+      ? `Company: ${item.companyName}`
+      : `Company: ${item.companyId?.slice(0, 8)}`,
     metaText: `Submitted ${new Intl.DateTimeFormat('en-IN', {
       day: 'numeric',
       month: 'short',
     }).format(new Date(item.createdAt))}`,
-    requestedBy: 'Corporate B2B Portal',
+    requestedBy: item.companyName || 'Corporate Partner',
     createdOn: new Intl.DateTimeFormat('en-IN', {
       dateStyle: 'medium',
       timeStyle: 'short',
@@ -438,35 +501,55 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
     journeyDetails: {
       pickupFullAddress: pickup,
       pickupTime: formattedScheduled,
+      pickupLatitude: item.pickupLatitude,
+      pickupLongitude: item.pickupLongitude,
       dropFullAddress: drop,
-      dropTime: item.etaMinutes ? `Est. +${item.etaMinutes} mins` : 'Estimated on arrival',
-      routeStats: item.distanceKm ? `${item.distanceKm} km` : 'Route plotted',
-      etaBadge: item.etaMinutes ? `ETA ${item.etaMinutes} mins` : 'Live route',
+      dropTime: formattedEta ? `Est. ~${formattedEta}` : item.etaMinutes ? `Est. +${item.etaMinutes} mins` : 'Estimated on arrival',
+      dropLatitude: item.dropLatitude,
+      dropLongitude: item.dropLongitude,
+      routeStats: distanceKm ? `${distanceKm} km` : 'Route plotted',
+      etaBadge: formattedEta ? `ETA ~${formattedEta}` : 'Live route',
     },
     lifecycleTimeline: [
       {
-        title: 'Submitted via Corporate Portal',
+        title: 'Submitted',
         timestamp: 'Created',
         status: 'completed',
         description: `Order Code: ${item.code}`,
       },
       {
-        title: isInProgress ? 'Approved & In Progress' : mappedStatus === 'REJECTED' ? 'Request Declined' : mappedStatus === 'CANCELLED' ? 'Request Cancelled' : 'Operations Desk Review',
+        title: isInProgress
+          ? 'Approved & In Progress'
+          : mappedStatus === 'REJECTED'
+          ? 'Request Declined'
+          : mappedStatus === 'CANCELLED'
+          ? 'Request Cancelled'
+          : isCompleted
+          ? 'Approved & Completed'
+          : 'Operations Desk Review',
         timestamp: 'Current',
-        status: isInProgress || mappedStatus === 'REJECTED' || mappedStatus === 'CANCELLED' ? 'completed' : 'in_progress',
-        description: mappedStatus === 'REJECTED' ? (item.notes || 'Capacity unavailable') : mappedStatus === 'CANCELLED' ? 'Cancelled by operations' : 'Central operations monitoring request lifecycle',
+        status: isInProgress || isCompleted || mappedStatus === 'REJECTED' || mappedStatus === 'CANCELLED' ? 'completed' : 'in_progress',
+        description: mappedStatus === 'REJECTED'
+          ? (item.notes || 'Capacity unavailable')
+          : mappedStatus === 'CANCELLED'
+          ? 'Cancelled by operations'
+          : 'Central operations monitoring request lifecycle',
       },
       {
-        title: isInProgress ? 'Chauffeur In Transit to Origin' : 'Driver Assignment & Dispatch',
-        timestamp: isInProgress ? 'Active' : 'Pending',
-        status: isInProgress ? 'in_progress' : 'pending',
-        description: isInProgress ? 'Chauffeur dispatched for scheduled pickup' : 'Awaiting chauffeur confirmation',
+        title: isInProgress || isCompleted
+          ? 'Driver reached the pickup location'
+          : 'Driver Assignment & Dispatch',
+        timestamp: isInProgress ? 'Active' : isCompleted ? 'Completed' : 'Pending',
+        status: isCompleted ? 'completed' : isInProgress ? 'in_progress' : 'pending',
+        description: isInProgress || isCompleted
+          ? 'Driver arrived at scheduled pickup location'
+          : 'Awaiting driver confirmation',
       },
       {
-        title: 'Trip Completion & Billing Reconciliation',
-        timestamp: 'Pending',
-        status: 'pending',
-        description: 'Auto-reconciled under corporate account',
+        title: 'Trip has been completed',
+        timestamp: isCompleted ? 'Completed' : 'Pending',
+        status: isCompleted ? 'completed' : 'pending',
+        description: isCompleted ? 'Trip completed successfully' : 'Pending trip completion',
       },
     ],
     rawApiData: item,

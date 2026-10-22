@@ -34,7 +34,7 @@ export interface VehicleInfo {
 
 export interface DriverInfo {
   name: string;
-  rating: number;
+  rating?: number;
   vehicleText: string;
   phone: string;
   avatarUrl?: string;
@@ -54,6 +54,7 @@ export interface TransportationRequestItem {
   tripType: string;
   tripTypeDisplay: string;
   scheduledDateLabel: string;
+  scheduledTripDate?: string;
   timingLabel: 'SCHEDULED PICKUP' | 'REQUESTED TIMING';
   timingBadge?: {
     type: 'pickup_soon' | 'countdown' | 'expired' | 'upcoming';
@@ -82,8 +83,12 @@ export interface TransportationRequestItem {
   journeyDetails: {
     pickupFullAddress: string;
     pickupTime: string;
+    pickupLatitude?: number;
+    pickupLongitude?: number;
     dropFullAddress: string;
     dropTime: string;
+    dropLatitude?: number;
+    dropLongitude?: number;
     routeStats: string;
     etaBadge: string;
   };

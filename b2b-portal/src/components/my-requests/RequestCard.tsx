@@ -15,6 +15,7 @@ export interface RequestCardProps {
   onTrackInActiveTrips?: (request: TransportationRequestItem) => void;
   onCancelRequest?: (request: TransportationRequestItem) => void;
   onRebookSlot?: (request: TransportationRequestItem) => void;
+  onEditRequest?: (request: TransportationRequestItem) => void;
 }
 
 export const RequestCard: React.FC<RequestCardProps> = ({
@@ -23,6 +24,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
   onTrackInActiveTrips,
   onCancelRequest,
   onRebookSlot,
+  onEditRequest: _onEditRequest,
 }) => {
   const {
     refCode,
@@ -118,7 +120,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
           <div className="vehicle-snippet">
             <Car size={13} className="text-slate-400" />
             <span className="font-medium text-slate-700">
-              {vehicle.name} {vehicle.tier && `(${vehicle.tier})`}
+              {vehicle.name} {vehicle.plateNumber && `• ${vehicle.plateNumber}`} {vehicle.tier && `(${vehicle.tier})`}
             </span>
           </div>
         </div>
@@ -165,8 +167,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
             )}
             <div className="driver-info-texts">
               <div className="driver-name-rating">
-                <span>{assignedDriver.name}</span>
-                <span className="text-amber-500 text-xs font-bold">★ {assignedDriver.rating}</span>
+                <span className="font-semibold text-slate-900">{assignedDriver.name}</span>
               </div>
               <p className="driver-vehicle-line">{assignedDriver.vehicleText}</p>
             </div>

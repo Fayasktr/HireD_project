@@ -245,6 +245,11 @@ export const MyRequestsPage: React.FC = () => {
     navigate(ROUTES.BOOK_DRIVER);
   };
 
+  const handleEditRequest = (req: TransportationRequestItem) => {
+    // Navigate to the book-driver form pre-populated with this request's data
+    navigate(`${ROUTES.BOOK_DRIVER}?editRequestId=${req.id}`);
+  };
+
   const handleExportCSV = () => {
     if (displayedRequests.length === 0) {
       toast.error('No requests available to export.', 'Export Error');
@@ -610,6 +615,7 @@ export const MyRequestsPage: React.FC = () => {
                     onTrackInActiveTrips={handleTrackInActiveTrips}
                     onCancelRequest={handleCancelRequest}
                     onRebookSlot={handleRebookSlot}
+                    onEditRequest={handleEditRequest}
                   />
                 ))
               ) : (

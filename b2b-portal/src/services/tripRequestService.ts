@@ -34,6 +34,7 @@ export interface TripRequestData {
   status: 'RECEIVED' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | string;
   source: string;
   companyId: string;
+  companyName?: string | null;
   tripType: string;
   pickupAddress: string;
   pickupLatitude: number;
@@ -45,6 +46,7 @@ export interface TripRequestData {
   vehicleId?: string;
   vehicleType: string;
   vehicleMakeAndModel?: string | null;
+  vehicleNumber?: string | null;
   transmission?: string | null;  // 'automatic' | 'manual' — from the vehicle record
   automatic: boolean;
   isElectric: boolean;
@@ -53,6 +55,20 @@ export interface TripRequestData {
   notes?: string | null;
   distanceKm?: number | null;
   etaMinutes?: number | null;
+  assignment?: {
+    tripId?: string;
+    tripCode?: string;
+    status?: string;
+    driver?: {
+      id?: string;
+      fullName?: string;
+      phone?: string;
+      vehicleType?: string;
+      vehicleNumber?: string;
+      rating?: number;
+      avatarUrl?: string;
+    } | null;
+  } | null;
   createdAt: string;
   updatedAt: string;
 }

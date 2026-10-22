@@ -36,8 +36,9 @@ export function useTripRequests(params: GetTripRequestsQueryParams = {}) {
     queryKey: TRIP_REQUESTS_QUERY_KEYS.list(params, accessToken),
     queryFn: () => getTripRequestsApi(params, accessToken || undefined),
     enabled: Boolean(accessToken),
-    staleTime: 10 * 1000,
-    refetchInterval: 15 * 1000, // Poll every 15s for live status updates from dispatch operations
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
 
@@ -57,7 +58,9 @@ export function useTripRequestDetails(id: string | null | undefined) {
     queryKey: TRIP_REQUESTS_QUERY_KEYS.detail(id || '', accessToken),
     queryFn: () => getTripRequestByIdApi(id!.trim(), accessToken || undefined),
     enabled: Boolean(accessToken && isValidId),
-    staleTime: 30 * 1000,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
 

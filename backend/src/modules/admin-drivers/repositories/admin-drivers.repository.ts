@@ -19,8 +19,10 @@ import {
   DriverDocumentType,
   DriverStatus,
   IAdminDriversRepository,
+  UpdateDriverStatusPersistenceInput,
+  UpdateDriverStatusPersistenceResult,
 } from '../types/admin-drivers.types.js';
-import { DuplicateError } from '../../../shared/errors/app.error.js';
+import { DuplicateError, NotFoundError } from '../../../shared/errors/app.error.js';
 
 export class PrismaAdminDriversRepository implements IAdminDriversRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -231,4 +233,80 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
       };
     });
   }
+
+  // ==============================================================================
+  // ADM-009 Status Transition Desk Queries
+  // ==============================================================================
+
+  public async findActiveTripsCountByDriverId(driverId: string): Promise<number> {
+    return await this.db.trip.count({
+      where: {
+        driverId,
+        status: { in: ['ASSIGNED', 'ONGOING'] },
+      },
+    });
+  }
+
+  public async revokeDriverSessions(driverId: string): Promise<number> {
+    const result = await this.db.driverRefreshToken.updateMany({
+      where: {
+        driverId,
+        isRevoked: false,
+      },
+      data: {
+        isRevoked: true,
+      },
+    });
+    return result.count;
+  }
+
+  public async updateDriverStatusWithAudit(
+    input: UpdateDriverStatusPersistenceInput
+  ): Promise<UpdateDriverStatusPersistenceResult> {
+    return await this.prisma.$transaction(async (tx: any) => {
+      // 1. Fetch current driver state inside transaction
+      const existing = await tx.driver.findUnique({
+        where: { id: input.driverId },
+      });
+
+      if (!existing) {
+        throw new NotFoundError('Driver', input.driverId);
+      }
+
+      const previousStatus = existing.status as DriverStatus;
+
+      // 2. Revoke sessions if target is SUSPENDED
+      let revokedSessionsCount = 0;
+      if (input.targetStatus === DriverStatus.SUSPENDED) {
+        const revokeResult = await tx.driverRefreshToken.updateMany({
+          where: {
+            driverId: input.driverId,
+            isRevoked: false,
+          },
+          data: {
+            isRevoked: true,
+          },
+        });
+        revokedSessionsCount = revokeResult.count;
+      }
+
+      // 3. Update driver status
+      const updatedRecord = await tx.driver.update({
+        where: { id: input.driverId },
+        data: {
+          status: input.targetStatus,
+        },
+      });
+
+      return {
+        driver: this.mapToEntity(updatedRecord),
+        previousStatus,
+        newStatus: input.targetStatus,
+        revokedSessionsCount,
+        reason: input.reason?.trim() ?? null,
+        updatedAt: updatedRecord.updatedAt,
+      };
+    });
+  }
 }
+

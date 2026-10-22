@@ -9,7 +9,7 @@
  */
 
 import { z } from 'zod';
-import { DriverDocumentType, DriverDocumentSide } from '../types/admin-drivers.types.js';
+import { DriverDocumentType, DriverDocumentSide, DriverStatus } from '../types/admin-drivers.types.js';
 
 const INDIAN_MOBILE_REGEX = /^\+91[6-9]\d{9}$/;
 const PINCODE_REGEX = /^\d{6}$/;
@@ -176,3 +176,51 @@ export const reviewDriverDocumentSchema = z
   });
 
 export type ReviewDriverDocumentInput = z.infer<typeof reviewDriverDocumentSchema>;
+
+// ==============================================================================
+// ADM-009: Driver Status Transition Path Parameters Schema
+// PATCH /api/v1/admin/drivers/:id/status
+// ==============================================================================
+export const updateDriverStatusParamsSchema = z
+  .object({
+    id: z
+      .string({ required_error: 'Driver ID is required' })
+      .trim()
+      .uuid('Driver ID must be a valid UUID'),
+  })
+  .strict();
+
+export type UpdateDriverStatusParamsInput = z.infer<typeof updateDriverStatusParamsSchema>;
+
+// ==============================================================================
+// ADM-009: Driver Status Transition Request Body Schema
+// PATCH /api/v1/admin/drivers/:id/status
+// ==============================================================================
+export const updateDriverStatusSchema = z
+  .object({
+    status: z.nativeEnum(DriverStatus, {
+      errorMap: () => ({
+        message: 'Status must be a valid DriverStatus (ACTIVE or SUSPENDED)',
+      }),
+    }),
+    reason: z
+      .string()
+      .trim()
+      .max(1000, 'Reason must not exceed 1000 characters')
+      .optional()
+      .nullable(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.status === DriverStatus.SUSPENDED) {
+      if (!data.reason || data.reason.trim().length < 10) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['reason'],
+          message: 'Reason is mandatory and must be at least 10 characters when suspending a driver',
+        });
+      }
+    }
+  });
+
+export type UpdateDriverStatusInput = z.infer<typeof updateDriverStatusSchema>;

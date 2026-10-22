@@ -95,4 +95,27 @@ export class AdminDriversController implements IAdminDriversController {
       }
     }
   }
+
+  /**
+   * PATCH /api/v1/admin/drivers/:id/status
+   * Updates driver account status (e.g. SUSPENDED, ACTIVE) with safety invariants (ADM-009)
+   */
+  public async updateDriverStatus(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.updateDriverStatus(id, req.body);
+      sendSuccess(res, result, 'Driver status updated successfully.', 200);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
 }
+

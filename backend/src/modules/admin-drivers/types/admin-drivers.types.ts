@@ -374,6 +374,52 @@ export interface ReviewDriverDocumentResult {
 }
 
 // ==============================================================================
+// ADM-009: Driver Status Transition DTOs
+// ==============================================================================
+
+/**
+ * Incoming Request DTO for PATCH /api/v1/admin/drivers/:id/status
+ */
+export interface UpdateDriverStatusDto {
+  status: DriverStatus;
+  reason?: string | null;
+}
+
+/**
+ * Persistence input for atomic repository execution
+ */
+export interface UpdateDriverStatusPersistenceInput {
+  driverId: string;
+  targetStatus: DriverStatus;
+  reason?: string | null;
+  adminId?: string | null;
+}
+
+/**
+ * Transactional result returned by repository
+ */
+export interface UpdateDriverStatusPersistenceResult {
+  driver: AdminDriverEntity;
+  previousStatus: DriverStatus;
+  newStatus: DriverStatus;
+  revokedSessionsCount: number;
+  reason?: string | null;
+  updatedAt: Date;
+}
+
+/**
+ * Final Service & Controller response DTO
+ */
+export interface UpdateDriverStatusResult {
+  driver: AdminDriverResponseDto;
+  previousStatus: DriverStatus;
+  newStatus: DriverStatus;
+  revokedSessionsCount: number;
+  reason?: string | null;
+  updatedAt: Date;
+}
+
+// ==============================================================================
 // Repository Contract Interface: IAdminDriversRepository
 // ==============================================================================
 
@@ -410,6 +456,32 @@ export interface IAdminDriversRepository {
     reviewedAt: Date,
     promoteToActive: boolean
   ): Promise<{ document: AdminDriverDocumentEntity; updatedDriverStatus?: DriverStatus }>;
+
+  // ==============================================================================
+  // ADM-009: Driver Status Transition Desk Contracts
+  // ==============================================================================
+
+  /**
+   * Counts active trips (ASSIGNED or ONGOING) assigned to the driver.
+   * Suspension must be rejected if count > 0.
+   */
+  findActiveTripsCountByDriverId(driverId: string): Promise<number>;
+
+  /**
+   * Atomically marks all active refresh tokens for the driver as revoked.
+   * Returns count of revoked tokens.
+   */
+  revokeDriverSessions(driverId: string): Promise<number>;
+
+  /**
+   * Transactional status transition:
+   * 1. Updates driver status to targetStatus
+   * 2. If targetStatus === SUSPENDED, revokes all active driver refresh tokens
+   * 3. Formulates structured audit log
+   */
+  updateDriverStatusWithAudit(
+    input: UpdateDriverStatusPersistenceInput
+  ): Promise<UpdateDriverStatusPersistenceResult>;
 }
 
 // ==============================================================================
@@ -429,6 +501,14 @@ export interface IAdminDriversService {
     documentType: DriverDocumentType,
     dto: ReviewDriverDocumentDto
   ): Promise<ReviewDriverDocumentResult>;
+
+  // ==============================================================================
+  // ADM-009: Driver Status Transition
+  // ==============================================================================
+  updateDriverStatus(
+    driverId: string,
+    dto: UpdateDriverStatusDto
+  ): Promise<UpdateDriverStatusResult>;
 }
 
 // ==============================================================================
@@ -439,4 +519,5 @@ export interface IAdminDriversController {
   createDriver(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getDriverDocuments(req: Request, res: Response, next?: NextFunction): Promise<void>;
   reviewDriverDocument(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  updateDriverStatus(req: Request, res: Response, next?: NextFunction): Promise<void>;
 }

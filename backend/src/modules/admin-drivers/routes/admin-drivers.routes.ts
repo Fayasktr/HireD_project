@@ -15,6 +15,8 @@ import {
   driverIdParamSchema,
   reviewDocumentParamsSchema,
   reviewDriverDocumentSchema,
+  updateDriverStatusParamsSchema,
+  updateDriverStatusSchema,
 } from '../validations/admin-drivers.validation.js';
 import {
   honeypotTrap,
@@ -49,5 +51,15 @@ export function createAdminDriversRouter(controller: IAdminDriversController): R
     (req, res, next) => controller.reviewDriverDocument(req, res, next)
   );
 
+  // ADM-009 PATCH Driver Status Transition Desk
+  router.patch(
+    '/:id/status',
+    validateParams(updateDriverStatusParamsSchema),
+    honeypotTrap,
+    validateBody(updateDriverStatusSchema),
+    (req, res, next) => controller.updateDriverStatus(req, res, next)
+  );
+
   return router;
 }
+

@@ -18,12 +18,16 @@ import {
   DriverDocumentType,
   DriverStatus,
   IAdminDriversRepository,
+  UpdateDriverStatusPersistenceInput,
+  UpdateDriverStatusPersistenceResult,
 } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 import { DuplicateError, NotFoundError } from '../../src/shared/errors/app.error.js';
 
 export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
   public drivers = new Map<string, AdminDriverEntity>();
   public documents = new Map<string, AdminDriverDocumentEntity>();
+  public activeTripsCountByDriver = new Map<string, number>();
+  public refreshTokensByDriver = new Map<string, Array<{ id: string; isRevoked: boolean }>>();
 
   public async findByPhone(phone: string): Promise<AdminDriverEntity | null> {
     for (const driver of this.drivers.values()) {
@@ -246,4 +250,80 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
   public seedDriver(driver: AdminDriverEntity): void {
     this.drivers.set(driver.id, driver);
   }
+
+  // ==============================================================================
+  // ADM-009: Driver Status Transition Test Double Methods
+  // ==============================================================================
+
+  public async findActiveTripsCountByDriverId(driverId: string): Promise<number> {
+    return this.activeTripsCountByDriver.get(driverId) ?? 0;
+  }
+
+  public async revokeDriverSessions(driverId: string): Promise<number> {
+    const tokens = this.refreshTokensByDriver.get(driverId) || [];
+    let revoked = 0;
+    for (const t of tokens) {
+      if (!t.isRevoked) {
+        t.isRevoked = true;
+        revoked++;
+      }
+    }
+    return revoked;
+  }
+
+  public async updateDriverStatusWithAudit(
+    input: UpdateDriverStatusPersistenceInput
+  ): Promise<UpdateDriverStatusPersistenceResult> {
+    const existing = this.drivers.get(input.driverId);
+    if (!existing) {
+      throw new NotFoundError('Driver', input.driverId);
+    }
+
+    const previousStatus = existing.status;
+    let revokedSessionsCount = 0;
+
+    if (input.targetStatus === DriverStatus.SUSPENDED) {
+      revokedSessionsCount = await this.revokeDriverSessions(input.driverId);
+    }
+
+    const updated = new AdminDriverEntity({
+      id: existing.id,
+      driverCode: existing.driverCode,
+      fullName: existing.fullName,
+      email: existing.email,
+      phone: existing.phone,
+      passwordHash: existing.passwordHash,
+      status: input.targetStatus,
+      district: existing.district,
+      pincode: existing.pincode,
+      locality: existing.locality,
+      vehicleType: existing.vehicleType,
+      vehicleNumber: existing.vehicleNumber,
+      vehicleModel: existing.vehicleModel,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+    });
+
+    this.drivers.set(input.driverId, updated);
+
+    return {
+      driver: updated,
+      previousStatus,
+      newStatus: input.targetStatus,
+      revokedSessionsCount,
+      reason: input.reason?.trim() ?? null,
+      updatedAt: updated.updatedAt,
+    };
+  }
+
+  public seedActiveTrips(driverId: string, count: number): void {
+    this.activeTripsCountByDriver.set(driverId, count);
+  }
+
+  public seedRefreshToken(driverId: string, isRevoked = false): void {
+    const list = this.refreshTokensByDriver.get(driverId) || [];
+    list.push({ id: randomUUID(), isRevoked });
+    this.refreshTokensByDriver.set(driverId, list);
+  }
 }
+

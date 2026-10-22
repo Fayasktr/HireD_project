@@ -28,6 +28,8 @@ import {
   AdminDriverKYCOverviewDto,
   ReviewDriverDocumentDto,
   ReviewDriverDocumentResult,
+  UpdateDriverStatusDto,
+  UpdateDriverStatusResult,
   IAdminDriversRepository,
   IAdminDriversService,
 } from '../types/admin-drivers.types.js';
@@ -349,4 +351,105 @@ export class AdminDriversService implements IAdminDriversService {
       allSlotsApproved: willAllSlotsBeApproved,
     };
   }
+
+  // ==============================================================================
+  // ADM-009: Driver Account Suspension & Status Transition Desk
+  // ==============================================================================
+
+  /**
+   * PATCH /api/v1/admin/drivers/:id/status
+   * Transitions a driver's lifecycle status with safety invariants and session revocation.
+   */
+  public async updateDriverStatus(
+    driverId: string,
+    dto: UpdateDriverStatusDto
+  ): Promise<UpdateDriverStatusResult> {
+    // 1. Invariant 1: Driver Existence Check (404)
+    const driver = await this.repository.findById(driverId);
+    if (!driver) {
+      throw new NotFoundError('Driver', driverId);
+    }
+
+    // 2. Invariant 2: Idempotency Guard (400)
+    if (driver.status === dto.status) {
+      throw new BadRequestError(`Driver is already in ${dto.status} status.`);
+    }
+
+    // 3. Invariant 5: Regressive / Illegal Transition Invalidation (400)
+    if (dto.status === DriverStatus.PENDING_ONBOARDING) {
+      throw new BadRequestError('Transition to PENDING_ONBOARDING is not permitted.');
+    }
+    if (dto.status === DriverStatus.PENDING_REVIEW) {
+      throw new BadRequestError(
+        `Transition from ${driver.status} to PENDING_REVIEW is not permitted via status desk.`
+      );
+    }
+
+    // 4. Invariant 3: Suspension Safety & Session Invalidation (400)
+    if (dto.status === DriverStatus.SUSPENDED) {
+      if (!dto.reason || dto.reason.trim().length < 10) {
+        throw new BadRequestError(
+          'Reason is mandatory and must be at least 10 characters when suspending a driver'
+        );
+      }
+
+      const activeTripsCount = await this.repository.findActiveTripsCountByDriverId(driverId);
+      if (activeTripsCount > 0) {
+        throw new BadRequestError('Cannot suspend driver with active ongoing trip in progress');
+      }
+    }
+
+    // 5. Invariant 4: Activation KYC Compliance (400)
+    if (dto.status === DriverStatus.ACTIVE) {
+      const documents = await this.repository.findDocumentsByDriverId(driverId);
+      const approvedSlots = new Set<string>();
+      for (const doc of documents) {
+        if (doc.status === DriverDocumentStatus.APPROVED) {
+          approvedSlots.add(`${doc.documentType}_${doc.side}`);
+        }
+      }
+
+      const isFullyCompliant = REQUIRED_KYC_SLOTS.every((slot) =>
+        approvedSlots.has(`${slot.documentType}_${slot.side}`)
+      );
+
+      if (!isFullyCompliant) {
+        throw new BadRequestError(
+          'Cannot activate driver: KYC compliance incomplete. All 6 mandatory document slots must be APPROVED.'
+        );
+      }
+    }
+
+    // 6. Relational ACID & Atomic Persistence
+    const result = await this.repository.updateDriverStatusWithAudit({
+      driverId,
+      targetStatus: dto.status,
+      reason: dto.reason?.trim() ?? null,
+    });
+
+    // 7. Structured Audit Logging
+    logger.info(
+      {
+        audit: true,
+        event: 'DRIVER_STATUS_TRANSITION',
+        driverId,
+        driverCode: driver.driverCode,
+        previousStatus: driver.status,
+        newStatus: dto.status,
+        reason: dto.reason?.trim() ?? null,
+        revokedSessionsCount: result.revokedSessionsCount,
+      },
+      'Driver account status transitioned by administrator'
+    );
+
+    return {
+      driver: result.driver.toJSON(),
+      previousStatus: result.previousStatus,
+      newStatus: result.newStatus,
+      revokedSessionsCount: result.revokedSessionsCount,
+      reason: result.reason ?? null,
+      updatedAt: result.updatedAt,
+    };
+  }
 }
+

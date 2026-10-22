@@ -46,8 +46,7 @@ export const DriversTable: React.FC<DriversTableProps> = ({
           <div
             key={driver.id}
             data-testid={`driver-card-${driver.id}`}
-            onClick={() => onSelectDriver(driver)}
-            className="w-full bg-surface border border-border hover:border-primary/40 hover:shadow-md rounded-2xl p-5 sm:p-6 transition-all cursor-pointer flex flex-col lg:flex-row lg:items-center justify-between gap-5 group"
+            className="w-full bg-surface border border-border rounded-2xl p-5 sm:p-6 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-5"
           >
             {/* Grid of Essential Driver Details */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 flex-1 items-center">
@@ -71,7 +70,7 @@ export const DriversTable: React.FC<DriversTableProps> = ({
                 </div>
 
                 <div className="flex items-center gap-1.5 mt-2">
-                  <div className="font-bold text-text text-base group-hover:text-primary transition-colors truncate">
+                  <div className="font-bold text-text text-base truncate">
                     {driver.fullName}
                   </div>
                   {driver.isOnline && (
@@ -137,13 +136,10 @@ export const DriversTable: React.FC<DriversTableProps> = ({
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onSelectDriver(driver)
-                }}
+                onClick={() => onSelectDriver(driver)}
                 className="text-xs font-semibold hover:bg-purple-50 hover:text-primary hover:border-purple-200"
               >
-                360 Profile
+                View Profile
                 <ChevronRight className="w-3.5 h-3.5 ml-1" />
               </Button>
             </div>

@@ -126,15 +126,28 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       })
     })
 
+    it('does not open drawer when clicking on the driver card body itself', async () => {
+      const user = userEvent.setup()
+      renderApp('/drivers')
+
+      expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
+
+      const card = screen.getByText('DRV-1001').closest('[data-testid^="driver-card"]') as HTMLElement
+      await user.click(card)
+
+      // Drawer should not be opened
+      expect(screen.queryByRole('heading', { name: 'Sunil Kulkarni' })).not.toBeInTheDocument()
+    })
+
     it('opens Driver 360 drawer and inspects overview, KYC documents, and availability calendar', async () => {
       const user = userEvent.setup()
       renderApp('/drivers')
 
       expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
 
-      // Find card for Sunil Kulkarni and click 360 Profile
+      // Find card for Sunil Kulkarni and click View Profile
       const card = screen.getByText('DRV-1001').closest('[data-testid^="driver-card"]') as HTMLElement
-      const profileButton = within(card).getByRole('button', { name: /360 Profile/i })
+      const profileButton = within(card).getByRole('button', { name: /View Profile/i })
       await user.click(profileButton)
 
       // Drawer opens with driver heading & details
@@ -160,9 +173,9 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
 
       expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
 
-      // Open Sunil Kulkarni 360 Profile drawer
+      // Open Sunil Kulkarni View Profile drawer
       const card = screen.getByText('DRV-1001').closest('[data-testid^="driver-card"]') as HTMLElement
-      const profileBtn = within(card).getByRole('button', { name: /360 Profile/i })
+      const profileBtn = within(card).getByRole('button', { name: /View Profile/i })
       await user.click(profileBtn)
 
       // In drawer footer, click Suspend Account
@@ -201,7 +214,7 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       // Rajesh Varma is suspended by default
       expect(await screen.findByText('Rajesh Varma')).toBeInTheDocument()
       const card = screen.getByText('DRV-1003').closest('[data-testid^="driver-card"]') as HTMLElement
-      const profileBtn = within(card).getByRole('button', { name: /360 Profile/i })
+      const profileBtn = within(card).getByRole('button', { name: /View Profile/i })
       await user.click(profileBtn)
 
       // In drawer footer, click Reactivate Driver

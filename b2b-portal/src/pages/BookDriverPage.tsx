@@ -23,6 +23,7 @@ import {
 } from '../services/vehicleService';
 import { toast } from '../store/useToastStore';
 import { useDashboardCountsActions } from '../hooks/useDashboardCounts';
+import { addTripRequestToCache, updateTripRequestInCache } from '../hooks/useTripRequests';
 
 // Shell Navigation Components
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
@@ -116,7 +117,7 @@ export const BookDriverPage: React.FC = () => {
   const company = useAuthStore((state) => state.company);
   const accessToken = useAuthStore((state) => state.accessToken);
   const logout = useAuthStore((state) => state.logout);
-  const { invalidateCounts } = useDashboardCountsActions();
+  const { incrementPendingRequests } = useDashboardCountsActions();
 
   // Live Trip Request Query if editRequestId is present in URL
   const editRequestQuery = useQuery({
@@ -511,7 +512,8 @@ export const BookDriverPage: React.FC = () => {
 
       if (editRequestId) {
         try {
-          tripRequest = await updateTripRequestApi(editRequestId, payload);
+          const updateRes = await updateTripRequestApi(editRequestId, payload);
+          tripRequest = updateRes.data?.tripRequest;
           status = tripRequest?.status || 'RECEIVED';
         } catch (updateErr) {
           console.warn('[BookDriverPage] updateTripRequestApi failed, falling back to createTripRequestApi:', updateErr);
@@ -519,9 +521,9 @@ export const BookDriverPage: React.FC = () => {
           tripRequest = response.data?.tripRequest;
           status = tripRequest?.status || 'RECEIVED';
         }
-        await queryClient.invalidateQueries({ queryKey: ['tripRequests'] });
-        await queryClient.invalidateQueries({ queryKey: ['tripRequestDetails', editRequestId] });
-        invalidateCounts();
+        if (tripRequest) {
+          updateTripRequestInCache(queryClient, tripRequest);
+        }
         setSearchParams({});
       } else if (activeDraftId) {
         try {
@@ -537,10 +539,20 @@ export const BookDriverPage: React.FC = () => {
         await queryClient.invalidateQueries({ queryKey: ['draftTripRequests'] });
         await draftsQuery.refetch();
         setActiveDraftId(null);
+        if (tripRequest) {
+          addTripRequestToCache(queryClient, tripRequest);
+        }
+        // Direct in-memory badge count update: pending requests + 1 (no API fetch)
+        incrementPendingRequests(1);
       } else {
         const response = await createTripRequestApi(payload);
         tripRequest = response.data?.tripRequest;
         status = tripRequest?.status || 'RECEIVED';
+        if (tripRequest) {
+          addTripRequestToCache(queryClient, tripRequest);
+        }
+        // Direct in-memory badge count update: pending requests + 1 (no API fetch)
+        incrementPendingRequests(1);
       }
 
       const orderRef = tripRequest?.code || tripRequest?.id || `#ORD-${Math.floor(8000 + Math.random() * 1000)}`;
@@ -561,9 +573,6 @@ export const BookDriverPage: React.FC = () => {
       setSubmittedStatus(status);
       setSuccessModalOpen(true);
       resetForm();
-
-      // Invalidate sidebar badge counts after a new trip request is created
-      invalidateCounts();
 
       toast.success(
         editRequestId

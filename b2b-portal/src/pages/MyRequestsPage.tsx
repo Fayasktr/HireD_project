@@ -15,12 +15,15 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { getCompanyProfileApi } from '../services/authService';
-import { useTripRequests } from '../hooks/useTripRequests';
+import { useTripRequests, useTripRequestMutations } from '../hooks/useTripRequests';
 import { useCompanyVehicles } from '../hooks/useVehicles';
 import { useDebounce } from '../hooks/useDebounce';
 import { ROUTES } from '../routes/paths';
 import { toast } from '../store/useToastStore';
-import type { GetTripRequestsQueryParams } from '../services/tripRequestService';
+import {
+  TripRequestApiError,
+  type GetTripRequestsQueryParams,
+} from '../services/tripRequestService';
 
 // Layout shell components
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
@@ -30,10 +33,10 @@ import { DashboardTopbar } from '../components/dashboard/DashboardTopbar';
 import { Pagination } from '../components/ui/Pagination';
 
 // My Requests domain components
-import { ProtocolBanner } from '../components/my-requests/ProtocolBanner';
 import { RequestCard } from '../components/my-requests/RequestCard';
 import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDrawer';
 import { EditTripRequestModal } from '../components/my-requests/EditTripRequestModal';
+import { DeleteTripRequestModal } from '../components/my-requests/DeleteTripRequestModal';
 import {
   RequestFiltersDrawer,
   type FilterValues,
@@ -95,8 +98,12 @@ export const MyRequestsPage: React.FC = () => {
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
   const [selectedRequestSnapshot, setSelectedRequestSnapshot] = useState<TransportationRequestItem | null>(null);
 
-  // Edit Modal State
+  // Edit & Delete Modal States
   const [editTarget, setEditTarget] = useState<TransportationRequestItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<TransportationRequestItem | null>(null);
+
+  // React Query Mutations for Trip Requests (SOLID DIP)
+  const { deleteTripRequest, isDeleting } = useTripRequestMutations();
 
   // Query & Filters State
   const [selectedStatusTab, setSelectedStatusTab] = useState<RequestStatus>('ALL');
@@ -236,9 +243,28 @@ export const MyRequestsPage: React.FC = () => {
   };
 
   const handleCancelRequest = (req: TransportationRequestItem) => {
-    toast.info(`Request ${req.refCode} cancellation initiated with Operations Desk.`);
-    setSelectedRequestId(null);
-    setSelectedRequestSnapshot(null);
+    // Open the confirmation modal to delete the unaccepted submitted request
+    setDeleteTarget(req);
+  };
+
+  const handleConfirmDelete = async (req: TransportationRequestItem) => {
+    try {
+      const response = await deleteTripRequest(req.id);
+      toast.success(response.message || `Trip request ${req.refCode} has been cancelled.`, 'Request Cancelled');
+      setDeleteTarget(null);
+
+      // If the drawer was viewing this request, close it
+      if (selectedRequestId === req.id) {
+        setSelectedRequestId(null);
+        setSelectedRequestSnapshot(null);
+      }
+    } catch (err) {
+      const message =
+        err instanceof TripRequestApiError
+          ? err.message
+          : (err as Error)?.message || 'Failed to cancel trip request. Please try again.';
+      toast.error(message, 'Cancellation Failed');
+    }
   };
 
   const handleTrackInActiveTrips = (req: TransportationRequestItem) => {
@@ -311,7 +337,7 @@ export const MyRequestsPage: React.FC = () => {
 
       {/* 2. Main Area */}
       <div className="dashboard-main-area">
-        {/* Topbar with exact Breadcrumbs */}
+        {/* Topbar */}
         <DashboardTopbar
           companyName={companyName}
           userRole={userRole}
@@ -320,17 +346,12 @@ export const MyRequestsPage: React.FC = () => {
           onSignOut={handleSignOut}
           onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
           onOpenHelp={() => alert('HireD Priority Corporate Desk: 24/7 dedicated support')}
-          breadcrumbs={[
-            { label: 'Dashboard' },
-            { label: 'Transportation' },
-            { label: 'My Requests', active: true },
-          ]}
         />
 
         {/* Content Container */}
         <main className="dashboard-content-container">
           <div className="requests-page-container">
-            {/* 1. Header Section */}
+            {/* Header Section */}
             <div className="requests-header-row">
               <div className="requests-title-group">
                 <div className="requests-title-with-badge">
@@ -354,10 +375,7 @@ export const MyRequestsPage: React.FC = () => {
               </button>
             </div>
 
-            {/* 2. Executive Protocol Banner */}
-            <ProtocolBanner />
-
-            {/* 3. Search and Action Filters Toolbar */}
+            {/* Search and Action Filters Toolbar */}
             <div className="requests-toolbar-card">
               <div className="requests-search-box">
                 {isSearching ? (
@@ -719,9 +737,17 @@ export const MyRequestsPage: React.FC = () => {
         request={editTarget}
         onClose={() => setEditTarget(null)}
         onSuccess={() => {
-          refetchRequests();
           setEditTarget(null);
         }}
+      />
+
+      {/* 6. Delete Trip Request Confirmation Modal (DELETE /api/v1/company/trip-requests/:id) */}
+      <DeleteTripRequestModal
+        isOpen={deleteTarget !== null}
+        request={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+        isDeleting={isDeleting}
       />
     </div>
   );

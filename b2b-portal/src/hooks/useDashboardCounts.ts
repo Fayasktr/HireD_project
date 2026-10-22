@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import {
   getDashboardCountsApi,
@@ -7,9 +7,55 @@ import {
 
 /**
  * Stable query key for sidebar badge counts.
- * All invalidations must target this key.
+ * All invalidations and cache updates must target this key.
  */
 export const DASHBOARD_COUNTS_QUERY_KEY = ['dashboardCounts'] as const;
+
+/**
+ * Updates the dashboard counts in-memory cache directly by incrementing the pendingRequestsCount.
+ * Prevents redundant GET /api/v1/company/dashboard/counts network calls.
+ */
+export function incrementPendingRequestsCountInCache(
+  queryClient: QueryClient,
+  incrementBy = 1
+) {
+  queryClient.setQueriesData<DashboardCountsData>(
+    { queryKey: DASHBOARD_COUNTS_QUERY_KEY },
+    (oldData) => {
+      if (!oldData) {
+        return {
+          pendingRequestsCount: Math.max(0, incrementBy),
+          activeTripsCount: 0,
+          fleetCount: 0,
+        };
+      }
+      return {
+        ...oldData,
+        pendingRequestsCount: Math.max(0, (oldData.pendingRequestsCount ?? 0) + incrementBy),
+      };
+    }
+  );
+}
+
+/**
+ * Updates the dashboard counts in-memory cache directly by decrementing the pendingRequestsCount.
+ * Prevents redundant GET /api/v1/company/dashboard/counts network calls.
+ */
+export function decrementPendingRequestsCountInCache(
+  queryClient: QueryClient,
+  decrementBy = 1
+) {
+  queryClient.setQueriesData<DashboardCountsData>(
+    { queryKey: DASHBOARD_COUNTS_QUERY_KEY },
+    (oldData) => {
+      if (!oldData) return oldData;
+      return {
+        ...oldData,
+        pendingRequestsCount: Math.max(0, (oldData.pendingRequestsCount ?? 0) - decrementBy),
+      };
+    }
+  );
+}
 
 /**
  * useDashboardCounts
@@ -20,7 +66,7 @@ export const DASHBOARD_COUNTS_QUERY_KEY = ['dashboardCounts'] as const;
  * Strategy:
  * - staleTime: Infinity  → never auto-refetches (no polling)
  * - refetchOnWindowFocus: false, refetchOnReconnect: false
- * - Cache invalidated explicitly by user actions (new trip, cancel, accept, vehicle CRUD)
+ * - Cache invalidated or mutated in-place by user actions
  *
  * Called internally by DashboardSidebar only — no prop-drilling needed.
  */
@@ -45,12 +91,10 @@ export function useDashboardCounts() {
 /**
  * useDashboardCountsActions
  *
- * Provides a single `invalidateCounts()` function to call after any
- * user action that should update the sidebar badges:
- *   - New trip request submitted
- *   - Trip request cancelled
- *   - Trip request accepted / status changed
- *   - Vehicle added / updated / deleted
+ * Provides actions to manipulate sidebar badges:
+ *   - incrementPendingRequests(by) → in-memory cache update (no API fetch)
+ *   - decrementPendingRequests(by) → in-memory cache update (no API fetch)
+ *   - invalidateCounts() → explicit API refetch if needed
  */
 export function useDashboardCountsActions() {
   const queryClient = useQueryClient();
@@ -59,5 +103,18 @@ export function useDashboardCountsActions() {
     return queryClient.invalidateQueries({ queryKey: DASHBOARD_COUNTS_QUERY_KEY });
   };
 
-  return { invalidateCounts };
+  const incrementPendingRequests = (by = 1) => {
+    incrementPendingRequestsCountInCache(queryClient, by);
+  };
+
+  const decrementPendingRequests = (by = 1) => {
+    decrementPendingRequestsCountInCache(queryClient, by);
+  };
+
+  return {
+    invalidateCounts,
+    incrementPendingRequests,
+    decrementPendingRequests,
+  };
 }
+

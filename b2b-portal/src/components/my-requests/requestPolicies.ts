@@ -40,3 +40,13 @@ export function canCancelRequest(request?: TransportationRequestItem | null): bo
   if (!request) return false;
   return isReceivedStatus(request.status, request.rawApiData?.status);
 }
+
+/**
+ * Determines whether an unaccepted submitted trip request can be deleted.
+ * Rule: Only submitted requests with status 'RECEIVED' can be deleted.
+ * Cannot be deleted once accepted, assigned to an active trip, or in draft state.
+ */
+export function canDeleteRequest(request?: TransportationRequestItem | null): boolean {
+  if (!request) return false;
+  return isReceivedStatus(request.status, request.rawApiData?.status);
+}

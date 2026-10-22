@@ -482,3 +482,163 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Map Location Picker Integration Styles */
+.etrm-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.etrm-map-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #4f46e5;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.etrm-map-pick-btn:hover {
+  background: #e0e7ff;
+  border-color: #a5b4fc;
+  color: #4338ca;
+  transform: translateY(-0.5px);
+}
+
+.etrm-map-pick-btn.emerald {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #059669;
+}
+
+.etrm-map-pick-btn.emerald:hover {
+  background: #d1fae5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
+.etrm-input-action-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+/* Interactive clickable fields (Location & DateTime) */
+.etrm-clickable-field {
+  cursor: pointer;
+  border-radius: 10px;
+  outline: none;
+  transition: all 0.15s ease;
+}
+
+.etrm-clickable-field.disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.etrm-input-clickable {
+  cursor: pointer !important;
+}
+
+.etrm-clickable-field:hover:not(.disabled) .etrm-input-clickable {
+  border-color: #a5b4fc;
+  background: #ffffff;
+}
+
+.etrm-clickable-field:hover:not(.disabled) .etrm-input-clickable.emerald-focus {
+  border-color: #6ee7b7;
+  background: #ffffff;
+}
+
+.etrm-clickable-field:hover:not(.disabled) .etrm-input-action-icon-btn {
+  background: #eef2ff;
+  color: #4338ca;
+  transform: translateY(-50%) scale(1.08);
+}
+
+.etrm-clickable-field:hover:not(.disabled) .etrm-input-action-icon-btn.emerald {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.etrm-clickable-field:focus-visible {
+  outline: none;
+}
+
+.etrm-clickable-field:focus-visible .etrm-input-clickable {
+  border-color: #6366f1;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+}
+
+.etrm-clickable-field:focus-visible .etrm-input-clickable.emerald-focus {
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+}
+
+/* Native Webkit Date & Time Picker Indicator Polish */
+input[type="date"].etrm-input,
+input[type="time"].etrm-input {
+  cursor: pointer;
+}
+
+input[type="date"].etrm-input::-webkit-calendar-picker-indicator,
+input[type="time"].etrm-input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.75;
+  padding: 3px;
+  border-radius: 6px;
+  transition: opacity 0.15s, transform 0.15s, background-color 0.15s;
+}
+
+input[type="date"].etrm-input::-webkit-calendar-picker-indicator:hover,
+input[type="time"].etrm-input::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+  background-color: #eef2ff;
+  transform: scale(1.1);
+}
+
+.etrm-input-with-action {
+  padding-right: 42px !important;
+}
+
+.etrm-input-action-icon-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: transparent;
+  border: none;
+  color: #6366f1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.1s;
+}
+
+.etrm-input-action-icon-btn:hover {
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.etrm-input-action-icon-btn.emerald {
+  color: #10b981;
+}
+
+.etrm-input-action-icon-btn.emerald:hover {
+  background: #ecfdf5;
+  color: #047857;
+}

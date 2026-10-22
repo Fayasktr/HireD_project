@@ -1,27 +1,33 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
-  MapPin,
   Calendar,
   Clock,
-  Car,
   FileText,
   Loader2,
   AlertCircle,
   CheckCircle2,
-  ChevronDown,
-  Check,
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { TripRequestData } from '../../services/tripRequestService';
 import {
   updateTripRequestApi,
-  getTripRequestByIdApi,
   TripRequestApiError,
 } from '../../services/tripRequestService';
 import { useCompanyVehicles } from '../../hooks/useVehicles';
-import { useDashboardCountsActions } from '../../hooks/useDashboardCounts';
+import {
+  useTripRequestDetails,
+  updateTripRequestInCache,
+} from '../../hooks/useTripRequests';
 import { toast } from '../../store/useToastStore';
+import { LocationPickerModal } from '../booking/LocationPickerModal';
+import { LocationField } from './LocationField';
+import { DateTimeField } from './DateTimeField';
+import { VehicleSelectField } from './VehicleSelectField';
+import {
+  useEditTripRequestForm,
+  getTodayLocalDateStr,
+} from './useEditTripRequestForm';
 import type { TransportationRequestItem } from './myRequestsTypes';
 import './editTripRequestModal.css';
 
@@ -32,96 +38,17 @@ export interface EditTripRequestModalProps {
   onSuccess: () => void;
 }
 
-interface EditFormState {
-  pickupAddress: string;
-  dropAddress: string;
-  date: string;
-  time: string;
-  vehicleId: string;
-  note: string;
-}
-
-interface EditFormErrors {
-  pickupAddress?: string;
-  dropAddress?: string;
-  date?: string;
-  time?: string;
-  vehicleId?: string;
-  note?: string;
-}
-
-function getTodayLocalDateStr(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
-
-function parseScheduledAt(scheduledAt?: string): { date: string; time: string } {
-  if (!scheduledAt) return { date: '', time: '' };
-  try {
-    const d = new Date(scheduledAt);
-    if (isNaN(d.getTime())) return { date: '', time: '' };
-    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    return { date, time };
-  } catch {
-    return { date: '', time: '' };
-  }
-}
-
-function deriveInitialFormState(raw: TripRequestData): EditFormState {
-  const { date, time } = parseScheduledAt(raw.scheduledAt);
-  return {
-    pickupAddress: raw.pickupAddress || '',
-    dropAddress: raw.dropAddress || '',
-    date,
-    time,
-    vehicleId: raw.vehicleId || '',
-    note: raw.notes || '',
-  };
-}
-
-function validateEditForm(form: EditFormState): EditFormErrors {
-  const errors: EditFormErrors = {};
-  const today = getTodayLocalDateStr();
-
-  if (!form.pickupAddress.trim()) {
-    errors.pickupAddress = 'Pickup address is required.';
-  }
-  if (!form.dropAddress.trim()) {
-    errors.dropAddress = 'Drop address is required.';
-  }
-  if (!form.date) {
-    errors.date = 'Reporting date is required.';
-  } else if (form.date < today) {
-    errors.date = 'Reporting date must be today or a future date.';
-  }
-  if (!form.time) {
-    errors.time = 'Reporting time is required.';
-  } else if (form.date === today) {
-    const now = new Date();
-    const [h, m] = form.time.split(':').map(Number);
-    if (!isNaN(h) && !isNaN(m)) {
-      const selectedMinutes = h * 60 + m;
-      const currentMinutes = now.getHours() * 60 + now.getMinutes();
-      if (selectedMinutes <= currentMinutes) {
-        errors.time = 'Reporting time must be after the current time for today.';
-      }
-    }
-  }
-  if (!form.vehicleId) {
-    errors.vehicleId = 'Please select a vehicle from your company fleet.';
-  }
-  if (form.note && form.note.trim().length > 0) {
-    const trimmed = form.note.trim();
-    if (trimmed.length < 3) {
-      errors.note = 'Special notes must be at least 3 characters.';
-    } else if (trimmed.length > 500) {
-      errors.note = 'Special notes cannot exceed 500 characters.';
-    }
-  }
-  return errors;
-}
-
+/**
+ * EditTripRequestModal
+ * Follows SOLID Principles:
+ * - Single Responsibility Principle (SRP): Modal coordinates dialog lifecycle and server sync;
+ *   field rendering is delegated to LocationField, DateTimeField, and VehicleSelectField;
+ *   form validation and state are delegated to useEditTripRequestForm.
+ * - Open/Closed Principle (OCP): Fields can be extended via props (themes, icons, constraints) without editing code.
+ * - Liskov Substitution Principle (LSP): Modular field components conform to standard accessible HTML/React contracts.
+ * - Interface Segregation Principle (ISP): Each field receives only the props it needs.
+ * - Dependency Inversion Principle (DIP): Components depend on callback abstractions rather than hardcoded DOM/API logic.
+ */
 export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
   isOpen,
   request,
@@ -129,115 +56,116 @@ export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
   onSuccess,
 }) => {
   const queryClient = useQueryClient();
-  const { invalidateCounts } = useDashboardCountsActions();
   const { data: vehicles = [], isLoading: isLoadingVehicles } = useCompanyVehicles();
 
-  const [rawRequest, setRawRequest] = useState<TripRequestData | null>(null);
-  const [isFetchingRequest, setIsFetchingRequest] = useState(false);
-  const [fetchError, setFetchError] = useState<string | null>(null);
+  // Share authoritative single trip detail cache with RequestDetailsDrawer
+  const {
+    data: detailsResponse,
+    isLoading: isFetchingRequest,
+    isError,
+    error: detailsError,
+  } = useTripRequestDetails(request?.id, isOpen);
 
-  const [form, setForm] = useState<EditFormState>({
-    pickupAddress: '',
-    dropAddress: '',
-    date: '',
-    time: '',
-    vehicleId: '',
-    note: '',
-  });
-  const [errors, setErrors] = useState<EditFormErrors>({});
+  const rawRequest = detailsResponse?.data?.tripRequest || null;
+  const fetchError = isError
+    ? (detailsError as Error)?.message || 'Failed to fetch request details.'
+    : null;
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
-  const [isVehicleDropdownOpen, setIsVehicleDropdownOpen] = useState(false);
+  const [activePicker, setActivePicker] = useState<'pickup' | 'drop' | null>(null);
+
+  const {
+    form,
+    errors,
+    setField,
+    setPickupLocation,
+    setDropLocation,
+    resetForm,
+    validate,
+  } = useEditTripRequestForm();
 
   const selectedVehicle = vehicles.find((v) => v.id === form.vehicleId) || null;
 
+  // Initialize or reset form based on cached/fetched trip details
   useEffect(() => {
-    if (!isOpen || !request?.id) return;
-    let cancelled = false;
-    setIsFetchingRequest(true);
-    setFetchError(null);
-    setIsSuccess(false);
-    setErrors({});
-
-    getTripRequestByIdApi(request.id)
-      .then((res) => {
-        if (cancelled) return;
-        const raw = res?.data?.tripRequest;
-        if (raw) {
-          setRawRequest(raw);
-          setForm(deriveInitialFormState(raw));
-        } else {
-          setFetchError('Unable to load request details.');
-        }
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setFetchError((err as Error)?.message || 'Failed to fetch request details.');
-      })
-      .finally(() => {
-        if (!cancelled) setIsFetchingRequest(false);
-      });
-
-    return () => { cancelled = true; };
-  }, [isOpen, request?.id]);
-
-  useEffect(() => {
-    if (!isOpen) {
-      setRawRequest(null);
-      setForm({ pickupAddress: '', dropAddress: '', date: '', time: '', vehicleId: '', note: '' });
-      setErrors({});
+    if (isOpen && rawRequest) {
+      resetForm(rawRequest);
+      setIsSuccess(false);
+      setActivePicker(null);
+    } else if (!isOpen) {
+      resetForm(null);
       setIsSubmitting(false);
       setIsSuccess(false);
-      setFetchError(null);
-      setIsVehicleDropdownOpen(false);
+      setActivePicker(null);
     }
-  }, [isOpen]);
+  }, [isOpen, rawRequest, resetForm]);
 
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && activePicker === null) onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
-  const setField = useCallback(<K extends keyof EditFormState>(key: K, value: EditFormState[K]) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
-    setErrors((prev) => ({ ...prev, [key]: undefined }));
-  }, []);
+  }, [isOpen, activePicker, onClose]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rawRequest?.id) return;
 
-    const validationErrors = validateEditForm(form);
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors);
+    if (!validate()) {
       toast.error('Please fix the highlighted fields before saving.', 'Validation Error');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      await updateTripRequestApi(rawRequest.id, {
+      const response = await updateTripRequestApi(rawRequest.id, {
         tripType: 'POINT_TO_POINT',
         pickupAddress: form.pickupAddress.trim(),
-        pickupLatitude: rawRequest.pickupLatitude ?? 12.9716,
-        pickupLongitude: rawRequest.pickupLongitude ?? 77.5946,
+        pickupLatitude: form.pickupLatitude,
+        pickupLongitude: form.pickupLongitude,
         dropAddress: form.dropAddress.trim(),
-        dropLatitude: rawRequest.dropLatitude ?? 13.1986,
-        dropLongitude: rawRequest.dropLongitude ?? 77.7066,
+        dropLatitude: form.dropLatitude,
+        dropLongitude: form.dropLongitude,
         date: form.date,
         time: form.time,
         vehicleId: form.vehicleId,
-        draft: false,
-        ...(form.note.trim() ? { note: form.note.trim() } : {}),
+        ...(form.note.trim() ? { notes: form.note.trim() } : {}),
       });
 
-      await queryClient.invalidateQueries({ queryKey: ['tripRequests'] });
-      await queryClient.invalidateQueries({ queryKey: ['tripRequestDetails', rawRequest.id] });
-      invalidateCounts();
+      // Update in-memory TanStack Query cache directly with zero network GET refetches
+      const updatedTripFromApi = response?.data?.tripRequest;
+      const scheduledAtIso =
+        form.date && form.time
+          ? `${form.date}T${form.time}:00`
+          : rawRequest.scheduledAt;
+
+      const mergedTrip: TripRequestData = {
+        ...rawRequest,
+        ...(updatedTripFromApi || {}),
+        pickupAddress: form.pickupAddress.trim(),
+        pickupLatitude: form.pickupLatitude,
+        pickupLongitude: form.pickupLongitude,
+        dropAddress: form.dropAddress.trim(),
+        dropLatitude: form.dropLatitude,
+        dropLongitude: form.dropLongitude,
+        scheduledAt: scheduledAtIso,
+        notes: form.note.trim() || undefined,
+        ...(selectedVehicle
+          ? {
+              vehicleId: selectedVehicle.id,
+              vehicleType: selectedVehicle.vehicleType || rawRequest.vehicleType,
+              vehicleMakeAndModel: selectedVehicle.makeAndModel || rawRequest.vehicleMakeAndModel,
+              vehicleNumber: selectedVehicle.registrationNumber || rawRequest.vehicleNumber,
+              transmission: selectedVehicle.transmission || rawRequest.transmission,
+              fuelType: selectedVehicle.fuelType || rawRequest.fuelType,
+            }
+          : {}),
+      };
+
+      updateTripRequestInCache(queryClient, mergedTrip);
 
       setIsSuccess(true);
       toast.success(`Request ${rawRequest.code} updated successfully!`, 'Request Updated');
@@ -307,150 +235,71 @@ export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
           {!isFetchingRequest && !fetchError && !isSuccess && rawRequest && (
             <form id="etrm-form" onSubmit={handleSubmit} noValidate>
               <div className="etrm-form-grid">
-                {/* Pickup */}
-                <div className="etrm-field">
-                  <label htmlFor="etrm-pickup" className="etrm-label">
-                    <MapPin size={13} className="text-indigo-500" />
-                    Pickup Address <span className="etrm-required">*</span>
-                  </label>
-                  <input
-                    id="etrm-pickup"
-                    type="text"
-                    value={form.pickupAddress}
-                    onChange={(e) => setField('pickupAddress', e.target.value)}
-                    placeholder="Enter pickup address"
-                    className={`etrm-input${errors.pickupAddress ? ' etrm-input-error' : ''}`}
-                    disabled={isSubmitting}
-                  />
-                  {errors.pickupAddress && <span className="etrm-error-msg">{errors.pickupAddress}</span>}
-                </div>
+                {/* Pickup Address Field: Click field to open map (No "Select on Map" button) */}
+                <LocationField
+                  id="etrm-pickup"
+                  label="Pickup Address"
+                  value={form.pickupAddress}
+                  placeholder="Click to select pickup location on map..."
+                  error={errors.pickupAddress}
+                  disabled={isSubmitting}
+                  themeColor="indigo"
+                  onOpenMap={() => setActivePicker('pickup')}
+                />
 
-                {/* Drop */}
-                <div className="etrm-field">
-                  <label htmlFor="etrm-drop" className="etrm-label">
-                    <MapPin size={13} className="text-emerald-500" />
-                    Drop Address <span className="etrm-required">*</span>
-                  </label>
-                  <input
-                    id="etrm-drop"
-                    type="text"
-                    value={form.dropAddress}
-                    onChange={(e) => setField('dropAddress', e.target.value)}
-                    placeholder="Enter destination address"
-                    className={`etrm-input${errors.dropAddress ? ' etrm-input-error' : ''}`}
-                    disabled={isSubmitting}
-                  />
-                  {errors.dropAddress && <span className="etrm-error-msg">{errors.dropAddress}</span>}
-                </div>
+                {/* Drop Address Field: Click field to open map (No "Select on Map" button) */}
+                <LocationField
+                  id="etrm-drop"
+                  label="Drop Address"
+                  value={form.dropAddress}
+                  placeholder="Click to select destination on map..."
+                  error={errors.dropAddress}
+                  disabled={isSubmitting}
+                  themeColor="emerald"
+                  onOpenMap={() => setActivePicker('drop')}
+                />
 
-                {/* Date + Time */}
+                {/* Reporting Date & Reporting Time (Clicking field or button opens selector) */}
                 <div className="etrm-row-2col">
-                  <div className="etrm-field">
-                    <label htmlFor="etrm-date" className="etrm-label">
-                      <Calendar size={13} className="text-indigo-500" />
-                      Reporting Date <span className="etrm-required">*</span>
-                    </label>
-                    <input
-                      id="etrm-date"
-                      type="date"
-                      value={form.date}
-                      min={today}
-                      onChange={(e) => setField('date', e.target.value)}
-                      className={`etrm-input${errors.date ? ' etrm-input-error' : ''}`}
-                      disabled={isSubmitting}
-                    />
-                    {errors.date && <span className="etrm-error-msg">{errors.date}</span>}
-                  </div>
-                  <div className="etrm-field">
-                    <label htmlFor="etrm-time" className="etrm-label">
-                      <Clock size={13} className="text-indigo-500" />
-                      Reporting Time <span className="etrm-required">*</span>
-                    </label>
-                    <input
-                      id="etrm-time"
-                      type="time"
-                      value={form.time}
-                      onChange={(e) => setField('time', e.target.value)}
-                      className={`etrm-input${errors.time ? ' etrm-input-error' : ''}`}
-                      disabled={isSubmitting}
-                    />
-                    {errors.time && <span className="etrm-error-msg">{errors.time}</span>}
-                  </div>
+                  <DateTimeField
+                    id="etrm-date"
+                    type="date"
+                    label="Reporting Date"
+                    value={form.date}
+                    min={today}
+                    onChange={(val) => setField('date', val)}
+                    error={errors.date}
+                    disabled={isSubmitting}
+                    icon={<Calendar size={13} className="text-indigo-500" />}
+                  />
+
+                  <DateTimeField
+                    id="etrm-time"
+                    type="time"
+                    label="Reporting Time"
+                    value={form.time}
+                    onChange={(val) => setField('time', val)}
+                    error={errors.time}
+                    disabled={isSubmitting}
+                    icon={<Clock size={13} className="text-indigo-500" />}
+                  />
                 </div>
 
-                {/* Vehicle */}
-                <div className="etrm-field">
-                  <label className="etrm-label">
-                    <Car size={13} className="text-indigo-500" />
-                    Vehicle <span className="etrm-required">*</span>
-                  </label>
-                  <div className="etrm-vehicle-dropdown-wrap">
-                    <button
-                      type="button"
-                      className={`etrm-vehicle-trigger${errors.vehicleId ? ' etrm-input-error' : ''}`}
-                      onClick={() => setIsVehicleDropdownOpen((p) => !p)}
-                      disabled={isSubmitting || isLoadingVehicles}
-                      aria-haspopup="listbox"
-                      aria-expanded={isVehicleDropdownOpen}
-                    >
-                      {isLoadingVehicles ? (
-                        <span className="etrm-vehicle-placeholder">
-                          <Loader2 size={13} className="animate-spin" /> Loading vehicles&hellip;
-                        </span>
-                      ) : selectedVehicle ? (
-                        <span className="etrm-vehicle-selected">
-                          <Car size={13} className="text-indigo-500" />
-                          <span>
-                            {selectedVehicle.makeAndModel}
-                            {selectedVehicle.registrationNumber && ` • ${selectedVehicle.registrationNumber}`}
-                          </span>
-                        </span>
-                      ) : (
-                        <span className="etrm-vehicle-placeholder">Select a vehicle from your fleet&hellip;</span>
-                      )}
-                      <ChevronDown size={14} className={`etrm-chevron${isVehicleDropdownOpen ? ' rotated' : ''}`} />
-                    </button>
-
-                    {isVehicleDropdownOpen && (
-                      <>
-                        <div className="etrm-vehicle-overlay" onClick={() => setIsVehicleDropdownOpen(false)} />
-                        <ul className="etrm-vehicle-list" role="listbox">
-                          {vehicles.length === 0 ? (
-                            <li className="etrm-vehicle-empty">No fleet vehicles registered.</li>
-                          ) : (
-                            vehicles.map((v) => (
-                              <li
-                                key={v.id}
-                                role="option"
-                                aria-selected={v.id === form.vehicleId}
-                                className={`etrm-vehicle-option${v.id === form.vehicleId ? ' selected' : ''}`}
-                                onClick={() => {
-                                  setField('vehicleId', v.id);
-                                  setIsVehicleDropdownOpen(false);
-                                }}
-                              >
-                                <div className="etrm-vehicle-option-info">
-                                  <span className="etrm-vehicle-option-name">{v.makeAndModel}</span>
-                                  {v.registrationNumber && (
-                                    <span className="etrm-vehicle-option-plate">{v.registrationNumber}</span>
-                                  )}
-                                </div>
-                                {v.id === form.vehicleId && <Check size={14} className="text-indigo-600" />}
-                              </li>
-                            ))
-                          )}
-                        </ul>
-                      </>
-                    )}
-                  </div>
-                  {errors.vehicleId && <span className="etrm-error-msg">{errors.vehicleId}</span>}
-                </div>
+                {/* Fleet Vehicle Dropdown Field */}
+                <VehicleSelectField
+                  value={form.vehicleId}
+                  vehicles={vehicles}
+                  isLoading={isLoadingVehicles}
+                  error={errors.vehicleId}
+                  disabled={isSubmitting}
+                  onChange={(vId) => setField('vehicleId', vId)}
+                />
 
                 {/* Notes */}
                 <div className="etrm-field">
                   <label htmlFor="etrm-note" className="etrm-label">
                     <FileText size={13} className="text-slate-400" />
-                    Special Notes
+                    <span>Special Notes</span>
                     <span className="etrm-optional">(optional)</span>
                   </label>
                   <textarea
@@ -489,6 +338,27 @@ export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
           </div>
         )}
       </div>
+
+      {/* Interactive Map Location Picker (Leaflet & Google Maps) */}
+      <LocationPickerModal
+        isOpen={activePicker !== null}
+        onClose={() => setActivePicker(null)}
+        title={activePicker === 'pickup' ? 'Select Pickup Location' : 'Select Drop Location'}
+        pointType={activePicker === 'pickup' ? 'pickup' : 'destination'}
+        currentAddress={activePicker === 'pickup' ? form.pickupAddress : form.dropAddress}
+        initialCoords={{
+          lat: activePicker === 'pickup' ? form.pickupLatitude : form.dropLatitude,
+          lng: activePicker === 'pickup' ? form.pickupLongitude : form.dropLongitude,
+        }}
+        onConfirm={(loc) => {
+          if (activePicker === 'pickup') {
+            setPickupLocation(loc);
+          } else if (activePicker === 'drop') {
+            setDropLocation(loc);
+          }
+          setActivePicker(null);
+        }}
+      />
     </>
   );
 };

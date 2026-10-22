@@ -15,6 +15,7 @@ import {
 } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import './booking.css';
 import {
   Search,
   MapPin,
@@ -50,8 +51,8 @@ export interface LocationPickerModalProps {
   onConfirm: (location: { address: string; lat: number; lng: number }) => void;
 }
 
-// Default center: Bengaluru (MG Road corporate district)
-const DEFAULT_CENTER: [number, number] = [12.9716, 77.5946];
+// Default center: Ernakulam Central (Kochi)
+const DEFAULT_CENTER: [number, number] = [9.9816, 76.2999];
 
 /**
  * High-Precision Map Pinpoint with Ground Target Reticle.
@@ -106,11 +107,26 @@ const MapEventsBridge: React.FC<{
   return null;
 };
 
+export interface CameraFlyTarget {
+  lat: number;
+  lng: number;
+  zoom?: number;
+  timestamp: number;
+}
+
 /**
- * Controls map sizing, initial zoom centering, and smooth flying animations
+ * Single Responsibility Principle (SRP):
+ * Cubic ease-in-out easing curve for natural camera acceleration and deceleration.
+ */
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+/**
+ * Controls map sizing, initial zoom centering, and smooth flying animations (Leaflet fallback)
  */
 const MapController: React.FC<{
-  flyTarget: [number, number] | null;
+  flyTarget: CameraFlyTarget | null;
   zoom: number;
 }> = ({ flyTarget, zoom }) => {
   const map = useMap();
@@ -139,7 +155,10 @@ const MapController: React.FC<{
   useEffect(() => {
     if (flyTarget) {
       map.invalidateSize();
-      map.flyTo(flyTarget, zoom, { duration: 0.9 });
+      map.flyTo([flyTarget.lat, flyTarget.lng], flyTarget.zoom ?? zoom, {
+        duration: 1.1,
+        easeLinearity: 0.25,
+      });
     }
   }, [flyTarget, zoom, map]);
 
@@ -147,20 +166,117 @@ const MapController: React.FC<{
 };
 
 /**
- * Camera controller for Google Maps view
+ * Camera controller for Google Maps view.
+ * Single Responsibility Principle (SRP): Coordinates smooth camera flying animations
+ * with cubic ease-in-out curve, dynamic flight arc, and cancellation management.
  */
 const GoogleMapController: React.FC<{
-  flyTarget: [number, number] | null;
+  flyTarget: CameraFlyTarget | null;
   zoom: number;
 }> = ({ flyTarget, zoom }) => {
   const map = useGoogleMap();
+  const animationFrameRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (flyTarget && map) {
-      map.setCenter({ lat: flyTarget[0], lng: flyTarget[1] });
-      map.panTo({ lat: flyTarget[0], lng: flyTarget[1] });
-      map.setZoom(zoom);
+    if (!map || !flyTarget) return;
+
+    // Cancel any running animation to prevent conflicts (Open/Closed & SRP)
+    if (animationFrameRef.current !== null) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
     }
+
+    const currentCenter = map.getCenter();
+    if (!currentCenter) {
+      // Map not yet initialized: set immediate center
+      map.setCenter({ lat: flyTarget.lat, lng: flyTarget.lng });
+      map.setZoom(flyTarget.zoom ?? zoom);
+      return;
+    }
+
+    const startLat = currentCenter.lat();
+    const startLng = currentCenter.lng();
+    const targetLat = flyTarget.lat;
+    const targetLng = flyTarget.lng;
+    const targetZoom = flyTarget.zoom ?? zoom;
+    const currentZoom = map.getZoom() ?? targetZoom;
+
+    const dLat = targetLat - startLat;
+    const dLng = targetLng - startLng;
+    const distance = Math.hypot(dLat, dLng);
+
+    // If movement is negligible (under ~3 meters), pan directly
+    if (distance < 0.00003) {
+      if (typeof map.panTo === 'function') {
+        map.panTo({ lat: targetLat, lng: targetLng });
+      } else {
+        map.setCenter({ lat: targetLat, lng: targetLng });
+      }
+      if (map.getZoom() !== targetZoom) {
+        map.setZoom(targetZoom);
+      }
+      return;
+    }
+
+    // Adaptive duration: 750ms for local adjustments, 1100ms for larger pans
+    const duration = distance < 0.04 ? 750 : 1100;
+    const startTime = performance.now();
+
+    // Subtle zoom dip for distant flights creates a cinematic, fluid fly-over experience
+    const shouldZoomArc = distance >= 0.015;
+    const zoomDip = shouldZoomArc ? Math.min(3, Math.max(1, Math.log2(distance * 80 + 1))) : 0;
+    const minZoom = Math.max(9, Math.min(currentZoom, targetZoom) - zoomDip);
+
+    const step = (currentTime: number) => {
+      const elapsed = currentTime - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = easeInOutCubic(progress);
+
+      const curLat = startLat + dLat * eased;
+      const curLng = startLng + dLng * eased;
+
+      let curZoom = targetZoom;
+      if (shouldZoomArc) {
+        const flightFactor = Math.sin(Math.PI * progress);
+        const baselineZoom = currentZoom + (targetZoom - currentZoom) * progress;
+        curZoom = baselineZoom - (currentZoom - minZoom) * flightFactor;
+      }
+
+      if (typeof map.moveCamera === 'function') {
+        map.moveCamera({
+          center: { lat: curLat, lng: curLng },
+          zoom: Math.round(curZoom * 10) / 10,
+        });
+      } else {
+        map.setCenter({ lat: curLat, lng: curLng });
+        if (Math.abs((map.getZoom() ?? 0) - curZoom) >= 0.5) {
+          map.setZoom(Math.round(curZoom));
+        }
+      }
+
+      if (progress < 1) {
+        animationFrameRef.current = requestAnimationFrame(step);
+      } else {
+        animationFrameRef.current = null;
+        if (typeof map.panTo === 'function') {
+          map.panTo({ lat: targetLat, lng: targetLng });
+        } else {
+          map.setCenter({ lat: targetLat, lng: targetLng });
+        }
+        if (map.getZoom() !== targetZoom) {
+          map.setZoom(targetZoom);
+        }
+      }
+    };
+
+    animationFrameRef.current = requestAnimationFrame(step);
+
+    return () => {
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = null;
+      }
+    };
   }, [flyTarget, zoom, map]);
 
   return null;
@@ -175,17 +291,27 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
   onConfirm,
 }) => {
   const [markerRef, marker] = useAdvancedMarkerRef();
+  const streetZoomLevel = 16;
   const [coords, setCoords] = useState<[number, number]>(() =>
     initialCoords ? [initialCoords.lat, initialCoords.lng] : DEFAULT_CENTER
   );
-  const [flyTarget, setFlyTarget] = useState<[number, number] | null>(null);
+  const [flyTarget, setFlyTarget] = useState<CameraFlyTarget | null>(() =>
+    initialCoords
+      ? {
+          lat: initialCoords.lat,
+          lng: initialCoords.lng,
+          zoom: streetZoomLevel,
+          timestamp: Date.now(),
+        }
+      : null
+  );
   const [address, setAddress] = useState<string>(() => currentAddress || '');
   const [searchQuery, setSearchQuery] = useState<string>(() => currentAddress || '');
   const [suggestions, setSuggestions] = useState<GeocodingResult[]>(POPULAR_CORPORATE_HUBS);
   const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
   const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
+  const [isLocatingGPS, setIsLocatingGPS] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const streetZoomLevel = 16;
 
   // Track if search query changes were initiated by manual user typing
   const [isUserInput, setIsUserInput] = useState(false);
@@ -219,9 +345,13 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
       (initialCoords.lat !== prevCoordsRef.current?.lat || initialCoords.lng !== prevCoordsRef.current?.lng)
     ) {
       prevCoordsRef.current = initialCoords;
-      const newPos: [number, number] = [initialCoords.lat, initialCoords.lng];
-      setCoords(newPos);
-      setFlyTarget(newPos);
+      setCoords([initialCoords.lat, initialCoords.lng]);
+      setFlyTarget({
+        lat: initialCoords.lat,
+        lng: initialCoords.lng,
+        zoom: streetZoomLevel,
+        timestamp: Date.now(),
+      });
     }
   }, [initialCoords]);
 
@@ -299,9 +429,13 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
 
     // If coordinates are already present (e.g. corporate hubs or geocoded results)
     if (item.lat !== 0 && item.lng !== 0) {
-      const targetCoord: [number, number] = [item.lat, item.lng];
-      setCoords(targetCoord);
-      setFlyTarget(targetCoord);
+      setCoords([item.lat, item.lng]);
+      setFlyTarget({
+        lat: item.lat,
+        lng: item.lng,
+        zoom: streetZoomLevel,
+        timestamp: Date.now(),
+      });
       return;
     }
 
@@ -311,9 +445,13 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
       const placeInstance = typeof item.toPlace === 'function' ? item.toPlace() : undefined;
       const result = await getPlaceCoordinatesApi(item.placeId, item.displayName, placeInstance);
       if (result) {
-        const targetCoord: [number, number] = [result.lat, result.lng];
-        setCoords(targetCoord);
-        setFlyTarget(targetCoord);
+        setCoords([result.lat, result.lng]);
+        setFlyTarget({
+          lat: result.lat,
+          lng: result.lng,
+          zoom: streetZoomLevel,
+          timestamp: Date.now(),
+        });
         if (result.address) {
           setAddress(result.address);
           setSearchQuery(result.address);
@@ -326,59 +464,74 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
   };
 
   // Handle user clicking on the map or dragging marker
-  const handlePinpointCoordinates = useCallback(async (lat: number, lng: number, placeId?: string | null) => {
-    setIsUserInput(false);
-    isUserInputRef.current = false;
-    setCoords([lat, lng]);
-    setFlyTarget(null);
-    setIsDropdownOpen(false);
-
-    // Provide immediate visual feedback in the input field above and the footer address
-    const instantLabel = `Pinpointed Location (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
-    setSearchQuery(instantLabel);
-    setAddress(instantLabel);
-    lastSearchedRef.current = instantLabel;
-
-    if (reverseAbortRef.current) {
-      reverseAbortRef.current.abort();
-    }
-    const controller = new AbortController();
-    reverseAbortRef.current = controller;
-
-    setIsReverseGeocoding(true);
-    try {
-      const resolvedAddress = await reverseGeocodeApi(lat, lng, controller.signal, placeId);
-      if (resolvedAddress) {
-        setAddress(resolvedAddress);
-        setSearchQuery(resolvedAddress);
-        lastSearchedRef.current = resolvedAddress.trim();
+  const handlePinpointCoordinates = useCallback(
+    async (lat: number, lng: number, placeId?: string | null, shouldResetFlyTarget = true) => {
+      setIsUserInput(false);
+      isUserInputRef.current = false;
+      setCoords([lat, lng]);
+      if (shouldResetFlyTarget) {
+        setFlyTarget(null);
       }
-    } catch (err: unknown) {
-      // AbortError is normal when rapidly pinpointing or dragging
-    } finally {
-      if (reverseAbortRef.current === controller) {
-        setIsReverseGeocoding(false);
-      }
-    }
-  }, []);
+      setIsDropdownOpen(false);
 
-  // Use current browser geolocation
+      // Provide immediate visual feedback in the input field above and the footer address
+      const instantLabel = `Pinpointed Location (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+      setSearchQuery(instantLabel);
+      setAddress(instantLabel);
+      lastSearchedRef.current = instantLabel;
+
+      if (reverseAbortRef.current) {
+        reverseAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      reverseAbortRef.current = controller;
+
+      setIsReverseGeocoding(true);
+      try {
+        const resolvedAddress = await reverseGeocodeApi(lat, lng, controller.signal, placeId);
+        if (resolvedAddress) {
+          setAddress(resolvedAddress);
+          setSearchQuery(resolvedAddress);
+          lastSearchedRef.current = resolvedAddress.trim();
+        }
+      } catch (err: unknown) {
+        // AbortError is normal when rapidly pinpointing or dragging
+      } finally {
+        if (reverseAbortRef.current === controller) {
+          setIsReverseGeocoding(false);
+        }
+      }
+    },
+    []
+  );
+
+  // Use current browser geolocation with smooth camera fly animation
   const handleUseCurrentLocation = () => {
     if (!navigator.geolocation) {
       alert('Geolocation is not supported by your browser.');
       return;
     }
 
+    setIsLocatingGPS(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        setIsLocatingGPS(false);
         setIsUserInput(false);
         isUserInputRef.current = false;
-        const target: [number, number] = [pos.coords.latitude, pos.coords.longitude];
-        setCoords(target);
-        setFlyTarget(target);
-        handlePinpointCoordinates(pos.coords.latitude, pos.coords.longitude);
+        const targetLat = pos.coords.latitude;
+        const targetLng = pos.coords.longitude;
+        setCoords([targetLat, targetLng]);
+        setFlyTarget({
+          lat: targetLat,
+          lng: targetLng,
+          zoom: streetZoomLevel,
+          timestamp: Date.now(),
+        });
+        handlePinpointCoordinates(targetLat, targetLng, null, false);
       },
-      () => {
+      (err) => {
+        setIsLocatingGPS(false);
+        console.warn('[LocationPickerModal] GPS error:', err);
         alert('Unable to retrieve current GPS location. Please check browser permissions.');
       },
       { timeout: 10000, enableHighAccuracy: true }
@@ -485,11 +638,16 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
             <button
               type="button"
               onClick={handleUseCurrentLocation}
-              className="location-picker-gps-btn"
+              disabled={isLocatingGPS}
+              className={`location-picker-gps-btn ${isLocatingGPS ? 'opacity-70 cursor-wait' : ''}`}
               title="Locate Current Device GPS Position"
             >
-              <Navigation size={13} className="text-indigo-600" />
-              <span>Current GPS</span>
+              {isLocatingGPS ? (
+                <Loader2 size={13} className="text-indigo-600 animate-spin shrink-0" />
+              ) : (
+                <Navigation size={13} className="text-indigo-600 shrink-0" />
+              )}
+              <span>{isLocatingGPS ? 'Locating...' : 'Current GPS'}</span>
             </button>
           </div>
 

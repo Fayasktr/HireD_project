@@ -23,6 +23,8 @@ function makeRepository(): IDriverDetailsRepository {
     updateBankDetails: vi.fn(),
     setPendingProfileImageObjectKey: vi.fn(),
     completeProfileImageUpload: vi.fn(),
+    startPassbookUpload: vi.fn(),
+    completePassbookUpload: vi.fn(),
   };
 }
 
@@ -82,6 +84,21 @@ describe('Driver details', () => {
     expect(repository.updateBankDetails).toHaveBeenCalledWith('driver-1', {
       accountHolderName: 'Updated Name', accountNumber: '987654321012', ifscCode: 'TEST0123456',
     });
+  });
+
+  it('replaces a passbook through the authenticated driver details flow', async () => {
+    const repository = makeRepository();
+    const storage = makeStorage();
+    const service = new DriverDetailsService(repository, storage, makeProfileImageStorage());
+    const upload = await service.requestPassbookUploadUrl('driver-1', 'image/jpeg');
+    (repository.findDocuments as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
+      { documentType: 'PASSBOOK', side: 'SINGLE', status: 'PENDING_UPLOAD', objectKey: upload.objectKey, originalFileName: null, contentType: null, sizeBytes: null, submittedAt: null, reviewedAt: null, rejectionReason: null },
+    ]);
+    (storage.getObjectMetadata as ReturnType<typeof vi.fn>).mockResolvedValue({ contentType: 'image/jpeg', sizeBytes: 1024 });
+
+    await service.completePassbookUpload('driver-1', { objectKey: upload.objectKey, originalFileName: 'replacement.jpg', contentType: 'image/jpeg' });
+    expect(repository.startPassbookUpload).toHaveBeenCalledWith('driver-1', upload.objectKey);
+    expect(repository.completePassbookUpload).toHaveBeenCalledWith('driver-1', { objectKey: upload.objectKey, originalFileName: 'replacement.jpg', contentType: 'image/jpeg' }, 1024);
   });
 
   it('returns both Aadhaar sides when only Aadhaar is requested', async () => {

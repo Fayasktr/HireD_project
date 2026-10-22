@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { DriverDetailsDocument, DriverDetailsRecord, UpdateDriverBankDetailsDto } from '../types/driver-details.types.js';
+import { CompletePassbookUploadDto } from '../../driver-onboarding/types/driver-onboarding.types.js';
 
 export interface IDriverDetailsRepository {
   findById(driverId: string): Promise<DriverDetailsRecord | null>;
@@ -7,6 +8,8 @@ export interface IDriverDetailsRepository {
   updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsDto): Promise<void>;
   setPendingProfileImageObjectKey(driverId: string, objectKey: string): Promise<void>;
   completeProfileImageUpload(driverId: string, objectKey: string, imageUrl: string): Promise<void>;
+  startPassbookUpload(driverId: string, objectKey: string): Promise<void>;
+  completePassbookUpload(driverId: string, dto: CompletePassbookUploadDto, sizeBytes: number): Promise<void>;
 }
 
 export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
@@ -56,5 +59,21 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
       data: { profileImageObjectKey: objectKey, profileImageUrl: imageUrl, pendingProfileImageObjectKey: null },
     });
     if (result.count !== 1) throw new Error('Profile picture upload is no longer pending');
+  }
+
+  async startPassbookUpload(driverId: string, objectKey: string): Promise<void> {
+    await this.db.driverDocument.upsert({
+      where: { driverId_documentType_side: { driverId, documentType: 'PASSBOOK', side: 'SINGLE' } },
+      create: { driverId, documentType: 'PASSBOOK', side: 'SINGLE', objectKey, status: 'PENDING_UPLOAD' },
+      update: { objectKey, originalFileName: null, contentType: null, sizeBytes: null, status: 'PENDING_UPLOAD', submittedAt: null, reviewedAt: null, rejectionReason: null },
+    });
+  }
+
+  async completePassbookUpload(driverId: string, dto: CompletePassbookUploadDto, sizeBytes: number): Promise<void> {
+    const result = await this.db.driverDocument.updateMany({
+      where: { driverId, documentType: 'PASSBOOK', side: 'SINGLE', status: 'PENDING_UPLOAD', objectKey: dto.objectKey },
+      data: { originalFileName: dto.originalFileName, contentType: dto.contentType, sizeBytes, status: 'UPLOADED' },
+    });
+    if (result.count !== 1) throw new Error('Passbook upload is no longer pending');
   }
 }

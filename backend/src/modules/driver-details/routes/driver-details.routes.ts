@@ -10,6 +10,8 @@ export function createDriverDetailsRouter(controller: DriverDetailsController): 
   router.get('/me/vehicle', asyncHandler(controller.getVehicleInfo.bind(controller)));
   router.get('/me/bank', asyncHandler(controller.getBankDetails.bind(controller)));
   router.put('/me/bank', asyncHandler(controller.updateBankDetails.bind(controller)));
+  router.post('/me/bank/passbook/upload-url', asyncHandler(controller.requestPassbookUploadUrl.bind(controller)));
+  router.post('/me/bank/passbook/complete', asyncHandler(controller.completePassbookUpload.bind(controller)));
   router.post('/me/profile-picture/upload-url', asyncHandler(controller.requestProfilePictureUpload.bind(controller)));
   router.post('/me/profile-picture/complete', asyncHandler(controller.completeProfilePictureUpload.bind(controller)));
   router.get('/me/documents', asyncHandler(controller.getDocuments.bind(controller)));

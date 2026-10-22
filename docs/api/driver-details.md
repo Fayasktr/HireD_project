@@ -188,6 +188,38 @@ Updates the saved account details for the authenticated driver. The existing pas
 unchanged. Account numbers must contain 9–18 digits and IFSC codes must be valid. Returns `404` if
 bank details have not been saved yet.
 
+### Replace passbook image
+
+Use the same private S3 direct-upload pattern to replace the passbook while keeping the saved bank
+account fields unchanged. Both endpoints require the signed-in driver's access token.
+
+```http
+POST /api/v1/driver/me/bank/passbook/upload-url
+Authorization: Bearer <driverAccessToken>
+Content-Type: application/json
+
+{ "contentType": "image/jpeg" }
+```
+
+The response contains a short-lived `uploadUrl`, `expiresAt`, and an `objectKey`. Upload the JPEG
+or PNG bytes to that URL using the requested `Content-Type`, then confirm the upload:
+
+```http
+POST /api/v1/driver/me/bank/passbook/complete
+Authorization: Bearer <driverAccessToken>
+Content-Type: application/json
+
+{
+  "objectKey": "drivers/<driver-id>/passbook/<upload-id>.jpg",
+  "originalFileName": "passbook.jpg",
+  "contentType": "image/jpeg"
+}
+```
+
+The backend verifies the private object metadata and rejects files larger than 10 MB. A successful
+confirmation replaces the passbook image used by `GET /api/v1/driver/me/bank`; it does not change
+the account holder name, account number, or IFSC code.
+
 ## All document statuses
 
 ```http

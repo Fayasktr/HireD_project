@@ -192,6 +192,34 @@ token for the document-onboarding endpoints.
 Unknown email addresses and incorrect passwords return HTTP `401` with the same message. Suspended
 drivers return HTTP `403` and cannot obtain or refresh sessions.
 
+### Planned: device FCM token registration at login
+
+> This contract is planned and is not implemented by the current backend release.
+
+The login request will accept an optional Firebase Cloud Messaging (FCM) token supplied by the
+driver's device:
+
+```json
+{
+  "email": "driver@example.com",
+  "password": "password123",
+  "fcmToken": "firebase-registration-token"
+}
+```
+
+| Field | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `fcmToken` | string | No | The current device's Firebase registration token. Omit it when notification permission is denied, Firebase is unavailable, or the device has not produced a token yet. |
+
+The backend will validate the token and, only after the credentials are accepted, create or update a
+device-token record for the logged-in driver. The driver identity is always derived from the
+successful login; clients must never send a driver ID with an FCM token. Supplying no `fcmToken`
+must not prevent login.
+
+The server cannot obtain an FCM token on behalf of a device. The client is responsible for obtaining
+the token from Firebase and sending it with a later login or device-registration request. When Firebase
+rotates a token, the client must submit the new value so the obsolete token can be replaced.
+
 ## Forgot password (phone OTP)
 
 Driver password recovery uses the phone number recorded during registration and Twilio Verify SMS.

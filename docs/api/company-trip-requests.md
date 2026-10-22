@@ -36,6 +36,46 @@ All endpoints require a valid Company Access Token passed in the `Authorization`
 Authorization: Bearer <companyAccessToken>
 ```
 
+## Assignment Projection
+
+For `GET` endpoints, only the single-request detail endpoint includes the read-only `assignment` field. It is `null` while a request is waiting for dispatch or has only been accepted. Once operations creates the linked trip and assigns a driver, it contains the assignment status and the driver's name and phone number. Internal trip/driver identifiers and driver vehicle details are not returned.
+
+The paginated list endpoint does not return `assignment`.
+
+```json
+{
+  "assignment": {
+    "status": "ASSIGNED",
+    "driver": {
+      "fullName": "Demo Driver 2",
+      "phone": "+919900000002"
+    }
+  }
+}
+```
+
+For a request without a linked trip, the field is:
+
+```json
+{ "assignment": null }
+```
+
+## Development Seed Scenario
+
+The normal development seed associates its demo orders with the seeded B2B company and creates explicit B2B lifecycle examples. Run:
+
+```bash
+NODE_ENV=development npm run prisma:seed
+```
+
+The seed is idempotent and creates orders for the seeded company in these states:
+
+| Order code | Order status | Assignment response |
+|---|---|---|
+| `B2B-ORDER-RECEIVED-001` | `RECEIVED` | `assignment: null` |
+| `B2B-ORDER-ACCEPTED-001` | `ACCEPTED` | `assignment: null` |
+| `B2B-ORDER-ASSIGNED-001` | `ACCEPTED` | linked `ASSIGNED` trip with Demo Driver 2 |
+
 ---
 
 ## Endpoints Index
@@ -128,8 +168,8 @@ Content-Type: application/json
       "scheduledAt": "2026-10-25T09:00:00.000Z",
       "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
       "vehicleType": "sedan",
-      "automatic": true,
-      "isElectric": true,
+      "transmission": "AUTOMATIC",
+      "fuelType": "ELECTRIC",
       "contactName": null,
       "contactPhone": null,
       "notes": "Executive airport transfer",
@@ -167,6 +207,8 @@ Authorization: Bearer <companyAccessToken>
 | `vehicleId` | `UUID` | No | `undefined` | Return only requests for this company vehicle |
 | `date` | `YYYY-MM-DD` | No | `undefined` | Return requests scheduled on this date; use with `vehicleId` to see that vehicle's orders for the day, paginated in groups of five unless `limit` is provided |
 
+`pagination.statusCounts` includes the totals for `RECEIVED`, `ACCEPTED`, `REJECTED`, and `CANCELLED`. These counts respect the selected `vehicleId` and `date`, but not the optional `status` filter, so clients can display all status tabs alongside the currently filtered list.
+
 #### Success Response (`200 OK`)
 ```json
 {
@@ -177,26 +219,19 @@ Authorization: Bearer <companyAccessToken>
     "tripRequests": [
       {
         "id": "7b0a70f4-5fc7-4581-8071-897db674d812",
-        "code": "ORD-MOGV4F-9A2B",
         "code": "ORD-261019-4821",
         "status": "RECEIVED",
-        "source": "B2B_PORTAL",
         "companyId": "c0000000-0000-0000-0000-000000000001",
+        "companyName": "Acme Fleet Solutions",
         "tripType": "POINT_TO_POINT",
         "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
-        "pickupLatitude": 9.9312,
-        "pickupLongitude": 76.2673,
         "dropAddress": "Cochin International Airport, Nedumbassery",
-        "dropLatitude": 10.1518,
-        "dropLongitude": 76.393,
         "scheduledAt": "2026-10-25T09:00:00.000Z",
-        "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
-        "vehicleType": "sedan",
+        "vehicleMakeAndModel": "Toyota Innova Crysta",
+        "transmission": "AUTOMATIC",
+        "fuelType": "ELECTRIC",
         "automatic": true,
         "isElectric": true,
-        "contactName": null,
-        "contactPhone": null,
-        "notes": "Executive airport transfer",
         "distanceKm": null,
         "etaMinutes": null,
         "createdAt": "2026-10-19T05:00:00.000Z",
@@ -207,7 +242,13 @@ Authorization: Bearer <companyAccessToken>
       "total": 1,
       "page": 1,
       "limit": 5,
-      "totalPages": 1
+      "totalPages": 1,
+      "statusCounts": {
+        "RECEIVED": 1,
+        "ACCEPTED": 0,
+        "REJECTED": 0,
+        "CANCELLED": 0
+      }
     }
   },
   "meta": {
@@ -243,11 +284,9 @@ Authorization: Bearer <companyAccessToken>
   "data": {
     "tripRequest": {
       "id": "7b0a70f4-5fc7-4581-8071-897db674d812",
-      "code": "ORD-MOGV4F-9A2B",
       "code": "ORD-261019-4821",
       "status": "RECEIVED",
-      "source": "B2B_PORTAL",
-      "companyId": "c0000000-0000-0000-0000-000000000001",
+      "companyName": "Acme Fleet Solutions",
       "tripType": "POINT_TO_POINT",
       "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
       "pickupLatitude": 9.9312,
@@ -256,15 +295,21 @@ Authorization: Bearer <companyAccessToken>
       "dropLatitude": 10.1518,
       "dropLongitude": 76.393,
       "scheduledAt": "2026-10-25T09:00:00.000Z",
-      "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
-      "vehicleType": "sedan",
+      "vehicleMakeAndModel": "Toyota Innova Crysta",
+      "vehicleNumber": "KA01AB1234",
+      "transmission": "AUTOMATIC",
       "automatic": true,
       "isElectric": true,
-      "contactName": null,
-      "contactPhone": null,
       "notes": "Executive airport transfer",
       "distanceKm": null,
       "etaMinutes": null,
+      "assignment": {
+        "status": "ASSIGNED",
+        "driver": {
+          "fullName": "Demo Driver 2",
+          "phone": "+919900000002"
+        }
+      },
       "createdAt": "2026-10-19T05:00:00.000Z",
       "updatedAt": "2026-10-19T05:00:00.000Z"
     }
@@ -398,8 +443,8 @@ All fields in the payload are optional:
       "scheduledAt": null,
       "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
       "vehicleType": null,
-      "automatic": false,
-      "isElectric": false,
+      "transmission": null,
+      "fuelType": null,
       "contactName": null,
       "contactPhone": null,
       "notes": null,
@@ -490,8 +535,8 @@ Content-Type: application/json
       "dropAddress": "Cochin International Airport",
       "scheduledAt": "2026-10-25T09:00:00.000Z",
       "vehicleType": "sedan",
-      "automatic": true,
-      "isElectric": true,
+      "transmission": "AUTOMATIC",
+      "fuelType": "ELECTRIC",
       "notes": "Executive airport transfer"
     }
   }

@@ -1,14 +1,48 @@
-import { Order, Prisma, PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { prismaService } from '../../../shared/database/prisma.js';
 import { OrderCodeConflictError, VehicleAlreadyRequestedError } from '../../../shared/errors/app.error.js';
 import { getLocalDateRange } from '../../../shared/utils/schedule-date.util.js';
 import {
   CompanyTripRequestEntity,
+  CompanyTripRequestStatusCounts,
   CreateOrderRepoInput,
   ListCompanyTripRequestsQuery,
   OrderStatus,
   OrderSource,
 } from '../types/company-trip-requests.types.js';
+
+const tripAssignmentInclude = {
+  company: {
+    select: {
+      companyName: true,
+    },
+  },
+  vehicle: {
+    select: {
+      makeAndModel: true,
+      registrationNumber: true,
+      transmission: true,
+      fuelType: true,
+    },
+  },
+  trip: {
+    include: {
+      driver: {
+        select: {
+          id: true,
+          fullName: true,
+          phone: true,
+          vehicleType: true,
+          vehicleNumber: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.OrderInclude;
+
+type OrderWithTripAssignment = Prisma.OrderGetPayload<{
+  include: typeof tripAssignmentInclude;
+}>;
 
 // repository interface
 export interface ICompanyTripRequestsRepository {
@@ -17,7 +51,7 @@ export interface ICompanyTripRequestsRepository {
   findByCompanyId(
     companyId: string,
     options?: ListCompanyTripRequestsQuery
-  ): Promise<{ items: CompanyTripRequestEntity[]; total: number }>;
+  ): Promise<{ items: CompanyTripRequestEntity[]; total: number; statusCounts: CompanyTripRequestStatusCounts }>;
   update(id: string, data: Partial<CreateOrderRepoInput>): Promise<CompanyTripRequestEntity>;
   delete(id: string): Promise<boolean>;
   findLatestCodeByPrefix(prefix: string): Promise<string | null>;
@@ -35,13 +69,14 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
   constructor(private readonly prisma: PrismaClient = prismaService.client) {}
 
   // map prisma model to domain entity
-  private toDomain(record: Order): CompanyTripRequestEntity {
+  private toDomain(record: OrderWithTripAssignment): CompanyTripRequestEntity {
     return new CompanyTripRequestEntity({
       id: record.id,
       code: record.code,
       status: record.status as OrderStatus,
       source: record.source as OrderSource,
       companyId: record.companyId,
+      companyName: record.company?.companyName ?? null,
       tripType: record.tripType,
       pickupAddress: record.pickupAddress,
       pickupLatitude: record.pickupLatitude !== null && record.pickupLatitude !== undefined ? Number(record.pickupLatitude) : null,
@@ -51,7 +86,11 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       dropLongitude: record.dropLongitude !== null && record.dropLongitude !== undefined ? Number(record.dropLongitude) : null,
       scheduledAt: record.scheduledAt,
       vehicleId: record.vehicleId,
+      vehicleMakeAndModel: record.vehicle?.makeAndModel ?? null,
+      vehicleRegistrationNumber: record.vehicle?.registrationNumber ?? null,
       vehicleNeeded: record.vehicleNeeded,
+      transmission: record.vehicle?.transmission ?? null,
+      fuelType: record.vehicle?.fuelType ?? null,
       automatic: record.automatic,
       isElectric: record.isElectric,
       contactName: record.contactName,
@@ -59,6 +98,20 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       notes: record.notes,
       distanceKm: record.distanceKm !== null ? Number(record.distanceKm) : null,
       etaMinutes: record.etaMinutes,
+      assignment: record.trip
+        ? {
+            tripId: record.trip.id,
+            tripCode: record.trip.code,
+            status: record.trip.status,
+            driver: {
+              id: record.trip.driver.id,
+              fullName: record.trip.driver.fullName,
+              phone: record.trip.driver.phone,
+              vehicleType: record.trip.driver.vehicleType,
+              vehicleNumber: record.trip.driver.vehicleNumber,
+            },
+          }
+        : null,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
     });
@@ -88,9 +141,12 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       notes: data.notes ?? null,
     };
 
-    let created: Awaited<ReturnType<typeof this.prisma.order.create>>;
+    let created: OrderWithTripAssignment;
     try {
-      created = await this.prisma.order.create({ data: createData });
+      created = await this.prisma.order.create({
+        data: createData,
+        include: tripAssignmentInclude,
+      });
     } catch (error) {
       const target = error instanceof Prisma.PrismaClientKnownRequestError
         ? String(error.meta?.target)
@@ -117,6 +173,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
   public async findById(id: string): Promise<CompanyTripRequestEntity | null> {
     const record = await this.prisma.order.findUnique({
       where: { id },
+      include: tripAssignmentInclude,
     });
 
     if (!record) {
@@ -130,42 +187,63 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
   public async findByCompanyId(
     companyId: string,
     options: ListCompanyTripRequestsQuery = {}
-  ): Promise<{ items: CompanyTripRequestEntity[]; total: number }> {
+  ): Promise<{ items: CompanyTripRequestEntity[]; total: number; statusCounts: CompanyTripRequestStatusCounts }> {
     const page = options.page ?? 1;
     const limit = options.limit ?? 20;
     const skip = (page - 1) * limit;
 
-    const where: Prisma.OrderWhereInput = {
+    const statusCountsWhere: Prisma.OrderWhereInput = {
       companyId,
     };
 
-    if (options.status) {
-      where.status = options.status as Prisma.OrderWhereInput['status'];
-    }
     if (options.excludeDrafts) {
-      where.AND = [{ status: { not: OrderStatus.DRAFT } }];
+      statusCountsWhere.AND = [{ status: { not: OrderStatus.DRAFT } }];
     }
     if (options.vehicleId) {
-      where.vehicleId = options.vehicleId;
+      statusCountsWhere.vehicleId = options.vehicleId;
     }
     if (options.date) {
       const { start, end } = getLocalDateRange(options.date);
-      where.scheduledAt = { gte: start, lt: end };
+      statusCountsWhere.scheduledAt = { gte: start, lt: end };
     }
 
-    const [records, total] = await Promise.all([
+    const where: Prisma.OrderWhereInput = {
+      ...statusCountsWhere,
+      ...(options.status && { status: options.status as Prisma.OrderWhereInput['status'] }),
+    };
+
+    const [records, total, statusGroups] = await Promise.all([
       this.prisma.order.findMany({
         where,
         skip,
         take: limit,
         orderBy: { scheduledAt: 'desc' },
+        include: tripAssignmentInclude,
       }),
       this.prisma.order.count({ where }),
+      this.prisma.order.groupBy({
+        by: ['status'],
+        where: statusCountsWhere,
+        _count: { _all: true },
+      }),
     ]);
+
+    const statusCounts: CompanyTripRequestStatusCounts = {
+      [OrderStatus.RECEIVED]: 0,
+      [OrderStatus.ACCEPTED]: 0,
+      [OrderStatus.REJECTED]: 0,
+      [OrderStatus.CANCELLED]: 0,
+    };
+    for (const group of statusGroups) {
+      if (group.status in statusCounts) {
+        statusCounts[group.status as keyof CompanyTripRequestStatusCounts] = group._count._all;
+      }
+    }
 
     return {
       items: records.map((r) => this.toDomain(r)),
       total,
+      statusCounts,
     };
   }
 
@@ -183,6 +261,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
         status: { in: [OrderStatus.RECEIVED, OrderStatus.ACCEPTED] },
         ...(excludeId ? { id: { not: excludeId } } : {}),
       },
+      include: tripAssignmentInclude,
     });
 
     return record ? this.toDomain(record) : null;
@@ -216,6 +295,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     const updated = await this.prisma.order.update({
       where: { id },
       data: updateData,
+      include: tripAssignmentInclude,
     });
 
     return this.toDomain(updated);

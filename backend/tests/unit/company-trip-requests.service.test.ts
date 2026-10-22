@@ -3,7 +3,11 @@ import { CompanyTripRequestsService } from '../../src/modules/company-trip-reque
 import { OrderCodeService } from '../../src/modules/company-trip-requests/services/order-code.service.js';
 import { TripRequestScheduleService } from '../../src/modules/company-trip-requests/services/trip-request-schedule.service.js';
 import { InMemoryCompanyTripRequestsRepository } from '../helpers/in-memory-company-trip-requests.repository.js';
-import { OrderStatus, OrderSource } from '../../src/modules/company-trip-requests/types/company-trip-requests.types.js';
+import {
+  CompanyTripRequestEntity,
+  OrderStatus,
+  OrderSource,
+} from '../../src/modules/company-trip-requests/types/company-trip-requests.types.js';
 import { NotFoundError, BadRequestError, VehicleAlreadyRequestedError } from '../../src/shared/errors/app.error.js';
 
 describe('CompanyTripRequestsService Unit Tests', () => {
@@ -66,6 +70,74 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     expect(result.isElectric).toBe(true);
     expect(result.notes).toBe('Urgent airport drop');
     expect(result.scheduledAt).toBeInstanceOf(Date);
+    expect(result.assignment).toBeNull();
+  });
+
+  it('serializes the assigned trip and driver summary for the owning company', () => {
+    const now = new Date('2026-10-21T10:00:00.000Z');
+    const request = new CompanyTripRequestEntity({
+      id: 'order-1',
+      code: 'ORD-261021-0001',
+      status: OrderStatus.ACCEPTED,
+      source: OrderSource.B2B_PORTAL,
+      companyId,
+      companyName: 'Acme Fleet Solutions',
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Pickup',
+      pickupLatitude: 9.93,
+      pickupLongitude: 76.26,
+      dropAddress: 'Drop',
+      dropLatitude: 10.01,
+      dropLongitude: 76.34,
+      scheduledAt: now,
+      vehicleId: null,
+      vehicleMakeAndModel: 'Toyota Innova Crysta',
+      vehicleNeeded: 'sedan',
+      transmission: 'AUTOMATIC',
+      fuelType: 'PETROL',
+      automatic: true,
+      isElectric: false,
+      contactName: 'Passenger',
+      contactPhone: '9999999999',
+      notes: null,
+      distanceKm: null,
+      etaMinutes: null,
+      assignment: {
+        tripId: 'trip-1',
+        tripCode: 'TRP-261021-0001',
+        status: 'ASSIGNED',
+        driver: {
+          id: 'driver-1',
+          fullName: 'Alex Driver',
+          phone: '9888888888',
+          vehicleType: 'sedan',
+          vehicleNumber: 'KL-07-AB-1234',
+        },
+      },
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    expect(request.toJSON().assignment).toEqual({
+      tripId: 'trip-1',
+      tripCode: 'TRP-261021-0001',
+      status: 'ASSIGNED',
+      driver: {
+        id: 'driver-1',
+        fullName: 'Alex Driver',
+        phone: '9888888888',
+        vehicleType: 'sedan',
+        vehicleNumber: 'KL-07-AB-1234',
+      },
+    });
+    expect(request.toJSON()).toMatchObject({
+      companyName: 'Acme Fleet Solutions',
+      vehicleMakeAndModel: 'Toyota Innova Crysta',
+      transmission: 'AUTOMATIC',
+      fuelType: 'PETROL',
+    });
+    expect(request.toJSON()).not.toHaveProperty('automatic');
+    expect(request.toJSON()).not.toHaveProperty('isElectric');
   });
 
   it('rejects a second active request for the same vehicle and scheduled time', async () => {
@@ -150,7 +222,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     const schedule2 = getFutureSchedule(2);
     const schedule3 = getFutureSchedule(3);
 
-    await service.createTripRequest(companyId, {
+    const acceptedRequest = await service.createTripRequest(companyId, {
       pickupAddress: 'Address A',
       pickupLatitude: 9.93,
       pickupLongitude: 76.26,
@@ -177,6 +249,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       automatic: true,
       isElectric: true,
     });
+    await repository.update(acceptedRequest.id, { status: OrderStatus.ACCEPTED });
 
     const otherCompanyId = '22222222-2222-2222-2222-222222222222';
     await service.createTripRequest(otherCompanyId, {
@@ -198,6 +271,20 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     expect(list.items.length).toBe(2);
     expect(list.items[0].companyId).toBe(companyId);
     expect(list.items[1].companyId).toBe(companyId);
+    expect(list.statusCounts).toEqual({
+      RECEIVED: 1,
+      ACCEPTED: 1,
+      REJECTED: 0,
+      CANCELLED: 0,
+    });
+
+    const receivedList = await service.listTripRequests(companyId, {
+      page: 1,
+      limit: 10,
+      status: OrderStatus.RECEIVED,
+    });
+    expect(receivedList.total).toBe(1);
+    expect(receivedList.statusCounts).toEqual(list.statusCounts);
   });
 
   it('fetches single trip request by id', async () => {

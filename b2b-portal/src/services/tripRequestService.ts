@@ -48,8 +48,9 @@ export interface TripRequestData {
   vehicleMakeAndModel?: string | null;
   vehicleNumber?: string | null;
   transmission?: string | null;  // 'automatic' | 'manual' — from the vehicle record
-  automatic: boolean;
-  isElectric: boolean;
+  fuelType?: string | null;
+  automatic?: boolean;
+  isElectric?: boolean;
   contactName?: string | null;
   contactPhone?: string | null;
   notes?: string | null;
@@ -531,8 +532,8 @@ export function updateLocalDraft(id: string, payload: SaveDraftPayload): TripReq
       ...(payload.date && payload.time ? { scheduledAt: `${payload.date}T${payload.time}` } : {}),
       ...(payload.vehicleId !== undefined ? { vehicleId: payload.vehicleId } : {}),
       ...(payload.vehicleType !== undefined ? { vehicleType: payload.vehicleType } : {}),
-      ...(payload.automatic !== undefined ? { automatic: payload.automatic } : {}),
-      ...(payload.isElectric !== undefined ? { isElectric: payload.isElectric } : {}),
+      transmission: null,
+      fuelType: null,
       ...(payload.notes !== undefined ? { notes: payload.notes } : payload.note !== undefined ? { notes: payload.note } : {}),
       updatedAt: now,
     };
@@ -554,8 +555,8 @@ export function updateLocalDraft(id: string, payload: SaveDraftPayload): TripReq
       scheduledAt: payload.date && payload.time ? `${payload.date}T${payload.time}` : undefined,
       vehicleType: payload.vehicleType || '',
       vehicleId: payload.vehicleId,
-      automatic: Boolean(payload.automatic),
-      isElectric: Boolean(payload.isElectric),
+      transmission: null,
+      fuelType: null,
       notes: payload.notes || payload.note || '',
       createdAt: now,
       updatedAt: now,
@@ -813,8 +814,8 @@ export async function createDraftTripRequestApi(
     scheduledAt: payload.date && payload.time ? `${payload.date}T${payload.time}` : undefined,
     vehicleType: payload.vehicleType || '',
     vehicleId: payload.vehicleId,
-    automatic: Boolean(payload.automatic),
-    isElectric: Boolean(payload.isElectric),
+    transmission: null,
+    fuelType: null,
     notes: payload.notes || payload.note || '',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -922,4 +923,3 @@ export async function deleteDraftTripRequestApi(id: string): Promise<boolean> {
     return true;
   }
 }
-

@@ -7,6 +7,7 @@ import { Alert } from '@/Components/Ui/Alert'
 import { useUpdateOrder } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { Building2, MapPin, Calendar, Clock, User, Phone, Car, IndianRupee } from 'lucide-react'
+import { MapLocationPicker } from '@/Features/Trips/Components/MapLocationPicker'
 import type { Order, UpdateManualOrderInput } from '@/Features/Orders/Types'
 
 interface EditManualOrderModalProps {
@@ -38,6 +39,14 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
 
   const [pickupAddress, setPickupAddress] = useState<string>(order.pickupAddress || '')
   const [dropAddress, setDropAddress] = useState<string>(order.dropAddress || '')
+  const [pickupCoord, setPickupCoord] = useState<{ latitude: number; longitude: number }>({
+    latitude: order.pickupLatitude || 9.9658,
+    longitude: order.pickupLongitude || 76.2731,
+  })
+  const [dropCoord, setDropCoord] = useState<{ latitude: number; longitude: number }>({
+    latitude: order.dropLatitude || 10.1518,
+    longitude: order.dropLongitude || 76.4019,
+  })
   const [vehicleNeeded, setVehicleNeeded] = useState<string>(order.vehicleNeeded || 'SUV_MUV')
   const [gearType, setGearType] = useState<'AUTOMATIC' | 'MANUAL'>(
     order.gearType === 'MANUAL' ? 'MANUAL' : 'AUTOMATIC'
@@ -103,7 +112,11 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
 
     const payload: UpdateManualOrderInput = {
       pickupAddress: pickupAddress.trim(),
+      pickupLatitude: pickupCoord.latitude,
+      pickupLongitude: pickupCoord.longitude,
       dropAddress: dropAddress.trim(),
+      dropLatitude: dropCoord.latitude,
+      dropLongitude: dropCoord.longitude,
       scheduledDate,
       scheduledTime,
       vehicleNeeded,
@@ -163,6 +176,29 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
           <MapPin className="w-4 h-4 text-gray-400" />
           Pickup & Delivery Route
         </h4>
+
+        <MapLocationPicker
+          pickup={{
+            address: pickupAddress,
+            latitude: pickupCoord.latitude,
+            longitude: pickupCoord.longitude,
+          }}
+          drop={{
+            address: dropAddress,
+            latitude: dropCoord.latitude,
+            longitude: dropCoord.longitude,
+          }}
+          onPickupChange={(loc) => {
+            setPickupAddress(loc.address)
+            setPickupCoord({ latitude: loc.latitude, longitude: loc.longitude })
+            clearFieldError('pickupAddress')
+          }}
+          onDropChange={(loc) => {
+            setDropAddress(loc.address)
+            setDropCoord({ latitude: loc.latitude, longitude: loc.longitude })
+            clearFieldError('dropAddress')
+          }}
+        />
 
         <div className="grid grid-cols-1 gap-4">
           <div>
@@ -378,7 +414,7 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label htmlFor="editFareInput" className="block text-xs font-semibold text-text mb-1.5">
-              Agreed Fare (₹)
+              Agreed Fare (â‚¹)
             </label>
             <div className="relative">
               <IndianRupee className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />

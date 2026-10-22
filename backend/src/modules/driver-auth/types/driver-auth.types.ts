@@ -28,4 +28,5 @@ export interface DriverProfile {
   vehicleType: string | null;
   vehicleNumber: string | null;
   vehicleModel: string | null;
+  profileImageUrl: string | null;
 }

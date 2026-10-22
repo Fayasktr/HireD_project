@@ -5,6 +5,8 @@ export interface IDriverDetailsRepository {
   findById(driverId: string): Promise<DriverDetailsRecord | null>;
   findDocuments(driverId: string): Promise<DriverDetailsDocument[]>;
   updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsDto): Promise<void>;
+  setPendingProfileImageObjectKey(driverId: string, objectKey: string): Promise<void>;
+  completeProfileImageUpload(driverId: string, objectKey: string, imageUrl: string): Promise<void>;
 }
 
 export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
@@ -19,6 +21,7 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
         district: true, pincode: true, locality: true,
         vehicleType: true, vehicleNumber: true, vehicleModel: true,
         bankAccountHolderName: true, bankAccountNumber: true, bankIfscCode: true,
+        profileImageObjectKey: true, profileImageUrl: true, pendingProfileImageObjectKey: true,
         createdAt: true, updatedAt: true,
       },
     });
@@ -41,5 +44,17 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
       where: { id: driverId },
       data: { bankAccountHolderName: dto.accountHolderName, bankAccountNumber: dto.accountNumber, bankIfscCode: dto.ifscCode },
     });
+  }
+
+  async setPendingProfileImageObjectKey(driverId: string, objectKey: string): Promise<void> {
+    await this.db.driver.update({ where: { id: driverId }, data: { pendingProfileImageObjectKey: objectKey } });
+  }
+
+  async completeProfileImageUpload(driverId: string, objectKey: string, imageUrl: string): Promise<void> {
+    const result = await this.db.driver.updateMany({
+      where: { id: driverId, pendingProfileImageObjectKey: objectKey },
+      data: { profileImageObjectKey: objectKey, profileImageUrl: imageUrl, pendingProfileImageObjectKey: null },
+    });
+    if (result.count !== 1) throw new Error('Profile picture upload is no longer pending');
   }
 }

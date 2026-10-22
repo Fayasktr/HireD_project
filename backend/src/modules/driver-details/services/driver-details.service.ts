@@ -1,14 +1,21 @@
-import { NotFoundError } from '../../../shared/errors/app.error.js';
+import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/errors/app.error.js';
+import { randomUUID } from 'node:crypto';
 import { DriverDocumentStorage } from '../../driver-onboarding/services/s3-document-storage.service.js';
 import { DriverDocumentType, REQUIRED_DOCUMENTS } from '../../driver-onboarding/types/driver-onboarding.types.js';
 import { IDriverDetailsRepository } from '../repositories/driver-details.repository.js';
-import { DriverBankDetails, DriverDetailsDocument, DriverDocumentDetails, DriverPersonalInfo, DriverVehicleInfo, UpdateDriverBankDetailsDto } from '../types/driver-details.types.js';
+import { CompleteProfilePictureUploadDto, DriverBankDetails, DriverDetailsDocument, DriverDocumentDetails, DriverPersonalInfo, DriverVehicleInfo, ProfilePictureUploadUrl, RequestProfilePictureUploadDto, UpdateDriverBankDetailsDto } from '../types/driver-details.types.js';
+import { DriverProfileImageStorage } from './s3-profile-image-storage.service.js';
+
+const ALLOWED_PROFILE_IMAGE_CONTENT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_PROFILE_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 
 export interface IDriverDetailsService {
   getPersonalInfo(driverId: string): Promise<DriverPersonalInfo>;
   getVehicleInfo(driverId: string): Promise<DriverVehicleInfo>;
   getBankDetails(driverId: string): Promise<DriverBankDetails>;
   updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsDto): Promise<void>;
+  requestProfilePictureUpload(driverId: string, dto: RequestProfilePictureUploadDto): Promise<ProfilePictureUploadUrl>;
+  completeProfilePictureUpload(driverId: string, dto: CompleteProfilePictureUploadDto): Promise<{ profileImageUrl: string }>;
   getDocuments(driverId: string, documentType?: DriverDocumentType): Promise<DriverDocumentDetails[]>;
 }
 
@@ -16,11 +23,12 @@ export class DriverDetailsService implements IDriverDetailsService {
   constructor(
     private readonly repository: IDriverDetailsRepository,
     private readonly storage: DriverDocumentStorage,
+    private readonly profileImageStorage: DriverProfileImageStorage,
   ) {}
 
   async getPersonalInfo(driverId: string): Promise<DriverPersonalInfo> {
     const driver = await this.requireDriver(driverId);
-    return { id: driver.id, driverCode: driver.driverCode, fullName: driver.fullName, email: driver.email, phone: driver.phone, status: driver.status, createdAt: driver.createdAt, updatedAt: driver.updatedAt };
+    return { id: driver.id, driverCode: driver.driverCode, fullName: driver.fullName, email: driver.email, phone: driver.phone, status: driver.status, profileImageUrl: driver.profileImageUrl, createdAt: driver.createdAt, updatedAt: driver.updatedAt };
   }
 
   async getVehicleInfo(driverId: string): Promise<DriverVehicleInfo> {
@@ -54,6 +62,31 @@ export class DriverDetailsService implements IDriverDetailsService {
       throw new NotFoundError('Bank details', driverId);
     }
     await this.repository.updateBankDetails(driverId, dto);
+  }
+
+  async requestProfilePictureUpload(driverId: string, dto: RequestProfilePictureUploadDto): Promise<ProfilePictureUploadUrl> {
+    await this.requireDriver(driverId);
+    const objectKey = `driver-profile-images/${driverId}/${randomUUID()}`;
+    const upload = await this.profileImageStorage.createUploadUrl(objectKey, dto.contentType);
+    await this.repository.setPendingProfileImageObjectKey(driverId, objectKey);
+    return { objectKey, ...upload };
+  }
+
+  async completeProfilePictureUpload(driverId: string, dto: CompleteProfilePictureUploadDto): Promise<{ profileImageUrl: string }> {
+    const driver = await this.requireDriver(driverId);
+    if (driver.pendingProfileImageObjectKey !== dto.objectKey) {
+      throw new ConflictError('Profile picture upload is not pending for this driver');
+    }
+    const metadata = await this.profileImageStorage.getObjectMetadata(dto.objectKey);
+    if (!metadata.contentType || !ALLOWED_PROFILE_IMAGE_CONTENT_TYPES.has(metadata.contentType.toLowerCase())) {
+      throw new BadRequestError('Profile picture must be a JPEG, PNG, or WebP image');
+    }
+    if (!metadata.sizeBytes || metadata.sizeBytes > MAX_PROFILE_IMAGE_SIZE_BYTES) {
+      throw new BadRequestError('Profile picture must be no larger than 5 MB');
+    }
+    const profileImageUrl = this.profileImageStorage.getPublicUrl(dto.objectKey);
+    await this.repository.completeProfileImageUpload(driverId, dto.objectKey, profileImageUrl);
+    return { profileImageUrl };
   }
 
   async getDocuments(driverId: string, documentType?: DriverDocumentType): Promise<DriverDocumentDetails[]> {

@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
 import { IDriverDetailsService } from '../services/driver-details.service.js';
 import { documentTypeSchema } from '../../driver-onboarding/validations/driver-onboarding.validation.js';
-import { updateBankDetailsSchema } from '../validations/driver-details.validation.js';
+import { completeProfilePictureUploadSchema, requestProfilePictureUploadSchema, updateBankDetailsSchema } from '../validations/driver-details.validation.js';
 
 export class DriverDetailsController {
   constructor(private readonly service: IDriverDetailsService) {}
@@ -22,6 +22,14 @@ export class DriverDetailsController {
   async updateBankDetails(req: Request, res: Response): Promise<void> {
     await this.service.updateBankDetails(res.locals.driverId as string, updateBankDetailsSchema.parse(req.body));
     sendSuccess(res, undefined, 'Bank details updated');
+  }
+
+  async requestProfilePictureUpload(req: Request, res: Response): Promise<void> {
+    sendSuccess(res, await this.service.requestProfilePictureUpload(res.locals.driverId as string, requestProfilePictureUploadSchema.parse(req.body)), 'Profile picture upload URL created');
+  }
+
+  async completeProfilePictureUpload(req: Request, res: Response): Promise<void> {
+    sendSuccess(res, await this.service.completeProfilePictureUpload(res.locals.driverId as string, completeProfilePictureUploadSchema.parse(req.body)), 'Profile picture updated');
   }
 
   async getDocuments(_req: Request, res: Response): Promise<void> {

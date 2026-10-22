@@ -16,11 +16,14 @@ export interface DriverDetailsRecord {
   bankAccountHolderName: string | null;
   bankAccountNumber: string | null;
   bankIfscCode: string | null;
+  profileImageObjectKey: string | null;
+  profileImageUrl: string | null;
+  pendingProfileImageObjectKey: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
-export type DriverPersonalInfo = Pick<DriverDetailsRecord, 'id' | 'driverCode' | 'fullName' | 'email' | 'phone' | 'status' | 'createdAt' | 'updatedAt'>;
+export type DriverPersonalInfo = Pick<DriverDetailsRecord, 'id' | 'driverCode' | 'fullName' | 'email' | 'phone' | 'status' | 'profileImageUrl' | 'createdAt' | 'updatedAt'>;
 
 export interface DriverVehicleInfo {
   location: Pick<DriverDetailsRecord, 'district' | 'pincode' | 'locality'>;
@@ -38,6 +41,20 @@ export interface UpdateDriverBankDetailsDto {
   accountHolderName: string;
   accountNumber: string;
   ifscCode: string;
+}
+
+export interface RequestProfilePictureUploadDto {
+  contentType: 'image/jpeg' | 'image/png' | 'image/webp';
+}
+
+export interface CompleteProfilePictureUploadDto {
+  objectKey: string;
+}
+
+export interface ProfilePictureUploadUrl {
+  objectKey: string;
+  uploadUrl: string;
+  expiresAt: string;
 }
 
 export interface DriverDocumentDetails {

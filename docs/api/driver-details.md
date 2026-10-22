@@ -9,7 +9,7 @@ Base URL: `/api/v1/driver`
 Authorization: Bearer <driverAccessToken>
 ```
 
-All requests have no body. Successful responses use this envelope:
+Successful responses use this envelope:
 
 ```json
 {
@@ -30,7 +30,7 @@ All requests have no body. Successful responses use this envelope:
 GET /api/v1/driver/me/personal-info
 ```
 
-Returns `id`, `driverCode`, `fullName`, `email`, `phone`, account `status`, `createdAt`, and
+Returns `id`, `driverCode`, `fullName`, `email`, `phone`, account `status`, `profileImageUrl`, `createdAt`, and
 `updatedAt`.
 
 ### Request
@@ -54,6 +54,7 @@ Authorization: Bearer <driverAccessToken>
     "email": "anjali@example.com",
     "phone": "+919876543210",
     "status": "ACTIVE",
+    "profileImageUrl": "https://hired-driver-profile.s3.ap-south-1.amazonaws.com/driver-profile-images/...",
     "createdAt": "2026-10-01T08:00:00.000Z",
     "updatedAt": "2026-10-18T09:30:00.000Z"
   },
@@ -62,6 +63,49 @@ Authorization: Bearer <driverAccessToken>
 ```
 
 `email` can be `null`.
+
+## Profile picture
+
+Profile pictures use a direct S3 upload. Only the authenticated driver's access token can create or
+complete an upload, and the API never accepts a profile URL supplied by the client.
+
+### 1. Request an upload URL
+
+```http
+POST /api/v1/driver/me/profile-picture/upload-url
+Authorization: Bearer <driverAccessToken>
+Content-Type: application/json
+
+{ "contentType": "image/jpeg" }
+```
+
+The response `data` contains `objectKey`, a short-lived `uploadUrl`, and `expiresAt`. Upload the
+image bytes to `uploadUrl` with the same `Content-Type` used in the request. Only `image/jpeg`,
+`image/png`, and `image/webp` are accepted.
+
+### 2. Confirm the upload
+
+```http
+POST /api/v1/driver/me/profile-picture/complete
+Authorization: Bearer <driverAccessToken>
+Content-Type: application/json
+
+{ "objectKey": "driver-profile-images/<driver-id>/<upload-id>" }
+```
+
+The server reads the S3 object metadata before saving it. It rejects unsupported image content types
+and files over 5 MB. On success it stores the public S3 URL in the driver record and returns:
+
+```json
+{
+  "success": true,
+  "message": "Profile picture updated",
+  "data": { "profileImageUrl": "https://hired-driver-profile.s3.ap-south-1.amazonaws.com/driver-profile-images/..." }
+}
+```
+
+Requesting and confirming another upload replaces the URL returned from profile APIs. The current
+URL is included in both this personal-information API and `GET /api/v1/driver-auth/me`.
 
 ## Vehicle and preferred location
 

@@ -291,53 +291,11 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
             setDropCoord({ latitude: loc.latitude, longitude: loc.longitude })
             clearFieldError('dropAddress')
           }}
+          pickupError={fieldErrors.pickupAddress}
+          dropError={fieldErrors.dropAddress}
+          pickupId="pickupAddr"
+          dropId="dropAddr"
         />
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label htmlFor="pickupAddr" className="block text-xs font-semibold text-text mb-1.5">
-              Pickup Address <span className="text-rose-500">*</span>
-            </label>
-            <div className="relative">
-              <MapPin className="w-4 h-4 text-indigo-500 absolute left-3.5 top-3.5 pointer-events-none" />
-              <Input
-                id="pickupAddr"
-                value={pickupAddress}
-                onChange={(e) => {
-                  setPickupAddress(e.target.value)
-                  clearFieldError('pickupAddress')
-                }}
-                placeholder="e.g. Infopark Cargo Gate 2, Kakkanad"
-                className={`pl-10 ${fieldErrors.pickupAddress ? 'border-rose-400 ring-1 ring-rose-400' : ''}`}
-              />
-            </div>
-            {fieldErrors.pickupAddress && (
-              <p className="text-xs text-rose-600 mt-1">{fieldErrors.pickupAddress}</p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="dropAddr" className="block text-xs font-semibold text-text mb-1.5">
-              Drop Destination <span className="text-rose-500">*</span>
-            </label>
-            <div className="relative">
-              <MapPin className="w-4 h-4 text-emerald-500 absolute left-3.5 top-3.5 pointer-events-none" />
-              <Input
-                id="dropAddr"
-                value={dropAddress}
-                onChange={(e) => {
-                  setDropAddress(e.target.value)
-                  clearFieldError('dropAddress')
-                }}
-                placeholder="e.g. Lulu Logistics Hub, Kalamassery"
-                className={`pl-10 ${fieldErrors.dropAddress ? 'border-rose-400 ring-1 ring-rose-400' : ''}`}
-              />
-            </div>
-            {fieldErrors.dropAddress && (
-              <p className="text-xs text-rose-600 mt-1">{fieldErrors.dropAddress}</p>
-            )}
-          </div>
-        </div>
       </div>
 
       {/* SECTION 3: VEHICLE DETAILS */}

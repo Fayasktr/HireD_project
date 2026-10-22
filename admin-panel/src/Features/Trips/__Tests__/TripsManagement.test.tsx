@@ -165,6 +165,40 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     expect(await screen.findByText('Kochi Direct Freight Co.')).toBeInTheDocument()
   })
 
+  it('enters location into search area and verifies coordinates update and map displays', async () => {
+    const user = userEvent.setup()
+    renderApp('/trips')
+
+    expect(await screen.findByText('TRP-1001')).toBeInTheDocument()
+
+    // Open Create Trip Modal
+    const createTripBtn = screen.getByRole('button', { name: /Create Trip/i })
+    await user.click(createTripBtn)
+
+    expect(await screen.findByRole('heading', { name: /Create New Trip Dispatch/i })).toBeInTheDocument()
+
+    // Pickup Location Search Area
+    const pickupSearchInput = screen.getByLabelText(/Pickup Address & Location Search/i)
+    await user.clear(pickupSearchInput)
+    await user.type(pickupSearchInput, 'Lulu Mall Edappally')
+
+    // Find and click the Pickup Search button
+    const pickupSearchBtn = screen.getAllByRole('button', { name: /^Search$/i })[0]
+    await user.click(pickupSearchBtn)
+
+    // Verify feedback message appears with coordinates and map container is visible
+    expect(await screen.findByText(/Draggable pin on map/i)).toBeInTheDocument()
+    expect(screen.getByTestId('leaflet-map-container')).toBeInTheDocument()
+
+    // Verify "Show on Map" button can be clicked
+    const showOnMapBtns = screen.getAllByRole('button', { name: /Show on Map/i })
+    expect(showOnMapBtns.length).toBeGreaterThan(0)
+    await user.click(showOnMapBtns[0])
+
+    // Verify interactive map toolbar is present
+    expect(screen.getByText('Interactive Route Map')).toBeInTheDocument()
+  })
+
   it('assigns an active driver to an unassigned trip', async () => {
     const user = userEvent.setup()
     renderApp('/trips')

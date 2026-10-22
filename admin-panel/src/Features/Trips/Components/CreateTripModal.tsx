@@ -201,35 +201,9 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
             drop={dropLocation}
             onPickupChange={setPickupLocation}
             onDropChange={setDropLocation}
+            pickupId="pickup-address"
+            dropId="drop-address"
           />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-            <div>
-              <label htmlFor="pickup-address" className="text-xs font-semibold text-text block mb-1">
-                Pickup Address & Specific Instructions <span className="text-rose-500">*</span>
-              </label>
-              <Input
-                id="pickup-address"
-                type="text"
-                required
-                value={pickupLocation.address}
-                onChange={(e) => setPickupLocation({ ...pickupLocation, address: e.target.value })}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="drop-address" className="text-xs font-semibold text-text block mb-1">
-                Dropoff Address & Specific Instructions <span className="text-rose-500">*</span>
-              </label>
-              <Input
-                id="drop-address"
-                type="text"
-                required
-                value={dropLocation.address}
-                onChange={(e) => setDropLocation({ ...dropLocation, address: e.target.value })}
-              />
-            </div>
-          </div>
         </div>
 
         {/* 3. Vehicle Specifications, Schedule & Commercials */}

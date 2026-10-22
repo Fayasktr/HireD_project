@@ -93,6 +93,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       vehicleId: null,
       vehicleMakeAndModel: 'Toyota Innova Crysta',
       vehicleNeeded: 'sedan',
+      transmission: 'AUTOMATIC',
+      fuelType: 'PETROL',
       automatic: true,
       isElectric: false,
       contactName: 'Passenger',
@@ -131,7 +133,11 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     expect(request.toJSON()).toMatchObject({
       companyName: 'Acme Fleet Solutions',
       vehicleMakeAndModel: 'Toyota Innova Crysta',
+      transmission: 'AUTOMATIC',
+      fuelType: 'PETROL',
     });
+    expect(request.toJSON()).not.toHaveProperty('automatic');
+    expect(request.toJSON()).not.toHaveProperty('isElectric');
   });
 
   it('rejects a second active request for the same vehicle and scheduled time', async () => {

@@ -42,6 +42,10 @@ Trip-request responses include a read-only `assignment` field. It is `null` whil
 
 This projection is available only through the authenticated company's own list and detail endpoints; it does not grant access to another company's orders or to unassigned drivers.
 
+## Vehicle Specification Projection
+
+When a trip request has a selected company vehicle, response payloads return `transmission` and `fuelType` directly from that vehicle's `company_vehicles` row. These values use the database enum values (for example, `AUTOMATIC` and `ELECTRIC`) and replace the legacy `automatic` and `isElectric` response fields. Both fields are `null` for legacy requests that have no linked company vehicle.
+
 ```json
 {
   "assignment": {
@@ -173,8 +177,8 @@ Content-Type: application/json
       "scheduledAt": "2026-10-25T09:00:00.000Z",
       "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
       "vehicleType": "sedan",
-      "automatic": true,
-      "isElectric": true,
+      "transmission": "AUTOMATIC",
+      "fuelType": "ELECTRIC",
       "contactName": null,
       "contactPhone": null,
       "notes": "Executive airport transfer",
@@ -241,8 +245,8 @@ Authorization: Bearer <companyAccessToken>
         "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
         "vehicleMakeAndModel": "Toyota Innova Crysta",
         "vehicleType": "sedan",
-        "automatic": true,
-        "isElectric": true,
+        "transmission": "AUTOMATIC",
+        "fuelType": "ELECTRIC",
         "contactName": null,
         "contactPhone": null,
         "notes": "Executive airport transfer",
@@ -313,8 +317,8 @@ Authorization: Bearer <companyAccessToken>
       "scheduledAt": "2026-10-25T09:00:00.000Z",
       "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
       "vehicleType": "sedan",
-      "automatic": true,
-      "isElectric": true,
+      "transmission": "AUTOMATIC",
+      "fuelType": "ELECTRIC",
       "contactName": null,
       "contactPhone": null,
       "notes": "Executive airport transfer",
@@ -453,8 +457,8 @@ All fields in the payload are optional:
       "scheduledAt": null,
       "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
       "vehicleType": null,
-      "automatic": false,
-      "isElectric": false,
+      "transmission": null,
+      "fuelType": null,
       "contactName": null,
       "contactPhone": null,
       "notes": null,
@@ -545,8 +549,8 @@ Content-Type: application/json
       "dropAddress": "Cochin International Airport",
       "scheduledAt": "2026-10-25T09:00:00.000Z",
       "vehicleType": "sedan",
-      "automatic": true,
-      "isElectric": true,
+      "transmission": "AUTOMATIC",
+      "fuelType": "ELECTRIC",
       "notes": "Executive airport transfer"
     }
   }

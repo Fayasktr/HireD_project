@@ -20,6 +20,8 @@ const tripAssignmentInclude = {
   vehicle: {
     select: {
       makeAndModel: true,
+      transmission: true,
+      fuelType: true,
     },
   },
   trip: {
@@ -85,6 +87,8 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       vehicleId: record.vehicleId,
       vehicleMakeAndModel: record.vehicle?.makeAndModel ?? null,
       vehicleNeeded: record.vehicleNeeded,
+      transmission: record.vehicle?.transmission ?? null,
+      fuelType: record.vehicle?.fuelType ?? null,
       automatic: record.automatic,
       isElectric: record.isElectric,
       contactName: record.contactName,

@@ -45,6 +45,8 @@ export interface CompanyTripRequestProps {
   vehicleId: string | null;
   vehicleMakeAndModel: string | null;
   vehicleNeeded: string | null;
+  transmission: string | null;
+  fuelType: string | null;
   automatic: boolean;
   isElectric: boolean;
   contactName: string | null;
@@ -92,6 +94,8 @@ export class CompanyTripRequestEntity {
   public get vehicleId(): string | null { return this.props.vehicleId; }
   public get vehicleMakeAndModel(): string | null { return this.props.vehicleMakeAndModel; }
   public get vehicleNeeded(): string | null { return this.props.vehicleNeeded; }
+  public get transmission(): string | null { return this.props.transmission; }
+  public get fuelType(): string | null { return this.props.fuelType; }
   public get automatic(): boolean { return this.props.automatic; }
   public get isElectric(): boolean { return this.props.isElectric; }
   public get contactName(): string | null { return this.props.contactName; }
@@ -123,8 +127,8 @@ export class CompanyTripRequestEntity {
       vehicleId: this.props.vehicleId,
       vehicleMakeAndModel: this.props.vehicleMakeAndModel,
       vehicleType: this.props.vehicleNeeded,
-      automatic: this.props.automatic,
-      isElectric: this.props.isElectric,
+      transmission: this.props.transmission,
+      fuelType: this.props.fuelType,
       contactName: this.props.contactName,
       contactPhone: this.props.contactPhone,
       notes: this.props.notes,

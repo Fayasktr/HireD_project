@@ -1,0 +1,1880 @@
+{
+  "info": {
+    "name": "HireD",
+    "description": "HireD Platform Master API Collection containing Admin Side (Operations, Dispatch, Driver Governance, Corporate Management) and Company Side (B2B Partner Portal).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "companyToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "driverToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "driverKycReviewId",
+      "value": "9a799019-e6b9-484c-8e77-10a35fa8c581",
+      "type": "string"
+    },
+    {
+      "key": "driverWalkinId",
+      "value": "b4e91437-9af8-4da4-87d3-0c06fb6a7c6b",
+      "type": "string"
+    },
+    {
+      "key": "driverSuspendAlertId",
+      "value": "9fa6d975-c11b-490d-b8ef-91b95cb36d07",
+      "type": "string"
+    },
+    {
+      "key": "driverInTransitId",
+      "value": "36c29850-989c-4e7a-becf-93fce4c2d51d",
+      "type": "string"
+    },
+    {
+      "key": "driverSuspendedId",
+      "value": "30f59a20-5ac4-45dc-9129-6354ac8495fa",
+      "type": "string"
+    },
+    {
+      "key": "orderId",
+      "value": "4d271bc7-37c2-4d5a-9c3c-57a8c440f726",
+      "type": "string"
+    },
+    {
+      "key": "orderIdOngoing",
+      "value": "6b9a6a19-c9e2-4523-9f04-59584d39ccec",
+      "type": "string"
+    },
+    {
+      "key": "orderIdAssigned",
+      "value": "9896fa79-56b4-4c89-b2b5-0d951389042d",
+      "type": "string"
+    },
+    {
+      "key": "orderIdReceived",
+      "value": "4d271bc7-37c2-4d5a-9c3c-57a8c440f726",
+      "type": "string"
+    },
+    {
+      "key": "orderIdForeign",
+      "value": "3c6e71d2-c429-4de9-8933-c8e04f011c79",
+      "type": "string"
+    },
+    {
+      "key": "tripId",
+      "value": "t1000000-0000-0000-0000-000000000001",
+      "type": "string"
+    },
+    {
+      "key": "companyId",
+      "value": "c1000000-0000-0000-0000-000000000001",
+      "type": "string"
+    },
+    {
+      "key": "driverId1",
+      "value": "d1000000-0000-0000-0000-000000000001",
+      "type": "string"
+    },
+    {
+      "key": "driverId2",
+      "value": "d2000000-0000-0000-0000-000000000002",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Admin Side",
+      "description": "Operations, Dispatch, Driver Governance & Corporate Management Desks for HireD Administrators",
+      "item": [
+        {
+          "name": "1. Admin Authentication",
+          "description": "Platform Admin login and automatic token management",
+          "item": [
+            {
+              "name": "Admin Login (Saves Token Automatically)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "if (pm.response.code === 200) {",
+                      "    var json = pm.response.json();",
+                      "    var token = null;",
+                      "    if (json.data && json.data.tokens && json.data.tokens.accessToken) {",
+                      "        token = json.data.tokens.accessToken;",
+                      "    } else if (json.data && json.data.accessToken) {",
+                      "        token = json.data.accessToken;",
+                      "    }",
+                      "    if (token) {",
+                      "        pm.collectionVariables.set('adminToken', token);",
+                      "        pm.environment.set('adminToken', token);",
+                      "        console.log('Saved adminToken successfully.');",
+                      "    }",
+                      "}"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"admin@hired.com\",\n  \"password\": \"AdminPassword@2026\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Authenticates platform administrator/dispatcher and saves adminToken."
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Driver KYC & Fleet Governance Desk (ADM-007 to ADM-011)",
+          "description": "Walk-in onboarding, 6-slot KYC verification desk, account suspension, reassignment alerts, and multi-filter directory",
+          "item": [
+            {
+              "name": "2. Driver Directory & Multi-Filter Desk (ADM-011 / US-023)",
+              "item": [
+                {
+                  "name": "List Active Drivers in Ernakulam (Filtered)",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers?page=1&limit=10&status=ACTIVE&district=Ernakulam&sortBy=createdAt&sortOrder=desc",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers"
+                      ],
+                      "query": [
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        },
+                        {
+                          "key": "status",
+                          "value": "ACTIVE"
+                        },
+                        {
+                          "key": "district",
+                          "value": "Ernakulam"
+                        },
+                        {
+                          "key": "sortBy",
+                          "value": "createdAt"
+                        },
+                        {
+                          "key": "sortOrder",
+                          "value": "desc"
+                        }
+                      ]
+                    },
+                    "description": "Queries active drivers in Ernakulam district with pagination metadata."
+                  }
+                },
+                {
+                  "name": "Search Drivers by Name / Phone / Code / Email",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers?page=1&limit=10&search=Aarav",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers"
+                      ],
+                      "query": [
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        },
+                        {
+                          "key": "search",
+                          "value": "Aarav"
+                        }
+                      ]
+                    },
+                    "description": "Case-insensitive substring search matching across driver fullName, phone, driverCode, and email."
+                  }
+                },
+                {
+                  "name": "Filter by Status: PENDING_REVIEW",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers?page=1&limit=10&status=PENDING_REVIEW",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers"
+                      ],
+                      "query": [
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        },
+                        {
+                          "key": "status",
+                          "value": "PENDING_REVIEW"
+                        }
+                      ]
+                    },
+                    "description": "Returns drivers currently waiting in the KYC compliance verification queue."
+                  }
+                },
+                {
+                  "name": "Filter by Status: SUSPENDED",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers?page=1&limit=10&status=SUSPENDED",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers"
+                      ],
+                      "query": [
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        },
+                        {
+                          "key": "status",
+                          "value": "SUSPENDED"
+                        }
+                      ]
+                    },
+                    "description": "Returns suspended drivers."
+                  }
+                }
+              ]
+            },
+            {
+              "name": "3. Walk-in Driver Manual Registration (ADM-007 / US-018)",
+              "item": [
+                {
+                  "name": "Register Walk-In Driver",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "exec": [
+                          "if (pm.response.code === 201) {",
+                          "    var json = pm.response.json();",
+                          "    if (json.data && json.data.id) {",
+                          "        pm.collectionVariables.set('driverWalkinId', json.data.id);",
+                          "        console.log('Created driver ID: ' + json.data.id);",
+                          "    }",
+                          "}"
+                        ],
+                        "type": "text/javascript"
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"fullName\": \"Manoj Varma\",\n  \"phone\": \"+919876570325\",\n  \"email\": \"manoj.varma1792662231612@example.com\",\n  \"district\": \"Ernakulam\",\n  \"pincode\": \"682001\",\n  \"locality\": \"Kaloor\",\n  \"vehicleType\": \"Tata Ace\",\n  \"vehicleNumber\": \"KL07CD7251\",\n  \"vehicleModel\": \"2023 Diesel\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers"
+                      ]
+                    },
+                    "description": "Registers a walk-in driver, generating collision-resistant DRV code, temporary credentials, and PENDING_ONBOARDING profile."
+                  }
+                },
+                {
+                  "name": "Honeypot Trap Defense Demo (Expects 401 & 2.5s Tarpit)",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"fullName\": \"Malicious Bot\",\n  \"phone\": \"+919876543299\",\n  \"_hp_company_url\": \"http://malicious-bot-trap.com\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers"
+                      ]
+                    },
+                    "description": "Submits a populated honeypot field. System triggers 2,500ms tarpit delay and fails with 401 INVALID_CREDENTIALS."
+                  }
+                }
+              ]
+            },
+            {
+              "name": "4. KYC Inspection & Review Desk (ADM-008 / US-019)",
+              "item": [
+                {
+                  "name": "Inspect All 6 KYC Document Slots & Compliance Status",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers/{{driverKycReviewId}}/documents",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers",
+                        "{{driverKycReviewId}}",
+                        "documents"
+                      ]
+                    },
+                    "description": "Fetches the 6 mandatory KYC compliance slots (PCC, PAN, AADHAAR FRONT/BACK, DRIVING_LICENCE FRONT/BACK) and overall compliance metrics."
+                  }
+                },
+                {
+                  "name": "Approve KYC Slot - PCC",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"action\": \"APPROVE\",\n  \"side\": \"SINGLE\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers/{{driverKycReviewId}}/documents/PCC",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers",
+                        "{{driverKycReviewId}}",
+                        "documents",
+                        "PCC"
+                      ]
+                    },
+                    "description": "Approves Police Clearance Certificate slot."
+                  }
+                },
+                {
+                  "name": "Approve KYC Slot - PAN",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"action\": \"APPROVE\",\n  \"side\": \"SINGLE\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers/{{driverKycReviewId}}/documents/PAN",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers",
+                        "{{driverKycReviewId}}",
+                        "documents",
+                        "PAN"
+                      ]
+                    },
+                    "description": "Approves PAN Card slot."
+                  }
+                },
+                {
+                  "name": "Approve KYC Slot - Aadhaar Front",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"action\": \"APPROVE\",\n  \"side\": \"FRONT\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers/{{driverKycReviewId}}/documents/AADHAAR",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers",
+                        "{{driverKycReviewId}}",
+                        "documents",
+                        "AADHAAR"
+                      ]
+                    },
+                    "description": "Approves Aadhaar Card Front slot."
+                  }
+                },
+                {
+                  "name": "Approve KYC Slot - Aadhaar Back",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"action\": \"APPROVE\",\n  \"side\": \"BACK\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers/{{driverKycReviewId}}/documents/AADHAAR",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers",
+                        "{{driverKycReviewId}}",
+                        "documents",
+                        "AADHAAR"
+                      ]
+                    },
+                    "description": "Approves Aadhaar Card Back slot."
+                  }
+                },
+                {
+                  "name": "Approve KYC Slot - Driving Licence Front",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"action\": \"APPROVE\",\n  \"side\": \"FRONT\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers/{{driverKycReviewId}}/documents/DRIVING_LICENCE",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers",
+                        "{{driverKycReviewId}}",
+                        "documents",
+                        "DRIVING_LICENCE"
+                      ]
+                    },
+                    "description": "Approves Driving Licence Front slot."
+                  }
+                },
+                {
+                  "name": "Approve Final KYC Slot - Driving Licence Back (Triggers Auto-Promotion to ACTIVE!)",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"action\": \"APPROVE\",\n  \"side\": \"BACK\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers/{{driverKycReviewId}}/documents/DRIVING_LICENCE",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers",
+                        "{{driverKycReviewId}}",
+                        "documents",
+                        "DRIVING_LICENCE"
+                      ]
+                    },
+                    "description": "Approves the 6th and final slot. Invariant automatically promotes driver to ACTIVE status!"
+                  }
+                },
+                {
+                  "name": "Reject KYC Slot with Reason",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"action\": \"REJECT\",\n  \"side\": \"SINGLE\",\n  \"reason\": \"Document image is blurred and unreadable. Please re-upload high resolution scan.\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers/{{driverKycReviewId}}/documents/PAN",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers",
+                        "{{driverKycReviewId}}",
+                        "documents",
+                        "PAN"
+                      ]
+                    },
+                    "description": "Rejects a document slot with mandatory rejection reason (>= 5 chars)."
+                  }
+                }
+              ]
+            },
+            {
+              "name": "5. Driver Suspension & Trip Reassignment Alert (ADM-009, ADM-010 / US-020, US-022)",
+              "item": [
+                {
+                  "name": "Suspend Driver with Upcoming Assigned Trips (Surfaces Reassignment Alert)",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"reason\": \"Disciplinary suspension following safety inspection failure.\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers/{{driverSuspendAlertId}}/suspend",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers",
+                        "{{driverSuspendAlertId}}",
+                        "suspend"
+                      ]
+                    },
+                    "description": "Suspends driver DRV-SUSPEND-ALERT-001. System returns impactedUpcomingTrips requiring immediate dispatch reassignment, logs high-priority alert, and invalidates active refresh tokens."
+                  }
+                },
+                {
+                  "name": "Ongoing Trip Immunity Guard Demo (Expects 400 In-Transit Protection)",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"reason\": \"Attempting suspension while driver has trip in transit.\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers/{{driverInTransitId}}/suspend",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers",
+                        "{{driverInTransitId}}",
+                        "suspend"
+                      ]
+                    },
+                    "description": "Demonstrates active trip immunity guard: cannot suspend driver while an in-transit haul is ONGOING."
+                  }
+                },
+                {
+                  "name": "1-Click Driver Profile Activation Desk",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers/{{driverSuspendedId}}/activate",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers",
+                        "{{driverSuspendedId}}",
+                        "activate"
+                      ]
+                    },
+                    "description": "Restores a suspended driver with 1 click. Verifies that all 6 KYC slots remain approved before activating."
+                  }
+                },
+                {
+                  "name": "Status Transition Desk (PATCH /status)",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"status\": \"SUSPENDED\",\n  \"reason\": \"Driver document expiration review pending.\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers/{{driverWalkinId}}/status",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers",
+                        "{{driverWalkinId}}",
+                        "status"
+                      ]
+                    },
+                    "description": "Transitions driver status via PATCH /status with validation invariants."
+                  }
+                }
+              ]
+            },
+            {
+              "name": "6. Driver Profile & Fleet Audit Inspector (ADM-010 / US-022)",
+              "item": [
+                {
+                  "name": "Inspect Driver Profile, Active Trips & Dispatch Readiness",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/drivers/{{driverSuspendAlertId}}",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "drivers",
+                        "{{driverSuspendAlertId}}"
+                      ]
+                    },
+                    "description": "Exposes full driver profile, vehicle details, KYC summary, ongoing haul details (if any), upcoming scheduled trips, and fleet dispatch readiness metrics."
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "3. Operations & Pricing Desk - Orders & Dispatch (ADM-012 to ADM-019)",
+          "description": "Phone/WhatsApp manual intake, central triage inbox, fleet matching, fare confirmation/adjustments, and driver dispatching",
+          "item": [
+            {
+              "name": "2. Manual Intake & Triage (ADM-012, ADM-013)",
+              "item": [
+                {
+                  "name": "Manual Phone / WhatsApp Order Intake - ADM-012",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "exec": [
+                          "if (pm.response.code === 201) {",
+                          "    var json = pm.response.json();",
+                          "    if (json.data && json.data.id) {",
+                          "        pm.collectionVariables.set('orderId', json.data.id);",
+                          "        console.log('Captured orderId for workflow: ' + json.data.id);",
+                          "    }",
+                          "}"
+                        ],
+                        "type": "text/javascript"
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"source\": \"PHONE_WHATSAPP\",\n  \"pickupAddress\": \"Kochi Infopark Phase 2 Cargo Hub, Kakkanad, Kerala\",\n  \"pickupLatitude\": 10.0084,\n  \"pickupLongitude\": 76.3639,\n  \"dropAddress\": \"Lulu Logistics Distribution Center, Kalamassery, Kochi\",\n  \"dropLatitude\": 10.0538,\n  \"dropLongitude\": 76.3218,\n  \"vehicleNeeded\": \"TATA_407\",\n  \"goodsType\": \"ELECTRONICS\",\n  \"cargoWeightKg\": 1200,\n  \"distanceKm\": 18.5,\n  \"etaMinutes\": 45,\n  \"contactName\": \"Rajesh Kumar\",\n  \"contactPhone\": \"+919876543210\",\n  \"notes\": \"Urgent phone intake haul. Handle sensitive industrial electronics with care.\",\n  \"scheduledAt\": \"2026-10-22T09:30:00.000Z\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/orders",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "orders"
+                      ]
+                    },
+                    "description": "Records an unassigned corporate haul received over phone or WhatsApp. Returns 201 with generated code ORD-YYYYMMDD-XXXX."
+                  }
+                },
+                {
+                  "name": "Central Orders Triage Inbox (Urgent SLA First) - ADM-013",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/orders/triage?page=1&limit=15&status=RECEIVED&sort=scheduledAt:asc",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "orders",
+                        "triage"
+                      ],
+                      "query": [
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "15"
+                        },
+                        {
+                          "key": "status",
+                          "value": "RECEIVED"
+                        },
+                        {
+                          "key": "sort",
+                          "value": "scheduledAt:asc"
+                        }
+                      ]
+                    },
+                    "description": "Lists unassigned freight orders prioritized by SLA urgency (URGENT <= 2h, NORMAL <= 24h, ADVANCE > 24h)."
+                  }
+                },
+                {
+                  "name": "Central Orders Triage Inbox (All Unassigned Hauls) - ADM-013",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/orders/triage?page=1&limit=20&status=ALL_TRIAGE",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "orders",
+                        "triage"
+                      ],
+                      "query": [
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "20"
+                        },
+                        {
+                          "key": "status",
+                          "value": "ALL_TRIAGE"
+                        }
+                      ]
+                    },
+                    "description": "Fetches all pending unassigned triage orders across RECEIVED and ACCEPTED states."
+                  }
+                }
+              ]
+            },
+            {
+              "name": "3. Inspection & Suggestions (ADM-014)",
+              "item": [
+                {
+                  "name": "Order Detail & Suggested Driver Matches - ADM-014",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "exec": [
+                          "if (pm.response.code === 200) {",
+                          "    var json = pm.response.json();",
+                          "    if (json.data && json.data.suggestedDrivers && json.data.suggestedDrivers.length > 0) {",
+                          "        pm.collectionVariables.set('driverId1', json.data.suggestedDrivers[0].id);",
+                          "        if (json.data.suggestedDrivers.length > 1) {",
+                          "            pm.collectionVariables.set('driverId2', json.data.suggestedDrivers[1].id);",
+                          "        }",
+                          "        console.log('Intelligently mapped suggested drivers to collection variables.');",
+                          "    }",
+                          "}"
+                        ],
+                        "type": "text/javascript"
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "orders",
+                        "{{orderId}}"
+                      ]
+                    },
+                    "description": "Inspects comprehensive order details and returns ranked suggested drivers matching vehicle type and date availability."
+                  }
+                }
+              ]
+            },
+            {
+              "name": "4. Pricing & Commercial Fare Desk (ADM-015, ADM-017)",
+              "item": [
+                {
+                  "name": "Accept Order & Confirm Commercial Fare - ADM-015",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"amount\": 14500.00,\n  \"note\": \"Commercial freight rate negotiated and confirmed with partner logistics desk.\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/accept",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "orders",
+                        "{{orderId}}",
+                        "accept"
+                      ]
+                    },
+                    "description": "Confirms freight fare, moves status to ACCEPTED, and creates secure 4-digit Delivery OTP."
+                  }
+                },
+                {
+                  "name": "Pre-Settlement Commercial Fare Adjustment - ADM-017",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"amount\": 16200.00,\n  \"reason\": \"Detention waiting charge for 3 hours loading delay at pickup warehouse depot.\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/fare",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "orders",
+                        "{{orderId}}",
+                        "fare"
+                      ]
+                    },
+                    "description": "Adjusts freight fare before settlement with mandatory audit reason appending to the audit log."
+                  }
+                }
+              ]
+            },
+            {
+              "name": "5. Dispatch Operations & Trips (ADM-018, ADM-019)",
+              "item": [
+                {
+                  "name": "Direct Driver Assignment & Trip Initialization - ADM-018",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "exec": [
+                          "if (pm.response.code === 201) {",
+                          "    var json = pm.response.json();",
+                          "    if (json.data && json.data.trip && json.data.trip.id) {",
+                          "        pm.collectionVariables.set('tripId', json.data.trip.id);",
+                          "        console.log('Captured dispatched tripId: ' + json.data.trip.id);",
+                          "    }",
+                          "}"
+                        ],
+                        "type": "text/javascript"
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"driverId\": \"{{driverId1}}\",\n  \"scheduledAt\": \"2026-10-22T09:30:00.000Z\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/dispatch",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "orders",
+                        "{{orderId}}",
+                        "dispatch"
+                      ]
+                    },
+                    "description": "Assigns eligible active driver to accepted order, atomically initializing Trip record inside a database transaction."
+                  }
+                },
+                {
+                  "name": "Driver Reassignment Before Departure - ADM-019",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"newDriverId\": \"{{driverId2}}\",\n  \"reason\": \"Primary driver reported sudden vehicle mechanical issue prior to departure.\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/trips/{{tripId}}/reassign",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "trips",
+                        "{{tripId}}",
+                        "reassign"
+                      ]
+                    },
+                    "description": "Reassigns an ASSIGNED trip to a replacement driver before departure with mandatory audit log note."
+                  }
+                }
+              ]
+            },
+            {
+              "name": "6. Order Rejection (ADM-016)",
+              "item": [
+                {
+                  "name": "Order Rejection with Brevo Dispatch - ADM-016",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"reason\": \"Heavy flatbed trailer fleet unavailable for requested oversized haul route on this date.\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/reject",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "orders",
+                        "{{orderId}}",
+                        "reject"
+                      ]
+                    },
+                    "description": "Rejects an unserviceable RECEIVED order with mandatory reason and sends Brevo email to corporate partner."
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "4. Corporate Partner Management Desk (ADM-001 to ADM-006)",
+          "description": "B2B Company onboarding, directory queries, profile updates, status toggling, and commission revenue split contracts",
+          "item": [
+            {
+              "name": "1. Register B2B Company (ADM-001)",
+              "item": [
+                {
+                  "name": "Register B2B Company",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "exec": [
+                          "if (pm.response.code === 201) {",
+                          "    var json = pm.response.json();",
+                          "    if (json.data && json.data.id) {",
+                          "        pm.collectionVariables.set('companyId', json.data.id);",
+                          "        console.log('Created company ID: ' + json.data.id);",
+                          "    }",
+                          "}"
+                        ],
+                        "type": "text/javascript"
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"companyName\": \"Apex Logistics Pvt Ltd\",\n  \"contactPerson\": \"Sanjay Nair\",\n  \"contactEmail\": \"sanjay.nair1792662231612@apexlogistics.com\",\n  \"contactPhone\": \"+919876543210\",\n  \"address\": \"Plot 45, Infopark Phase II, Kochi, Kerala\",\n  \"notes\": \"Primary freight partner for southern corridor\",\n  \"driverSplitPercent\": 80,\n  \"companySplitPercent\": 20\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/companies",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "companies"
+                      ]
+                    },
+                    "description": "Creates a new B2B company account with temporary credentials and inactive initial state."
+                  }
+                }
+              ]
+            },
+            {
+              "name": "2. Company Directory & Profiling (ADM-002, ADM-003)",
+              "item": [
+                {
+                  "name": "List Companies (Paginated & Filtered)",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/companies?page=1&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "companies"
+                      ],
+                      "query": [
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "Retrieves paginated company directory with operational status."
+                  }
+                },
+                {
+                  "name": "Get Company Profile by ID",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "companies",
+                        "{{companyId}}"
+                      ]
+                    },
+                    "description": "Fetches detailed company profile including active commission splits."
+                  }
+                }
+              ]
+            },
+            {
+              "name": "3. Company Lifecycle & Financial Governance (ADM-004, ADM-005, ADM-006)",
+              "item": [
+                {
+                  "name": "Update Company Profile",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"companyName\": \"Apex Global Freight Private Limited\",\n  \"contactPerson\": \"Sanjay V. Nair\",\n  \"address\": \"Tower B, 4th Floor, Infopark Phase II, Kakkanad, Kochi\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "companies",
+                        "{{companyId}}"
+                      ]
+                    },
+                    "description": "Updates company operational attributes."
+                  }
+                },
+                {
+                  "name": "Toggle Company Status (Activate / Suspend)",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"isActive\": true\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/status",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "companies",
+                        "{{companyId}}",
+                        "status"
+                      ]
+                    },
+                    "description": "Activates or suspends company portal access."
+                  }
+                },
+                {
+                  "name": "Update Commission Revenue Split (100% Invariant)",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"driverSplitPercent\": 82.5,\n  \"companySplitPercent\": 17.5\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/splits",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "companies",
+                        "{{companyId}}",
+                        "splits"
+                      ]
+                    },
+                    "description": "Updates revenue share percentage. Invariant strictly enforces sum equals exactly 100.00%."
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Company Side (B2B Corporate Portal)",
+      "description": "Self-service freight booking, live tracking, OTP retrieval, and order lifecycle for corporate partners",
+      "item": [
+        {
+          "name": "1. Authentication",
+          "item": [
+            {
+              "name": "Company Login (Saves Token Automatically)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "if (pm.response.code === 200) {",
+                      "    var json = pm.response.json();",
+                      "    if (json.data && json.data.tokens && json.data.tokens.accessToken) {",
+                      "        pm.collectionVariables.set('accessToken', json.data.tokens.accessToken);",
+                      "        console.log('Saved accessToken to collection variables successfully.');",
+                      "    }",
+                      "}"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"venkiteshns2001@gmail.com\",\n  \"password\": \"DummyCompany@2026\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/company/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "company",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Authenticates primary B2B partner and sets the {{accessToken}} collection variable automatically."
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Orders Management (CMP-004, CMP-005)",
+          "item": [
+            {
+              "name": "List Orders (All / Paginated) - CMP-005",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/company/orders?page=1&limit=10&status=ALL",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "company",
+                    "orders"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    },
+                    {
+                      "key": "status",
+                      "value": "ALL"
+                    }
+                  ]
+                },
+                "description": "Retrieves the company's orders roster with pagination, status filtering, and search."
+              }
+            },
+            {
+              "name": "Filter Orders by Status (RECEIVED) - CMP-005",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/company/orders?status=RECEIVED",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "company",
+                    "orders"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "RECEIVED"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Self-Book Commercial Order - CMP-004",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"scheduledAt\": \"2026-10-25T10:00:00.000Z\",\n  \"pickupAddress\": \"Kalamassery Industrial Belt, Kochi, Kerala\",\n  \"pickupLatitude\": 10.0543,\n  \"pickupLongitude\": 76.3262,\n  \"dropAddress\": \"Cochin Port Trust, Willingdon Island, Kochi, Kerala\",\n  \"dropLatitude\": 9.9654,\n  \"dropLongitude\": 76.2691,\n  \"vehicleNeeded\": \"Mini Truck\",\n  \"contactName\": \"Mr. Anand V\",\n  \"contactPhone\": \"+919876543210\",\n  \"notes\": \"Fragile components, handle with care.\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/company/orders",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "company",
+                    "orders"
+                  ]
+                },
+                "description": "Creates a self-booked commercial order with server-calculated ETA and distance."
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Live Tracking Stepper (CMP-006)",
+          "item": [
+            {
+              "name": "Track In-Transit Order (Step 3: IN_TRANSIT with driver)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/company/orders/{{orderIdOngoing}}/track",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "company",
+                    "orders",
+                    "{{orderIdOngoing}}",
+                    "track"
+                  ]
+                },
+                "description": "Returns currentStep = 3, vehicle, driver details, and live coordinates."
+              }
+            },
+            {
+              "name": "Track Assigned Order (Step 2: DRIVER_ASSIGNED)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/company/orders/{{orderIdAssigned}}/track",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "company",
+                    "orders",
+                    "{{orderIdAssigned}}",
+                    "track"
+                  ]
+                },
+                "description": "Returns currentStep = 2 with assigned driver info."
+              }
+            },
+            {
+              "name": "Track Pre-Dispatch Order (Step 1: ORDER_PLACED)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/company/orders/{{orderIdReceived}}/track",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "company",
+                    "orders",
+                    "{{orderIdReceived}}",
+                    "track"
+                  ]
+                },
+                "description": "Returns currentStep = 1 with driver: null."
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Delivery OTP Retrieval (CMP-007)",
+          "item": [
+            {
+              "name": "Get Active Delivery OTP (Ongoing Trip)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/company/orders/{{orderIdOngoing}}/otp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "company",
+                    "orders",
+                    "{{orderIdOngoing}}",
+                    "otp"
+                  ]
+                },
+                "description": "Returns 6-digit delivery OTP (123456) for the ongoing order."
+              }
+            },
+            {
+              "name": "Get OTP for Pre-Dispatch Order (Expect 400 OTP_NOT_AVAILABLE)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/company/orders/{{orderIdReceived}}/otp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "company",
+                    "orders",
+                    "{{orderIdReceived}}",
+                    "otp"
+                  ]
+                },
+                "description": "Validates fail-closed behavior: rejects OTP request before dispatch."
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Order Cancellation (CMP-008)",
+          "item": [
+            {
+              "name": "Cancel Pre-Dispatch Order (₹0 Fee)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Client requested pre-dispatch cancellation.\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/company/orders/{{orderIdReceived}}/cancel",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "company",
+                    "orders",
+                    "{{orderIdReceived}}",
+                    "cancel"
+                  ]
+                },
+                "description": "Cancels pre-dispatch order with zero penalty fee."
+              }
+            },
+            {
+              "name": "Cancel Dispatched Order (₹250 Fee)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Client inventory redirect after dispatch.\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/company/orders/{{orderIdOngoing}}/cancel",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "company",
+                    "orders",
+                    "{{orderIdOngoing}}",
+                    "cancel"
+                  ]
+                },
+                "description": "Cancels active dispatched order and charges ₹250 late fee."
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Tenant Isolation / IDOR Defense (CMP-003)",
+          "item": [
+            {
+              "name": "Access Foreign Company Order (Expect 404 NOT_FOUND)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/company/orders/{{orderIdForeign}}/track",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "company",
+                    "orders",
+                    "{{orderIdForeign}}",
+                    "track"
+                  ]
+                },
+                "description": "Confirms zero-trust tenant isolation: accessing another company's order returns 404."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

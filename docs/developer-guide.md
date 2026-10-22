@@ -13,6 +13,14 @@ HireD is a logistics and fleet-management project. The repository currently cont
 | Backend API | `backend/` | Active Node.js/TypeScript service |
 | Driver authentication | `backend/src/modules/driver-auth/` | Active and mounted |
 | Driver onboarding/documents | `backend/src/modules/driver-onboarding/` | Active and mounted |
+| Admin company management | `backend/src/modules/admin-company-management/` | Active and mounted |
+| B2B Company authentication & passkeys | `backend/src/modules/company-auth/` | Active and mounted |
+| B2B Company trip requests | `backend/src/modules/company-trip-requests/` | Active and mounted |
+| B2B Company vehicles | `backend/src/modules/company-vehicles/` | Active and mounted |
+| Driver availability | `backend/src/modules/driver-availability/` | Active and mounted |
+| Driver details | `backend/src/modules/driver-details/` | Active and mounted |
+| Driver trips | `backend/src/modules/driver-trips/` | Active and mounted; list and start endpoints |
+| Driver wallet | `backend/src/modules/driver-wallet/` | Active and mounted |
 | Database schema and migrations | `backend/prisma/` | Active PostgreSQL/Prisma schema |
 | Static driver-app prototype | `driver-app/index.js` | Prototype; not built by the backend package |
 | Static admin and B2B prototypes | `admin-panel/index.html`, `b2b-portal/index.html` | Prototype files; no configured frontend build pipeline |
@@ -35,6 +43,7 @@ modules rather than microservices.
 | Zod | `^3.23.8` | Request and environment validation |
 | JOSE | `^6.2.12` | Signing and verifying JWT access, refresh, and onboarding tokens |
 | Argon2 | `^0.45.1` | Password hashing with Argon2id |
+| @simplewebauthn/server | `^14.0.0` | WebAuthn / FIDO2 biometric passkey authentication |
 | Twilio | `^6.1.2` | SMS OTP verification through Twilio Verify |
 | AWS SDK S3 + S3 presigner | `^3.1148.0` | Private document storage, direct signed `PUT` upload URLs |
 | Pino / Pino Pretty | `^9.5.0` / `^11.3.0` | Structured logs; readable colored logs in development |
@@ -67,12 +76,32 @@ CodeCrew/
 │   │   ├── modules/               # Feature modules
 │   │   │   ├── driver-auth/       # Registration, login, sessions, /me
 │   │   │   ├── driver-onboarding/ # Profile, signed uploads, review status
-│   │   │   └── auth/              # Generic auth scaffold; not mounted yet
+│   │   │   ├── driver-availability/ # Unavailable dates and calendar management
+│   │   │   ├── driver-details/    # Personal info, vehicle, and document checklist
+│   │   │   ├── admin-company-management/ # B2B company onboarding, revenue split, Brevo email
+│   │   │   ├── company-auth/      # B2B company login, setup token, passkeys, password reset
+│   │   │   ├── company-vehicles/  # B2B company fleet vehicle registration
+│   │   │   ├── driver-trips/      # Trip lifecycle, execution telemetry, OTP closure
+│   │   │   ├── driver-wallet/     # Driver earnings, wallet ledger, settlement
+│   │   │   └── auth/              # Admin and platform operations authentication
 │   │   └── shared/                # Prisma lifecycle, errors, logging, response helpers
-│   └── tests/                     # Vitest unit and architecture tests
+│   └── tests/                     # Vitest unit and integration test suites
 ├── docs/
-│   ├── api/                       # API and client-integration documentation
-│   └── db/                        # Schema and ER documentation
+│   ├── api/                       # API specifications & client integration guides
+│   │   ├── company-routes-documentation.md # Master company API & folder architecture
+│   │   ├── companies-b2b.md       # Admin company lifecycle & revenue split API
+│   │   ├── company-auth.md        # Company self-service auth & WebAuthn passkey API
+│   │   ├── company-vehicles.md    # Company fleet vehicle registration API
+│   │   ├── company-password-reset-frontend.md # Company password-reset frontend guide
+│   │   ├── driver-frontend-integration.md # Driver app API integration guide
+│   │   ├── driver-auth.md         # Driver authentication API
+│   │   ├── driver-onboarding.md   # Driver KYC and document uploads
+│   │   ├── driver-availability.md # Driver availability and calendar API
+│   │   ├── driver-details.md      # Driver personal info, vehicle, and documents API
+│   │   ├── driver-trips.md        # Driver trip execution and OTP closure
+│   │   ├── driver-trip-history.md # Driver completed trip history API
+│   │   └── driver-wallet.md       # Driver wallet credit and ledger settlements
+│   └── db/                        # Schema, concurrency, and ER documentation
 ├── docker-compose.yml             # Local PostgreSQL service
 └── .github/workflows/deploy.yml   # Develop-branch CI/deploy workflow
 ```
@@ -113,6 +142,8 @@ errors, `shared/middleware` handles logging/errors, `shared/database` owns Prism
 | --- | --- | --- |
 | `/api/v1/driver-auth` | `driver-auth` | OTP registration, password login, token refresh/logout, current driver profile |
 | `/api/v1/driver-onboarding` | `driver-onboarding` | Vehicle/location, document upload, submission, review status |
+| `/api/v1/companies` | `companies` | B2B Company onboarding, revenue split config, Brevo welcome email |
+| `/api/v1/company/vehicles` | `company-vehicles` | B2B company fleet vehicle registration |
 | `/health` | Application | Database liveness and process health |
 
 The generic `modules/auth` directory is an architectural scaffold. Its routes are not mounted and
@@ -142,7 +173,7 @@ Start the database:
 docker compose up -d postgres
 ```
 
-The default local database is exposed only on `127.0.0.1:5432`, with user/database name `hired`.
+The default local database is exposed only on `127.0.0.1:5433`, with user/database name `hired`.
 The connection string in `backend/.env` must use the same password.
 
 ### 2. Configure backend environment variables
@@ -153,7 +184,7 @@ minimum configure the following:
 ```env
 PORT=3000
 NODE_ENV=development
-DATABASE_URL="postgresql://hired:choose_a_local_password@localhost:5432/hired?schema=public"
+DATABASE_URL="postgresql://hired:choose_a_local_password@127.0.0.1:5433/hired?schema=public"
 CORS_ORIGIN="http://localhost:5173"
 
 JWT_ACCESS_SECRET="a-long-unique-access-secret"

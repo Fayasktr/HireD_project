@@ -8,7 +8,7 @@ import { server } from '@/Test/Setup'
 import { routes } from '@/App/Router'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { resetRestorePromise, restoreSessionOnce } from '@/Features/Auth/Hooks/UseSessionRestore'
-import { AUTH_ENDPOINTS } from '@/Features/Auth/api/Endpoints'
+import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
 import { httpClient } from '@/Lib/Http/Client'
 import { RequireSuperAdmin } from '@/Features/Auth/Guards/RequireSuperAdmin'
 

@@ -1,4 +1,4 @@
-import type { Company } from '@/Features/B2B/Types/Index'
+import type { Company } from '@/Features/B2B/Types'
 
 export const REFERENCE_COMPANIES: Company[] = [
   {

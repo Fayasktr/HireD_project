@@ -1,0 +1,264 @@
+import { Request, Response, NextFunction } from 'express';
+import { CompanyTripRequestsService } from '../services/company-trip-requests.service.js';
+import { sendSuccess, sendError } from '../../../shared/utils/response.util.js';
+import { AppError, getUserFriendlyErrorMessage, UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { OrderStatus } from '../types/company-trip-requests.types.js';
+
+export class CompanyTripRequestsController {
+  constructor(private readonly service: CompanyTripRequestsService) {}
+
+  // get authenticated company id
+  private getCompanyId(req: Request, res: Response): string {
+    const companyId = res.locals.companyId || (req as any).company?.companyId;
+    if (!companyId) {
+      throw new UnauthorizedError();
+    }
+    return companyId;
+  }
+
+  // create trip request
+  public async createTripRequest(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const result = await this.service.createTripRequest(companyId, req.body);
+
+      sendSuccess(
+        res,
+        { tripRequest: result.toJSON() },
+        'Your driver request has been sent. We will update you when a driver is assigned.',
+        201
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // list trip requests for company
+  public async listTripRequests(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const result = await this.service.listTripRequests(companyId, {
+        ...(req.query as any),
+        excludeDrafts: true,
+      });
+
+      sendSuccess(
+        res,
+        {
+          tripRequests: result.items.map((item) => item.toJSON()),
+          pagination: {
+            total: result.total,
+            page: result.page,
+            limit: result.limit,
+            totalPages: result.totalPages,
+          },
+        },
+        'Your driver requests are ready.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // list drafts for company
+  public async listDrafts(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const result = await this.service.listTripRequests(companyId, {
+        ...(req.query as any),
+        status: OrderStatus.DRAFT,
+      });
+
+      sendSuccess(
+        res,
+        {
+          drafts: result.items.map((item) => item.toJSON()),
+          pagination: {
+            total: result.total,
+            page: result.page,
+            limit: result.limit,
+            totalPages: result.totalPages,
+          },
+        },
+        'Your drafts are ready.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // get trip request details
+  public async getTripRequestById(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const { id } = req.params;
+      const result = await this.service.getTripRequestById(companyId, id);
+
+      sendSuccess(
+        res,
+        { tripRequest: result.toJSON() },
+        'Your driver request is ready.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // get a single draft
+  public async getDraftById(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const result = await this.service.getDraftById(companyId, req.params.id);
+
+      sendSuccess(res, { tripRequest: result.toJSON() }, 'Your draft is ready.', 200);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // create draft
+  public async createDraft(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const result = await this.service.createDraft(companyId, req.body);
+
+      sendSuccess(
+        res,
+        { tripRequest: result.toJSON() },
+        'Your draft has been saved.',
+        201
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // update draft
+  public async updateDraft(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const { id } = req.params;
+      const result = await this.service.updateDraft(companyId, id, req.body);
+
+      sendSuccess(
+        res,
+        { tripRequest: result.toJSON() },
+        'Your draft has been updated.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // submit draft
+  public async submitDraft(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const { id } = req.params;
+      const result = await this.service.submitDraft(companyId, id, req.body);
+
+      sendSuccess(
+        res,
+        { tripRequest: result.toJSON() },
+        'Your driver request has been sent. We will update you when a driver is assigned.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // delete draft
+  public async deleteDraft(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const { id } = req.params;
+      await this.service.deleteDraft(companyId, id);
+
+      sendSuccess(
+        res,
+        null,
+        'Your draft has been deleted.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+}

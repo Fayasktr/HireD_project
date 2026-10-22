@@ -8,7 +8,7 @@ import { Alert } from '@/Components/Ui/Alert'
 import { GSTIN_REGEX, PHONE_REGEX } from '@/Features/B2B/Schemas/CompanySchemas'
 import { useUpdateCompany } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
-import type { Company } from '@/Features/B2B/Types/Index'
+import type { Company } from '@/Features/B2B/Types'
 
 interface EditCompanyModalProps {
   company: Company | null

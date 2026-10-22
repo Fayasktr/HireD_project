@@ -8,9 +8,10 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { sendError } from '../utils/response.util.js';
+import { logger } from '../utils/logger.util.js';
 
 export async function honeypotTrap(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const honeypotFields = ['_hp_company_url', '_hp_website', '_hp_fax_number'];
+  const honeypotFields = ['_hp_company_url', '_hp_website', '_hp_fax_number', 'website_url_hp'];
   let isBot = false;
 
   if (req.body && typeof req.body === 'object') {
@@ -26,8 +27,9 @@ export async function honeypotTrap(req: Request, res: Response, next: NextFuncti
     // Artificial 2,500ms tarpit delay to exhaust malicious bot thread pools
     await new Promise((resolve) => setTimeout(resolve, 2500));
 
-    console.warn(
-      `[SECURITY] BOT_HONEYPOT_TRIGGERED: IP=${req.ip || req.socket.remoteAddress} Path=${req.originalUrl}`
+    logger.warn(
+      { ip: req.ip || req.socket.remoteAddress, path: req.originalUrl },
+      '[SECURITY] BOT_HONEYPOT_TRIGGERED'
     );
 
     sendError(res, 'INVALID_CREDENTIALS', 'Invalid email or password.', 401);

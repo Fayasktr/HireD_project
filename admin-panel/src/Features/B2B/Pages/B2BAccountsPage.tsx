@@ -11,7 +11,7 @@ import { SuspendCompanyModal } from '@/Features/B2B/Components/SuspendCompanyMod
 import { CommissionConfigModal } from '@/Features/B2B/Components/CommissionConfigModal'
 import { CompanyDetailDrawer } from '@/Features/B2B/Components/CompanyDetailDrawer'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
-import type { Company, CompanyStatus } from '@/Features/B2B/Types/Index'
+import type { Company, CompanyStatus } from '@/Features/B2B/Types'
 
 export function B2BAccountsPage() {
   const [searchInput, setSearchInput] = useState('')

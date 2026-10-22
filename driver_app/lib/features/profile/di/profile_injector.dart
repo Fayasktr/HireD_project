@@ -1,0 +1,71 @@
+import 'package:driver_app/core/network/refreshing_http_client.dart';
+import 'package:driver_app/core/storage/secure_storage_service.dart';
+import 'package:driver_app/core/storage/token_manager.dart';
+import 'package:driver_app/features/profile/data/datasources/driver_profile_remote_data_source.dart';
+import 'package:driver_app/features/profile/data/repositories/driver_profile_repository_impl.dart';
+import 'package:driver_app/features/profile/domain/repositories/driver_profile_repository.dart';
+import 'package:driver_app/features/profile/domain/usecases/get_driver_documents.dart';
+import 'package:driver_app/features/profile/domain/usecases/get_driver_documents_by_type.dart';
+import 'package:driver_app/features/profile/domain/usecases/get_driver_personal_info.dart';
+import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_profile.dart';
+import 'package:driver_app/features/profile/presentation/controllers/personal_info_controller.dart';
+import 'package:driver_app/features/profile/presentation/controllers/profile_documents_controller.dart';
+import 'package:driver_app/features/profile/presentation/controllers/vehicle_profile_controller.dart';
+import 'package:http/http.dart' as http;
+
+/// Builds the object graph for Profile read APIs.
+class ProfileInjector {
+  ProfileInjector._();
+
+  static final SecureStorageService _storage = SecureStorageService();
+  static final TokenManager _tokens = TokenManager(_storage);
+  static http.Client? _apiClient;
+  static DriverProfileRepository? _repository;
+
+  static TokenManager createTokenManager() => _tokens;
+
+  /// Shared API client with 401 → refresh → retry.
+  static http.Client createApiClient() {
+    return _apiClient ??= RefreshingHttpClient(tokens: _tokens);
+  }
+
+  static DriverProfileRemoteDataSource createRemoteDataSource() =>
+      DriverProfileRemoteDataSourceImpl(client: createApiClient());
+
+  static DriverProfileRepository createRepository() {
+    return _repository ??= DriverProfileRepositoryImpl(
+      remote: createRemoteDataSource(),
+      tokens: _tokens,
+    );
+  }
+
+  /// Clears cached repository (e.g. in tests).
+  static void reset() {
+    _repository = null;
+    _apiClient = null;
+  }
+
+  static GetDriverPersonalInfo createGetDriverPersonalInfo() =>
+      GetDriverPersonalInfo(createRepository());
+
+  static GetDriverVehicleProfile createGetDriverVehicleProfile() =>
+      GetDriverVehicleProfile(createRepository());
+
+  static GetDriverDocuments createGetDriverDocuments() =>
+      GetDriverDocuments(createRepository());
+
+  static GetDriverDocumentsByType createGetDriverDocumentsByType() =>
+      GetDriverDocumentsByType(createRepository());
+
+  static PersonalInfoController createPersonalInfoController() =>
+      PersonalInfoController(createGetDriverPersonalInfo());
+
+  static VehicleProfileController createVehicleProfileController() =>
+      VehicleProfileController(createGetDriverVehicleProfile());
+
+  static ProfileDocumentsController createProfileDocumentsController() =>
+      ProfileDocumentsController(
+        getDocuments: createGetDriverDocuments(),
+        getDocumentsByType: createGetDriverDocumentsByType(),
+      );
+}

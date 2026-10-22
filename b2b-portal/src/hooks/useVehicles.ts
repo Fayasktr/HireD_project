@@ -1,0 +1,138 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuthStore } from '../store/useAuthStore';
+import {
+  getCompanyVehiclesApi,
+  addCompanyVehicleApi,
+  updateCompanyVehicleApi,
+  deleteCompanyVehicleApi,
+  mapBackendVehicleToCompanyVehicle,
+  type AddVehiclePayload,
+  type UpdateVehiclePayload,
+  type GetVehiclesQueryParams,
+} from '../services/vehicleService';
+import type { CompanyVehicle } from '../components/dashboard/fleetTypes';
+
+/**
+ * Hook to retrieve the list of vehicles belonging to the authenticated company.
+ */
+export function useCompanyVehicles(params: GetVehiclesQueryParams = {}) {
+  const accessToken = useAuthStore((state) => state.accessToken);
+
+  return useQuery({
+    queryKey: ['companyVehicles', 'list', params, accessToken],
+    queryFn: async () => {
+      if (!accessToken) return [];
+      const response = await getCompanyVehiclesApi(params, accessToken);
+      const list = response?.data?.vehicles || [];
+      return list.map(mapBackendVehicleToCompanyVehicle);
+    },
+    enabled: Boolean(accessToken),
+    staleTime: 15 * 1000,
+  });
+}
+
+/**
+ * Hook providing React Query mutations with optimistic UI updates and cache invalidation
+ * for Add, Update, and Delete vehicle operations.
+ */
+export function useVehicleMutations() {
+  const queryClient = useQueryClient();
+  const accessToken = useAuthStore((state) => state.accessToken);
+
+  const addVehicleMutation = useMutation({
+    mutationFn: (payload: AddVehiclePayload) =>
+      addCompanyVehicleApi(payload, accessToken || undefined),
+    onSuccess: (response) => {
+      const newVehicle = mapBackendVehicleToCompanyVehicle(response.data.vehicle);
+      queryClient.setQueryData<CompanyVehicle[]>(['companyVehicles', accessToken], (old = []) => [
+        newVehicle,
+        ...old,
+      ]);
+      queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+    },
+  });
+
+  const updateVehicleMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateVehiclePayload }) =>
+      updateCompanyVehicleApi(id, payload, accessToken || undefined),
+    onMutate: async ({ id, payload }) => {
+      await queryClient.cancelQueries({ queryKey: ['companyVehicles'] });
+
+      const previousVehicles = queryClient.getQueryData<CompanyVehicle[]>([
+        'companyVehicles',
+        accessToken,
+      ]);
+
+      queryClient.setQueriesData({ queryKey: ['companyVehicles'] }, (oldData: any) => {
+        if (!oldData) return oldData;
+        if (Array.isArray(oldData)) {
+          return oldData.map((v: CompanyVehicle) =>
+            v.id === id
+              ? {
+                  ...v,
+                  ...(payload.makeAndModel !== undefined && { makeAndModel: payload.makeAndModel }),
+                  ...(payload.registrationNumber !== undefined && {
+                    registrationNumber: payload.registrationNumber,
+                  }),
+                  ...(payload.transmission !== undefined && { transmission: payload.transmission }),
+                  ...(payload.fuelType !== undefined && { fuelType: payload.fuelType }),
+                  ...(payload.vehicleType !== undefined && { vehicleType: payload.vehicleType }),
+                  ...(payload.isAvailable !== undefined && {
+                    status: payload.isAvailable ? 'available' : 'on_trip',
+                  }),
+                }
+              : v
+          );
+        }
+        return oldData;
+      });
+
+      return { previousVehicles };
+    },
+    onError: (_err, _variables, context) => {
+      if (context?.previousVehicles) {
+        queryClient.setQueryData(['companyVehicles', accessToken], context.previousVehicles);
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+    },
+  });
+
+  const deleteVehicleMutation = useMutation({
+    mutationFn: (vehicleId: string) =>
+      deleteCompanyVehicleApi(vehicleId, accessToken || undefined),
+    onMutate: async (vehicleId: string) => {
+      await queryClient.cancelQueries({ queryKey: ['companyVehicles'] });
+
+      const previousVehicles = queryClient.getQueryData<CompanyVehicle[]>([
+        'companyVehicles',
+        accessToken,
+      ]);
+
+      queryClient.setQueriesData({ queryKey: ['companyVehicles'] }, (oldData: any) => {
+        if (!oldData) return oldData;
+        if (Array.isArray(oldData)) {
+          return oldData.filter((v: CompanyVehicle) => v.id !== vehicleId);
+        }
+        return oldData;
+      });
+
+      return { previousVehicles };
+    },
+    onError: (_err, _variables, context) => {
+      if (context?.previousVehicles) {
+        queryClient.setQueryData(['companyVehicles', accessToken], context.previousVehicles);
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+    },
+  });
+
+  return {
+    addVehicleMutation,
+    updateVehicleMutation,
+    deleteVehicleMutation,
+  };
+}

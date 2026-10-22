@@ -12,7 +12,7 @@ import { Alert } from '@/Components/Ui/Alert'
 import { Badge } from '@/Components/Ui/Badge'
 import { useScheduleCommissionUpdate } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
-import type { Company } from '@/Features/B2B/Types/Index'
+import type { Company } from '@/Features/B2B/Types'
 
 interface CommissionConfigModalProps {
   company: Company | null

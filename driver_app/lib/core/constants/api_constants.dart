@@ -15,6 +15,16 @@ class ApiConstants {
   static const String logout = '/driver-auth/logout';
   static const String refresh = '/driver-auth/refresh';
 
+  /// `POST /driver-auth/password-reset-otp` — request forgot-password SMS OTP.
+  static const String passwordResetOtp = '/driver-auth/password-reset-otp';
+
+  /// `POST /driver-auth/verify-password-reset-otp` — verify OTP, return resetToken.
+  static const String verifyPasswordResetOtp =
+      '/driver-auth/verify-password-reset-otp';
+
+  /// `POST /driver-auth/reset-password` — set new password with resetToken.
+  static const String resetPassword = '/driver-auth/reset-password';
+
   /// `GET /driver-auth/me` — current driver profile (access token).
   static const String me = '/driver-auth/me';
 
@@ -39,4 +49,27 @@ class ApiConstants {
 
   /// `POST /driver-onboarding/submit`
   static const String onboardingSubmit = '$driverOnboarding/submit';
+
+  /// `GET /drivers/me/trips/history`
+  static const String tripHistory = '/drivers/me/trips/history';
+
+  /// `GET /drivers/me/trips/{id}/history-details`
+  static String tripHistoryDetails(String tripId) =>
+      '/drivers/me/trips/$tripId/history-details';
+
+  /// Profile read APIs under `/driver/me/*` (signed-in driver only).
+  static const String driverMe = '/driver/me';
+
+  /// `GET /driver/me/personal-info`
+  static const String driverPersonalInfo = '$driverMe/personal-info';
+
+  /// `GET /driver/me/vehicle`
+  static const String driverVehicle = '$driverMe/vehicle';
+
+  /// `GET /driver/me/documents`
+  static const String driverDocuments = '$driverMe/documents';
+
+  /// `GET /driver/me/documents/{type}` — `PCC` | `PAN` | `AADHAAR` | `DRIVING_LICENCE`
+  static String driverDocumentByType(String documentType) =>
+      '$driverDocuments/$documentType';
 }

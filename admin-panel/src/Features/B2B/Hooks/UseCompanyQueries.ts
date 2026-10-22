@@ -6,7 +6,7 @@ import type {
   UpdateCompanyPayload,
   UpdateCompanyStatusPayload,
   ScheduleCommissionPayload,
-} from '@/Features/B2B/Types/Index'
+} from '@/Features/B2B/Types'
 
 export const COMPANY_QUERY_KEYS = {
   all: ['companies'] as const,

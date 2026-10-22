@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { adminApi } from '@/Features/AdminManagement/api/AdminApi'
+import { adminApi } from '@/Features/AdminManagement/Api/AdminApi'
 import { LANDING_ROUTE } from '@/Lib/Constants'
 import type {
   AdminListParams,

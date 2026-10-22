@@ -1,6 +1,6 @@
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError, ApiError } from '@/Lib/Http/Errors'
-import { AUTH_ENDPOINTS } from '@/Features/Auth/api/Endpoints'
+import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
 import { decodeJwtAdmin } from '@/Features/Auth/Utils/Jwt'
 import type { AuthAdmin, LoginPayload, Session, SetPasswordPayload, ChangePasswordPayload } from '@/Features/Auth/Types'
 

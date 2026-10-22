@@ -1,17 +1,34 @@
-name: Deploy develop
+name: CI and deploy
 
 on:
+  pull_request:
+    branches: [develop]
   push:
     branches: [develop]
 
 concurrency:
-  group: deploy-develop
-  cancel-in-progress: false
+  group: ci-deploy-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  deploy:
-    runs-on: ubuntu-latest
+  verify:
+    name: Verify backend and admin panel
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        ports:
+          - 5432:5432
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: codecrew_test
+        options: >-
+          --health-cmd "pg_isready -U postgres -d codecrew_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/codecrew_test?schema=public
@@ -22,31 +39,53 @@ jobs:
       TWILIO_VERIFY_SERVICE_SID: ci-service
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: |
+            backend/package-lock.json
+            admin-panel/package-lock.json
 
-      - name: Install dependencies
+      - name: Install backend dependencies
         run: |
           cd backend
           npm ci --prefer-offline --no-audit --fund=false
 
-      - name: Generate Prisma Client
+      - name: Prepare test database and Prisma Client
         run: |
           cd backend
           npm run prisma:generate
+          npx prisma db push --skip-generate
 
-      - name: Run tests
+      - name: Test and build backend
         run: |
           cd backend
           npm run test
-
-      - name: Build backend
-        run: |
-          cd backend
+          npm run lint
           npm run build
+
+      - name: Install admin-panel dependencies
+        run: |
+          cd admin-panel
+          npm ci --prefer-offline --no-audit --fund=false
+
+      - name: Test, lint, and build admin panel
+        run: |
+          cd admin-panel
+          npm run test
+          npm run lint
+          npm run build
+
+  deploy:
+    name: Deploy to EC2
+    needs: verify
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
 
       - name: Update server
         env:
@@ -83,7 +122,10 @@ jobs:
               npm ci --prefer-offline --no-audit --fund=false &&
               sha256sum package-lock.json > node_modules/.codecrew-package-lock.sha256
             fi &&
-            npm run prisma:migrate:deploy &&
+            npx prisma db push &&
+            if [ "${{ github.ref }}" = "refs/heads/develop" ]; then
+              npm run prisma:seed
+            fi &&
             sudo systemctl restart codecrew &&
             for attempt in 1 2 3 4 5 6; do
               if curl --fail --silent --show-error http://127.0.0.1:3000/health; then

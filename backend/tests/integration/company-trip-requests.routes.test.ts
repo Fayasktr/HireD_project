@@ -1,0 +1,362 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import request from 'supertest';
+import { createApp } from '../../src/app.js';
+import { companyTokenService } from '../../src/modules/company-auth/services/company-token.service.js';
+import { createCompanyTripRequestsModule } from '../../src/modules/company-trip-requests/index.js';
+import { OrderSource, OrderStatus } from '../../src/modules/company-trip-requests/types/company-trip-requests.types.js';
+import { InMemoryCompanyTripRequestsRepository } from '../helpers/in-memory-company-trip-requests.repository.js';
+
+describe('Company Trip Requests API Routes Integration Tests', () => {
+  const companyId = 'c0000000-0000-0000-0000-000000000001';
+  let repository: InMemoryCompanyTripRequestsRepository;
+  let app: any;
+  let token: string;
+
+  // get future schedule helper
+  const getFutureSchedule = (daysAhead = 2) => {
+    const d = new Date();
+    d.setDate(d.getDate() + daysAhead);
+    const date = d.toISOString().split('T')[0];
+    return { date, time: '14:30' };
+  };
+
+  beforeEach(async () => {
+    repository = new InMemoryCompanyTripRequestsRepository();
+    const tripRequestsModule = createCompanyTripRequestsModule(repository);
+    app = createApp({
+      customCompanyTripRequestsModule: tripRequestsModule,
+    });
+    token = await companyTokenService.issueAccessToken(companyId, 'Apex Logistics');
+  });
+
+  it('rejects unauthenticated request with 401', async () => {
+    const schedule = getFutureSchedule();
+    const res = await request(app)
+      .post('/api/v1/company/trip-requests')
+      .send({
+        tripType: 'point to point',
+        pickupAddress: 'Infopark Phase 2, Kochi',
+        pickupLatitude: 12.9716,
+        pickupLongitude: 77.5946,
+        dropAddress: 'Cochin Airport',
+        dropLatitude: 13.0827,
+        dropLongitude: 80.2707,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'sedan',
+        automatic: true,
+        isElectric: true,
+    });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.message).toBe('Please sign in to continue.');
+  });
+
+  it('rejects malformed payload with 400 validation error', async () => {
+    const res = await request(app)
+      .post('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        tripType: 'point to point',
+        pickupLatitude: 200.0,
+        pickupLongitude: 77.5946,
+        date: 'invalid-date',
+        time: '99:99',
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.message).toBe(res.body.error.details[0].message);
+  });
+
+  it('uses the validation detail as the top-level error message', async () => {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+    const res = await request(app)
+      .post('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        tripType: 'point to point',
+        pickupAddress: 'Infopark Phase 2, Kochi',
+        pickupLatitude: 12.9716,
+        pickupLongitude: 77.5946,
+        dropAddress: 'Cochin Airport',
+        dropLatitude: 13.0827,
+        dropLongitude: 80.2707,
+        date: today,
+        time: '00:00',
+        vehicleType: 'sedan',
+        automatic: true,
+        isElectric: true,
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toBe('Reporting date and time must be at or after the submission time');
+    expect(res.body.error.details).toContainEqual({
+      field: 'time',
+      message: 'Reporting date and time must be at or after the submission time',
+    });
+  });
+
+  it('creates trip request successfully with 201', async () => {
+    const schedule = getFutureSchedule();
+    const payload = {
+      tripType: 'point to point',
+      pickupAddress: 'Infopark Phase 2, Kakkanad, Kochi',
+      pickupLatitude: 12.9716,
+      pickupLongitude: 77.5946,
+      dropAddress: 'Cochin International Airport, Nedumbassery',
+      dropLatitude: 13.0827,
+      dropLongitude: 80.2707,
+      date: schedule.date,
+      time: schedule.time,
+      note: 'Executive airport transfer',
+      vehicleType: 'sedan',
+      automatic: true,
+      isElectric: true,
+    };
+
+    const res = await request(app)
+      .post('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`)
+      .send(payload);
+
+    expect(res.status).toBe(201);
+    expect(res.body.success).toBe(true);
+    expect(res.body.message).toBe('Your driver request has been sent. We will update you when a driver is assigned.');
+    expect(res.body.data.tripRequest).toBeDefined();
+
+    const tripReq = res.body.data.tripRequest;
+    expect(tripReq.id).toBeDefined();
+    expect(tripReq.code).toMatch(/^ORD-/);
+    expect(tripReq.status).toBe('RECEIVED');
+    expect(tripReq.tripType).toBe('POINT_TO_POINT');
+    expect(tripReq.pickupAddress).toBe('Infopark Phase 2, Kakkanad, Kochi');
+    expect(tripReq.pickupLatitude).toBe(12.9716);
+    expect(tripReq.pickupLongitude).toBe(77.5946);
+    expect(tripReq.dropAddress).toBe('Cochin International Airport, Nedumbassery');
+    expect(tripReq.dropLatitude).toBe(13.0827);
+    expect(tripReq.dropLongitude).toBe(80.2707);
+    expect(tripReq.vehicleType).toBe('sedan');
+    expect(tripReq.automatic).toBe(true);
+    expect(tripReq.isElectric).toBe(true);
+    expect(tripReq.notes).toBe('Executive airport transfer');
+  });
+
+  it('lists trip requests for authenticated company with 200', async () => {
+    const schedule = getFutureSchedule();
+    await request(app)
+      .post('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        tripType: 'point to point',
+        pickupAddress: 'Address A',
+        pickupLatitude: 12.9716,
+        pickupLongitude: 77.5946,
+        dropAddress: 'Address B',
+        dropLatitude: 13.0827,
+        dropLongitude: 80.2707,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'sedan',
+        automatic: true,
+        isElectric: true,
+      });
+
+    const res = await request(app)
+      .get('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.tripRequests.length).toBe(1);
+    expect(res.body.data.pagination.total).toBe(1);
+  });
+
+  it('filters a vehicle’s requests by date and paginates them with a default page size of five', async () => {
+    const schedule = getFutureSchedule();
+    const vehicleId = 'd64a3888-87db-4b38-983c-ec4cca6f5461';
+
+    for (let index = 0; index < 6; index += 1) {
+      await repository.create({
+        code: `ORD-TEST-${index}`,
+        companyId,
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.B2B_PORTAL,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: `Pickup ${index}`,
+        dropAddress: `Drop ${index}`,
+        scheduledAt: new Date(`${schedule.date}T${String(10 + index).padStart(2, '0')}:00:00`),
+        vehicleId,
+      });
+    }
+
+    await repository.create({
+      code: 'ORD-DRAFT-TEST',
+      companyId,
+      status: OrderStatus.DRAFT,
+      source: OrderSource.B2B_PORTAL,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Draft pickup',
+      dropAddress: 'Draft drop',
+      scheduledAt: new Date(`${schedule.date}T09:00:00`),
+      vehicleId,
+    });
+
+    const byVehicleAndDate = await request(app)
+      .get(`/api/v1/company/trip-requests?vehicleId=${vehicleId}&date=${schedule.date}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(byVehicleAndDate.status).toBe(200);
+    expect(byVehicleAndDate.body.data.tripRequests).toHaveLength(5);
+    expect(byVehicleAndDate.body.data.tripRequests.every((item: { vehicleId: string }) => item.vehicleId === vehicleId)).toBe(true);
+    expect(byVehicleAndDate.body.data.tripRequests.every((item: { status: string }) => item.status !== OrderStatus.DRAFT)).toBe(true);
+    expect(byVehicleAndDate.body.data.pagination).toMatchObject({
+      total: 6,
+      page: 1,
+      limit: 5,
+      totalPages: 2,
+    });
+
+    const paginated = await request(app)
+      .get('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(paginated.status).toBe(200);
+    expect(paginated.body.data.tripRequests).toHaveLength(5);
+    expect(paginated.body.data.pagination.limit).toBe(5);
+  });
+
+  it('retrieves single trip request by id with 200', async () => {
+    const schedule = getFutureSchedule();
+    const createdRes = await request(app)
+      .post('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        tripType: 'point to point',
+        pickupAddress: 'Address A',
+        pickupLatitude: 12.9716,
+        pickupLongitude: 77.5946,
+        dropAddress: 'Address B',
+        dropLatitude: 13.0827,
+        dropLongitude: 80.2707,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'sedan',
+        automatic: true,
+        isElectric: true,
+      });
+
+    const requestId = createdRes.body.data.tripRequest.id;
+
+    const res = await request(app)
+      .get(`/api/v1/company/trip-requests/${requestId}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.tripRequest.id).toBe(requestId);
+    expect(res.body.data.tripRequest.pickupAddress).toBe('Address A');
+    expect(res.body.data.tripRequest.dropAddress).toBe('Address B');
+    expect(res.body.data.tripRequest.isElectric).toBe(true);
+  });
+
+  it('creates, updates, submits, and deletes a draft via API', async () => {
+    const schedule = getFutureSchedule();
+
+    // 1. Create partial draft
+    const createDraftRes = await request(app)
+      .post('/api/v1/company/trip-requests/drafts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        pickupAddress: 'Draft Infopark',
+        pickupLatitude: 10.0,
+        pickupLongitude: 76.0,
+      });
+
+    expect(createDraftRes.status).toBe(201);
+    expect(createDraftRes.body.data.tripRequest.status).toBe('DRAFT');
+    const draftId = createDraftRes.body.data.tripRequest.id;
+
+    const listDraftsRes = await request(app)
+      .get('/api/v1/company/trip-requests/drafts')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(listDraftsRes.status).toBe(200);
+    expect(listDraftsRes.body.message).toBe('Your drafts are ready.');
+    expect(listDraftsRes.body.data.drafts).toHaveLength(1);
+    expect(listDraftsRes.body.data.drafts[0]).toMatchObject({ id: draftId, status: 'DRAFT' });
+    expect(listDraftsRes.body.data.pagination).toMatchObject({ page: 1, limit: 5, total: 1, totalPages: 1 });
+
+    const getDraftRes = await request(app)
+      .get(`/api/v1/company/trip-requests/drafts/${draftId}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(getDraftRes.status).toBe(200);
+    expect(getDraftRes.body.message).toBe('Your draft is ready.');
+    expect(getDraftRes.body.data.tripRequest).toMatchObject({
+      id: draftId,
+      status: 'DRAFT',
+      pickupAddress: 'Draft Infopark',
+    });
+
+    // 2. Update draft
+    const updateDraftRes = await request(app)
+      .put(`/api/v1/company/trip-requests/drafts/${draftId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        vehicleType: 'sedan',
+        automatic: true,
+        isElectric: true,
+      });
+
+    expect(updateDraftRes.status).toBe(200);
+    expect(updateDraftRes.body.data.tripRequest.vehicleType).toBe('sedan');
+    expect(updateDraftRes.body.data.tripRequest.status).toBe('DRAFT');
+
+    // 3. Submit incomplete draft fails with 400
+    const failSubmitRes = await request(app)
+      .post(`/api/v1/company/trip-requests/drafts/${draftId}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({});
+
+    expect(failSubmitRes.status).toBe(400);
+
+    // 4. Submit completed draft succeeds with 200 and RECEIVED status
+    const submitRes = await request(app)
+      .post(`/api/v1/company/trip-requests/drafts/${draftId}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        dropAddress: 'Draft Airport',
+        dropLatitude: 10.15,
+        dropLongitude: 76.39,
+        date: schedule.date,
+        time: schedule.time,
+        note: 'Complete airport trip',
+      });
+
+    expect(submitRes.status).toBe(200);
+    expect(submitRes.body.data.tripRequest.status).toBe('RECEIVED');
+    expect(submitRes.body.data.tripRequest.dropAddress).toBe('Draft Airport');
+
+    // 5. Create another draft and delete it
+    const draft2Res = await request(app)
+      .post('/api/v1/company/trip-requests/drafts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ pickupAddress: 'Temporary place' });
+    const draft2Id = draft2Res.body.data.tripRequest.id;
+
+    const deleteRes = await request(app)
+      .delete(`/api/v1/company/trip-requests/drafts/${draft2Id}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(deleteRes.status).toBe(200);
+
+    const getRes = await request(app)
+      .get(`/api/v1/company/trip-requests/${draft2Id}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(getRes.status).toBe(404);
+    expect(getRes.body.error.message).toBe("We couldn't find what you were looking for.");
+  });
+});

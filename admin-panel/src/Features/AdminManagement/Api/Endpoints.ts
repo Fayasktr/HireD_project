@@ -1,4 +1,4 @@
-import { API_PREFIX } from '@/Features/Auth/api/Endpoints'
+import { API_PREFIX } from '@/Features/Auth/Api/Endpoints'
 
 export const ADMIN_ENDPOINTS = {
   ADMINS: `${API_PREFIX}/super-admin/admins`,

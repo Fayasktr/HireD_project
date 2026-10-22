@@ -1,17 +1,23 @@
 import { z } from 'zod';
 
+/** Indian mobile number in E.164 format, required by Twilio Verify. */
+export const driverPhoneSchema = z.string().trim().regex(
+  /^\+91[6-9]\d{9}$/,
+  'Phone must be an Indian mobile number, for example +919999999999',
+);
+
 export const registerDriverSchema = z.object({
   name: z.string().trim().min(1),
   email: z.string().email(),
-  phone: z.string().trim().min(7),
+  phone: driverPhoneSchema,
   password: z.string().min(8),
   otp: z.string().regex(/^\d{6}$/, 'OTP must be a 6-digit number'),
 });
 
-export const sendOtpSchema = z.object({ phone: z.string().trim().min(7) });
+export const sendOtpSchema = z.object({ phone: driverPhoneSchema });
 
 export const verifyOtpSchema = z.object({
-  phone: z.string().trim().min(7),
+  phone: driverPhoneSchema,
   otp: z.string().regex(/^\d{6}$/, 'OTP must be a 6-digit number'),
 });
 
@@ -23,3 +29,10 @@ export const driverLoginSchema = z.object({
 export const refreshDriverTokenSchema = z.object({
   refreshToken: z.string().trim().min(1),
 });
+
+export const resetDriverPasswordSchema = z.object({
+  resetToken: z.string().trim().min(1).max(4096),
+  newPassword: z.string().min(8).max(128),
+});
+
+export const verifyDriverPasswordResetOtpSchema = verifyOtpSchema;

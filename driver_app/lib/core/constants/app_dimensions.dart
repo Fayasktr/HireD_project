@@ -19,6 +19,7 @@ class AppDimensions {
   static const double radiusXl = 16;
 
   // Component sizes
+  static const double minTouchTarget = 48;
   static const double inputHeight = 52;
   static const double iconSm = 20;
   static const double iconMd = 24;

@@ -139,8 +139,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(tripReq.dropLatitude).toBe(13.0827);
     expect(tripReq.dropLongitude).toBe(80.2707);
     expect(tripReq.vehicleType).toBe('sedan');
-    expect(tripReq.automatic).toBe(true);
-    expect(tripReq.isElectric).toBe(true);
+    expect(tripReq).not.toHaveProperty('automatic');
+    expect(tripReq).not.toHaveProperty('isElectric');
     expect(tripReq.notes).toBe('Executive airport transfer');
   });
 

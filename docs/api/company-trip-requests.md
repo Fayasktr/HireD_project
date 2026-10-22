@@ -170,8 +170,6 @@ Content-Type: application/json
       "vehicleType": "sedan",
       "transmission": "AUTOMATIC",
       "fuelType": "ELECTRIC",
-      "automatic": true,
-      "isElectric": true,
       "contactName": null,
       "contactPhone": null,
       "notes": "Executive airport transfer",

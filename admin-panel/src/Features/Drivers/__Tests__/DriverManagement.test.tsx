@@ -132,9 +132,9 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
 
       expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
 
-      // Find row for Sunil Kulkarni and click 360 Profile
-      const row = screen.getByText('DRV-1001').closest('tr') as HTMLElement
-      const profileButton = within(row).getByRole('button', { name: /360 Profile/i })
+      // Find card for Sunil Kulkarni and click 360 Profile
+      const card = screen.getByText('DRV-1001').closest('[data-testid^="driver-card"]') as HTMLElement
+      const profileButton = within(card).getByRole('button', { name: /360 Profile/i })
       await user.click(profileButton)
 
       // Drawer opens with driver heading & details
@@ -161,8 +161,8 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
 
       // Open Sunil Kulkarni 360 Profile drawer
-      const row = screen.getByText('DRV-1001').closest('tr') as HTMLElement
-      const profileBtn = within(row).getByRole('button', { name: /360 Profile/i })
+      const card = screen.getByText('DRV-1001').closest('[data-testid^="driver-card"]') as HTMLElement
+      const profileBtn = within(card).getByRole('button', { name: /360 Profile/i })
       await user.click(profileBtn)
 
       // In drawer footer, click Suspend Account
@@ -186,11 +186,11 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
 
       await user.click(submitBtn)
 
-      // Verify status updated to SUSPENDED in table
+      // Verify status updated to SUSPENDED in list
       await waitFor(() => {
-        const table = screen.getByRole('table')
-        const updatedRow = within(table).getByText('DRV-1001').closest('tr') as HTMLElement
-        expect(within(updatedRow).getByText('Suspended')).toBeInTheDocument()
+        const list = screen.getByTestId('drivers-list')
+        const updatedCard = within(list).getByText('DRV-1001').closest('[data-testid^="driver-card"]') as HTMLElement
+        expect(within(updatedCard).getByText('Suspended')).toBeInTheDocument()
       })
     })
 
@@ -200,8 +200,8 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
 
       // Rajesh Varma is suspended by default
       expect(await screen.findByText('Rajesh Varma')).toBeInTheDocument()
-      const row = screen.getByText('DRV-1003').closest('tr') as HTMLElement
-      const profileBtn = within(row).getByRole('button', { name: /360 Profile/i })
+      const card = screen.getByText('DRV-1003').closest('[data-testid^="driver-card"]') as HTMLElement
+      const profileBtn = within(card).getByRole('button', { name: /360 Profile/i })
       await user.click(profileBtn)
 
       // In drawer footer, click Reactivate Driver
@@ -215,9 +215,9 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
 
       // Verify updated to Active
       await waitFor(() => {
-        const table = screen.getByRole('table')
-        const updatedRow = within(table).getByText('DRV-1003').closest('tr') as HTMLElement
-        expect(within(updatedRow).getByText('Active')).toBeInTheDocument()
+        const list = screen.getByTestId('drivers-list')
+        const updatedCard = within(list).getByText('DRV-1003').closest('[data-testid^="driver-card"]') as HTMLElement
+        expect(within(updatedCard).getByText('Active')).toBeInTheDocument()
       })
     })
   })
@@ -268,7 +268,7 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       expect(await screen.findByText('Ramesh Pillai')).toBeInTheDocument()
 
       // Open drawer for Ramesh Pillai (has 4/6 approved, 2 pending)
-      const row = screen.getByText('DRV-ONB-101').closest('tr') as HTMLElement
+      const row = screen.getByText('DRV-ONB-101').closest('[data-testid^="applicant-card"]') as HTMLElement
       const reviewBtn = within(row).getByRole('button', { name: /Review KYC/i })
       await user.click(reviewBtn)
 
@@ -295,7 +295,7 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       // Deepu Thomas (DRV-ONB-103) has all 6 documents approved in seed
       expect(await screen.findByText('Deepu Thomas')).toBeInTheDocument()
 
-      const row = screen.getByText('DRV-ONB-103').closest('tr') as HTMLElement
+      const row = screen.getByText('DRV-ONB-103').closest('[data-testid^="applicant-card"]') as HTMLElement
       const reviewBtn = within(row).getByRole('button', { name: /Review KYC/i })
       await user.click(reviewBtn)
 
@@ -309,10 +309,10 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       // Click Activate
       await user.click(activateBtn)
 
-      // Verified active status badge in table
+      // Verified active status badge in card list
       await waitFor(() => {
-        const table = screen.getByRole('table')
-        const updatedRow = within(table).getByText('DRV-ONB-103').closest('tr') as HTMLElement
+        const list = screen.getByTestId('onboarding-list')
+        const updatedRow = within(list).getByText('DRV-ONB-103').closest('[data-testid^="applicant-card"]') as HTMLElement
         expect(within(updatedRow).getByText('ACTIVE')).toBeInTheDocument()
       })
     })
@@ -324,7 +324,7 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       expect(await screen.findByText('Ramesh Pillai')).toBeInTheDocument()
 
       // Open drawer for Ramesh Pillai
-      const row = screen.getByText('DRV-ONB-101').closest('tr') as HTMLElement
+      const row = screen.getByText('DRV-ONB-101').closest('[data-testid^="applicant-card"]') as HTMLElement
       const reviewBtn = within(row).getByRole('button', { name: /Review KYC/i })
       await user.click(reviewBtn)
 

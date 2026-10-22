@@ -48,7 +48,7 @@ export const DriverOnboardingPage: React.FC = () => {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-8">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -80,7 +80,7 @@ export const DriverOnboardingPage: React.FC = () => {
 
       {/* Filter Tabs & Search Bar */}
       <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface p-3 rounded-2xl border border-border">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface p-3.5 rounded-2xl border border-border shadow-2xs">
           {/* Tabs */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
             {tabs.map((tab) => {
@@ -91,7 +91,7 @@ export const DriverOnboardingPage: React.FC = () => {
                   onClick={() => setStatusFilter(tab.id)}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                     isSelected
-                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      ? 'bg-primary text-white shadow-xs'
                       : 'text-text-muted hover:text-text hover:bg-page'
                   }`}
                 >
@@ -113,7 +113,7 @@ export const DriverOnboardingPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Applications Table */}
+        {/* Applications Cards */}
         <DriverOnboardingTable
           drivers={applications}
           isLoading={isLoading}

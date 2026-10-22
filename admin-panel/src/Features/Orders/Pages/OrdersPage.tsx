@@ -105,7 +105,7 @@ export const OrdersPage: React.FC = () => {
           <Button
             size="sm"
             onClick={() => setIsCreateModalOpen(true)}
-            className="bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-medium px-4 py-2 rounded-xl shadow-xs hover:shadow-sm transition-all duration-150 cursor-pointer flex items-center gap-2"
+            className="bg-primary hover:bg-primary-hover active:bg-primary-dark text-white font-medium px-4 py-2 rounded-xl shadow-xs hover:shadow-sm transition-all duration-150 cursor-pointer flex items-center gap-2"
           >
             <PhoneCall className="w-4 h-4" />
             Create Phone Order
@@ -116,105 +116,102 @@ export const OrdersPage: React.FC = () => {
       {/* Metrics Summary Cards */}
       <OrdersMetricsCards summary={summary} />
 
-      {/* Main Table Card (Joined Filters, Table & Pagination) */}
-      <div className="bg-surface rounded-2xl border border-border shadow-2xs overflow-hidden">
-        {/* Search & Filter Header Row */}
-        <div className="p-4 sm:p-5 border-b border-border flex flex-col sm:flex-row items-center justify-between gap-4">
-          {/* Search Input on the LEFT */}
-          <div className="relative w-full sm:w-80 shrink-0">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <Input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setPage(1)
-              }}
-              placeholder="Search order, company, route..."
-              className="pl-10 text-xs"
-            />
-          </div>
-
-          {/* Status Filter Tabs on the RIGHT */}
-          <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto justify-start sm:justify-end text-xs font-medium">
-            {[
-              { id: undefined, label: 'All' },
-              { id: 'RECEIVED' as OrderStatus, label: 'New' },
-              { id: 'ACCEPTED' as OrderStatus, label: 'Confirmed' },
-              { id: 'ASSIGNED' as OrderStatus, label: 'Assigned' },
-              { id: 'REJECTED' as OrderStatus, label: 'Declined' },
-            ].map((tab) => {
-              const isActive = statusFilter === tab.id
-              return (
-                <button
-                  key={String(tab.id ?? 'ALL')}
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter(tab.id)
-                    setPage(1)
-                  }}
-                  className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
-                    isActive
-                      ? 'bg-primary text-white font-semibold shadow-xs'
-                      : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              )
-            })}
-          </div>
+      {/* Search & Filter Controls Card */}
+      <div className="bg-surface rounded-2xl border border-border p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xs">
+        {/* Search Input on the LEFT */}
+        <div className="relative w-full sm:w-80 shrink-0">
+          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Input
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+            }}
+            placeholder="Search order, company, route..."
+            className="pl-10 text-xs"
+          />
         </div>
 
-        {/* Orders Table */}
-        <OrdersTable
-          orders={orders}
-          isLoading={isLoading}
-          onSelectOrder={handleSelectOrder}
-          onAcceptOrder={handleOpenAcceptModal}
-          onRejectOrder={handleOpenRejectModal}
-          onDispatchOrder={handleOpenDispatchModal}
-          onReassignDriver={handleOpenReassignModal}
-        />
-
-        {/* Pagination Bar (Joined at Bottom of Card) */}
-        {pagination.total > 0 && (
-          <div className="p-4 sm:px-6 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-text-muted bg-surface">
-            <div>
-              Showing <span className="font-semibold text-text">{(pagination.page - 1) * pagination.limit + 1}</span> to{' '}
-              <span className="font-semibold text-text">
-                {Math.min(pagination.page * pagination.limit, pagination.total)}
-              </span>{' '}
-              of <span className="font-semibold text-text">{pagination.total}</span> orders
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={pagination.page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="cursor-pointer"
+        {/* Status Filter Tabs on the RIGHT */}
+        <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto justify-start sm:justify-end text-xs font-medium">
+          {[
+            { id: undefined, label: 'All' },
+            { id: 'RECEIVED' as OrderStatus, label: 'New' },
+            { id: 'ACCEPTED' as OrderStatus, label: 'Confirmed' },
+            { id: 'ASSIGNED' as OrderStatus, label: 'Assigned' },
+            { id: 'REJECTED' as OrderStatus, label: 'Declined' },
+          ].map((tab) => {
+            const isActive = statusFilter === tab.id
+            return (
+              <button
+                key={String(tab.id ?? 'ALL')}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(tab.id)
+                  setPage(1)
+                }}
+                className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? 'bg-primary text-white font-semibold shadow-xs'
+                    : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
+                }`}
               >
-                <ChevronLeft className="w-4 h-4 mr-1" />
-                Previous
-              </Button>
-              <span className="font-medium text-text px-2">
-                Page {pagination.page} of {pagination.totalPages}
-              </span>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={pagination.page >= pagination.totalPages}
-                onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
-                className="cursor-pointer"
-              >
-                Next
-                <ChevronRight className="w-4 h-4 ml-1" />
-              </Button>
-            </div>
-          </div>
-        )}
+                {tab.label}
+              </button>
+            )
+          })}
+        </div>
       </div>
+
+      {/* Orders Cards List */}
+      <OrdersTable
+        orders={orders}
+        isLoading={isLoading}
+        onSelectOrder={handleSelectOrder}
+        onAcceptOrder={handleOpenAcceptModal}
+        onRejectOrder={handleOpenRejectModal}
+        onDispatchOrder={handleOpenDispatchModal}
+        onReassignDriver={handleOpenReassignModal}
+      />
+
+      {/* Pagination Bar */}
+      {pagination.total > 0 && (
+        <div className="bg-surface rounded-2xl border border-border p-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-text-muted shadow-2xs">
+          <div>
+            Showing <span className="font-semibold text-text">{(pagination.page - 1) * pagination.limit + 1}</span> to{' '}
+            <span className="font-semibold text-text">
+              {Math.min(pagination.page * pagination.limit, pagination.total)}
+            </span>{' '}
+            of <span className="font-semibold text-text">{pagination.total}</span> orders
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={pagination.page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4 mr-1" />
+              Previous
+            </Button>
+            <span className="font-medium text-text px-2">
+              Page {pagination.page} of {pagination.totalPages}
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={pagination.page >= pagination.totalPages}
+              onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+              className="cursor-pointer"
+            >
+              Next
+              <ChevronRight className="w-4 h-4 ml-1" />
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Slide-over Inspection Drawer */}
       <OrderDetailDrawer

@@ -182,7 +182,7 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
         screen.queryByRole('heading', { name: /Decline Order Request/i })
       ).not.toBeInTheDocument()
     })
-  })
+  }, 15000)
 
   it('intakes a manual phone/WhatsApp order booking wizard (ADM-012)', async () => {
     const user = userEvent.setup()

@@ -91,6 +91,10 @@ interface RawDriverDto {
 
 let localOrders: Order[] = [...REFERENCE_ORDERS]
 
+export function resetLocalOrders(): void {
+  localOrders = JSON.parse(JSON.stringify(REFERENCE_ORDERS))
+}
+
 function is404(err: unknown): boolean {
   if (axios.isAxiosError(err)) {
     return (

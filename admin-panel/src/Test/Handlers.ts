@@ -4,6 +4,7 @@ import { ADMIN_ENDPOINTS } from '@/Features/AdminManagement/Api/Endpoints'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
 import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
 import { REFERENCE_ONBOARDING_DRIVERS, REFERENCE_ROSTER_DRIVERS } from '@/Features/Drivers/Api/ReferenceDrivers'
+import { resetLocalOrders } from '@/Features/Orders/Api/OrderApi'
 import type { Driver } from '@/Features/Drivers/Types'
 import { GSTIN_REGEX } from '@/Features/B2B/Schemas/CompanySchemas'
 import type { Company, CreateCompanyPayload, UpdateCompanyPayload, UpdateCompanyStatusPayload, ScheduleCommissionPayload } from '@/Features/B2B/Types'
@@ -202,6 +203,7 @@ export function resetTestDatabase(): void {
   inMemoryOnboardingDrivers = JSON.parse(JSON.stringify(REFERENCE_ONBOARDING_DRIVERS))
   inMemoryRosterDrivers = JSON.parse(JSON.stringify(REFERENCE_ROSTER_DRIVERS))
   currentActiveAdmin = null
+  resetLocalOrders()
 }
 
 export function setActiveTestAdmin(admin: MockAdminRecord | null): void {
@@ -228,6 +230,14 @@ export function isPasswordStrong(pw: string): boolean {
 }
 
 export const handlers = [
+  // --- ORDERS DESK FALLBACKS (Handled via local simulated order store in tests) ---
+  http.all('/api/v1/admin/orders*', () => {
+    return HttpResponse.json({ status: 'error', message: 'In-memory desk mock fallback' }, { status: 404 })
+  }),
+  http.all('/api/v1/admin/trips*', () => {
+    return HttpResponse.json({ status: 'error', message: 'In-memory desk mock fallback' }, { status: 404 })
+  }),
+
   // --- DRIVER FLEET ROSTER ---
   http.get(DRIVER_ENDPOINTS.ROSTER, ({ request }) => {
     const url = new URL(request.url)

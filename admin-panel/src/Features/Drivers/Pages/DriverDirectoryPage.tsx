@@ -56,7 +56,7 @@ export const DriverDirectoryPage: React.FC = () => {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-8">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -88,7 +88,7 @@ export const DriverDirectoryPage: React.FC = () => {
 
       {/* Filter Controls & Search Bar */}
       <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface p-3 rounded-2xl border border-border">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface p-3.5 rounded-2xl border border-border shadow-2xs">
           {/* Status Tabs */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
             {tabs.map((tab) => {
@@ -99,7 +99,7 @@ export const DriverDirectoryPage: React.FC = () => {
                   onClick={() => setStatusFilter(tab.id)}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                     isSelected
-                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      ? 'bg-primary text-white shadow-xs'
                       : 'text-text-muted hover:text-text hover:bg-page'
                   }`}
                 >
@@ -114,7 +114,7 @@ export const DriverDirectoryPage: React.FC = () => {
             <select
               value={vehicleFilter}
               onChange={(e) => setVehicleFilter(e.target.value)}
-              className="w-full sm:w-44 bg-surface border border-border rounded-xl px-3 py-2 text-xs font-medium text-text focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 cursor-pointer"
+              className="w-full sm:w-44 bg-surface border border-border rounded-xl px-3 py-2 text-xs font-medium text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer"
             >
               {vehicleOptions.map((v) => (
                 <option key={v.value} value={v.value}>{v.label}</option>
@@ -134,7 +134,7 @@ export const DriverDirectoryPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Fleet Table */}
+        {/* Fleet Cards */}
         <DriversTable
           drivers={drivers}
           isLoading={isLoading}

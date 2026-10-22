@@ -16,7 +16,8 @@
     "prisma:migrate:deploy": "prisma migrate deploy && prisma generate",
     "prisma:seed": "tsx seed/seed.ts",
     "seed:trips": "tsx seed/trips.ts",
-    "seed:wallet:local": "tsx seed/local-wallet-dashboard.ts"
+    "seed:wallet:local": "tsx seed/local-wallet-dashboard.ts",
+    "seed:admin-drivers": "tsx seed/seed-admin-drivers.ts"
   },
   "prisma": {
     "seed": "npm run prisma:seed"

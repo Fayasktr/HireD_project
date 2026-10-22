@@ -85,6 +85,8 @@ The seed is idempotent and creates orders for the seeded company in these states
 | `POST` | `/api/v1/company/trip-requests` | Submit a new trip request | `201 Created` |
 | `GET` | `/api/v1/company/trip-requests` | List trip requests for authenticated company | `200 OK` |
 | `GET` | `/api/v1/company/trip-requests/:id` | Fetch trip request details by ID | `200 OK` |
+| `PUT` | `/api/v1/company/trip-requests/:id` | Update a submitted trip request | `200 OK` |
+| `DELETE` | `/api/v1/company/trip-requests/:id` | Delete an unaccepted submitted trip request | `200 OK` |
 | `GET` | `/api/v1/company/trip-requests/drafts` | List saved drafts for authenticated company | `200 OK` |
 | `GET` | `/api/v1/company/trip-requests/drafts/:id` | Fetch a saved draft by ID | `200 OK` |
 | `POST` | `/api/v1/company/trip-requests/drafts` | Create a partial trip request draft | `201 Created` |
@@ -564,6 +566,103 @@ Authorization: Bearer <companyAccessToken>
   "statusCode": 200,
   "message": "Your draft has been deleted.",
   "data": null
+}
+```
+
+---
+
+### 10. Update Submitted Trip Request (`PUT /api/v1/company/trip-requests/:id`)
+
+Updates an existing submitted trip request (status `RECEIVED`). Only unaccepted and unassigned requests owned by the authenticated company can be modified. Draft trip requests must be updated via `PUT /api/v1/company/trip-requests/drafts/:id`.
+
+```http
+PUT /api/v1/company/trip-requests/:id
+Authorization: Bearer <companyAccessToken>
+Content-Type: application/json
+```
+
+#### Path Parameters
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `UUID` | **Yes** | Unique identifier of the trip request |
+
+#### Request Body Schema
+All fields are optional. Any provided fields will update the existing request:
+
+| Field | Type | Required | Constraints | Description |
+|---|---|---|---|---|
+| `tripType` | `string` | No | E.g. `"point to point"` | Trip category |
+| `pickupAddress` | `string` | No | 1 - 500 characters | Updated pickup address |
+| `pickupLatitude` | `number` | No | -90 to 90 | Updated pickup latitude |
+| `pickupLongitude` | `number` | No | -180 to 180 | Updated pickup longitude |
+| `dropAddress` | `string` | No | 1 - 500 characters | Updated drop-off address |
+| `dropLatitude` | `number` | No | -90 to 90 | Updated drop-off latitude |
+| `dropLongitude` | `number` | No | -180 to 180 | Updated drop-off longitude |
+| `date` | `string` | No | `YYYY-MM-DD` | Scheduled date (must be today or future) |
+| `time` | `string` | No | `HH:mm` or `HH:mm:ss` | Scheduled pickup time |
+| `vehicleId` | `UUID` | No | Valid company vehicle | Reassigns the required company vehicle |
+| `note` / `notes` | `string` | No | Max 2000 characters | Updated notes or special instructions |
+| `contactName` | `string` | No | Max 150 characters | Updated contact person name |
+| `contactPhone` | `string` | No | Max 30 characters | Updated contact phone number |
+
+#### Response (`200 OK`)
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Trip request updated successfully",
+  "data": {
+    "tripRequest": {
+      "id": "c64b0a48-5057-40e5-99f2-8171fdeb8130",
+      "code": "ORD-261022-0042",
+      "companyId": "c0000000-0000-0000-0000-000000000001",
+      "status": "RECEIVED",
+      "pickupAddress": "Updated Pickup Address, Bangalore",
+      "pickupLatitude": 12.9716,
+      "pickupLongitude": 77.5946,
+      "dropAddress": "Updated Drop Address, Airport Road",
+      "dropLatitude": 13.0827,
+      "dropLongitude": 80.2707,
+      "scheduledAt": "2026-10-24T14:30:00.000Z",
+      "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
+      "vehicleNeeded": "sedan",
+      "automatic": true,
+      "isElectric": true,
+      "notes": "Updated executive notes",
+      "contactName": "John Doe",
+      "contactPhone": "+919876543210",
+      "createdAt": "2026-10-22T08:00:00.000Z",
+      "updatedAt": "2026-10-22T08:30:00.000Z"
+    }
+  }
+}
+```
+
+---
+
+### 11. Delete Submitted Trip Request (`DELETE /api/v1/company/trip-requests/:id`)
+
+Deletes an unaccepted submitted trip request. Cannot be used on drafts (use `DELETE /api/v1/company/trip-requests/drafts/:id`) or requests that have already been accepted or assigned to an active trip.
+
+```http
+DELETE /api/v1/company/trip-requests/:id
+Authorization: Bearer <companyAccessToken>
+```
+
+#### Path Parameters
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `UUID` | **Yes** | Unique identifier of the trip request to delete |
+
+#### Response (`200 OK`)
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Trip request deleted successfully",
+  "data": {
+    "deleted": true
+  }
 }
 ```
 

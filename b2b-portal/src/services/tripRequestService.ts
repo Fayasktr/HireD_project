@@ -449,6 +449,121 @@ export async function getTripRequestByIdApi(
   }
 }
 
+export interface UpdateTripRequestPayload {
+  tripType?: string;
+  pickupAddress?: string;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  dropAddress?: string;
+  dropLatitude?: number;
+  dropLongitude?: number;
+  date?: string;
+  time?: string;
+  vehicleId?: string;
+  note?: string;
+  notes?: string;
+  vehicleType?: string;
+  automatic?: boolean;
+  isElectric?: boolean;
+  contactName?: string;
+  contactPhone?: string;
+}
+
+/**
+ * Update an existing submitted trip request.
+ * PUT /api/v1/company/trip-requests/:id
+ */
+export async function updateTripRequestApi(
+  id: string,
+  payload: UpdateTripRequestPayload,
+  customToken?: string
+): Promise<TripRequestData> {
+  const token = customToken || tokenStorage.getAccessToken();
+  if (!token) {
+    throw new TripRequestApiError(
+      'Authentication session required. Please log in.',
+      401,
+      'UNAUTHORIZED'
+    );
+  }
+
+  const url = API_ENDPOINTS.TRIP_REQUESTS.BY_ID(id);
+
+  try {
+    const response = await fetch(url, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: 'Bearer ' + token,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const isJson = (response.headers.get('content-type') || '').includes('application/json');
+    const responseData = isJson ? await response.json().catch(() => ({})) : {};
+
+    if (!response.ok || responseData.success === false) {
+      parseApiError(
+        responseData,
+        response.status,
+        'Failed to update trip request #' + id
+      );
+    }
+
+    return responseData.data.tripRequest as TripRequestData;
+  } catch (err) {
+    if (err instanceof TripRequestApiError) throw err;
+    throw new TripRequestApiError((err as Error).message || 'Error updating trip request', 500);
+  }
+}
+
+/**
+ * Delete a submitted trip request.
+ * DELETE /api/v1/company/trip-requests/:id
+ */
+export async function deleteTripRequestApi(
+  id: string,
+  customToken?: string
+): Promise<boolean> {
+  const token = customToken || tokenStorage.getAccessToken();
+  if (!token) {
+    throw new TripRequestApiError(
+      'Authentication session required. Please log in.',
+      401,
+      'UNAUTHORIZED'
+    );
+  }
+
+  const url = API_ENDPOINTS.TRIP_REQUESTS.BY_ID(id);
+
+  try {
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: {
+        Accept: 'application/json',
+        Authorization: 'Bearer ' + token,
+      },
+    });
+
+    const isJson = (response.headers.get('content-type') || '').includes('application/json');
+    const responseData = isJson ? await response.json().catch(() => ({})) : {};
+
+    if (!response.ok || responseData.success === false) {
+      parseApiError(
+        responseData,
+        response.status,
+        'Failed to delete trip request #' + id
+      );
+    }
+
+    return true;
+  } catch (err) {
+    if (err instanceof TripRequestApiError) throw err;
+    throw new TripRequestApiError((err as Error).message || 'Error deleting trip request', 500);
+  }
+}
+
 /* ==========================================================================
    Draft Orders Management API & Local Storage Mirror
    ========================================================================== */

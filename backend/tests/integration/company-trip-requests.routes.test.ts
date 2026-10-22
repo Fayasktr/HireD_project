@@ -426,4 +426,161 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(getRes.status).toBe(404);
     expect(getRes.body.error.message).toBe("We couldn't find what you were looking for.");
   });
+
+  it('updates a submitted trip request via PUT /:id with 200', async () => {
+    const schedule = getFutureSchedule();
+    const createdRes = await request(app)
+      .post('/api/v1/company/trip-requests')
+      .set('Authorization', 'Bearer ' + token)
+      .send({
+        tripType: 'point to point',
+        pickupAddress: 'Original Pickup',
+        pickupLatitude: 12.9716,
+        pickupLongitude: 77.5946,
+        dropAddress: 'Original Drop',
+        dropLatitude: 13.0827,
+        dropLongitude: 80.2707,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'sedan',
+        automatic: true,
+        isElectric: true,
+        note: 'Original note text',
+      });
+
+    const requestId = createdRes.body.data.tripRequest.id;
+
+    const updateRes = await request(app)
+      .put('/api/v1/company/trip-requests/' + requestId)
+      .set('Authorization', 'Bearer ' + token)
+      .send({
+        pickupAddress: 'Updated Pickup Address',
+        dropAddress: 'Updated Drop Address',
+        note: 'Updated executive note',
+      });
+
+    expect(updateRes.status).toBe(200);
+    expect(updateRes.body.success).toBe(true);
+    expect(updateRes.body.data.tripRequest.id).toBe(requestId);
+    expect(updateRes.body.data.tripRequest.pickupAddress).toBe('Updated Pickup Address');
+    expect(updateRes.body.data.tripRequest.dropAddress).toBe('Updated Drop Address');
+    expect(updateRes.body.data.tripRequest.notes).toBe('Updated executive note');
+  });
+
+  it('rejects PUT /:id with 400 if trip request is a draft or already accepted', async () => {
+    const draftRes = await request(app)
+      .post('/api/v1/company/trip-requests/drafts')
+      .set('Authorization', 'Bearer ' + token)
+      .send({ pickupAddress: 'Draft Place' });
+    const draftId = draftRes.body.data.tripRequest.id;
+
+    const putDraftRes = await request(app)
+      .put('/api/v1/company/trip-requests/' + draftId)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ pickupAddress: 'New Place' });
+    expect(putDraftRes.status).toBe(400);
+
+    const schedule = getFutureSchedule();
+    const orderRes = await request(app)
+      .post('/api/v1/company/trip-requests')
+      .set('Authorization', 'Bearer ' + token)
+      .send({
+        tripType: 'point to point',
+        pickupAddress: 'Pickup Place',
+        pickupLatitude: 12.97,
+        pickupLongitude: 77.59,
+        dropAddress: 'Drop Place',
+        dropLatitude: 13.08,
+        dropLongitude: 80.27,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'sedan',
+        automatic: true,
+        isElectric: true,
+      });
+    const orderId = orderRes.body.data.tripRequest.id;
+    const stored = repository.store.get(orderId);
+    stored.status = OrderStatus.ACCEPTED;
+
+    const putAcceptedRes = await request(app)
+      .put('/api/v1/company/trip-requests/' + orderId)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ pickupAddress: 'Cannot Change Place' });
+    expect(putAcceptedRes.status).toBe(400);
+  });
+
+  it('deletes a submitted trip request via DELETE /:id with 200', async () => {
+    const schedule = getFutureSchedule();
+    const createdRes = await request(app)
+      .post('/api/v1/company/trip-requests')
+      .set('Authorization', 'Bearer ' + token)
+      .send({
+        tripType: 'point to point',
+        pickupAddress: 'Address To Delete',
+        pickupLatitude: 12.9716,
+        pickupLongitude: 77.5946,
+        dropAddress: 'Address Destination',
+        dropLatitude: 13.0827,
+        dropLongitude: 80.2707,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'sedan',
+        automatic: true,
+        isElectric: true,
+      });
+
+    const requestId = createdRes.body.data.tripRequest.id;
+
+    const deleteRes = await request(app)
+      .delete('/api/v1/company/trip-requests/' + requestId)
+      .set('Authorization', 'Bearer ' + token);
+
+    expect(deleteRes.status).toBe(200);
+    expect(deleteRes.body.success).toBe(true);
+
+    const getRes = await request(app)
+      .get('/api/v1/company/trip-requests/' + requestId)
+      .set('Authorization', 'Bearer ' + token);
+    expect(getRes.status).toBe(404);
+  });
+
+  it('rejects DELETE /:id with 400 if trip request is a draft or already accepted', async () => {
+    const draftRes = await request(app)
+      .post('/api/v1/company/trip-requests/drafts')
+      .set('Authorization', 'Bearer ' + token)
+      .send({ pickupAddress: 'Draft Place 2' });
+    const draftId = draftRes.body.data.tripRequest.id;
+
+    const deleteDraftRes = await request(app)
+      .delete('/api/v1/company/trip-requests/' + draftId)
+      .set('Authorization', 'Bearer ' + token);
+    expect(deleteDraftRes.status).toBe(400);
+
+    const schedule = getFutureSchedule();
+    const orderRes = await request(app)
+      .post('/api/v1/company/trip-requests')
+      .set('Authorization', 'Bearer ' + token)
+      .send({
+        tripType: 'point to point',
+        pickupAddress: 'Pickup Place 2',
+        pickupLatitude: 12.97,
+        pickupLongitude: 77.59,
+        dropAddress: 'Drop Place 2',
+        dropLatitude: 13.08,
+        dropLongitude: 80.27,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'sedan',
+        automatic: true,
+        isElectric: true,
+      });
+    const orderId = orderRes.body.data.tripRequest.id;
+    const stored = repository.store.get(orderId);
+    stored.status = OrderStatus.ACCEPTED;
+
+    const deleteAcceptedRes = await request(app)
+      .delete('/api/v1/company/trip-requests/' + orderId)
+      .set('Authorization', 'Bearer ' + token);
+    expect(deleteAcceptedRes.status).toBe(400);
+  });
 });

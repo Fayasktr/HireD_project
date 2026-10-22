@@ -703,15 +703,21 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
                 style={{ width: '100%', height: '100%', minHeight: '240px' }}
                 gestureHandling="greedy"
                 onClick={(e) => {
-                  if (e.detail.latLng) {
-                    if (e.detail.placeId) {
-                      (e as any).stop?.();
+                  const placeId = e.detail?.placeId || (e as any).placeId || null;
+                  const latLng = e.detail?.latLng || (e as any).latLng;
+                  if (latLng) {
+                    const lat = typeof latLng.lat === 'function' ? latLng.lat() : latLng.lat;
+                    const lng = typeof latLng.lng === 'function' ? latLng.lng() : latLng.lng;
+                    if (placeId) {
+                      if (typeof e.stop === 'function') {
+                        e.stop();
+                      } else if (typeof (e as any).domEvent?.stopPropagation === 'function') {
+                        (e as any).domEvent.stopPropagation();
+                      }
                     }
-                    handlePinpointCoordinates(
-                      e.detail.latLng.lat,
-                      e.detail.latLng.lng,
-                      e.detail.placeId
-                    );
+                    if (typeof lat === 'number' && typeof lng === 'number' && !isNaN(lat) && !isNaN(lng)) {
+                      handlePinpointCoordinates(lat, lng, placeId);
+                    }
                   }
                 }}
               >

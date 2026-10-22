@@ -573,13 +573,6 @@ export const BookDriverPage: React.FC = () => {
       setSubmittedStatus(status);
       setSuccessModalOpen(true);
       resetForm();
-
-      toast.success(
-        editRequestId
-          ? `Driver order ${orderRef} updated successfully! Central operations has received your changes.`
-          : `Driver order ${orderRef} submitted successfully! Central operations has received your request.`,
-        editRequestId ? 'Order Updated' : 'Order Received'
-      );
     } catch (err: unknown) {
       console.error('[BookDriverPage] API submission failed:', err);
 

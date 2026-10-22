@@ -111,6 +111,32 @@ export function deduplicateLocations(locations: GeocodingResult[]): GeocodingRes
 }
 
 /**
+ * Intelligently combines a specific place/POI name (e.g. "Paragon") with its
+ * premise/street address (e.g. "LuLu International Shopping Mall, Edappally, Kochi")
+ * avoiding duplicate repeating substrings.
+ */
+export function combineNameAndAddress(
+  name?: string | null,
+  address?: string | null,
+  fallback?: string | null
+): string {
+  const cleanName = name?.trim();
+  const cleanAddr = address?.trim() || fallback?.trim() || '';
+  if (!cleanName) return cleanAddr;
+  if (!cleanAddr) return cleanName;
+
+  const lowerName = cleanName.toLowerCase();
+  const lowerAddr = cleanAddr.toLowerCase();
+
+  // If the address already contains the business name, avoid redundant prefix
+  if (lowerAddr.startsWith(lowerName) || lowerAddr.includes(lowerName)) {
+    return cleanAddr;
+  }
+
+  return `${cleanName}, ${cleanAddr}`;
+}
+
+/**
  * In-memory cache for search queries to prevent repeated API calls and avoid rate limits
  */
 const geocodingSearchCache = new Map<string, GeocodingResult[]>();
@@ -274,11 +300,41 @@ export async function reverseGeocodeApi(
   _signal?: AbortSignal,
   placeId?: string | null
 ): Promise<string> {
-  // 1. Direct Place lookup if user clicked a place/POI on Google Maps
+  // 1. Direct Place lookup if user clicked an explicit place/POI on Google Maps
   if (placeId && typeof window !== 'undefined' && window.google?.maps) {
     try {
+      // 1A. Google Places (New) Place class (Standard for modern Maps JS API post-March 2025)
+      const placesLib = window.google.maps.places as Record<string, unknown> | undefined;
+      const PlaceClass = placesLib?.Place as
+        | {
+            new (opts: { id: string }): {
+              formattedAddress?: string;
+              shortFormattedAddress?: string;
+              displayName?: string;
+              fetchFields: (opts: { fields: string[] }) => Promise<void>;
+            };
+          }
+        | undefined;
+
+      if (PlaceClass && !placeId.includes('-')) {
+        try {
+          const place = new PlaceClass({ id: placeId });
+          await place.fetchFields({
+            fields: ['displayName', 'formattedAddress', 'shortFormattedAddress'],
+          });
+          const name = place.displayName;
+          const addr = place.formattedAddress || place.shortFormattedAddress;
+          const combined = combineNameAndAddress(name, addr);
+          if (combined) {
+            return combined;
+          }
+        } catch {
+          // Fall through to classic PlacesService below
+        }
+      }
+
+      // 1B. Classic Google Places Library PlacesService
       const placeDetails = await new Promise<string | null>((resolve) => {
-        // A. Google Places Library (New or Classic)
         if (window.google.maps.places?.PlacesService) {
           const dummy = document.createElement('div');
           const service = new window.google.maps.places.PlacesService(dummy);
@@ -291,11 +347,7 @@ export async function reverseGeocodeApi(
               ) {
                 const name = place.name;
                 const addr = place.formatted_address || place.vicinity;
-                if (name && addr && !addr.startsWith(name)) {
-                  resolve(`${name}, ${addr}`);
-                } else {
-                  resolve(addr || name || null);
-                }
+                resolve(combineNameAndAddress(name, addr));
               } else {
                 resolve(null);
               }
@@ -304,7 +356,7 @@ export async function reverseGeocodeApi(
           return;
         }
 
-        // B. Geocoder by placeId
+        // 1C. Geocoder by placeId (fallback)
         if (window.google.maps.Geocoder) {
           const geocoder = new window.google.maps.Geocoder();
           geocoder.geocode({ placeId }, (results, status) => {
@@ -565,7 +617,11 @@ export async function getPlaceCoordinatesApi(
           const res = {
             lat,
             lng,
-            address: placeInstance.formattedAddress || placeInstance.displayName || fallbackAddress,
+            address: combineNameAndAddress(
+              placeInstance.displayName,
+              placeInstance.formattedAddress,
+              fallbackAddress
+            ),
           };
           if (cacheKey) placeCoordinatesCache.set(cacheKey, res);
           return res;
@@ -609,7 +665,11 @@ export async function getPlaceCoordinatesApi(
             const res = {
               lat,
               lng,
-              address: place.formattedAddress || place.displayName || fallbackAddress,
+              address: combineNameAndAddress(
+                place.displayName,
+                place.formattedAddress,
+                fallbackAddress
+              ),
             };
             if (cacheKey) placeCoordinatesCache.set(cacheKey, res);
             return res;
@@ -644,7 +704,11 @@ export async function getPlaceCoordinatesApi(
         const res = {
           lat: geocodeResult[0].geometry.location.lat(),
           lng: geocodeResult[0].geometry.location.lng(),
-          address: geocodeResult[0].formatted_address,
+          address: combineNameAndAddress(
+            fallbackAddress?.split(',')?.[0]?.trim(),
+            geocodeResult[0].formatted_address,
+            fallbackAddress
+          ),
         };
         if (cacheKey) placeCoordinatesCache.set(cacheKey, res);
         return res;

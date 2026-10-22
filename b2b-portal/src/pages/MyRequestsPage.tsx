@@ -33,6 +33,7 @@ import { Pagination } from '../components/ui/Pagination';
 import { ProtocolBanner } from '../components/my-requests/ProtocolBanner';
 import { RequestCard } from '../components/my-requests/RequestCard';
 import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDrawer';
+import { EditTripRequestModal } from '../components/my-requests/EditTripRequestModal';
 import {
   RequestFiltersDrawer,
   type FilterValues,
@@ -93,6 +94,9 @@ export const MyRequestsPage: React.FC = () => {
   // Selected Trip Request State for Details Drawer (GET /api/v1/company/trip-requests/:id)
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
   const [selectedRequestSnapshot, setSelectedRequestSnapshot] = useState<TransportationRequestItem | null>(null);
+
+  // Edit Modal State
+  const [editTarget, setEditTarget] = useState<TransportationRequestItem | null>(null);
 
   // Query & Filters State
   const [selectedStatusTab, setSelectedStatusTab] = useState<RequestStatus>('ALL');
@@ -246,10 +250,10 @@ export const MyRequestsPage: React.FC = () => {
   };
 
   const handleEditRequest = (req: TransportationRequestItem) => {
-    // Reset selected drawer states and navigate to book-driver prefilled with request
+    // Close the details drawer first, then open the edit modal in-place
     setSelectedRequestId(null);
     setSelectedRequestSnapshot(null);
-    navigate(`${ROUTES.BOOK_DRIVER}?editRequestId=${req.id}`);
+    setEditTarget(req);
   };
 
   const handleExportCSV = () => {
@@ -707,6 +711,17 @@ export const MyRequestsPage: React.FC = () => {
         onApplyFilters={handleApplyFilters}
         todayDateStr={getTodayDateString()}
         totalResults={serverPagination.total}
+      />
+
+      {/* 5. Edit Trip Request Modal */}
+      <EditTripRequestModal
+        isOpen={editTarget !== null}
+        request={editTarget}
+        onClose={() => setEditTarget(null)}
+        onSuccess={() => {
+          refetchRequests();
+          setEditTarget(null);
+        }}
       />
     </div>
   );

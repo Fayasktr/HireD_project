@@ -1,0 +1,99 @@
+export type RequestStatus =
+  | 'ALL'
+  | 'PENDING_REVIEW'
+  | 'DRIVER_ASSIGNED'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'DRAFT';
+
+export interface JourneyStop {
+  label: string; // "ORIGIN" or "BASE LOCATION" or "DESTINATION"
+  address: string;
+  time?: string;
+  tag?: string;
+  subBadge?: string;
+}
+
+export interface PassengerInfo {
+  name: string;
+  designation?: string;
+  phone: string;
+  email?: string;
+  company?: string;
+  badge?: string; // "VIP Executive"
+}
+
+export interface VehicleInfo {
+  name: string;
+  tier: string;
+  plateNumber?: string;
+  color?: string;
+}
+
+export interface DriverInfo {
+  name: string;
+  rating?: number;
+  vehicleText: string;
+  phone: string;
+  avatarUrl?: string;
+  languages?: string;
+}
+
+export interface TimelineEvent {
+  title: string;
+  timestamp?: string;
+  status: 'completed' | 'in_progress' | 'pending';
+  description?: string;
+}
+
+export interface TransportationRequestItem {
+  id: string;
+  refCode: string;
+  tripType: string;
+  tripTypeDisplay: string;
+  scheduledDateLabel: string;
+  scheduledTripDate?: string;
+  timingLabel: 'SCHEDULED PICKUP' | 'REQUESTED TIMING';
+  timingBadge?: {
+    type: 'pickup_soon' | 'countdown' | 'expired' | 'upcoming';
+    text: string;
+    subtext?: string;
+  };
+  origin: JourneyStop;
+  destination: JourneyStop;
+  passenger?: PassengerInfo;
+  vehicle: VehicleInfo;
+  status: RequestStatus;
+  statusDisplay: string;
+  statusColor: 'blue' | 'amber' | 'green' | 'rose' | 'slate' | 'indigo';
+  billingCode?: string;
+  metaText?: string;
+  assignedDriver?: DriverInfo;
+  matchingNotice?: {
+    title: string;
+    desc: string;
+  };
+  rejectionNotice?: {
+    title: string;
+    desc: string;
+  };
+  lifecycleTimeline: TimelineEvent[];
+  journeyDetails: {
+    pickupFullAddress: string;
+    pickupTime: string;
+    pickupLatitude?: number;
+    pickupLongitude?: number;
+    dropFullAddress: string;
+    dropTime: string;
+    dropLatitude?: number;
+    dropLongitude?: number;
+    routeStats: string;
+    etaBadge: string;
+  };
+  requestedBy: string;
+  createdOn: string;
+  businessPurpose: string;
+  rawApiData?: any;
+}

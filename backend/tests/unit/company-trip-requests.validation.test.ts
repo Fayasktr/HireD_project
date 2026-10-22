@@ -42,6 +42,16 @@ describe('Company Trip Request Validation Tests', () => {
     expect(result.success).toBe(true);
   });
 
+  it('accepts a vehicle ID without legacy vehicle specification fields', () => {
+    const { vehicleType, automatic, isElectric, ...payload } = validPayload;
+    const result = createCompanyTripRequestSchema.safeParse({
+      ...payload,
+      vehicleId: 'd64a3888-87db-4b38-983c-ec4cca6f5461',
+    });
+
+    expect(result.success).toBe(true);
+  });
+
   it('accepts note having more than 2 letters with special characters and spaces', () => {
     const payload = {
       ...validPayload,
@@ -195,4 +205,3 @@ describe('Company Trip Request Draft Validation Tests', () => {
     expect(result.success).toBe(false);
   });
 });
-

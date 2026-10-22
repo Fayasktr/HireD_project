@@ -16,6 +16,7 @@ import {
   BadRequestError,
   InvalidCredentialsError,
   NotFoundError,
+  PasswordReusedError,
   UnauthorizedError,
 } from '../../../shared/errors/app.error.js';
 import {
@@ -462,7 +463,7 @@ export class CompanyAuthService implements ICompanyAuthService {
     // Enforce difference from current password
     const isSamePassword = await argon2.verify(company.passwordHash, input.newPassword);
     if (isSamePassword) {
-      throw new BadRequestError('New password cannot be the same as the previous password.');
+      throw new PasswordReusedError();
     }
 
     // Hash with Argon2id

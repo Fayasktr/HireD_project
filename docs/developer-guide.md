@@ -16,6 +16,8 @@ HireD is a logistics and fleet-management project. The repository currently cont
 | Admin company management | `backend/src/modules/admin-company-management/` | Active and mounted |
 | B2B Company authentication & passkeys | `backend/src/modules/company-auth/` | Active and mounted |
 | B2B Company trip requests | `backend/src/modules/company-trip-requests/` | Active and mounted |
+| B2B Company vehicles | `backend/src/modules/company-vehicles/` | Active and mounted |
+| B2B Company dashboard | `backend/src/modules/company-dashboard/` | Active and mounted |
 | Driver availability | `backend/src/modules/driver-availability/` | Active and mounted |
 | Driver details | `backend/src/modules/driver-details/` | Active and mounted |
 | Driver trips | `backend/src/modules/driver-trips/` | Active and mounted; list and start endpoints |
@@ -79,6 +81,8 @@ CodeCrew/
 │   │   │   ├── driver-details/    # Personal info, vehicle, and document checklist
 │   │   │   ├── admin-company-management/ # B2B company onboarding, revenue split, Brevo email
 │   │   │   ├── company-auth/      # B2B company login, setup token, passkeys, password reset
+│   │   │   ├── company-vehicles/  # B2B company fleet vehicle registration
+│   │   │   ├── company-dashboard/ # B2B dashboard badge-count aggregation
 │   │   │   ├── driver-trips/      # Trip lifecycle, execution telemetry, OTP closure
 │   │   │   ├── driver-wallet/     # Driver earnings, wallet ledger, settlement
 │   │   │   └── auth/              # Admin and platform operations authentication
@@ -89,6 +93,8 @@ CodeCrew/
 │   │   ├── company-routes-documentation.md # Master company API & folder architecture
 │   │   ├── companies-b2b.md       # Admin company lifecycle & revenue split API
 │   │   ├── company-auth.md        # Company self-service auth & WebAuthn passkey API
+│   │   ├── company-vehicles.md    # Company fleet vehicle registration API
+│   │   ├── company-dashboard.md   # Company dashboard badge-count API
 │   │   ├── company-password-reset-frontend.md # Company password-reset frontend guide
 │   │   ├── driver-frontend-integration.md # Driver app API integration guide
 │   │   ├── driver-auth.md         # Driver authentication API
@@ -140,6 +146,7 @@ errors, `shared/middleware` handles logging/errors, `shared/database` owns Prism
 | `/api/v1/driver-auth` | `driver-auth` | OTP registration, password login, token refresh/logout, current driver profile |
 | `/api/v1/driver-onboarding` | `driver-onboarding` | Vehicle/location, document upload, submission, review status |
 | `/api/v1/companies` | `companies` | B2B Company onboarding, revenue split config, Brevo welcome email |
+| `/api/v1/company/vehicles` | `company-vehicles` | B2B company fleet vehicle registration |
 | `/health` | Application | Database liveness and process health |
 
 The generic `modules/auth` directory is an architectural scaffold. Its routes are not mounted and

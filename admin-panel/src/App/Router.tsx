@@ -1,0 +1,72 @@
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom'
+import { LOGIN, DASHBOARD, ORDERS, COMPANIES, B2B_ACCOUNTS, SET_PASSWORD, ADMINS, LANDING_ROUTE } from '@/Lib/Constants'
+import { LoginPage } from '@/Features/Auth/Pages/LoginPage'
+import { SetPasswordPage } from '@/Features/Auth/Pages/SetPasswordPage'
+import { GuestOnly, RequireAuth, RequireSuperAdmin } from '@/Features/Auth/Guards'
+import { AppShell } from '@/Components/Layout/AppShell'
+import { DashboardPage } from '@/Components/Layout/DashboardPage'
+import { OrdersPage } from '@/Components/Layout/OrdersPage'
+import { AdminManagementPage } from '@/Features/AdminManagement/Pages/AdminManagementPage'
+import { B2BAccountsPage } from '@/Features/B2B/Pages/B2BAccountsPage'
+import { NotFoundPage } from '@/Components/Layout/NotFoundPage'
+
+export const routes: RouteObject[] = [
+  {
+    path: '/',
+    element: <Navigate to={LANDING_ROUTE} replace />,
+  },
+  {
+    element: <GuestOnly />,
+    children: [
+      {
+        path: LOGIN,
+        element: <LoginPage />,
+      },
+      {
+        path: SET_PASSWORD,
+        element: <SetPasswordPage />,
+      },
+    ],
+  },
+  {
+    element: <RequireAuth />,
+    children: [
+      {
+        element: <AppShell />,
+        children: [
+          {
+            path: DASHBOARD,
+            element: <DashboardPage />,
+          },
+          {
+            path: ORDERS,
+            element: <OrdersPage />,
+          },
+          {
+            path: COMPANIES,
+            element: <B2BAccountsPage />,
+          },
+          {
+            path: B2B_ACCOUNTS,
+            element: <B2BAccountsPage />,
+          },
+          {
+            element: <RequireSuperAdmin />,
+            children: [
+              {
+                path: ADMINS,
+                element: <AdminManagementPage />,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    path: '*',
+    element: <NotFoundPage />,
+  },
+]
+
+export const router = createBrowserRouter(routes)

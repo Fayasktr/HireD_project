@@ -1,0 +1,297 @@
+/**
+ * ==============================================================================
+ * Admin Statements Module Types & Contracts (EPIC-16: ADM-035 to ADM-039)
+ * File: src/modules/admin-statements/types/admin-statements.types.ts
+ * Strict SOLID interfaces, domain entities, DTOs, and Service/Repository contracts
+ * ==============================================================================
+ */
+
+import { Request, Response, NextFunction } from 'express';
+
+// ------------------------------------------------------------------------------
+// Enums & Literals
+// ------------------------------------------------------------------------------
+
+export type StatementStatus = 'DRAFT' | 'PENDING_VERIFICATION' | 'VERIFIED' | 'PUBLISHED';
+
+export type VerificationAction = 'APPROVE' | 'REJECT';
+
+// ------------------------------------------------------------------------------
+// Domain Entities
+// ------------------------------------------------------------------------------
+
+export interface StatementEntity {
+  id: string;
+  statementNumber: string;
+  companyId: string;
+  month: string; // "YYYY-MM"
+  status: StatementStatus;
+  totalTripAmount: string; // PostgreSQL DECIMAL(12, 2)
+  totalDriverShare: string; // PostgreSQL DECIMAL(12, 2)
+  totalCompanyShare: string; // PostgreSQL DECIMAL(12, 2)
+  tripsCount: number;
+  creatorAdminId: string;
+  firstVerifiedAt: Date | null;
+  verifierAdminId: string | null;
+  secondVerifiedAt: Date | null;
+  publishedAt: Date | null;
+  notes: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface StatementLineItemEntity {
+  id: string;
+  statementId: string;
+  tripId: string;
+  tripCode: string;
+  driverId: string;
+  driverName: string;
+  driverCode: string;
+  tripAmount: string;
+  driverSplitPercent: string;
+  companySplitPercent: string;
+  driverShare: string;
+  companyShare: string;
+  completedAt: Date;
+  createdAt: Date;
+}
+
+export interface EligibleTripEntity {
+  id: string;
+  code: string;
+  driverId: string;
+  driverName: string;
+  driverCode: string;
+  tripAmount: string;
+  driverSplitPercent: string;
+  companySplitPercent: string;
+  companyShareAmount: string;
+  walletCreditAmount: string;
+  completedAt: Date;
+}
+
+export interface CompanyBillingInfoEntity {
+  id: string;
+  companyName: string;
+  contactPerson: string;
+  contactEmail: string;
+  contactPhone: string;
+  driverSplitPercent: string;
+  companySplitPercent: string;
+}
+
+// ------------------------------------------------------------------------------
+// Input DTOs
+// ------------------------------------------------------------------------------
+
+export interface GenerateStatementDraftDto {
+  companyId: string;
+  month: string; // "YYYY-MM"
+  notes?: string;
+}
+
+export interface ListStatementsQueryDto {
+  companyId?: string;
+  month?: string; // "YYYY-MM"
+  status?: StatementStatus;
+  page?: number;
+  limit?: number;
+}
+
+export interface StatementIdParamDto {
+  id: string;
+}
+
+export interface SignOffStatementDto {
+  notes?: string;
+}
+
+export interface VerifyStatementDto {
+  action: VerificationAction;
+  notes?: string;
+}
+
+export interface PublishStatementDto {
+  notes?: string;
+}
+
+export interface ListLineItemsQueryDto {
+  page?: number;
+  limit?: number;
+}
+
+// ------------------------------------------------------------------------------
+// Output DTOs
+// ------------------------------------------------------------------------------
+
+export interface StatementSummaryDto {
+  id: string;
+  statementNumber: string;
+  companyId: string;
+  companyName: string;
+  month: string;
+  status: StatementStatus;
+  totalTripAmount: number;
+  totalDriverShare: number;
+  totalCompanyShare: number;
+  tripsCount: number;
+  creatorAdminId: string;
+  creatorAdminEmail?: string;
+  verifierAdminId: string | null;
+  verifierAdminEmail?: string | null;
+  firstVerifiedAt: string | null;
+  secondVerifiedAt: string | null;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StatementLineItemDto {
+  id: string;
+  statementId: string;
+  tripId: string;
+  tripCode: string;
+  driverId: string;
+  driverName: string;
+  driverCode: string;
+  tripAmount: number;
+  driverSplitPercent: number;
+  companySplitPercent: number;
+  driverShare: number;
+  companyShare: number;
+  completedAt: string;
+  createdAt: string;
+}
+
+export interface StatementDetailDto extends StatementSummaryDto {
+  companyContactPerson: string;
+  companyContactEmail: string;
+  companyContactPhone: string;
+  notes: string | null;
+  lineItems: StatementLineItemDto[];
+}
+
+export interface PaginatedStatementsDto {
+  statements: StatementSummaryDto[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface PaginatedLineItemsDto {
+  lineItems: StatementLineItemDto[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface PublishStatementResultDto extends StatementDetailDto {
+  emailDispatched: boolean;
+  emailRecipient?: string;
+}
+
+// ------------------------------------------------------------------------------
+// Repository Input / Query Contracts
+// ------------------------------------------------------------------------------
+
+export interface CreateStatementDraftInput {
+  statementNumber: string;
+  companyId: string;
+  month: string;
+  totalTripAmount: string;
+  totalDriverShare: string;
+  totalCompanyShare: string;
+  tripsCount: number;
+  creatorAdminId: string;
+  notes?: string;
+  lineItems: Array<{
+    tripId: string;
+    tripCode: string;
+    driverId: string;
+    driverName: string;
+    driverCode: string;
+    tripAmount: string;
+    driverSplitPercent: string;
+    companySplitPercent: string;
+    driverShare: string;
+    companyShare: string;
+    completedAt: Date;
+  }>;
+}
+
+export interface UpdateStatementStatusInput {
+  status: StatementStatus;
+  firstVerifiedAt?: Date | null;
+  verifierAdminId?: string | null;
+  secondVerifiedAt?: Date | null;
+  publishedAt?: Date | null;
+  notes?: string;
+}
+
+export interface StatementDetailWithRelations extends StatementEntity {
+  company: {
+    id: string;
+    companyName: string;
+    contactPerson: string;
+    contactEmail: string;
+    contactPhone: string;
+  };
+  creatorAdmin: {
+    id: string;
+    email: string;
+  };
+  verifierAdmin?: {
+    id: string;
+    email: string;
+  } | null;
+  lineItems: StatementLineItemEntity[];
+}
+
+// ------------------------------------------------------------------------------
+// Port Interfaces (Repository, Service, Controller)
+// ------------------------------------------------------------------------------
+
+export interface IAdminStatementsRepository {
+  findByCompanyAndMonth(companyId: string, month: string): Promise<StatementEntity | null>;
+  findById(id: string): Promise<StatementDetailWithRelations | null>;
+  findCompanyById(companyId: string): Promise<CompanyBillingInfoEntity | null>;
+  findEligibleTripsForBilling(
+    companyId: string,
+    companyName: string,
+    startDate: Date,
+    endDate: Date
+  ): Promise<EligibleTripEntity[]>;
+  createDraftWithLineItems(input: CreateStatementDraftInput): Promise<StatementDetailWithRelations>;
+  updateStatus(id: string, input: UpdateStatementStatusInput): Promise<StatementDetailWithRelations>;
+  list(query: ListStatementsQueryDto): Promise<{
+    statements: StatementDetailWithRelations[];
+    total: number;
+  }>;
+  findLineItemsByStatementId(
+    statementId: string,
+    pagination?: { skip?: number; take?: number }
+  ): Promise<{ lineItems: StatementLineItemEntity[]; total: number }>;
+}
+
+export interface IAdminStatementsService {
+  generateStatementDraft(creatorAdminId: string, dto: GenerateStatementDraftDto): Promise<StatementDetailDto>;
+  listStatements(query: ListStatementsQueryDto): Promise<PaginatedStatementsDto>;
+  getStatementById(id: string): Promise<StatementDetailDto>;
+  getStatementLineItems(id: string, query?: ListLineItemsQueryDto): Promise<PaginatedLineItemsDto>;
+  signOffStatement(id: string, creatorAdminId: string, dto: SignOffStatementDto): Promise<StatementDetailDto>;
+  verifyStatement(id: string, verifierAdminId: string, dto: VerifyStatementDto): Promise<StatementDetailDto>;
+  publishStatement(id: string, adminId: string, dto: PublishStatementDto): Promise<PublishStatementResultDto>;
+}
+
+export interface IAdminStatementsController {
+  generateDraft(req: Request, res: Response, next: NextFunction): Promise<void>;
+  listStatements(req: Request, res: Response, next: NextFunction): Promise<void>;
+  getStatementById(req: Request, res: Response, next: NextFunction): Promise<void>;
+  getStatementLineItems(req: Request, res: Response, next: NextFunction): Promise<void>;
+  signOffStatement(req: Request, res: Response, next: NextFunction): Promise<void>;
+  verifyStatement(req: Request, res: Response, next: NextFunction): Promise<void>;
+  publishStatement(req: Request, res: Response, next: NextFunction): Promise<void>;
+}

@@ -30,7 +30,7 @@ export function validateBody(schema: ZodSchema) {
           field: err.path.join('.'),
           message: err.message,
         }));
-        sendError(res, 'VALIDATION_ERROR', 'Request payload validation failed.', 400, issues);
+        sendError(res, 'VALIDATION_ERROR', issues[0]?.message ?? 'Please check the information and try again.', 400, issues);
         return;
       }
       next(error);
@@ -52,7 +52,27 @@ export function validateParams(schema: ZodSchema) {
           field: err.path.join('.'),
           message: err.message,
         }));
-        sendError(res, 'VALIDATION_ERROR', 'Request parameter validation failed.', 400, issues);
+        sendError(res, 'VALIDATION_ERROR', issues[0]?.message ?? 'Please check the information and try again.', 400, issues);
+        return;
+      }
+      next(error);
+    }
+  };
+}
+
+/** Higher-order middleware factory for validating query-string parameters. */
+export function validateQuery(schema: ZodSchema) {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      req.query = (await schema.parseAsync(req.query)) as any;
+      next();
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const issues = error.errors.map((err) => ({
+          field: err.path.join('.'),
+          message: err.message,
+        }));
+        sendError(res, 'VALIDATION_ERROR', issues[0]?.message ?? 'Please check the information and try again.', 400, issues);
         return;
       }
       next(error);
@@ -68,7 +88,7 @@ export function createCompanyAuthMiddleware(tokenService: CompanyTokenService = 
     try {
       const authorization = req.header('authorization');
       if (!authorization?.startsWith('Bearer ')) {
-        throw new UnauthorizedError('Company access token is required');
+        throw new UnauthorizedError();
       }
 
       const token = authorization.slice('Bearer '.length).trim();

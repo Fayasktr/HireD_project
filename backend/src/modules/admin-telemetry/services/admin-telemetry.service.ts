@@ -1,0 +1,205 @@
+/**
+ * ==============================================================================
+ * Admin Telemetry Service: Domain Logic & Live Telemetry Computation (S in MVCS)
+ * File: admin-telemetry.service.ts (Full Dot Notation per agent.md)
+ * Strictly enforces Decimal-to-number defensive conversion, dynamic ETAs, and zero credential leakage
+ * ==============================================================================
+ */
+
+import {
+  IAdminTelemetryRepository,
+  IAdminTelemetryService,
+  LiveTripDto,
+  LiveTripRecord,
+  LiveTripsQueryDto,
+  LiveTripsResponseData,
+  DecimalLike,
+} from '../types/admin-telemetry.types.js';
+import { NotFoundError } from '../../../shared/errors/app.error.js';
+
+export class AdminTelemetryService implements IAdminTelemetryService {
+  constructor(private readonly repository: IAdminTelemetryRepository) {}
+
+  /**
+   * Defensively converts Prisma Decimal or Decimal-like values to standard JavaScript numbers
+   */
+  private toDecimalNumber(val: DecimalLike | null | undefined): number | null {
+    if (val === null || val === undefined) return null;
+    if (typeof val === 'number') return isNaN(val) ? null : val;
+    if (typeof val === 'string') {
+      const parsed = Number(val);
+      return isNaN(parsed) ? null : parsed;
+    }
+    if (typeof (val as { toNumber?: () => number }).toNumber === 'function') {
+      return (val as { toNumber: () => number }).toNumber();
+    }
+    if (typeof (val as { toString?: () => string }).toString === 'function') {
+      const parsed = Number((val as { toString: () => string }).toString());
+      return isNaN(parsed) ? null : parsed;
+    }
+    return null;
+  }
+
+  /**
+   * Maps a raw database record to a secure, sanitized LiveTripDto
+   */
+  private mapRecordToDto(record: LiveTripRecord): LiveTripDto {
+    const now = Date.now();
+    const scheduledTime = new Date(record.scheduledAt).getTime();
+    const startedTime = record.startedAt ? new Date(record.startedAt).getTime() : null;
+
+    let elapsedMinutes: number | null = null;
+    let etaMinutesRemaining = record.etaMinutes;
+    let isDelayed = false;
+
+    if (record.status === 'ONGOING' && startedTime) {
+      elapsedMinutes = Math.max(0, Math.floor((now - startedTime) / 60000));
+      etaMinutesRemaining = Math.max(0, record.etaMinutes - elapsedMinutes);
+      isDelayed = elapsedMinutes > record.etaMinutes;
+    } else if (record.status === 'ASSIGNED') {
+      elapsedMinutes = 0;
+      etaMinutesRemaining = record.etaMinutes;
+      isDelayed = scheduledTime < now;
+    }
+
+    const pickupLat = this.toDecimalNumber(record.pickupLatitude) ?? 0;
+    const pickupLng = this.toDecimalNumber(record.pickupLongitude) ?? 0;
+    const destLat = this.toDecimalNumber(record.destinationLatitude) ?? 0;
+    const destLng = this.toDecimalNumber(record.destinationLongitude) ?? 0;
+    const totalDistance = this.toDecimalNumber(record.distanceKm) ?? 0;
+
+    let currentLat: number | null = null;
+    let currentLng: number | null = null;
+    let distanceRemainingKm: number | null = totalDistance;
+
+    if (record.status === 'ONGOING') {
+      currentLat = this.toDecimalNumber(record.startLatitude) ?? pickupLat;
+      currentLng = this.toDecimalNumber(record.startLongitude) ?? pickupLng;
+
+      if (record.etaMinutes > 0) {
+        const fractionRemaining = Math.max(0, Math.min(1, etaMinutesRemaining / record.etaMinutes));
+        distanceRemainingKm = Number((totalDistance * fractionRemaining).toFixed(2));
+      } else {
+        distanceRemainingKm = 0;
+      }
+    } else {
+      currentLat = pickupLat;
+      currentLng = pickupLng;
+      distanceRemainingKm = totalDistance;
+    }
+
+    const latestConcern = record.concerns && record.concerns.length > 0 ? record.concerns[0] : null;
+
+    return {
+      id: record.id,
+      code: record.code,
+      status: record.status as 'ASSIGNED' | 'ONGOING' | 'CLOSED' | 'CANCELLED',
+      orderId: record.orderId,
+      orderCode: record.order?.code ?? null,
+      company: {
+        id: record.order?.company?.id ?? record.order?.companyId ?? null,
+        name: record.order?.company?.companyName ?? record.company,
+        contactPerson: record.order?.company?.contactPerson ?? null,
+        contactPhone: record.order?.company?.contactPhone ?? null,
+      },
+      driver: {
+        id: record.driver.id,
+        driverCode: record.driver.driverCode,
+        fullName: record.driver.fullName,
+        phone: record.driver.phone,
+        vehicleType: record.driver.vehicleType,
+        vehicleNumber: record.driver.vehicleNumber,
+        vehicleModel: record.driver.vehicleModel,
+        status: record.driver.status,
+      },
+      vehicle: {
+        id: record.order?.vehicle?.id ?? null,
+        registrationNumber: record.order?.vehicle?.registrationNumber ?? record.driver.vehicleNumber ?? null,
+        model: record.order?.vehicle?.makeAndModel ?? record.driver.vehicleModel ?? null,
+        vehicleNeeded: record.vehicleNeeded,
+        fuelType: record.order?.vehicle?.fuelType ?? null,
+        transmission: record.order?.vehicle?.transmission ?? null,
+      },
+      route: {
+        pickupAddress: record.pickupAddress,
+        dropAddress: record.dropAddress,
+        pickupCoordinates: {
+          latitude: pickupLat,
+          longitude: pickupLng,
+        },
+        destinationCoordinates: {
+          latitude: destLat,
+          longitude: destLng,
+        },
+        distanceKm: totalDistance,
+        routeShortLabel: record.routeShortLabel,
+      },
+      telemetry: {
+        currentLatitude: currentLat,
+        currentLongitude: currentLng,
+        lastPingAt: record.startedAt ? new Date(record.startedAt).toISOString() : null,
+        etaMinutesRemaining,
+        distanceRemainingKm,
+      },
+      timing: {
+        scheduledAt: new Date(record.scheduledAt).toISOString(),
+        startedAt: record.startedAt ? new Date(record.startedAt).toISOString() : null,
+        elapsedMinutes,
+        etaMinutes: record.etaMinutes,
+        isDelayed,
+      },
+      contact: {
+        name: record.contactName,
+        phone: record.contactPhone,
+        companyLabel: record.contactCompanyLabel,
+      },
+      concern: {
+        isPending: record.concernPending,
+        type: latestConcern?.type ?? null,
+        reason: record.concernReason ?? latestConcern?.reason ?? null,
+        description: record.concernDescription ?? latestConcern?.description ?? null,
+        raisedAt: record.concernRaisedAt ? new Date(record.concernRaisedAt).toISOString() : (latestConcern?.createdAt ? new Date(latestConcern.createdAt).toISOString() : null),
+      },
+      startSelfieVerified: Boolean(record.startSelfiePath || record.pendingStartSelfiePath),
+      dropOtp: record.dropOtp ?? null,
+      notes: record.notes,
+      createdAt: new Date(record.createdAt).toISOString(),
+      updatedAt: new Date(record.updatedAt).toISOString(),
+    };
+  }
+
+  /**
+   * Retrieves active ongoing trips and computes telemetry, dynamic ETAs, and aggregate summaries
+   */
+  public async getLiveTrips(query: LiveTripsQueryDto): Promise<LiveTripsResponseData> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 50;
+
+    const { records, total, summary } = await this.repository.findLiveTrips(query);
+    const trips = records.map((record) => this.mapRecordToDto(record));
+    const totalPages = Math.ceil(total / limit) || 1;
+
+    return {
+      summary,
+      trips,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages,
+      },
+    };
+  }
+
+  /**
+   * Retrieves a single live ongoing trip by ID
+   */
+  public async getLiveTripById(tripId: string): Promise<LiveTripDto> {
+    const record = await this.repository.findLiveTripById(tripId);
+    if (!record) {
+      throw new NotFoundError('Trip', tripId);
+    }
+
+    return this.mapRecordToDto(record);
+  }
+}

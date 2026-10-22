@@ -15,6 +15,7 @@ function makeRepository(): IDriverDetailsRepository {
     findDocuments: vi.fn().mockResolvedValue([
       { documentType: 'PAN', side: 'SINGLE', status: 'APPROVED', objectKey: 'driver-documents/driver-1/PAN/SINGLE/file', originalFileName: 'pan.pdf', contentType: 'application/pdf', sizeBytes: 1234, submittedAt: new Date(), reviewedAt: new Date(), rejectionReason: null },
       { documentType: 'PCC', side: 'SINGLE', status: 'PENDING_UPLOAD', objectKey: 'driver-documents/driver-1/PCC/SINGLE/file', originalFileName: null, contentType: null, sizeBytes: null, submittedAt: null, reviewedAt: null, rejectionReason: null },
+      { documentType: 'PASSBOOK', side: 'SINGLE', status: 'APPROVED', objectKey: 'driver-documents/driver-1/PASSBOOK/SINGLE/file', originalFileName: 'passbook.jpg', contentType: 'image/jpeg', sizeBytes: 1234, submittedAt: new Date(), reviewedAt: new Date(), rejectionReason: null },
     ]),
   };
 }
@@ -43,13 +44,15 @@ describe('Driver details', () => {
     const storage = makeStorage();
     const result = await new DriverDetailsService(makeRepository(), storage).getDocuments('driver-1');
 
-    expect(result).toHaveLength(6);
+    expect(result).toHaveLength(7);
     expect(result.find((document) => document.documentType === 'PAN')).toMatchObject({ viewUrl: 'https://s3.example.test/view', viewUrlExpiresAt: '2026-10-20T00:00:00.000Z' });
     expect(result.find((document) => document.documentType === 'PCC')).toMatchObject({ status: 'PENDING_UPLOAD', viewUrl: 'https://s3.example.test/view', viewUrlExpiresAt: '2026-10-20T00:00:00.000Z' });
+    expect(result.find((document) => document.documentType === 'PASSBOOK')).toMatchObject({ status: 'APPROVED', viewUrl: 'https://s3.example.test/view', viewUrlExpiresAt: '2026-10-20T00:00:00.000Z' });
     expect(result.find((document) => document.documentType === 'AADHAAR' && document.side === 'FRONT')).toMatchObject({ status: 'MISSING', viewUrl: null });
-    expect(storage.createDownloadUrl).toHaveBeenCalledTimes(2);
+    expect(storage.createDownloadUrl).toHaveBeenCalledTimes(3);
     expect(storage.createDownloadUrl).toHaveBeenCalledWith('driver-documents/driver-1/PAN/SINGLE/file');
     expect(storage.createDownloadUrl).toHaveBeenCalledWith('driver-documents/driver-1/PCC/SINGLE/file');
+    expect(storage.createDownloadUrl).toHaveBeenCalledWith('driver-documents/driver-1/PASSBOOK/SINGLE/file');
   });
 
   it('returns both Aadhaar sides when only Aadhaar is requested', async () => {

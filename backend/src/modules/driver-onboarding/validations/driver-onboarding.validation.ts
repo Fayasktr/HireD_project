@@ -26,3 +26,10 @@ export const updateVehicleSchema = z.object({
   vehicleNumber: z.string().trim().toUpperCase().regex(/^[A-Z]{2}-?\d{1,2}-?[A-Z]{1,3}-?\d{1,4}$/, 'Vehicle number must be a valid Indian registration number'),
   vehicleModel: z.string().trim().min(1).max(150).optional(),
 });
+
+export const updateBankAccountSchema = z.object({
+  accountHolderName: z.string().trim().min(1).max(150),
+  bankName: z.string().trim().min(1).max(150),
+  accountNumber: z.string().trim().regex(/^\d{9,34}$/, 'Account number must contain 9 to 34 digits'),
+  ifscCode: z.string().trim().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'IFSC code must be valid'),
+});

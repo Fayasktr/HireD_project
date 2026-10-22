@@ -1,10 +1,11 @@
 import { PrismaClient } from '@prisma/client';
-import { DriverDocumentRecord, DriverDocumentSide, DriverDocumentType, DriverOnboardingRecord, UpdateDriverLocationDto, UpdateDriverVehicleDto } from '../types/driver-onboarding.types.js';
+import { DriverDocumentRecord, DriverDocumentSide, DriverDocumentType, DriverOnboardingRecord, UpdateDriverBankAccountDto, UpdateDriverLocationDto, UpdateDriverVehicleDto } from '../types/driver-onboarding.types.js';
 
 export interface IDriverOnboardingRepository {
   findDriver(driverId: string): Promise<DriverOnboardingRecord | null>;
   updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<DriverOnboardingRecord>;
   updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<DriverOnboardingRecord>;
+  updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<DriverOnboardingRecord>;
   findDocuments(driverId: string): Promise<DriverDocumentRecord[]>;
   findDocument(driverId: string, documentType: DriverDocumentType, side: DriverDocumentSide): Promise<DriverDocumentRecord | null>;
   startDocumentUpload(driverId: string, documentType: DriverDocumentType, side: DriverDocumentSide, objectKey: string): Promise<DriverDocumentRecord>;
@@ -19,15 +20,20 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
   private get db(): any { return this.prisma as any; }
 
   async findDriver(driverId: string): Promise<DriverOnboardingRecord | null> {
-    return this.db.driver.findUnique({ where: { id: driverId }, select: { id: true, fullName: true, status: true, district: true, pincode: true, locality: true, vehicleType: true, vehicleNumber: true, vehicleModel: true } });
+    return this.db.driver.findUnique({ where: { id: driverId }, select: this.driverSelect });
   }
 
   async updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<DriverOnboardingRecord> {
-    return this.db.driver.update({ where: { id: driverId }, data: dto, select: { id: true, fullName: true, status: true, district: true, pincode: true, locality: true, vehicleType: true, vehicleNumber: true, vehicleModel: true } });
+    return this.db.driver.update({ where: { id: driverId }, data: dto, select: this.driverSelect });
   }
 
   async updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<DriverOnboardingRecord> {
-    return this.db.driver.update({ where: { id: driverId }, data: dto, select: { id: true, fullName: true, status: true, district: true, pincode: true, locality: true, vehicleType: true, vehicleNumber: true, vehicleModel: true } });
+    return this.db.driver.update({ where: { id: driverId }, data: dto, select: this.driverSelect });
+  }
+
+  async updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<DriverOnboardingRecord> {
+    const { accountHolderName, bankName, accountNumber, ifscCode } = dto;
+    return this.db.driver.update({ where: { id: driverId }, data: { bankAccountHolderName: accountHolderName, bankName, bankAccountNumber: accountNumber, bankIfscCode: ifscCode }, select: this.driverSelect });
   }
 
   async findDocuments(driverId: string): Promise<DriverDocumentRecord[]> {
@@ -66,5 +72,9 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
       data: { status: 'ACTIVE' },
     });
     return result.count === 1;
+  }
+
+  private get driverSelect() {
+    return { id: true, fullName: true, status: true, district: true, pincode: true, locality: true, vehicleType: true, vehicleNumber: true, vehicleModel: true, bankAccountHolderName: true, bankName: true, bankAccountNumber: true, bankIfscCode: true };
   }
 }

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/errors/app.error.js';
 import { IDriverOnboardingRepository } from '../repositories/driver-onboarding.repository.js';
 import { DriverDocumentStorage } from './s3-document-storage.service.js';
-import { CompleteDocumentUploadDto, DriverDocumentSide, DriverOnboardingStatus, REQUIRED_DOCUMENTS, UpdateDriverLocationDto, UpdateDriverVehicleDto, UploadUrlRequest, UploadUrlResult } from '../types/driver-onboarding.types.js';
+import { CompleteDocumentUploadDto, DriverDocumentSide, DriverOnboardingStatus, REQUIRED_DOCUMENTS, UpdateDriverBankAccountDto, UpdateDriverLocationDto, UpdateDriverVehicleDto, UploadUrlRequest, UploadUrlResult } from '../types/driver-onboarding.types.js';
 import { DriverSessionIssuer } from '../../driver-auth/services/driver-session.service.js';
 
 const ALLOWED_CONTENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
@@ -11,6 +11,7 @@ const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
 export interface IDriverOnboardingService {
   updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void>;
   updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<void>;
+  updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<void>;
   requestUploadUrl(driverId: string, dto: UploadUrlRequest): Promise<UploadUrlResult>;
   completeUpload(driverId: string, dto: CompleteDocumentUploadDto): Promise<void>;
   getStatus(driverId: string): Promise<DriverOnboardingStatus>;
@@ -33,6 +34,12 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   async updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<void> {
     await this.ensureProfileCanBeChanged(driverId);
     await this.repository.updateVehicle(driverId, { ...dto, vehicleModel: dto.vehicleModel || undefined });
+  }
+
+  async updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<void> {
+    const driver = await this.ensureProfileCanBeChanged(driverId);
+    if (!this.hasLocation(driver)) throw new BadRequestError('Location details must be completed before bank account details');
+    await this.repository.updateBankAccount(driverId, dto);
   }
 
   async requestUploadUrl(driverId: string, dto: UploadUrlRequest): Promise<UploadUrlResult> {
@@ -69,7 +76,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     const driver = await this.requireDriver(driverId);
     const documents = await this.repository.findDocuments(driverId);
     const hasRejectedDocument = documents.some((document) => document.status === 'REJECTED');
-    const allDocumentsApproved = REQUIRED_DOCUMENTS.every(({ documentType, side }) =>
+    const allDocumentsApproved = this.hasBankAccount(driver) && REQUIRED_DOCUMENTS.every(({ documentType, side }) =>
       documents.some((document) => document.documentType === documentType && document.side === side && document.status === 'APPROVED'),
     );
     const activated = allDocumentsApproved && driver.status === 'PENDING_REVIEW' && await this.repository.activateDriver(driverId);
@@ -83,6 +90,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
       nextStep: this.getNextStep(activated ? { ...driver, status: 'ACTIVE' } : driver),
       location: { district: driver.district, pincode: driver.pincode, locality: driver.locality },
       vehicle: { vehicleType: driver.vehicleType, vehicleNumber: driver.vehicleNumber, vehicleModel: driver.vehicleModel },
+      bankAccount: this.hasBankAccount(driver) ? { accountHolderName: driver.bankAccountHolderName!, bankName: driver.bankName!, accountNumberLast4: driver.bankAccountNumber!.slice(-4), ifscCode: driver.bankIfscCode! } : null,
       documents: REQUIRED_DOCUMENTS.map(({ documentType, side }) => {
         const document = documents.find((item) => item.documentType === documentType && item.side === side);
         return document
@@ -116,8 +124,8 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     if (driver.status !== 'PENDING_ONBOARDING' && driver.status !== 'PENDING_REVIEW') {
       throw new ConflictError('Documents cannot be changed after onboarding is complete or suspended');
     }
-    if (!this.hasLocation(driver) || !this.hasVehicle(driver)) {
-      throw new ConflictError('Vehicle and location details must be completed before uploading documents');
+    if (!this.hasLocation(driver) || !this.hasVehicle(driver) || !this.hasBankAccount(driver)) {
+      throw new ConflictError('Vehicle, location, and bank account details must be completed before uploading documents');
     }
   }
 
@@ -135,11 +143,16 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     return Boolean(driver.vehicleType && driver.vehicleNumber);
   }
 
+  private hasBankAccount(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): boolean {
+    return Boolean(driver.bankAccountHolderName && driver.bankName && driver.bankAccountNumber && driver.bankIfscCode);
+  }
+
   private getNextStep(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): DriverOnboardingStatus['nextStep'] {
     if (driver.status === 'PENDING_REVIEW') return 'UNDER_REVIEW';
     if (driver.status !== 'PENDING_ONBOARDING') return 'COMPLETE';
     if (!this.hasVehicle(driver)) return 'VEHICLE';
     if (!this.hasLocation(driver)) return 'LOCATION';
+    if (!this.hasBankAccount(driver)) return 'BANK_ACCOUNT';
     return 'UPLOAD_DOCUMENTS';
   }
 

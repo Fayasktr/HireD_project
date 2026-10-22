@@ -274,6 +274,7 @@ async function main() {
     { type: DriverDocumentType.AADHAAR, side: DriverDocumentSide.BACK },
     { type: DriverDocumentType.DRIVING_LICENCE, side: DriverDocumentSide.FRONT },
     { type: DriverDocumentType.DRIVING_LICENCE, side: DriverDocumentSide.BACK },
+    { type: DriverDocumentType.PASSBOOK, side: DriverDocumentSide.SINGLE },
   ];
   await Promise.all(pendingDocuments.map(({ type, side }) => prisma.driverDocument.upsert({
     where: { driverId_documentType_side: { driverId: driver5.id, documentType: type, side } },

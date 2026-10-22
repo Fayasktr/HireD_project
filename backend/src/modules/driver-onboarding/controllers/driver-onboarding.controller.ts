@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
 import { IDriverOnboardingService } from '../services/driver-onboarding.service.js';
-import { completeUploadSchema, documentTypeSchema, updateLocationSchema, updateVehicleSchema, uploadUrlSchema } from '../validations/driver-onboarding.validation.js';
+import { completeUploadSchema, documentTypeSchema, updateBankAccountSchema, updateLocationSchema, updateVehicleSchema, uploadUrlSchema } from '../validations/driver-onboarding.validation.js';
 
 export class DriverOnboardingController {
   constructor(private readonly service: IDriverOnboardingService) {}
@@ -14,6 +14,11 @@ export class DriverOnboardingController {
   async updateVehicle(req: Request, res: Response): Promise<void> {
     await this.service.updateVehicle(res.locals.driverId as string, updateVehicleSchema.parse(req.body));
     sendSuccess(res, undefined, 'Vehicle details saved');
+  }
+
+  async updateBankAccount(req: Request, res: Response): Promise<void> {
+    await this.service.updateBankAccount(res.locals.driverId as string, updateBankAccountSchema.parse(req.body));
+    sendSuccess(res, undefined, 'Bank account details saved');
   }
 
   async requestUploadUrl(req: Request, res: Response): Promise<void> {

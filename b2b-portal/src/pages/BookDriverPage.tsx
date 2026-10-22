@@ -20,6 +20,7 @@ import {
   mapBackendVehicleToCompanyVehicle,
 } from '../services/vehicleService';
 import { toast } from '../store/useToastStore';
+import { useDashboardCountsActions } from '../hooks/useDashboardCounts';
 
 // Shell Navigation Components
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
@@ -111,6 +112,8 @@ export const BookDriverPage: React.FC = () => {
   const company = useAuthStore((state) => state.company);
   const accessToken = useAuthStore((state) => state.accessToken);
   const logout = useAuthStore((state) => state.logout);
+  const { invalidateCounts } = useDashboardCountsActions();
+
 
   // Live Company Vehicles Query for fleet vehicle assignment and badges
   const vehiclesQuery = useQuery({
@@ -127,7 +130,6 @@ export const BookDriverPage: React.FC = () => {
   });
 
   const vehicles: CompanyVehicle[] = vehiclesQuery.data || [];
-  const fleetCount = vehicles.length;
 
   const companyName = company?.companyName || user?.companyName || user?.name || '';
   const userRole = user?.role || 'Transport Admin';
@@ -517,6 +519,9 @@ export const BookDriverPage: React.FC = () => {
       setSuccessModalOpen(true);
       resetForm();
 
+      // Invalidate sidebar badge counts after a new trip request is created
+      invalidateCounts();
+
       toast.success(
         `Driver order ${orderRef} submitted successfully! Central operations has received your request.`,
         'Order Received'
@@ -562,7 +567,6 @@ export const BookDriverPage: React.FC = () => {
         onOpenBooking={() => {}}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
-        fleetCount={fleetCount}
       />
 
       {/* 2. Main Content Area */}

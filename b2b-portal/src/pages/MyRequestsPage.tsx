@@ -301,7 +301,6 @@ export const MyRequestsPage: React.FC = () => {
         onOpenBooking={() => navigate(ROUTES.BOOK_DRIVER)}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
-        requestsCount={serverPagination.total}
       />
 
       {/* 2. Main Area */}

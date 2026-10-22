@@ -17,6 +17,8 @@ import {
   reviewDriverDocumentSchema,
   updateDriverStatusParamsSchema,
   updateDriverStatusSchema,
+  suspendDriverSchema,
+  activateDriverSchema,
 } from '../validations/admin-drivers.validation.js';
 import {
   honeypotTrap,
@@ -58,6 +60,31 @@ export function createAdminDriversRouter(controller: IAdminDriversController): R
     honeypotTrap,
     validateBody(updateDriverStatusSchema),
     (req, res, next) => controller.updateDriverStatus(req, res, next)
+  );
+
+  // ADM-010: Suspend Driver with Trip Reassignment Alert
+  router.post(
+    '/:id/suspend',
+    validateParams(driverIdParamSchema),
+    honeypotTrap,
+    validateBody(suspendDriverSchema),
+    (req, res, next) => controller.suspendDriver(req, res, next)
+  );
+
+  // ADM-010: 1-Click Activate Driver
+  router.post(
+    '/:id/activate',
+    validateParams(driverIdParamSchema),
+    honeypotTrap,
+    validateBody(activateDriverSchema),
+    (req, res, next) => controller.activateDriver(req, res, next)
+  );
+
+  // ADM-010: Driver Profile & Fleet Audit Inspector
+  router.get(
+    '/:id',
+    validateParams(driverIdParamSchema),
+    (req, res, next) => controller.getDriverProfile(req, res, next)
   );
 
   return router;

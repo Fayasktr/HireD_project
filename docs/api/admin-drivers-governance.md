@@ -15,6 +15,7 @@ The Admin Driver Governance Desk allows operations dispatchers and administrator
 - **`ADM-007` (`US-018`) — Walk-In Driver Manual Registration:** Enables administrators to register walk-in drivers arriving at field dispatch centers, automatically generating collision-resistant driver identifiers (`DRV-YYYYMMDD-XXXX`), provisioning high-entropy temporary credentials, and queuing the driver profile in `PENDING_ONBOARDING` state for document collection and KYC review.
 - **`ADM-008` (`US-019`) — Driver KYC Document Inspection & Verification Desk:** Enables administrators to inspect submitted driver onboarding compliance documents across the mandatory 6 KYC slots and review each slot (`APPROVED` or `REJECTED`). Automatically promotes the driver from `PENDING_ONBOARDING` or `PENDING_REVIEW` to `ACTIVE` once all 6 slots are approved.
 - **`ADM-009` (`US-020`) — Driver Account Suspension & Status Transition Desk:** Enables administrators to manage driver lifecycle transitions, enforce safety suspensions (verifying 0 active ongoing haul trips in progress, requiring a mandatory suspension reason >= 10 chars, and immediately revoking all active authentication session refresh tokens), and govern manual reactivations (enforcing full 6-slot KYC compliance before restoring to `ACTIVE`).
+- **`ADM-010` (`US-022`) — Driver Suspension, Trip Reassignment Alert & Fleet Audit Inspector:** Enables administrators to suspend compromised drivers with high-severity operational alerts for scheduled upcoming assigned trips (`impactedUpcomingTrips`, `requiresReassignmentCount`), strictly blocks suspension if active `ONGOING` in-transit trips are detected, revokes active refresh tokens, provides 1-click activation (`POST /api/v1/admin/drivers/:id/activate`) with full 6-slot KYC verification, and exposes a comprehensive Fleet Audit Inspector (`GET /api/v1/admin/drivers/:id`) for dispatch readiness auditing.
 
 ---
 
@@ -26,6 +27,9 @@ The Admin Driver Governance Desk allows operations dispatchers and administrator
 | `GET` | `/api/v1/admin/drivers/:id/documents` | Inspect Driver KYC Documents & Compliance Desk | Operations Admin / Dispatcher | `200`, `400`, `404`, `500` |
 | `PATCH` | `/api/v1/admin/drivers/:id/documents/:docType` | Review KYC Document Slot & Atomic Promotion | Operations Admin / Dispatcher | `200`, `400`, `401`, `404`, `500` |
 | `PATCH` | `/api/v1/admin/drivers/:id/status` | Driver Account Suspension & Status Transition Desk | Operations Admin / Dispatcher | `200`, `400`, `401`, `404`, `500` |
+| `POST` | `/api/v1/admin/drivers/:id/suspend` | Driver Suspension & Trip Reassignment Alert | Operations Admin / Dispatcher | `200`, `400`, `401`, `404`, `500` |
+| `POST` | `/api/v1/admin/drivers/:id/activate` | 1-Click Driver Profile Activation | Operations Admin / Dispatcher | `200`, `400`, `401`, `404`, `500` |
+| `GET` | `/api/v1/admin/drivers/:id` | Driver Profile & Fleet Audit Inspector | Operations Admin / Dispatcher | `200`, `400`, `404`, `500` |
 
 ---
 
@@ -559,6 +563,168 @@ The endpoint incorporates anti-bot honeypot protection. Do **NOT** send or popul
   "meta": {
     "timestamp": "2026-10-21T23:45:04.000Z",
     "requestId": "9c9e1122-89af-4389-9a22-498bfe192809"
+  }
+}
+```
+
+---
+
+### 4.4 Driver Suspension, Trip Reassignment Alert & Fleet Audit Inspector (ADM-010 / US-022)
+
+Enables dedicated administrative endpoints to suspend drivers, alert dispatchers when upcoming assigned trips require emergency reassignment, activate verified drivers in 1 click, and audit a driver's full fleet readiness profile.
+
+#### 4.4.1 Suspend Driver & Trip Reassignment Alert
+- **HTTP Method:** `POST`
+- **Route:** `/api/v1/admin/drivers/:id/suspend`
+- **Content-Type:** `application/json`
+
+##### Security & Honeypot Protection:
+Incorporate anti-bot protection. Non-empty values in `_hp_company_url`, `_hp_website`, `_hp_fax_number`, or `website_url_hp` trigger a 2,500ms tarpit delay followed by HTTP 401 `INVALID_CREDENTIALS`.
+
+##### Request Body (`SuspendDriverDto`):
+```json
+{
+  "reason": "Severe customer grievance regarding reckless driving on highway"
+}
+```
+*Constraints:* `reason` string must be trimmed, minimum 10 and maximum 1,000 characters. Schema enforces `.strict()`; unexpected parameters are rejected with `400 VALIDATION_ERROR`.
+
+##### Business Invariants:
+1. **Driver Existence (404):** Driver must exist.
+2. **Idempotency Guard (400):** If driver is already `SUSPENDED`, returns `Driver is already suspended.`
+3. **Ongoing Trip Immunity Guard (400):** If driver has any trip with `status: "ONGOING"`, suspension is strictly blocked with `Cannot suspend driver with active ongoing trip in progress`.
+4. **Trip Reassignment Alert:** If driver has upcoming `ASSIGNED` trips, they are flagged and returned in `impactedUpcomingTrips`, `requiresReassignmentCount` is surfaced, and a high-severity structured audit warning log is emitted.
+5. **Session Invalidation:** All active driver refresh tokens in `driver_refresh_tokens` are atomically revoked (`isRevoked: true`).
+
+##### Success Response (`200 OK` — With Reassignment Required):
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Driver suspended successfully. 1 upcoming assigned trip(s) flagged for immediate reassignment.",
+  "data": {
+    "driver": {
+      "id": "c1f7a421-4f10-4f51-b072-0045f2bb3821",
+      "driverCode": "DRV-20261021-0001",
+      "fullName": "Ramesh Kumar",
+      "status": "SUSPENDED"
+    },
+    "previousStatus": "ACTIVE",
+    "newStatus": "SUSPENDED",
+    "reason": "Severe customer grievance regarding reckless driving on highway",
+    "revokedSessionsCount": 1,
+    "impactedTripsCount": 1,
+    "reassignmentRequired": true,
+    "impactedUpcomingTrips": [
+      {
+        "tripId": "7820bb11-4433-4a11-8822-001122334455",
+        "tripCode": "TRP-ASSIGNED-1",
+        "scheduledAt": "2026-10-22T10:00:00.000Z",
+        "pickupAddress": "Vyttila Mobility Hub",
+        "dropAddress": "Infopark Phase 1",
+        "company": "Ernst & Young",
+        "etaMinutes": 25,
+        "distanceKm": 14.2,
+        "vehicleNeeded": "Tata Ace"
+      }
+    ],
+    "suspendedAt": "2026-10-22T08:00:00.000Z"
+  }
+}
+```
+
+---
+
+#### 4.4.2 1-Click Driver Profile Activation
+- **HTTP Method:** `POST`
+- **Route:** `/api/v1/admin/drivers/:id/activate`
+- **Content-Type:** `application/json` (Empty object `{}`)
+
+##### Business Invariants:
+1. **Driver Existence (404):** Driver must exist.
+2. **Idempotency Guard (400):** If driver is already `ACTIVE`, returns `Driver is already active.`
+3. **100% KYC Completeness Gate (400):** All 6 mandatory document slots (`PCC_SINGLE`, `PAN_SINGLE`, `AADHAAR_FRONT`, `AADHAAR_BACK`, `DRIVING_LICENCE_FRONT`, `DRIVING_LICENCE_BACK`) must be in `APPROVED` status. Missing or rejected documents reject activation with `Cannot activate driver: KYC compliance incomplete. All 6 mandatory document slots must be APPROVED.`
+
+##### Success Response (`200 OK`):
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Driver activated successfully.",
+  "data": {
+    "driver": {
+      "id": "c1f7a421-4f10-4f51-b072-0045f2bb3821",
+      "driverCode": "DRV-20261021-0001",
+      "fullName": "Ramesh Kumar",
+      "status": "ACTIVE"
+    },
+    "previousStatus": "SUSPENDED",
+    "newStatus": "ACTIVE",
+    "activatedAt": "2026-10-22T08:05:00.000Z",
+    "kycSummary": {
+      "totalRequired": 6,
+      "approvedCount": 6,
+      "isFullyCompliant": true
+    }
+  }
+}
+```
+
+---
+
+#### 4.4.3 Driver Profile & Fleet Audit Inspector
+- **HTTP Method:** `GET`
+- **Route:** `/api/v1/admin/drivers/:id`
+- **Description:** Aggregates complete driver profile, compliance slot breakdown, active ongoing trip, upcoming assigned trips, and dispatch availability metrics.
+
+##### Success Response (`200 OK`):
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Driver profile and fleet audit details fetched successfully.",
+  "data": {
+    "driver": {
+      "id": "c1f7a421-4f10-4f51-b072-0045f2bb3821",
+      "driverCode": "DRV-20261021-0001",
+      "fullName": "Ramesh Kumar",
+      "phone": "+919876543210",
+      "email": "ramesh.kumar@example.com",
+      "status": "ACTIVE",
+      "vehicleType": "Tata Ace",
+      "vehicleNumber": "KA01AB1234"
+    },
+    "kyc": {
+      "summary": {
+        "totalRequired": 6,
+        "approvedCount": 6,
+        "pendingCount": 0,
+        "rejectedCount": 0,
+        "missingCount": 0,
+        "isFullyCompliant": true
+      },
+      "slots": [...]
+    },
+    "ongoingTrip": null,
+    "upcomingAssignedTrips": [
+      {
+        "tripId": "7820bb11-4433-4a11-8822-001122334455",
+        "tripCode": "TRP-ASSIGNED-1",
+        "scheduledAt": "2026-10-22T10:00:00.000Z",
+        "pickupAddress": "Vyttila Mobility Hub",
+        "dropAddress": "Infopark Phase 1",
+        "company": "Ernst & Young",
+        "etaMinutes": 25,
+        "distanceKm": 14.2
+      }
+    ],
+    "fleetReadiness": {
+      "isAvailableForDispatch": true,
+      "activeOngoingTripsCount": 0,
+      "upcomingAssignedTripsCount": 1,
+      "totalCompletedTripsCount": 15,
+      "kycCompliant": true
+    }
   }
 }
 ```

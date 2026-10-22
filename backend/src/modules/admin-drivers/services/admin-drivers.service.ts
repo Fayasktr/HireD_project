@@ -30,6 +30,10 @@ import {
   ReviewDriverDocumentResult,
   UpdateDriverStatusDto,
   UpdateDriverStatusResult,
+  SuspendDriverDto,
+  SuspendDriverResponseDto,
+  ActivateDriverResponseDto,
+  AdminDriverProfileDetailDto,
   IAdminDriversRepository,
   IAdminDriversService,
 } from '../types/admin-drivers.types.js';
@@ -449,6 +453,196 @@ export class AdminDriversService implements IAdminDriversService {
       revokedSessionsCount: result.revokedSessionsCount,
       reason: result.reason ?? null,
       updatedAt: result.updatedAt,
+    };
+  }
+
+  // ==============================================================================
+  // ADM-010: Driver Account Suspension with Trip Reassignment Alert
+  // ==============================================================================
+
+  /**
+   * POST /api/v1/admin/drivers/:id/suspend
+   * Suspends a driver with ongoing trip immunity, upcoming trip reassignment alerting, and session revocation.
+   */
+  public async suspendDriver(
+    driverId: string,
+    dto: SuspendDriverDto
+  ): Promise<SuspendDriverResponseDto> {
+    // 1. Invariant 1: Driver Existence Guard (404)
+    const driver = await this.repository.findById(driverId);
+    if (!driver) {
+      throw new NotFoundError('Driver', driverId);
+    }
+
+    // 2. Invariant 2: Idempotency Guard (400)
+    if (driver.status === DriverStatus.SUSPENDED) {
+      throw new BadRequestError('Driver is already suspended.');
+    }
+
+    // 3. Invariant 3: Ongoing Trip Immunity Guard (400)
+    const ongoingTripsCount = await this.repository.findOngoingTripsCountByDriverId(driverId);
+    if (ongoingTripsCount > 0) {
+      throw new BadRequestError('Cannot suspend driver with active ongoing trip in progress');
+    }
+
+    // 4 & 5. Atomic persistence: Query upcoming assigned trips, revoke refresh tokens, update status
+    const result = await this.repository.suspendDriverWithTripImpact({
+      driverId,
+      reason: dto.reason,
+    });
+
+    const impactedTripsCount = result.impactedUpcomingTrips.length;
+    const reassignmentRequired = impactedTripsCount > 0;
+
+    // Structured Reassignment Alert Log
+    if (reassignmentRequired) {
+      logger.warn(
+        {
+          audit: true,
+          event: 'TRIP_REASSIGNMENT_ALERT',
+          severity: 'HIGH',
+          driverId,
+          driverCode: driver.driverCode,
+          impactedTripsCount,
+          tripCodes: result.impactedUpcomingTrips.map((t) => t.tripCode),
+        },
+        'Driver suspended with upcoming assigned trips. Reassignment required immediately.'
+      );
+    }
+
+    logger.info(
+      {
+        audit: true,
+        event: 'DRIVER_SUSPENDED',
+        driverId,
+        driverCode: driver.driverCode,
+        previousStatus: result.previousStatus,
+        newStatus: result.newStatus,
+        reason: result.reason,
+        revokedSessionsCount: result.revokedSessionsCount,
+        impactedTripsCount,
+      },
+      'Driver account suspended by administrator'
+    );
+
+    return {
+      driver: result.driver.toJSON(),
+      previousStatus: result.previousStatus,
+      newStatus: result.newStatus,
+      reason: result.reason,
+      revokedSessionsCount: result.revokedSessionsCount,
+      impactedTripsCount,
+      reassignmentRequired,
+      impactedUpcomingTrips: result.impactedUpcomingTrips,
+      suspendedAt: result.suspendedAt,
+    };
+  }
+
+  // ==============================================================================
+  // ADM-010: 1-Click Driver Activation
+  // ==============================================================================
+
+  /**
+   * POST /api/v1/admin/drivers/:id/activate
+   * 1-Click activation of compliant driver with complete KYC verification.
+   */
+  public async activateDriver(driverId: string): Promise<ActivateDriverResponseDto> {
+    // 1. Invariant 1: Driver Existence Guard (404)
+    const driver = await this.repository.findById(driverId);
+    if (!driver) {
+      throw new NotFoundError('Driver', driverId);
+    }
+
+    // 2. Invariant 2: Idempotency Guard (400)
+    if (driver.status === DriverStatus.ACTIVE) {
+      throw new BadRequestError('Driver is already active.');
+    }
+
+    // 3. Invariant 6: 1-Click Activation KYC Compliance Guard (400)
+    const documents = await this.repository.findDocumentsByDriverId(driverId);
+    const approvedSlots = new Set<string>();
+    for (const doc of documents) {
+      if (doc.status === DriverDocumentStatus.APPROVED) {
+        approvedSlots.add(`${doc.documentType}_${doc.side}`);
+      }
+    }
+
+    const isFullyCompliant = REQUIRED_KYC_SLOTS.every((slot) =>
+      approvedSlots.has(`${slot.documentType}_${slot.side}`)
+    );
+
+    if (!isFullyCompliant) {
+      throw new BadRequestError(
+        'Cannot activate driver: KYC compliance incomplete. All 6 mandatory document slots must be APPROVED.'
+      );
+    }
+
+    // 4. Persistence
+    const result = await this.repository.activateDriver(driverId);
+
+    logger.info(
+      {
+        audit: true,
+        event: 'DRIVER_ACTIVATED',
+        driverId,
+        driverCode: driver.driverCode,
+        previousStatus: result.previousStatus,
+        newStatus: DriverStatus.ACTIVE,
+      },
+      'Driver account activated by administrator'
+    );
+
+    return {
+      driver: result.driver.toJSON(),
+      previousStatus: result.previousStatus,
+      newStatus: DriverStatus.ACTIVE,
+      activatedAt: result.activatedAt,
+      kycSummary: {
+        totalRequired: REQUIRED_KYC_SLOTS.length,
+        approvedCount: approvedSlots.size,
+        isFullyCompliant: true,
+      },
+    };
+  }
+
+  // ==============================================================================
+  // ADM-010: Driver Profile & Fleet Audit Inspector
+  // ==============================================================================
+
+  /**
+   * GET /api/v1/admin/drivers/:id
+   * Inspects driver profile, KYC compliance, ongoing trip, and fleet dispatch readiness.
+   */
+  public async getDriverProfile(driverId: string): Promise<AdminDriverProfileDetailDto> {
+    const driver = await this.repository.findById(driverId);
+    if (!driver) {
+      throw new NotFoundError('Driver', driverId);
+    }
+
+    const kycOverview = await this.getDriverDocuments(driverId);
+    const ongoingTrip = await this.repository.findOngoingTripByDriverId(driverId);
+    const upcomingAssignedTrips = await this.repository.findUpcomingAssignedTripsByDriverId(driverId);
+    const totalCompletedTripsCount = await this.repository.countCompletedTripsByDriverId(driverId);
+
+    const isAvailableForDispatch =
+      driver.status === DriverStatus.ACTIVE &&
+      ongoingTrip === null;
+
+    return {
+      driver: driver.toJSON(),
+      kyc: {
+        summary: kycOverview.compliance,
+        slots: kycOverview.slots,
+      },
+      ongoingTrip,
+      upcomingAssignedTrips,
+      fleetReadiness: {
+        isAvailableForDispatch,
+        activeOngoingTripsCount: ongoingTrip ? 1 : 0,
+        upcomingAssignedTripsCount: upcomingAssignedTrips.length,
+        totalCompletedTripsCount,
+        kycCompliant: kycOverview.compliance.isFullyCompliant,
+      },
     };
   }
 }

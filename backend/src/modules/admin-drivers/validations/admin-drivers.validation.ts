@@ -224,3 +224,32 @@ export const updateDriverStatusSchema = z
   });
 
 export type UpdateDriverStatusInput = z.infer<typeof updateDriverStatusSchema>;
+
+// ==============================================================================
+// ADM-010: Driver Suspension & Activation Request Body Schemas (.strict())
+// ==============================================================================
+
+/**
+ * Request payload schema for POST /api/v1/admin/drivers/:id/suspend
+ */
+export const suspendDriverSchema = z
+  .object({
+    reason: z
+      .string({ required_error: 'Suspension reason is required' })
+      .trim()
+      .min(10, 'Suspension reason must be at least 10 characters')
+      .max(1000, 'Suspension reason must not exceed 1000 characters'),
+  })
+  .strict();
+
+export type SuspendDriverInput = z.infer<typeof suspendDriverSchema>;
+
+/**
+ * Request payload schema for POST /api/v1/admin/drivers/:id/activate
+ */
+export const activateDriverSchema = z
+  .object({})
+  .strict();
+
+export type ActivateDriverInput = z.infer<typeof activateDriverSchema>;
+

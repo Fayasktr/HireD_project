@@ -420,6 +420,135 @@ export interface UpdateDriverStatusResult {
 }
 
 // ==============================================================================
+// ADM-010: Driver Suspension & Trip Reassignment Alert DTOs
+// ==============================================================================
+
+/**
+ * Incoming Request DTO for POST /api/v1/admin/drivers/:id/suspend
+ */
+export interface SuspendDriverDto {
+  reason: string;
+}
+
+/**
+ * Details of an upcoming scheduled trip impacted by driver suspension
+ */
+export interface ImpactedUpcomingTripDto {
+  tripId: string;
+  tripCode: string;
+  scheduledAt: Date;
+  pickupAddress: string;
+  dropAddress: string;
+  company: string;
+  etaMinutes: number;
+  distanceKm: number;
+  vehicleNeeded?: string | null;
+}
+
+/**
+ * Response payload for POST /api/v1/admin/drivers/:id/suspend
+ */
+export interface SuspendDriverResponseDto {
+  driver: AdminDriverResponseDto;
+  previousStatus: DriverStatus;
+  newStatus: DriverStatus;
+  reason: string;
+  revokedSessionsCount: number;
+  impactedTripsCount: number;
+  reassignmentRequired: boolean;
+  impactedUpcomingTrips: ImpactedUpcomingTripDto[];
+  suspendedAt: Date;
+}
+
+/**
+ * Repository input contract for atomic suspension and trip identification
+ */
+export interface SuspendDriverPersistenceInput {
+  driverId: string;
+  reason: string;
+  adminId?: string | null;
+}
+
+/**
+ * Repository result contract for atomic suspension
+ */
+export interface SuspendDriverPersistenceResult {
+  driver: AdminDriverEntity;
+  previousStatus: DriverStatus;
+  newStatus: DriverStatus;
+  reason: string;
+  revokedSessionsCount: number;
+  impactedUpcomingTrips: ImpactedUpcomingTripDto[];
+  suspendedAt: Date;
+}
+
+// ==============================================================================
+// ADM-010: 1-Click Driver Activation DTOs
+// ==============================================================================
+
+/**
+ * Response payload for POST /api/v1/admin/drivers/:id/activate
+ */
+export interface ActivateDriverResponseDto {
+  driver: AdminDriverResponseDto;
+  previousStatus: DriverStatus;
+  newStatus: DriverStatus;
+  activatedAt: Date;
+  kycSummary: {
+    totalRequired: number;
+    approvedCount: number;
+    isFullyCompliant: boolean;
+  };
+}
+
+// ==============================================================================
+// ADM-010: Driver Profile & Fleet Audit Inspector DTOs
+// ==============================================================================
+
+/**
+ * Details of an active ongoing trip currently being driven
+ */
+export interface DriverOngoingTripDetailDto {
+  tripId: string;
+  tripCode: string;
+  status: 'ONGOING';
+  scheduledAt: Date;
+  startedAt: Date | null;
+  pickupAddress: string;
+  dropAddress: string;
+  company: string;
+  etaMinutes: number;
+  distanceKm: number;
+  contactName: string;
+  contactPhone: string;
+}
+
+/**
+ * Fleet readiness metrics computed for dispatcher decisioning
+ */
+export interface FleetReadinessStatsDto {
+  isAvailableForDispatch: boolean;
+  activeOngoingTripsCount: number;
+  upcomingAssignedTripsCount: number;
+  totalCompletedTripsCount: number;
+  kycCompliant: boolean;
+}
+
+/**
+ * Aggregate Inspector DTO for GET /api/v1/admin/drivers/:id
+ */
+export interface AdminDriverProfileDetailDto {
+  driver: AdminDriverResponseDto;
+  kyc: {
+    summary: AdminDriverKYCComplianceDto;
+    slots: AdminDriverKYCSlotDto[];
+  };
+  ongoingTrip: DriverOngoingTripDetailDto | null;
+  upcomingAssignedTrips: ImpactedUpcomingTripDto[];
+  fleetReadiness: FleetReadinessStatsDto;
+}
+
+// ==============================================================================
 // Repository Contract Interface: IAdminDriversRepository
 // ==============================================================================
 
@@ -482,6 +611,50 @@ export interface IAdminDriversRepository {
   updateDriverStatusWithAudit(
     input: UpdateDriverStatusPersistenceInput
   ): Promise<UpdateDriverStatusPersistenceResult>;
+
+  // ==============================================================================
+  // ADM-010: Driver Suspension & Fleet Audit Query Contracts
+  // ==============================================================================
+
+  /**
+   * Counts active trips in status 'ONGOING' for the given driver.
+   * If count > 0, suspension is blocked by Ongoing Trip Immunity Guard.
+   */
+  findOngoingTripsCountByDriverId(driverId: string): Promise<number>;
+
+  /**
+   * Fetches upcoming trips in status 'ASSIGNED' for the driver, sorted by scheduledAt ASC.
+   */
+  findUpcomingAssignedTripsByDriverId(driverId: string): Promise<ImpactedUpcomingTripDto[]>;
+
+  /**
+   * Finds the currently ongoing trip for the driver, if one exists.
+   */
+  findOngoingTripByDriverId(driverId: string): Promise<DriverOngoingTripDetailDto | null>;
+
+  /**
+   * Counts total closed/completed trips for the driver.
+   */
+  countCompletedTripsByDriverId(driverId: string): Promise<number>;
+
+  /**
+   * Atomically executes driver suspension:
+   * 1. Verifies driver exists and is not already suspended
+   * 2. Verifies no 'ONGOING' trips exist
+   * 3. Queries upcoming 'ASSIGNED' trips
+   * 4. Revokes all active refresh tokens
+   * 5. Updates driver status to SUSPENDED
+   */
+  suspendDriverWithTripImpact(
+    input: SuspendDriverPersistenceInput
+  ): Promise<SuspendDriverPersistenceResult>;
+
+  /**
+   * Atomically updates driver status to ACTIVE.
+   */
+  activateDriver(
+    driverId: string
+  ): Promise<{ driver: AdminDriverEntity; previousStatus: DriverStatus; activatedAt: Date }>;
 }
 
 // ==============================================================================
@@ -502,13 +675,16 @@ export interface IAdminDriversService {
     dto: ReviewDriverDocumentDto
   ): Promise<ReviewDriverDocumentResult>;
 
-  // ==============================================================================
   // ADM-009: Driver Status Transition
-  // ==============================================================================
   updateDriverStatus(
     driverId: string,
     dto: UpdateDriverStatusDto
   ): Promise<UpdateDriverStatusResult>;
+
+  // ADM-010: Driver Suspension, Activation, and Profile Inspector
+  suspendDriver(driverId: string, dto: SuspendDriverDto): Promise<SuspendDriverResponseDto>;
+  activateDriver(driverId: string): Promise<ActivateDriverResponseDto>;
+  getDriverProfile(driverId: string): Promise<AdminDriverProfileDetailDto>;
 }
 
 // ==============================================================================
@@ -520,4 +696,7 @@ export interface IAdminDriversController {
   getDriverDocuments(req: Request, res: Response, next?: NextFunction): Promise<void>;
   reviewDriverDocument(req: Request, res: Response, next?: NextFunction): Promise<void>;
   updateDriverStatus(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  suspendDriver(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  activateDriver(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  getDriverProfile(req: Request, res: Response, next?: NextFunction): Promise<void>;
 }

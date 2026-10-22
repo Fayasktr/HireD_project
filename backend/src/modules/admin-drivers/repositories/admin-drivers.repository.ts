@@ -21,6 +21,10 @@ import {
   IAdminDriversRepository,
   UpdateDriverStatusPersistenceInput,
   UpdateDriverStatusPersistenceResult,
+  ImpactedUpcomingTripDto,
+  DriverOngoingTripDetailDto,
+  SuspendDriverPersistenceInput,
+  SuspendDriverPersistenceResult,
 } from '../types/admin-drivers.types.js';
 import { DuplicateError, NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
 
@@ -311,5 +315,187 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
       };
     });
   }
+
+  // ==============================================================================
+  // ADM-010: Driver Suspension & Fleet Audit Queries
+  // ==============================================================================
+
+  public async findOngoingTripsCountByDriverId(driverId: string): Promise<number> {
+    return await this.db.trip.count({
+      where: {
+        driverId,
+        status: 'ONGOING',
+      },
+    });
+  }
+
+  public async findUpcomingAssignedTripsByDriverId(driverId: string): Promise<ImpactedUpcomingTripDto[]> {
+    const records = await this.db.trip.findMany({
+      where: {
+        driverId,
+        status: 'ASSIGNED',
+      },
+      orderBy: {
+        scheduledAt: 'asc',
+      },
+    });
+
+    return records.map((r: any) => ({
+      tripId: r.id,
+      tripCode: r.code,
+      scheduledAt: r.scheduledAt,
+      pickupAddress: r.pickupAddress,
+      dropAddress: r.dropAddress,
+      company: r.company,
+      etaMinutes: r.etaMinutes,
+      distanceKm: Number(r.distanceKm),
+      vehicleNeeded: r.vehicleNeeded,
+    }));
+  }
+
+  public async findOngoingTripByDriverId(driverId: string): Promise<DriverOngoingTripDetailDto | null> {
+    const record = await this.db.trip.findFirst({
+      where: {
+        driverId,
+        status: 'ONGOING',
+      },
+    });
+
+    if (!record) return null;
+
+    return {
+      tripId: record.id,
+      tripCode: record.code,
+      status: 'ONGOING',
+      scheduledAt: record.scheduledAt,
+      startedAt: record.startedAt,
+      pickupAddress: record.pickupAddress,
+      dropAddress: record.dropAddress,
+      company: record.company,
+      etaMinutes: record.etaMinutes,
+      distanceKm: Number(record.distanceKm),
+      contactName: record.contactName,
+      contactPhone: record.contactPhone,
+    };
+  }
+
+  public async countCompletedTripsByDriverId(driverId: string): Promise<number> {
+    return await this.db.trip.count({
+      where: {
+        driverId,
+        status: 'CLOSED',
+      },
+    });
+  }
+
+  public async suspendDriverWithTripImpact(
+    input: SuspendDriverPersistenceInput
+  ): Promise<SuspendDriverPersistenceResult> {
+    return await this.prisma.$transaction(async (tx: any) => {
+      const existing = await tx.driver.findUnique({
+        where: { id: input.driverId },
+      });
+
+      if (!existing) {
+        throw new NotFoundError('Driver', input.driverId);
+      }
+
+      if (existing.status === DriverStatus.SUSPENDED) {
+        throw new BadRequestError('Driver is already suspended.');
+      }
+
+      const ongoingCount = await tx.trip.count({
+        where: {
+          driverId: input.driverId,
+          status: 'ONGOING',
+        },
+      });
+
+      if (ongoingCount > 0) {
+        throw new BadRequestError('Cannot suspend driver with active ongoing trip in progress');
+      }
+
+      const upcomingRecords = await tx.trip.findMany({
+        where: {
+          driverId: input.driverId,
+          status: 'ASSIGNED',
+        },
+        orderBy: {
+          scheduledAt: 'asc',
+        },
+      });
+
+      const impactedUpcomingTrips: ImpactedUpcomingTripDto[] = upcomingRecords.map((r: any) => ({
+        tripId: r.id,
+        tripCode: r.code,
+        scheduledAt: r.scheduledAt,
+        pickupAddress: r.pickupAddress,
+        dropAddress: r.dropAddress,
+        company: r.company,
+        etaMinutes: r.etaMinutes,
+        distanceKm: Number(r.distanceKm),
+        vehicleNeeded: r.vehicleNeeded,
+      }));
+
+      const revokeResult = await tx.driverRefreshToken.updateMany({
+        where: {
+          driverId: input.driverId,
+          isRevoked: false,
+        },
+        data: {
+          isRevoked: true,
+        },
+      });
+
+      const updatedRecord = await tx.driver.update({
+        where: { id: input.driverId },
+        data: {
+          status: DriverStatus.SUSPENDED,
+        },
+      });
+
+      return {
+        driver: this.mapToEntity(updatedRecord),
+        previousStatus: existing.status as DriverStatus,
+        newStatus: DriverStatus.SUSPENDED,
+        reason: input.reason.trim(),
+        revokedSessionsCount: revokeResult.count,
+        impactedUpcomingTrips,
+        suspendedAt: updatedRecord.updatedAt,
+      };
+    });
+  }
+
+  public async activateDriver(
+    driverId: string
+  ): Promise<{ driver: AdminDriverEntity; previousStatus: DriverStatus; activatedAt: Date }> {
+    return await this.prisma.$transaction(async (tx: any) => {
+      const existing = await tx.driver.findUnique({
+        where: { id: driverId },
+      });
+
+      if (!existing) {
+        throw new NotFoundError('Driver', driverId);
+      }
+
+      if (existing.status === DriverStatus.ACTIVE) {
+        throw new BadRequestError('Driver is already active.');
+      }
+
+      const updatedRecord = await tx.driver.update({
+        where: { id: driverId },
+        data: {
+          status: DriverStatus.ACTIVE,
+        },
+      });
+
+      return {
+        driver: this.mapToEntity(updatedRecord),
+        previousStatus: existing.status as DriverStatus,
+        activatedAt: updatedRecord.updatedAt,
+      };
+    });
+  }
 }
+
 

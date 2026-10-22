@@ -117,5 +117,74 @@ export class AdminDriversController implements IAdminDriversController {
       }
     }
   }
+
+  /**
+   * POST /api/v1/admin/drivers/:id/suspend
+   * Suspends driver account and flags upcoming assigned trips for reassignment (ADM-010)
+   */
+  public async suspendDriver(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.suspendDriver(id, req.body);
+      const message = result.reassignmentRequired
+        ? `Driver suspended successfully. ${result.impactedTripsCount} upcoming assigned trip(s) flagged for immediate reassignment.`
+        : 'Driver suspended successfully.';
+      sendSuccess(res, result, message, 200);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
+  /**
+   * POST /api/v1/admin/drivers/:id/activate
+   * 1-Click activation of compliant driver account (ADM-010)
+   */
+  public async activateDriver(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.activateDriver(id);
+      sendSuccess(res, result, 'Driver activated successfully.', 200);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
+  /**
+   * GET /api/v1/admin/drivers/:id
+   * Driver Profile & Fleet Audit Inspector (ADM-010)
+   */
+  public async getDriverProfile(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.getDriverProfile(id);
+      sendSuccess(res, result, 'Driver profile and fleet audit details fetched successfully.', 200);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
 }
 

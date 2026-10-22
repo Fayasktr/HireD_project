@@ -16,6 +16,7 @@ The Admin Driver Governance Desk allows operations dispatchers and administrator
 - **`ADM-008` (`US-019`) — Driver KYC Document Inspection & Verification Desk:** Enables administrators to inspect submitted driver onboarding compliance documents across the mandatory 6 KYC slots and review each slot (`APPROVED` or `REJECTED`). Automatically promotes the driver from `PENDING_ONBOARDING` or `PENDING_REVIEW` to `ACTIVE` once all 6 slots are approved.
 - **`ADM-009` (`US-020`) — Driver Account Suspension & Status Transition Desk:** Enables administrators to manage driver lifecycle transitions, enforce safety suspensions (verifying 0 active ongoing haul trips in progress, requiring a mandatory suspension reason >= 10 chars, and immediately revoking all active authentication session refresh tokens), and govern manual reactivations (enforcing full 6-slot KYC compliance before restoring to `ACTIVE`).
 - **`ADM-010` (`US-022`) — Driver Suspension, Trip Reassignment Alert & Fleet Audit Inspector:** Enables administrators to suspend compromised drivers with high-severity operational alerts for scheduled upcoming assigned trips (`impactedUpcomingTrips`, `requiresReassignmentCount`), strictly blocks suspension if active `ONGOING` in-transit trips are detected, revokes active refresh tokens, provides 1-click activation (`POST /api/v1/admin/drivers/:id/activate`) with full 6-slot KYC verification, and exposes a comprehensive Fleet Audit Inspector (`GET /api/v1/admin/drivers/:id`) for dispatch readiness auditing.
+- **`ADM-011` (`US-023`) — Driver Directory Search, Multi-Filter & Pagination Desk:** Enables operations administrators and dispatchers to query, search, and multi-filter the entire driver roster with real-time combinatorics (status, vehicle type, district, case-insensitive keyword search across 5 attributes) and strict pagination metadata.
 
 ---
 
@@ -23,6 +24,7 @@ The Admin Driver Governance Desk allows operations dispatchers and administrator
 
 | Method | Endpoint | Description | Role / Auth | Status Codes |
 |---|---|---|---|---|
+| `GET` | `/api/v1/admin/drivers` | Driver Directory Search, Multi-Filter & Pagination Desk | Operations Admin / Dispatcher | `200`, `400`, `500` |
 | `POST` | `/api/v1/admin/drivers` | Walk-In Driver Manual Registration | Operations Admin / Dispatcher | `201`, `400`, `401`, `409`, `500` |
 | `GET` | `/api/v1/admin/drivers/:id/documents` | Inspect Driver KYC Documents & Compliance Desk | Operations Admin / Dispatcher | `200`, `400`, `404`, `500` |
 | `PATCH` | `/api/v1/admin/drivers/:id/documents/:docType` | Review KYC Document Slot & Atomic Promotion | Operations Admin / Dispatcher | `200`, `400`, `401`, `404`, `500` |
@@ -731,9 +733,113 @@ Incorporate anti-bot protection. Non-empty values in `_hp_company_url`, `_hp_web
 
 ---
 
+### 4.5 Driver Directory Search, Multi-Filter & Pagination Desk (ADM-011 / US-023)
+
+Enables operations dispatchers and administrators to query, multi-filter, search, and paginate through the entire driver roster in real time.
+
+- **HTTP Method:** `GET`
+- **Route:** `/api/v1/admin/drivers`
+- **Authentication:** Admin Session / Bearer Token
+
+#### 4.5.1 Query Parameters (`driverDirectoryQuerySchema`)
+
+| Parameter | Type | Required | Default | Description & Validation Rules |
+|---|---|---|---|---|
+| `page` | `integer` | No | `1` | Page number. Must be an integer greater than 0 (`min: 1`). Non-integers or values < 1 return 400. |
+| `limit` | `integer` | No | `10` | Records per page. Must be between 1 and 100 (`min: 1, max: 100`). Values > 100 return 400. |
+| `status` | `enum` | No | `ALL` | Must be one of `DriverStatus`: `PENDING_ONBOARDING`, `PENDING_REVIEW`, `ACTIVE`, `SUSPENDED`. |
+| `vehicleType` | `string` | No | `undefined` | Case-insensitive match on vehicle type (e.g. `Tata Ace`, `Sedan`, `Pickup`). Max 50 chars. |
+| `district` | `string` | No | `undefined` | Case-insensitive match on district (e.g. `Ernakulam`, `Bengaluru Urban`). Max 100 chars. |
+| `search` | `string` | No | `undefined` | Case-insensitive substring match across `fullName`, `phone`, `driverCode`, `email`, and `vehicleNumber`. Max 100 chars. |
+| `sortBy` | `enum` | No | `createdAt` | Must be one of: `createdAt`, `updatedAt`, `fullName`, `driverCode`, `status`. |
+| `sortOrder` | `enum` | No | `desc` | Must be either `asc` or `desc`. |
+
+> **Security Rule (Strict Query Validation):** Any unrecognized query parameter (e.g. `?isAdmin=true`, `?hack=1`) is strictly rejected with `400 VALIDATION_ERROR` via `.strict()`.
+
+#### 4.5.2 Response Envelope
+
+##### Success Response (`200 OK`):
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Drivers directory retrieved successfully.",
+  "data": {
+    "drivers": [
+      {
+        "id": "c1f7a421-4f10-4f51-b072-0045f2bb3821",
+        "driverCode": "DRV-20261021-0001",
+        "fullName": "Suresh Patel",
+        "phone": "+919876543210",
+        "email": "suresh.patel@example.com",
+        "status": "ACTIVE",
+        "district": "Ernakulam",
+        "pincode": "682030",
+        "locality": "Kaloor",
+        "vehicleType": "Tata Ace",
+        "vehicleNumber": "KL07CD1234",
+        "vehicleModel": "2023 Diesel",
+        "createdAt": "2026-10-21T10:00:00.000Z",
+        "updatedAt": "2026-10-22T08:00:00.000Z",
+        "kycSummary": {
+          "totalRequired": 6,
+          "approvedCount": 6,
+          "isFullyCompliant": true
+        },
+        "fleetStats": {
+          "hasOngoingTrip": false,
+          "activeTripsCount": 1,
+          "completedTripsCount": 12
+        }
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 10,
+      "total": 45,
+      "totalPages": 5,
+      "hasNextPage": true,
+      "hasPrevPage": false
+    }
+  },
+  "meta": {
+    "timestamp": "2026-10-22T08:45:00.000Z",
+    "requestId": "7e9e1122-89af-4389-9a22-498bfe192810"
+  }
+}
+```
+
+##### Empty State Response (`200 OK` — No Matching Drivers):
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Drivers directory retrieved successfully.",
+  "data": {
+    "drivers": [],
+    "pagination": {
+      "page": 1,
+      "limit": 10,
+      "total": 0,
+      "totalPages": 0,
+      "hasNextPage": false,
+      "hasPrevPage": false
+    }
+  }
+}
+```
+
+---
+
 ## 5. Integration Client Examples
 
 ### 5.1 cURL Examples
+
+#### Query Driver Directory (with Filters & Pagination):
+```bash
+curl -X GET "http://localhost:5000/api/v1/admin/drivers?page=1&limit=10&status=ACTIVE&district=Ernakulam&vehicleType=Tata%20Ace&search=Patel" \
+  -H "Accept: application/json"
+```
 
 #### Inspect KYC Overview:
 ```bash

@@ -6,8 +6,10 @@ import {
   AlertTriangle,
   ArrowRight,
   Plane,
+  Pencil,
 } from 'lucide-react';
 import type { TransportationRequestItem } from './myRequestsTypes';
+import { canEditRequest } from './requestPolicies';
 
 export interface RequestCardProps {
   request: TransportationRequestItem;
@@ -24,7 +26,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
   onTrackInActiveTrips,
   onCancelRequest,
   onRebookSlot,
-  onEditRequest: _onEditRequest,
+  onEditRequest,
 }) => {
   const {
     refCode,
@@ -44,6 +46,8 @@ export const RequestCard: React.FC<RequestCardProps> = ({
     matchingNotice,
     rejectionNotice,
   } = request;
+
+  const isReceived = canEditRequest(request);
 
   return (
     <article className="request-card">
@@ -132,15 +136,14 @@ export const RequestCard: React.FC<RequestCardProps> = ({
         <div className="card-status-header">
           <span className={`status-badge-pill ${statusColor}`}>
             <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                statusColor === 'blue'
+              className={`w-1.5 h-1.5 rounded-full ${statusColor === 'blue'
                   ? 'bg-blue-600'
                   : statusColor === 'amber'
-                  ? 'bg-amber-500'
-                  : statusColor === 'rose'
-                  ? 'bg-rose-500'
-                  : 'bg-slate-400'
-              }`}
+                    ? 'bg-amber-500'
+                    : statusColor === 'rose'
+                      ? 'bg-rose-500'
+                      : 'bg-slate-400'
+                }`}
             />
             {statusDisplay}
           </span>
@@ -180,7 +183,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
               <Phone size={13} />
             </button>
           </div>
-        ) : status === 'PENDING_REVIEW' && matchingNotice ? (
+        ) : isReceived && matchingNotice ? (
           <div className="card-notice-box amber">
             <div className="card-notice-title">
               <Zap size={13} className="text-amber-600" />
@@ -214,7 +217,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
                 className="btn-card-primary flex items-center justify-center gap-1.5"
                 onClick={() => onTrackInActiveTrips?.(request)}
               >
-                <span>Track in Active Trips</span>
+                <span>Track Trip</span>
                 <ArrowRight size={13} />
               </button>
               <button
@@ -225,7 +228,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
                 View Details
               </button>
             </>
-          ) : status === 'PENDING_REVIEW' ? (
+          ) : isReceived ? (
             <>
               <button
                 type="button"
@@ -236,10 +239,19 @@ export const RequestCard: React.FC<RequestCardProps> = ({
               </button>
               <button
                 type="button"
+                className="btn-card-edit"
+                onClick={() => onEditRequest?.(request)}
+                title="Edit request details"
+              >
+                <Pencil size={12} />
+                <span>Edit</span>
+              </button>
+              <button
+                type="button"
                 className="btn-card-danger-ghost"
                 onClick={() => onCancelRequest?.(request)}
               >
-                Cancel Request
+                Cancel
               </button>
             </>
           ) : status === 'REJECTED' ? (

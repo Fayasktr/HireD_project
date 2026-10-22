@@ -774,6 +774,28 @@
   color: #0F172A;
 }
 
+.btn-card-edit {
+  background-color: #EEF2FF;
+  border: 1px solid #C7D2FE;
+  color: #3B50F0;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: all 0.15s ease;
+}
+
+.btn-card-edit:hover {
+  background-color: #E0E7FF;
+  border-color: #A5B4FC;
+  color: #2F42DE;
+}
+
 .btn-card-danger-ghost {
   background: transparent;
   border: none;

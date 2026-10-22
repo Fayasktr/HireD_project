@@ -449,6 +449,45 @@ export async function getTripRequestByIdApi(
   }
 }
 
+/**
+ * Update an existing corporate trip request (for requests in RECEIVED status).
+ * PUT /api/v1/company/trip-requests/:id
+ */
+export async function updateTripRequestApi(
+  id: string,
+  payload: Partial<CreateTripRequestPayload>,
+  customToken?: string
+): Promise<TripRequestData> {
+  const token = customToken || tokenStorage.getAccessToken();
+  if (!token) {
+    throw new TripRequestApiError('Authentication session required.', 401, 'UNAUTHORIZED');
+  }
+
+  try {
+    const response = await fetch(API_ENDPOINTS.TRIP_REQUESTS.BY_ID(id), {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const isJson = (response.headers.get('content-type') || '').includes('application/json');
+    const responseData = isJson ? await response.json().catch(() => ({})) : {};
+
+    if (!response.ok || responseData.success === false) {
+      parseApiError(responseData, response.status, `Failed to update trip request #${id}`);
+    }
+
+    return responseData?.data?.tripRequest || responseData?.data;
+  } catch (err) {
+    if (err instanceof TripRequestApiError) throw err;
+    throw new TripRequestApiError((err as Error).message || 'Error updating trip request', 500);
+  }
+}
+
 /* ==========================================================================
    Draft Orders Management API & Local Storage Mirror
    ========================================================================== */

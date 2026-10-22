@@ -38,7 +38,7 @@ export function useDashboardCounts() {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     // Fallback to zeroes on error — sidebar badges are non-critical
-    placeholderData: { pendingRequests: 0, activeTrips: 0, fleetCount: 0 },
+    placeholderData: { pendingRequestsCount: 0, activeTripsCount: 0, fleetCount: 0 },
   });
 }
 

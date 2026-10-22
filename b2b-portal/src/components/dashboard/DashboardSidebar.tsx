@@ -129,8 +129,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <FileText size={17} />
               <span>My Requests</span>
             </div>
-            {typeof counts?.pendingRequests === 'number' && counts.pendingRequests > 0 && (
-              <span className="sidebar-badge badge-amber">{counts.pendingRequests}</span>
+            {typeof counts?.pendingRequestsCount === 'number' && counts.pendingRequestsCount > 0 && (
+              <span className="sidebar-badge badge-amber">{counts.pendingRequestsCount}</span>
             )}
           </button>
 
@@ -143,8 +143,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <Navigation size={17} />
               <span>Active Trips</span>
             </div>
-            {typeof counts?.activeTrips === 'number' && counts.activeTrips > 0 && (
-              <span className="sidebar-badge badge-green">{counts.activeTrips}</span>
+            {typeof counts?.activeTripsCount === 'number' && counts.activeTripsCount > 0 && (
+              <span className="sidebar-badge badge-green">{counts.activeTripsCount}</span>
             )}
           </button>
 

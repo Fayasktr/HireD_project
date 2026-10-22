@@ -10,8 +10,8 @@ import { tokenStorage } from './tokenStorage';
  * - fleetCount       → "Fleet & Vehicles" badge
  */
 export interface DashboardCountsData {
-  pendingRequests: number;
-  activeTrips: number;
+  pendingRequestsCount: number;
+  activeTripsCount: number;
   fleetCount: number;
 }
 

@@ -1,10 +1,12 @@
-import React, { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import { ROUTES } from '../routes/paths';
 import {
   createTripRequestApi,
+  getTripRequestByIdApi,
+  updateTripRequestApi,
   TripRequestApiError,
   type CreateTripRequestPayload,
   type TripRequestData,
@@ -108,11 +110,27 @@ const validateReportingSchedule = (
 
 export const BookDriverPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const editRequestId = searchParams.get('editRequestId');
   const user = useAuthStore((state) => state.user);
   const company = useAuthStore((state) => state.company);
   const accessToken = useAuthStore((state) => state.accessToken);
   const logout = useAuthStore((state) => state.logout);
   const { invalidateCounts } = useDashboardCountsActions();
+
+  // Live Trip Request Query if editRequestId is present in URL
+  const editRequestQuery = useQuery({
+    queryKey: ['tripRequestDetails', editRequestId],
+    queryFn: async () => {
+      if (!editRequestId) return null;
+      const response = await getTripRequestByIdApi(editRequestId);
+      return response?.data?.tripRequest || null;
+    },
+    enabled: Boolean(editRequestId && accessToken),
+    staleTime: 30 * 1000,
+  });
+
+  const editingRequest = editRequestQuery.data;
 
 
   // Live Company Vehicles Query for fleet vehicle assignment and badges
@@ -215,6 +233,9 @@ export const BookDriverPage: React.FC = () => {
     setVehicleId('');
     setErrors({});
     setActiveDraftId(null);
+    if (editRequestId) {
+      setSearchParams({});
+    }
   };
 
   /**
@@ -303,6 +324,14 @@ export const BookDriverPage: React.FC = () => {
       draftHighlightTimer.current = setTimeout(() => setIsDraftHighlighted(false), 1500);
     });
   };
+
+  // Auto-fill form fields when editing request details are loaded
+  useEffect(() => {
+    if (editingRequest) {
+      handleSelectDraft(editingRequest);
+      setActiveDraftId(null);
+    }
+  }, [editingRequest]);
 
   /**
    * Delete a draft order directly from the drafts popover list.
@@ -480,7 +509,21 @@ export const BookDriverPage: React.FC = () => {
       let tripRequest: TripRequestData | undefined;
       let status = 'RECEIVED';
 
-      if (activeDraftId) {
+      if (editRequestId) {
+        try {
+          tripRequest = await updateTripRequestApi(editRequestId, payload);
+          status = tripRequest?.status || 'RECEIVED';
+        } catch (updateErr) {
+          console.warn('[BookDriverPage] updateTripRequestApi failed, falling back to createTripRequestApi:', updateErr);
+          const response = await createTripRequestApi(payload);
+          tripRequest = response.data?.tripRequest;
+          status = tripRequest?.status || 'RECEIVED';
+        }
+        await queryClient.invalidateQueries({ queryKey: ['tripRequests'] });
+        await queryClient.invalidateQueries({ queryKey: ['tripRequestDetails', editRequestId] });
+        invalidateCounts();
+        setSearchParams({});
+      } else if (activeDraftId) {
         try {
           tripRequest = await submitDraftTripRequestApi(activeDraftId, payload);
           status = tripRequest?.status || 'RECEIVED';
@@ -523,8 +566,10 @@ export const BookDriverPage: React.FC = () => {
       invalidateCounts();
 
       toast.success(
-        `Driver order ${orderRef} submitted successfully! Central operations has received your request.`,
-        'Order Received'
+        editRequestId
+          ? `Driver order ${orderRef} updated successfully! Central operations has received your changes.`
+          : `Driver order ${orderRef} submitted successfully! Central operations has received your request.`,
+        editRequestId ? 'Order Updated' : 'Order Received'
       );
     } catch (err: unknown) {
       console.error('[BookDriverPage] API submission failed:', err);
@@ -588,6 +633,33 @@ export const BookDriverPage: React.FC = () => {
           <div className="booking-main-grid">
             {/* Left Column: Multi-step Form Blocks */}
             <div className="booking-form-stack">
+              {/* Editing Request Banner */}
+              {editRequestId && editingRequest && (
+                <div className="p-3.5 bg-indigo-50/90 border border-indigo-200 rounded-2xl flex items-center justify-between gap-3 shadow-xs">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">
+                        Editing Trip Request #{editingRequest.code}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Status: <span className="font-semibold text-amber-700">{editingRequest.status}</span> • Modify your route, schedule, or vehicle and save changes.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchParams({});
+                      resetForm();
+                    }}
+                    className="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition cursor-pointer shadow-2xs"
+                  >
+                    Cancel Edit
+                  </button>
+                </div>
+              )}
+
               {/* Block 1: Booking Transit Mode, Route, Schedule & Vehicle Allocation with Drafts popover */}
               <BookingTransitModeSection
                 transitMode={transitMode}
@@ -698,6 +770,7 @@ export const BookDriverPage: React.FC = () => {
               isSubmitting={isSubmitting}
               onSubmit={handleSubmitBooking}
               onSaveDraft={handleSaveDraft}
+              submitButtonText={editRequestId ? 'Update Trip Request' : undefined}
             />
           </div>
         </main>

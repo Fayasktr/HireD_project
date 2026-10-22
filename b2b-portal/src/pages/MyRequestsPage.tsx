@@ -246,7 +246,9 @@ export const MyRequestsPage: React.FC = () => {
   };
 
   const handleEditRequest = (req: TransportationRequestItem) => {
-    // Navigate to the book-driver form pre-populated with this request's data
+    // Reset selected drawer states and navigate to book-driver prefilled with request
+    setSelectedRequestId(null);
+    setSelectedRequestSnapshot(null);
     navigate(`${ROUTES.BOOK_DRIVER}?editRequestId=${req.id}`);
   };
 
@@ -688,6 +690,7 @@ export const MyRequestsPage: React.FC = () => {
           setSelectedRequestId(null);
           setSelectedRequestSnapshot(null);
         }}
+        onEditRequest={handleEditRequest}
         onCancelRequest={handleCancelRequest}
         onCallOps={() => alert('Connecting to HireD Operations Desk: +91 80 4000 8899')}
         onDownloadVoucher={(r) =>

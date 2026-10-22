@@ -24,7 +24,7 @@ export const API_ENDPOINTS = {
     VEHICLES: `${API_BASE_URL}/api/v1/company/vehicles`,
   },
   DASHBOARD: {
-    COUNTS: `${API_BASE_URL}/api/v1/company/dashboard/counts`,
+    COUNTS: `${API_BASE_URL}/api/v1/company/badge-counts`,
   },
   TRIP_REQUESTS: {
     BASE: `${API_BASE_URL}/api/v1/company/trip-requests`,

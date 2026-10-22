@@ -116,38 +116,39 @@ add it to the request body.
 
 ---
 
-## Get bank details (profile)
+## Payout bank details (profile)
 
-Used on the **profile** screen after onboarding. Always return a **masked**
-account number — never the full number.
+`GET /api/v1/driver/me/bank` returns the signed-in driver's saved payout
+account. The account number is display-masked and the passbook image is a
+short-lived signed private URL; neither a raw S3 key nor the full account
+number is exposed.
 
 ```http
 GET /api/v1/driver/me/bank
 Authorization: Bearer <accessToken>
 ```
 
-### Success — HTTP `200`
+### Response — HTTP `200 OK`
 
 ```json
 {
   "success": true,
   "message": "OK",
   "data": {
-    "accountHolderName": "Driver Name",
+    "accountHolderName": "Ravi Kumar",
     "accountNumberMasked": "XXXXXXXX9012",
-    "ifscCode": "EXAM0123456",
-    "passbookImageUrl": "https://…signed…"
-  },
-  "timestamp": "2026-10-10T10:00:00.000Z"
+    "ifscCode": "SBIN0001234",
+    "passbookImageUrl": "https://signed-download-url.example/..."
+  }
 }
 ```
 
 | Field | Type | Notes |
 | --- | --- | --- |
 | `accountHolderName` | string | As saved |
-| `accountNumberMasked` | string | Display-safe mask (e.g. last 4 digits) |
+| `accountNumberMasked` | string | Display-safe mask (never the full number) |
 | `ifscCode` | string | Uppercase IFSC |
-| `passbookImageUrl` | string \| null | Short-lived signed URL of the passbook photo |
+| `passbookImageUrl` | string \| null | Short-lived signed private URL (not a raw S3 key) |
 
 | HTTP | When |
 | --- | --- |
@@ -156,13 +157,51 @@ Authorization: Bearer <accessToken>
 
 ---
 
+## Edit bank details (profile)
+
+Updates payout account fields for the signed-in driver. Passbook photo is
+updated through a separate flow (API TBD).
+
+```http
+PUT /api/v1/driver/me/bank
+Authorization: Bearer <driverAccessToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "accountHolderName": "Ravi Kumar",
+  "accountNumber": "123456789012",
+  "ifscCode": "SBIN0001234"
+}
+```
+
+| Field | Required | Type | Rules |
+| --- | --- | --- | --- |
+| `accountHolderName` | Yes | string | Non-empty |
+| `accountNumber` | Yes | string | 9–18 digits |
+| `ifscCode` | Yes | string | Indian IFSC |
+
+Confirm-account-number is client-only. The GET response never returns the full
+account number, so the driver re-enters it when saving.
+
+---
+
 ## Client behaviour (Flutter)
+
+### Onboarding
 
 1. Pick passbook photo → `upload-url` → S3 `PUT` → `complete`.
 2. Enter holder name, account number (twice, no paste), IFSC.
 3. Validate match + IFSC locally, then `PUT /profile/bank` with
    `passbookObjectKey`.
 4. On success, finish onboarding and open the main shell.
-5. Profile later calls `GET /driver/me/bank` to show saved details.
 
 Local flag after a successful save: `bankDetailsSaved`.
+
+### Profile → Bank details
+
+1. `GET /driver/me/bank` to show masked account + passbook preview.
+2. Driver re-enters full account number (confirm, no paste) to edit.
+3. `PUT /driver/me/bank` with holder name, account number, IFSC.
+4. Passbook change: pick/preview in UI; upload API TBD.

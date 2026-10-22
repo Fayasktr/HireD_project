@@ -171,6 +171,33 @@ void main() {
     }
   });
 
+  testWidgets('eye icon reveals and hides account number fields',
+      (tester) async {
+    final controller = _controllerWith();
+    addTearDown(controller.dispose);
+
+    await _pump(tester, controller: controller);
+
+    expect(find.byIcon(Icons.visibility_outlined), findsNWidgets(2));
+
+    await tester.tap(find.byIcon(Icons.visibility_outlined).first);
+    await tester.pump();
+
+    final accountField = tester
+        .widgetList<EditableText>(find.byType(EditableText))
+        .elementAt(1);
+    expect(accountField.obscureText, isFalse);
+    expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.visibility_off_outlined));
+    await tester.pump();
+
+    final hiddenAgain = tester
+        .widgetList<EditableText>(find.byType(EditableText))
+        .elementAt(1);
+    expect(hiddenAgain.obscureText, isTrue);
+  });
+
   testWidgets('Continue stays disabled until passbook and fields are filled',
       (tester) async {
     final controller = _controllerWith(pickResult: const Right(null));

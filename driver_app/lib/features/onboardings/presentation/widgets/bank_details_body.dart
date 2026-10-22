@@ -1,3 +1,4 @@
+import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_assets.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
@@ -14,7 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 /// Scrollable bank / passbook form matching document-upload styling.
-class BankDetailsBody extends StatelessWidget {
+class BankDetailsBody extends StatefulWidget {
   const BankDetailsBody({
     super.key,
     required this.passbookImage,
@@ -37,6 +38,14 @@ class BankDetailsBody extends StatelessWidget {
   final TextEditingController confirmAccountNumberController;
   final TextEditingController ifscController;
   final VoidCallback onChanged;
+
+  @override
+  State<BankDetailsBody> createState() => _BankDetailsBodyState();
+}
+
+class _BankDetailsBodyState extends State<BankDetailsBody> {
+  bool _obscureAccountNumber = true;
+  bool _obscureConfirmAccountNumber = true;
 
   @override
   Widget build(BuildContext context) {
@@ -68,10 +77,11 @@ class BankDetailsBody extends StatelessWidget {
           DocumentUploadSlot(
             label: OnboardingStrings.bankPassbookHint,
             size: DocumentUploadSlotSize.regular,
-            image: passbookImage,
-            isLoading: isPickingPassbook,
-            onTap: onPassbookTap,
-            onRemove: passbookImage == null ? null : onRemovePassbook,
+            image: widget.passbookImage,
+            isLoading: widget.isPickingPassbook,
+            onTap: widget.onPassbookTap,
+            onRemove:
+                widget.passbookImage == null ? null : widget.onRemovePassbook,
           ),
           const SizedBox(height: AppDimensions.space12),
           const UploadFormatNote(),
@@ -82,12 +92,12 @@ class BankDetailsBody extends StatelessWidget {
           ),
           const SizedBox(height: AppDimensions.space8),
           OnboardingPrefixedField(
-            controller: holderNameController,
+            controller: widget.holderNameController,
             hintText: OnboardingStrings.bankHolderNameHint,
             prefixIcon: AppAssets.idCard,
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.next,
-            onChanged: (_) => onChanged(),
+            onChanged: (_) => widget.onChanged(),
           ),
           const SizedBox(height: AppDimensions.space16),
           const RequiredFieldLabel(
@@ -96,18 +106,24 @@ class BankDetailsBody extends StatelessWidget {
           ),
           const SizedBox(height: AppDimensions.space8),
           OnboardingPrefixedField(
-            controller: accountNumberController,
+            controller: widget.accountNumberController,
             hintText: OnboardingStrings.bankAccountNumberHint,
             prefixIcon: AppAssets.hash,
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.next,
             enableInteractiveSelection: false,
-            obscureText: true,
+            obscureText: _obscureAccountNumber,
+            suffix: _AccountVisibilityToggle(
+              obscure: _obscureAccountNumber,
+              onPressed: () => setState(
+                () => _obscureAccountNumber = !_obscureAccountNumber,
+              ),
+            ),
             inputFormatters: [
               FilteringTextInputFormatter.digitsOnly,
               LengthLimitingTextInputFormatter(18),
             ],
-            onChanged: (_) => onChanged(),
+            onChanged: (_) => widget.onChanged(),
           ),
           const SizedBox(height: AppDimensions.space16),
           const RequiredFieldLabel(
@@ -116,18 +132,25 @@ class BankDetailsBody extends StatelessWidget {
           ),
           const SizedBox(height: AppDimensions.space8),
           OnboardingPrefixedField(
-            controller: confirmAccountNumberController,
+            controller: widget.confirmAccountNumberController,
             hintText: OnboardingStrings.bankConfirmAccountNumberHint,
             prefixIcon: AppAssets.hash,
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.next,
             enableInteractiveSelection: false,
-            obscureText: true,
+            obscureText: _obscureConfirmAccountNumber,
+            suffix: _AccountVisibilityToggle(
+              obscure: _obscureConfirmAccountNumber,
+              onPressed: () => setState(
+                () => _obscureConfirmAccountNumber =
+                    !_obscureConfirmAccountNumber,
+              ),
+            ),
             inputFormatters: [
               FilteringTextInputFormatter.digitsOnly,
               LengthLimitingTextInputFormatter(18),
             ],
-            onChanged: (_) => onChanged(),
+            onChanged: (_) => widget.onChanged(),
           ),
           const SizedBox(height: AppDimensions.space16),
           const RequiredFieldLabel(
@@ -136,7 +159,7 @@ class BankDetailsBody extends StatelessWidget {
           ),
           const SizedBox(height: AppDimensions.space8),
           OnboardingPrefixedField(
-            controller: ifscController,
+            controller: widget.ifscController,
             hintText: OnboardingStrings.bankIfscHint,
             prefixIcon: AppAssets.file,
             textCapitalization: TextCapitalization.characters,
@@ -146,13 +169,36 @@ class BankDetailsBody extends StatelessWidget {
               LengthLimitingTextInputFormatter(11),
               _UpperCaseFormatter(),
             ],
-            onChanged: (_) => onChanged(),
+            onChanged: (_) => widget.onChanged(),
           ),
           const SizedBox(height: AppDimensions.space20),
           const EncryptionBanner(tag: 'DPDP Compliant'),
           const SizedBox(height: AppDimensions.space20),
           const PhotoTipsCard(tips: OnboardingStrings.bankPassbookTips),
         ],
+      ),
+    );
+  }
+}
+
+class _AccountVisibilityToggle extends StatelessWidget {
+  const _AccountVisibilityToggle({
+    required this.obscure,
+    required this.onPressed,
+  });
+
+  final bool obscure;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: onPressed,
+      tooltip: obscure ? 'Show account number' : 'Hide account number',
+      icon: Icon(
+        obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+        size: AppDimensions.iconSm,
+        color: AppColors.textMuted,
       ),
     );
   }

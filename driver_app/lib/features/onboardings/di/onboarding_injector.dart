@@ -11,10 +11,13 @@ import 'package:driver_app/features/onboardings/data/repositories/onboarding_pro
 import 'package:driver_app/features/onboardings/data/repositories/onboarding_token_repository_impl.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_token_repository.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/pick_document_image_usecase.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/resolve_profile_driver_name_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_operating_location_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_vehicle_details_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/submit_onboarding_documents_usecase.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/upload_profile_picture_usecase.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/document_onboarding_controller.dart';
+import 'package:driver_app/features/onboardings/presentation/controllers/profile_picture_controller.dart';
 import 'package:http/http.dart' as http;
 
 /// Builds the object graph for the onboardings feature.
@@ -54,6 +57,27 @@ class OnboardingInjector {
 
   static SaveOperatingLocationUseCase createSaveOperatingLocationUseCase() =>
       SaveOperatingLocationUseCase(createProfileRepository());
+
+  static UploadProfilePictureUseCase createUploadProfilePictureUseCase() =>
+      UploadProfilePictureUseCase(createProfileRepository());
+
+  static ResolveProfileDriverNameUseCase createResolveProfileDriverNameUseCase() =>
+      ResolveProfileDriverNameUseCase(createProfileRepository());
+
+  static ProfilePictureController createProfilePictureController({
+    String? initialDriverName,
+  }) {
+    final imageRepository = DocumentImageRepositoryImpl(
+      DocumentImagePickerDataSourceImpl(),
+    );
+    final profileRepository = createProfileRepository();
+    return ProfilePictureController(
+      pickDocumentImage: PickDocumentImageUseCase(imageRepository),
+      uploadProfilePicture: UploadProfilePictureUseCase(profileRepository),
+      resolveDriverName: ResolveProfileDriverNameUseCase(profileRepository),
+      initialDriverName: initialDriverName,
+    );
+  }
 
   static DocumentOnboardingController createController() {
     final imageRepository = DocumentImageRepositoryImpl(

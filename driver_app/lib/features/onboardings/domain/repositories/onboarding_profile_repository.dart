@@ -1,10 +1,21 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
+import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_details.dart';
 import 'package:fpdart/fpdart.dart';
 
-/// Saves early onboarding profile steps (vehicle, then preferred location).
+/// Saves early onboarding profile steps (photo, vehicle, then preferred location).
 abstract class OnboardingProfileRepository {
+  /// Uploads the driver selfie and marks [didProfileUpdated] locally on success.
+  Future<Either<Failure, Unit>> uploadProfilePicture(PickedDocumentImage image);
+
+  Future<bool> isProfilePictureUploaded();
+
+  Future<void> setProfilePictureUploaded({required bool value});
+
+  /// Best-effort name for avatar initials (status API / local cache).
+  Future<String?> readDriverName();
+
   Future<Either<Failure, Unit>> saveVehicleDetails(VehicleDetails details);
 
   Future<Either<Failure, Unit>> saveOperatingLocation(OperatingLocation location);

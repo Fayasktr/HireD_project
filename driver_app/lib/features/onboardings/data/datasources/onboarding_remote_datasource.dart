@@ -51,6 +51,21 @@ abstract class OnboardingRemoteDataSource {
     String? locality,
   });
 
+  /// Starts a private S3 upload for the onboarding profile selfie.
+  Future<UploadUrlResultModel> requestProfilePhotoUploadUrl({
+    required String token,
+    required String contentType,
+  });
+
+  /// Confirms the profile selfie object after a successful S3 PUT.
+  Future<void> completeProfilePhotoUpload({
+    required String token,
+    required String objectKey,
+    required String originalFileName,
+    required String contentType,
+    required int sizeBytes,
+  });
+
   Future<OnboardingStatusModel> getOnboardingStatus({required String token});
 }
 
@@ -200,6 +215,53 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
       token: token,
       body: body,
       fallbackMessage: 'Failed to save location details',
+    );
+  }
+
+  /// Path kept local so this feature stays inside onboardings.
+  static const String _profilePhotoUploadUrl =
+      '${ApiConstants.driverOnboarding}/profile/photo/upload-url';
+  static const String _profilePhotoComplete =
+      '${ApiConstants.driverOnboarding}/profile/photo/complete';
+
+  @override
+  Future<UploadUrlResultModel> requestProfilePhotoUploadUrl({
+    required String token,
+    required String contentType,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'POST',
+      path: _profilePhotoUploadUrl,
+      token: token,
+      body: {'contentType': contentType},
+      fallbackMessage: 'Failed to create profile photo upload URL',
+    );
+    final model = UploadUrlResultModel.fromJson(decoded);
+    if (model.objectKey.isEmpty || model.uploadUrl.isEmpty) {
+      throw const ServerException('Invalid upload URL response');
+    }
+    return model;
+  }
+
+  @override
+  Future<void> completeProfilePhotoUpload({
+    required String token,
+    required String objectKey,
+    required String originalFileName,
+    required String contentType,
+    required int sizeBytes,
+  }) async {
+    await _sendJson(
+      method: 'POST',
+      path: _profilePhotoComplete,
+      token: token,
+      body: {
+        'objectKey': objectKey,
+        'originalFileName': originalFileName,
+        'contentType': contentType,
+        'sizeBytes': sizeBytes,
+      },
+      fallbackMessage: 'Failed to confirm profile photo upload',
     );
   }
 

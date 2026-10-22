@@ -1,9 +1,12 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/profile/domain/entities/bank_account_update.dart';
+import 'package:driver_app/features/profile/domain/usecases/get_driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_documents.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_documents_by_type.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_personal_info.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_profile.dart';
+import 'package:driver_app/features/profile/domain/usecases/update_driver_bank_details.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -84,6 +87,93 @@ void main() {
           expect(profile.vehicle.vehicleNumber, isNull);
         },
       );
+    });
+  });
+
+  group('GetDriverBankDetails', () {
+    test('should return bank details from repository', () async {
+      final useCase = GetDriverBankDetails(repository);
+
+      final result = await useCase();
+
+      expect(result.isRight(), isTrue);
+      expect(repository.bankCalls, 1);
+      result.fold(
+        (_) => fail('expected success'),
+        (bank) {
+          expect(bank.accountHolderName, 'Ravi Kumar');
+          expect(bank.accountNumberMasked, 'XXXXXXXX9012');
+          expect(bank.ifscCode, 'SBIN0001234');
+        },
+      );
+    });
+
+    test('should forward NotFoundFailure from repository', () async {
+      repository.bankResult = const Left(NotFoundFailure());
+      final useCase = GetDriverBankDetails(repository);
+
+      final result = await useCase();
+
+      expect(result.fold((f) => f, (_) => null), isA<NotFoundFailure>());
+    });
+
+    test('should forward NetworkFailure from repository', () async {
+      repository.bankResult = const Left(NetworkFailure());
+      final useCase = GetDriverBankDetails(repository);
+
+      final result = await useCase();
+
+      expect(result.fold((f) => f, (_) => null), isA<NetworkFailure>());
+    });
+  });
+
+  group('UpdateDriverBankDetails', () {
+    const validUpdate = BankAccountUpdate(
+      accountHolderName: 'Ravi Kumar',
+      accountNumber: '123456789012',
+      ifscCode: 'sbin0001234',
+    );
+
+    test('should normalize IFSC and call repository', () async {
+      final useCase = UpdateDriverBankDetails(repository);
+
+      final result = await useCase(validUpdate);
+
+      expect(result.isRight(), isTrue);
+      expect(repository.updateBankCalls, 1);
+      expect(repository.lastBankUpdate?.ifscCode, 'SBIN0001234');
+      expect(repository.lastBankUpdate?.accountNumber, '123456789012');
+    });
+
+    test('should reject invalid account number without calling repository',
+        () async {
+      final useCase = UpdateDriverBankDetails(repository);
+
+      final result = await useCase(
+        const BankAccountUpdate(
+          accountHolderName: 'Ravi Kumar',
+          accountNumber: '123',
+          ifscCode: 'SBIN0001234',
+        ),
+      );
+
+      expect(result.fold((f) => f, (_) => null), isA<ValidationFailure>());
+      expect(repository.updateBankCalls, 0);
+    });
+
+    test('should reject invalid IFSC without calling repository', () async {
+      final useCase = UpdateDriverBankDetails(repository);
+
+      final result = await useCase(
+        const BankAccountUpdate(
+          accountHolderName: 'Ravi Kumar',
+          accountNumber: '123456789012',
+          ifscCode: 'BAD',
+        ),
+      );
+
+      expect(result.fold((f) => f, (_) => null), isA<ValidationFailure>());
+      expect(repository.updateBankCalls, 0);
     });
   });
 

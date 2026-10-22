@@ -6,9 +6,12 @@ import 'package:driver_app/core/storage/secure_storage_service.dart';
 import 'package:driver_app/core/storage/token_manager.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
 import 'package:driver_app/features/profile/data/datasources/driver_profile_remote_data_source.dart';
+import 'package:driver_app/features/profile/data/models/driver_bank_details_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_document_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_personal_info_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_vehicle_profile_model.dart';
+import 'package:driver_app/features/profile/domain/entities/bank_account_update.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_document.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_personal_info.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_vehicle_profile.dart';
@@ -31,21 +34,29 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
   FakeDriverProfileRepository({
     Either<Failure, DriverPersonalInfo>? personalInfoResult,
     Either<Failure, DriverVehicleProfile>? vehicleResult,
+    Either<Failure, DriverBankDetails>? bankResult,
     Either<Failure, List<DriverDocument>>? documentsResult,
     Either<Failure, List<DriverDocument>>? documentsByTypeResult,
   })  : personalInfoResult = personalInfoResult ?? Right(samplePersonalInfo()),
         vehicleResult = vehicleResult ?? Right(sampleVehicleProfile()),
+        bankResult = bankResult ?? Right(sampleBankDetails()),
         documentsResult = documentsResult ?? Right(sampleDocuments()),
         documentsByTypeResult =
             documentsByTypeResult ?? Right(sampleDocuments().take(1).toList());
 
   Either<Failure, DriverPersonalInfo> personalInfoResult;
   Either<Failure, DriverVehicleProfile> vehicleResult;
+  Either<Failure, DriverBankDetails> bankResult;
+  Either<Failure, DriverBankDetails> updateBankResult =
+      Right(sampleBankDetails());
   Either<Failure, List<DriverDocument>> documentsResult;
   Either<Failure, List<DriverDocument>> documentsByTypeResult;
 
   int personalInfoCalls = 0;
   int vehicleCalls = 0;
+  int bankCalls = 0;
+  int updateBankCalls = 0;
+  BankAccountUpdate? lastBankUpdate;
   int documentsCalls = 0;
   int documentsByTypeCalls = 0;
   DriverDocumentType? lastDocumentType;
@@ -65,6 +76,23 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
     vehicleCalls++;
     await _wait();
     return vehicleResult;
+  }
+
+  @override
+  Future<Either<Failure, DriverBankDetails>> getBankDetails() async {
+    bankCalls++;
+    await _wait();
+    return bankResult;
+  }
+
+  @override
+  Future<Either<Failure, DriverBankDetails>> updateBankDetails(
+    BankAccountUpdate update,
+  ) async {
+    updateBankCalls++;
+    lastBankUpdate = update;
+    await _wait();
+    return updateBankResult;
   }
 
   @override
@@ -103,16 +131,22 @@ class FakeDriverProfileRemoteDataSource
 
   DriverPersonalInfoModel? personalInfo;
   DriverVehicleProfileModel? vehicleProfile;
+  DriverBankDetailsModel? bankDetails;
   List<DriverDocumentModel>? documents;
   List<DriverDocumentModel>? documentsByType;
   Exception? error;
 
   int personalInfoCalls = 0;
   int vehicleCalls = 0;
+  int bankCalls = 0;
+  int updateBankCalls = 0;
   int documentsCalls = 0;
   int documentsByTypeCalls = 0;
   String? lastAccessToken;
   String? lastDocumentType;
+  String? lastUpdatedHolder;
+  String? lastUpdatedAccount;
+  String? lastUpdatedIfsc;
 
   @override
   Future<DriverPersonalInfoModel> getPersonalInfo({
@@ -161,6 +195,50 @@ class FakeDriverProfileRemoteDataSource
   }
 
   @override
+  Future<DriverBankDetailsModel> getBankDetails({
+    required String accessToken,
+  }) async {
+    bankCalls++;
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
+    return bankDetails ??
+        DriverBankDetailsModel.fromJson({
+          'data': {
+            'accountHolderName': 'Ravi Kumar',
+            'accountNumberMasked': 'XXXXXXXX9012',
+            'ifscCode': 'SBIN0001234',
+            'passbookImageUrl': 'https://signed.example/passbook.jpg',
+          },
+        });
+  }
+
+  @override
+  Future<DriverBankDetailsModel> updateBankDetails({
+    required String accessToken,
+    required String accountHolderName,
+    required String accountNumber,
+    required String ifscCode,
+  }) async {
+    updateBankCalls++;
+    lastAccessToken = accessToken;
+    lastUpdatedHolder = accountHolderName;
+    lastUpdatedAccount = accountNumber;
+    lastUpdatedIfsc = ifscCode;
+    _throwIfNeeded();
+    return bankDetails ??
+        DriverBankDetailsModel.fromJson({
+          'data': {
+            'accountHolderName': accountHolderName,
+            'accountNumberMasked': 'XXXXXXXX${accountNumber.substring(
+              accountNumber.length > 4 ? accountNumber.length - 4 : 0,
+            )}',
+            'ifscCode': ifscCode,
+            'passbookImageUrl': 'https://signed.example/passbook.jpg',
+          },
+        });
+  }
+
+  @override
   Future<List<DriverDocumentModel>> getDocuments({
     required String accessToken,
   }) async {
@@ -196,6 +274,9 @@ UnauthorizedException unauthorizedError([String message = 'Session expired']) =>
 
 NotFoundException notFoundError([String message = 'Not found']) =>
     NotFoundException(message);
+
+ConflictException conflictError([String message = 'Conflict']) =>
+    ConflictException(message);
 
 ServerException serverError([String message = 'Something went wrong']) =>
     ServerException(message);

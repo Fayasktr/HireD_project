@@ -19,11 +19,13 @@ import {
   updateDriverStatusSchema,
   suspendDriverSchema,
   activateDriverSchema,
+  driverDirectoryQuerySchema,
 } from '../validations/admin-drivers.validation.js';
 import {
   honeypotTrap,
   validateBody,
   validateParams,
+  validateQuery,
 } from '../middlewares/admin-drivers.middleware.js';
 
 export function createAdminDriversRouter(controller: IAdminDriversController): Router {
@@ -35,6 +37,16 @@ export function createAdminDriversRouter(controller: IAdminDriversController): R
     honeypotTrap,
     validateBody(createAdminDriverSchema),
     (req, res, next) => controller.createDriver(req, res, next)
+  );
+
+  // ============================================================================
+  // ADM-011 (US-023): GET / - Driver Directory Search, Multi-Filter & Pagination
+  // CRITICAL: MUST be mounted BEFORE router.get('/:id') !
+  // ============================================================================
+  router.get(
+    '/',
+    validateQuery(driverDirectoryQuerySchema),
+    (req, res, next) => controller.getDriversDirectory(req, res, next)
   );
 
   // ADM-008 GET KYC Documents

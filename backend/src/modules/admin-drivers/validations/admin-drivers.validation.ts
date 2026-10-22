@@ -253,3 +253,79 @@ export const activateDriverSchema = z
 
 export type ActivateDriverInput = z.infer<typeof activateDriverSchema>;
 
+// ==============================================================================
+// ADM-011 (US-023): Driver Directory Query Validation Schema
+// GET /api/v1/admin/drivers
+// ==============================================================================
+
+export const driverDirectoryQuerySchema = z
+  .object({
+    page: z.coerce
+      .number({ invalid_type_error: 'Page must be a valid number' })
+      .int('Page must be an integer')
+      .positive('Page must be greater than 0')
+      .default(1),
+
+    limit: z.coerce
+      .number({ invalid_type_error: 'Limit must be a valid number' })
+      .int('Limit must be an integer')
+      .min(1, 'Limit must be at least 1')
+      .max(100, 'Limit cannot exceed 100')
+      .default(10),
+
+    status: z
+      .nativeEnum(DriverStatus, {
+        errorMap: () => ({
+          message:
+            'Invalid status filter. Must be one of PENDING_ONBOARDING, PENDING_REVIEW, ACTIVE, SUSPENDED',
+        }),
+      })
+      .optional(),
+
+    vehicleType: z
+      .string()
+      .trim()
+      .max(50, 'Vehicle type must not exceed 50 characters')
+      .optional()
+      .nullable()
+      .or(z.literal(''))
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+
+    district: z
+      .string()
+      .trim()
+      .max(100, 'District must not exceed 100 characters')
+      .optional()
+      .nullable()
+      .or(z.literal(''))
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+
+    search: z
+      .string()
+      .trim()
+      .max(100, 'Search term must not exceed 100 characters')
+      .optional()
+      .nullable()
+      .or(z.literal(''))
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+
+    sortBy: z
+      .enum(['createdAt', 'updatedAt', 'fullName', 'driverCode', 'status'], {
+        errorMap: () => ({
+          message: 'SortBy must be one of createdAt, updatedAt, fullName, driverCode, status',
+        }),
+      })
+      .default('createdAt'),
+
+    sortOrder: z
+      .enum(['asc', 'desc'], {
+        errorMap: () => ({
+          message: 'SortOrder must be either asc or desc',
+        }),
+      })
+      .default('desc'),
+  })
+  .strict();
+
+export type DriverDirectoryQueryInput = z.infer<typeof driverDirectoryQuerySchema>;
+

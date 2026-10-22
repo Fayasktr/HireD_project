@@ -34,6 +34,8 @@ import {
   SuspendDriverResponseDto,
   ActivateDriverResponseDto,
   AdminDriverProfileDetailDto,
+  DriverDirectoryQueryDto,
+  DriverDirectoryResponseDto,
   IAdminDriversRepository,
   IAdminDriversService,
 } from '../types/admin-drivers.types.js';
@@ -645,5 +647,48 @@ export class AdminDriversService implements IAdminDriversService {
       },
     };
   }
+
+  // ==============================================================================
+  // ADM-011: Driver Directory Search, Multi-Filter & Pagination Desk
+  // ==============================================================================
+
+  /**
+   * GET /api/v1/admin/drivers
+   * Retrieves paginated driver directory matching search, filter, and sort criteria.
+   */
+  public async getDriversDirectory(
+    query: DriverDirectoryQueryDto
+  ): Promise<DriverDirectoryResponseDto> {
+    const { drivers, total } = await this.repository.findDriversDirectory(query);
+
+    const totalPages = total === 0 ? 0 : Math.ceil(total / query.limit);
+    const hasNextPage = query.page < totalPages;
+    const hasPrevPage = query.page > 1 && totalPages > 0;
+
+    logger.info(
+      {
+        page: query.page,
+        limit: query.limit,
+        totalDriversFound: total,
+        returnedCount: drivers.length,
+        statusFilter: query.status ?? 'ALL',
+        hasSearch: Boolean(query.search),
+      },
+      'Admin driver directory query executed successfully'
+    );
+
+    return {
+      drivers,
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages,
+        hasNextPage,
+        hasPrevPage,
+      },
+    };
+  }
 }
+
 

@@ -25,6 +25,9 @@ import {
   DriverOngoingTripDetailDto,
   SuspendDriverPersistenceInput,
   SuspendDriverPersistenceResult,
+  DriverDirectoryQueryDto,
+  AdminDriverListItemDto,
+  REQUIRED_KYC_SLOTS,
 } from '../types/admin-drivers.types.js';
 import { DuplicateError, NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
 
@@ -496,6 +499,142 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
       };
     });
   }
+
+  // ==============================================================================
+  // ADM-011 (US-023): Driver Directory Search, Multi-Filter & Pagination Desk
+  // ==============================================================================
+
+  public async findDriversDirectory(
+    query: DriverDirectoryQueryDto
+  ): Promise<{ drivers: AdminDriverListItemDto[]; total: number }> {
+    const { page, limit, status, vehicleType, district, search, sortBy, sortOrder } = query;
+    const skip = (page - 1) * limit;
+
+    // 1. Construct Prisma where clauses
+    const where: any = {};
+
+    if (status) {
+      where.status = status;
+    }
+
+    if (vehicleType) {
+      where.vehicleType = {
+        equals: vehicleType,
+        mode: 'insensitive',
+      };
+    }
+
+    if (district) {
+      where.district = {
+        equals: district,
+        mode: 'insensitive',
+      };
+    }
+
+    if (search && search.trim().length > 0) {
+      const term = search.trim();
+      where.OR = [
+        { fullName: { contains: term, mode: 'insensitive' } },
+        { phone: { contains: term } },
+        { email: { contains: term, mode: 'insensitive' } },
+        { driverCode: { contains: term, mode: 'insensitive' } },
+        { vehicleNumber: { contains: term, mode: 'insensitive' } },
+      ];
+    }
+
+    // 2. Execute count and findMany in parallel
+    const [total, records] = await Promise.all([
+      this.db.driver.count({ where }),
+      this.db.driver.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: {
+          [sortBy]: sortOrder,
+        },
+        include: {
+          documents: {
+            select: {
+              documentType: true,
+              side: true,
+              status: true,
+            },
+          },
+          trips: {
+            where: {
+              status: { in: ['ASSIGNED', 'ONGOING', 'CLOSED'] },
+            },
+            select: {
+              status: true,
+            },
+          },
+        },
+      }),
+    ]);
+
+    // 3. Transform records into AdminDriverListItemDto
+    const drivers: AdminDriverListItemDto[] = records.map((record: any) => {
+      // Compute KYC slots compliance
+      const approvedSlots = new Set<string>();
+      for (const doc of record.documents || []) {
+        if (doc.status === DriverDocumentStatus.APPROVED) {
+          approvedSlots.add(`${doc.documentType}_${doc.side}`);
+        }
+      }
+
+      const approvedCount = approvedSlots.size;
+      const isFullyCompliant = REQUIRED_KYC_SLOTS.every((slot) =>
+        approvedSlots.has(`${slot.documentType}_${slot.side}`)
+      );
+
+      // Compute fleet statistics
+      const trips = record.trips || [];
+      let hasOngoingTrip = false;
+      let activeTripsCount = 0;
+      let completedTripsCount = 0;
+
+      for (const trip of trips) {
+        if (trip.status === 'ONGOING') {
+          hasOngoingTrip = true;
+          activeTripsCount++;
+        } else if (trip.status === 'ASSIGNED') {
+          activeTripsCount++;
+        } else if (trip.status === 'CLOSED') {
+          completedTripsCount++;
+        }
+      }
+
+      return {
+        id: record.id,
+        driverCode: record.driverCode,
+        fullName: record.fullName,
+        phone: record.phone,
+        email: record.email,
+        status: record.status as DriverStatus,
+        district: record.district,
+        pincode: record.pincode,
+        locality: record.locality,
+        vehicleType: record.vehicleType,
+        vehicleNumber: record.vehicleNumber,
+        vehicleModel: record.vehicleModel,
+        createdAt: record.createdAt,
+        updatedAt: record.updatedAt,
+        kycSummary: {
+          totalRequired: REQUIRED_KYC_SLOTS.length,
+          approvedCount,
+          isFullyCompliant,
+        },
+        fleetStats: {
+          hasOngoingTrip,
+          activeTripsCount,
+          completedTripsCount,
+        },
+      };
+    });
+
+    return { drivers, total };
+  }
 }
+
 
 

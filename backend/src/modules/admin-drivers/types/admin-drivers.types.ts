@@ -549,6 +549,89 @@ export interface AdminDriverProfileDetailDto {
 }
 
 // ==============================================================================
+// ADM-011 (US-023): Driver Directory Search, Multi-Filter & Pagination Types
+// ==============================================================================
+
+/**
+ * Permitted sort fields for driver directory queries
+ */
+export type DriverDirectorySortBy =
+  | 'createdAt'
+  | 'updatedAt'
+  | 'fullName'
+  | 'driverCode'
+  | 'status';
+
+/**
+ * Permitted sort orders
+ */
+export type DriverDirectorySortOrder = 'asc' | 'desc';
+
+/**
+ * Validated and coerced query DTO passed into Service and Repository layers
+ */
+export interface DriverDirectoryQueryDto {
+  page: number;
+  limit: number;
+  status?: DriverStatus;
+  vehicleType?: string;
+  district?: string;
+  search?: string;
+  sortBy: DriverDirectorySortBy;
+  sortOrder: DriverDirectorySortOrder;
+}
+
+/**
+ * Dispatcher-enriched item in the Driver Directory listing
+ */
+export interface AdminDriverListItemDto {
+  id: string;
+  driverCode: string;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  status: DriverStatus;
+  district: string | null;
+  pincode: string | null;
+  locality: string | null;
+  vehicleType: string | null;
+  vehicleNumber: string | null;
+  vehicleModel: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  kycSummary: {
+    totalRequired: number;
+    approvedCount: number;
+    isFullyCompliant: boolean;
+  };
+  fleetStats: {
+    hasOngoingTrip: boolean;
+    activeTripsCount: number;
+    completedTripsCount: number;
+  };
+}
+
+/**
+ * Standard pagination metadata block
+ */
+export interface DriverDirectoryPaginationDto {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
+/**
+ * Outbound response payload for GET /api/v1/admin/drivers
+ */
+export interface DriverDirectoryResponseDto {
+  drivers: AdminDriverListItemDto[];
+  pagination: DriverDirectoryPaginationDto;
+}
+
+// ==============================================================================
 // Repository Contract Interface: IAdminDriversRepository
 // ==============================================================================
 
@@ -655,6 +738,13 @@ export interface IAdminDriversRepository {
   activateDriver(
     driverId: string
   ): Promise<{ driver: AdminDriverEntity; previousStatus: DriverStatus; activatedAt: Date }>;
+
+  // ==============================================================================
+  // ADM-011 (US-023): Driver Directory Search, Multi-Filter & Pagination Desk
+  // ==============================================================================
+  findDriversDirectory(
+    query: DriverDirectoryQueryDto
+  ): Promise<{ drivers: AdminDriverListItemDto[]; total: number }>;
 }
 
 // ==============================================================================
@@ -685,6 +775,11 @@ export interface IAdminDriversService {
   suspendDriver(driverId: string, dto: SuspendDriverDto): Promise<SuspendDriverResponseDto>;
   activateDriver(driverId: string): Promise<ActivateDriverResponseDto>;
   getDriverProfile(driverId: string): Promise<AdminDriverProfileDetailDto>;
+
+  // ADM-011: Driver Directory Search & Multi-Filter Desk
+  getDriversDirectory(
+    query: DriverDirectoryQueryDto
+  ): Promise<DriverDirectoryResponseDto>;
 }
 
 // ==============================================================================
@@ -699,4 +794,5 @@ export interface IAdminDriversController {
   suspendDriver(req: Request, res: Response, next?: NextFunction): Promise<void>;
   activateDriver(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getDriverProfile(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  getDriversDirectory(req: Request, res: Response, next?: NextFunction): Promise<void>;
 }

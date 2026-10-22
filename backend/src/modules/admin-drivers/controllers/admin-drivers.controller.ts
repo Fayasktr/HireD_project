@@ -12,6 +12,7 @@
 import { Request, Response, NextFunction } from 'express';
 import {
   DriverDocumentType,
+  DriverDirectoryQueryDto,
   IAdminDriversController,
   IAdminDriversService,
 } from '../types/admin-drivers.types.js';
@@ -186,5 +187,29 @@ export class AdminDriversController implements IAdminDriversController {
       }
     }
   }
+
+  /**
+   * GET /api/v1/admin/drivers
+   * Driver Directory Search, Multi-Filter & Pagination Desk (ADM-011)
+   */
+  public async getDriversDirectory(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const result = await this.service.getDriversDirectory(
+        req.query as unknown as DriverDirectoryQueryDto
+      );
+      sendSuccess(res, result, 'Drivers directory retrieved successfully.', 200);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
 }
+
 

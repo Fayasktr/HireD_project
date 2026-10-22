@@ -24,6 +24,9 @@ import {
   DriverOngoingTripDetailDto,
   SuspendDriverPersistenceInput,
   SuspendDriverPersistenceResult,
+  DriverDirectoryQueryDto,
+  AdminDriverListItemDto,
+  REQUIRED_KYC_SLOTS,
 } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 import { DuplicateError, NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
 
@@ -514,5 +517,133 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
       activatedAt: updated.updatedAt,
     };
   }
+
+  // ==============================================================================
+  // ADM-011 (US-023): Driver Directory Search, Multi-Filter & Pagination Desk
+  // ==============================================================================
+
+  public async findDriversDirectory(
+    query: DriverDirectoryQueryDto
+  ): Promise<{ drivers: AdminDriverListItemDto[]; total: number }> {
+    let list = Array.from(this.drivers.values());
+
+    // 1. Status Filter
+    if (query.status) {
+      list = list.filter((d) => d.status === query.status);
+    }
+
+    // 2. VehicleType Filter (case-insensitive exact match)
+    if (query.vehicleType) {
+      const targetType = query.vehicleType.toLowerCase().trim();
+      list = list.filter(
+        (d) => d.vehicleType && d.vehicleType.toLowerCase().trim() === targetType
+      );
+    }
+
+    // 3. District Filter (case-insensitive exact match)
+    if (query.district) {
+      const targetDist = query.district.toLowerCase().trim();
+      list = list.filter(
+        (d) => d.district && d.district.toLowerCase().trim() === targetDist
+      );
+    }
+
+    // 4. Search Filter (matches fullName, phone, email, driverCode, vehicleNumber)
+    if (query.search && query.search.trim().length > 0) {
+      const term = query.search.toLowerCase().trim();
+      list = list.filter((d) => {
+        const matchName = d.fullName.toLowerCase().includes(term);
+        const matchPhone = d.phone.includes(term);
+        const matchEmail = d.email ? d.email.toLowerCase().includes(term) : false;
+        const matchCode = d.driverCode.toLowerCase().includes(term);
+        const matchVehicle = d.vehicleNumber ? d.vehicleNumber.toLowerCase().includes(term) : false;
+        return matchName || matchPhone || matchEmail || matchCode || matchVehicle;
+      });
+    }
+
+    const total = list.length;
+
+    // 5. Sorting
+    const { sortBy, sortOrder } = query;
+    list.sort((a, b) => {
+      let valA: any = a[sortBy];
+      let valB: any = b[sortBy];
+
+      if (valA instanceof Date) valA = valA.getTime();
+      if (valB instanceof Date) valB = valB.getTime();
+
+      if (typeof valA === 'string') valA = valA.toLowerCase();
+      if (typeof valB === 'string') valB = valB.toLowerCase();
+
+      if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
+      if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
+      return 0;
+    });
+
+    // 6. Pagination Slice
+    const skip = (query.page - 1) * query.limit;
+    const sliced = list.slice(skip, skip + query.limit);
+
+    // 7. Aggregate KYC & Fleet stats mapping
+    const drivers: AdminDriverListItemDto[] = sliced.map((driver) => {
+      // KYC Summary
+      const docs = Array.from(this.documents.values()).filter(
+        (doc) => doc.driverId === driver.id && doc.status === DriverDocumentStatus.APPROVED
+      );
+      const approvedSlotKeys = new Set(docs.map((d) => `${d.documentType}_${d.side}`));
+      const approvedCount = approvedSlotKeys.size;
+      const isFullyCompliant = REQUIRED_KYC_SLOTS.every((s) =>
+        approvedSlotKeys.has(`${s.documentType}_${s.side}`)
+      );
+
+      // Fleet Stats from seededTrips
+      let hasOngoingTrip = false;
+      let activeTripsCount = 0;
+      let completedTripsCount = 0;
+
+      for (const trip of this.seededTrips.values()) {
+        if (trip.driverId === driver.id) {
+          if (trip.status === 'ONGOING') {
+            hasOngoingTrip = true;
+            activeTripsCount++;
+          } else if (trip.status === 'ASSIGNED') {
+            activeTripsCount++;
+          } else if (trip.status === 'CLOSED') {
+            completedTripsCount++;
+          }
+        }
+      }
+
+      return {
+        id: driver.id,
+        driverCode: driver.driverCode,
+        fullName: driver.fullName,
+        phone: driver.phone,
+        email: driver.email,
+        status: driver.status,
+        district: driver.district,
+        pincode: driver.pincode,
+        locality: driver.locality,
+        vehicleType: driver.vehicleType,
+        vehicleNumber: driver.vehicleNumber,
+        vehicleModel: driver.vehicleModel,
+        createdAt: driver.createdAt,
+        updatedAt: driver.updatedAt,
+        kycSummary: {
+          totalRequired: REQUIRED_KYC_SLOTS.length,
+          approvedCount,
+          isFullyCompliant,
+        },
+        fleetStats: {
+          hasOngoingTrip,
+          activeTripsCount,
+          completedTripsCount,
+        },
+      };
+    });
+
+    return { drivers, total };
+  }
 }
+
 

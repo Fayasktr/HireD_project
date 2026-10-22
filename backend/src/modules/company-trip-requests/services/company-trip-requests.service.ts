@@ -119,7 +119,11 @@ export class CompanyTripRequestsService {
       total,
       page,
       limit,
-      totalPages: Math.ceil(total / limit) || 1,
+      totalPages: Math.ceil(
+        (query.status
+          ? (statusCounts[query.status as keyof CompanyTripRequestStatusCounts] ?? items.length)
+          : total) / limit
+      ) || 1,
       statusCounts,
     };
   }

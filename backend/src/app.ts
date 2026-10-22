@@ -27,6 +27,7 @@ import { createAdminStatementsModule, AdminStatementsModule } from './modules/ad
 import { createAdminReportsModule, AdminReportsModule } from './modules/admin-reports/index.js';
 import { createAdminOrdersModule, AdminOrdersModule } from './modules/admin-orders/index.js';
 import { createAdminDriversModule, AdminDriversModule } from './modules/admin-drivers/index.js';
+import { createAdminExpensesModule, AdminExpensesModule } from './modules/admin-expenses/index.js';
 
 export interface AppCustomModules {
   customAuthModule?: AuthModule;
@@ -40,6 +41,7 @@ export interface AppCustomModules {
   customAdminReportsModule?: AdminReportsModule;
   customAdminOrdersModule?: AdminOrdersModule;
   customAdminDriversModule?: AdminDriversModule;
+  customAdminExpensesModule?: AdminExpensesModule;
 }
 
 export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModules): express.Application {
@@ -131,6 +133,10 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use(
     '/api/v1/admin/reports',
     customModules.customAdminReportsModule?.router ?? createAdminReportsModule().router
+  );
+  app.use(
+    '/api/v1/admin/expenses',
+    customModules.customAdminExpensesModule?.router ?? createAdminExpensesModule().router
   );
 
   // Scaffolding Health Check Endpoint (Verifies Database Liveness)

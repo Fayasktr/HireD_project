@@ -26,6 +26,7 @@ import {
   AuthApiError,
   type SetupPasswordPayload,
 } from '../services/authService';
+import { tokenStorage } from '../services/tokenStorage';
 
 // Password Validation Rules according to HireD Auth Spec:
 // - Minimum 10 characters
@@ -121,7 +122,7 @@ export const SetupPasswordForm: React.FC = () => {
   // React Query mutation to activate account and set permanent password
   const setupMutation = useMutation({
     mutationFn: (values: SetupPasswordPayload) => {
-      const activeToken = setupToken || sessionStorage.getItem('hired_setup_token') || '';
+      const activeToken = setupToken || tokenStorage.getSetupToken() || '';
       return setupPasswordApi(values, activeToken);
     },
     onSuccess: (response) => {
@@ -189,7 +190,7 @@ export const SetupPasswordForm: React.FC = () => {
   };
 
   // If user arrives without setup token, offer fallback
-  if (!setupToken && !sessionStorage.getItem('hired_setup_token')) {
+  if (!setupToken && !tokenStorage.getSetupToken()) {
     return (
       <div className="activation-card-container">
         <div className="activation-card">

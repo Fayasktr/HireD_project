@@ -1,4 +1,3 @@
 {
-    "postman.settings.dotenv-detection-notification-visibility": false,
-    "livePreview.defaultPreviewPath": "/dev-notification-console/index.html"
+    "postman.settings.dotenv-detection-notification-visibility": false
 }

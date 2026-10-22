@@ -196,24 +196,8 @@ model Driver {
   tripExpenses          TripExpense[]
   expenseReceiptUploads TripExpenseReceiptUpload[]
   concerns              Concern[]
-  devices               DriverDevice[]
 
   @@map("drivers")
-}
-
-model DriverDevice {
-  id         String    @id @default(uuid()) @db.Uuid
-  driverId   String    @map("driver_id") @db.Uuid
-  fcmToken   String    @unique @map("fcm_token")
-  platform   String    @db.VarChar(10)
-  isActive   Boolean   @default(true) @map("is_active")
-  lastSeenAt DateTime? @map("last_seen_at") @db.Timestamptz(6)
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
-
-  @@index([driverId])
-  @@map("driver_devices")
 }
 
 model DriverAvailability {
@@ -325,6 +309,7 @@ model Order {
   dropLatitude    Decimal?    @map("drop_latitude") @db.Decimal(9, 6)
   dropLongitude   Decimal?    @map("drop_longitude") @db.Decimal(9, 6)
   scheduledAt     DateTime?   @map("scheduled_at") @db.Timestamptz(6)
+  vehicleId       String?     @map("vehicle_id") @db.Uuid
   vehicleNeeded   String?     @map("vehicle_needed") @db.VarChar(100)
   automatic       Boolean     @default(false)
   isElectric      Boolean     @default(false) @map("is_electric")
@@ -337,9 +322,12 @@ model Order {
   updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  vehicle CompanyVehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
   trip    Trip?
 
   @@index([companyId])
+  @@index([vehicleId])
+  @@index([companyId, vehicleId, scheduledAt, status])
   @@index([status, scheduledAt])
   @@map("orders")
 }
@@ -427,6 +415,26 @@ enum CompanyLoginMethod {
   PASSWORD_RESET
 }
 
+enum VehicleCategory {
+  SEDAN
+  SUV
+  LUXURY
+  HATCHBACK
+  VAN
+}
+
+enum VehicleTransmission {
+  AUTOMATIC
+  MANUAL
+}
+
+enum VehicleFuelType {
+  DIESEL
+  PETROL
+  ELECTRIC
+  CNG
+}
+
 model Company {
   id                  String    @id @default(uuid()) @db.Uuid
   companyName         String    @map("company_name") @db.VarChar(200)
@@ -450,11 +458,32 @@ model Company {
   resetTokens   CompanyPasswordResetToken[]
   loginLogs     CompanyLoginLog[]
   orders        Order[]
+  vehicles      CompanyVehicle[]
 
   @@index([companyName])
   @@index([isActive])
   @@index([mustChangePassword])
   @@map("companies")
+}
+
+model CompanyVehicle {
+  id                 String              @id @default(uuid()) @db.Uuid
+  companyId          String              @map("company_id") @db.Uuid
+  makeAndModel       String              @map("make_and_model") @db.VarChar(150)
+  registrationNumber String              @unique @map("registration_number") @db.VarChar(20)
+  transmission       VehicleTransmission
+  fuelType           VehicleFuelType     @map("fuel_type")
+  vehicleType        VehicleCategory     @map("vehicle_type")
+  isAvailable        Boolean             @default(true) @map("is_available")
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime?           @map("deleted_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  orders  Order[]
+
+  @@index([companyId])
+  @@map("company_vehicles")
 }
 
 model CompanyPasskey {

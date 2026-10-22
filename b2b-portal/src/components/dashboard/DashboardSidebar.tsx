@@ -1,7 +1,8 @@
 import React from 'react';
 import {
   LayoutDashboard,
-  Car,
+  CarFront,
+  CirclePlus,
   FileText,
   Navigation,
   RotateCcw,
@@ -21,6 +22,10 @@ export interface DashboardSidebarProps {
   onOpenBooking: () => void;
   isOpenMobile?: boolean;
   onCloseMobile?: () => void;
+  /** Count badge for My Requests nav item */
+  requestsCount?: number;
+  /** Count badge for Fleet & Vehicles nav item */
+  fleetCount?: number;
 }
 
 export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
@@ -29,9 +34,11 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   onOpenBooking,
   isOpenMobile,
   onCloseMobile,
+  requestsCount,
+  fleetCount,
 }) => {
   const handleNavClick = (tabId: string) => {
-    if (tabId === 'book-driver') {
+    if (tabId === 'book-driver' && onOpenBooking) {
       onOpenBooking();
     } else {
       onSelectTab(tabId);
@@ -55,7 +62,11 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       <aside className={`dashboard-sidebar ${isOpenMobile ? 'mobile-open' : ''}`}>
         {/* Brand Row with HireD logo and B2B Partner Pill */}
         <div className="sidebar-brand-row">
-          <div className="flex items-center gap-2">
+          <div
+            className="flex items-center gap-2 cursor-pointer"
+            onClick={() => handleNavClick('dashboard')}
+            title="Go to Dashboard"
+          >
             <HeaderLogo />
             <span className="b2b-partner-badge">B2B Partner</span>
           </div>
@@ -92,9 +103,23 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             onClick={() => handleNavClick('book-driver')}
           >
             <div className="sidebar-nav-left">
-              <Car size={17} />
-              <span>Book a Driver</span>
+              <CirclePlus size={17} />
+              <span>Request a Driver</span>
             </div>
+          </button>
+
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'fleet' ? 'active' : ''}`}
+            onClick={() => handleNavClick('fleet')}
+          >
+            <div className="sidebar-nav-left">
+              <CarFront size={17} />
+              <span>Fleet &amp; Vehicles</span>
+            </div>
+            {typeof fleetCount === 'number' && fleetCount > 0 && (
+              <span className="sidebar-badge badge-blue">{fleetCount}</span>
+            )}
           </button>
 
           <button
@@ -106,7 +131,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <FileText size={17} />
               <span>My Requests</span>
             </div>
-            <span className="sidebar-badge badge-amber">1</span>
+            <span className="sidebar-badge badge-amber">
+              {requestsCount !== undefined ? requestsCount : 1}
+            </span>
           </button>
 
           <button
@@ -156,7 +183,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           >
             <div className="sidebar-nav-left">
               <Users size={17} />
-              <span>Team & Access</span>
+              <span>Team &amp; Access</span>
             </div>
           </button>
 
@@ -189,7 +216,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             className="w-full py-1.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 transition shadow-2xs"
           >
             <HelpCircle size={13} />
-            <span>Help & Support</span>
+            <span>Help &amp; Support</span>
           </button>
 
           <p className="text-[10px] text-slate-400 mt-3 font-mono">HireD Partner Portal v2.0.0</p>

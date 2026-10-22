@@ -1,60 +1,87 @@
-import React, { useState, useEffect, useRef } from 'react';
-import {
-  Search,
-  Bell,
-  HelpCircle,
-  Menu,
-  ChevronDown,
-  LogOut,
-  Building2,
-  CheckCircle2,
-  Plane,
-  Car,
-  FileCheck,
-} from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
+import { HelpCircle, Menu } from 'lucide-react';
+import { useAuthStore } from '../../store/useAuthStore';
+import { tokenStorage } from '../../services/tokenStorage';
+import { resolveRouteTitle } from '../../config/routeRegistry';
+import { TopbarNotificationsMenu } from './TopbarNotificationsMenu';
+import { TopbarUserMenu } from './TopbarUserMenu';
+
+export interface BreadcrumbItem {
+  label: string;
+  active?: boolean;
+}
 
 export interface DashboardTopbarProps {
   companyName: string;
   userRole?: string;
-  searchQuery: string;
-  onSearchChange: (q: string) => void;
+  title?: string;
+  /** Optional breadcrumbs — when provided, replaces the auto-resolved title */
+  breadcrumbs?: BreadcrumbItem[];
+  searchQuery?: string;
+  onSearchChange?: (q: string) => void;
   onSignOut: () => void;
   onToggleMobileMenu: () => void;
   onOpenHelp: () => void;
 }
 
+/**
+ * Dashboard Topbar Presentation Coordinator.
+ * Follows Single Responsibility Principle (SRP) by delegating
+ * route resolution (OCP), notifications, and user session menu to specialized units.
+ */
 export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   companyName,
   userRole = 'Transport Admin',
-  searchQuery,
-  onSearchChange,
+  title,
+  breadcrumbs,
   onSignOut,
   onToggleMobileMenu,
   onOpenHelp,
 }) => {
-  const [showNotifications, setShowNotifications] = useState(false);
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const location = useLocation();
+  const authCompany = useAuthStore((state) => state.company);
+  const authUser = useAuthStore((state) => state.user);
+
+  // Dynamically resolve topbar title based on route metadata registry (OCP compliant)
+  const resolvedTitle = useMemo(() => {
+    return resolveRouteTitle(location.pathname, title);
+  }, [title, location.pathname]);
+
+  // Compute effective company name via auth store, tokenStorage abstraction, or props (DIP compliant)
+  const effectiveCompanyName = useMemo(() => {
+    if (authCompany?.companyName && authCompany.companyName.trim()) {
+      return authCompany.companyName.trim();
+    }
+    if (authUser?.companyName && authUser.companyName.trim()) {
+      return authUser.companyName.trim();
+    }
+    const storedCompany = tokenStorage.getCompanyDetails();
+    if (storedCompany?.companyName && storedCompany.companyName.trim()) {
+      return storedCompany.companyName.trim();
+    }
+    const storedUser = tokenStorage.getUserProfile();
+    if (storedUser?.companyName && storedUser.companyName.trim()) {
+      return storedUser.companyName.trim();
+    }
+    if (companyName && companyName.trim() && companyName !== 'ABC Technologies') {
+      return companyName.trim();
+    }
+    if (authUser?.name && authUser.name.trim()) {
+      return authUser.name.trim();
+    }
+    return companyName && companyName.trim() ? companyName.trim() : 'Company Partner';
+  }, [authCompany, authUser, companyName]);
 
   // Dynamic Date string matching format: "Monday, 4 Oct 2026"
-  const todayFormatted = new Intl.DateTimeFormat('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date());
-
-  // Keyboard shortcut listener for Command/Ctrl + K to focus search
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  const [todayFormatted] = useState(() =>
+    new Intl.DateTimeFormat('en-GB', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }).format(new Date())
+  );
 
   return (
     <header className="dashboard-topbar">
@@ -69,32 +96,32 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
           <Menu size={20} />
         </button>
 
-        <div>
-          <h1 className="topbar-page-title">Operations Dashboard</h1>
-          <p className="topbar-page-date">{todayFormatted}</p>
-        </div>
+        {breadcrumbs && breadcrumbs.length > 0 ? (
+          <div>
+            <nav className="flex items-center gap-1.5 text-xs text-slate-500 font-medium" aria-label="Breadcrumb">
+              {breadcrumbs.map((crumb, idx) => (
+                <React.Fragment key={crumb.label}>
+                  {idx > 0 && <span className="text-slate-300 font-normal">›</span>}
+                  {crumb.active ? (
+                    <span className="font-semibold text-slate-900">{crumb.label}</span>
+                  ) : (
+                    <span className="text-slate-500">{crumb.label}</span>
+                  )}
+                </React.Fragment>
+              ))}
+            </nav>
+            <h1 className="topbar-page-title">{breadcrumbs.find((b) => b.active)?.label ?? resolvedTitle}</h1>
+          </div>
+        ) : (
+          <div>
+            <h1 className="topbar-page-title">{resolvedTitle}</h1>
+            <p className="topbar-page-date">{todayFormatted}</p>
+          </div>
+        )}
       </div>
 
-      {/* Center: Global Search Input */}
-      <div className="topbar-search-wrapper">
-        <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input
-          ref={searchInputRef}
-          type="text"
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search by Trip ID, Booking Ref, Passenger, Destination..."
-          className="topbar-search-input"
-          aria-label="Global search trips and requests"
-        />
-        <span className="topbar-search-shortcut" title="Press ⌘K to search">
-          ⌘ K
-        </span>
-      </div>
-
-      {/* Right: Actions, Notifications, Profile */}
+      {/* Right: Help SLA, Notifications, User Menu */}
       <div className="topbar-right">
-        {/* Help Action */}
         <button
           type="button"
           onClick={onOpenHelp}
@@ -105,146 +132,16 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
           <HelpCircle size={18} />
         </button>
 
-        {/* Notifications Popover Trigger */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setShowNotifications(!showNotifications)}
-            className="btn-icon-topbar"
-            aria-label="3 Unread Notifications"
-          >
-            <Bell size={18} />
-            <span className="notification-count-badge">3</span>
-          </button>
+        {/* Notifications Dropdown (SRP) */}
+        <TopbarNotificationsMenu />
 
-          {showNotifications && (
-            <div
-              className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-50 text-left animate-in fade-in slide-in-from-top-1"
-              role="dialog"
-              aria-label="Notifications"
-            >
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100 px-1">
-                <span className="text-xs font-bold text-slate-800">Operational Updates</span>
-                <span className="text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
-                  3 New
-                </span>
-              </div>
-
-              <div className="divide-y divide-slate-100 text-xs">
-                <div className="py-2.5 px-1 hover:bg-slate-50 rounded-lg cursor-pointer transition">
-                  <div className="flex items-start gap-2.5">
-                    <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600 mt-0.5">
-                      <Car size={13} />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-slate-800">Chauffeur Assigned</p>
-                      <p className="text-slate-500 text-[11px]">
-                        Amit Sharma assigned to #TRP-8490 (Terminal 1)
-                      </p>
-                      <span className="text-[10px] text-slate-400">2 mins ago</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="py-2.5 px-1 hover:bg-slate-50 rounded-lg cursor-pointer transition">
-                  <div className="flex items-start gap-2.5">
-                    <div className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 mt-0.5">
-                      <Plane size={13} />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-slate-800">Flight BA-118 Synced</p>
-                      <p className="text-slate-500 text-[11px]">
-                        Client delegation landed on schedule at BLR.
-                      </p>
-                      <span className="text-[10px] text-slate-400">14 mins ago</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="py-2.5 px-1 hover:bg-slate-50 rounded-lg cursor-pointer transition">
-                  <div className="flex items-start gap-2.5">
-                    <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 mt-0.5">
-                      <FileCheck size={13} />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-slate-800">August Statement Verified</p>
-                      <p className="text-slate-500 text-[11px]">
-                        Two-person administrative audit verified ₹1,28,400.
-                      </p>
-                      <span className="text-[10px] text-slate-400">1 hour ago</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Profile Pill Trigger */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setShowProfileMenu(!showProfileMenu)}
-            className="profile-pill-trigger"
-            aria-expanded={showProfileMenu}
-            aria-label="User account menu"
-          >
-            <div className="profile-avatar-circle">
-              {companyName ? companyName.charAt(0).toUpperCase() : 'A'}
-            </div>
-            <div className="text-left hidden sm:block">
-              <p className="text-xs font-bold text-slate-900 leading-tight">
-                {companyName || 'ABC Technologies'}
-              </p>
-              <p className="text-[10.5px] text-slate-500 leading-tight">{userRole}</p>
-            </div>
-            <ChevronDown size={14} className="text-slate-400 ml-0.5" />
-          </button>
-
-          {showProfileMenu && (
-            <div
-              className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50 animate-in fade-in slide-in-from-top-1"
-              role="menu"
-            >
-              <div className="px-4 py-2 border-b border-slate-100">
-                <p className="text-xs font-bold text-slate-900">{companyName}</p>
-                <div className="flex items-center gap-1 text-[11px] text-emerald-600 font-semibold mt-0.5">
-                  <CheckCircle2 size={11} />
-                  <span>Enterprise SLA Active</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowProfileMenu(false);
-                  const el = document.getElementById('support-section');
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="w-full px-4 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2"
-                role="menuitem"
-              >
-                <Building2 size={14} className="text-slate-400" />
-                <span>Company Operations</span>
-              </button>
-
-              <div className="border-t border-slate-100 my-1" />
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowProfileMenu(false);
-                  onSignOut();
-                }}
-                className="w-full px-4 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2"
-                role="menuitem"
-              >
-                <LogOut size={14} />
-                <span>Sign Out</span>
-              </button>
-            </div>
-          )}
-        </div>
+        {/* User Account & Sign Out Menu (SRP) */}
+        <TopbarUserMenu
+          companyName={effectiveCompanyName}
+          userRole={userRole}
+          userEmail={authUser?.email}
+          onSignOut={onSignOut}
+        />
       </div>
     </header>
   );

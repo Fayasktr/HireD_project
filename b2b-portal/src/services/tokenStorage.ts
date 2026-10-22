@@ -1,4 +1,9 @@
 import type { CompanyDetails, CompanyUser } from '../store/useAuthStore';
+import {
+  defaultStorageProvider,
+  defaultSessionStorageProvider,
+  type IStorageProvider,
+} from './storage/storageProvider';
 
 export const STORAGE_KEYS = {
   ACCESS_TOKEN: 'hired_auth_token',
@@ -7,6 +12,20 @@ export const STORAGE_KEYS = {
   COMPANY_DETAILS: 'hired_company',
   SETUP_TOKEN: 'hired_setup_token',
 } as const;
+
+let activeStorage: IStorageProvider = defaultStorageProvider;
+let activeSessionStorage: IStorageProvider = defaultSessionStorageProvider;
+
+/**
+ * Configure an alternative storage provider (useful for testing or SSR).
+ */
+export function setStorageProvider(provider: IStorageProvider): void {
+  activeStorage = provider;
+}
+
+export function setSessionStorageProvider(provider: IStorageProvider): void {
+  activeSessionStorage = provider;
+}
 
 /**
  * Safely decodes a JWT token payload to inspect claims or expiration.
@@ -49,40 +68,36 @@ export function isJwtExpired(token: string): boolean {
   }
 }
 
-// Proactively purge unneeded keys and sanitize hired_user to contain strictly name and email
-if (typeof window !== 'undefined') {
-  try {
-    // 1. Permanently remove hired_company (address, phone, passkeys, splits, etc. are not stored)
-    localStorage.removeItem(STORAGE_KEYS.COMPANY_DETAILS);
-
-    // 2. Sanitize hired_user so only name and email exist
-    const rawUser = localStorage.getItem(STORAGE_KEYS.USER_PROFILE);
-    if (rawUser) {
-      const parsed = JSON.parse(rawUser);
-      if (parsed && typeof parsed === 'object') {
-        localStorage.setItem(
-          STORAGE_KEYS.USER_PROFILE,
-          JSON.stringify({
-            name: parsed.name || parsed.companyName || '',
-            email: parsed.email || '',
-          })
-        );
-      }
+// Proactively sanitize stored session items safely without discarding company identity
+try {
+  const rawUser = activeStorage.getItem(STORAGE_KEYS.USER_PROFILE);
+  if (rawUser) {
+    const parsed = JSON.parse(rawUser);
+    if (parsed && typeof parsed === 'object') {
+      const companyName = parsed.companyName || parsed.name || '';
+      activeStorage.setItem(
+        STORAGE_KEYS.USER_PROFILE,
+        JSON.stringify({
+          ...parsed,
+          name: parsed.name || companyName,
+          companyName: companyName,
+          email: parsed.email || '',
+        })
+      );
     }
-  } catch {
-    // Safe fallback
   }
+} catch {
+  // Safe fallback
 }
 
 /**
  * Centralized, fault-tolerant token and session storage service.
- * Handles localStorage and sessionStorage access with fallback and exception safety.
+ * Handles storage access with fallback and exception safety conforming to DIP.
  */
 export const tokenStorage = {
   getAccessToken(): string | null {
     try {
-      if (typeof window === 'undefined') return null;
-      const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+      const token = activeStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
       return token && token.trim().length > 0 ? token.trim() : null;
     } catch {
       return null;
@@ -91,19 +106,17 @@ export const tokenStorage = {
 
   setAccessToken(token: string): void {
     try {
-      if (typeof window === 'undefined') return;
       if (token && token.trim().length > 0) {
-        localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, token.trim());
+        activeStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, token.trim());
       }
     } catch (err) {
-      console.warn('[tokenStorage] Unable to save access token to localStorage:', err);
+      console.warn('[tokenStorage] Unable to save access token:', err);
     }
   },
 
   getRefreshToken(): string | null {
     try {
-      if (typeof window === 'undefined') return null;
-      const token = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+      const token = activeStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
       return token && token.trim().length > 0 ? token.trim() : null;
     } catch {
       return null;
@@ -112,25 +125,33 @@ export const tokenStorage = {
 
   setRefreshToken(token: string): void {
     try {
-      if (typeof window === 'undefined') return;
       if (token && token.trim().length > 0) {
-        localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, token.trim());
+        activeStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, token.trim());
       }
     } catch (err) {
-      console.warn('[tokenStorage] Unable to save refresh token to localStorage:', err);
+      console.warn('[tokenStorage] Unable to save refresh token:', err);
     }
   },
 
   getUserProfile(): CompanyUser | null {
     try {
-      if (typeof window === 'undefined') return null;
-      const raw = localStorage.getItem(STORAGE_KEYS.USER_PROFILE);
+      const raw = activeStorage.getItem(STORAGE_KEYS.USER_PROFILE);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return null;
+      const resolvedCompanyName =
+        typeof parsed.companyName === 'string' && parsed.companyName.trim()
+          ? parsed.companyName.trim()
+          : typeof parsed.name === 'string' && parsed.name.trim()
+          ? parsed.name.trim()
+          : undefined;
+
       return {
+        id: typeof parsed.id === 'string' ? parsed.id : undefined,
         email: typeof parsed.email === 'string' ? parsed.email : '',
         name: typeof parsed.name === 'string' ? parsed.name : '',
+        companyName: resolvedCompanyName,
+        role: typeof parsed.role === 'string' ? parsed.role : undefined,
       };
     } catch {
       return null;
@@ -139,38 +160,71 @@ export const tokenStorage = {
 
   setUserProfile(user: CompanyUser): void {
     try {
-      if (typeof window === 'undefined') return;
-      // Strictly store only name and email in localStorage - all other attributes are excluded
-      const minimalUser = {
-        name: user.name || user.companyName || '',
+      const companyName = user.companyName || user.name || '';
+      const profileToStore = {
+        id: user.id || '',
+        name: user.name || companyName,
+        companyName: companyName,
         email: user.email || '',
+        role: user.role || '',
       };
-      localStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(minimalUser));
+      activeStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(profileToStore));
     } catch (err) {
-      console.warn('[tokenStorage] Unable to save user profile to localStorage:', err);
+      console.warn('[tokenStorage] Unable to save user profile:', err);
     }
   },
 
   getCompanyDetails(): CompanyDetails | null {
-    // Company details are queried via API and kept in memory, not stored in localStorage
-    return null;
+    try {
+      const raw = activeStorage.getItem(STORAGE_KEYS.COMPANY_DETAILS);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            id: typeof parsed.id === 'string' ? parsed.id : '',
+            companyName:
+              typeof parsed.companyName === 'string'
+                ? parsed.companyName
+                : typeof parsed.name === 'string'
+                ? parsed.name
+                : '',
+            contactEmail:
+              typeof parsed.contactEmail === 'string'
+                ? parsed.contactEmail
+                : typeof parsed.email === 'string'
+                ? parsed.email
+                : '',
+            isActive: parsed.isActive !== false,
+          };
+        }
+      }
+      return null;
+    } catch {
+      return null;
+    }
   },
 
-  setCompanyDetails(_company: CompanyDetails): void {
-    // Explicitly purge from localStorage to prevent storing unneeded company attributes
+  setCompanyDetails(company: CompanyDetails): void {
     try {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem(STORAGE_KEYS.COMPANY_DETAILS);
+      if (company && typeof company === 'object') {
+        activeStorage.setItem(
+          STORAGE_KEYS.COMPANY_DETAILS,
+          JSON.stringify({
+            id: company.id || '',
+            companyName: company.companyName || '',
+            contactEmail: company.contactEmail || '',
+            isActive: company.isActive !== false,
+          })
+        );
       }
-    } catch {
-      // Ignore
+    } catch (err) {
+      console.warn('[tokenStorage] Unable to save company details:', err);
     }
   },
 
   getSetupToken(): string | null {
     try {
-      if (typeof window === 'undefined') return null;
-      const token = sessionStorage.getItem(STORAGE_KEYS.SETUP_TOKEN);
+      const token = activeSessionStorage.getItem(STORAGE_KEYS.SETUP_TOKEN);
       return token && token.trim().length > 0 ? token.trim() : null;
     } catch {
       return null;
@@ -179,19 +233,17 @@ export const tokenStorage = {
 
   setSetupToken(token: string): void {
     try {
-      if (typeof window === 'undefined') return;
       if (token && token.trim().length > 0) {
-        sessionStorage.setItem(STORAGE_KEYS.SETUP_TOKEN, token.trim());
+        activeSessionStorage.setItem(STORAGE_KEYS.SETUP_TOKEN, token.trim());
       }
     } catch (err) {
-      console.warn('[tokenStorage] Unable to save setup token to sessionStorage:', err);
+      console.warn('[tokenStorage] Unable to save setup token:', err);
     }
   },
 
   clearSetupToken(): void {
     try {
-      if (typeof window === 'undefined') return;
-      sessionStorage.removeItem(STORAGE_KEYS.SETUP_TOKEN);
+      activeSessionStorage.removeItem(STORAGE_KEYS.SETUP_TOKEN);
     } catch {
       // Ignore
     }
@@ -203,12 +255,11 @@ export const tokenStorage = {
    */
   clearAll(): void {
     try {
-      if (typeof window === 'undefined') return;
-      localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
-      localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
-      localStorage.removeItem(STORAGE_KEYS.USER_PROFILE);
-      localStorage.removeItem(STORAGE_KEYS.COMPANY_DETAILS);
-      sessionStorage.removeItem(STORAGE_KEYS.SETUP_TOKEN);
+      activeStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
+      activeStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+      activeStorage.removeItem(STORAGE_KEYS.USER_PROFILE);
+      activeStorage.removeItem(STORAGE_KEYS.COMPANY_DETAILS);
+      activeSessionStorage.removeItem(STORAGE_KEYS.SETUP_TOKEN);
     } catch (err) {
       console.warn('[tokenStorage] Error clearing auth storage keys:', err);
     }

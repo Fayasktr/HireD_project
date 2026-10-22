@@ -1937,6 +1937,331 @@
               }
             }
           ]
+        },
+        {
+          "name": "7. Operational Reports & Executive Dashboards (ADM-040 to ADM-046)",
+          "item": [
+            {
+              "name": "1. Billing Issues & Discrepancies Report (ADM-040)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/reports/billing-issues?issueType=ALL&page=1&limit=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "reports",
+                    "billing-issues"
+                  ],
+                  "query": [
+                    {
+                      "key": "issueType",
+                      "value": "ALL",
+                      "description": "ALL | FARE_OVERRIDE | EXPENSE_OVER_THRESHOLD | SPLIT_MISMATCH | ADMIN_CLOSED_PAYOUT"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Audits trip financial discrepancies, excessive driver expenses, fare overrides, and split mismatches."
+              }
+            },
+            {
+              "name": "2. Driver Delay & SLA Breach Report (ADM-041)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/reports/driver-delays?minDelayMinutes=30&severity=ALL&page=1&limit=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "reports",
+                    "driver-delays"
+                  ],
+                  "query": [
+                    {
+                      "key": "minDelayMinutes",
+                      "value": "30"
+                    },
+                    {
+                      "key": "severity",
+                      "value": "ALL",
+                      "description": "ALL | MODERATE | CRITICAL"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Analyzes driver punctuality, average transit delay minutes, and critical SLA delivery breaches."
+              }
+            },
+            {
+              "name": "3. Client Order Volume & Performance Report (ADM-042)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/reports/client-performance?sortBy=totalOrders&sortOrder=desc&page=1&limit=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "reports",
+                    "client-performance"
+                  ],
+                  "query": [
+                    {
+                      "key": "sortBy",
+                      "value": "totalOrders",
+                      "description": "totalOrders | completionRate | totalSpend | companyName"
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "desc"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Evaluates corporate client account volume, completion rates, cancellation rates, and revenue."
+              }
+            },
+            {
+              "name": "4. Driver Payout & Earnings Report (ADM-043)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/reports/driver-payouts?payoutStatus=ALL&sortBy=netPayable&sortOrder=desc&page=1&limit=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "reports",
+                    "driver-payouts"
+                  ],
+                  "query": [
+                    {
+                      "key": "payoutStatus",
+                      "value": "ALL",
+                      "description": "ALL | CREDITED | PENDING"
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "netPayable",
+                      "description": "grossEarnings | tripsCompleted | netPayable | driverName"
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "desc"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Settlement ledger displaying driver wallet credits, approved expense reimbursements, and pending balances."
+              }
+            },
+            {
+              "name": "5. Central Operational Trip Dashboard (ADM-044)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/reports/trips-summary?date=2026-10-22",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "reports",
+                    "trips-summary"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-10-22",
+                      "description": "YYYY-MM-DD"
+                    }
+                  ]
+                },
+                "description": "Executive real-time operations dashboard with KPI overview cards and 24-hour fleet throughput."
+              }
+            },
+            {
+              "name": "6. Orders Summary & Intake Source Report (ADM-045)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/reports/orders-summary?source=ALL",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "reports",
+                    "orders-summary"
+                  ],
+                  "query": [
+                    {
+                      "key": "source",
+                      "value": "ALL",
+                      "description": "ALL | B2B_PORTAL | PHONE_WHATSAPP"
+                    }
+                  ]
+                },
+                "description": "Channel metrics comparing automated B2B portal bookings vs manual Phone/WhatsApp dispatcher intake."
+              }
+            },
+            {
+              "name": "7. Driver Work Activity & Shift Report (ADM-046)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/reports/driver-work-activity?sortBy=dutyHours&sortOrder=desc&page=1&limit=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "reports",
+                    "driver-work-activity"
+                  ],
+                  "query": [
+                    {
+                      "key": "sortBy",
+                      "value": "dutyHours",
+                      "description": "dutyHours | tripsCompleted | totalKm | successRate | driverName"
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "desc"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Staff productivity audit tracking logged duty hours, kilometers driven, success rates, and on-time compliance."
+              }
+            }
+          ]
         }
       ]
     },

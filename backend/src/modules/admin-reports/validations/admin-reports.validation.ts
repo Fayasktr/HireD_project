@@ -8,7 +8,8 @@
 
 import { z } from 'zod';
 
-const isoDateRegex = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:?\d{2})?)?$/;
+const isoDateRegex =
+  /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?)?$/;
 
 // Common pagination and date schemas
 const basePaginationSchema = {
@@ -31,9 +32,11 @@ const baseDateRangeSchema = {
  * Cross-validator for Date Ranges: ensures endDate >= startDate
  */
 function refineDateRange<T extends { startDate?: string; endDate?: string }>(data: T, ctx: z.RefinementCtx) {
-  if (data.startDate && data.endDate) {
-    const start = new Date(data.startDate).getTime();
-    const end = new Date(data.endDate).getTime();
+  let start: number | undefined;
+  let end: number | undefined;
+
+  if (data.startDate) {
+    start = new Date(data.startDate).getTime();
     if (isNaN(start)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -41,6 +44,10 @@ function refineDateRange<T extends { startDate?: string; endDate?: string }>(dat
         path: ['startDate'],
       });
     }
+  }
+
+  if (data.endDate) {
+    end = new Date(data.endDate).getTime();
     if (isNaN(end)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -48,13 +55,14 @@ function refineDateRange<T extends { startDate?: string; endDate?: string }>(dat
         path: ['endDate'],
       });
     }
-    if (!isNaN(start) && !isNaN(end) && end < start) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'endDate cannot be earlier than startDate',
-        path: ['endDate'],
-      });
-    }
+  }
+
+  if (start !== undefined && end !== undefined && !isNaN(start) && !isNaN(end) && end < start) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'endDate cannot be earlier than startDate',
+      path: ['endDate'],
+    });
   }
 }
 

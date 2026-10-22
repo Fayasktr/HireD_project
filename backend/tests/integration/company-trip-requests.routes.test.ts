@@ -172,6 +172,21 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.data.tripRequests.length).toBe(1);
     expect(res.body.data.pagination.total).toBe(1);
+    expect(res.body.data.tripRequests[0]).toMatchObject({
+      pickupAddress: 'Address A',
+      dropAddress: 'Address B',
+    });
+    expect(res.body.data.tripRequests[0]).not.toHaveProperty('source');
+    expect(res.body.data.tripRequests[0]).not.toHaveProperty('pickupLatitude');
+    expect(res.body.data.tripRequests[0]).not.toHaveProperty('pickupLongitude');
+    expect(res.body.data.tripRequests[0]).not.toHaveProperty('dropLatitude');
+    expect(res.body.data.tripRequests[0]).not.toHaveProperty('dropLongitude');
+    expect(res.body.data.tripRequests[0]).not.toHaveProperty('vehicleId');
+    expect(res.body.data.tripRequests[0]).not.toHaveProperty('vehicleType');
+    expect(res.body.data.tripRequests[0]).not.toHaveProperty('contactName');
+    expect(res.body.data.tripRequests[0]).not.toHaveProperty('contactPhone');
+    expect(res.body.data.tripRequests[0]).not.toHaveProperty('notes');
+    expect(res.body.data.tripRequests[0]).not.toHaveProperty('assignment');
   });
 
   it('filters a vehicle’s requests by date and paginates them with a default page size of five', async () => {
@@ -255,6 +270,19 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       });
 
     const requestId = createdRes.body.data.tripRequest.id;
+    const storedTripRequest = repository.store.get(requestId)!;
+    storedTripRequest.assignment = {
+      tripId: 'trip-internal-id',
+      tripCode: 'TRIP-001',
+      status: 'ASSIGNED',
+      driver: {
+        id: 'driver-internal-id',
+        fullName: 'Alex Driver',
+        phone: '+919876543210',
+        vehicleType: 'sedan',
+        vehicleNumber: 'KL-01-AB-1234',
+      },
+    };
 
     const res = await request(app)
       .get(`/api/v1/company/trip-requests/${requestId}`)
@@ -266,6 +294,22 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.data.tripRequest.pickupAddress).toBe('Address A');
     expect(res.body.data.tripRequest.dropAddress).toBe('Address B');
     expect(res.body.data.tripRequest.isElectric).toBe(true);
+    expect(res.body.data.tripRequest).not.toHaveProperty('source');
+    expect(res.body.data.tripRequest).not.toHaveProperty('companyId');
+    expect(res.body.data.tripRequest).not.toHaveProperty('vehicleId');
+    expect(res.body.data.tripRequest).not.toHaveProperty('vehicleType');
+    expect(res.body.data.tripRequest).not.toHaveProperty('fuelType');
+    expect(res.body.data.tripRequest).not.toHaveProperty('contactName');
+    expect(res.body.data.tripRequest).not.toHaveProperty('contactPhone');
+    expect(res.body.data.tripRequest.assignment).toEqual({
+      status: 'ASSIGNED',
+      driver: { fullName: 'Alex Driver', phone: '+919876543210' },
+    });
+    expect(res.body.data.tripRequest.assignment).not.toHaveProperty('tripId');
+    expect(res.body.data.tripRequest.assignment).not.toHaveProperty('tripCode');
+    expect(res.body.data.tripRequest.assignment.driver).not.toHaveProperty('id');
+    expect(res.body.data.tripRequest.assignment.driver).not.toHaveProperty('vehicleType');
+    expect(res.body.data.tripRequest.assignment.driver).not.toHaveProperty('vehicleNumber');
   });
 
   it('creates, updates, submits, and deletes a draft via API', async () => {

@@ -38,26 +38,17 @@ Authorization: Bearer <companyAccessToken>
 
 ## Assignment Projection
 
-Trip-request responses include a read-only `assignment` field. It is `null` while a request is waiting for dispatch or has only been accepted. Once operations creates the linked trip and assigns a driver, it contains that trip's identifier, status, and the assigned driver's operational contact and vehicle summary.
+For `GET` endpoints, only the single-request detail endpoint includes the read-only `assignment` field. It is `null` while a request is waiting for dispatch or has only been accepted. Once operations creates the linked trip and assigns a driver, it contains the assignment status and the driver's name and phone number. Internal trip/driver identifiers and driver vehicle details are not returned.
 
-This projection is available only through the authenticated company's own list and detail endpoints; it does not grant access to another company's orders or to unassigned drivers.
-
-## Vehicle Specification Projection
-
-When a trip request has a selected company vehicle, response payloads return `transmission` and `fuelType` directly from that vehicle's `company_vehicles` row. These values use the database enum values (for example, `AUTOMATIC` and `ELECTRIC`) and replace the legacy `automatic` and `isElectric` response fields. Both fields are `null` for legacy requests that have no linked company vehicle.
+The paginated list endpoint does not return `assignment`.
 
 ```json
 {
   "assignment": {
-    "tripId": "d338b5f3-c053-4c8f-8b89-ae96bc08e1d1",
-    "tripCode": "B2B-TRIP-ASSIGNED-001",
     "status": "ASSIGNED",
     "driver": {
-      "id": "9f54a371-fd4e-402c-bd9c-a41408e05e2f",
       "fullName": "Demo Driver 2",
-      "phone": "+919900000002",
-      "vehicleType": "SUV",
-      "vehicleNumber": "KA02CD2345"
+      "phone": "+919900000002"
     }
   }
 }
@@ -228,28 +219,19 @@ Authorization: Bearer <companyAccessToken>
     "tripRequests": [
       {
         "id": "7b0a70f4-5fc7-4581-8071-897db674d812",
-        "code": "ORD-MOGV4F-9A2B",
         "code": "ORD-261019-4821",
         "status": "RECEIVED",
-        "source": "B2B_PORTAL",
         "companyId": "c0000000-0000-0000-0000-000000000001",
         "companyName": "Acme Fleet Solutions",
         "tripType": "POINT_TO_POINT",
         "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
-        "pickupLatitude": 9.9312,
-        "pickupLongitude": 76.2673,
         "dropAddress": "Cochin International Airport, Nedumbassery",
-        "dropLatitude": 10.1518,
-        "dropLongitude": 76.393,
         "scheduledAt": "2026-10-25T09:00:00.000Z",
-        "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
         "vehicleMakeAndModel": "Toyota Innova Crysta",
-        "vehicleType": "sedan",
         "transmission": "AUTOMATIC",
         "fuelType": "ELECTRIC",
-        "contactName": null,
-        "contactPhone": null,
-        "notes": "Executive airport transfer",
+        "automatic": true,
+        "isElectric": true,
         "distanceKm": null,
         "etaMinutes": null,
         "createdAt": "2026-10-19T05:00:00.000Z",
@@ -302,11 +284,9 @@ Authorization: Bearer <companyAccessToken>
   "data": {
     "tripRequest": {
       "id": "7b0a70f4-5fc7-4581-8071-897db674d812",
-      "code": "ORD-MOGV4F-9A2B",
       "code": "ORD-261019-4821",
       "status": "RECEIVED",
-      "source": "B2B_PORTAL",
-      "companyId": "c0000000-0000-0000-0000-000000000001",
+      "companyName": "Acme Fleet Solutions",
       "tripType": "POINT_TO_POINT",
       "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
       "pickupLatitude": 9.9312,
@@ -315,15 +295,20 @@ Authorization: Bearer <companyAccessToken>
       "dropLatitude": 10.1518,
       "dropLongitude": 76.393,
       "scheduledAt": "2026-10-25T09:00:00.000Z",
-      "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
-      "vehicleType": "sedan",
+      "vehicleMakeAndModel": "Toyota Innova Crysta",
       "transmission": "AUTOMATIC",
-      "fuelType": "ELECTRIC",
-      "contactName": null,
-      "contactPhone": null,
+      "automatic": true,
+      "isElectric": true,
       "notes": "Executive airport transfer",
       "distanceKm": null,
       "etaMinutes": null,
+      "assignment": {
+        "status": "ASSIGNED",
+        "driver": {
+          "fullName": "Demo Driver 2",
+          "phone": "+919900000002"
+        }
+      },
       "createdAt": "2026-10-19T05:00:00.000Z",
       "updatedAt": "2026-10-19T05:00:00.000Z"
     }

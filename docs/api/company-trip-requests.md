@@ -155,7 +155,6 @@ Content-Type: application/json
   "data": {
     "tripRequest": {
       "id": "7b0a70f4-5fc7-4581-8071-897db674d812",
-      "code": "ORD-MOGV4F-9A2B",
       "code": "ORD-261019-4821",
       "status": "RECEIVED",
       "source": "B2B_PORTAL",
@@ -185,6 +184,49 @@ Content-Type: application/json
     "timestamp": "2026-10-19T05:00:00.050Z",
     "requestId": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
   }
+}
+```
+
+#### Vehicle Availability & Date Scheduling Rules
+
+When a `vehicleId` is provided:
+1. **Current Date Scheduling (`date === today`):** The vehicle must be currently available (`is_available === true`). If the vehicle is currently active on a trip today (`is_available === false`), the request is rejected with a clear domain explanation:
+   - **Status Code:** `400 Bad Request`
+   - **Error Code:** `VEHICLE_UNAVAILABLE`
+   - **Message:** `"The selected vehicle is currently in use today. Please select another vehicle or schedule for a future date."`
+2. **Future Date Scheduling (`date > today`):** If the requested schedule date is tomorrow or later, the vehicle can be scheduled in advance even if it is currently in use today (`is_available === false`). The system validates that there is no existing booking conflict for that vehicle on the requested future date/time.
+3. **Vehicle Ownership & Existence:** If the vehicle ID does not exist, is soft-deleted, or does not belong to the authenticated company, the request is rejected:
+   - **Status Code:** `404 Not Found`
+   - **Error Code:** `VEHICLE_NOT_FOUND`
+   - **Message:** `"The selected company vehicle was not found or has been removed."`
+
+#### Error Responses
+
+##### Vehicle In Use Today (`400 Bad Request`)
+```json
+{
+  "success": false,
+  "statusCode": 400,
+  "error": {
+    "code": "VEHICLE_UNAVAILABLE",
+    "message": "The selected vehicle is currently in use today. Please select another vehicle or schedule for a future date.",
+    "details": null
+  },
+  "timestamp": "2026-10-23T01:00:00.000Z"
+}
+```
+
+##### Vehicle Not Found (`404 Not Found`)
+```json
+{
+  "success": false,
+  "statusCode": 404,
+  "error": {
+    "code": "VEHICLE_NOT_FOUND",
+    "message": "The selected company vehicle was not found or has been removed.",
+    "details": null
+  },
+  "timestamp": "2026-10-23T01:00:00.000Z"
 }
 ```
 
@@ -605,6 +647,11 @@ All fields are optional. Any provided fields will update the existing request:
 | `contactName` | `string` | No | Max 150 characters | Updated contact person name |
 | `contactPhone` | `string` | No | Max 30 characters | Updated contact phone number |
 
+#### Business Rules & Validation
+- **Driver Assignment Guard:** If an order has been assigned to a driver (`assignment !== null`), editing is rejected with `400 Bad Request` (`Cannot modify a trip request that has already been assigned to a driver.`).
+- **Status State Machine:** Only requests in `RECEIVED` status can be updated. Requests in `ACCEPTED`, `CANCELLED`, or `REJECTED` return `400 Bad Request`.
+- **Vehicle Availability Check:** If `date`, `time`, or `vehicleId` is changed, vehicle schedule overlap is validated against existing active orders (`RECEIVED` or `ACCEPTED`). Conflicts return `409 Conflict`.
+
 #### Response (`200 OK`)
 ```json
 {
@@ -640,9 +687,9 @@ All fields are optional. Any provided fields will update the existing request:
 
 ---
 
-### 11. Delete Submitted Trip Request (`DELETE /api/v1/company/trip-requests/:id`)
+### 11. Cancel / Delete Submitted Trip Request (`DELETE /api/v1/company/trip-requests/:id`)
 
-Deletes an unaccepted submitted trip request. Cannot be used on drafts (use `DELETE /api/v1/company/trip-requests/drafts/:id`) or requests that have already been accepted or assigned to an active trip.
+Cancels an unassigned submitted trip request by updating its status to `CANCELLED` (soft cancellation, no hard delete). Requests that have already been assigned to a driver cannot be cancelled or deleted. Cannot be used on drafts (use `DELETE /api/v1/company/trip-requests/drafts/:id`) or requests that have already been accepted or cancelled.
 
 ```http
 DELETE /api/v1/company/trip-requests/:id
@@ -652,16 +699,39 @@ Authorization: Bearer <companyAccessToken>
 #### Path Parameters
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `id` | `UUID` | **Yes** | Unique identifier of the trip request to delete |
+| `id` | `UUID` | **Yes** | Unique identifier of the trip request to cancel |
+
+#### Business Rules & Validation
+- **Driver Assignment Guard:** If an order has been assigned to a driver (`assignment !== null`), cancellation is rejected with `400 Bad Request` (`Cannot cancel a trip request that has already been assigned to a driver.`).
+- **Status State Machine:** Only requests in `RECEIVED` status can be cancelled. Requests in `ACCEPTED` or `CANCELLED` return `400 Bad Request`.
+- **Soft Delete Semantics:** Does not hard-delete the database record. The order status is transitioned to `CANCELLED`, preserving complete audit history while immediately freeing up the company vehicle for subsequent bookings.
 
 #### Response (`200 OK`)
 ```json
 {
   "success": true,
   "statusCode": 200,
-  "message": "Trip request deleted successfully",
+  "message": "Your driver request has been cancelled.",
   "data": {
-    "deleted": true
+    "deleted": true,
+    "cancelled": true,
+    "tripRequest": {
+      "id": "c64b0a48-5057-40e5-99f2-8171fdeb8130",
+      "code": "ORD-261022-0042",
+      "companyId": "c0000000-0000-0000-0000-000000000001",
+      "status": "CANCELLED",
+      "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
+      "pickupLatitude": 9.9312,
+      "pickupLongitude": 76.2673,
+      "dropAddress": "Cochin International Airport (COK), Nedumbassery",
+      "dropLatitude": 10.1556,
+      "dropLongitude": 76.3914,
+      "scheduledAt": "2026-10-24T14:30:00.000Z",
+      "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
+      "notes": "Flight departure at 18:00",
+      "createdAt": "2026-10-22T08:00:00.000Z",
+      "updatedAt": "2026-10-22T09:15:00.000Z"
+    }
   }
 }
 ```

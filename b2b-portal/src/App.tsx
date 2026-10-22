@@ -13,9 +13,10 @@ export const App: React.FC = () => {
         defaultOptions: {
           queries: {
             retry: 1,
-            staleTime: 5 * 60 * 1000,
+            staleTime: Infinity,
             refetchOnWindowFocus: false,
             refetchOnReconnect: false,
+            refetchOnMount: false,
           },
         },
       })

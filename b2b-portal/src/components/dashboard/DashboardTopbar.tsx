@@ -7,10 +7,17 @@ import { resolveRouteTitle } from '../../config/routeRegistry';
 import { TopbarNotificationsMenu } from './TopbarNotificationsMenu';
 import { TopbarUserMenu } from './TopbarUserMenu';
 
+export interface BreadcrumbItem {
+  label: string;
+  active?: boolean;
+}
+
 export interface DashboardTopbarProps {
   companyName: string;
   userRole?: string;
   title?: string;
+  /** Optional breadcrumbs — when provided, replaces the auto-resolved title */
+  breadcrumbs?: BreadcrumbItem[];
   searchQuery?: string;
   onSearchChange?: (q: string) => void;
   onSignOut: () => void;
@@ -27,6 +34,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   companyName,
   userRole = 'Transport Admin',
   title,
+  breadcrumbs,
   onSignOut,
   onToggleMobileMenu,
   onOpenHelp,
@@ -88,10 +96,28 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
           <Menu size={20} />
         </button>
 
-        <div>
-          <h1 className="topbar-page-title">{resolvedTitle}</h1>
-          <p className="topbar-page-date">{todayFormatted}</p>
-        </div>
+        {breadcrumbs && breadcrumbs.length > 0 ? (
+          <div>
+            <nav className="flex items-center gap-1.5 text-xs text-slate-500 font-medium" aria-label="Breadcrumb">
+              {breadcrumbs.map((crumb, idx) => (
+                <React.Fragment key={crumb.label}>
+                  {idx > 0 && <span className="text-slate-300 font-normal">›</span>}
+                  {crumb.active ? (
+                    <span className="font-semibold text-slate-900">{crumb.label}</span>
+                  ) : (
+                    <span className="text-slate-500">{crumb.label}</span>
+                  )}
+                </React.Fragment>
+              ))}
+            </nav>
+            <h1 className="topbar-page-title">{breadcrumbs.find((b) => b.active)?.label ?? resolvedTitle}</h1>
+          </div>
+        ) : (
+          <div>
+            <h1 className="topbar-page-title">{resolvedTitle}</h1>
+            <p className="topbar-page-date">{todayFormatted}</p>
+          </div>
+        )}
       </div>
 
       {/* Right: Help SLA, Notifications, User Menu */}

@@ -438,6 +438,8 @@ export const BookDriverPage: React.FC = () => {
       navigate(ROUTES.DASHBOARD);
     } else if (tab === 'book-driver') {
       // already on book-driver
+    } else if (tab === 'requests') {
+      navigate(ROUTES.MY_REQUESTS);
     } else {
       navigate(ROUTES.DASHBOARD);
       if (tab === 'requests') {

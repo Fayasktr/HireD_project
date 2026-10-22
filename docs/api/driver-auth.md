@@ -419,7 +419,8 @@ Authorization: Bearer <accessToken>
 ```
 
 The response contains safe driver details, such as the driver's ID, code, name, email, phone,
-account status, saved location, and vehicle details. It never includes a password hash, access
-token, refresh token, or onboarding token.
+account status, public `profileImageUrl`, saved location, and vehicle details. `profileImageUrl`
+is `null` until the driver completes a profile-picture upload. It never includes a password hash,
+access token, refresh token, or onboarding token.
 
 Missing, invalid, or expired access tokens return HTTP `401`. Suspended drivers return HTTP `403`.

@@ -311,6 +311,7 @@ It returns the currently authenticated driver, never a driver ID provided by the
     "email": "driver@example.com",
     "phone": "+919999999999",
     "status": "ACTIVE",
+    "profileImageUrl": "https://hired-driver-profile.s3.ap-south-1.amazonaws.com/driver-profile-images/...",
     "district": "Ernakulam",
     "pincode": "682030",
     "locality": "Kakkanad",
@@ -321,8 +322,10 @@ It returns the currently authenticated driver, never a driver ID provided by the
 }
 ```
 
-Location and vehicle fields are `null` until saved. This endpoint rejects missing, invalid, or
-expired access tokens with `401`; it returns `403` if the driver has since been suspended.
+Location, vehicle, and `profileImageUrl` fields are `null` until saved. This endpoint rejects
+missing, invalid, or expired access tokens with `401`; it returns `403` if the driver has since
+been suspended. For the profile-picture direct-upload flow, see
+[`driver-details.md`](./driver-details.md#profile-picture).
 
 ## 6. Onboarding flow
 

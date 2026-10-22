@@ -298,6 +298,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       ACCEPTED: 1,
       REJECTED: 0,
       CANCELLED: 0,
+      COMPLETED: 0,
     });
 
     const receivedList = await service.listTripRequests(companyId, {
@@ -305,7 +306,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       limit: 10,
       status: OrderStatus.RECEIVED,
     });
-    expect(receivedList.total).toBe(1);
+    expect(receivedList.total).toBe(2);
+    expect(receivedList.items.length).toBe(1);
     expect(receivedList.statusCounts).toEqual(list.statusCounts);
   });
 

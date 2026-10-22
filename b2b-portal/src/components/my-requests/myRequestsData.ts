@@ -327,7 +327,7 @@ export const STATUS_TAB_TO_API_STATUS: Record<string, string | undefined> = {
   REJECTED: 'REJECTED',
   CANCELLED: 'CANCELLED',
   DRIVER_ASSIGNED: 'ACCEPTED', // alias for backward compatibility
-  COMPLETED: undefined,
+  COMPLETED: 'COMPLETED',
   DRAFT: undefined,
 };
 

@@ -314,6 +314,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         ACCEPTED: 0,
         REJECTED: 0,
         CANCELLED: 0,
+        COMPLETED: 0,
       },
     });
 
@@ -324,6 +325,68 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(paginated.status).toBe(200);
     expect(paginated.body.data.tripRequests).toHaveLength(5);
     expect(paginated.body.data.pagination.limit).toBe(5);
+  });
+
+  it('keeps pagination.total as total non-draft orders independent of active status filter', async () => {
+    const schedule = getFutureSchedule();
+
+    // Create 1 RECEIVED order
+    await repository.create({
+      code: 'ORD-TOTAL-REC',
+      companyId,
+      status: OrderStatus.RECEIVED,
+      source: OrderSource.B2B_PORTAL,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Pickup Rec',
+      dropAddress: 'Drop Rec',
+      scheduledAt: new Date(`${schedule.date}T10:00:00`),
+    });
+
+    // Create 1 CANCELLED order
+    await repository.create({
+      code: 'ORD-TOTAL-CAN',
+      companyId,
+      status: OrderStatus.CANCELLED,
+      source: OrderSource.B2B_PORTAL,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Pickup Can',
+      dropAddress: 'Drop Can',
+      scheduledAt: new Date(`${schedule.date}T11:00:00`),
+    });
+
+    // Create 1 DRAFT (must be excluded from total)
+    await repository.create({
+      code: 'ORD-TOTAL-DFT',
+      companyId,
+      status: OrderStatus.DRAFT,
+      source: OrderSource.B2B_PORTAL,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Pickup Dft',
+      dropAddress: 'Drop Dft',
+      scheduledAt: new Date(`${schedule.date}T12:00:00`),
+    });
+
+    // Filter by CANCELLED
+    const cancelledRes = await request(app)
+      .get('/api/v1/company/trip-requests?status=CANCELLED')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(cancelledRes.status).toBe(200);
+    expect(cancelledRes.body.data.tripRequests.every((r: any) => r.status === 'CANCELLED')).toBe(true);
+    // total must reflect all non-draft orders for the company (not just cancelled, and excluding drafts)
+    expect(cancelledRes.body.data.pagination.total).toBeGreaterThanOrEqual(2);
+    expect(cancelledRes.body.data.pagination.statusCounts).toHaveProperty('CANCELLED');
+    expect(cancelledRes.body.data.pagination.statusCounts).toHaveProperty('COMPLETED');
+    expect(cancelledRes.body.data.pagination.statusCounts.CANCELLED).toBeGreaterThanOrEqual(1);
+
+    // Filter by RECEIVED
+    const receivedRes = await request(app)
+      .get('/api/v1/company/trip-requests?status=RECEIVED')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(receivedRes.status).toBe(200);
+    expect(receivedRes.body.data.tripRequests.every((r: any) => r.status === 'RECEIVED')).toBe(true);
+    expect(receivedRes.body.data.pagination.total).toBe(cancelledRes.body.data.pagination.total);
   });
 
   it('retrieves single trip request by id with 200', async () => {

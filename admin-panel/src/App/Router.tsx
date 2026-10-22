@@ -1,5 +1,16 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom'
-import { LOGIN, DASHBOARD, ORDERS, COMPANIES, B2B_ACCOUNTS, SET_PASSWORD, ADMINS, LANDING_ROUTE } from '@/Lib/Constants'
+import {
+  LOGIN,
+  DASHBOARD,
+  ORDERS,
+  COMPANIES,
+  B2B_ACCOUNTS,
+  DRIVERS,
+  DRIVER_ONBOARDING,
+  SET_PASSWORD,
+  ADMINS,
+  LANDING_ROUTE,
+} from '@/Lib/Constants'
 import { LoginPage } from '@/Features/Auth/Pages/LoginPage'
 import { SetPasswordPage } from '@/Features/Auth/Pages/SetPasswordPage'
 import { GuestOnly, RequireAuth, RequireSuperAdmin } from '@/Features/Auth/Guards'
@@ -8,6 +19,8 @@ import { DashboardPage } from '@/Components/Layout/DashboardPage'
 import { OrdersPage } from '@/Components/Layout/OrdersPage'
 import { AdminManagementPage } from '@/Features/AdminManagement/Pages/AdminManagementPage'
 import { B2BAccountsPage } from '@/Features/B2B/Pages/B2BAccountsPage'
+import { DriverDirectoryPage } from '@/Features/Drivers/Pages/DriverDirectoryPage'
+import { DriverOnboardingPage } from '@/Features/Drivers/Pages/DriverOnboardingPage'
 import { NotFoundPage } from '@/Components/Layout/NotFoundPage'
 
 export const routes: RouteObject[] = [
@@ -49,6 +62,14 @@ export const routes: RouteObject[] = [
           {
             path: B2B_ACCOUNTS,
             element: <B2BAccountsPage />,
+          },
+          {
+            path: DRIVERS,
+            element: <DriverDirectoryPage />,
+          },
+          {
+            path: DRIVER_ONBOARDING,
+            element: <DriverOnboardingPage />,
           },
           {
             element: <RequireSuperAdmin />,

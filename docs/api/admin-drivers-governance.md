@@ -14,6 +14,7 @@ The Admin Driver Governance Desk allows operations dispatchers and administrator
 ### Included User Stories:
 - **`ADM-007` (`US-018`) — Walk-In Driver Manual Registration:** Enables administrators to register walk-in drivers arriving at field dispatch centers, automatically generating collision-resistant driver identifiers (`DRV-YYYYMMDD-XXXX`), provisioning high-entropy temporary credentials, and queuing the driver profile in `PENDING_ONBOARDING` state for document collection and KYC review.
 - **`ADM-008` (`US-019`) — Driver KYC Document Inspection & Verification Desk:** Enables administrators to inspect submitted driver onboarding compliance documents across the mandatory 6 KYC slots and review each slot (`APPROVED` or `REJECTED`). Automatically promotes the driver from `PENDING_ONBOARDING` or `PENDING_REVIEW` to `ACTIVE` once all 6 slots are approved.
+- **`ADM-009` (`US-020`) — Driver Account Suspension & Status Transition Desk:** Enables administrators to manage driver lifecycle transitions, enforce safety suspensions (verifying 0 active ongoing haul trips in progress, requiring a mandatory suspension reason >= 10 chars, and immediately revoking all active authentication session refresh tokens), and govern manual reactivations (enforcing full 6-slot KYC compliance before restoring to `ACTIVE`).
 
 ---
 
@@ -24,6 +25,7 @@ The Admin Driver Governance Desk allows operations dispatchers and administrator
 | `POST` | `/api/v1/admin/drivers` | Walk-In Driver Manual Registration | Operations Admin / Dispatcher | `201`, `400`, `401`, `409`, `500` |
 | `GET` | `/api/v1/admin/drivers/:id/documents` | Inspect Driver KYC Documents & Compliance Desk | Operations Admin / Dispatcher | `200`, `400`, `404`, `500` |
 | `PATCH` | `/api/v1/admin/drivers/:id/documents/:docType` | Review KYC Document Slot & Atomic Promotion | Operations Admin / Dispatcher | `200`, `400`, `401`, `404`, `500` |
+| `PATCH` | `/api/v1/admin/drivers/:id/status` | Driver Account Suspension & Status Transition Desk | Operations Admin / Dispatcher | `200`, `400`, `401`, `404`, `500` |
 
 ---
 
@@ -368,6 +370,201 @@ The endpoint incorporates anti-bot honeypot protection. Do **NOT** send `_hp_com
 
 ---
 
+### 4.3 Driver Account Suspension & Status Transition Desk (ADM-009 / US-020)
+
+Governs manual lifecycle state transitions of drivers across the network, including disciplinary/safety suspensions and compliance activations.
+
+- **HTTP Method:** `PATCH`
+- **Route:** `/api/v1/admin/drivers/:id/status`
+- **Content-Type:** `application/json`
+
+#### 4.3.1 Security & Bot Protection (Honeypot)
+The endpoint incorporates anti-bot honeypot protection. Do **NOT** send or populate any of the following fields in legitimate requests:
+- `_hp_company_url`, `_hp_website`, `_hp_fax_number`, `website_url_hp`
+*Submitting a non-empty value triggers an artificial 2,500ms tarpit delay followed by HTTP 401 `INVALID_CREDENTIALS`.*
+
+#### 4.3.2 URL Parameters
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `:id` | `string` | **Yes** | Valid Driver UUIDv4 (`driverIdParamSchema`). |
+
+#### 4.3.3 Request Body Schema (`UpdateDriverStatusDto`)
+
+```json
+{
+  "status": "SUSPENDED",
+  "reason": "Repeated safety policy violations reported by shippers on Bangalore-Chennai route."
+}
+```
+
+##### Field Constraints & Validation Rules:
+| Field | Type | Required | Constraints & Invariants |
+|---|---|---|---|
+| `status` | `enum` | **Yes** | Must be one of `DriverStatus`: `PENDING_ONBOARDING`, `PENDING_REVIEW`, `ACTIVE`, `SUSPENDED`. |
+| `reason` | `string` | **Conditional** | **Mandatory** when `status === "SUSPENDED"` (min 10, max 1000 characters). Whitespace trimmed. Optional or null when activating. |
+
+> **Security Rule (Strict Validation):** Unknown or unrecognized attributes are strictly prohibited (`.strict()`) and will be rejected with `400 VALIDATION_ERROR`.
+
+#### 4.3.4 Domain Invariants & State Machine Rules
+1. **Driver Existence (404):** Driver must exist in the database.
+2. **Idempotency Guard (400):** If the driver is already in the target status (e.g. `SUSPENDED -> SUSPENDED` or `ACTIVE -> ACTIVE`), request is rejected with `Driver is already in status <STATUS>`. Also checked inside database transaction to guard against concurrent bursts.
+3. **Suspension Safety & In-Transit Haul Check (400):** If driver has any active ongoing trips in progress (`status: ASSIGNED` or `status: ONGOING`), suspension is strictly rejected with `Cannot suspend driver with active ongoing trip in progress. Reassign or complete trip first.`
+4. **Session Token Invalidation:** When transitioning to `SUSPENDED`, all active driver authentication sessions in `driver_refresh_tokens` are atomically revoked (`isRevoked: true`).
+5. **Activation KYC Compliance Verification (400):** Transitioning to `ACTIVE` requires all 6 mandatory KYC document slots (`PCC_SINGLE`, `PAN_SINGLE`, `AADHAAR_FRONT`, `AADHAAR_BACK`, `DRIVING_LICENCE_FRONT`, `DRIVING_LICENCE_BACK`) to be in `APPROVED` status.
+6. **Regressive Transition Block (400):** Transitions backward into `PENDING_ONBOARDING` or from `ACTIVE` back into `PENDING_REVIEW` are strictly forbidden.
+7. **Relational ACID Transaction:** All updates (driver status, document audits, session revocations) execute inside an atomic `prisma.$transaction`.
+
+#### 4.3.5 Response Envelopes
+
+##### Success Response — Suspension (`200 OK`):
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Driver status updated successfully.",
+  "data": {
+    "driver": {
+      "id": "c1f7a421-4f10-4f51-b072-0045f2bb3821",
+      "driverCode": "DRV-20261021-0001",
+      "fullName": "Ramesh Kumar",
+      "phone": "+919876543210",
+      "email": "ramesh.kumar@example.com",
+      "district": "Bengaluru Urban",
+      "pincode": "560001",
+      "locality": "Shivajinagar",
+      "vehicleType": "Tata Ace",
+      "vehicleNumber": "KA01AB1234",
+      "vehicleModel": "2022 Diesel 1.5L",
+      "status": "SUSPENDED",
+      "createdAt": "2026-10-21T21:40:00.000Z",
+      "updatedAt": "2026-10-21T23:45:00.000Z"
+    },
+    "previousStatus": "ACTIVE",
+    "newStatus": "SUSPENDED",
+    "reason": "Repeated safety policy violations reported by shippers on Bangalore-Chennai route.",
+    "sessionsRevokedCount": 3,
+    "updatedAt": "2026-10-21T23:45:00.000Z"
+  },
+  "meta": {
+    "timestamp": "2026-10-21T23:45:00.000Z",
+    "requestId": "4d9e1122-89af-4389-9a22-498bfe192804"
+  }
+}
+```
+
+##### Success Response — Activation (`200 OK`):
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Driver status updated successfully.",
+  "data": {
+    "driver": {
+      "id": "c1f7a421-4f10-4f51-b072-0045f2bb3821",
+      "driverCode": "DRV-20261021-0001",
+      "fullName": "Ramesh Kumar",
+      "phone": "+919876543210",
+      "email": "ramesh.kumar@example.com",
+      "district": "Bengaluru Urban",
+      "pincode": "560001",
+      "locality": "Shivajinagar",
+      "vehicleType": "Tata Ace",
+      "vehicleNumber": "KA01AB1234",
+      "vehicleModel": "2022 Diesel 1.5L",
+      "status": "ACTIVE",
+      "createdAt": "2026-10-21T21:40:00.000Z",
+      "updatedAt": "2026-10-21T23:48:00.000Z"
+    },
+    "previousStatus": "SUSPENDED",
+    "newStatus": "ACTIVE",
+    "reason": "Driver completed mandatory safety retraining course and penalty period elapsed.",
+    "sessionsRevokedCount": 0,
+    "updatedAt": "2026-10-21T23:48:00.000Z"
+  },
+  "meta": {
+    "timestamp": "2026-10-21T23:48:00.000Z",
+    "requestId": "3d9e1122-89af-4389-9a22-498bfe192805"
+  }
+}
+```
+
+##### Error Responses
+
+###### 400 Bad Request — Active Ongoing Trip Haul in Progress:
+```json
+{
+  "success": false,
+  "statusCode": 400,
+  "error": {
+    "code": "BAD_REQUEST",
+    "message": "Cannot suspend driver with active ongoing trip in progress. Reassign or complete trip first.",
+    "details": null
+  },
+  "meta": {
+    "timestamp": "2026-10-21T23:45:01.000Z",
+    "requestId": "2d9e1122-89af-4389-9a22-498bfe192806"
+  }
+}
+```
+
+###### 400 Bad Request — Incomplete KYC Compliance on Activation:
+```json
+{
+  "success": false,
+  "statusCode": 400,
+  "error": {
+    "code": "BAD_REQUEST",
+    "message": "Cannot activate driver: All 6 mandatory KYC document slots must be approved first. Missing: PCC_SINGLE, DRIVING_LICENCE_BACK",
+    "details": null
+  },
+  "meta": {
+    "timestamp": "2026-10-21T23:45:02.000Z",
+    "requestId": "1d9e1122-89af-4389-9a22-498bfe192807"
+  }
+}
+```
+
+###### 400 Bad Request — Missing Suspension Reason:
+```json
+{
+  "success": false,
+  "statusCode": 400,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Suspension reason is mandatory and must be at least 10 characters long.",
+    "details": [
+      {
+        "field": "reason",
+        "message": "Suspension reason is mandatory and must be at least 10 characters long."
+      }
+    ]
+  },
+  "meta": {
+    "timestamp": "2026-10-21T23:45:03.000Z",
+    "requestId": "0d9e1122-89af-4389-9a22-498bfe192808"
+  }
+}
+```
+
+###### 404 Not Found — Driver Not Found:
+```json
+{
+  "success": false,
+  "statusCode": 404,
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Driver not found: e2000000-0000-0000-0000-000000000000",
+    "details": null
+  },
+  "meta": {
+    "timestamp": "2026-10-21T23:45:04.000Z",
+    "requestId": "9c9e1122-89af-4389-9a22-498bfe192809"
+  }
+}
+```
+
+---
+
 ## 5. Integration Client Examples
 
 ### 5.1 cURL Examples
@@ -396,6 +593,26 @@ curl -X PATCH http://localhost:5000/api/v1/admin/drivers/c1f7a421-4f10-4f51-b072
     "side": "SINGLE",
     "status": "REJECTED",
     "rejectionReason": "PAN card photo is unreadable and cardholder name does not match profile."
+  }'
+```
+
+#### Suspend Driver (Safety Violation):
+```bash
+curl -X PATCH http://localhost:5000/api/v1/admin/drivers/c1f7a421-4f10-4f51-b072-0045f2bb3821/status \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status": "SUSPENDED",
+    "reason": "Repeated safety policy violations reported by shippers on Bangalore-Chennai route."
+  }'
+```
+
+#### Reactivate Suspended Driver:
+```bash
+curl -X PATCH http://localhost:5000/api/v1/admin/drivers/c1f7a421-4f10-4f51-b072-0045f2bb3821/status \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status": "ACTIVE",
+    "reason": "Driver completed mandatory safety retraining course and penalty period elapsed."
   }'
 ```
 
@@ -433,6 +650,20 @@ export interface KYCOverviewResponse {
   };
 }
 
+export interface UpdateDriverStatusResponse {
+  success: boolean;
+  statusCode: number;
+  message: string;
+  data: {
+    driver: any;
+    previousStatus: string;
+    newStatus: string;
+    reason: string | null;
+    sessionsRevokedCount?: number;
+    updatedAt: string;
+  };
+}
+
 export async function fetchDriverKYCDocuments(driverId: string): Promise<KYCOverviewResponse> {
   const response = await axios.get<KYCOverviewResponse>(
     `/api/v1/admin/drivers/${driverId}/documents`
@@ -447,6 +678,20 @@ export async function reviewDriverKYCDocument(
 ) {
   const response = await axios.patch(
     `/api/v1/admin/drivers/${driverId}/documents/${docType}`,
+    payload,
+    {
+      headers: { 'Content-Type': 'application/json' },
+    }
+  );
+  return response.data;
+}
+
+export async function updateDriverStatus(
+  driverId: string,
+  payload: { status: 'PENDING_ONBOARDING' | 'PENDING_REVIEW' | 'ACTIVE' | 'SUSPENDED'; reason?: string | null }
+): Promise<UpdateDriverStatusResponse> {
+  const response = await axios.patch<UpdateDriverStatusResponse>(
+    `/api/v1/admin/drivers/${driverId}/status`,
     payload,
     {
       headers: { 'Content-Type': 'application/json' },

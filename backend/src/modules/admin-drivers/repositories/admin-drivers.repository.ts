@@ -22,7 +22,7 @@ import {
   UpdateDriverStatusPersistenceInput,
   UpdateDriverStatusPersistenceResult,
 } from '../types/admin-drivers.types.js';
-import { DuplicateError, NotFoundError } from '../../../shared/errors/app.error.js';
+import { DuplicateError, NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
 
 export class PrismaAdminDriversRepository implements IAdminDriversRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -274,6 +274,9 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
       }
 
       const previousStatus = existing.status as DriverStatus;
+      if (previousStatus === input.targetStatus) {
+        throw new BadRequestError(`Driver is already in ${input.targetStatus} status.`);
+      }
 
       // 2. Revoke sessions if target is SUSPENDED
       let revokedSessionsCount = 0;

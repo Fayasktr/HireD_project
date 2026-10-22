@@ -279,6 +279,10 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
       throw new NotFoundError('Driver', input.driverId);
     }
 
+    if (existing.status === input.targetStatus) {
+      throw new BadRequestError(`Driver is already in ${input.targetStatus} status.`);
+    }
+
     const previousStatus = existing.status;
     let revokedSessionsCount = 0;
 

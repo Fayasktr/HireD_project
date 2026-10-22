@@ -491,10 +491,10 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     ).rejects.toThrow(BadRequestError);
   });
 
-  it('deletes a submitted trip request successfully', async () => {
+  it('cancels a submitted trip request successfully by updating status to CANCELLED without hard delete', async () => {
     const schedule = getFutureSchedule();
     const created = await service.createTripRequest(companyId, {
-      pickupAddress: 'Address To Delete',
+      pickupAddress: 'Address To Cancel',
       pickupLatitude: 9.93,
       pickupLongitude: 76.26,
       dropAddress: 'Address B',
@@ -507,10 +507,50 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       isElectric: true,
     });
 
-    const deleted = await service.deleteTripRequest(companyId, created.id);
-    expect(deleted).toBe(true);
+    const cancelled = await service.deleteTripRequest(companyId, created.id);
+    expect(cancelled.status).toBe(OrderStatus.CANCELLED);
 
-    await expect(service.getTripRequestById(companyId, created.id)).rejects.toThrow(NotFoundError);
+    const fetched = await service.getTripRequestById(companyId, created.id);
+    expect(fetched.status).toBe(OrderStatus.CANCELLED);
+  });
+
+  it('fails to update or cancel trip request if already assigned to a driver', async () => {
+    const schedule = getFutureSchedule();
+    const created = await service.createTripRequest(companyId, {
+      pickupAddress: 'Address A',
+      pickupLatitude: 9.93,
+      pickupLongitude: 76.26,
+      dropAddress: 'Address B',
+      dropLatitude: 10.01,
+      dropLongitude: 76.34,
+      date: schedule.date,
+      time: schedule.time,
+      vehicleType: 'sedan',
+      automatic: true,
+      isElectric: true,
+    });
+
+    const stored = repository.store.get(created.id)!;
+    stored.assignment = {
+      tripId: 'trip-1',
+      tripCode: 'TRP-1',
+      status: 'ASSIGNED',
+      driver: {
+        id: 'driver-1',
+        fullName: 'John Driver',
+        phone: '+919876543210',
+        vehicleType: 'sedan',
+        vehicleNumber: 'KA-01-AB-1234',
+      },
+    };
+
+    await expect(
+      service.updateTripRequest(companyId, created.id, { pickupAddress: 'New Address' })
+    ).rejects.toThrow('Cannot modify a trip request that has already been assigned to a driver.');
+
+    await expect(
+      service.deleteTripRequest(companyId, created.id)
+    ).rejects.toThrow('Cannot cancel a trip request that has already been assigned to a driver.');
   });
 
   it('fails to delete trip request if draft or already accepted', async () => {
@@ -541,6 +581,33 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     await expect(
       service.deleteTripRequest(companyId, created.id)
     ).rejects.toThrow(BadRequestError);
+  });
+
+  it('rejects modifying or cancelling an already cancelled trip request', async () => {
+    const schedule = getFutureSchedule();
+    const created = await service.createTripRequest(companyId, {
+      pickupAddress: 'Address To Cancel Once',
+      pickupLatitude: 9.93,
+      pickupLongitude: 76.26,
+      dropAddress: 'Address B',
+      dropLatitude: 10.01,
+      dropLongitude: 76.34,
+      date: schedule.date,
+      time: schedule.time,
+      vehicleType: 'sedan',
+      automatic: true,
+      isElectric: true,
+    });
+
+    await service.deleteTripRequest(companyId, created.id);
+
+    await expect(
+      service.deleteTripRequest(companyId, created.id)
+    ).rejects.toThrow('Trip request has already been cancelled.');
+
+    await expect(
+      service.updateTripRequest(companyId, created.id, { pickupAddress: 'New Address' })
+    ).rejects.toThrow('Cancelled trip requests cannot be modified.');
   });
 
   describe('Vehicle Date Availability & Error Response Invariants', () => {

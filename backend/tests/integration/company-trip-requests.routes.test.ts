@@ -604,7 +604,56 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     const getRes = await request(app)
       .get('/api/v1/company/trip-requests/' + requestId)
       .set('Authorization', 'Bearer ' + token);
-    expect(getRes.status).toBe(404);
+    expect(getRes.status).toBe(200);
+    expect(getRes.body.data.tripRequest.status).toBe('CANCELLED');
+  });
+
+  it('rejects PUT /:id and DELETE /:id with 400 if trip request has already been assigned to a driver', async () => {
+    const schedule = getFutureSchedule();
+    const orderRes = await request(app)
+      .post('/api/v1/company/trip-requests')
+      .set('Authorization', 'Bearer ' + token)
+      .send({
+        tripType: 'point to point',
+        pickupAddress: 'Pickup Place Assigned',
+        pickupLatitude: 12.97,
+        pickupLongitude: 77.59,
+        dropAddress: 'Drop Place Assigned',
+        dropLatitude: 13.08,
+        dropLongitude: 80.27,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'sedan',
+        automatic: true,
+        isElectric: true,
+      });
+    const orderId = orderRes.body.data.tripRequest.id;
+    const stored = repository.store.get(orderId)!;
+    stored.assignment = {
+      tripId: 'trip-internal-id',
+      tripCode: 'TRIP-001',
+      status: 'ASSIGNED',
+      driver: {
+        id: 'driver-internal-id',
+        fullName: 'Alex Driver',
+        phone: '+919876543210',
+        vehicleType: 'sedan',
+        vehicleNumber: 'KL-01-AB-1234',
+      },
+    };
+
+    const putRes = await request(app)
+      .put('/api/v1/company/trip-requests/' + orderId)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ pickupAddress: 'Cannot Change Address' });
+    expect(putRes.status).toBe(400);
+    expect(putRes.body.error.message).toBe('Cannot modify a trip request that has already been assigned to a driver.');
+
+    const deleteRes = await request(app)
+      .delete('/api/v1/company/trip-requests/' + orderId)
+      .set('Authorization', 'Bearer ' + token);
+    expect(deleteRes.status).toBe(400);
+    expect(deleteRes.body.error.message).toBe('Cannot cancel a trip request that has already been assigned to a driver.');
   });
 
   it('rejects DELETE /:id with 400 if trip request is a draft or already accepted', async () => {

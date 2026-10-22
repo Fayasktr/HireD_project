@@ -1,6 +1,6 @@
 import argon2 from 'argon2';
 import dotenv from 'dotenv';
-import { DriverStatus, OrderStatus, PrismaClient, TripStatus } from '@prisma/client';
+import { DriverStatus, OrderSource, OrderStatus, PrismaClient, TripStatus } from '@prisma/client';
 
 dotenv.config({ path: new URL('../.env', import.meta.url) });
 
@@ -22,7 +22,7 @@ async function main() {
     throw new Error('This assignment seed requires NODE_ENV=development.');
   }
 
-  const order = await prisma.order.findUnique({
+  let order = await prisma.order.findUnique({
     where: { code: orderCode },
     include: {
       trip: { include: { driver: { select: { driverCode: true, fullName: true } } } },
@@ -30,8 +30,34 @@ async function main() {
     },
   });
 
+  let createdOrder = false;
   if (!order) {
-    throw new Error(`Order ${orderCode} was not found in the local database.`);
+    const scheduledAt = new Date(Date.now() + 24 * 60 * 60_000);
+    order = await prisma.order.create({
+      data: {
+        code: orderCode,
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.B2B_PORTAL,
+        scheduledAt,
+        pickupAddress: 'Koramangala 5th Block, Bengaluru',
+        pickupLatitude: 12.9352,
+        pickupLongitude: 77.6245,
+        dropAddress: 'Kempegowda International Airport, Bengaluru',
+        dropLatitude: 13.1986,
+        dropLongitude: 77.7066,
+        vehicleNeeded: 'SUV',
+        contactName: 'Local B2B Assignment Contact',
+        contactPhone: '+919900000203',
+        notes: 'Development-only order created for driver-assignment testing.',
+        distanceKm: 42.5,
+        etaMinutes: 85,
+      },
+      include: {
+        trip: { include: { driver: { select: { driverCode: true, fullName: true } } } },
+        vehicle: { select: { vehicleType: true } },
+      },
+    });
+    createdOrder = true;
   }
 
   if (order.trip) {
@@ -42,6 +68,7 @@ async function main() {
       tripStatus: order.trip.status,
       driverCode: order.trip.driver.driverCode,
       driverName: order.trip.driver.fullName,
+      createdOrder,
       changed: false,
     }, null, 2));
     return;
@@ -141,6 +168,7 @@ async function main() {
     tripStatus: assignment.trip.status,
     driverCode: assignment.trip.driver.driverCode,
     driverName: assignment.trip.driver.fullName,
+    createdOrder,
     createdSeedDriver,
     changed: true,
   }, null, 2));

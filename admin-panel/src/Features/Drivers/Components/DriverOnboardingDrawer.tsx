@@ -9,11 +9,13 @@ import {
   ExternalLink,
   ShieldCheck,
   AlertTriangle,
+  Eye,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Alert } from '@/Components/Ui/Alert'
 import { useApproveDocument, useActivateDriver } from '../Hooks/UseDriverQueries'
 import { RejectDocumentModal } from './RejectDocumentModal'
+import { DocumentViewerModal } from './DocumentViewerModal'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import type { Driver, DriverDocumentItem, DriverDocumentType, DriverDocumentSide } from '../Types'
 
@@ -76,6 +78,8 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
 }) => {
   const [rejectModalDoc, setRejectModalDoc] = useState<DriverDocumentItem | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [viewingDoc, setViewingDoc] = useState<DriverDocumentItem | null>(null)
+  const [isDocModalOpen, setIsDocModalOpen] = useState(false)
 
   const approveMutation = useApproveDocument()
   const activateMutation = useActivateDriver()
@@ -139,7 +143,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
         <div className="p-6 border-b border-border flex items-start justify-between bg-surface shrink-0">
           <div>
             <div className="flex items-center gap-2.5">
-              <span className="font-mono text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-md border border-indigo-200">
+              <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-1 rounded-md border border-purple-200">
                 {driver.driverCode}
               </span>
               <span
@@ -180,7 +184,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
           {/* Quick Summary Strip: Vehicle & Preferred Location */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 bg-gray-50/80 rounded-2xl border border-border text-xs">
             <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-lg bg-indigo-100/70 text-indigo-700 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-purple-100 text-primary flex items-center justify-center shrink-0">
                 <Car className="w-4 h-4" />
               </div>
               <div>
@@ -203,19 +207,19 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
           </div>
 
           {/* Verification Progress Bar */}
-          <div className="p-4 bg-indigo-50/60 border border-indigo-200/80 rounded-2xl">
+          <div className="p-4 bg-purple-50/60 border border-purple-200/80 rounded-2xl">
             <div className="flex items-center justify-between text-xs mb-2">
-              <span className="font-bold text-indigo-950 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-indigo-600" />
+              <span className="font-bold text-primary-dark flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-primary" />
                 KYC Verification Checklist
               </span>
-              <span className="font-bold text-indigo-700">
+              <span className="font-bold text-primary">
                 {approvedCount} of 6 Documents Approved
               </span>
             </div>
-            <div className="w-full bg-indigo-200/50 h-2 rounded-full overflow-hidden">
+            <div className="w-full bg-purple-200/50 h-2 rounded-full overflow-hidden">
               <div
-                className="bg-indigo-600 h-full rounded-full transition-all duration-300"
+                className="bg-primary h-full rounded-full transition-all duration-300"
                 style={{ width: `${(approvedCount / 6) * 100}%` }}
               />
             </div>
@@ -270,17 +274,30 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
                       </div>
                     </div>
 
-                    {/* View Document Link */}
+                    {/* View Document Action */}
                     {doc?.viewUrl && (
-                      <a
-                        href={doc.viewUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-2.5 py-1.5 rounded-lg border border-indigo-200 transition-colors shrink-0"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        View File
-                      </a>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setViewingDoc(doc)
+                            setIsDocModalOpen(true)
+                          }}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark bg-purple-50 hover:bg-purple-100 px-2.5 py-1.5 rounded-lg border border-purple-200 transition-colors cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          View File
+                        </button>
+                        <a
+                          href={doc.viewUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-1.5 text-text-muted hover:text-primary hover:bg-page rounded-lg transition-colors"
+                          title="Open original file in new tab"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
                     )}
                   </div>
 
@@ -383,6 +400,17 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
         onSuccess={() => {
           setRejectModalDoc(null)
           onSuccess?.()
+        }}
+      />
+
+      {/* Document Inspection & Preview Modal */}
+      <DocumentViewerModal
+        documentItem={viewingDoc}
+        driverName={driver.fullName}
+        isOpen={isDocModalOpen}
+        onClose={() => {
+          setIsDocModalOpen(false)
+          setViewingDoc(null)
         }}
       />
     </>

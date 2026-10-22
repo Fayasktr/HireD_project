@@ -160,6 +160,23 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       expect(screen.getByText('Verified KYC Document Compliance')).toBeInTheDocument()
       expect(screen.getAllByText('Verified').length).toBeGreaterThan(0)
 
+      // Test inspecting a verified document in the modal viewer
+      const viewDocButtons = screen.getAllByRole('button', { name: /View Document/i })
+      expect(viewDocButtons.length).toBeGreaterThan(0)
+      await user.click(viewDocButtons[0])
+
+      // Document modal opens showing document preview and file details
+      expect(await screen.findByText('Verified document for driver Sunil Kulkarni')).toBeInTheDocument()
+      const docModal = screen.getByText('Verified document for driver Sunil Kulkarni').closest('[role="dialog"]') as HTMLElement
+      expect(within(docModal).getByRole('link', { name: /Open Original/i })).toBeInTheDocument()
+
+      // Close document preview modal
+      const closeDocModalBtn = within(docModal).getByRole('button', { name: 'Close' })
+      await user.click(closeDocModalBtn)
+      await waitFor(() => {
+        expect(screen.queryByText('Verified document for driver Sunil Kulkarni')).not.toBeInTheDocument()
+      })
+
       // Check Availability & Shifts tab
       const calendarTab = screen.getByRole('button', { name: /Availability & Shifts/i })
       await user.click(calendarTab)

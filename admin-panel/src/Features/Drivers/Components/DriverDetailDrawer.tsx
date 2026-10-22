@@ -9,11 +9,15 @@ import {
   Star,
   XCircle,
   AlertTriangle,
+  Eye,
+  ExternalLink,
+  FileText,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { SuspendDriverModal } from './SuspendDriverModal'
 import { ReactivateDriverModal } from './ReactivateDriverModal'
-import type { Driver } from '../Types'
+import { DocumentViewerModal } from './DocumentViewerModal'
+import type { Driver, DriverDocumentItem } from '../Types'
 
 interface DriverDetailDrawerProps {
   driver: Driver | null
@@ -31,6 +35,8 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'KYC' | 'CALENDAR'>('OVERVIEW')
   const [isSuspendModalOpen, setIsSuspendModalOpen] = useState(false)
   const [isReactivateModalOpen, setIsReactivateModalOpen] = useState(false)
+  const [viewingDoc, setViewingDoc] = useState<DriverDocumentItem | null>(null)
+  const [isDocModalOpen, setIsDocModalOpen] = useState(false)
 
   if (!isOpen || !driver) return null
 
@@ -53,12 +59,12 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
         {/* Header */}
         <div className="p-6 border-b border-border flex items-start justify-between bg-surface shrink-0">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white font-bold text-base flex items-center justify-center shadow-xs">
+            <div className="w-12 h-12 rounded-2xl bg-primary text-white font-bold text-base flex items-center justify-center shadow-xs">
               {driver.fullName.slice(0, 2).toUpperCase()}
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-mono text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-md border border-indigo-200">
+                <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
                   {driver.driverCode}
                 </span>
                 <span
@@ -109,7 +115,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                 onClick={() => setActiveTab(tab.id as typeof activeTab)}
                 className={`py-3 px-4 text-xs font-bold transition-all border-b-2 cursor-pointer ${
                   isActive
-                    ? 'border-indigo-600 text-indigo-600'
+                    ? 'border-primary text-primary'
                     : 'border-transparent text-text-muted hover:text-text'
                 }`}
               >
@@ -138,7 +144,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                 </div>
                 <div className="p-3.5 bg-gray-50 rounded-xl border border-border text-center">
                   <span className="text-[10px] font-semibold uppercase text-text-muted">Wallet Balance</span>
-                  <p className="text-lg font-bold text-indigo-600 mt-0.5">
+                  <p className="text-lg font-bold text-primary mt-0.5">
                     ₹{driver.walletBalance?.toLocaleString('en-IN') || '0'}
                   </p>
                 </div>
@@ -168,7 +174,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                   </div>
                   <div>
                     <span className="text-text-muted">Vehicle Registration:</span>
-                    <p className="font-mono font-bold text-indigo-600 mt-0.5">{driver.vehicleNumber || 'KL-07-XX-0000'}</p>
+                    <p className="font-mono font-bold text-primary mt-0.5">{driver.vehicleNumber || 'KL-07-XX-0000'}</p>
                   </div>
                   <div>
                     <span className="text-text-muted">Model Specification:</span>
@@ -213,39 +219,80 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
 
           {activeTab === 'KYC' && (
             <div className="space-y-4">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-gray-400" />
-                Verified KYC Document Compliance
-              </h3>
-
-              <div className="space-y-2.5">
-                {(driver.documents || []).map((doc) => (
-                  <div
-                    key={doc.id}
-                    className="p-3.5 bg-surface border border-border rounded-xl flex items-center justify-between text-xs"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-text">
-                          {doc.documentType.replace(/_/g, ' ')} ({doc.side})
-                        </span>
-                        <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.2 rounded-full border border-emerald-200">
-                          Verified
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-text-muted mt-0.5 font-mono">
-                        {doc.originalFileName || 'verified_document.pdf'}
-                      </p>
-                    </div>
-
-                    <div className="text-right">
-                      <span className="text-[11px] text-text-muted block">
-                        Reviewed: {doc.reviewedAt ? new Date(doc.reviewedAt).toLocaleDateString('en-IN') : 'Approved'}
-                      </span>
-                    </div>
-                  </div>
-                ))}
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  Verified KYC Document Compliance
+                </h3>
+                <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                  {driver.documents?.length || 0}/6 Verified
+                </span>
               </div>
+
+              {driver.documents && driver.documents.length > 0 ? (
+                <div className="space-y-3">
+                  {driver.documents.map((doc) => (
+                    <div
+                      key={doc.id}
+                      className="p-4 bg-surface border border-border rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-2xs hover:border-primary/30 transition-all"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-text text-sm">
+                            {doc.documentType.replace(/_/g, ' ')} ({doc.side})
+                          </span>
+                          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 uppercase tracking-wider inline-flex items-center gap-1">
+                            <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                            Verified
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 text-text-muted text-[11px] mt-1 font-mono">
+                          <span className="truncate">{doc.originalFileName || 'verified_document.pdf'}</span>
+                          {doc.sizeBytes && (
+                            <span>• {(doc.sizeBytes / 1024).toFixed(0)} KB</span>
+                          )}
+                          {doc.reviewedAt && (
+                            <span className="font-sans">• Approved {new Date(doc.reviewedAt).toLocaleDateString('en-IN')}</span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Action buttons to view/inspect document */}
+                      <div className="flex items-center gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            setViewingDoc(doc)
+                            setIsDocModalOpen(true)
+                          }}
+                          className="text-xs font-semibold hover:bg-purple-50 hover:text-primary hover:border-purple-200 cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5 mr-1 text-primary" />
+                          View Document
+                        </Button>
+
+                        {doc.viewUrl && (
+                          <a
+                            href={doc.viewUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-text-muted hover:text-primary p-2 rounded-lg hover:bg-page transition-colors"
+                            title="Open original file in new tab"
+                          >
+                            <ExternalLink className="w-4 h-4" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center p-8 bg-gray-50 rounded-xl border border-border text-text-muted space-y-2">
+                  <FileText className="w-8 h-8 mx-auto text-gray-400" />
+                  <p className="text-xs font-medium">No verified KYC documents attached to this driver profile.</p>
+                </div>
+              )}
             </div>
           )}
 
@@ -290,9 +337,9 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                     {driver.tripAssignedDates.map((date) => (
                       <span
                         key={date}
-                        className="px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5"
+                        className="px-2.5 py-1 bg-purple-50 text-primary border border-purple-200 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5"
                       >
-                        <Clock className="w-3.5 h-3.5 text-indigo-500" />
+                        <Clock className="w-3.5 h-3.5 text-primary" />
                         {date}
                       </span>
                     ))}
@@ -353,6 +400,17 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
         onSuccess={() => {
           setIsReactivateModalOpen(false)
           onSuccess?.()
+        }}
+      />
+
+      {/* Verified Document Preview & Inspection Modal */}
+      <DocumentViewerModal
+        documentItem={viewingDoc}
+        driverName={driver.fullName}
+        isOpen={isDocModalOpen}
+        onClose={() => {
+          setIsDocModalOpen(false)
+          setViewingDoc(null)
         }}
       />
     </>

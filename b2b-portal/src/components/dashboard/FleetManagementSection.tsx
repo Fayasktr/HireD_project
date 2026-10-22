@@ -347,40 +347,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
 
   return (
     <div className="fleet-view-container">
-      {/* 1. Header Banner */}
-      <div className="fleet-header-banner">
-        <div className="fleet-header-left">
-          <div className="fleet-header-icon">
-            <CarFront size={22} />
-          </div>
-          <div>
-            <div className="fleet-header-title-row">
-              <h1 className="fleet-header-title">Corporate Fleet Management</h1>
-              <span className="fleet-header-badge">
-                {hasActiveFilters ? `${totalMatching} Matching` : `${stats.total} Vehicles`}
-              </span>
-            </div>
-            <p className="fleet-header-subtitle">
-              Register, monitor, and assign company-owned &amp; leased vehicles for instant chauffeur dispatch.
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleOpenAdd}
-          className="fleet-add-btn"
-          id="btn-add-new-vehicle"
-          aria-label="Add New Corporate Vehicle"
-        >
-          <span className="fleet-add-btn-icon" aria-hidden="true">
-            <Plus size={15} strokeWidth={2.8} />
-          </span>
-          <span>Add New Vehicle</span>
-        </button>
-      </div>
-
-      {/* 2. Fleet KPI Summary Cards (Minimal, Focused & Compact) */}
+      {/* 1. Fleet KPI Summary Cards (Minimal, Focused & Compact) */}
       <section className="kpi-cards-grid kpi-3-cols" aria-label="Fleet Key Performance Indicators">
         {/* Total Registered Vehicles */}
         <div className="fleet-stat-card">
@@ -451,8 +418,8 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
             )}
           </div>
 
-          {/* Filter Trigger Button & Reset */}
-          <div className="flex items-center gap-2">
+          {/* Right-aligned Toolbar Actions: Filters, Reset & Add New Vehicle */}
+          <div className="fleet-toolbar-actions">
             {/* Filter Trigger Button */}
             <button
               type="button"
@@ -481,6 +448,20 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                 <span>Reset</span>
               </button>
             )}
+
+            {/* Add New Vehicle Button */}
+            <button
+              type="button"
+              onClick={handleOpenAdd}
+              className="fleet-add-btn"
+              id="btn-add-new-vehicle"
+              aria-label="Add New Corporate Vehicle"
+            >
+              <span className="fleet-add-btn-icon" aria-hidden="true">
+                <Plus size={15} strokeWidth={2.8} />
+              </span>
+              <span>Add New Vehicle</span>
+            </button>
           </div>
         </div>
 

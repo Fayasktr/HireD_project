@@ -5,7 +5,6 @@ import {
   Plus,
   Search,
   Calendar,
-  Download,
   Car,
   AlertCircle,
   RotateCw,
@@ -24,6 +23,7 @@ import {
   TripRequestApiError,
   type GetTripRequestsQueryParams,
 } from '../services/tripRequestService';
+import { formatDateDMY, getTodayDateString } from '../utils/dateUtils';
 
 // Layout shell components
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
@@ -37,6 +37,7 @@ import { RequestCard } from '../components/my-requests/RequestCard';
 import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDrawer';
 import { EditTripRequestModal } from '../components/my-requests/EditTripRequestModal';
 import { DeleteTripRequestModal } from '../components/my-requests/DeleteTripRequestModal';
+import { StatusFilterDropdown } from '../components/my-requests/StatusFilterDropdown';
 import {
   RequestFiltersDrawer,
   type FilterValues,
@@ -68,8 +69,14 @@ import '../components/my-requests/myRequests.css';
  * - Interface Segregation: Modular parameter and response contracts.
  * - Dependency Inversion: Interacts with API and state through abstract React Query hooks.
  */
-// Pure helper for date filtering outside component render cycle
-const getTodayDateString = (): string => new Date().toISOString().slice(0, 10);
+
+const STATUS_DISPLAY_LABELS: Record<string, string> = {
+  PENDING_REVIEW: 'Pending',
+  IN_PROGRESS: 'In Progress',
+  COMPLETED: 'Completed',
+  REJECTED: 'Rejected',
+  CANCELLED: 'Cancelled',
+};
 
 export const MyRequestsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -140,6 +147,7 @@ export const MyRequestsPage: React.FC = () => {
 
   // Active filters count for toolbar badge
   const activeFilterCount =
+    (selectedStatusTab !== 'ALL' ? 1 : 0) +
     (appliedFilters.vehicleId ? 1 : 0) +
     (effectiveDate ? 1 : 0) +
     (appliedFilters.pageSize !== 5 ? 1 : 0);
@@ -196,6 +204,7 @@ export const MyRequestsPage: React.FC = () => {
     all: serverPagination.total,
     pendingReview: statusCounts?.RECEIVED ?? 0,
     inProgress: statusCounts?.ACCEPTED ?? 0,
+    completed: (statusCounts as any)?.COMPLETED ?? 0,
     rejected: statusCounts?.REJECTED ?? 0,
     cancelled: statusCounts?.CANCELLED ?? 0,
   };
@@ -282,30 +291,6 @@ export const MyRequestsPage: React.FC = () => {
     setEditTarget(req);
   };
 
-  const handleExportCSV = () => {
-    if (displayedRequests.length === 0) {
-      toast.error('No requests available to export.', 'Export Error');
-      return;
-    }
-
-    const headers = 'Request ID,Type,Status,Pickup Location,Destination,Scheduled Time,Vehicle\n';
-    const rows = displayedRequests
-      .map(
-        (r) =>
-          `"${r.refCode}","${r.tripTypeDisplay}","${r.statusDisplay}","${r.origin.address.replace(/"/g, '""')}","${r.destination.address.replace(/"/g, '""')}","${r.scheduledDateLabel}","${r.vehicle.name}"`
-      )
-      .join('\n');
-
-    const blob = new Blob([headers + rows], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `hired-requests-${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success('Transportation requests exported to CSV.', 'Export Complete');
-  };
 
   // Called when user hits "Apply & View" inside the RequestFiltersDrawer
   const handleApplyFilters = (newFilters: FilterValues) => {
@@ -315,6 +300,7 @@ export const MyRequestsPage: React.FC = () => {
   };
 
   const handleResetAllFilters = () => {
+    setSelectedStatusTab('ALL');
     setAppliedFilters({
       vehicleId: '',
       dateFilterMode: 'all',
@@ -351,30 +337,6 @@ export const MyRequestsPage: React.FC = () => {
         {/* Content Container */}
         <main className="dashboard-content-container">
           <div className="requests-page-container">
-            {/* Header Section */}
-            <div className="requests-header-row">
-              <div className="requests-title-group">
-                <div className="requests-title-with-badge">
-                  <h1 className="requests-main-title">My Transportation Requests</h1>
-                  <span className="live-feed-pill">
-                    <span className="pulse-dot" /> Live Feed
-                  </span>
-                </div>
-                <p className="requests-subtitle">
-                  Monitor booking approvals, executive driver assignments, and trip status in real time.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                className="btn-book-driver-cta"
-                onClick={() => navigate(ROUTES.BOOK_DRIVER)}
-              >
-                <Plus size={16} />
-                <span>Book a Driver</span>
-              </button>
-            </div>
-
             {/* Search and Action Filters Toolbar */}
             <div className="requests-toolbar-card">
               <div className="requests-search-box">
@@ -405,6 +367,16 @@ export const MyRequestsPage: React.FC = () => {
               </div>
 
               <div className="requests-toolbar-actions">
+                {/* Status Filter Dropdown Field */}
+                <StatusFilterDropdown
+                  selectedStatus={selectedStatusTab}
+                  onChange={(status) => {
+                    setSelectedStatusTab(status);
+                    setCurrentPage(1);
+                  }}
+                  counts={tabCount}
+                />
+
                 {/* Filter Side Section Trigger Button */}
                 <button
                   type="button"
@@ -428,14 +400,14 @@ export const MyRequestsPage: React.FC = () => {
                   )}
                 </button>
 
-                {/* Export CSV */}
+                {/* Book a Driver CTA */}
                 <button
                   type="button"
-                  className="btn-toolbar-control"
-                  onClick={handleExportCSV}
+                  className="btn-book-driver-cta"
+                  onClick={() => navigate(ROUTES.BOOK_DRIVER)}
                 >
-                  <Download size={14} className="text-slate-500" />
-                  <span>Export CSV</span>
+                  <Plus size={15} />
+                  <span>Book a Driver</span>
                 </button>
               </div>
             </div>
@@ -446,6 +418,24 @@ export const MyRequestsPage: React.FC = () => {
                 <span className="text-slate-500 font-semibold text-[11px] uppercase tracking-wider">
                   Active Filters:
                 </span>
+                {selectedStatusTab !== 'ALL' && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-indigo-700 border border-indigo-200 rounded-lg shadow-2xs font-medium">
+                    <span>
+                      Status: {STATUS_DISPLAY_LABELS[selectedStatusTab] || selectedStatusTab}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedStatusTab('ALL');
+                        setCurrentPage(1);
+                      }}
+                      className="hover:text-rose-600 cursor-pointer ml-0.5"
+                      title="Clear status filter"
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                )}
                 {selectedVehicle && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-indigo-700 border border-indigo-200 rounded-lg shadow-2xs font-medium">
                     <Car size={12} className="text-indigo-500" />
@@ -469,7 +459,7 @@ export const MyRequestsPage: React.FC = () => {
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-indigo-700 border border-indigo-200 rounded-lg shadow-2xs font-medium">
                     <Calendar size={12} className="text-indigo-500" />
                     <span>
-                      Date: {effectiveDate === getTodayDateString() ? `Today (${effectiveDate})` : effectiveDate}
+                      Date: {effectiveDate === getTodayDateString() ? `Today (${formatDateDMY(effectiveDate)})` : formatDateDMY(effectiveDate)}
                     </span>
                     <button
                       type="button"
@@ -514,84 +504,7 @@ export const MyRequestsPage: React.FC = () => {
               </div>
             )}
 
-            {/* 4. Status Filter Tabs Bar (Mapped to API query status) */}
-            <div className="requests-status-tabs-container">
-              <button
-                type="button"
-                className={`requests-status-tab-btn ${selectedStatusTab === 'ALL' ? 'active' : ''}`}
-                onClick={() => {
-                  setSelectedStatusTab('ALL');
-                  setCurrentPage(1);
-                }}
-              >
-                <span>All Requests</span>
-                <span className="tab-count-badge badge-blue">
-                  {tabCount.all}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className={`requests-status-tab-btn ${
-                  selectedStatusTab === 'PENDING_REVIEW' ? 'active' : ''
-                }`}
-                onClick={() => {
-                  setSelectedStatusTab('PENDING_REVIEW');
-                  setCurrentPage(1);
-                }}
-              >
-                <span>Pending Review</span>
-                <span className="tab-count-badge badge-amber">
-                  {tabCount.pendingReview}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className={`requests-status-tab-btn ${
-                  selectedStatusTab === 'IN_PROGRESS' ? 'active' : ''
-                }`}
-                onClick={() => {
-                  setSelectedStatusTab('IN_PROGRESS');
-                  setCurrentPage(1);
-                }}
-              >
-                <span>In Progress</span>
-                <span className="tab-count-badge badge-cyan">
-                  {tabCount.inProgress}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className={`requests-status-tab-btn ${selectedStatusTab === 'REJECTED' ? 'active' : ''}`}
-                onClick={() => {
-                  setSelectedStatusTab('REJECTED');
-                  setCurrentPage(1);
-                }}
-              >
-                <span>Rejected</span>
-                <span className="tab-count-badge badge-rose">
-                  {tabCount.rejected}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className={`requests-status-tab-btn ${selectedStatusTab === 'CANCELLED' ? 'active' : ''}`}
-                onClick={() => {
-                  setSelectedStatusTab('CANCELLED');
-                  setCurrentPage(1);
-                }}
-              >
-                <span>Cancelled</span>
-                <span className="tab-count-badge badge-slate">
-                  {tabCount.cancelled}
-                </span>
-              </button>
-            </div>
-
-            {/* 5. Request Cards List Stack / Loading / Error / Empty States */}
+            {/* Request Cards List Stack / Loading / Error / Empty States */}
             <div className="requests-cards-stack">
               {isLoadingRequests ? (
                 /* Loading Skeletons */

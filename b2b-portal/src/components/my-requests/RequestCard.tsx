@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Phone,
   Car,
-  Zap,
   AlertTriangle,
   ArrowRight,
   Plane,
@@ -43,7 +42,6 @@ export const RequestCard: React.FC<RequestCardProps> = ({
     billingCode,
     metaText,
     assignedDriver,
-    matchingNotice,
     rejectionNotice,
   } = request;
 
@@ -118,16 +116,6 @@ export const RequestCard: React.FC<RequestCardProps> = ({
             <span className="route-address">{destination.address}</span>
           </div>
         </div>
-
-        {/* Vehicle Snapshot Row */}
-        <div className="card-passenger-vehicle-bar">
-          <div className="vehicle-snippet">
-            <Car size={13} className="text-slate-400" />
-            <span className="font-medium text-slate-700">
-              {vehicle.name} {vehicle.plateNumber && `• ${vehicle.plateNumber}`} {vehicle.tier && `(${vehicle.tier})`}
-            </span>
-          </div>
-        </div>
       </div>
 
       {/* 3. Right Status, Allocation & Actions Column */}
@@ -154,7 +142,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
           </div>
         </div>
 
-        {/* Middle Chauffeur or Status Box */}
+        {/* Middle Chauffeur or Vehicle Box */}
         {(status === 'IN_PROGRESS' || status === 'DRIVER_ASSIGNED') && assignedDriver ? (
           <div className="card-driver-box">
             {assignedDriver.avatarUrl ? (
@@ -183,14 +171,6 @@ export const RequestCard: React.FC<RequestCardProps> = ({
               <Phone size={13} />
             </button>
           </div>
-        ) : isReceived && matchingNotice ? (
-          <div className="card-notice-box amber">
-            <div className="card-notice-title">
-              <Zap size={13} className="text-amber-600" />
-              <span>{matchingNotice.title}</span>
-            </div>
-            <p className="card-notice-desc">{matchingNotice.desc}</p>
-          </div>
         ) : status === 'REJECTED' && rejectionNotice ? (
           <div className="card-notice-box rose">
             <div className="card-notice-title">
@@ -200,11 +180,23 @@ export const RequestCard: React.FC<RequestCardProps> = ({
             <p className="card-notice-desc">{rejectionNotice.desc}</p>
           </div>
         ) : (
-          <div className="card-notice-box slate">
-            <span className="font-semibold text-slate-700">Central Operations Review</span>
-            <p className="card-notice-desc text-slate-500">
-              Trip request is being monitored by our active corporate dispatch team.
-            </p>
+          <div className="card-driver-box card-vehicle-box">
+            <div className="w-8 h-8 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+              <Car size={15} />
+            </div>
+            <div className="driver-info-texts">
+              <div className="driver-name-rating">
+                <span className="font-semibold text-slate-900">{vehicle.name}</span>
+              </div>
+              <p className="driver-vehicle-line">
+                {vehicle.plateNumber ? (
+                  <span className="font-mono text-slate-700 font-medium">{vehicle.plateNumber}</span>
+                ) : (
+                  'Fleet Vehicle'
+                )}
+                {vehicle.tier ? ` • ${vehicle.tier}` : ''}
+              </p>
+            </div>
           </div>
         )}
 

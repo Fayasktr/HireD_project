@@ -49,7 +49,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     });
 
     expect(res.status).toBe(401);
-    expect(res.body.error.message).toBe('Please sign in to continue.');
+    expect(res.body.error.message).toBe('Invalid credntials.');
   });
 
   it('rejects malformed payload with 400 validation error', async () => {

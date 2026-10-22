@@ -591,7 +591,7 @@ An active `RECEIVED` or `ACCEPTED` order already exists for the selected company
   "statusCode": 401,
   "error": {
     "code": "UNAUTHORIZED",
-    "message": "Please sign in to continue.",
+    "message": "Invalid credntials.",
     "details": null
   },
   "timestamp": "2026-10-19T05:00:12.000Z",

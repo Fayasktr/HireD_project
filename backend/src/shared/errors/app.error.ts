@@ -28,7 +28,7 @@ export function getUserFriendlyErrorMessage(error: AppError): string {
   switch (error.errorCode) {
     case 'UNAUTHORIZED':
     case 'INVALID_CREDENTIALS':
-      return 'Please sign in to continue.';
+      return 'Invalid credntials.';
     case 'FORBIDDEN':
       return 'You do not have permission to do that.';
     case 'NOT_FOUND':

@@ -21,6 +21,7 @@ import { createDriverWalletModule } from './modules/driver-wallet/index.js';
 import { createDriverDetailsModule } from './modules/driver-details/index.js';
 import { createCompanyTripRequestsModule, CompanyTripRequestsModule } from './modules/company-trip-requests/index.js';
 import { createCompanyVehiclesModule, CompanyVehiclesModule } from './modules/company-vehicles/index.js';
+import { createCompanyDashboardModule, CompanyDashboardModule } from './modules/company-dashboard/index.js';
 import { createAdminTelemetryModule, AdminTelemetryModule } from './modules/admin-telemetry/index.js';
 import { createAdminStatementsModule, AdminStatementsModule } from './modules/admin-statements/index.js';
 
@@ -30,6 +31,7 @@ export interface AppCustomModules {
   customCompanyAuthModule?: CompanyAuthModule;
   customCompanyTripRequestsModule?: CompanyTripRequestsModule;
   customCompanyVehiclesModule?: CompanyVehiclesModule;
+  customCompanyDashboardModule?: CompanyDashboardModule;
   customAdminTelemetryModule?: AdminTelemetryModule;
   customAdminStatementsModule?: AdminStatementsModule;
 }
@@ -86,6 +88,10 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use(
     '/api/v1/company/vehicles',
     customModules.customCompanyVehiclesModule?.router ?? createCompanyVehiclesModule().router
+  );
+  app.use(
+    '/api/v1/company/badge-counts',
+    customModules.customCompanyDashboardModule?.router ?? createCompanyDashboardModule().router
   );
   app.use('/api/v1/driver', createDriverAvailabilityModule().router);
   const driverTripsModule = createDriverTripsModule();

@@ -182,7 +182,7 @@ Successful registration returns:
   "data": {
     "driverId": "driver-id",
     "status": "PENDING",
-    "nextStep": "VEHICLE",
+    "nextStep": "LOCATION",
     "onboardingToken": "eyJ..."
   }
 }
@@ -330,7 +330,6 @@ Onboarding uses `onboardingToken`, not the normal access token. Follow this orde
 
 ```text
 register or login
-  → save vehicle
   → save location
   → upload six required document entries
   → upload passbook and save bank account
@@ -339,9 +338,9 @@ register or login
   → approved: save returned session tokens and enter active app
 ```
 
-### 6.1 Vehicle and location
+### 6.1 Location and optional vehicle details
 
-Save vehicle first:
+Vehicle details are optional and may be saved while onboarding is pending:
 
 ```http
 PUT /api/v1/driver-onboarding/profile/vehicle
@@ -360,7 +359,7 @@ Content-Type: application/json
 Allowed `vehicleType` values are `HATCHBACK`, `SEDAN`, `SUV_XL`, `VAN`, `TRAVELLER`, and `LUXURY`.
 `vehicleNumber` must be a valid Indian registration format. `vehicleModel` is optional.
 
-Then save location:
+Save location before starting document uploads:
 
 ```json
 {
@@ -449,7 +448,6 @@ local state alone.
 
 | Value | App action |
 | --- | --- |
-| `VEHICLE` | Show vehicle form. |
 | `LOCATION` | Show location form. |
 | `BANK_ACCOUNT` | Show bank-account form. |
 | `UPLOAD_DOCUMENTS` | Show document checklist. |

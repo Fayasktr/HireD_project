@@ -19,17 +19,17 @@ Authorization: Bearer <onboardingToken>
 The token only permits onboarding for its own driver and expires after the configured
 onboarding-token lifetime. Complete the following steps in order:
 
-1. Vehicle details
-2. Preferred driving location
-3. Documents
-4. Passbook upload and bank account details
+1. Preferred driving location
+2. Documents
+3. Passbook upload and bank account details
 
 PCC and PAN each need one upload. Aadhaar and driving licence each need a separate `FRONT` and
 `BACK` upload. Passbook photos are uploaded through their dedicated private-image endpoints.
 
-## Save vehicle details
+## Optional vehicle details
 
-Save this before the location step.
+Vehicle details are optional and can be saved while onboarding is pending. They are not required for
+location, document, or bank-detail onboarding steps.
 
 ```http
 PUT /api/v1/driver-onboarding/profile/vehicle
@@ -72,7 +72,7 @@ or otherwise no longer pending returns HTTP `409`.
 
 ## Save preferred driving location
 
-Save this after vehicle details and before document upload.
+Save this before document upload.
 
 ```http
 PUT /api/v1/driver-onboarding/profile/location
@@ -88,7 +88,7 @@ Content-Type: application/json
 }
 ```
 
-Vehicle details must be saved first. `district` and a six-digit `pincode` are required;
+`district` and a six-digit `pincode` are required;
 `locality` is optional. This is the driver's preferred area for trip assignments, not a home
 address.
 
@@ -111,9 +111,8 @@ address.
 }
 ```
 
-Invalid request fields return HTTP `422`. Calling this endpoint before vehicle details have been
-saved returns HTTP `400`; changing it after onboarding has moved beyond the pending state returns
-HTTP `409`.
+Invalid request fields return HTTP `422`; changing it after onboarding has moved beyond the pending
+state returns HTTP `409`.
 
 ## Upload a passbook photo and save bank details
 
@@ -453,7 +452,7 @@ normal driver session. The tokens are returned only in this activation response.
 }
 ```
 
-`nextStep` is `VEHICLE`, `LOCATION`, `BANK_ACCOUNT`, or `UPLOAD_DOCUMENTS` while onboarding is pending. It becomes
+`nextStep` is `LOCATION`, `BANK_ACCOUNT`, or `UPLOAD_DOCUMENTS` while onboarding is pending. It becomes
 `UNDER_REVIEW` after document submission and `COMPLETE` for other final driver states.
 
 ## Submit all documents for review

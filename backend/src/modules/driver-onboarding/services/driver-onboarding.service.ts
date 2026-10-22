@@ -29,8 +29,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   ) {}
 
   async updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void> {
-    const driver = await this.ensureProfileCanBeChanged(driverId);
-    if (!this.hasVehicle(driver)) throw new BadRequestError('Vehicle details must be completed before location details');
+    await this.ensureProfileCanBeChanged(driverId);
     await this.repository.updateLocation(driverId, { ...dto, locality: dto.locality || undefined });
   }
 
@@ -156,8 +155,8 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     if (driver.status !== 'PENDING_ONBOARDING' && driver.status !== 'PENDING_REVIEW') {
       throw new ConflictError('Documents cannot be changed after onboarding is complete or suspended');
     }
-    if (!this.hasLocation(driver) || !this.hasVehicle(driver)) {
-      throw new ConflictError('Vehicle and location details must be completed before uploading documents');
+    if (!this.hasLocation(driver)) {
+      throw new ConflictError('Location details must be completed before uploading documents');
     }
   }
 
@@ -171,10 +170,6 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     return Boolean(driver.district && driver.pincode);
   }
 
-  private hasVehicle(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): boolean {
-    return Boolean(driver.vehicleType && driver.vehicleNumber);
-  }
-
   private hasBankAccount(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): boolean {
     return Boolean(driver.bankAccountHolderName && driver.bankAccountNumber && driver.bankIfscCode);
   }
@@ -182,7 +177,6 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   private async getNextStep(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): Promise<DriverOnboardingStatus['nextStep']> {
     if (driver.status === 'PENDING_REVIEW') return 'UNDER_REVIEW';
     if (driver.status !== 'PENDING_ONBOARDING') return 'COMPLETE';
-    if (!this.hasVehicle(driver)) return 'VEHICLE';
     if (!this.hasLocation(driver)) return 'LOCATION';
     const documents = await this.repository.findDocuments(driver.id);
     const documentsUploaded = REQUIRED_DOCUMENTS.every(({ documentType, side }) => documents.some((document) =>

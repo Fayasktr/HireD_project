@@ -96,7 +96,7 @@ export interface DriverOnboardingStatus {
   driverId: string;
   name: string;
   status: DriverOnboardingRecord['status'] | 'REJECTED';
-  nextStep: 'LOCATION' | 'VEHICLE' | 'BANK_ACCOUNT' | 'UPLOAD_DOCUMENTS' | 'UNDER_REVIEW' | 'COMPLETE';
+  nextStep: 'LOCATION' | 'BANK_ACCOUNT' | 'UPLOAD_DOCUMENTS' | 'UNDER_REVIEW' | 'COMPLETE';
   location: Pick<DriverOnboardingRecord, 'district' | 'pincode' | 'locality'>;
   vehicle: Pick<DriverOnboardingRecord, 'vehicleType' | 'vehicleNumber' | 'vehicleModel'>;
   documents: Array<{

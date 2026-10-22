@@ -87,7 +87,7 @@ Content-Type: application/json
   "data": {
     "driverId": "driver-id",
     "status": "PENDING",
-    "nextStep": "VEHICLE",
+    "nextStep": "LOCATION",
     "onboardingToken": "eyJ..."
   },
   "message": "Driver registration submitted",
@@ -95,7 +95,7 @@ Content-Type: application/json
 }
 ```
 
-Use the returned onboarding token to save vehicle details, then the preferred driving location,
+Use the returned onboarding token to save the preferred driving location,
 before uploading documents. See the [Driver Onboarding API](./driver-onboarding.md).
 
 ### Validation errors

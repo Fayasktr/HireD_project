@@ -44,8 +44,9 @@ function makeStorage(): DriverDocumentStorage {
 }
 
 describe('Driver onboarding', () => {
-  it('saves location details after vehicle details while onboarding is pending', async () => {
+  it('saves location details while onboarding is pending without vehicle details', async () => {
     const repository = makeRepository();
+    (repository.findDriver as ReturnType<typeof vi.fn>).mockResolvedValue({ ...driver, vehicleType: null, vehicleNumber: null });
     await new DriverOnboardingService(repository, makeStorage()).updateLocation('driver-1', {
       district: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
     });
@@ -54,15 +55,7 @@ describe('Driver onboarding', () => {
     });
   });
 
-  it('requires vehicle details before location details can be saved', async () => {
-    const repository = makeRepository();
-    (repository.findDriver as ReturnType<typeof vi.fn>).mockResolvedValue({ ...driver, vehicleNumber: null });
-    await expect(new DriverOnboardingService(repository, makeStorage()).updateLocation('driver-1', {
-      district: 'Ernakulam', pincode: '682030',
-    })).rejects.toBeInstanceOf(BadRequestError);
-  });
-
-  it('saves bank account details after vehicle and location details are complete', async () => {
+  it('saves bank account details after a completed passbook upload', async () => {
     const passbook = { documentType: 'PASSBOOK', side: 'SINGLE', status: 'UPLOADED', objectKey: 'drivers/driver-1/passbook/file.jpg' };
     const repository = makeRepository([passbook]);
     await new DriverOnboardingService(repository, makeStorage()).updateBankAccount('driver-1', {
@@ -79,9 +72,9 @@ describe('Driver onboarding', () => {
     })).rejects.toBeInstanceOf(BadRequestError);
   });
 
-  it('blocks document uploads until location and vehicle details are complete', async () => {
+  it('blocks document uploads until location details are complete', async () => {
     const repository = makeRepository();
-    (repository.findDriver as ReturnType<typeof vi.fn>).mockResolvedValue({ ...driver, vehicleNumber: null });
+    (repository.findDriver as ReturnType<typeof vi.fn>).mockResolvedValue({ ...driver, district: null });
     await expect(new DriverOnboardingService(repository, makeStorage()).requestUploadUrl('driver-1', {
       documentType: 'PAN', contentType: 'application/pdf',
     })).rejects.toBeInstanceOf(ConflictError);

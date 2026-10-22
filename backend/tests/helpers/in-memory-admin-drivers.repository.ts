@@ -1,0 +1,649 @@
+/**
+ * ==============================================================================
+ * In-Memory Test Double for IAdminDriversRepository
+ * File: tests/helpers/in-memory-admin-drivers.repository.ts
+ *
+ * Implements Liskov Substitution Principle (LSP) for fast, isolated testing.
+ * Supports ADM-007 (US-018) and ADM-008 (US-019).
+ * ==============================================================================
+ */
+
+import { randomUUID } from 'node:crypto';
+import {
+  AdminDriverEntity,
+  AdminDriverDocumentEntity,
+  CreateDriverPersistenceInput,
+  DriverDocumentSide,
+  DriverDocumentStatus,
+  DriverDocumentType,
+  DriverStatus,
+  IAdminDriversRepository,
+  UpdateDriverStatusPersistenceInput,
+  UpdateDriverStatusPersistenceResult,
+  ImpactedUpcomingTripDto,
+  DriverOngoingTripDetailDto,
+  SuspendDriverPersistenceInput,
+  SuspendDriverPersistenceResult,
+  DriverDirectoryQueryDto,
+  AdminDriverListItemDto,
+  REQUIRED_KYC_SLOTS,
+} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
+import { DuplicateError, NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+
+export interface InMemoryTripRecord {
+  id: string;
+  code: string;
+  driverId: string;
+  status: 'ASSIGNED' | 'ONGOING' | 'CLOSED' | 'RELEASED' | 'MISSED' | 'CANCELLED';
+  scheduledAt: Date;
+  startedAt?: Date | null;
+  pickupAddress: string;
+  dropAddress: string;
+  company: string;
+  etaMinutes: number;
+  distanceKm: number;
+  vehicleNeeded?: string | null;
+  contactName?: string;
+  contactPhone?: string;
+}
+
+export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
+  public drivers = new Map<string, AdminDriverEntity>();
+  public documents = new Map<string, AdminDriverDocumentEntity>();
+  public activeTripsCountByDriver = new Map<string, number>();
+  public refreshTokensByDriver = new Map<string, Array<{ id: string; isRevoked: boolean }>>();
+  public seededTrips = new Map<string, InMemoryTripRecord>();
+
+  public async findByPhone(phone: string): Promise<AdminDriverEntity | null> {
+    for (const driver of this.drivers.values()) {
+      if (driver.phone === phone) {
+        return driver;
+      }
+    }
+    return null;
+  }
+
+  public async findByEmail(email: string): Promise<AdminDriverEntity | null> {
+    const target = email.toLowerCase().trim();
+    for (const driver of this.drivers.values()) {
+      if (driver.email && driver.email.toLowerCase() === target) {
+        return driver;
+      }
+    }
+    return null;
+  }
+
+  public async findByDriverCode(driverCode: string): Promise<AdminDriverEntity | null> {
+    for (const driver of this.drivers.values()) {
+      if (driver.driverCode === driverCode) {
+        return driver;
+      }
+    }
+    return null;
+  }
+
+  public async createDriver(data: CreateDriverPersistenceInput): Promise<AdminDriverEntity> {
+    for (const driver of this.drivers.values()) {
+      if (driver.phone === data.phone) {
+        throw new DuplicateError('Driver', 'phone', data.phone);
+      }
+      if (data.email && driver.email && driver.email.toLowerCase() === data.email.toLowerCase()) {
+        throw new DuplicateError('Driver', 'email', data.email);
+      }
+      if (driver.driverCode === data.driverCode) {
+        throw new DuplicateError('Driver', 'driverCode', data.driverCode);
+      }
+    }
+
+    const id = randomUUID();
+    const entity = new AdminDriverEntity({
+      id,
+      driverCode: data.driverCode,
+      fullName: data.fullName,
+      email: data.email,
+      phone: data.phone,
+      passwordHash: data.passwordHash,
+      status: data.status,
+      district: data.district,
+      pincode: data.pincode,
+      locality: data.locality,
+      vehicleType: data.vehicleType,
+      vehicleNumber: data.vehicleNumber,
+      vehicleModel: data.vehicleModel,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    this.drivers.set(id, entity);
+    return entity;
+  }
+
+  public async findById(id: string): Promise<AdminDriverEntity | null> {
+    return this.drivers.get(id) ?? null;
+  }
+
+  public async findDocumentsByDriverId(driverId: string): Promise<AdminDriverDocumentEntity[]> {
+    const result: AdminDriverDocumentEntity[] = [];
+    for (const doc of this.documents.values()) {
+      if (doc.driverId === driverId) {
+        result.push(doc);
+      }
+    }
+    return result;
+  }
+
+  public async findDocumentBySlot(
+    driverId: string,
+    documentType: DriverDocumentType,
+    side: DriverDocumentSide
+  ): Promise<AdminDriverDocumentEntity | null> {
+    const key = `${driverId}_${documentType}_${side}`;
+    return this.documents.get(key) ?? null;
+  }
+
+  public async updateDocumentReview(
+    driverId: string,
+    documentType: DriverDocumentType,
+    side: DriverDocumentSide,
+    status: DriverDocumentStatus,
+    rejectionReason: string | null,
+    reviewedAt: Date
+  ): Promise<AdminDriverDocumentEntity> {
+    const key = `${driverId}_${documentType}_${side}`;
+    const existing = this.documents.get(key);
+    if (!existing) {
+      throw new NotFoundError('DriverDocument', `${driverId}/${documentType}/${side}`);
+    }
+
+    const updated = new AdminDriverDocumentEntity({
+      id: existing.id,
+      driverId: existing.driverId,
+      documentType: existing.documentType,
+      side: existing.side,
+      objectKey: existing.objectKey,
+      originalFileName: existing.originalFileName,
+      contentType: existing.contentType,
+      sizeBytes: existing.sizeBytes,
+      status,
+      submittedAt: existing.submittedAt,
+      reviewedAt,
+      rejectionReason,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+    });
+    this.documents.set(key, updated);
+    return updated;
+  }
+
+  public async updateDriverStatus(driverId: string, status: DriverStatus): Promise<AdminDriverEntity> {
+    const existing = this.drivers.get(driverId);
+    if (!existing) {
+      throw new NotFoundError('Driver', driverId);
+    }
+    const updated = new AdminDriverEntity({
+      id: existing.id,
+      driverCode: existing.driverCode,
+      fullName: existing.fullName,
+      email: existing.email,
+      phone: existing.phone,
+      passwordHash: existing.passwordHash,
+      status,
+      district: existing.district,
+      pincode: existing.pincode,
+      locality: existing.locality,
+      vehicleType: existing.vehicleType,
+      vehicleNumber: existing.vehicleNumber,
+      vehicleModel: existing.vehicleModel,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+    });
+    this.drivers.set(driverId, updated);
+    return updated;
+  }
+
+  public async reviewDocumentWithPromotion(
+    driverId: string,
+    documentType: DriverDocumentType,
+    side: DriverDocumentSide,
+    status: DriverDocumentStatus,
+    rejectionReason: string | null,
+    reviewedAt: Date,
+    promoteToActive: boolean
+  ): Promise<{ document: AdminDriverDocumentEntity; updatedDriverStatus?: DriverStatus }> {
+    const key = `${driverId}_${documentType}_${side}`;
+    const existingDoc = this.documents.get(key);
+    if (!existingDoc) {
+      throw new NotFoundError('DriverDocument', `${driverId}/${documentType}/${side}`);
+    }
+
+    const updatedDoc = new AdminDriverDocumentEntity({
+      id: existingDoc.id,
+      driverId: existingDoc.driverId,
+      documentType: existingDoc.documentType,
+      side: existingDoc.side,
+      objectKey: existingDoc.objectKey,
+      originalFileName: existingDoc.originalFileName,
+      contentType: existingDoc.contentType,
+      sizeBytes: existingDoc.sizeBytes,
+      status,
+      submittedAt: existingDoc.submittedAt,
+      reviewedAt,
+      rejectionReason,
+      createdAt: existingDoc.createdAt,
+      updatedAt: new Date(),
+    });
+    this.documents.set(key, updatedDoc);
+
+    let newDriverStatus: DriverStatus | undefined;
+    if (promoteToActive) {
+      const existingDriver = this.drivers.get(driverId);
+      if (existingDriver) {
+        const updatedDriver = new AdminDriverEntity({
+          id: existingDriver.id,
+          driverCode: existingDriver.driverCode,
+          fullName: existingDriver.fullName,
+          email: existingDriver.email,
+          phone: existingDriver.phone,
+          passwordHash: existingDriver.passwordHash,
+          status: DriverStatus.ACTIVE,
+          district: existingDriver.district,
+          pincode: existingDriver.pincode,
+          locality: existingDriver.locality,
+          vehicleType: existingDriver.vehicleType,
+          vehicleNumber: existingDriver.vehicleNumber,
+          vehicleModel: existingDriver.vehicleModel,
+          createdAt: existingDriver.createdAt,
+          updatedAt: new Date(),
+        });
+        this.drivers.set(driverId, updatedDriver);
+        newDriverStatus = DriverStatus.ACTIVE;
+      }
+    }
+
+    return {
+      document: updatedDoc,
+      updatedDriverStatus: newDriverStatus,
+    };
+  }
+
+  // Helpers for test fixtures
+  public seedDocument(doc: AdminDriverDocumentEntity): void {
+    const key = `${doc.driverId}_${doc.documentType}_${doc.side}`;
+    this.documents.set(key, doc);
+  }
+
+  public seedDriver(driver: AdminDriverEntity): void {
+    this.drivers.set(driver.id, driver);
+  }
+
+  // ==============================================================================
+  // ADM-009: Driver Status Transition Test Double Methods
+  // ==============================================================================
+
+  public async findActiveTripsCountByDriverId(driverId: string): Promise<number> {
+    return this.activeTripsCountByDriver.get(driverId) ?? 0;
+  }
+
+  public async revokeDriverSessions(driverId: string): Promise<number> {
+    const tokens = this.refreshTokensByDriver.get(driverId) || [];
+    let revoked = 0;
+    for (const t of tokens) {
+      if (!t.isRevoked) {
+        t.isRevoked = true;
+        revoked++;
+      }
+    }
+    return revoked;
+  }
+
+  public async updateDriverStatusWithAudit(
+    input: UpdateDriverStatusPersistenceInput
+  ): Promise<UpdateDriverStatusPersistenceResult> {
+    const existing = this.drivers.get(input.driverId);
+    if (!existing) {
+      throw new NotFoundError('Driver', input.driverId);
+    }
+
+    if (existing.status === input.targetStatus) {
+      throw new BadRequestError(`Driver is already in ${input.targetStatus} status.`);
+    }
+
+    const previousStatus = existing.status;
+    let revokedSessionsCount = 0;
+
+    if (input.targetStatus === DriverStatus.SUSPENDED) {
+      revokedSessionsCount = await this.revokeDriverSessions(input.driverId);
+    }
+
+    const updated = new AdminDriverEntity({
+      id: existing.id,
+      driverCode: existing.driverCode,
+      fullName: existing.fullName,
+      email: existing.email,
+      phone: existing.phone,
+      passwordHash: existing.passwordHash,
+      status: input.targetStatus,
+      district: existing.district,
+      pincode: existing.pincode,
+      locality: existing.locality,
+      vehicleType: existing.vehicleType,
+      vehicleNumber: existing.vehicleNumber,
+      vehicleModel: existing.vehicleModel,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+    });
+
+    this.drivers.set(input.driverId, updated);
+
+    return {
+      driver: updated,
+      previousStatus,
+      newStatus: input.targetStatus,
+      revokedSessionsCount,
+      reason: input.reason?.trim() ?? null,
+      updatedAt: updated.updatedAt,
+    };
+  }
+
+  public seedActiveTrips(driverId: string, count: number): void {
+    this.activeTripsCountByDriver.set(driverId, count);
+  }
+
+  public seedRefreshToken(driverId: string, isRevoked = false): void {
+    const list = this.refreshTokensByDriver.get(driverId) || [];
+    list.push({ id: randomUUID(), isRevoked });
+    this.refreshTokensByDriver.set(driverId, list);
+  }
+
+  public seedTrip(trip: InMemoryTripRecord): void {
+    this.seededTrips.set(trip.id, trip);
+  }
+
+  // ==============================================================================
+  // ADM-010: Driver Suspension & Fleet Audit Test Double Methods
+  // ==============================================================================
+
+  public async findOngoingTripsCountByDriverId(driverId: string): Promise<number> {
+    let count = 0;
+    for (const trip of this.seededTrips.values()) {
+      if (trip.driverId === driverId && trip.status === 'ONGOING') {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  public async findUpcomingAssignedTripsByDriverId(driverId: string): Promise<ImpactedUpcomingTripDto[]> {
+    const trips: InMemoryTripRecord[] = [];
+    for (const trip of this.seededTrips.values()) {
+      if (trip.driverId === driverId && trip.status === 'ASSIGNED') {
+        trips.push(trip);
+      }
+    }
+
+    trips.sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
+
+    return trips.map((t) => ({
+      tripId: t.id,
+      tripCode: t.code,
+      scheduledAt: t.scheduledAt,
+      pickupAddress: t.pickupAddress,
+      dropAddress: t.dropAddress,
+      company: t.company,
+      etaMinutes: t.etaMinutes,
+      distanceKm: t.distanceKm,
+      vehicleNeeded: t.vehicleNeeded ?? null,
+    }));
+  }
+
+  public async findOngoingTripByDriverId(driverId: string): Promise<DriverOngoingTripDetailDto | null> {
+    for (const trip of this.seededTrips.values()) {
+      if (trip.driverId === driverId && trip.status === 'ONGOING') {
+        return {
+          tripId: trip.id,
+          tripCode: trip.code,
+          status: 'ONGOING',
+          scheduledAt: trip.scheduledAt,
+          startedAt: trip.startedAt ?? null,
+          pickupAddress: trip.pickupAddress,
+          dropAddress: trip.dropAddress,
+          company: trip.company,
+          etaMinutes: trip.etaMinutes,
+          distanceKm: trip.distanceKm,
+          contactName: trip.contactName ?? 'Passenger Contact',
+          contactPhone: trip.contactPhone ?? '+919999999999',
+        };
+      }
+    }
+    return null;
+  }
+
+  public async countCompletedTripsByDriverId(driverId: string): Promise<number> {
+    let count = 0;
+    for (const trip of this.seededTrips.values()) {
+      if (trip.driverId === driverId && trip.status === 'CLOSED') {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  public async suspendDriverWithTripImpact(
+    input: SuspendDriverPersistenceInput
+  ): Promise<SuspendDriverPersistenceResult> {
+    const existing = this.drivers.get(input.driverId);
+    if (!existing) {
+      throw new NotFoundError('Driver', input.driverId);
+    }
+
+    if (existing.status === DriverStatus.SUSPENDED) {
+      throw new BadRequestError('Driver is already suspended.');
+    }
+
+    const ongoingCount = await this.findOngoingTripsCountByDriverId(input.driverId);
+    if (ongoingCount > 0) {
+      throw new BadRequestError('Cannot suspend driver with active ongoing trip in progress');
+    }
+
+    const impactedUpcomingTrips = await this.findUpcomingAssignedTripsByDriverId(input.driverId);
+    const revokedSessionsCount = await this.revokeDriverSessions(input.driverId);
+
+    const updated = new AdminDriverEntity({
+      id: existing.id,
+      driverCode: existing.driverCode,
+      fullName: existing.fullName,
+      email: existing.email,
+      phone: existing.phone,
+      passwordHash: existing.passwordHash,
+      status: DriverStatus.SUSPENDED,
+      district: existing.district,
+      pincode: existing.pincode,
+      locality: existing.locality,
+      vehicleType: existing.vehicleType,
+      vehicleNumber: existing.vehicleNumber,
+      vehicleModel: existing.vehicleModel,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+    });
+
+    this.drivers.set(input.driverId, updated);
+
+    return {
+      driver: updated,
+      previousStatus: existing.status,
+      newStatus: DriverStatus.SUSPENDED,
+      reason: input.reason.trim(),
+      revokedSessionsCount,
+      impactedUpcomingTrips,
+      suspendedAt: updated.updatedAt,
+    };
+  }
+
+  public async activateDriver(
+    driverId: string
+  ): Promise<{ driver: AdminDriverEntity; previousStatus: DriverStatus; activatedAt: Date }> {
+    const existing = this.drivers.get(driverId);
+    if (!existing) {
+      throw new NotFoundError('Driver', driverId);
+    }
+
+    if (existing.status === DriverStatus.ACTIVE) {
+      throw new BadRequestError('Driver is already active.');
+    }
+
+    const updated = new AdminDriverEntity({
+      id: existing.id,
+      driverCode: existing.driverCode,
+      fullName: existing.fullName,
+      email: existing.email,
+      phone: existing.phone,
+      passwordHash: existing.passwordHash,
+      status: DriverStatus.ACTIVE,
+      district: existing.district,
+      pincode: existing.pincode,
+      locality: existing.locality,
+      vehicleType: existing.vehicleType,
+      vehicleNumber: existing.vehicleNumber,
+      vehicleModel: existing.vehicleModel,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+    });
+
+    this.drivers.set(driverId, updated);
+
+    return {
+      driver: updated,
+      previousStatus: existing.status,
+      activatedAt: updated.updatedAt,
+    };
+  }
+
+  // ==============================================================================
+  // ADM-011 (US-023): Driver Directory Search, Multi-Filter & Pagination Desk
+  // ==============================================================================
+
+  public async findDriversDirectory(
+    query: DriverDirectoryQueryDto
+  ): Promise<{ drivers: AdminDriverListItemDto[]; total: number }> {
+    let list = Array.from(this.drivers.values());
+
+    // 1. Status Filter
+    if (query.status) {
+      list = list.filter((d) => d.status === query.status);
+    }
+
+    // 2. VehicleType Filter (case-insensitive exact match)
+    if (query.vehicleType) {
+      const targetType = query.vehicleType.toLowerCase().trim();
+      list = list.filter(
+        (d) => d.vehicleType && d.vehicleType.toLowerCase().trim() === targetType
+      );
+    }
+
+    // 3. District Filter (case-insensitive exact match)
+    if (query.district) {
+      const targetDist = query.district.toLowerCase().trim();
+      list = list.filter(
+        (d) => d.district && d.district.toLowerCase().trim() === targetDist
+      );
+    }
+
+    // 4. Search Filter (matches fullName, phone, email, driverCode, vehicleNumber)
+    if (query.search && query.search.trim().length > 0) {
+      const term = query.search.toLowerCase().trim();
+      list = list.filter((d) => {
+        const matchName = d.fullName.toLowerCase().includes(term);
+        const matchPhone = d.phone.includes(term);
+        const matchEmail = d.email ? d.email.toLowerCase().includes(term) : false;
+        const matchCode = d.driverCode.toLowerCase().includes(term);
+        const matchVehicle = d.vehicleNumber ? d.vehicleNumber.toLowerCase().includes(term) : false;
+        return matchName || matchPhone || matchEmail || matchCode || matchVehicle;
+      });
+    }
+
+    const total = list.length;
+
+    // 5. Sorting
+    const { sortBy, sortOrder } = query;
+    list.sort((a, b) => {
+      let valA: any = a[sortBy];
+      let valB: any = b[sortBy];
+
+      if (valA instanceof Date) valA = valA.getTime();
+      if (valB instanceof Date) valB = valB.getTime();
+
+      if (typeof valA === 'string') valA = valA.toLowerCase();
+      if (typeof valB === 'string') valB = valB.toLowerCase();
+
+      if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
+      if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
+      return 0;
+    });
+
+    // 6. Pagination Slice
+    const skip = (query.page - 1) * query.limit;
+    const sliced = list.slice(skip, skip + query.limit);
+
+    // 7. Aggregate KYC & Fleet stats mapping
+    const drivers: AdminDriverListItemDto[] = sliced.map((driver) => {
+      // KYC Summary
+      const docs = Array.from(this.documents.values()).filter(
+        (doc) => doc.driverId === driver.id && doc.status === DriverDocumentStatus.APPROVED
+      );
+      const approvedSlotKeys = new Set(docs.map((d) => `${d.documentType}_${d.side}`));
+      const approvedCount = approvedSlotKeys.size;
+      const isFullyCompliant = REQUIRED_KYC_SLOTS.every((s) =>
+        approvedSlotKeys.has(`${s.documentType}_${s.side}`)
+      );
+
+      // Fleet Stats from seededTrips
+      let hasOngoingTrip = false;
+      let activeTripsCount = 0;
+      let completedTripsCount = 0;
+
+      for (const trip of this.seededTrips.values()) {
+        if (trip.driverId === driver.id) {
+          if (trip.status === 'ONGOING') {
+            hasOngoingTrip = true;
+            activeTripsCount++;
+          } else if (trip.status === 'ASSIGNED') {
+            activeTripsCount++;
+          } else if (trip.status === 'CLOSED') {
+            completedTripsCount++;
+          }
+        }
+      }
+
+      return {
+        id: driver.id,
+        driverCode: driver.driverCode,
+        fullName: driver.fullName,
+        phone: driver.phone,
+        email: driver.email,
+        status: driver.status,
+        district: driver.district,
+        pincode: driver.pincode,
+        locality: driver.locality,
+        vehicleType: driver.vehicleType,
+        vehicleNumber: driver.vehicleNumber,
+        vehicleModel: driver.vehicleModel,
+        createdAt: driver.createdAt,
+        updatedAt: driver.updatedAt,
+        kycSummary: {
+          totalRequired: REQUIRED_KYC_SLOTS.length,
+          approvedCount,
+          isFullyCompliant,
+        },
+        fleetStats: {
+          hasOngoingTrip,
+          activeTripsCount,
+          completedTripsCount,
+        },
+      };
+    });
+
+    return { drivers, total };
+  }
+}
+
+

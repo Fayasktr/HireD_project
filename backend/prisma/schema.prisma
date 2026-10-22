@@ -331,10 +331,21 @@ model Order {
   contactName     String?     @map("contact_name") @db.VarChar(150)
   contactPhone    String?     @map("contact_phone") @db.VarChar(30)
   notes           String?     @db.VarChar(2000)
-  distanceKm      Decimal?    @map("distance_km") @db.Decimal(10, 2)
-  etaMinutes      Int?        @map("eta_minutes")
-  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  distanceKm         Decimal?    @map("distance_km") @db.Decimal(10, 2)
+  etaMinutes         Int?        @map("eta_minutes")
+  cancellationFee    Decimal?    @map("cancellation_fee") @db.Decimal(12, 2)
+  cancellationReason String?     @map("cancellation_reason") @db.VarChar(500)
+  cancelledAt        DateTime?   @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy        String?     @map("cancelled_by") @db.VarChar(50)
+  amount             Decimal?    @db.Decimal(12, 2)
+  fareConfirmedAt    DateTime?   @map("fare_confirmed_at") @db.Timestamptz(6)
+  fareConfirmedBy    String?     @map("fare_confirmed_by") @db.Uuid
+  fareAdjustmentNote String?     @map("fare_adjustment_note") @db.VarChar(1000)
+  deliveryOtp        String?     @map("delivery_otp") @db.VarChar(6)
+  rejectionReason    String?     @map("rejection_reason") @db.VarChar(1000)
+  rejectionNotedAt   DateTime?   @map("rejection_noted_at") @db.Timestamptz(6)
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
   vehicle CompanyVehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
@@ -344,6 +355,7 @@ model Order {
   @@index([vehicleId])
   @@index([companyId, vehicleId, scheduledAt, status])
   @@index([status, scheduledAt])
+  @@index([deliveryOtp])
   @@map("orders")
 }
 

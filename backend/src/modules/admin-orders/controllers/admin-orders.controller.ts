@@ -1,0 +1,165 @@
+/**
+ * ==============================================================================
+ * Admin Orders HTTP Controller
+ * File: admin-orders.controller.ts
+ *
+ * Implements IAdminOrdersController for handling HTTP transport for ADM-012.
+ * Adheres strictly to GEMINI.md Commandment 2 (HTTP transport only, no business logic).
+ * ==============================================================================
+ */
+
+import { Request, Response, NextFunction } from 'express';
+import { IAdminOrdersController, IAdminOrdersService } from '../types/admin-orders.types.js';
+
+/**
+ * Controller exposing endpoints for administrative order intake
+ */
+export class AdminOrdersController implements IAdminOrdersController {
+  constructor(private readonly service: IAdminOrdersService) {}
+
+  /**
+   * Handles POST /api/v1/admin/orders
+   * Creates a manual order intake and responds with 201 Created
+   */
+  public async createOrder(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const order = await this.service.createOrder(req.body);
+
+      res.status(201).json({
+        status: 'success',
+        data: order,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Handles GET /api/v1/admin/orders/triage
+   * Returns paginated triage inbox orders with 200 OK
+   */
+  public async getTriageOrders(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await this.service.getTriageOrders(req.query as any);
+
+      res.status(200).json({
+        status: 'success',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Handles GET /api/v1/admin/orders/:id
+   * Returns full order details and candidate driver match suggestions with 200 OK
+   */
+  public async getOrderDetails(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.getOrderDetailsWithSuggestions(id);
+
+      res.status(200).json({
+        status: 'success',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Handles POST /api/v1/admin/orders/:id/accept
+   * Accepts order, locks commercial fare, generates delivery OTP, responds with 200 OK (ADM-015 / US-035)
+   */
+  public async acceptOrder(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.acceptOrder(id, req.body);
+
+      res.status(200).json({
+        status: 'success',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Handles POST /api/v1/admin/orders/:id/reject
+   * Rejects order with mandatory reason, dispatches Brevo email, responds with 200 OK (ADM-016 / US-036)
+   */
+  public async rejectOrder(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.rejectOrder(id, req.body);
+
+      res.status(200).json({
+        status: 'success',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Handles PATCH /api/v1/admin/orders/:id/fare
+   * Adjusts commercial fare prior to settlement, responds with 200 OK (ADM-017 / US-039)
+   */
+  public async adjustFare(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.adjustFare(id, req.body);
+
+      res.status(200).json({
+        status: 'success',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Handles POST /api/v1/admin/orders/:id/dispatch
+   * Directly assigns driver, initializes trip, and responds with 201 Created (ADM-018 / US-041)
+   */
+  public async dispatchOrder(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.dispatchOrder(id, req.body);
+
+      res.status(201).json({
+        status: 'success',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Handles POST /api/v1/admin/trips/:id/reassign
+   * Reassigns driver for an assigned trip before departure and responds with 200 OK (ADM-019 / US-042)
+   */
+  public async reassignTrip(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.reassignTrip(id, req.body);
+
+      res.status(200).json({
+        status: 'success',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+}
+
+
+
+

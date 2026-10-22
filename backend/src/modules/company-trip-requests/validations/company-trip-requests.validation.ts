@@ -57,7 +57,7 @@ export const createCompanyTripRequestSchema = z
     if (data.date < todayDateString) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Reporting date must be today or after today\'s date',
+        message: "Reporting date must be today or after today's date",
         path: ['date'],
       });
     }
@@ -147,7 +147,10 @@ export const listCompanyTripRequestsSchema = z.object({
   status: z.nativeEnum(OrderStatus).optional(),
   vehicleId: z.string().uuid('Select a valid company vehicle.').optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').optional(),
+  search: z.string().trim().max(200).optional(),
 });
+
+export const listCompanyOrdersQuerySchema = listCompanyTripRequestsSchema;
 
 // schema for updating submitted trip request
 export const updateCompanyTripRequestSchema = z
@@ -223,3 +226,16 @@ export const updateCompanyTripRequestSchema = z
       });
     }
   });
+
+// schema for cancelling an order (CMP-008 / US-064)
+export const cancelCompanyOrderSchema = z
+  .object({
+    reason: z
+      .string({ required_error: 'Cancellation reason is required' })
+      .trim()
+      .min(10, 'Cancellation reason must be at least 10 characters long')
+      .max(500, 'Cancellation reason cannot exceed 500 characters'),
+  })
+  .strict();
+
+export type CancelCompanyOrderDto = z.infer<typeof cancelCompanyOrderSchema>;

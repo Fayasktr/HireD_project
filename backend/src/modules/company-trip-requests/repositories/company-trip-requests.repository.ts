@@ -11,6 +11,16 @@ import {
 } from '../types/company-trip-requests.types.js';
 
 const tripAssignmentInclude = {
+  company: {
+    select: {
+      companyName: true,
+    },
+  },
+  vehicle: {
+    select: {
+      makeAndModel: true,
+    },
+  },
   trip: {
     include: {
       driver: {
@@ -62,6 +72,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       status: record.status as OrderStatus,
       source: record.source as OrderSource,
       companyId: record.companyId,
+      companyName: record.company?.companyName ?? null,
       tripType: record.tripType,
       pickupAddress: record.pickupAddress,
       pickupLatitude: record.pickupLatitude !== null && record.pickupLatitude !== undefined ? Number(record.pickupLatitude) : null,
@@ -71,6 +82,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       dropLongitude: record.dropLongitude !== null && record.dropLongitude !== undefined ? Number(record.dropLongitude) : null,
       scheduledAt: record.scheduledAt,
       vehicleId: record.vehicleId,
+      vehicleMakeAndModel: record.vehicle?.makeAndModel ?? null,
       vehicleNeeded: record.vehicleNeeded,
       automatic: record.automatic,
       isElectric: record.isElectric,

@@ -81,6 +81,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       status: OrderStatus.ACCEPTED,
       source: OrderSource.B2B_PORTAL,
       companyId,
+      companyName: 'Acme Fleet Solutions',
       tripType: 'POINT_TO_POINT',
       pickupAddress: 'Pickup',
       pickupLatitude: 9.93,
@@ -90,6 +91,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropLongitude: 76.34,
       scheduledAt: now,
       vehicleId: null,
+      vehicleMakeAndModel: 'Toyota Innova Crysta',
       vehicleNeeded: 'sedan',
       automatic: true,
       isElectric: false,
@@ -125,6 +127,10 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         vehicleType: 'sedan',
         vehicleNumber: 'KL-07-AB-1234',
       },
+    });
+    expect(request.toJSON()).toMatchObject({
+      companyName: 'Acme Fleet Solutions',
+      vehicleMakeAndModel: 'Toyota Innova Crysta',
     });
   });
 

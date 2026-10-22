@@ -25,6 +25,7 @@ export interface CompanyTripRequestProps {
   status: OrderStatus;
   source: OrderSource;
   companyId: string | null;
+  companyName: string | null;
   tripType: string;
   pickupAddress: string | null;
   pickupLatitude: number | null;
@@ -34,6 +35,7 @@ export interface CompanyTripRequestProps {
   dropLongitude: number | null;
   scheduledAt: Date | null;
   vehicleId: string | null;
+  vehicleMakeAndModel: string | null;
   vehicleNeeded: string | null;
   automatic: boolean;
   isElectric: boolean;
@@ -70,6 +72,7 @@ export class CompanyTripRequestEntity {
   public get status(): OrderStatus { return this.props.status; }
   public get source(): OrderSource { return this.props.source; }
   public get companyId(): string | null { return this.props.companyId; }
+  public get companyName(): string | null { return this.props.companyName; }
   public get tripType(): string { return this.props.tripType; }
   public get pickupAddress(): string | null { return this.props.pickupAddress; }
   public get pickupLatitude(): number | null { return this.props.pickupLatitude; }
@@ -79,6 +82,7 @@ export class CompanyTripRequestEntity {
   public get dropLongitude(): number | null { return this.props.dropLongitude; }
   public get scheduledAt(): Date | null { return this.props.scheduledAt; }
   public get vehicleId(): string | null { return this.props.vehicleId; }
+  public get vehicleMakeAndModel(): string | null { return this.props.vehicleMakeAndModel; }
   public get vehicleNeeded(): string | null { return this.props.vehicleNeeded; }
   public get automatic(): boolean { return this.props.automatic; }
   public get isElectric(): boolean { return this.props.isElectric; }
@@ -99,6 +103,7 @@ export class CompanyTripRequestEntity {
       status: this.props.status,
       source: this.props.source,
       companyId: this.props.companyId,
+      companyName: this.props.companyName,
       tripType: this.props.tripType,
       pickupAddress: this.props.pickupAddress,
       pickupLatitude: this.props.pickupLatitude,
@@ -108,6 +113,7 @@ export class CompanyTripRequestEntity {
       dropLongitude: this.props.dropLongitude,
       scheduledAt: this.props.scheduledAt ? this.props.scheduledAt.toISOString() : null,
       vehicleId: this.props.vehicleId,
+      vehicleMakeAndModel: this.props.vehicleMakeAndModel,
       vehicleType: this.props.vehicleNeeded,
       automatic: this.props.automatic,
       isElectric: this.props.isElectric,

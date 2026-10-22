@@ -171,8 +171,8 @@ Content-Type: application/json
 ```
 
 `accountNumber` must contain 9–18 digits; `ifscCode` must match an Indian IFSC code. The backend
-never returns the full account number. Bank details and passbook uploads can be changed only while
-the driver is `PENDING_ONBOARDING`.
+never returns the full account number. Bank details and passbook uploads can be changed while the
+driver is `PENDING_ONBOARDING` or `PENDING_REVIEW`.
 
 ## Request an S3 upload URL
 

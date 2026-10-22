@@ -39,7 +39,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   }
 
   async updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<void> {
-    await this.ensureProfileCanBeChanged(driverId);
+    await this.ensureBankDetailsCanBeChanged(driverId);
     const passbook = await this.repository.findDocument(driverId, PASSBOOK_DOCUMENT_TYPE, 'SINGLE');
     if (!passbook || passbook.status !== 'UPLOADED' || passbook.objectKey !== dto.passbookObjectKey) {
       throw new BadRequestError('A completed passbook upload is required before saving bank details');
@@ -48,7 +48,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   }
 
   async requestPassbookUploadUrl(driverId: string, contentType: 'image/jpeg' | 'image/png'): Promise<UploadUrlResult> {
-    await this.ensureProfileCanBeChanged(driverId);
+    await this.ensureBankDetailsCanBeChanged(driverId);
     const existing = await this.repository.findDocument(driverId, PASSBOOK_DOCUMENT_TYPE, 'SINGLE');
     const extension = contentType === 'image/png' ? 'png' : 'jpg';
     const objectKey = existing?.objectKey ?? `drivers/${driverId}/passbook/${randomUUID()}.${extension}`;
@@ -59,7 +59,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
 
   async completePassbookUpload(driverId: string, dto: CompletePassbookUploadDto): Promise<void> {
     this.validatePassbookContentType(dto.contentType);
-    await this.ensureProfileCanBeChanged(driverId);
+    await this.ensureBankDetailsCanBeChanged(driverId);
     const passbook = await this.repository.findDocument(driverId, PASSBOOK_DOCUMENT_TYPE, 'SINGLE');
     if (!passbook || passbook.status !== 'PENDING_UPLOAD' || passbook.objectKey !== dto.objectKey) {
       throw new ConflictError('No pending passbook upload matches this object');
@@ -161,6 +161,13 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     const driver = await this.requireDriver(driverId);
     if (driver.status !== 'PENDING_ONBOARDING') throw new ConflictError('Onboarding details cannot be changed while the driver is under review or inactive');
     return driver;
+  }
+
+  private async ensureBankDetailsCanBeChanged(driverId: string): Promise<void> {
+    const driver = await this.requireDriver(driverId);
+    if (driver.status !== 'PENDING_ONBOARDING' && driver.status !== 'PENDING_REVIEW') {
+      throw new ConflictError('Bank details cannot be changed after onboarding is complete or suspended');
+    }
   }
 
   private hasLocation(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): boolean {

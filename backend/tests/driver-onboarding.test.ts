@@ -72,6 +72,15 @@ describe('Driver onboarding', () => {
     })).rejects.toBeInstanceOf(BadRequestError);
   });
 
+  it('allows bank details to be saved while the application is under review', async () => {
+    const passbook = { documentType: 'PASSBOOK', side: 'SINGLE', status: 'UPLOADED', objectKey: 'drivers/driver-1/passbook/file.jpg' };
+    const repository = makeRepository([passbook], 'PENDING_REVIEW');
+    await new DriverOnboardingService(repository, makeStorage()).updateBankAccount('driver-1', {
+      accountHolderName: 'Driver Name', accountNumber: '123456789012', ifscCode: 'TEST0123456', passbookObjectKey: passbook.objectKey,
+    });
+    expect(repository.updateBankAccount).toHaveBeenCalledWith('driver-1', expect.objectContaining({ passbookObjectKey: passbook.objectKey }));
+  });
+
   it('blocks document uploads until location details are complete', async () => {
     const repository = makeRepository();
     (repository.findDriver as ReturnType<typeof vi.fn>).mockResolvedValue({ ...driver, district: null });

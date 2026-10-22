@@ -9,6 +9,7 @@ import { CompanyTripRequestsController } from '../controllers/company-trip-reque
 import {
   createCompanyTripRequestSchema,
   listCompanyTripRequestsSchema,
+  updateCompanyTripRequestSchema,
   saveCompanyTripRequestDraftSchema,
 } from '../validations/company-trip-requests.validation.js';
 
@@ -79,6 +80,19 @@ export function createCompanyTripRequestsRouter(
   router.get(
     '/:id',
     asyncHandler(controller.getTripRequestById.bind(controller))
+  );
+
+  // update trip request
+  router.put(
+    '/:id',
+    validateBody(updateCompanyTripRequestSchema),
+    asyncHandler(controller.updateTripRequest.bind(controller))
+  );
+
+  // delete trip request
+  router.delete(
+    '/:id',
+    asyncHandler(controller.deleteTripRequest.bind(controller))
   );
 
   return router;

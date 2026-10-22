@@ -22,6 +22,17 @@ export { honeypotTrap };
 export function validateQuery(schema: ZodSchema) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
+      const rawUrl = req.originalUrl || req.url || '';
+      const queryIdx = rawUrl.indexOf('?');
+      if (queryIdx !== -1) {
+        const rawQuery = decodeURIComponent(rawUrl.slice(queryIdx + 1));
+        if (rawQuery.includes('__proto__') || rawQuery.includes('constructor.prototype')) {
+          sendError(res, 'VALIDATION_ERROR', 'Prototype tampering detected in query parameters.', 400, [
+            { field: '__proto__', message: 'Prototype tampering is strictly disallowed' },
+          ]);
+          return;
+        }
+      }
       req.query = (await schema.parseAsync(req.query)) as any;
       next();
     } catch (error) {

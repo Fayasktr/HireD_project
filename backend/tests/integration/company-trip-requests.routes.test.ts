@@ -303,13 +303,12 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.data.tripRequest).not.toHaveProperty('contactPhone');
     expect(res.body.data.tripRequest.assignment).toEqual({
       status: 'ASSIGNED',
-      driver: { fullName: 'Alex Driver', phone: '+919876543210' },
+      driver: { fullName: 'Alex Driver', phone: '+919876543210', vehicleNumber: 'KL-01-AB-1234' },
     });
     expect(res.body.data.tripRequest.assignment).not.toHaveProperty('tripId');
     expect(res.body.data.tripRequest.assignment).not.toHaveProperty('tripCode');
     expect(res.body.data.tripRequest.assignment.driver).not.toHaveProperty('id');
     expect(res.body.data.tripRequest.assignment.driver).not.toHaveProperty('vehicleType');
-    expect(res.body.data.tripRequest.assignment.driver).not.toHaveProperty('vehicleNumber');
   });
 
   it('creates, updates, submits, and deletes a draft via API', async () => {

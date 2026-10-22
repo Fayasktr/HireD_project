@@ -59,6 +59,7 @@ export class CompanyTripRequestsController {
             driver: {
               fullName: item.assignment.driver.fullName,
               phone: item.assignment.driver.phone,
+              vehicleNumber: item.assignment.driver.vehicleNumber,
             },
           }
         : null,

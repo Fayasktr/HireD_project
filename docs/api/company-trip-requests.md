@@ -212,6 +212,8 @@ Authorization: Bearer <companyAccessToken>
 | `vehicleId` | `UUID` | No | `undefined` | Return only requests for this company vehicle |
 | `date` | `YYYY-MM-DD` | No | `undefined` | Return requests scheduled on this date; use with `vehicleId` to see that vehicle's orders for the day, paginated in groups of five unless `limit` is provided |
 
+`pagination.statusCounts` includes the totals for `RECEIVED`, `ACCEPTED`, `REJECTED`, and `CANCELLED`. These counts respect the selected `vehicleId` and `date`, but not the optional `status` filter, so clients can display all status tabs alongside the currently filtered list.
+
 #### Success Response (`200 OK`)
 ```json
 {
@@ -254,7 +256,13 @@ Authorization: Bearer <companyAccessToken>
       "total": 1,
       "page": 1,
       "limit": 5,
-      "totalPages": 1
+      "totalPages": 1,
+      "statusCounts": {
+        "RECEIVED": 1,
+        "ACCEPTED": 0,
+        "REJECTED": 0,
+        "CANCELLED": 0
+      }
     }
   },
   "meta": {

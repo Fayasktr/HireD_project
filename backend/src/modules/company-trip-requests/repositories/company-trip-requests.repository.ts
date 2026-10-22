@@ -4,6 +4,7 @@ import { OrderCodeConflictError, VehicleAlreadyRequestedError } from '../../../s
 import { getLocalDateRange } from '../../../shared/utils/schedule-date.util.js';
 import {
   CompanyTripRequestEntity,
+  CompanyTripRequestStatusCounts,
   CreateOrderRepoInput,
   ListCompanyTripRequestsQuery,
   OrderStatus,
@@ -47,7 +48,7 @@ export interface ICompanyTripRequestsRepository {
   findByCompanyId(
     companyId: string,
     options?: ListCompanyTripRequestsQuery
-  ): Promise<{ items: CompanyTripRequestEntity[]; total: number }>;
+  ): Promise<{ items: CompanyTripRequestEntity[]; total: number; statusCounts: CompanyTripRequestStatusCounts }>;
   update(id: string, data: Partial<CreateOrderRepoInput>): Promise<CompanyTripRequestEntity>;
   delete(id: string): Promise<boolean>;
   findLatestCodeByPrefix(prefix: string): Promise<string | null>;
@@ -180,30 +181,32 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
   public async findByCompanyId(
     companyId: string,
     options: ListCompanyTripRequestsQuery = {}
-  ): Promise<{ items: CompanyTripRequestEntity[]; total: number }> {
+  ): Promise<{ items: CompanyTripRequestEntity[]; total: number; statusCounts: CompanyTripRequestStatusCounts }> {
     const page = options.page ?? 1;
     const limit = options.limit ?? 20;
     const skip = (page - 1) * limit;
 
-    const where: Prisma.OrderWhereInput = {
+    const statusCountsWhere: Prisma.OrderWhereInput = {
       companyId,
     };
 
-    if (options.status) {
-      where.status = options.status as Prisma.OrderWhereInput['status'];
-    }
     if (options.excludeDrafts) {
-      where.AND = [{ status: { not: OrderStatus.DRAFT } }];
+      statusCountsWhere.AND = [{ status: { not: OrderStatus.DRAFT } }];
     }
     if (options.vehicleId) {
-      where.vehicleId = options.vehicleId;
+      statusCountsWhere.vehicleId = options.vehicleId;
     }
     if (options.date) {
       const { start, end } = getLocalDateRange(options.date);
-      where.scheduledAt = { gte: start, lt: end };
+      statusCountsWhere.scheduledAt = { gte: start, lt: end };
     }
 
-    const [records, total] = await Promise.all([
+    const where: Prisma.OrderWhereInput = {
+      ...statusCountsWhere,
+      ...(options.status && { status: options.status as Prisma.OrderWhereInput['status'] }),
+    };
+
+    const [records, total, statusGroups] = await Promise.all([
       this.prisma.order.findMany({
         where,
         skip,
@@ -212,11 +215,29 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
         include: tripAssignmentInclude,
       }),
       this.prisma.order.count({ where }),
+      this.prisma.order.groupBy({
+        by: ['status'],
+        where: statusCountsWhere,
+        _count: { _all: true },
+      }),
     ]);
+
+    const statusCounts: CompanyTripRequestStatusCounts = {
+      [OrderStatus.RECEIVED]: 0,
+      [OrderStatus.ACCEPTED]: 0,
+      [OrderStatus.REJECTED]: 0,
+      [OrderStatus.CANCELLED]: 0,
+    };
+    for (const group of statusGroups) {
+      if (group.status in statusCounts) {
+        statusCounts[group.status as keyof CompanyTripRequestStatusCounts] = group._count._all;
+      }
+    }
 
     return {
       items: records.map((r) => this.toDomain(r)),
       total,
+      statusCounts,
     };
   }
 

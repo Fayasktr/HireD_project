@@ -216,7 +216,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     const schedule2 = getFutureSchedule(2);
     const schedule3 = getFutureSchedule(3);
 
-    await service.createTripRequest(companyId, {
+    const acceptedRequest = await service.createTripRequest(companyId, {
       pickupAddress: 'Address A',
       pickupLatitude: 9.93,
       pickupLongitude: 76.26,
@@ -243,6 +243,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       automatic: true,
       isElectric: true,
     });
+    await repository.update(acceptedRequest.id, { status: OrderStatus.ACCEPTED });
 
     const otherCompanyId = '22222222-2222-2222-2222-222222222222';
     await service.createTripRequest(otherCompanyId, {
@@ -264,6 +265,20 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     expect(list.items.length).toBe(2);
     expect(list.items[0].companyId).toBe(companyId);
     expect(list.items[1].companyId).toBe(companyId);
+    expect(list.statusCounts).toEqual({
+      RECEIVED: 1,
+      ACCEPTED: 1,
+      REJECTED: 0,
+      CANCELLED: 0,
+    });
+
+    const receivedList = await service.listTripRequests(companyId, {
+      page: 1,
+      limit: 10,
+      status: OrderStatus.RECEIVED,
+    });
+    expect(receivedList.total).toBe(1);
+    expect(receivedList.statusCounts).toEqual(list.statusCounts);
   });
 
   it('fetches single trip request by id', async () => {

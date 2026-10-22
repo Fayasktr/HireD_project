@@ -217,6 +217,12 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       page: 1,
       limit: 5,
       totalPages: 2,
+      statusCounts: {
+        RECEIVED: 6,
+        ACCEPTED: 0,
+        REJECTED: 0,
+        CANCELLED: 0,
+      },
     });
 
     const paginated = await request(app)

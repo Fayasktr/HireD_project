@@ -5,6 +5,7 @@ import { OrderCodeService } from './order-code.service.js';
 import { TripRequestScheduleService } from './trip-request-schedule.service.js';
 import {
   CompanyTripRequestEntity,
+  CompanyTripRequestStatusCounts,
   CreateCompanyTripRequestDto,
   SaveCompanyTripRequestDraftDto,
   ListCompanyTripRequestsQuery,
@@ -80,11 +81,12 @@ export class CompanyTripRequestsService {
     page: number;
     limit: number;
     totalPages: number;
+    statusCounts: CompanyTripRequestStatusCounts;
   }> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 5;
 
-    const { items, total } = await this.repository.findByCompanyId(companyId, { ...query, page, limit });
+    const { items, total, statusCounts } = await this.repository.findByCompanyId(companyId, { ...query, page, limit });
 
     return {
       items,
@@ -92,6 +94,7 @@ export class CompanyTripRequestsService {
       page,
       limit,
       totalPages: Math.ceil(total / limit) || 1,
+      statusCounts,
     };
   }
 

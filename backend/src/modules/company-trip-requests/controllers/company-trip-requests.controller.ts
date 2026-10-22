@@ -59,6 +59,7 @@ export class CompanyTripRequestsController {
             page: result.page,
             limit: result.limit,
             totalPages: result.totalPages,
+            statusCounts: result.statusCounts,
           },
         },
         'Your driver requests are ready.',

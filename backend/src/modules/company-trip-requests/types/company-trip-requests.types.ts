@@ -18,6 +18,14 @@ export enum OrderSource {
   PHONE_WHATSAPP = 'PHONE_WHATSAPP',
 }
 
+/** Status totals used by the company trip-request list pagination. */
+export type CompanyTripRequestStatusCounts = {
+  [OrderStatus.RECEIVED]: number;
+  [OrderStatus.ACCEPTED]: number;
+  [OrderStatus.REJECTED]: number;
+  [OrderStatus.CANCELLED]: number;
+};
+
 // trip request entity properties
 export interface CompanyTripRequestProps {
   id: string;

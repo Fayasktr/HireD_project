@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   ICompanyTripRequestsRepository,
   CompanyTripRequestEntity,
+  CompanyTripRequestStatusCounts,
   CreateOrderRepoInput,
   ListCompanyTripRequestsQuery,
   OrderStatus,
@@ -71,15 +72,11 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
   public async findByCompanyId(
     companyId: string,
     options: ListCompanyTripRequestsQuery = {}
-  ): Promise<{ items: CompanyTripRequestEntity[]; total: number }> {
+  ): Promise<{ items: CompanyTripRequestEntity[]; total: number; statusCounts: CompanyTripRequestStatusCounts }> {
     const page = options.page ?? 1;
     const limit = options.limit ?? 20;
 
     let items = Array.from(this.store.values()).filter((r) => r.companyId === companyId);
-
-    if (options.status) {
-      items = items.filter((r) => r.status === options.status);
-    }
     if (options.excludeDrafts) {
       items = items.filter((r) => r.status !== OrderStatus.DRAFT);
     }
@@ -88,6 +85,22 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     }
     if (options.date) {
       items = items.filter((r) => r.scheduledAt && formatLocalDate(r.scheduledAt) === options.date);
+    }
+
+    const statusCounts: CompanyTripRequestStatusCounts = {
+      [OrderStatus.RECEIVED]: 0,
+      [OrderStatus.ACCEPTED]: 0,
+      [OrderStatus.REJECTED]: 0,
+      [OrderStatus.CANCELLED]: 0,
+    };
+    for (const item of items) {
+      if (item.status in statusCounts) {
+        statusCounts[item.status as keyof CompanyTripRequestStatusCounts] += 1;
+      }
+    }
+
+    if (options.status) {
+      items = items.filter((r) => r.status === options.status);
     }
 
     items.sort((a, b) => {
@@ -103,6 +116,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     return {
       items: paginated.map((r) => this.toDomain(r)),
       total,
+      statusCounts,
     };
   }
 

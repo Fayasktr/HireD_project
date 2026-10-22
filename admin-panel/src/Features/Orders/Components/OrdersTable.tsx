@@ -7,7 +7,7 @@ import {
   RefreshCw,
   ChevronRight,
 } from 'lucide-react'
-import type { Order } from '@/Features/Orders/Types/Index'
+import type { Order } from '@/Features/Orders/Types'
 
 interface OrdersTableProps {
   orders: Order[]

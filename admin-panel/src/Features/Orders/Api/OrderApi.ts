@@ -21,7 +21,73 @@ import type {
   RejectedOrderResult,
   DispatchOrderResult,
   ReassignedTripResult,
-} from '@/Features/Orders/Types/Index'
+} from '@/Features/Orders/Types'
+
+interface RawOrderDto {
+  id?: string | number
+  code?: string
+  orderCode?: string
+  companyId?: string
+  company?: { id?: string; companyName?: string; contactPerson?: string; contactPhone?: string }
+  companyName?: string
+  status?: Order['status']
+  source?: Order['source']
+  pickupAddress?: string
+  pickupLatitude?: number
+  pickupLongitude?: number
+  dropAddress?: string
+  dropLatitude?: number
+  dropLongitude?: number
+  vehicleNeeded?: string
+  vehicleNumber?: string | null
+  gearType?: 'AUTOMATIC' | 'MANUAL' | string | null
+  fuelType?: 'ELECTRIC' | 'FUEL' | string | null
+  automatic?: boolean
+  isElectric?: boolean
+  goodsType?: string
+  cargoWeightKg?: number
+  distanceKm?: number
+  etaMinutes?: number
+  scheduledDate?: string
+  scheduledTime?: string
+  scheduledAt?: string
+  fare?: number | null
+  amount?: number | null
+  deliveryOtp?: string | null
+  rejectionReason?: string | null
+  fareAdjustmentReason?: string | null
+  fareAdjustmentNote?: string | null
+  contactName?: string | null
+  contactPhone?: string | null
+  notes?: string | null
+  tripId?: string | null
+  driverId?: string | null
+  driverName?: string | null
+  driverPhone?: string | null
+  trip?: {
+    id?: string
+    driverId?: string
+    driverName?: string
+    driverPhone?: string
+    status?: string
+  }
+  createdAt?: string
+  updatedAt?: string
+}
+
+interface RawDriverDto {
+  id?: string | number
+  fullName?: string
+  name?: string
+  phone?: string
+  vehicleModel?: string | null
+  vehicleType?: string | null
+  vehiclePlate?: string | null
+  vehicleNumber?: string | null
+  rating?: number
+  distanceKm?: number
+  isActive?: boolean
+}
 
 let localOrders: Order[] = [...REFERENCE_ORDERS]
 
@@ -88,7 +154,7 @@ function queryLocalOrders(params?: OrderListParams): OrderListResponse {
         o.dropAddress.toLowerCase().includes(search) ||
         (o.contactName && o.contactName.toLowerCase().includes(search)) ||
         (o.contactPhone && o.contactPhone.includes(search)) ||
-        o.goodsType.toLowerCase().includes(search)
+        (o.goodsType && o.goodsType.toLowerCase().includes(search))
     )
   }
 
@@ -114,7 +180,7 @@ export const orderApi = {
     try {
       const res = await httpClient.get(ORDER_ENDPOINTS.TRIAGE, { params })
       const data = res.data?.data || res.data
-      const items: Order[] = (data?.items || []).map((raw: any) => ({
+      const items: Order[] = (data?.items || []).map((raw: RawOrderDto) => ({
         id: String(raw.id),
         orderCode: String(raw.code || raw.orderCode || ''),
         companyId: String(raw.companyId || raw.company?.id || ''),
@@ -224,7 +290,7 @@ export const orderApi = {
       }
 
       const suggestedDrivers: DriverSuggestion[] = (data?.suggestedDrivers || []).map(
-        (drv: any) => ({
+        (drv: RawDriverDto) => ({
           id: String(drv.id),
           fullName: String(drv.fullName || drv.name || 'Driver Partner'),
           phone: String(drv.phone || ''),
@@ -277,8 +343,8 @@ export const orderApi = {
         contactName: payload.contactName || 'Corporate SPOC',
         contactPhone: payload.contactPhone || '9876543210',
         notes: payload.notes || null,
-        goodsType: payload.goodsType,
-        cargoWeightKg: payload.cargoWeightKg,
+        goodsType: payload.goodsType || 'GENERAL_FREIGHT',
+        cargoWeightKg: payload.cargoWeightKg ?? 0,
         distanceKm: payload.distanceKm,
         etaMinutes: payload.etaMinutes,
       }
@@ -307,8 +373,8 @@ export const orderApi = {
         fuelType: payload.fuelType || (payload.isElectric ? 'ELECTRIC' : 'FUEL'),
         automatic: payload.automatic ?? (payload.gearType === 'AUTOMATIC'),
         isElectric: payload.isElectric ?? (payload.fuelType === 'ELECTRIC'),
-        goodsType: payload.goodsType,
-        cargoWeightKg: payload.cargoWeightKg,
+        goodsType: payload.goodsType || 'GENERAL_FREIGHT',
+        cargoWeightKg: payload.cargoWeightKg ?? 0,
         distanceKm: payload.distanceKm,
         etaMinutes: payload.etaMinutes,
         scheduledDate: payload.scheduledDate,
@@ -350,8 +416,8 @@ export const orderApi = {
           fuelType: payload.fuelType || (payload.isElectric ? 'ELECTRIC' : 'FUEL'),
           automatic: payload.automatic ?? (payload.gearType === 'AUTOMATIC'),
           isElectric: payload.isElectric ?? (payload.fuelType === 'ELECTRIC'),
-          goodsType: payload.goodsType,
-          cargoWeightKg: payload.cargoWeightKg,
+          goodsType: payload.goodsType || 'GENERAL_FREIGHT',
+          cargoWeightKg: payload.cargoWeightKg ?? 0,
           distanceKm: payload.distanceKm,
           etaMinutes: payload.etaMinutes,
           scheduledDate: payload.scheduledDate,
@@ -404,10 +470,10 @@ export const orderApi = {
       if (is404(err)) {
         const existing = localOrders.find((o) => o.id === id)
         if (!existing) {
-          throw new Error('Order not found')
+          throw new Error('Order not found', { cause: err })
         }
         if (existing.source !== 'PHONE_WHATSAPP') {
-          throw new Error('Only manual phone/WhatsApp orders can be edited by operations admins.')
+          throw new Error('Only manual phone/WhatsApp orders can be edited by operations admins.', { cause: err })
         }
 
         const fareVal =

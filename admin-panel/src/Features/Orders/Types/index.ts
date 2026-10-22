@@ -116,8 +116,8 @@ export interface CreateManualOrderInput {
   fuelType?: 'ELECTRIC' | 'FUEL' | string
   automatic?: boolean
   isElectric?: boolean
-  goodsType: string
-  cargoWeightKg: number
+  goodsType?: string
+  cargoWeightKg?: number
   distanceKm: number
   etaMinutes: number
   scheduledDate: string

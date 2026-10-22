@@ -9,7 +9,7 @@ import type {
   RejectOrderInput,
   DispatchOrderInput,
   ReassignDriverInput,
-} from '@/Features/Orders/Types/Index'
+} from '@/Features/Orders/Types'
 
 export const ORDER_QUERY_KEYS = {
   all: ['orders'] as const,

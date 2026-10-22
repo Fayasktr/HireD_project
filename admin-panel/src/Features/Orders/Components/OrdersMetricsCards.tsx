@@ -1,6 +1,6 @@
 import React from 'react'
 import { Inbox, Clock, CheckCircle2, Truck, XCircle } from 'lucide-react'
-import type { OrderSummary } from '@/Features/Orders/Types/Index'
+import type { OrderSummary } from '@/Features/Orders/Types'
 
 interface OrdersMetricsCardsProps {
   summary: OrderSummary

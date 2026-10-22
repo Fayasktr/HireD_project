@@ -19,7 +19,7 @@ import { ReassignDriverModal } from '@/Features/Orders/Components/ReassignDriver
 import { CreateManualOrderModal } from '@/Features/Orders/Components/CreateManualOrderModal'
 import { EditManualOrderModal } from '@/Features/Orders/Components/EditManualOrderModal'
 import { useOrders } from '@/Features/Orders/Hooks/UseOrderQueries'
-import type { Order, OrderStatus, DriverSuggestion } from '@/Features/Orders/Types/Index'
+import type { Order, OrderStatus, DriverSuggestion } from '@/Features/Orders/Types'
 
 export const OrdersPage: React.FC = () => {
   const [page, setPage] = useState<number>(1)

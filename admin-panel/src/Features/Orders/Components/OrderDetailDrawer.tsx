@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { useOrderDetail } from '@/Features/Orders/Hooks/UseOrderQueries'
-import type { Order, DriverSuggestion } from '@/Features/Orders/Types/Index'
+import type { Order, DriverSuggestion } from '@/Features/Orders/Types'
 
 interface OrderDetailDrawerProps {
   order: Order | null

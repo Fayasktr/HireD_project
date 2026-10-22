@@ -6,7 +6,7 @@ import { Alert } from '@/Components/Ui/Alert'
 import { useRejectOrder } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { Mail } from 'lucide-react'
-import type { Order } from '@/Features/Orders/Types/Index'
+import type { Order } from '@/Features/Orders/Types'
 
 interface RejectOrderModalProps {
   order: Order | null
@@ -15,24 +15,16 @@ interface RejectOrderModalProps {
   onSuccess?: () => void
 }
 
-export const RejectOrderModal: React.FC<RejectOrderModalProps> = ({
-  order,
-  isOpen,
-  onClose,
-  onSuccess,
-}) => {
+interface RejectOrderFormProps {
+  order: Order
+  onClose: () => void
+  onSuccess?: () => void
+}
+
+const RejectOrderForm: React.FC<RejectOrderFormProps> = ({ order, onClose, onSuccess }) => {
   const [reason, setReason] = useState<string>('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const rejectMutation = useRejectOrder()
-
-  React.useEffect(() => {
-    if (isOpen) {
-      setReason('')
-      setErrorMessage(null)
-    }
-  }, [isOpen])
-
-  if (!order) return null
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -55,60 +47,80 @@ export const RejectOrderModal: React.FC<RejectOrderModalProps> = ({
   }
 
   return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      {errorMessage && (
+        <Alert variant="error">
+          {errorMessage}
+        </Alert>
+      )}
+
+      <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2.5">
+        <Mail className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+        <div className="text-xs text-rose-950">
+          <span className="font-semibold">Automated Brevo Notification:</span>
+          <p className="text-[11px] text-rose-800 mt-0.5 leading-snug">
+            Declining this order will automatically trigger an email notification to the corporate client SPOC explaining the unavailability reason.
+          </p>
+        </div>
+      </div>
+
+      <div>
+        <label htmlFor="rejectionReason" className="block text-xs font-semibold uppercase tracking-wider text-text-muted mb-1">
+          Reason for Declining <span className="text-rose-500">*</span>
+        </label>
+        <Textarea
+          id="rejectionReason"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="e.g. Heavy flatbed trailer fleet unavailable for requested oversized haul route on this date."
+          rows={4}
+          required
+          autoFocus
+        />
+        <p className="text-[11px] text-text-muted mt-1">
+          Minimum 5 characters. Be clear and professional as this text is delivered to the client.
+        </p>
+      </div>
+
+      <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
+        <Button type="button" variant="ghost" onClick={onClose} disabled={rejectMutation.isPending}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          className="bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+          disabled={rejectMutation.isPending}
+        >
+          {rejectMutation.isPending ? 'Declining...' : 'Decline Order'}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+export const RejectOrderModal: React.FC<RejectOrderModalProps> = ({
+  order,
+  isOpen,
+  onClose,
+  onSuccess,
+}) => {
+  if (!order) return null
+
+  return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       title="Decline Order Request"
       description={`Decline ${order.orderCode} from ${order.companyName}`}
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {errorMessage && (
-          <Alert variant="error">
-            {errorMessage}
-          </Alert>
-        )}
-
-        <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2.5">
-          <Mail className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-          <div className="text-xs text-rose-950">
-            <span className="font-semibold">Automated Brevo Notification:</span>
-            <p className="text-[11px] text-rose-800 mt-0.5 leading-snug">
-              Declining this order will automatically trigger an email notification to the corporate client SPOC explaining the unavailability reason.
-            </p>
-          </div>
-        </div>
-
-        <div>
-          <label htmlFor="rejectionReason" className="block text-xs font-semibold uppercase tracking-wider text-text-muted mb-1">
-            Reason for Declining <span className="text-rose-500">*</span>
-          </label>
-          <Textarea
-            id="rejectionReason"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="e.g. Heavy flatbed trailer fleet unavailable for requested oversized haul route on this date."
-            rows={4}
-            required
-            autoFocus
-          />
-          <p className="text-[11px] text-text-muted mt-1">
-            Minimum 5 characters. Be clear and professional as this text is delivered to the client.
-          </p>
-        </div>
-
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
-          <Button type="button" variant="ghost" onClick={onClose} disabled={rejectMutation.isPending}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            className="bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
-            disabled={rejectMutation.isPending}
-          >
-            {rejectMutation.isPending ? 'Declining...' : 'Decline Order'}
-          </Button>
-        </div>
-      </form>
+      {isOpen && (
+        <RejectOrderForm
+          key={order.id}
+          order={order}
+          onClose={onClose}
+          onSuccess={onSuccess}
+        />
+      )}
     </Modal>
   )
 }

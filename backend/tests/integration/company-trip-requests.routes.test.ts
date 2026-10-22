@@ -181,7 +181,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.data.tripRequests[0]).not.toHaveProperty('pickupLongitude');
     expect(res.body.data.tripRequests[0]).not.toHaveProperty('dropLatitude');
     expect(res.body.data.tripRequests[0]).not.toHaveProperty('dropLongitude');
-    expect(res.body.data.tripRequests[0]).not.toHaveProperty('vehicleId');
+    expect(res.body.data.tripRequests[0]).toHaveProperty('vehicleId');
+    expect(res.body.data.tripRequests[0].vehicleId).toBeNull();
     expect(res.body.data.tripRequests[0]).not.toHaveProperty('vehicleType');
     expect(res.body.data.tripRequests[0]).not.toHaveProperty('contactName');
     expect(res.body.data.tripRequests[0]).not.toHaveProperty('contactPhone');
@@ -239,6 +240,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(byVehicleAndDate.status).toBe(200);
     expect(byVehicleAndDate.body.data.tripRequests).toHaveLength(5);
     expect(byVehicleAndDate.body.data.tripRequests.every((item: { status: string }) => item.status !== OrderStatus.DRAFT)).toBe(true);
+    expect(byVehicleAndDate.body.data.tripRequests.every((item: { vehicleId: string | null }) => item.vehicleId === vehicleId)).toBe(true);
     expect(byVehicleAndDate.body.data.pagination).toMatchObject({
       total: 6,
       page: 1,
@@ -310,7 +312,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.data.tripRequest.vehicleNumber).toBe('KL-07-CD-4321');
     expect(res.body.data.tripRequest).not.toHaveProperty('source');
     expect(res.body.data.tripRequest).not.toHaveProperty('companyId');
-    expect(res.body.data.tripRequest).not.toHaveProperty('vehicleId');
+    expect(res.body.data.tripRequest).toHaveProperty('vehicleId');
+    expect(res.body.data.tripRequest.vehicleId).toBeNull();
     expect(res.body.data.tripRequest).not.toHaveProperty('vehicleType');
     expect(res.body.data.tripRequest).not.toHaveProperty('fuelType');
     expect(res.body.data.tripRequest).not.toHaveProperty('contactName');

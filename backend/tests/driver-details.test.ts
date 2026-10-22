@@ -18,6 +18,7 @@ function makeRepository(): IDriverDetailsRepository {
       { documentType: 'PCC', side: 'SINGLE', status: 'PENDING_UPLOAD', objectKey: 'driver-documents/driver-1/PCC/SINGLE/file', originalFileName: null, contentType: null, sizeBytes: null, submittedAt: null, reviewedAt: null, rejectionReason: null },
       { documentType: 'PASSBOOK', side: 'SINGLE', status: 'APPROVED', objectKey: 'driver-documents/driver-1/PASSBOOK/SINGLE/file', originalFileName: 'passbook.jpg', contentType: 'image/jpeg', sizeBytes: 1234, submittedAt: new Date(), reviewedAt: new Date(), rejectionReason: null },
     ]),
+    updateBankDetails: vi.fn(),
   };
 }
 
@@ -59,6 +60,16 @@ describe('Driver details', () => {
     const result = await new DriverDetailsService(makeRepository(), storage).getBankDetails('driver-1');
     expect(result).toEqual({ accountHolderName: 'Driver Name', accountNumberMasked: 'XXXXXXXX9012', ifscCode: 'TEST0123456', passbookImageUrl: 'https://s3.example.test/view' });
     expect(storage.createDownloadUrl).toHaveBeenCalledWith('driver-documents/driver-1/PASSBOOK/SINGLE/file');
+  });
+
+  it('updates saved bank account fields without replacing the passbook', async () => {
+    const repository = makeRepository();
+    await new DriverDetailsService(repository, makeStorage()).updateBankDetails('driver-1', {
+      accountHolderName: 'Updated Name', accountNumber: '987654321012', ifscCode: 'TEST0123456',
+    });
+    expect(repository.updateBankDetails).toHaveBeenCalledWith('driver-1', {
+      accountHolderName: 'Updated Name', accountNumber: '987654321012', ifscCode: 'TEST0123456',
+    });
   });
 
   it('returns both Aadhaar sides when only Aadhaar is requested', async () => {

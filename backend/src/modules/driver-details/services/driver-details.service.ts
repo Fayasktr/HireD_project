@@ -2,12 +2,13 @@ import { NotFoundError } from '../../../shared/errors/app.error.js';
 import { DriverDocumentStorage } from '../../driver-onboarding/services/s3-document-storage.service.js';
 import { DriverDocumentType, REQUIRED_DOCUMENTS } from '../../driver-onboarding/types/driver-onboarding.types.js';
 import { IDriverDetailsRepository } from '../repositories/driver-details.repository.js';
-import { DriverBankDetails, DriverDetailsDocument, DriverDocumentDetails, DriverPersonalInfo, DriverVehicleInfo } from '../types/driver-details.types.js';
+import { DriverBankDetails, DriverDetailsDocument, DriverDocumentDetails, DriverPersonalInfo, DriverVehicleInfo, UpdateDriverBankDetailsDto } from '../types/driver-details.types.js';
 
 export interface IDriverDetailsService {
   getPersonalInfo(driverId: string): Promise<DriverPersonalInfo>;
   getVehicleInfo(driverId: string): Promise<DriverVehicleInfo>;
   getBankDetails(driverId: string): Promise<DriverBankDetails>;
+  updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsDto): Promise<void>;
   getDocuments(driverId: string, documentType?: DriverDocumentType): Promise<DriverDocumentDetails[]>;
 }
 
@@ -45,6 +46,14 @@ export class DriverDetailsService implements IDriverDetailsService {
       ifscCode: driver.bankIfscCode,
       passbookImageUrl: view?.viewUrl ?? null,
     };
+  }
+
+  async updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsDto): Promise<void> {
+    const driver = await this.requireDriver(driverId);
+    if (!driver.bankAccountHolderName || !driver.bankAccountNumber || !driver.bankIfscCode) {
+      throw new NotFoundError('Bank details', driverId);
+    }
+    await this.repository.updateBankDetails(driverId, dto);
   }
 
   async getDocuments(driverId: string, documentType?: DriverDocumentType): Promise<DriverDocumentDetails[]> {

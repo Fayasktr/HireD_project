@@ -1,9 +1,10 @@
 import { PrismaClient } from '@prisma/client';
-import { DriverDetailsDocument, DriverDetailsRecord } from '../types/driver-details.types.js';
+import { DriverDetailsDocument, DriverDetailsRecord, UpdateDriverBankDetailsDto } from '../types/driver-details.types.js';
 
 export interface IDriverDetailsRepository {
   findById(driverId: string): Promise<DriverDetailsRecord | null>;
   findDocuments(driverId: string): Promise<DriverDetailsDocument[]>;
+  updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsDto): Promise<void>;
 }
 
 export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
@@ -32,6 +33,13 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
         originalFileName: true, contentType: true, sizeBytes: true,
         submittedAt: true, reviewedAt: true, rejectionReason: true,
       },
+    });
+  }
+
+  async updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsDto): Promise<void> {
+    await this.db.driver.update({
+      where: { id: driverId },
+      data: { bankAccountHolderName: dto.accountHolderName, bankAccountNumber: dto.accountNumber, bankIfscCode: dto.ifscCode },
     });
   }
 }

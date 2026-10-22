@@ -124,6 +124,26 @@ is exposed.
 Returns `404` when the driver has not saved bank details and `401` for a missing, invalid, or expired
 access token.
 
+### Edit bank details
+
+```http
+PUT /api/v1/driver/me/bank
+Authorization: Bearer <driverAccessToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "accountHolderName": "Ravi Kumar",
+  "accountNumber": "123456789012",
+  "ifscCode": "SBIN0001234"
+}
+```
+
+Updates the saved account details for the authenticated driver. The existing passbook image remains
+unchanged. Account numbers must contain 9–18 digits and IFSC codes must be valid. Returns `404` if
+bank details have not been saved yet.
+
 ## All document statuses
 
 ```http

@@ -34,6 +34,12 @@ export interface DriverBankDetails {
   passbookImageUrl: string | null;
 }
 
+export interface UpdateDriverBankDetailsDto {
+  accountHolderName: string;
+  accountNumber: string;
+  ifscCode: string;
+}
+
 export interface DriverDocumentDetails {
   documentType: DriverDocumentType;
   side: DriverDocumentSide;

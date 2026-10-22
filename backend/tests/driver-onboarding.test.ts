@@ -113,7 +113,7 @@ describe('Driver onboarding', () => {
     (storage.getObjectMetadata as ReturnType<typeof vi.fn>).mockResolvedValue({ contentType: 'image/jpeg', sizeBytes: 100 });
     const repository = makeRepository([passbook]);
     await new DriverOnboardingService(repository, storage).completePassbookUpload('driver-1', {
-      objectKey: passbook.objectKey, originalFileName: 'passbook.jpg', contentType: 'image/jpeg', sizeBytes: 100,
+      objectKey: passbook.objectKey, originalFileName: 'passbook.jpg', contentType: 'image/jpeg',
     });
     expect(repository.completeDocumentUpload).toHaveBeenCalledWith('driver-1', 'PASSBOOK', 'SINGLE', expect.objectContaining({ objectKey: passbook.objectKey }));
   });

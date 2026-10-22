@@ -147,10 +147,12 @@ Content-Type: application/json
 {
   "objectKey": "drivers/driver-id/passbook/uuid.jpg",
   "originalFileName": "passbook.jpg",
-  "contentType": "image/jpeg",
-  "sizeBytes": 245760
+  "contentType": "image/jpeg"
 }
 ```
+
+The backend reads the uploaded object's size from storage and rejects a passbook image larger than
+10 MiB; clients do not send `sizeBytes` for this endpoint.
 
 Finally save the payout account. The completed passbook key is required.
 

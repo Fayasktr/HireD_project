@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/errors/app.error.js';
 import { IDriverOnboardingRepository } from '../repositories/driver-onboarding.repository.js';
 import { DriverDocumentStorage } from './s3-document-storage.service.js';
-import { CompleteDocumentUploadDto, DriverDocumentSide, DriverOnboardingStatus, REQUIRED_DOCUMENTS, UpdateDriverBankAccountDto, UpdateDriverLocationDto, UpdateDriverVehicleDto, UploadUrlRequest, UploadUrlResult } from '../types/driver-onboarding.types.js';
+import { CompleteDocumentUploadDto, CompletePassbookUploadDto, DriverDocumentSide, DriverOnboardingStatus, REQUIRED_DOCUMENTS, UpdateDriverBankAccountDto, UpdateDriverLocationDto, UpdateDriverVehicleDto, UploadUrlRequest, UploadUrlResult } from '../types/driver-onboarding.types.js';
 import { DriverSessionIssuer } from '../../driver-auth/services/driver-session.service.js';
 
 const ALLOWED_CONTENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
@@ -14,7 +14,7 @@ export interface IDriverOnboardingService {
   updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<void>;
   updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<void>;
   requestPassbookUploadUrl(driverId: string, contentType: 'image/jpeg' | 'image/png'): Promise<UploadUrlResult>;
-  completePassbookUpload(driverId: string, dto: Omit<CompleteDocumentUploadDto, 'documentType' | 'side'>): Promise<void>;
+  completePassbookUpload(driverId: string, dto: CompletePassbookUploadDto): Promise<void>;
   requestUploadUrl(driverId: string, dto: UploadUrlRequest): Promise<UploadUrlResult>;
   completeUpload(driverId: string, dto: CompleteDocumentUploadDto): Promise<void>;
   getStatus(driverId: string): Promise<DriverOnboardingStatus>;
@@ -58,9 +58,8 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     return { objectKey, ...upload };
   }
 
-  async completePassbookUpload(driverId: string, dto: Omit<CompleteDocumentUploadDto, 'documentType' | 'side'>): Promise<void> {
+  async completePassbookUpload(driverId: string, dto: CompletePassbookUploadDto): Promise<void> {
     this.validatePassbookContentType(dto.contentType);
-    this.validateSize(dto.sizeBytes);
     await this.ensureProfileCanBeChanged(driverId);
     const passbook = await this.repository.findDocument(driverId, PASSBOOK_DOCUMENT_TYPE, 'SINGLE');
     if (!passbook || passbook.status !== 'PENDING_UPLOAD' || passbook.objectKey !== dto.objectKey) {
@@ -70,8 +69,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     if (metadata.contentType !== dto.contentType) throw new BadRequestError('Uploaded file content type does not match the requested type');
     if (metadata.sizeBytes === undefined) throw new BadRequestError('Uploaded file size could not be verified');
     this.validateSize(metadata.sizeBytes);
-    if (metadata.sizeBytes !== dto.sizeBytes) throw new BadRequestError('Uploaded file size does not match the submitted metadata');
-    await this.repository.completeDocumentUpload(driverId, PASSBOOK_DOCUMENT_TYPE, 'SINGLE', dto);
+    await this.repository.completeDocumentUpload(driverId, PASSBOOK_DOCUMENT_TYPE, 'SINGLE', { ...dto, sizeBytes: metadata.sizeBytes });
   }
 
   async requestUploadUrl(driverId: string, dto: UploadUrlRequest): Promise<UploadUrlResult> {

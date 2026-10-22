@@ -42,5 +42,4 @@ export const completePassbookUploadSchema = z.object({
   objectKey: z.string().min(1).max(512),
   originalFileName: z.string().trim().min(1).max(255),
   contentType: z.enum(['image/jpeg', 'image/png']),
-  sizeBytes: z.number().int().positive().max(10 * 1024 * 1024),
 });

@@ -86,6 +86,12 @@ export interface CompleteDocumentUploadDto {
   sizeBytes: number;
 }
 
+export interface CompletePassbookUploadDto {
+  objectKey: string;
+  originalFileName: string;
+  contentType: 'image/jpeg' | 'image/png';
+}
+
 export interface DriverOnboardingStatus {
   driverId: string;
   name: string;

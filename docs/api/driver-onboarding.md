@@ -21,11 +21,11 @@ onboarding-token lifetime. Complete the following steps in order:
 
 1. Vehicle details
 2. Preferred driving location
-3. Bank account details
-4. Documents
+3. Documents
+4. Passbook upload and bank account details
 
-PCC, PAN, and passbook each need one upload. Aadhaar and driving licence each need a separate
-`FRONT` and `BACK` upload. Only private PDF, JPEG, and PNG files up to 10 MiB are accepted.
+PCC and PAN each need one upload. Aadhaar and driving licence each need a separate `FRONT` and
+`BACK` upload. Passbook photos are uploaded through their dedicated private-image endpoints.
 
 ## Save vehicle details
 
@@ -115,12 +115,47 @@ Invalid request fields return HTTP `422`. Calling this endpoint before vehicle d
 saved returns HTTP `400`; changing it after onboarding has moved beyond the pending state returns
 HTTP `409`.
 
-## Save bank account details
+## Upload a passbook photo and save bank details
 
-Save this after the preferred driving location and before requesting a document upload URL.
+After the normal document uploads, request a private upload URL for a JPEG or PNG passbook photo:
 
 ```http
-PUT /api/v1/driver-onboarding/profile/bank-account
+POST /api/v1/driver-onboarding/profile/bank/passbook/upload-url
+Authorization: Bearer <onboardingToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "contentType": "image/jpeg"
+}
+```
+
+| Field | Required | Type | Rules |
+| --- | --- | --- | --- |
+| `contentType` | Yes | string | `image/jpeg` or `image/png` |
+
+Upload the returned URL with the same content type, then confirm it:
+
+```http
+POST /api/v1/driver-onboarding/profile/bank/passbook/complete
+Authorization: Bearer <onboardingToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "objectKey": "drivers/driver-id/passbook/uuid.jpg",
+  "originalFileName": "passbook.jpg",
+  "contentType": "image/jpeg",
+  "sizeBytes": 245760
+}
+```
+
+Finally save the payout account. The completed passbook key is required.
+
+```http
+PUT /api/v1/driver-onboarding/profile/bank
 Authorization: Bearer <onboardingToken>
 Content-Type: application/json
 ```
@@ -128,21 +163,15 @@ Content-Type: application/json
 ```json
 {
   "accountHolderName": "Driver Name",
-  "bankName": "Example Bank",
   "accountNumber": "123456789012",
-  "ifscCode": "EXAM0123456"
+  "ifscCode": "EXAM0123456",
+  "passbookObjectKey": "drivers/driver-id/passbook/uuid.jpg"
 }
 ```
 
-| Field | Required | Type | Rules |
-| --- | --- | --- | --- |
-| `accountHolderName` | Yes | string | 1–150 characters |
-| `bankName` | Yes | string | 1–150 characters |
-| `accountNumber` | Yes | string | 9–34 digits |
-| `ifscCode` | Yes | string | Valid Indian IFSC code; stored and returned uppercased |
-
-The status response returns only `accountNumberLast4`, never the full account number. Bank details
-can be changed only while the driver is `PENDING_ONBOARDING`.
+`accountNumber` must contain 9–18 digits; `ifscCode` must match an Indian IFSC code. The backend
+never returns the full account number. Bank details and passbook uploads can be changed only while
+the driver is `PENDING_ONBOARDING`.
 
 ## Request an S3 upload URL
 
@@ -160,8 +189,8 @@ Content-Type: application/json
 ```
 
 Use `side: "FRONT"` or `side: "BACK"` for Aadhaar and driving-licence uploads. Omit `side` for
-PCC, PAN, and `PASSBOOK`; they are recorded as a single document. A passbook image uses the same
-private signed URL flow as every other driver document.
+PCC and PAN; they are recorded as a single document. Passbook uploads use the dedicated endpoints
+above and cannot be sent to the generic document endpoint.
 
 Success response:
 
@@ -211,7 +240,7 @@ Authorization: Bearer <onboardingToken>
 ```
 
 The response contains the driver's name, current status, the next required step, the saved profile, and
-seven checklist entries: PCC, PAN, Aadhaar front/back, driving-licence front/back, and passbook. An
+six checklist entries: PCC, PAN, Aadhaar front/back, and driving-licence front/back. An
 image not yet uploaded is returned with status `MISSING`.
 
 ### Success response
@@ -233,12 +262,6 @@ image not yet uploaded is returned with status `MISSING`.
       "vehicleType": "SUV_XL",
       "vehicleNumber": "KL-07-AB-1234",
       "vehicleModel": "Toyota Innova Crysta"
-    },
-    "bankAccount": {
-      "accountHolderName": "Driver Name",
-      "bankName": "Example Bank",
-      "accountNumberLast4": "9012",
-      "ifscCode": "EXAM0123456"
     },
     "documents": [
       {
@@ -284,14 +307,6 @@ image not yet uploaded is returned with status `MISSING`.
       {
         "documentType": "DRIVING_LICENCE",
         "side": "BACK",
-        "status": "MISSING",
-        "originalFileName": null,
-        "submittedAt": null,
-        "rejectionReason": null
-      },
-      {
-        "documentType": "PASSBOOK",
-        "side": "SINGLE",
         "status": "MISSING",
         "originalFileName": null,
         "submittedAt": null,
@@ -387,7 +402,7 @@ includes the rejection message. The rejected document retains its document-level
 ```
 
 If any document is rejected, the response reports `status: "REJECTED"` and includes the message
-`Oops, some documents were rejected.`. When all seven document entries are approved for a driver under
+`Oops, some documents were rejected.`. When all six document entries and the passbook are approved for a driver under
 review, this endpoint activates the driver and, only on that activation response, also returns
 `accessToken` and `refreshToken`. Later status polls do not issue additional tokens.
 
@@ -446,8 +461,7 @@ POST /api/v1/driver-onboarding/submit
 Authorization: Bearer <onboardingToken>
 ```
 
-Submission succeeds only when bank account details, PCC, PAN, the passbook image, both Aadhaar images,
-and both driving-licence images have status `UPLOADED` or `APPROVED`. It changes the driver and documents to `PENDING_REVIEW`. Document changes are
+Submission succeeds only when bank details, PCC, PAN, both Aadhaar images, and both driving-licence images have status `UPLOADED` or `APPROVED`. It changes the driver and documents to `PENDING_REVIEW`. Document changes are
 then blocked until a future admin review module approves or rejects the application.
 
 ## Errors

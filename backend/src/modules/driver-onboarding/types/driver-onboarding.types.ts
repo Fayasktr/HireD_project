@@ -1,5 +1,6 @@
-export const DRIVER_DOCUMENT_TYPES = ['PCC', 'PAN', 'AADHAAR', 'DRIVING_LICENCE', 'PASSBOOK'] as const;
+export const DRIVER_DOCUMENT_TYPES = ['PCC', 'PAN', 'AADHAAR', 'DRIVING_LICENCE'] as const;
 export type DriverDocumentType = (typeof DRIVER_DOCUMENT_TYPES)[number];
+export type StoredDriverDocumentType = DriverDocumentType | 'PASSBOOK';
 
 export const DRIVER_DOCUMENT_SIDES = ['SINGLE', 'FRONT', 'BACK'] as const;
 export type DriverDocumentSide = (typeof DRIVER_DOCUMENT_SIDES)[number];
@@ -11,7 +12,6 @@ export const REQUIRED_DOCUMENTS = [
   { documentType: 'AADHAAR', side: 'BACK' },
   { documentType: 'DRIVING_LICENCE', side: 'FRONT' },
   { documentType: 'DRIVING_LICENCE', side: 'BACK' },
-  { documentType: 'PASSBOOK', side: 'SINGLE' },
 ] as const satisfies ReadonlyArray<{ documentType: DriverDocumentType; side: DriverDocumentSide }>;
 
 export const DRIVER_DOCUMENT_STATUSES = ['PENDING_UPLOAD', 'UPLOADED', 'PENDING_REVIEW', 'APPROVED', 'REJECTED'] as const;
@@ -20,7 +20,7 @@ export type DriverDocumentStatus = (typeof DRIVER_DOCUMENT_STATUSES)[number];
 export interface DriverDocumentRecord {
   id: string;
   driverId: string;
-  documentType: DriverDocumentType;
+  documentType: StoredDriverDocumentType;
   side: DriverDocumentSide;
   objectKey: string;
   originalFileName: string | null;
@@ -45,7 +45,6 @@ export interface DriverOnboardingRecord {
   vehicleNumber: string | null;
   vehicleModel: string | null;
   bankAccountHolderName: string | null;
-  bankName: string | null;
   bankAccountNumber: string | null;
   bankIfscCode: string | null;
 }
@@ -67,9 +66,9 @@ export interface UpdateDriverVehicleDto {
 
 export interface UpdateDriverBankAccountDto {
   accountHolderName: string;
-  bankName: string;
   accountNumber: string;
   ifscCode: string;
+  passbookObjectKey: string;
 }
 
 export interface UploadUrlRequest {
@@ -94,7 +93,6 @@ export interface DriverOnboardingStatus {
   nextStep: 'LOCATION' | 'VEHICLE' | 'BANK_ACCOUNT' | 'UPLOAD_DOCUMENTS' | 'UNDER_REVIEW' | 'COMPLETE';
   location: Pick<DriverOnboardingRecord, 'district' | 'pincode' | 'locality'>;
   vehicle: Pick<DriverOnboardingRecord, 'vehicleType' | 'vehicleNumber' | 'vehicleModel'>;
-  bankAccount: { accountHolderName: string; bankName: string; accountNumberLast4: string; ifscCode: string } | null;
   documents: Array<{
     documentType: DriverDocumentType;
     side: DriverDocumentSide;

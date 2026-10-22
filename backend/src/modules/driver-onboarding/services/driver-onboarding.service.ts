@@ -7,11 +7,14 @@ import { DriverSessionIssuer } from '../../driver-auth/services/driver-session.s
 
 const ALLOWED_CONTENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
 const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
+const PASSBOOK_DOCUMENT_TYPE = 'PASSBOOK' as const;
 
 export interface IDriverOnboardingService {
   updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void>;
   updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<void>;
   updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<void>;
+  requestPassbookUploadUrl(driverId: string, contentType: 'image/jpeg' | 'image/png'): Promise<UploadUrlResult>;
+  completePassbookUpload(driverId: string, dto: Omit<CompleteDocumentUploadDto, 'documentType' | 'side'>): Promise<void>;
   requestUploadUrl(driverId: string, dto: UploadUrlRequest): Promise<UploadUrlResult>;
   completeUpload(driverId: string, dto: CompleteDocumentUploadDto): Promise<void>;
   getStatus(driverId: string): Promise<DriverOnboardingStatus>;
@@ -37,9 +40,38 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   }
 
   async updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<void> {
-    const driver = await this.ensureProfileCanBeChanged(driverId);
-    if (!this.hasLocation(driver)) throw new BadRequestError('Location details must be completed before bank account details');
+    await this.ensureProfileCanBeChanged(driverId);
+    const passbook = await this.repository.findDocument(driverId, PASSBOOK_DOCUMENT_TYPE, 'SINGLE');
+    if (!passbook || passbook.status !== 'UPLOADED' || passbook.objectKey !== dto.passbookObjectKey) {
+      throw new BadRequestError('A completed passbook upload is required before saving bank details');
+    }
     await this.repository.updateBankAccount(driverId, dto);
+  }
+
+  async requestPassbookUploadUrl(driverId: string, contentType: 'image/jpeg' | 'image/png'): Promise<UploadUrlResult> {
+    await this.ensureProfileCanBeChanged(driverId);
+    const existing = await this.repository.findDocument(driverId, PASSBOOK_DOCUMENT_TYPE, 'SINGLE');
+    const extension = contentType === 'image/png' ? 'png' : 'jpg';
+    const objectKey = existing?.objectKey ?? `drivers/${driverId}/passbook/${randomUUID()}.${extension}`;
+    const upload = await this.storage.createUploadUrl(objectKey, contentType);
+    await this.repository.startDocumentUpload(driverId, PASSBOOK_DOCUMENT_TYPE, 'SINGLE', objectKey);
+    return { objectKey, ...upload };
+  }
+
+  async completePassbookUpload(driverId: string, dto: Omit<CompleteDocumentUploadDto, 'documentType' | 'side'>): Promise<void> {
+    this.validatePassbookContentType(dto.contentType);
+    this.validateSize(dto.sizeBytes);
+    await this.ensureProfileCanBeChanged(driverId);
+    const passbook = await this.repository.findDocument(driverId, PASSBOOK_DOCUMENT_TYPE, 'SINGLE');
+    if (!passbook || passbook.status !== 'PENDING_UPLOAD' || passbook.objectKey !== dto.objectKey) {
+      throw new ConflictError('No pending passbook upload matches this object');
+    }
+    const metadata = await this.storage.getObjectMetadata(dto.objectKey);
+    if (metadata.contentType !== dto.contentType) throw new BadRequestError('Uploaded file content type does not match the requested type');
+    if (metadata.sizeBytes === undefined) throw new BadRequestError('Uploaded file size could not be verified');
+    this.validateSize(metadata.sizeBytes);
+    if (metadata.sizeBytes !== dto.sizeBytes) throw new BadRequestError('Uploaded file size does not match the submitted metadata');
+    await this.repository.completeDocumentUpload(driverId, PASSBOOK_DOCUMENT_TYPE, 'SINGLE', dto);
   }
 
   async requestUploadUrl(driverId: string, dto: UploadUrlRequest): Promise<UploadUrlResult> {
@@ -76,7 +108,8 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     const driver = await this.requireDriver(driverId);
     const documents = await this.repository.findDocuments(driverId);
     const hasRejectedDocument = documents.some((document) => document.status === 'REJECTED');
-    const allDocumentsApproved = this.hasBankAccount(driver) && REQUIRED_DOCUMENTS.every(({ documentType, side }) =>
+    const passbookApproved = documents.some((document) => document.documentType === PASSBOOK_DOCUMENT_TYPE && document.side === 'SINGLE' && document.status === 'APPROVED');
+    const allDocumentsApproved = this.hasBankAccount(driver) && passbookApproved && REQUIRED_DOCUMENTS.every(({ documentType, side }) =>
       documents.some((document) => document.documentType === documentType && document.side === side && document.status === 'APPROVED'),
     );
     const activated = allDocumentsApproved && driver.status === 'PENDING_REVIEW' && await this.repository.activateDriver(driverId);
@@ -87,10 +120,9 @@ export class DriverOnboardingService implements IDriverOnboardingService {
       driverId,
       name: driver.fullName,
       status,
-      nextStep: this.getNextStep(activated ? { ...driver, status: 'ACTIVE' } : driver),
+      nextStep: await this.getNextStep(activated ? { ...driver, status: 'ACTIVE' } : driver),
       location: { district: driver.district, pincode: driver.pincode, locality: driver.locality },
       vehicle: { vehicleType: driver.vehicleType, vehicleNumber: driver.vehicleNumber, vehicleModel: driver.vehicleModel },
-      bankAccount: this.hasBankAccount(driver) ? { accountHolderName: driver.bankAccountHolderName!, bankName: driver.bankName!, accountNumberLast4: driver.bankAccountNumber!.slice(-4), ifscCode: driver.bankIfscCode! } : null,
       documents: REQUIRED_DOCUMENTS.map(({ documentType, side }) => {
         const document = documents.find((item) => item.documentType === documentType && item.side === side);
         return document
@@ -103,6 +135,8 @@ export class DriverOnboardingService implements IDriverOnboardingService {
 
   async submit(driverId: string): Promise<void> {
     await this.ensureDocumentsCanBeChanged(driverId);
+    const driver = await this.requireDriver(driverId);
+    if (!this.hasBankAccount(driver)) throw new BadRequestError('Bank details must be completed before submission');
     const documents = await this.repository.findDocuments(driverId);
     const missing = REQUIRED_DOCUMENTS.filter(({ documentType, side }) => !documents.some((document) =>
       document.documentType === documentType
@@ -124,8 +158,8 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     if (driver.status !== 'PENDING_ONBOARDING' && driver.status !== 'PENDING_REVIEW') {
       throw new ConflictError('Documents cannot be changed after onboarding is complete or suspended');
     }
-    if (!this.hasLocation(driver) || !this.hasVehicle(driver) || !this.hasBankAccount(driver)) {
-      throw new ConflictError('Vehicle, location, and bank account details must be completed before uploading documents');
+    if (!this.hasLocation(driver) || !this.hasVehicle(driver)) {
+      throw new ConflictError('Vehicle and location details must be completed before uploading documents');
     }
   }
 
@@ -144,15 +178,19 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   }
 
   private hasBankAccount(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): boolean {
-    return Boolean(driver.bankAccountHolderName && driver.bankName && driver.bankAccountNumber && driver.bankIfscCode);
+    return Boolean(driver.bankAccountHolderName && driver.bankAccountNumber && driver.bankIfscCode);
   }
 
-  private getNextStep(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): DriverOnboardingStatus['nextStep'] {
+  private async getNextStep(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): Promise<DriverOnboardingStatus['nextStep']> {
     if (driver.status === 'PENDING_REVIEW') return 'UNDER_REVIEW';
     if (driver.status !== 'PENDING_ONBOARDING') return 'COMPLETE';
     if (!this.hasVehicle(driver)) return 'VEHICLE';
     if (!this.hasLocation(driver)) return 'LOCATION';
-    if (!this.hasBankAccount(driver)) return 'BANK_ACCOUNT';
+    const documents = await this.repository.findDocuments(driver.id);
+    const documentsUploaded = REQUIRED_DOCUMENTS.every(({ documentType, side }) => documents.some((document) =>
+      document.documentType === documentType && document.side === side && (document.status === 'UPLOADED' || document.status === 'APPROVED'),
+    ));
+    if (documentsUploaded && !this.hasBankAccount(driver)) return 'BANK_ACCOUNT';
     return 'UPLOAD_DOCUMENTS';
   }
 
@@ -164,6 +202,10 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     if (!Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_DOCUMENT_SIZE_BYTES) {
       throw new BadRequestError('Document must be between 1 byte and 10 MiB');
     }
+  }
+
+  private validatePassbookContentType(contentType: string): asserts contentType is 'image/jpeg' | 'image/png' {
+    if (contentType !== 'image/jpeg' && contentType !== 'image/png') throw new BadRequestError('Only JPEG and PNG passbook images are allowed');
   }
 
   private resolveSide(documentType: UploadUrlRequest['documentType'], side: DriverDocumentSide | undefined): DriverDocumentSide {

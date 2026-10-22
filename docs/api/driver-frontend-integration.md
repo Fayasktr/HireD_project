@@ -44,7 +44,9 @@ Every path below is relative to this origin. The currently available driver rout
 | Add trip expense | `POST /api/v1/driver/trips/:tripId/expenses` | Access token |
 | Save vehicle | `PUT /api/v1/driver-onboarding/profile/vehicle` | Onboarding token |
 | Save driving location | `PUT /api/v1/driver-onboarding/profile/location` | Onboarding token |
-| Save bank account | `PUT /api/v1/driver-onboarding/profile/bank-account` | Onboarding token |
+| Request passbook upload | `POST /api/v1/driver-onboarding/profile/bank/passbook/upload-url` | Onboarding token |
+| Confirm passbook upload | `POST /api/v1/driver-onboarding/profile/bank/passbook/complete` | Onboarding token |
+| Save bank account | `PUT /api/v1/driver-onboarding/profile/bank` | Onboarding token |
 | Start document upload | `POST /api/v1/driver-onboarding/documents/:type/upload-url` | Onboarding token |
 | Confirm document upload | `POST /api/v1/driver-onboarding/documents/:type/complete` | Onboarding token |
 | Read onboarding progress | `GET /api/v1/driver-onboarding/status` | Onboarding token |
@@ -330,8 +332,8 @@ Onboarding uses `onboardingToken`, not the normal access token. Follow this orde
 register or login
   → save vehicle
   → save location
-  → save bank account
-  → upload seven required document entries
+  → upload six required document entries
+  → upload passbook and save bank account
   → submit for review
   → poll status
   → approved: save returned session tokens and enter active app
@@ -374,14 +376,14 @@ required; locality is optional. Vehicle and location can be changed only while t
 
 ### 6.2 Bank account
 
-After saving the location, send the driver’s account-holder name, bank name, account number, and
-IFSC code to `PUT /api/v1/driver-onboarding/profile/bank-account`. The backend accepts a 9–34 digit
-account number and a valid IFSC code. It returns only the account number’s final four digits in
-onboarding status.
+After normal document uploads, request and complete a passbook image upload through
+`/driver-onboarding/profile/bank/passbook/upload-url` and `/complete`, then send the returned key,
+account-holder name, account number, and IFSC code to `PUT /api/v1/driver-onboarding/profile/bank`.
+The backend accepts a 9–18 digit account number and a valid IFSC code.
 
 ### 6.3 Required documents
 
-The complete checklist is exactly seven uploads:
+The complete document checklist is exactly six uploads; passbook is a separate private bank-image upload:
 
 | Document | Required sides |
 | --- | --- |
@@ -389,7 +391,6 @@ The complete checklist is exactly seven uploads:
 | `PAN` | `SINGLE` |
 | `AADHAAR` | `FRONT`, `BACK` |
 | `DRIVING_LICENCE` | `FRONT`, `BACK` |
-| `PASSBOOK` | `SINGLE` |
 
 Allowed MIME types are `application/pdf`, `image/jpeg`, and `image/png`. Each file must be greater
 than zero bytes and no larger than 10 MiB. The client should validate these before upload, but the
@@ -407,7 +408,7 @@ Content-Type: application/json
 { "side": "FRONT", "contentType": "image/jpeg" }
 ```
 
-For `PCC`, `PAN`, and `PASSBOOK`, omit `side` (or use `SINGLE`). Aadhaar and driving licence require `FRONT` or
+For `PCC` and `PAN`, omit `side` (or use `SINGLE`). Aadhaar and driving licence require `FRONT` or
 `BACK`.
 
 2. Upload the selected file directly to the returned `uploadUrl` using HTTP `PUT`. Set the exact
@@ -466,7 +467,7 @@ Document status meanings:
 | `APPROVED` | Accepted and cannot be replaced. |
 | `REJECTED` | Replace this document; use `rejectionReason` in the UI. |
 
-Submit only after all seven checklist entries are `UPLOADED` or `APPROVED`:
+Submit only after all six checklist entries and bank details are complete:
 
 ```http
 POST /api/v1/driver-onboarding/submit
@@ -479,7 +480,7 @@ submission changes the driver to `PENDING_REVIEW`.
 If any document is rejected, status returns top-level `status: "REJECTED"` and each failed item has
 its own `rejectionReason`. Request a new URL, replace only the rejected item, then submit again.
 
-When all seven items have been approved, the **first** status response that performs activation returns
+When all six document items and the passbook have been approved, the **first** status response that performs activation returns
 `data.status: "ACTIVE"` together with `accessToken` and `refreshToken`. Store both immediately. Later
 status calls do not return those tokens, so do not discard them before persisting. An active driver
 can then use `/driver-auth/me` with the returned access token.

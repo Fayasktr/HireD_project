@@ -8,6 +8,7 @@ export function createDriverDetailsRouter(controller: DriverDetailsController): 
   router.use(createDriverAccessTokenMiddleware());
   router.get('/me/personal-info', asyncHandler(controller.getPersonalInfo.bind(controller)));
   router.get('/me/vehicle', asyncHandler(controller.getVehicleInfo.bind(controller)));
+  router.get('/me/bank', asyncHandler(controller.getBankDetails.bind(controller)));
   router.get('/me/documents', asyncHandler(controller.getDocuments.bind(controller)));
   router.get('/me/documents/:type', asyncHandler(controller.getDocument.bind(controller)));
   return router;

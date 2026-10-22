@@ -96,6 +96,34 @@ Authorization: Bearer <driverAccessToken>
 
 Every `location` and `vehicle` field can be `null` until it has been saved during onboarding.
 
+## Payout bank details
+
+```http
+GET /api/v1/driver/me/bank
+```
+
+Returns the signed-in driver's saved payout account. The account number is display-masked and the
+passbook image is a short-lived signed private URL; neither a raw S3 key nor the full account number
+is exposed.
+
+### Response — `200 OK`
+
+```json
+{
+  "success": true,
+  "message": "OK",
+  "data": {
+    "accountHolderName": "Ravi Kumar",
+    "accountNumberMasked": "XXXXXXXX9012",
+    "ifscCode": "SBIN0001234",
+    "passbookImageUrl": "https://signed-download-url.example/..."
+  }
+}
+```
+
+Returns `404` when the driver has not saved bank details and `401` for a missing, invalid, or expired
+access token.
+
 ## All document statuses
 
 ```http

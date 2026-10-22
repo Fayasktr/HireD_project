@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
 import { IDriverOnboardingService } from '../services/driver-onboarding.service.js';
-import { completeUploadSchema, documentTypeSchema, updateBankAccountSchema, updateLocationSchema, updateVehicleSchema, uploadUrlSchema } from '../validations/driver-onboarding.validation.js';
+import { completePassbookUploadSchema, completeUploadSchema, documentTypeSchema, passbookUploadUrlSchema, updateBankAccountSchema, updateLocationSchema, updateVehicleSchema, uploadUrlSchema } from '../validations/driver-onboarding.validation.js';
 
 export class DriverOnboardingController {
   constructor(private readonly service: IDriverOnboardingService) {}
@@ -18,7 +18,17 @@ export class DriverOnboardingController {
 
   async updateBankAccount(req: Request, res: Response): Promise<void> {
     await this.service.updateBankAccount(res.locals.driverId as string, updateBankAccountSchema.parse(req.body));
-    sendSuccess(res, undefined, 'Bank account details saved');
+    sendSuccess(res, undefined, 'Bank details saved');
+  }
+
+  async requestPassbookUploadUrl(req: Request, res: Response): Promise<void> {
+    const { contentType } = passbookUploadUrlSchema.parse(req.body);
+    sendSuccess(res, await this.service.requestPassbookUploadUrl(res.locals.driverId as string, contentType), 'Upload URL created');
+  }
+
+  async completePassbookUpload(req: Request, res: Response): Promise<void> {
+    await this.service.completePassbookUpload(res.locals.driverId as string, completePassbookUploadSchema.parse(req.body));
+    sendSuccess(res, undefined, 'Passbook upload completed');
   }
 
   async requestUploadUrl(req: Request, res: Response): Promise<void> {

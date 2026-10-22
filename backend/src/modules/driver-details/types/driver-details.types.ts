@@ -13,6 +13,9 @@ export interface DriverDetailsRecord {
   vehicleType: DriverVehicleType | null;
   vehicleNumber: string | null;
   vehicleModel: string | null;
+  bankAccountHolderName: string | null;
+  bankAccountNumber: string | null;
+  bankIfscCode: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -22,6 +25,13 @@ export type DriverPersonalInfo = Pick<DriverDetailsRecord, 'id' | 'driverCode' |
 export interface DriverVehicleInfo {
   location: Pick<DriverDetailsRecord, 'district' | 'pincode' | 'locality'>;
   vehicle: Pick<DriverDetailsRecord, 'vehicleType' | 'vehicleNumber' | 'vehicleModel'>;
+}
+
+export interface DriverBankDetails {
+  accountHolderName: string;
+  accountNumberMasked: string;
+  ifscCode: string;
+  passbookImageUrl: string | null;
 }
 
 export interface DriverDocumentDetails {

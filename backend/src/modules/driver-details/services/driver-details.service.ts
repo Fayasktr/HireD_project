@@ -2,11 +2,12 @@ import { NotFoundError } from '../../../shared/errors/app.error.js';
 import { DriverDocumentStorage } from '../../driver-onboarding/services/s3-document-storage.service.js';
 import { DriverDocumentType, REQUIRED_DOCUMENTS } from '../../driver-onboarding/types/driver-onboarding.types.js';
 import { IDriverDetailsRepository } from '../repositories/driver-details.repository.js';
-import { DriverDetailsDocument, DriverDocumentDetails, DriverPersonalInfo, DriverVehicleInfo } from '../types/driver-details.types.js';
+import { DriverBankDetails, DriverDetailsDocument, DriverDocumentDetails, DriverPersonalInfo, DriverVehicleInfo } from '../types/driver-details.types.js';
 
 export interface IDriverDetailsService {
   getPersonalInfo(driverId: string): Promise<DriverPersonalInfo>;
   getVehicleInfo(driverId: string): Promise<DriverVehicleInfo>;
+  getBankDetails(driverId: string): Promise<DriverBankDetails>;
   getDocuments(driverId: string, documentType?: DriverDocumentType): Promise<DriverDocumentDetails[]>;
 }
 
@@ -26,6 +27,23 @@ export class DriverDetailsService implements IDriverDetailsService {
     return {
       location: { district: driver.district, pincode: driver.pincode, locality: driver.locality },
       vehicle: { vehicleType: driver.vehicleType, vehicleNumber: driver.vehicleNumber, vehicleModel: driver.vehicleModel },
+    };
+  }
+
+  async getBankDetails(driverId: string): Promise<DriverBankDetails> {
+    const driver = await this.requireDriver(driverId);
+    if (!driver.bankAccountHolderName || !driver.bankAccountNumber || !driver.bankIfscCode) {
+      throw new NotFoundError('Bank details', driverId);
+    }
+    const passbook = (await this.repository.findDocuments(driverId)).find((document) =>
+      document.documentType === 'PASSBOOK' && document.side === 'SINGLE' && document.status !== 'PENDING_UPLOAD',
+    );
+    const view = passbook ? await this.storage.createDownloadUrl(passbook.objectKey) : null;
+    return {
+      accountHolderName: driver.bankAccountHolderName,
+      accountNumberMasked: `${'X'.repeat(Math.max(0, driver.bankAccountNumber.length - 4))}${driver.bankAccountNumber.slice(-4)}`,
+      ifscCode: driver.bankIfscCode,
+      passbookImageUrl: view?.viewUrl ?? null,
     };
   }
 

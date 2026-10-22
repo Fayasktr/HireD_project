@@ -14,6 +14,10 @@ export class DriverDetailsController {
     sendSuccess(res, await this.service.getVehicleInfo(res.locals.driverId as string), 'Driver vehicle information retrieved');
   }
 
+  async getBankDetails(_req: Request, res: Response): Promise<void> {
+    sendSuccess(res, await this.service.getBankDetails(res.locals.driverId as string), 'OK');
+  }
+
   async getDocuments(_req: Request, res: Response): Promise<void> {
     sendSuccess(res, await this.service.getDocuments(res.locals.driverId as string), 'Driver documents retrieved');
   }

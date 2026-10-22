@@ -16,7 +16,6 @@ const driver = {
   vehicleNumber: 'KL-07-AB-1234',
   vehicleModel: 'Toyota Innova Crysta',
   bankAccountHolderName: 'Driver Name',
-  bankName: 'Test Bank',
   bankAccountNumber: '123456789012',
   bankIfscCode: 'TEST0123456',
 };
@@ -64,21 +63,20 @@ describe('Driver onboarding', () => {
   });
 
   it('saves bank account details after vehicle and location details are complete', async () => {
-    const repository = makeRepository();
+    const passbook = { documentType: 'PASSBOOK', side: 'SINGLE', status: 'UPLOADED', objectKey: 'drivers/driver-1/passbook/file.jpg' };
+    const repository = makeRepository([passbook]);
     await new DriverOnboardingService(repository, makeStorage()).updateBankAccount('driver-1', {
-      accountHolderName: 'Driver Name', bankName: 'Test Bank', accountNumber: '123456789012', ifscCode: 'TEST0123456',
+      accountHolderName: 'Driver Name', accountNumber: '123456789012', ifscCode: 'TEST0123456', passbookObjectKey: passbook.objectKey,
     });
     expect(repository.updateBankAccount).toHaveBeenCalledWith('driver-1', {
-      accountHolderName: 'Driver Name', bankName: 'Test Bank', accountNumber: '123456789012', ifscCode: 'TEST0123456',
+      accountHolderName: 'Driver Name', accountNumber: '123456789012', ifscCode: 'TEST0123456', passbookObjectKey: passbook.objectKey,
     });
   });
 
-  it('requires bank account details before document uploads', async () => {
-    const repository = makeRepository();
-    (repository.findDriver as ReturnType<typeof vi.fn>).mockResolvedValue({ ...driver, bankAccountNumber: null });
-    await expect(new DriverOnboardingService(repository, makeStorage()).requestUploadUrl('driver-1', {
-      documentType: 'PASSBOOK', contentType: 'image/jpeg',
-    })).rejects.toBeInstanceOf(ConflictError);
+  it('requires a completed passbook object when saving bank details', async () => {
+    await expect(new DriverOnboardingService(makeRepository(), makeStorage()).updateBankAccount('driver-1', {
+      accountHolderName: 'Driver Name', accountNumber: '123456789012', ifscCode: 'TEST0123456', passbookObjectKey: 'drivers/driver-1/passbook/file.jpg',
+    })).rejects.toBeInstanceOf(BadRequestError);
   });
 
   it('blocks document uploads until location and vehicle details are complete', async () => {
@@ -102,13 +100,22 @@ describe('Driver onboarding', () => {
   it('creates a private signed upload URL for a passbook image', async () => {
     const repository = makeRepository();
     const storage = makeStorage();
-    const result = await new DriverOnboardingService(repository, storage).requestUploadUrl('driver-1', {
-      documentType: 'PASSBOOK', contentType: 'image/jpeg',
-    });
+    const result = await new DriverOnboardingService(repository, storage).requestPassbookUploadUrl('driver-1', 'image/jpeg');
 
-    expect(result.objectKey).toMatch(/^driver-documents\/driver-1\/PASSBOOK\/SINGLE\//);
+    expect(result.objectKey).toMatch(/^drivers\/driver-1\/passbook\/.+\.jpg$/);
     expect(storage.createUploadUrl).toHaveBeenCalledWith(result.objectKey, 'image/jpeg');
     expect(repository.startDocumentUpload).toHaveBeenCalledWith('driver-1', 'PASSBOOK', 'SINGLE', result.objectKey);
+  });
+
+  it('completes only a matching pending passbook upload after S3 metadata validation', async () => {
+    const passbook = { documentType: 'PASSBOOK', side: 'SINGLE', status: 'PENDING_UPLOAD', objectKey: 'drivers/driver-1/passbook/file.jpg' };
+    const storage = makeStorage();
+    (storage.getObjectMetadata as ReturnType<typeof vi.fn>).mockResolvedValue({ contentType: 'image/jpeg', sizeBytes: 100 });
+    const repository = makeRepository([passbook]);
+    await new DriverOnboardingService(repository, storage).completePassbookUpload('driver-1', {
+      objectKey: passbook.objectKey, originalFileName: 'passbook.jpg', contentType: 'image/jpeg', sizeBytes: 100,
+    });
+    expect(repository.completeDocumentUpload).toHaveBeenCalledWith('driver-1', 'PASSBOOK', 'SINGLE', expect.objectContaining({ objectKey: passbook.objectKey }));
   });
 
   it('allows a rejected document to be replaced while documents are under review using the existing S3 key', async () => {

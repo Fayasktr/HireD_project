@@ -10,6 +10,7 @@ function makeRepository(): IDriverDetailsRepository {
       id: 'driver-1', driverCode: 'DRV-1001', fullName: 'Driver Name', email: 'driver@example.test', phone: '+919876543210',
       status: 'ACTIVE', district: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
       vehicleType: 'SUV_XL', vehicleNumber: 'KL-07-AB-1234', vehicleModel: 'Toyota Innova Crysta',
+      bankAccountHolderName: 'Driver Name', bankAccountNumber: '123456789012', bankIfscCode: 'TEST0123456',
       createdAt: new Date('2026-10-01T00:00:00.000Z'), updatedAt: new Date('2026-10-10T00:00:00.000Z'),
     }),
     findDocuments: vi.fn().mockResolvedValue([
@@ -44,14 +45,19 @@ describe('Driver details', () => {
     const storage = makeStorage();
     const result = await new DriverDetailsService(makeRepository(), storage).getDocuments('driver-1');
 
-    expect(result).toHaveLength(7);
+    expect(result).toHaveLength(6);
     expect(result.find((document) => document.documentType === 'PAN')).toMatchObject({ viewUrl: 'https://s3.example.test/view', viewUrlExpiresAt: '2026-10-20T00:00:00.000Z' });
     expect(result.find((document) => document.documentType === 'PCC')).toMatchObject({ status: 'PENDING_UPLOAD', viewUrl: 'https://s3.example.test/view', viewUrlExpiresAt: '2026-10-20T00:00:00.000Z' });
-    expect(result.find((document) => document.documentType === 'PASSBOOK')).toMatchObject({ status: 'APPROVED', viewUrl: 'https://s3.example.test/view', viewUrlExpiresAt: '2026-10-20T00:00:00.000Z' });
     expect(result.find((document) => document.documentType === 'AADHAAR' && document.side === 'FRONT')).toMatchObject({ status: 'MISSING', viewUrl: null });
-    expect(storage.createDownloadUrl).toHaveBeenCalledTimes(3);
+    expect(storage.createDownloadUrl).toHaveBeenCalledTimes(2);
     expect(storage.createDownloadUrl).toHaveBeenCalledWith('driver-documents/driver-1/PAN/SINGLE/file');
     expect(storage.createDownloadUrl).toHaveBeenCalledWith('driver-documents/driver-1/PCC/SINGLE/file');
+  });
+
+  it('returns masked bank details and a signed private passbook URL', async () => {
+    const storage = makeStorage();
+    const result = await new DriverDetailsService(makeRepository(), storage).getBankDetails('driver-1');
+    expect(result).toEqual({ accountHolderName: 'Driver Name', accountNumberMasked: 'XXXXXXXX9012', ifscCode: 'TEST0123456', passbookImageUrl: 'https://s3.example.test/view' });
     expect(storage.createDownloadUrl).toHaveBeenCalledWith('driver-documents/driver-1/PASSBOOK/SINGLE/file');
   });
 

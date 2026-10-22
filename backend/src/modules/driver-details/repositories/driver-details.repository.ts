@@ -17,6 +17,7 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
         id: true, driverCode: true, fullName: true, email: true, phone: true, status: true,
         district: true, pincode: true, locality: true,
         vehicleType: true, vehicleNumber: true, vehicleModel: true,
+        bankAccountHolderName: true, bankAccountNumber: true, bankIfscCode: true,
         createdAt: true, updatedAt: true,
       },
     });

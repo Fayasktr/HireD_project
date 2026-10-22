@@ -8,7 +8,9 @@ export function createDriverOnboardingRouter(controller: DriverOnboardingControl
   router.use(createOnboardingTokenMiddleware());
   router.put('/profile/location', asyncHandler(controller.updateLocation.bind(controller)));
   router.put('/profile/vehicle', asyncHandler(controller.updateVehicle.bind(controller)));
-  router.put('/profile/bank-account', asyncHandler(controller.updateBankAccount.bind(controller)));
+  router.post('/profile/bank/passbook/upload-url', asyncHandler(controller.requestPassbookUploadUrl.bind(controller)));
+  router.post('/profile/bank/passbook/complete', asyncHandler(controller.completePassbookUpload.bind(controller)));
+  router.put('/profile/bank', asyncHandler(controller.updateBankAccount.bind(controller)));
   router.post('/documents/:type/upload-url', asyncHandler(controller.requestUploadUrl.bind(controller)));
   router.post('/documents/:type/complete', asyncHandler(controller.completeUpload.bind(controller)));
   router.get('/status', asyncHandler(controller.getStatus.bind(controller)));

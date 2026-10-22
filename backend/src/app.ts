@@ -22,6 +22,7 @@ import { createDriverDetailsModule } from './modules/driver-details/index.js';
 import { createCompanyTripRequestsModule, CompanyTripRequestsModule } from './modules/company-trip-requests/index.js';
 import { createCompanyVehiclesModule, CompanyVehiclesModule } from './modules/company-vehicles/index.js';
 import { createAdminTelemetryModule, AdminTelemetryModule } from './modules/admin-telemetry/index.js';
+import { createAdminStatementsModule, AdminStatementsModule } from './modules/admin-statements/index.js';
 
 export interface AppCustomModules {
   customAuthModule?: AuthModule;
@@ -30,6 +31,7 @@ export interface AppCustomModules {
   customCompanyTripRequestsModule?: CompanyTripRequestsModule;
   customCompanyVehiclesModule?: CompanyVehiclesModule;
   customAdminTelemetryModule?: AdminTelemetryModule;
+  customAdminStatementsModule?: AdminStatementsModule;
 }
 
 export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModules): express.Application {
@@ -95,6 +97,10 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use(
     '/api/v1/admin/trips',
     customModules.customAdminTelemetryModule?.router ?? createAdminTelemetryModule().router
+  );
+  app.use(
+    '/api/v1/admin/statements',
+    customModules.customAdminStatementsModule?.router ?? createAdminStatementsModule().router
   );
 
   // Scaffolding Health Check Endpoint (Verifies Database Liveness)

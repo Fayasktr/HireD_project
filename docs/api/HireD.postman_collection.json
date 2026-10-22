@@ -99,6 +99,11 @@
       "key": "driverId2",
       "value": "d2000000-0000-0000-0000-000000000002",
       "type": "string"
+    },
+    {
+      "key": "statementId",
+      "value": "e4b6c31a-6df2-430c-8d3e-90f7a5542b81",
+      "type": "string"
     }
   ],
   "item": [
@@ -1654,6 +1659,281 @@
                   ]
                 },
                 "description": "Retrieves live coordinates, route waypoints, driver metrics, and delay details for a specific trip."
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Month-End Invoicing & Two-Person Verification Desk (ADM-035 to ADM-039)",
+          "description": "Dual-admin month-end statement generation, trip-wise ledger auditing, two-person verification desk, and client portal publication.",
+          "item": [
+            {
+              "name": "1. Generate Monthly Statement Draft (ADM-035)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"month\": \"2026-10\",\n  \"notes\": \"October 2026 freight billing batch\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/statements/generate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "statements",
+                    "generate"
+                  ]
+                },
+                "description": "Generates draft monthly statement aggregating all unbilled closed trips for the company in that calendar month."
+              }
+            },
+            {
+              "name": "2. List Statements Directory (ADM-036)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/statements?page=1&limit=20&status=DRAFT",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "statements"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    },
+                    {
+                      "key": "status",
+                      "value": "DRAFT"
+                    }
+                  ]
+                },
+                "description": "Queries all statements across companies with pagination, month, and status filtering."
+              }
+            },
+            {
+              "name": "3. Get Statement Details & Line Items (ADM-036)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/statements/{{statementId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "statements",
+                    "{{statementId}}"
+                  ]
+                },
+                "description": "Retrieves complete statement summary, corporate contact information, and trip-by-trip line items."
+              }
+            },
+            {
+              "name": "4. Get Statement Line Items Ledger Paginated (ADM-036)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/statements/{{statementId}}/line-items?page=1&limit=50",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "statements",
+                    "{{statementId}}",
+                    "line-items"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50"
+                    }
+                  ]
+                },
+                "description": "Retrieves paginated line items ledger for high-volume statement audits."
+              }
+            },
+            {
+              "name": "5. Creator Admin Signs Off Statement Draft (ADM-037)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"notes\": \"Verified against October trip logs. Submitting for secondary verification.\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/statements/{{statementId}}/sign-off",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "statements",
+                    "{{statementId}}",
+                    "sign-off"
+                  ]
+                },
+                "description": "Creator admin signs off on draft, transitioning status from DRAFT to PENDING_VERIFICATION."
+              }
+            },
+            {
+              "name": "6. Second Admin Two-Person Verification (ADM-038)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"APPROVE\",\n  \"notes\": \"Audited commission splits against partner agreement. Approved.\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/statements/{{statementId}}/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "statements",
+                    "{{statementId}}",
+                    "verify"
+                  ]
+                },
+                "description": "Second administrator verifies statement. Creator admin cannot approve (enforces 403 Forbidden two-person rule)."
+              }
+            },
+            {
+              "name": "7. Publish Verified Statement to Client Portal (ADM-039)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"notes\": \"Statement published to client portal and email notification sent.\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/statements/{{statementId}}/publish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "statements",
+                    "{{statementId}}",
+                    "publish"
+                  ]
+                },
+                "description": "Publishes verified statement to client portal and automatically dispatches Brevo transactional email notification."
               }
             }
           ]

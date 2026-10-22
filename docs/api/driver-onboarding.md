@@ -21,10 +21,11 @@ onboarding-token lifetime. Complete the following steps in order:
 
 1. Vehicle details
 2. Preferred driving location
-3. Documents
+3. Bank account details
+4. Documents
 
-PCC and PAN each need one upload. Aadhaar and driving licence each need a separate `FRONT` and
-`BACK` upload. Only private PDF, JPEG, and PNG files up to 10 MiB are accepted.
+PCC, PAN, and passbook each need one upload. Aadhaar and driving licence each need a separate
+`FRONT` and `BACK` upload. Only private PDF, JPEG, and PNG files up to 10 MiB are accepted.
 
 ## Save vehicle details
 
@@ -114,6 +115,35 @@ Invalid request fields return HTTP `422`. Calling this endpoint before vehicle d
 saved returns HTTP `400`; changing it after onboarding has moved beyond the pending state returns
 HTTP `409`.
 
+## Save bank account details
+
+Save this after the preferred driving location and before requesting a document upload URL.
+
+```http
+PUT /api/v1/driver-onboarding/profile/bank-account
+Authorization: Bearer <onboardingToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "accountHolderName": "Driver Name",
+  "bankName": "Example Bank",
+  "accountNumber": "123456789012",
+  "ifscCode": "EXAM0123456"
+}
+```
+
+| Field | Required | Type | Rules |
+| --- | --- | --- | --- |
+| `accountHolderName` | Yes | string | 1–150 characters |
+| `bankName` | Yes | string | 1–150 characters |
+| `accountNumber` | Yes | string | 9–34 digits |
+| `ifscCode` | Yes | string | Valid Indian IFSC code; stored and returned uppercased |
+
+The status response returns only `accountNumberLast4`, never the full account number. Bank details
+can be changed only while the driver is `PENDING_ONBOARDING`.
+
 ## Request an S3 upload URL
 
 ```http
@@ -130,7 +160,8 @@ Content-Type: application/json
 ```
 
 Use `side: "FRONT"` or `side: "BACK"` for Aadhaar and driving-licence uploads. Omit `side` for
-PCC and PAN; they are recorded as a single document.
+PCC, PAN, and `PASSBOOK`; they are recorded as a single document. A passbook image uses the same
+private signed URL flow as every other driver document.
 
 Success response:
 
@@ -180,8 +211,8 @@ Authorization: Bearer <onboardingToken>
 ```
 
 The response contains the driver's name, current status, the next required step, the saved profile, and
-six checklist entries: PCC, PAN, Aadhaar front/back, and driving-licence front/back. An image not
-yet uploaded is returned with status `MISSING`.
+seven checklist entries: PCC, PAN, Aadhaar front/back, driving-licence front/back, and passbook. An
+image not yet uploaded is returned with status `MISSING`.
 
 ### Success response
 
@@ -202,6 +233,12 @@ yet uploaded is returned with status `MISSING`.
       "vehicleType": "SUV_XL",
       "vehicleNumber": "KL-07-AB-1234",
       "vehicleModel": "Toyota Innova Crysta"
+    },
+    "bankAccount": {
+      "accountHolderName": "Driver Name",
+      "bankName": "Example Bank",
+      "accountNumberLast4": "9012",
+      "ifscCode": "EXAM0123456"
     },
     "documents": [
       {
@@ -247,6 +284,14 @@ yet uploaded is returned with status `MISSING`.
       {
         "documentType": "DRIVING_LICENCE",
         "side": "BACK",
+        "status": "MISSING",
+        "originalFileName": null,
+        "submittedAt": null,
+        "rejectionReason": null
+      },
+      {
+        "documentType": "PASSBOOK",
+        "side": "SINGLE",
         "status": "MISSING",
         "originalFileName": null,
         "submittedAt": null,
@@ -342,7 +387,7 @@ includes the rejection message. The rejected document retains its document-level
 ```
 
 If any document is rejected, the response reports `status: "REJECTED"` and includes the message
-`Oops, some documents were rejected.`. When all six document sides are approved for a driver under
+`Oops, some documents were rejected.`. When all seven document entries are approved for a driver under
 review, this endpoint activates the driver and, only on that activation response, also returns
 `accessToken` and `refreshToken`. Later status polls do not issue additional tokens.
 
@@ -391,7 +436,7 @@ normal driver session. The tokens are returned only in this activation response.
 }
 ```
 
-`nextStep` is `VEHICLE`, `LOCATION`, or `UPLOAD_DOCUMENTS` while onboarding is pending. It becomes
+`nextStep` is `VEHICLE`, `LOCATION`, `BANK_ACCOUNT`, or `UPLOAD_DOCUMENTS` while onboarding is pending. It becomes
 `UNDER_REVIEW` after document submission and `COMPLETE` for other final driver states.
 
 ## Submit all documents for review
@@ -401,8 +446,8 @@ POST /api/v1/driver-onboarding/submit
 Authorization: Bearer <onboardingToken>
 ```
 
-Submission succeeds only when PCC, PAN, both Aadhaar images, and both driving-licence images have
-status `UPLOADED`. It changes the driver and documents to `PENDING_REVIEW`. Document changes are
+Submission succeeds only when bank account details, PCC, PAN, the passbook image, both Aadhaar images,
+and both driving-licence images have status `UPLOADED` or `APPROVED`. It changes the driver and documents to `PENDING_REVIEW`. Document changes are
 then blocked until a future admin review module approves or rejects the application.
 
 ## Errors
@@ -451,7 +496,7 @@ All error responses use this shape:
 {
   "success": false,
   "error": "ConflictError",
-  "message": "Vehicle and location details must be completed before uploading documents",
+"message": "Vehicle, location, and bank account details must be completed before uploading documents",
   "timestamp": "2026-10-10T10:00:00.000Z"
 }
 ```
@@ -476,3 +521,9 @@ AWS_REGION=ap-south-1
 S3_DRIVER_DOCUMENTS_BUCKET=private-driver-documents-bucket
 S3_SIGNED_URL_EXPIRES_IN=900
 ```
+
+Create `S3_DRIVER_DOCUMENTS_BUCKET` as a private bucket in `AWS_REGION`, with Block Public Access
+enabled. The backend IAM identity needs `s3:PutObject`, `s3:GetObject`, and `s3:HeadObject` only on
+`driver-documents/*`. Use a workload IAM role in production; never provide AWS credentials to the
+driver app. For a web client, configure bucket CORS for the app origin with `GET` and `PUT` methods
+and the `content-type` request header.

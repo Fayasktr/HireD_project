@@ -411,4 +411,113 @@ describe('CompanyTripRequestsService Unit Tests', () => {
 
     await expect(service.getTripRequestById(companyId, draft.id)).rejects.toThrow(NotFoundError);
   });
+
+  it('updates a submitted trip request successfully', async () => {
+    const schedule = getFutureSchedule();
+    const created = await service.createTripRequest(companyId, {
+      pickupAddress: 'Address A',
+      pickupLatitude: 9.93,
+      pickupLongitude: 76.26,
+      dropAddress: 'Address B',
+      dropLatitude: 10.01,
+      dropLongitude: 76.34,
+      date: schedule.date,
+      time: schedule.time,
+      vehicleType: 'sedan',
+      automatic: true,
+      isElectric: true,
+      note: 'Initial Note',
+    });
+
+    const updated = await service.updateTripRequest(companyId, created.id, {
+      pickupAddress: 'Updated Pickup A',
+      notes: 'Updated Note',
+    });
+
+    expect(updated.id).toBe(created.id);
+    expect(updated.pickupAddress).toBe('Updated Pickup A');
+    expect(updated.notes).toBe('Updated Note');
+  });
+
+  it('fails to update trip request if draft or already accepted', async () => {
+    const draft = await service.createDraft(companyId, {
+      pickupAddress: 'Draft Address',
+    });
+
+    await expect(
+      service.updateTripRequest(companyId, draft.id, { pickupAddress: 'New Address' })
+    ).rejects.toThrow(BadRequestError);
+
+    const schedule = getFutureSchedule();
+    const created = await service.createTripRequest(companyId, {
+      pickupAddress: 'Address A',
+      pickupLatitude: 9.93,
+      pickupLongitude: 76.26,
+      dropAddress: 'Address B',
+      dropLatitude: 10.01,
+      dropLongitude: 76.34,
+      date: schedule.date,
+      time: schedule.time,
+      vehicleType: 'sedan',
+      automatic: true,
+      isElectric: true,
+    });
+    await repository.update(created.id, { status: OrderStatus.ACCEPTED });
+
+    await expect(
+      service.updateTripRequest(companyId, created.id, { pickupAddress: 'New Address' })
+    ).rejects.toThrow(BadRequestError);
+  });
+
+  it('deletes a submitted trip request successfully', async () => {
+    const schedule = getFutureSchedule();
+    const created = await service.createTripRequest(companyId, {
+      pickupAddress: 'Address To Delete',
+      pickupLatitude: 9.93,
+      pickupLongitude: 76.26,
+      dropAddress: 'Address B',
+      dropLatitude: 10.01,
+      dropLongitude: 76.34,
+      date: schedule.date,
+      time: schedule.time,
+      vehicleType: 'sedan',
+      automatic: true,
+      isElectric: true,
+    });
+
+    const deleted = await service.deleteTripRequest(companyId, created.id);
+    expect(deleted).toBe(true);
+
+    await expect(service.getTripRequestById(companyId, created.id)).rejects.toThrow(NotFoundError);
+  });
+
+  it('fails to delete trip request if draft or already accepted', async () => {
+    const draft = await service.createDraft(companyId, {
+      pickupAddress: 'Draft Address',
+    });
+
+    await expect(
+      service.deleteTripRequest(companyId, draft.id)
+    ).rejects.toThrow(BadRequestError);
+
+    const schedule = getFutureSchedule();
+    const created = await service.createTripRequest(companyId, {
+      pickupAddress: 'Address A',
+      pickupLatitude: 9.93,
+      pickupLongitude: 76.26,
+      dropAddress: 'Address B',
+      dropLatitude: 10.01,
+      dropLongitude: 76.34,
+      date: schedule.date,
+      time: schedule.time,
+      vehicleType: 'sedan',
+      automatic: true,
+      isElectric: true,
+    });
+    await repository.update(created.id, { status: OrderStatus.ACCEPTED });
+
+    await expect(
+      service.deleteTripRequest(companyId, created.id)
+    ).rejects.toThrow(BadRequestError);
+  });
 });

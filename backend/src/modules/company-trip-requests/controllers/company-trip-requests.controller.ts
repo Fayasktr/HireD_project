@@ -19,7 +19,9 @@ export class CompanyTripRequestsController {
       pickupAddress: item.pickupAddress,
       dropAddress: item.dropAddress,
       scheduledAt: item.scheduledAt ? item.scheduledAt.toISOString() : null,
+      vehicleId: item.vehicleId,
       vehicleMakeAndModel: item.vehicleMakeAndModel,
+      vehicleNumber: item.vehicleRegistrationNumber,
       transmission: item.transmission,
       fuelType: item.fuelType,
       automatic: item.automatic,
@@ -46,6 +48,7 @@ export class CompanyTripRequestsController {
       dropLatitude: item.dropLatitude,
       dropLongitude: item.dropLongitude,
       scheduledAt: item.scheduledAt ? item.scheduledAt.toISOString() : null,
+      vehicleId: item.vehicleId,
       vehicleMakeAndModel: item.vehicleMakeAndModel,
       vehicleNumber: item.vehicleRegistrationNumber,
       transmission: item.transmission,
@@ -186,6 +189,58 @@ export class CompanyTripRequestsController {
         res,
         { tripRequest: this.toDetailItem(result) },
         'Your driver request is ready.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // update trip request
+  public async updateTripRequest(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const { id } = req.params;
+      const result = await this.service.updateTripRequest(companyId, id, req.body);
+
+      sendSuccess(
+        res,
+        { tripRequest: result.toJSON() },
+        'Your driver request has been updated.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // delete trip request
+  public async deleteTripRequest(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const { id } = req.params;
+      await this.service.deleteTripRequest(companyId, id);
+
+      sendSuccess(
+        res,
+        null,
+        'Your driver request has been deleted.',
         200
       );
     } catch (error) {

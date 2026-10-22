@@ -1,5 +1,6 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
+import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_details.dart';
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_profile_repository.dart';
@@ -13,6 +14,24 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
   OperatingLocation? lastLocation;
   Either<Failure, Unit> vehicleResult = const Right(unit);
   Either<Failure, Unit> locationResult = const Right(unit);
+  bool profileUploaded = false;
+
+  @override
+  Future<Either<Failure, Unit>> uploadProfilePicture(
+    PickedDocumentImage image,
+  ) async =>
+      const Right(unit);
+
+  @override
+  Future<bool> isProfilePictureUploaded() async => profileUploaded;
+
+  @override
+  Future<void> setProfilePictureUploaded({required bool value}) async {
+    profileUploaded = value;
+  }
+
+  @override
+  Future<String?> readDriverName() async => null;
 
   @override
   Future<Either<Failure, Unit>> saveVehicleDetails(

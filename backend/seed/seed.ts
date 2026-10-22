@@ -54,7 +54,7 @@ async function ensureDriver(input: DemoDriver, passwordHash: string) {
 }
 
 async function ensureOrder(input: {
-  number: number; scheduledAt: Date; pickupAddress: string; pickupLatitude: number;
+  number: number; companyId: string; scheduledAt: Date; pickupAddress: string; pickupLatitude: number;
   pickupLongitude: number; dropAddress: string; dropLatitude: number; dropLongitude: number;
   vehicleNeeded: string; contactName: string; contactPhone: string; notes: string;
   distanceKm: number; etaMinutes: number;
@@ -62,12 +62,27 @@ async function ensureOrder(input: {
   const { number, ...order } = input;
   const savedOrder = await prisma.order.upsert({
     where: { code: orderCode(number) },
-    update: {},
+    update: { companyId: order.companyId },
     create: { code: orderCode(number), status: OrderStatus.ACCEPTED, source: OrderSource.B2B_PORTAL, ...order },
   });
 
   // Seed inputs always include these fields, even though persisted orders may be nullable.
   return { ...savedOrder, ...order };
+}
+
+async function ensureCompanyTripOrder(input: {
+  code: string; companyId: string; status: OrderStatus; scheduledAt: Date;
+  pickupAddress: string; pickupLatitude: number; pickupLongitude: number;
+  dropAddress: string; dropLatitude: number; dropLongitude: number;
+  vehicleNeeded: string; contactName: string; contactPhone: string; notes: string;
+  distanceKm: number; etaMinutes: number;
+}) {
+  const { code, ...order } = input;
+  return prisma.order.upsert({
+    where: { code },
+    update: { companyId: order.companyId },
+    create: { code, source: OrderSource.B2B_PORTAL, ...order },
+  });
 }
 
 async function main() {
@@ -82,7 +97,7 @@ async function main() {
   const adminPasswordHash = await bcrypt.hash(adminPassword, 12);
   const companyPasswordHash = await argon2.hash(dummyCompanyPassword, { type: argon2.argon2id });
 
-  await prisma.company.upsert({
+  const company = await prisma.company.upsert({
     where: { contactEmail: seedCompanyEmail },
     // Do not overwrite data changed through the shared development URL.
     update: {},
@@ -114,7 +129,7 @@ async function main() {
 
   // Driver 1: active ongoing trip — expense, OTP, close-trip, and emergency-concern testing.
   const driver1Order = await ensureOrder({
-    number: 1, scheduledAt: new Date(now.getTime() - 90 * 60_000),
+    number: 1, companyId: company.id, scheduledAt: new Date(now.getTime() - 90 * 60_000),
     pickupAddress: 'Koramangala 5th Block, Bengaluru', pickupLatitude: 12.9352, pickupLongitude: 77.6245,
     dropAddress: 'Kempegowda International Airport, Bengaluru', dropLatitude: 13.1986, dropLongitude: 77.7066,
     vehicleNeeded: 'Sedan', contactName: 'Demo Contact One', contactPhone: '+919900000081',
@@ -138,7 +153,7 @@ async function main() {
 
   // Driver 2: active assigned trip — start-trip and pre-trip-concern testing.
   const driver2Order = await ensureOrder({
-    number: 2, scheduledAt: new Date(now.getTime() - 30 * 60_000),
+    number: 2, companyId: company.id, scheduledAt: new Date(now.getTime() - 30 * 60_000),
     pickupAddress: 'Indiranagar Metro Station, Bengaluru', pickupLatitude: 12.9784, pickupLongitude: 77.6408,
     dropAddress: 'Electronic City Phase 1, Bengaluru', dropLatitude: 12.8399, dropLongitude: 77.677,
     vehicleNeeded: 'SUV', contactName: 'Demo Contact Two', contactPhone: '+919900000082',
@@ -157,10 +172,48 @@ async function main() {
     },
   });
 
+  // B2B lifecycle coverage: received, accepted-awaiting-assignment, and accepted-assigned.
+  const b2bReceivedOrder = await ensureCompanyTripOrder({
+    code: 'B2B-ORDER-RECEIVED-001', companyId: company.id, status: OrderStatus.RECEIVED,
+    scheduledAt: new Date(now.getTime() + 6 * 60 * 60_000),
+    pickupAddress: 'HSR Layout, Bengaluru', pickupLatitude: 12.9116, pickupLongitude: 77.6389,
+    dropAddress: 'Kempegowda International Airport, Bengaluru', dropLatitude: 13.1986, dropLongitude: 77.7066,
+    vehicleNeeded: 'SUV', contactName: 'B2B Queue Contact', contactPhone: '+919900000101',
+    notes: 'Awaiting operations review.', distanceKm: 43.2, etaMinutes: 80,
+  });
+  const b2bAcceptedOrder = await ensureCompanyTripOrder({
+    code: 'B2B-ORDER-ACCEPTED-001', companyId: company.id, status: OrderStatus.ACCEPTED,
+    scheduledAt: new Date(now.getTime() + 8 * 60 * 60_000),
+    pickupAddress: 'Manyata Tech Park, Bengaluru', pickupLatitude: 13.0475, pickupLongitude: 77.6218,
+    dropAddress: 'MG Road Metro Station, Bengaluru', dropLatitude: 12.9757, dropLongitude: 77.6068,
+    vehicleNeeded: 'Sedan', contactName: 'B2B Accepted Contact', contactPhone: '+919900000102',
+    notes: 'Accepted; driver assignment is pending.', distanceKm: 14.6, etaMinutes: 40,
+  });
+  const b2bAssignedOrder = await ensureCompanyTripOrder({
+    code: 'B2B-ORDER-ASSIGNED-001', companyId: company.id, status: OrderStatus.ACCEPTED,
+    scheduledAt: new Date(now.getTime() + 10 * 60 * 60_000),
+    pickupAddress: 'Koramangala 5th Block, Bengaluru', pickupLatitude: 12.9352, pickupLongitude: 77.6245,
+    dropAddress: 'Electronic City Phase 1, Bengaluru', dropLatitude: 12.8399, dropLongitude: 77.677,
+    vehicleNeeded: driver2.vehicleType ?? 'SUV', contactName: 'B2B Assigned Contact', contactPhone: '+919900000103',
+    notes: 'Accepted and assigned for B2B assignment-response testing.', distanceKm: 21.8, etaMinutes: 55,
+  });
+  await prisma.trip.upsert({
+    where: { code: 'B2B-TRIP-ASSIGNED-001' }, update: {},
+    create: {
+      code: 'B2B-TRIP-ASSIGNED-001', orderId: b2bAssignedOrder.id, driverId: driver2.id,
+      status: TripStatus.ASSIGNED, scheduledAt: b2bAssignedOrder.scheduledAt ?? new Date(now.getTime() + 10 * 60 * 60_000),
+      pickupLatitude: 12.9352, pickupLongitude: 77.6245, destinationLatitude: 12.8399, destinationLongitude: 77.677,
+      pickupAddress: 'Koramangala 5th Block, Bengaluru', dropAddress: 'Electronic City Phase 1, Bengaluru',
+      routeShortLabel: 'Koramangala → Electronic City', company: company.companyName, vehicleNeeded: driver2.vehicleType ?? 'SUV',
+      distanceKm: 21.8, etaMinutes: 55, contactName: 'B2B Assigned Contact', contactPhone: '+919900000103',
+      contactCompanyLabel: company.companyName, notes: 'B2B assignment seed trip.', dropOtp: '246810',
+    },
+  });
+
   // Driver 3: completed trip — history, wallet, expense, and resolved-concern testing.
   const completedAt = new Date(now.getTime() - 2 * 24 * 60 * 60_000);
   const driver3Order = await ensureOrder({
-    number: 3, scheduledAt: new Date(completedAt.getTime() - 75 * 60_000),
+    number: 3, companyId: company.id, scheduledAt: new Date(completedAt.getTime() - 75 * 60_000),
     pickupAddress: 'Whitefield Main Road, Bengaluru', pickupLatitude: 12.9698, pickupLongitude: 77.7499,
     dropAddress: 'MG Road Metro Station, Bengaluru', dropLatitude: 12.9757, dropLongitude: 77.6068,
     vehicleNeeded: 'Mini Truck', contactName: 'Demo Contact Three', contactPhone: '+919900000083',
@@ -242,6 +295,7 @@ async function main() {
     { driver: 'Driver 6', scenario: 'Suspended login' },
     { driver: 'Admin users', scenario: 'Super admin and normal admin (DISPATCHER role)' },
     { driver: 'Company', scenario: `Active company account: ${seedCompanyEmail}` },
+    { driver: 'B2B lifecycle', scenario: `${b2bReceivedOrder.code} received; ${b2bAcceptedOrder.code} accepted; ${b2bAssignedOrder.code} assigned` },
   ]);
   console.log(`All demo-driver emails use @${demoDomain}.`);
   console.log(`Company seed password (dummy): ${dummyCompanyPassword}`);

@@ -647,6 +647,11 @@ All fields are optional. Any provided fields will update the existing request:
 | `contactName` | `string` | No | Max 150 characters | Updated contact person name |
 | `contactPhone` | `string` | No | Max 30 characters | Updated contact phone number |
 
+#### Business Rules & Validation
+- **Driver Assignment Guard:** If an order has been assigned to a driver (`assignment !== null`), editing is rejected with `400 Bad Request` (`Cannot modify a trip request that has already been assigned to a driver.`).
+- **Status State Machine:** Only requests in `RECEIVED` status can be updated. Requests in `ACCEPTED`, `CANCELLED`, or `REJECTED` return `400 Bad Request`.
+- **Vehicle Availability Check:** If `date`, `time`, or `vehicleId` is changed, vehicle schedule overlap is validated against existing active orders (`RECEIVED` or `ACCEPTED`). Conflicts return `409 Conflict`.
+
 #### Response (`200 OK`)
 ```json
 {
@@ -682,9 +687,9 @@ All fields are optional. Any provided fields will update the existing request:
 
 ---
 
-### 11. Delete Submitted Trip Request (`DELETE /api/v1/company/trip-requests/:id`)
+### 11. Cancel / Delete Submitted Trip Request (`DELETE /api/v1/company/trip-requests/:id`)
 
-Deletes an unaccepted submitted trip request. Cannot be used on drafts (use `DELETE /api/v1/company/trip-requests/drafts/:id`) or requests that have already been accepted or assigned to an active trip.
+Cancels an unassigned submitted trip request by updating its status to `CANCELLED` (soft cancellation, no hard delete). Requests that have already been assigned to a driver cannot be cancelled or deleted. Cannot be used on drafts (use `DELETE /api/v1/company/trip-requests/drafts/:id`) or requests that have already been accepted or cancelled.
 
 ```http
 DELETE /api/v1/company/trip-requests/:id
@@ -694,16 +699,39 @@ Authorization: Bearer <companyAccessToken>
 #### Path Parameters
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `id` | `UUID` | **Yes** | Unique identifier of the trip request to delete |
+| `id` | `UUID` | **Yes** | Unique identifier of the trip request to cancel |
+
+#### Business Rules & Validation
+- **Driver Assignment Guard:** If an order has been assigned to a driver (`assignment !== null`), cancellation is rejected with `400 Bad Request` (`Cannot cancel a trip request that has already been assigned to a driver.`).
+- **Status State Machine:** Only requests in `RECEIVED` status can be cancelled. Requests in `ACCEPTED` or `CANCELLED` return `400 Bad Request`.
+- **Soft Delete Semantics:** Does not hard-delete the database record. The order status is transitioned to `CANCELLED`, preserving complete audit history while immediately freeing up the company vehicle for subsequent bookings.
 
 #### Response (`200 OK`)
 ```json
 {
   "success": true,
   "statusCode": 200,
-  "message": "Trip request deleted successfully",
+  "message": "Your driver request has been cancelled.",
   "data": {
-    "deleted": true
+    "deleted": true,
+    "cancelled": true,
+    "tripRequest": {
+      "id": "c64b0a48-5057-40e5-99f2-8171fdeb8130",
+      "code": "ORD-261022-0042",
+      "companyId": "c0000000-0000-0000-0000-000000000001",
+      "status": "CANCELLED",
+      "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
+      "pickupLatitude": 9.9312,
+      "pickupLongitude": 76.2673,
+      "dropAddress": "Cochin International Airport (COK), Nedumbassery",
+      "dropLatitude": 10.1556,
+      "dropLongitude": 76.3914,
+      "scheduledAt": "2026-10-24T14:30:00.000Z",
+      "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
+      "notes": "Flight departure at 18:00",
+      "createdAt": "2026-10-22T08:00:00.000Z",
+      "updatedAt": "2026-10-22T09:15:00.000Z"
+    }
   }
 }
 ```

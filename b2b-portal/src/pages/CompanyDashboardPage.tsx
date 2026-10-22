@@ -102,27 +102,17 @@ export const CompanyDashboardPage: React.FC = () => {
   };
 
   const handleSelectTab = (tabId: string) => {
-    if (tabId === 'fleet') {
+    if (tabId === 'fleet' || tabId === 'vehicles') {
       navigate(ROUTES.VEHICLES);
     } else if (tabId === 'dashboard') {
       navigate(ROUTES.DASHBOARD);
     } else if (tabId === 'book-driver') {
       navigate(ROUTES.BOOK_DRIVER);
+    } else if (tabId === 'requests') {
+      navigate(ROUTES.MY_REQUESTS);
     } else {
-      // If navigating to other tabs (like requests), ensure we switch back to dashboard
       if (isFleetRoute) {
         navigate(ROUTES.DASHBOARD);
-      }
-      if (tabId === 'requests') {
-        setTimeout(() => {
-          const el = document.getElementById('requests-section');
-          if (el) el.scrollIntoView({ behavior: 'smooth' });
-        }, 100);
-      } else if (tabId === 'active-trips') {
-        setTimeout(() => {
-          const el = document.getElementById('active-journeys-section');
-          if (el) el.scrollIntoView({ behavior: 'smooth' });
-        }, 100);
       }
     }
   };
@@ -189,8 +179,7 @@ export const CompanyDashboardPage: React.FC = () => {
                     searchQuery={searchQuery}
                     onViewDetails={(req) => setSelectedRequest(req)}
                     onViewAllRequests={() => {
-                      const el = document.getElementById('requests-section');
-                      if (el) el.scrollIntoView({ behavior: 'smooth' });
+                      navigate(ROUTES.MY_REQUESTS);
                     }}
                   />
                 </div>

@@ -217,7 +217,7 @@ export const MyRequestsPage: React.FC = () => {
       navigate(ROUTES.DASHBOARD);
     } else if (tab === 'book-driver') {
       navigate(ROUTES.BOOK_DRIVER);
-    } else if (tab === 'vehicles') {
+    } else if (tab === 'vehicles' || tab === 'fleet') {
       navigate(ROUTES.VEHICLES);
     } else if (tab === 'requests') {
       // Already on requests

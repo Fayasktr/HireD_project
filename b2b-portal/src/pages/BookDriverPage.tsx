@@ -442,17 +442,6 @@ export const BookDriverPage: React.FC = () => {
       navigate(ROUTES.MY_REQUESTS);
     } else {
       navigate(ROUTES.DASHBOARD);
-      if (tab === 'requests') {
-        setTimeout(() => {
-          const el = document.getElementById('requests-section');
-          if (el) el.scrollIntoView({ behavior: 'smooth' });
-        }, 150);
-      } else if (tab === 'active-trips') {
-        setTimeout(() => {
-          const el = document.getElementById('active-journeys-section');
-          if (el) el.scrollIntoView({ behavior: 'smooth' });
-        }, 150);
-      }
     }
   };
 

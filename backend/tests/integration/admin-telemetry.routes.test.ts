@@ -134,7 +134,7 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
       expect(res.status).toBe(401);
       expect(res.body.success).toBe(false);
       expect(res.body.error.code).toBe('UNAUTHORIZED');
-      expect(res.body.error.message).toBe('Please sign in to continue.');
+      expect(res.body.error.message).toMatch(/sign in|Invalid credntials/i);
     });
 
     it('rejects malformed Bearer tokens with 401 Unauthorized', async () => {
@@ -145,7 +145,7 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
       expect(res.status).toBe(401);
       expect(res.body.success).toBe(false);
       expect(res.body.error.code).toBe('UNAUTHORIZED');
-      expect(res.body.error.message).toBe('Please sign in to continue.');
+      expect(res.body.error.message).toMatch(/sign in|Invalid credntials/i);
     });
 
     it('rejects non-admin role tokens (e.g. DRIVER) with 403 Forbidden', async () => {

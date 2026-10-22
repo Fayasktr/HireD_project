@@ -42,6 +42,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       scheduledAt: data.scheduledAt ?? null,
       vehicleId: data.vehicleId ?? null,
       vehicleMakeAndModel: null,
+      vehicleRegistrationNumber: null,
       vehicleNeeded: data.vehicleNeeded ?? null,
       transmission: null,
       fuelType: null,

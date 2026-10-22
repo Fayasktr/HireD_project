@@ -47,6 +47,7 @@ export class CompanyTripRequestsController {
       dropLongitude: item.dropLongitude,
       scheduledAt: item.scheduledAt ? item.scheduledAt.toISOString() : null,
       vehicleMakeAndModel: item.vehicleMakeAndModel,
+      vehicleNumber: item.vehicleRegistrationNumber,
       transmission: item.transmission,
       automatic: item.automatic,
       isElectric: item.isElectric,
@@ -59,7 +60,6 @@ export class CompanyTripRequestsController {
             driver: {
               fullName: item.assignment.driver.fullName,
               phone: item.assignment.driver.phone,
-              vehicleNumber: item.assignment.driver.vehicleNumber,
             },
           }
         : null,

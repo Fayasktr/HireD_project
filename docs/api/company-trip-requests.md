@@ -38,7 +38,7 @@ Authorization: Bearer <companyAccessToken>
 
 ## Assignment Projection
 
-For `GET` endpoints, only the single-request detail endpoint includes the read-only `assignment` field. It is `null` while a request is waiting for dispatch or has only been accepted. Once operations creates the linked trip and assigns a driver, it contains the assignment status and the driver's name, phone number, and vehicle number. Internal trip/driver identifiers and driver vehicle type are not returned.
+For `GET` endpoints, only the single-request detail endpoint includes the read-only `assignment` field. It is `null` while a request is waiting for dispatch or has only been accepted. Once operations creates the linked trip and assigns a driver, it contains the assignment status and the driver's name and phone number. Internal trip/driver identifiers and driver vehicle details are not returned.
 
 The paginated list endpoint does not return `assignment`.
 
@@ -48,8 +48,7 @@ The paginated list endpoint does not return `assignment`.
     "status": "ASSIGNED",
     "driver": {
       "fullName": "Demo Driver 2",
-      "phone": "+919900000002",
-      "vehicleNumber": "KA02CD2345"
+      "phone": "+919900000002"
     }
   }
 }
@@ -297,6 +296,7 @@ Authorization: Bearer <companyAccessToken>
       "dropLongitude": 76.393,
       "scheduledAt": "2026-10-25T09:00:00.000Z",
       "vehicleMakeAndModel": "Toyota Innova Crysta",
+      "vehicleNumber": "KA01AB1234",
       "transmission": "AUTOMATIC",
       "automatic": true,
       "isElectric": true,
@@ -307,8 +307,7 @@ Authorization: Bearer <companyAccessToken>
         "status": "ASSIGNED",
         "driver": {
           "fullName": "Demo Driver 2",
-          "phone": "+919900000002",
-          "vehicleNumber": "KA02CD2345"
+          "phone": "+919900000002"
         }
       },
       "createdAt": "2026-10-19T05:00:00.000Z",

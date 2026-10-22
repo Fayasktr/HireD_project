@@ -44,6 +44,7 @@ export interface CompanyTripRequestProps {
   scheduledAt: Date | null;
   vehicleId: string | null;
   vehicleMakeAndModel: string | null;
+  vehicleRegistrationNumber: string | null;
   vehicleNeeded: string | null;
   transmission: string | null;
   fuelType: string | null;
@@ -93,6 +94,7 @@ export class CompanyTripRequestEntity {
   public get scheduledAt(): Date | null { return this.props.scheduledAt; }
   public get vehicleId(): string | null { return this.props.vehicleId; }
   public get vehicleMakeAndModel(): string | null { return this.props.vehicleMakeAndModel; }
+  public get vehicleRegistrationNumber(): string | null { return this.props.vehicleRegistrationNumber; }
   public get vehicleNeeded(): string | null { return this.props.vehicleNeeded; }
   public get transmission(): string | null { return this.props.transmission; }
   public get fuelType(): string | null { return this.props.fuelType; }

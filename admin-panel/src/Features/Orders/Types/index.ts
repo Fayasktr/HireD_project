@@ -1,0 +1,246 @@
+export type OrderStatus = 'DRAFT' | 'RECEIVED' | 'ACCEPTED' | 'ASSIGNED' | 'REJECTED' | 'CANCELLED'
+
+export type OrderSource = 'PHONE_WHATSAPP' | 'B2B_PORTAL'
+
+export type VehicleCategory =
+  | 'SUV_MUV'
+  | 'LUXURY_PREMIUM'
+  | 'HATCHBACK_COMPACT'
+  | 'SEDAN'
+  | (string & {})
+
+export interface DriverSuggestion {
+  id: string
+  fullName: string
+  phone: string
+  vehicleModel?: string | null
+  vehiclePlate?: string | null
+  vehicleNumber?: string | null
+  rating?: number
+  distanceKm?: number
+  isActive?: boolean
+}
+
+export interface Order {
+  id: string
+  orderCode: string
+  companyId: string
+  companyName: string
+  status: OrderStatus
+  source: OrderSource
+  pickupAddress: string
+  pickupLatitude: number
+  pickupLongitude: number
+  dropAddress: string
+  dropLatitude: number
+  dropLongitude: number
+  vehicleNeeded: string
+  vehicleNumber?: string | null
+  gearType?: 'AUTOMATIC' | 'MANUAL' | string | null
+  fuelType?: 'ELECTRIC' | 'FUEL' | string | null
+  automatic?: boolean
+  isElectric?: boolean
+  goodsType: string
+  cargoWeightKg: number
+  distanceKm: number
+  etaMinutes: number
+  scheduledDate: string
+  scheduledTime: string
+  scheduledAt?: string
+  fare?: number | null
+  amount?: number | null
+  deliveryOtp?: string | null
+  rejectionReason?: string | null
+  fareAdjustmentReason?: string | null
+  fareAdjustmentNote?: string | null
+  contactName?: string | null
+  contactPhone?: string | null
+  notes?: string | null
+  tripId?: string | null
+  driverId?: string | null
+  driverName?: string | null
+  driverPhone?: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface OrderSummary {
+  totalOrders: number
+  received: number
+  accepted: number
+  assigned: number
+  rejected: number
+}
+
+export interface OrderPagination {
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+}
+
+export interface OrderListParams {
+  page?: number
+  limit?: number
+  status?: 'ALL_TRIAGE' | OrderStatus
+  companyId?: string
+  vehicleNeeded?: string
+  date?: string
+  search?: string
+  sort?: string
+}
+
+export interface OrderListResponse {
+  items: Order[]
+  pagination: OrderPagination
+  summary: OrderSummary
+}
+
+export interface OrderDetailResponse {
+  order: Order
+  suggestedDrivers: DriverSuggestion[]
+}
+
+export interface CreateManualOrderInput {
+  companyId: string
+  source?: OrderSource
+  pickupAddress: string
+  pickupLatitude: number
+  pickupLongitude: number
+  dropAddress: string
+  dropLatitude: number
+  dropLongitude: number
+  vehicleNeeded: string
+  vehicleNumber?: string | null
+  gearType?: 'AUTOMATIC' | 'MANUAL' | string
+  fuelType?: 'ELECTRIC' | 'FUEL' | string
+  automatic?: boolean
+  isElectric?: boolean
+  goodsType?: string
+  cargoWeightKg?: number
+  distanceKm: number
+  etaMinutes: number
+  scheduledDate: string
+  scheduledTime: string
+  fare?: number | null
+  amount?: number | null
+  contactName?: string
+  contactPhone?: string
+  notes?: string
+}
+
+export interface UpdateManualOrderInput {
+  pickupAddress?: string
+  pickupLatitude?: number
+  pickupLongitude?: number
+  dropAddress?: string
+  dropLatitude?: number
+  dropLongitude?: number
+  vehicleNeeded?: string
+  vehicleNumber?: string | null
+  gearType?: 'AUTOMATIC' | 'MANUAL' | string
+  fuelType?: 'ELECTRIC' | 'FUEL' | string
+  automatic?: boolean
+  isElectric?: boolean
+  goodsType?: string
+  cargoWeightKg?: number
+  distanceKm?: number
+  etaMinutes?: number
+  scheduledDate?: string
+  scheduledTime?: string
+  fare?: number | null
+  amount?: number | null
+  contactName?: string
+  contactPhone?: string
+  notes?: string
+}
+
+export interface AcceptOrderInput {
+  fare: number
+}
+
+export interface AdjustFareInput {
+  amount: number
+  reason: string
+}
+
+export interface RejectOrderInput {
+  reason: string
+}
+
+export interface DispatchOrderInput {
+  driverId: string
+  scheduledAt: string
+}
+
+export interface ReassignDriverInput {
+  newDriverId: string
+  reason: string
+}
+
+export interface AcceptedOrderResult {
+  id: string
+  code: string
+  status: OrderStatus
+  amount: number
+  deliveryOtp: string
+  fareConfirmedAt: string
+  fareAdjustmentNote?: string | null
+}
+
+export interface AdjustedFareResult {
+  id: string
+  code: string
+  status: OrderStatus
+  amount: number
+  previousAmount?: number | null
+  fareAdjustmentNote: string
+  fareConfirmedAt: string
+}
+
+export interface RejectedOrderResult {
+  id: string
+  code: string
+  status: OrderStatus
+  rejectionReason: string
+  rejectionNotedAt: string
+  emailDispatched?: boolean
+}
+
+export interface DispatchedTripDetails {
+  id: string
+  code: string
+  status: string
+  driverId: string
+  driverName: string
+  driverPhone: string
+  vehicleNumber: string
+  scheduledAt: string
+  dropOtp: string
+}
+
+export interface DispatchOrderResult {
+  orderId: string
+  orderCode: string
+  orderStatus: OrderStatus
+  trip: DispatchedTripDetails
+}
+
+export interface ReassignedTripDriver {
+  id: string
+  driverCode: string
+  fullName: string
+  phone: string
+  vehicleNumber: string | null
+}
+
+export interface ReassignedTripResult {
+  tripId: string
+  tripCode: string
+  orderId: string | null
+  status: string
+  previousDriverId: string
+  newDriver: ReassignedTripDriver
+  reassignmentReason: string
+  reassignedAt: string
+}

@@ -275,6 +275,7 @@ describe('Admin Authentication System - Automated Test Suite', () => {
 
   // 11. App shell shows admin name and sign out button.
   it('11. app shell shows admin name and sign out button', async () => {
+    const user = userEvent.setup()
     useAuthStore.getState().setSession({
       accessToken: 'valid_access_token',
       expiresIn: 900,
@@ -284,6 +285,10 @@ describe('Admin Authentication System - Automated Test Suite', () => {
     renderApp('/dashboard')
 
     expect(screen.getByText('Operations Admin')).toBeInTheDocument()
+
+    const accountBtn = screen.getByRole('button', { name: /account menu/i })
+    await user.click(accountBtn)
+
     expect(screen.getByText('admin@hired.com')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /sign out/i })).toBeInTheDocument()
   })
@@ -307,6 +312,8 @@ describe('Admin Authentication System - Automated Test Suite', () => {
 
     const { queryClient } = renderApp('/dashboard')
 
+    const accountBtn = screen.getByRole('button', { name: /account menu/i })
+    await user.click(accountBtn)
     const signOutBtn = screen.getByRole('button', { name: /^sign out$/i })
     await user.click(signOutBtn)
     const confirmBtn = screen.getByRole('button', { name: /confirm sign out/i })
@@ -339,6 +346,8 @@ describe('Admin Authentication System - Automated Test Suite', () => {
 
     renderApp('/dashboard')
 
+    const accountBtn = screen.getByRole('button', { name: /account menu/i })
+    await user.click(accountBtn)
     const signOutBtn = screen.getByRole('button', { name: /^sign out$/i })
     await user.click(signOutBtn)
     const confirmBtn = screen.getByRole('button', { name: /confirm sign out/i })
@@ -578,6 +587,9 @@ describe('Admin Authentication System - Automated Test Suite', () => {
     })
 
     renderApp('/dashboard')
+
+    const accountBtn = screen.getByRole('button', { name: /account menu/i })
+    await user.click(accountBtn)
 
     const signOutBtn = screen.getByRole('button', { name: /^sign out$/i })
     await user.click(signOutBtn)

@@ -67,6 +67,7 @@ It requires the seeded company `venkiteshns2001@gmail.com` and inserts five vehi
 | --- | --- | --- |
 | `seed.ts` | `npm run prisma:seed` | Main development demo data and accounts |
 | `company-vehicles.ts` | `npm run seed:company-vehicles` | Five sample fleet vehicles for the seeded company |
+| `assign-driver-ord-261023-0002.ts` | `npm run seed:assign-ord-261023-0002` | Assigns an available driver to local order `ORD-261023-0002` |
 
 `backend/package.json` also declares `seed:trips` and `seed:wallet:local`, but their referenced files (`seed/trips.ts` and `seed/local-wallet-dashboard.ts`) are not present in this folder as of this document's creation. Those commands will fail until the files are restored or the scripts are removed.
 

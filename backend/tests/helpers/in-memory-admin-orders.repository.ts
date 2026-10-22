@@ -25,6 +25,7 @@ import {
   DispatchedOrderResult,
   FindTriageOrdersParams,
   IAdminOrdersRepository,
+  OrderAttemptTreeDbRecord,
   OrderStatus,
   ReassignTripRepoInput,
   ReassignedTripDriverDto,
@@ -39,6 +40,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
   private orders = new Map<string, AdminOrderEntity>();
   private orderTrips = new Map<string, { status: string }>();
   private trips = new Map<string, AdminTripEntity>();
+  private attemptTreeRecords = new Map<string, OrderAttemptTreeDbRecord>();
 
   private drivers = new Map<string, {
     id: string;
@@ -133,6 +135,10 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     return Array.from(this.orders.values());
   }
 
+  public seedAttemptTreeRecord(record: OrderAttemptTreeDbRecord): void {
+    this.attemptTreeRecords.set(record.id, record);
+  }
+
   public clear(): void {
     this.companies.clear();
     this.orders.clear();
@@ -140,6 +146,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     this.drivers.clear();
     this.detailedTrips.clear();
     this.trips.clear();
+    this.attemptTreeRecords.clear();
   }
 
   public async findCompanyById(companyId: string): Promise<AdminCompanySummaryDto | null> {
@@ -896,6 +903,69 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         phone: driver.phone,
         vehicleNumber: driver.vehicleNumber ?? null,
       },
+    };
+  }
+
+  /**
+   * Retrieves order attempt tree from seeded records or reconstructs from order/trip data (ADM-022 / US-052)
+   */
+  public async findOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeDbRecord | null> {
+    if (this.attemptTreeRecords.has(orderId)) {
+      return this.attemptTreeRecords.get(orderId)!;
+    }
+
+    const order = this.orders.get(orderId);
+    if (!order) {
+      return null;
+    }
+
+    const company = this.companies.get(order.companyId);
+    let tripRecord: OrderAttemptTreeDbRecord['trip'] = null;
+
+    // Search for a trip belonging to this order
+    for (const trip of this.trips.values()) {
+      if (trip.orderId === orderId) {
+        const driver = this.drivers.get(trip.driverId);
+        tripRecord = {
+          id: trip.id,
+          code: trip.code,
+          status: trip.status,
+          driverId: trip.driverId,
+          driver: {
+            id: trip.driverId,
+            driverCode: driver?.driverCode ?? 'DRV-UNKNOWN',
+            fullName: driver?.fullName ?? 'Unknown Driver',
+            phone: driver?.phone ?? '',
+            vehicleNumber: driver?.vehicleNumber ?? null,
+          },
+          scheduledAt: trip.scheduledAt,
+          notes: trip.notes,
+          closureNote: trip.closureNote,
+          concerns: [],
+        };
+        break;
+      }
+    }
+
+    return {
+      id: order.id,
+      code: order.code,
+      status: order.status,
+      createdAt: order.createdAt,
+      scheduledAt: order.scheduledAt,
+      pickupAddress: order.pickupAddress,
+      dropAddress: order.dropAddress,
+      pickupLatitude: order.pickupLatitude,
+      pickupLongitude: order.pickupLongitude,
+      dropLatitude: order.dropLatitude,
+      dropLongitude: order.dropLongitude,
+      company: company
+        ? {
+            id: company.id,
+            companyName: company.companyName,
+          }
+        : null,
+      trip: tripRecord,
     };
   }
 }

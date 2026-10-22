@@ -28,6 +28,7 @@ import {
   DispatchedOrderResult,
   FindTriageOrdersParams,
   IAdminOrdersRepository,
+  OrderAttemptTreeDbRecord,
   OrderStatus,
   OrderSource,
   ReassignTripRepoInput,
@@ -795,7 +796,118 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       },
     };
   }
+
+  /**
+   * Retrieves full order execution attempt tree including trip, driver, vehicle, and concerns (ADM-022 / US-052)
+   */
+  public async findOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeDbRecord | null> {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        company: {
+          select: {
+            id: true,
+            companyName: true,
+          },
+        },
+        vehicle: {
+          select: {
+            id: true,
+            registrationNumber: true,
+            makeAndModel: true,
+          },
+        },
+        trip: {
+          include: {
+            driver: {
+              select: {
+                id: true,
+                driverCode: true,
+                fullName: true,
+                phone: true,
+                vehicleNumber: true,
+              },
+            },
+            concerns: {
+              orderBy: {
+                createdAt: 'asc',
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!order) {
+      return null;
+    }
+
+    return {
+      id: order.id,
+      code: order.code,
+      status: order.status,
+      createdAt: order.createdAt,
+      scheduledAt: order.scheduledAt,
+      pickupAddress: order.pickupAddress,
+      dropAddress: order.dropAddress,
+      pickupLatitude: order.pickupLatitude !== null ? Number(order.pickupLatitude) : null,
+      pickupLongitude: order.pickupLongitude !== null ? Number(order.pickupLongitude) : null,
+      dropLatitude: order.dropLatitude !== null ? Number(order.dropLatitude) : null,
+      dropLongitude: order.dropLongitude !== null ? Number(order.dropLongitude) : null,
+      vehicleId: order.vehicleId,
+      vehicle: order.vehicle
+        ? {
+            id: order.vehicle.id,
+            registrationNumber: order.vehicle.registrationNumber,
+            makeAndModel: order.vehicle.makeAndModel,
+          }
+        : null,
+      company: order.company
+        ? {
+            id: order.company.id,
+            companyName: order.company.companyName,
+          }
+        : null,
+      trip: order.trip
+        ? {
+            id: order.trip.id,
+            code: order.trip.code,
+            status: order.trip.status,
+            outcome: order.trip.outcome,
+            driverId: order.trip.driverId,
+            driver: {
+              id: order.trip.driver.id,
+              driverCode: order.trip.driver.driverCode,
+              fullName: order.trip.driver.fullName,
+              phone: order.trip.driver.phone,
+              vehicleNumber: order.trip.driver.vehicleNumber,
+            },
+            scheduledAt: order.trip.scheduledAt,
+            startedAt: order.trip.startedAt,
+            completedAt: order.trip.completedAt,
+            endedAt: order.trip.endedAt,
+            startLatitude: order.trip.startLatitude !== null ? Number(order.trip.startLatitude) : null,
+            startLongitude: order.trip.startLongitude !== null ? Number(order.trip.startLongitude) : null,
+            endLatitude: order.trip.endLatitude !== null ? Number(order.trip.endLatitude) : null,
+            endLongitude: order.trip.endLongitude !== null ? Number(order.trip.endLongitude) : null,
+            notes: order.trip.notes,
+            closureNote: order.trip.closureNote,
+            concerns: order.trip.concerns.map((c) => ({
+              id: c.id,
+              type: c.type,
+              reason: c.reason,
+              description: c.description,
+              status: c.status,
+              createdAt: c.createdAt,
+              latitude: c.latitude !== null ? Number(c.latitude) : null,
+              longitude: c.longitude !== null ? Number(c.longitude) : null,
+            })),
+          }
+        : null,
+    };
+  }
 }
+
 
 
 

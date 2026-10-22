@@ -22,7 +22,10 @@ import {
   IAdminOrdersRepository,
   IAdminOrdersService,
   ListTriageOrdersQueryDto,
+  OrderAttemptEventDto,
+  OrderAttemptTreeResponseDto,
   OrderDetailsWithSuggestionsDto,
+  OrderExecutionAttemptNodeDto,
   OrderStatus,
   OrderSource,
   ReassignTripDto,
@@ -617,7 +620,354 @@ export class AdminOrdersService implements IAdminOrdersService {
       reassignedAt,
     };
   }
+
+  /**
+   * Retrieves full execution attempt tree for an order (ADM-022 / US-052)
+   * Reconstructs chronological attempt nodes, native events, parsed notes (vehicle replacements,
+   * driver reassignments, interruptions), concerns, and authoritative progression string.
+   */
+  public async getOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeResponseDto> {
+    // Invariant 1: Throws 404 NotFoundError('Order not found') if order does not exist
+    const record = await this.repo.findOrderAttemptTree(orderId);
+    if (!record) {
+      throw new NotFoundError('Order not found');
+    }
+
+    // Invariant 2: Handles orders without dispatched trips (returns clean empty tree)
+    const rawTrips = record.trips && record.trips.length > 0
+      ? record.trips
+      : (record.trip ? [record.trip] : []);
+
+    if (rawTrips.length === 0) {
+      return {
+        orderId: record.id,
+        orderCode: record.code,
+        orderStatus: record.status,
+        companyName: record.company?.companyName ?? null,
+        pickupAddress: record.pickupAddress ?? null,
+        dropAddress: record.dropAddress ?? null,
+        totalAttempts: 0,
+        progression: 'No execution attempts dispatched yet',
+        attempts: [],
+      };
+    }
+
+    // Invariant 3: Reconstructs chronological attempt nodes
+    const attempts: OrderExecutionAttemptNodeDto[] = [];
+    const attemptProgressionStrings: string[] = [];
+
+    // Regex matchers for parsing audit notes
+    const vehicleReplacedRegex = /\[([^\]]+)\]\s*Vehicle replaced from (.+?) to ([^(]+) \(([^)]+)\)\.\s*Reason:\s*(.+?)\.\s*Stranded coordinates:\s*\(([-\d.]+),\s*([-\d.]+)\)/i;
+    const driverReassignedRegex = /\[([^\]]+)\]\s*(?:Driver\s+reassigned|Reassigned)\s+from\s+driver\s+([^\s]+)\s+to\s+([^\s.]+)\.?\s*(?:Reason:\s*(.+))?/i;
+    const interruptedRegex = /\[([^\]]+)\]\s*(?:Trip\s+interrupted|INTERRUPTED|Interrupted):\s*(.+)/i;
+
+    const safeIsoDate = (input: unknown, fallback: Date | string): string => {
+      if (input !== null && input !== undefined && input !== '') {
+        const d = new Date(input as any);
+        if (!isNaN(d.getTime())) {
+          return d.toISOString();
+        }
+      }
+      return new Date(fallback).toISOString();
+    };
+
+    const parseCoordinates = (latStr?: string, lngStr?: string): { latitude: number; longitude: number } | null => {
+      if (!latStr || !lngStr) return null;
+      const lat = parseFloat(latStr);
+      const lng = parseFloat(lngStr);
+      if (isNaN(lat) || isNaN(lng)) return null;
+      return { latitude: lat, longitude: lng };
+    };
+
+    for (let i = 0; i < rawTrips.length; i++) {
+      const rawTrip = rawTrips[i];
+      const attemptNumber = i + 1;
+      const events: OrderAttemptEventDto[] = [];
+
+      // 1. ORDER_CREATED
+      events.push({
+        type: 'ORDER_CREATED',
+        timestamp: safeIsoDate(record.createdAt, new Date()),
+        description: `Order ${record.code} registered in system`,
+        metadata: { orderCode: record.code, status: record.status },
+        coordinates: record.pickupLatitude !== null && record.pickupLongitude !== null && record.pickupLatitude !== undefined && record.pickupLongitude !== undefined
+          ? { latitude: Number(record.pickupLatitude), longitude: Number(record.pickupLongitude) }
+          : null,
+      });
+
+      // 2. TRIP_DISPATCHED
+      events.push({
+        type: 'TRIP_DISPATCHED',
+        timestamp: safeIsoDate(rawTrip.scheduledAt, record.createdAt),
+        description: `Trip ${rawTrip.code} dispatched to driver ${rawTrip.driver.fullName} (${rawTrip.driver.driverCode})`,
+        metadata: {
+          tripCode: rawTrip.code,
+          driverId: rawTrip.driver.id,
+          driverName: rawTrip.driver.fullName,
+          driverCode: rawTrip.driver.driverCode,
+        },
+        coordinates: record.pickupLatitude !== null && record.pickupLongitude !== null && record.pickupLatitude !== undefined && record.pickupLongitude !== undefined
+          ? { latitude: Number(record.pickupLatitude), longitude: Number(record.pickupLongitude) }
+          : null,
+      });
+
+      // 3. Parse Notes line-by-line for VEHICLE_REPLACED, DRIVER_REASSIGNED, and INTERRUPTED
+      let hasVehicleReplaced = false;
+      let hasDriverReassigned = false;
+      let hasInterrupted = false;
+
+      if (rawTrip.notes) {
+        const lines = rawTrip.notes.split('\n');
+        for (const line of lines) {
+          const trimmedLine = line.trim();
+          if (!trimmedLine) continue;
+
+          // Check VEHICLE_REPLACED
+          const vrMatch = trimmedLine.match(vehicleReplacedRegex);
+          if (vrMatch) {
+            hasVehicleReplaced = true;
+            events.push({
+              type: 'VEHICLE_REPLACED',
+              timestamp: safeIsoDate(vrMatch[1], rawTrip.scheduledAt),
+              description: trimmedLine,
+              metadata: {
+                previousVehicle: vrMatch[2].trim(),
+                newVehicleRegistration: vrMatch[3].trim(),
+                newVehicleModel: vrMatch[4].trim(),
+                reason: vrMatch[5].trim(),
+              },
+              coordinates: parseCoordinates(vrMatch[6], vrMatch[7]),
+            });
+            continue;
+          } else if (/vehicle replaced/i.test(trimmedLine)) {
+            hasVehicleReplaced = true;
+            const tsMatch = trimmedLine.match(/\[([^\]]+)\]/);
+            const ts = safeIsoDate(tsMatch ? tsMatch[1] : null, rawTrip.scheduledAt);
+            const coordsMatch = trimmedLine.match(/coordinates:\s*\(([-\d.]+),\s*([-\d.]+)\)/i);
+            events.push({
+              type: 'VEHICLE_REPLACED',
+              timestamp: ts,
+              description: trimmedLine,
+              metadata: { rawNote: trimmedLine },
+              coordinates: coordsMatch ? parseCoordinates(coordsMatch[1], coordsMatch[2]) : null,
+            });
+            continue;
+          }
+
+          // Check DRIVER_REASSIGNED
+          const drMatch = trimmedLine.match(driverReassignedRegex);
+          if (drMatch) {
+            hasDriverReassigned = true;
+            events.push({
+              type: 'DRIVER_REASSIGNED',
+              timestamp: safeIsoDate(drMatch[1], rawTrip.scheduledAt),
+              description: trimmedLine,
+              metadata: {
+                previousDriverId: drMatch[2].trim(),
+                newDriverId: drMatch[3].trim(),
+                reason: drMatch[4] ? drMatch[4].trim() : '',
+              },
+              coordinates: null,
+            });
+            continue;
+          } else if (/reassigned from driver/i.test(trimmedLine)) {
+            hasDriverReassigned = true;
+            const tsMatch = trimmedLine.match(/\[([^\]]+)\]/);
+            const ts = safeIsoDate(tsMatch ? tsMatch[1] : null, rawTrip.scheduledAt);
+            events.push({
+              type: 'DRIVER_REASSIGNED',
+              timestamp: ts,
+              description: trimmedLine,
+              metadata: { rawNote: trimmedLine },
+              coordinates: null,
+            });
+            continue;
+          }
+
+          // Check INTERRUPTED
+          const intMatch = trimmedLine.match(interruptedRegex);
+          if (intMatch) {
+            hasInterrupted = true;
+            events.push({
+              type: 'INTERRUPTED',
+              timestamp: safeIsoDate(intMatch[1], rawTrip.scheduledAt),
+              description: trimmedLine,
+              metadata: {
+                reason: intMatch[2].trim(),
+              },
+              coordinates: null,
+            });
+            continue;
+          } else if (/interrupted/i.test(trimmedLine)) {
+            hasInterrupted = true;
+            const tsMatch = trimmedLine.match(/\[([^\]]+)\]/);
+            const ts = safeIsoDate(tsMatch ? tsMatch[1] : null, rawTrip.scheduledAt);
+            events.push({
+              type: 'INTERRUPTED',
+              timestamp: ts,
+              description: trimmedLine,
+              metadata: { rawNote: trimmedLine },
+              coordinates: null,
+            });
+            continue;
+          }
+        }
+      }
+
+      // Check Closure Note for interruption if not already captured
+      if (rawTrip.closureNote && /interrupt/i.test(rawTrip.closureNote) && !hasInterrupted) {
+        hasInterrupted = true;
+        events.push({
+          type: 'INTERRUPTED',
+          timestamp: rawTrip.endedAt
+            ? new Date(rawTrip.endedAt).toISOString()
+            : new Date(rawTrip.scheduledAt).toISOString(),
+          description: `Trip interrupted: ${rawTrip.closureNote}`,
+          metadata: { reason: rawTrip.closureNote },
+          coordinates: null,
+        });
+      }
+
+      // 4. TRIP_STARTED
+      if (rawTrip.startedAt) {
+        events.push({
+          type: 'TRIP_STARTED',
+          timestamp: new Date(rawTrip.startedAt).toISOString(),
+          description: `Trip ${rawTrip.code} started by driver ${rawTrip.driver.fullName}`,
+          metadata: { tripCode: rawTrip.code },
+          coordinates: rawTrip.startLatitude !== null && rawTrip.startLongitude !== null && rawTrip.startLatitude !== undefined && rawTrip.startLongitude !== undefined
+            ? { latitude: Number(rawTrip.startLatitude), longitude: Number(rawTrip.startLongitude) }
+            : null,
+        });
+      }
+
+      // 5. Linked Concerns
+      if (rawTrip.concerns && rawTrip.concerns.length > 0) {
+        for (const concern of rawTrip.concerns) {
+          events.push({
+            type: 'CONCERN_RAISED',
+            timestamp: new Date(concern.createdAt).toISOString(),
+            description: `Concern reported: ${concern.reason} - ${concern.description}`,
+            metadata: {
+              concernId: concern.id,
+              type: concern.type,
+              reason: concern.reason,
+              status: concern.status,
+            },
+            coordinates: concern.latitude !== null && concern.longitude !== null && concern.latitude !== undefined && concern.longitude !== undefined
+              ? { latitude: Number(concern.latitude), longitude: Number(concern.longitude) }
+              : null,
+          });
+        }
+      }
+
+      // 6. TRIP_COMPLETED
+      const completedTimestamp = rawTrip.completedAt ?? (rawTrip.outcome === 'COMPLETED' ? rawTrip.endedAt : null);
+      if (completedTimestamp) {
+        events.push({
+          type: 'TRIP_COMPLETED',
+          timestamp: new Date(completedTimestamp).toISOString(),
+          description: `Trip ${rawTrip.code} successfully completed`,
+          metadata: { tripCode: rawTrip.code, outcome: rawTrip.outcome ?? 'COMPLETED' },
+          coordinates: rawTrip.endLatitude !== null && rawTrip.endLongitude !== null && rawTrip.endLatitude !== undefined && rawTrip.endLongitude !== undefined
+            ? { latitude: Number(rawTrip.endLatitude), longitude: Number(rawTrip.endLongitude) }
+            : null,
+        });
+      }
+
+      // 7. TRIP_CANCELLED
+      if (rawTrip.status === 'CANCELLED' || rawTrip.status === 'RELEASED' || rawTrip.outcome === 'CANCELLED') {
+        const cancelledTimestamp = rawTrip.endedAt ?? rawTrip.scheduledAt;
+        events.push({
+          type: 'TRIP_CANCELLED',
+          timestamp: new Date(cancelledTimestamp).toISOString(),
+          description: `Trip ${rawTrip.code} cancelled (${rawTrip.status})`,
+          metadata: { tripCode: rawTrip.code, status: rawTrip.status, outcome: rawTrip.outcome },
+          coordinates: null,
+        });
+      }
+
+      // Sort events chronologically
+      events.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+
+      // Invariant 5: Zero Credential Leakage
+      const node: OrderExecutionAttemptNodeDto = {
+        attemptNumber,
+        tripId: rawTrip.id,
+        tripCode: rawTrip.code,
+        status: rawTrip.status,
+        outcome: rawTrip.outcome ?? null,
+        driver: {
+          id: rawTrip.driver.id,
+          driverCode: rawTrip.driver.driverCode,
+          fullName: rawTrip.driver.fullName,
+          phone: rawTrip.driver.phone,
+          vehicleNumber: rawTrip.driver.vehicleNumber ?? null,
+        },
+        vehicle: record.vehicle
+          ? {
+              id: record.vehicle.id,
+              registrationNumber: record.vehicle.registrationNumber,
+              makeAndModel: record.vehicle.makeAndModel,
+            }
+          : null,
+        scheduledAt: new Date(rawTrip.scheduledAt).toISOString(),
+        startedAt: rawTrip.startedAt ? new Date(rawTrip.startedAt).toISOString() : null,
+        endedAt: rawTrip.endedAt
+          ? new Date(rawTrip.endedAt).toISOString()
+          : (rawTrip.completedAt ? new Date(rawTrip.completedAt).toISOString() : null),
+        events,
+        concerns: rawTrip.concerns
+          ? rawTrip.concerns.map((c) => ({
+              id: c.id,
+              type: c.type,
+              reason: c.reason,
+              description: c.description,
+              status: c.status,
+              createdAt: new Date(c.createdAt).toISOString(),
+              coordinates: c.latitude !== null && c.longitude !== null && c.latitude !== undefined && c.longitude !== undefined
+                ? { latitude: Number(c.latitude), longitude: Number(c.longitude) }
+                : null,
+            }))
+          : [],
+      };
+
+      attempts.push(node);
+
+      // Invariant 4: Generates authoritative progression string
+      // (e.g. 'Attempt 1: TRP-001 (COMPLETED)' or 'Attempt 1: TRP-001 (VEHICLE_REPLACED) -> TRP-001 (ONGOING)')
+      const finalStatus = rawTrip.outcome || rawTrip.status;
+      let attemptStr: string;
+
+      if (hasVehicleReplaced) {
+        attemptStr = `Attempt ${attemptNumber}: ${rawTrip.code} (VEHICLE_REPLACED) -> ${rawTrip.code} (${finalStatus})`;
+      } else if (hasDriverReassigned) {
+        attemptStr = `Attempt ${attemptNumber}: ${rawTrip.code} (DRIVER_REASSIGNED) -> ${rawTrip.code} (${finalStatus})`;
+      } else if (hasInterrupted) {
+        attemptStr = `Attempt ${attemptNumber}: ${rawTrip.code} (INTERRUPTED) -> ${rawTrip.code} (${finalStatus})`;
+      } else {
+        attemptStr = `Attempt ${attemptNumber}: ${rawTrip.code} (${finalStatus})`;
+      }
+
+      attemptProgressionStrings.push(attemptStr);
+    }
+
+    const progression = attemptProgressionStrings.join(' -> ');
+
+    return {
+      orderId: record.id,
+      orderCode: record.code,
+      orderStatus: record.status,
+      companyName: record.company?.companyName ?? null,
+      pickupAddress: record.pickupAddress ?? null,
+      dropAddress: record.dropAddress ?? null,
+      totalAttempts: attempts.length,
+      progression,
+      attempts,
+    };
+  }
 }
+
 
 
 

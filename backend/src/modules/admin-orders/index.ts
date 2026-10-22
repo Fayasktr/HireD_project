@@ -8,7 +8,7 @@
  * ==============================================================================
  */
 
-import { Router } from 'express';
+import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
 import {
@@ -48,7 +48,8 @@ export interface AdminOrdersModule {
  */
 export function createAdminOrdersModule(
   dbClientOrRepository: PrismaClient | IAdminOrdersRepository = defaultPrisma,
-  emailService?: IEmailService
+  emailService?: IEmailService,
+  authMiddleware?: RequestHandler
 ): AdminOrdersModule {
   const repository =
     typeof (dbClientOrRepository as IAdminOrdersRepository).createOrder === 'function'
@@ -57,7 +58,7 @@ export function createAdminOrdersModule(
 
   const service = new AdminOrdersService(repository, emailService);
   const controller = new AdminOrdersController(service);
-  const router = createAdminOrdersRouter(controller);
+  const router = createAdminOrdersRouter(controller, authMiddleware);
   const tripsRouter = createAdminTripsRouter(controller);
 
   return {

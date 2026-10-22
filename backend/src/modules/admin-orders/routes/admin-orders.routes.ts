@@ -8,7 +8,7 @@
  * ==============================================================================
  */
 
-import { Router } from 'express';
+import { RequestHandler, Router } from 'express';
 import { IAdminOrdersController } from '../types/admin-orders.types.js';
 import {
   acceptAdminOrderSchema,
@@ -20,6 +20,7 @@ import {
   rejectAdminOrderSchema,
 } from '../validations/admin-orders.validation.js';
 import {
+  authenticateAdmin,
   honeypotTrap,
   validateBody,
   validateParams,
@@ -29,8 +30,19 @@ import {
 /**
  * Creates and configures the Express router for Admin Orders
  */
-export function createAdminOrdersRouter(controller: IAdminOrdersController): Router {
+export function createAdminOrdersRouter(
+  controller: IAdminOrdersController,
+  authMiddleware?: RequestHandler
+): Router {
   const router = Router();
+  const adminAuth = authMiddleware ?? authenticateAdmin();
+
+  router.get(
+    '/:id/attempts',
+    adminAuth,
+    validateParams(orderIdParamSchema),
+    (req, res, next) => controller.getOrderAttemptTree(req, res, next)
+  );
 
   router.get(
     '/triage',

@@ -869,6 +869,182 @@ export interface IAdminOrdersRepository {
     tripId: string,
     input: ReassignTripRepoInput
   ): Promise<{ trip: AdminTripEntity; newDriver: ReassignedTripDriverDto }>;
+  findOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeDbRecord | null>;
+}
+
+/**
+ * Geographical coordinates for order attempt events (ADM-022 / US-052)
+ */
+export interface OrderAttemptCoordinatesDto {
+  latitude: number;
+  longitude: number;
+}
+
+/**
+ * Sanitized driver DTO for execution attempt nodes (ADM-022 / US-052)
+ */
+export interface OrderAttemptDriverDto {
+  id: string;
+  driverCode: string;
+  fullName: string;
+  phone: string;
+  vehicleNumber?: string | null;
+}
+
+/**
+ * Sanitized vehicle DTO for execution attempt nodes (ADM-022 / US-052)
+ */
+export interface OrderAttemptVehicleDto {
+  id: string;
+  registrationNumber: string;
+  makeAndModel: string;
+}
+
+/**
+ * Chronological lifecycle or parsed event in an execution attempt (ADM-022 / US-052)
+ */
+export interface OrderAttemptEventDto {
+  type: string;
+  timestamp: string;
+  description: string;
+  metadata?: Record<string, unknown> | null;
+  coordinates?: OrderAttemptCoordinatesDto | null;
+}
+
+/**
+ * Single execution attempt node in the order attempt tree (ADM-022 / US-052)
+ */
+export interface OrderExecutionAttemptNodeDto {
+  attemptNumber: number;
+  tripId: string;
+  tripCode: string;
+  status: string;
+  outcome?: string | null;
+  driver: OrderAttemptDriverDto;
+  vehicle?: OrderAttemptVehicleDto | null;
+  scheduledAt: string;
+  startedAt?: string | null;
+  endedAt?: string | null;
+  events: OrderAttemptEventDto[];
+  concerns?: Array<{
+    id: string;
+    type: string;
+    reason: string;
+    description: string;
+    status: string;
+    createdAt: string;
+    coordinates?: OrderAttemptCoordinatesDto | null;
+  }>;
+}
+
+/**
+ * Full serialized HTTP response DTO for GET /api/v1/admin/orders/:id/attempts (ADM-022 / US-052)
+ */
+export interface OrderAttemptTreeResponseDto {
+  orderId: string;
+  orderCode: string;
+  orderStatus: string;
+  companyName: string | null;
+  pickupAddress: string | null;
+  dropAddress: string | null;
+  totalAttempts: number;
+  progression: string;
+  attempts: OrderExecutionAttemptNodeDto[];
+}
+
+/**
+ * Repository return type for order attempt tree reconstruction (ADM-022 / US-052)
+ */
+export interface OrderAttemptTreeDbRecord {
+  id: string;
+  code: string;
+  status: string;
+  createdAt: Date;
+  scheduledAt: Date | null;
+  pickupAddress?: string | null;
+  dropAddress?: string | null;
+  pickupLatitude?: number | null;
+  pickupLongitude?: number | null;
+  dropLatitude?: number | null;
+  dropLongitude?: number | null;
+  vehicleId?: string | null;
+  vehicle?: {
+    id: string;
+    registrationNumber: string;
+    makeAndModel: string;
+  } | null;
+  company?: {
+    id: string;
+    companyName: string;
+  } | null;
+  trip?: {
+    id: string;
+    code: string;
+    status: string;
+    outcome?: string | null;
+    driverId: string;
+    driver: {
+      id: string;
+      driverCode: string;
+      fullName: string;
+      phone: string;
+      vehicleNumber?: string | null;
+    };
+    scheduledAt: Date;
+    startedAt?: Date | null;
+    completedAt?: Date | null;
+    endedAt?: Date | null;
+    startLatitude?: number | null;
+    startLongitude?: number | null;
+    endLatitude?: number | null;
+    endLongitude?: number | null;
+    notes?: string | null;
+    closureNote?: string | null;
+    concerns?: Array<{
+      id: string;
+      type: string;
+      reason: string;
+      description: string;
+      status: string;
+      createdAt: Date;
+      latitude?: number | null;
+      longitude?: number | null;
+    }>;
+  } | null;
+  trips?: Array<{
+    id: string;
+    code: string;
+    status: string;
+    outcome?: string | null;
+    driverId: string;
+    driver: {
+      id: string;
+      driverCode: string;
+      fullName: string;
+      phone: string;
+      vehicleNumber?: string | null;
+    };
+    scheduledAt: Date;
+    startedAt?: Date | null;
+    completedAt?: Date | null;
+    endedAt?: Date | null;
+    startLatitude?: number | null;
+    startLongitude?: number | null;
+    endLatitude?: number | null;
+    endLongitude?: number | null;
+    notes?: string | null;
+    closureNote?: string | null;
+    concerns?: Array<{
+      id: string;
+      type: string;
+      reason: string;
+      description: string;
+      status: string;
+      createdAt: Date;
+      latitude?: number | null;
+      longitude?: number | null;
+    }>;
+  }>;
 }
 
 /**
@@ -883,6 +1059,7 @@ export interface IAdminOrdersService {
   adjustFare(orderId: string, dto: AdjustAdminOrderFareDto): Promise<AdjustedFareResponseDto>;
   dispatchOrder(orderId: string, dto: DispatchAdminOrderDto): Promise<DispatchOrderResponseDto>;
   reassignTrip(tripId: string, dto: ReassignTripDto): Promise<ReassignedTripResponseDto>;
+  getOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeResponseDto>;
 }
 
 /**
@@ -897,6 +1074,8 @@ export interface IAdminOrdersController {
   adjustFare(req: Request, res: Response, next: NextFunction): Promise<void>;
   dispatchOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   reassignTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
+  getOrderAttemptTree(req: Request, res: Response, next: NextFunction): Promise<void>;
 }
+
 
 

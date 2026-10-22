@@ -10,6 +10,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { IAdminOrdersController, IAdminOrdersService } from '../types/admin-orders.types.js';
+import { sendSuccess } from '../../../shared/utils/response.util.js';
 
 /**
  * Controller exposing endpoints for administrative order intake
@@ -158,7 +159,23 @@ export class AdminOrdersController implements IAdminOrdersController {
       next(error);
     }
   }
+
+  /**
+   * Handles GET /api/v1/admin/orders/:id/attempts
+   * Retrieves full execution attempt tree and multi-attempt progression (ADM-022 / US-052)
+   */
+  public async getOrderAttemptTree(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.getOrderAttemptTree(id);
+
+      sendSuccess(res, result, 'Order execution attempt tree retrieved successfully.', 200, 'success');
+    } catch (error) {
+      next(error);
+    }
+  }
 }
+
 
 
 

@@ -21,6 +21,7 @@ import { createDriverWalletModule } from './modules/driver-wallet/index.js';
 import { createDriverDetailsModule } from './modules/driver-details/index.js';
 import { createCompanyTripRequestsModule, CompanyTripRequestsModule } from './modules/company-trip-requests/index.js';
 import { createCompanyVehiclesModule, CompanyVehiclesModule } from './modules/company-vehicles/index.js';
+import { createAdminTelemetryModule, AdminTelemetryModule } from './modules/admin-telemetry/index.js';
 
 export interface AppCustomModules {
   customAuthModule?: AuthModule;
@@ -28,6 +29,7 @@ export interface AppCustomModules {
   customCompanyAuthModule?: CompanyAuthModule;
   customCompanyTripRequestsModule?: CompanyTripRequestsModule;
   customCompanyVehiclesModule?: CompanyVehiclesModule;
+  customAdminTelemetryModule?: AdminTelemetryModule;
 }
 
 export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModules): express.Application {
@@ -90,6 +92,10 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/driver', driverTripsModule.driverRouter);
   app.use('/api/v1/driver/wallet', createDriverWalletModule().router);
   app.use('/api/v1/driver', createDriverDetailsModule().router);
+  app.use(
+    '/api/v1/admin/trips',
+    customModules.customAdminTelemetryModule?.router ?? createAdminTelemetryModule().router
+  );
 
   // Scaffolding Health Check Endpoint (Verifies Database Liveness)
   app.get('/health', async (_req: Request, res: Response) => {

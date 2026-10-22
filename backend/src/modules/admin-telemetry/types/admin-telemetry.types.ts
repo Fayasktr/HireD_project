@@ -1,0 +1,289 @@
+/**
+ * ==============================================================================
+ * Admin Telemetry Types & DTO Contracts (ADM-020 / US-047)
+ * File: admin-telemetry.types.ts (Full Dot Notation per agent.md)
+ * Live Operations Oversight & Telemetry: Active Ongoing Trips Monitor Desk
+ * ==============================================================================
+ */
+
+import { Request, Response, NextFunction } from 'express';
+
+/**
+ * Supported active trip filter statuses
+ */
+export type LiveTripFilterStatus = 'ONGOING' | 'ASSIGNED' | 'ALL_ACTIVE';
+
+/**
+ * Raw coordinates structure
+ */
+export interface CoordinatesDto {
+  latitude: number;
+  longitude: number;
+}
+
+/**
+ * Driver information exposed on the live monitor desk
+ * Zero credential leakage: No password hashes or auth tokens
+ */
+export interface LiveTripDriverDto {
+  id: string;
+  driverCode: string;
+  fullName: string;
+  phone: string;
+  vehicleType: string | null;
+  vehicleNumber: string | null;
+  vehicleModel: string | null;
+  status: string;
+}
+
+/**
+ * Vehicle information attached to the trip/order
+ */
+export interface LiveTripVehicleDto {
+  id: string | null;
+  registrationNumber: string | null;
+  model: string | null;
+  vehicleNeeded: string;
+  fuelType: string | null;
+  transmission: string | null;
+}
+
+/**
+ * Origin and destination route details
+ */
+export interface LiveTripRouteDto {
+  pickupAddress: string;
+  dropAddress: string;
+  pickupCoordinates: CoordinatesDto;
+  destinationCoordinates: CoordinatesDto;
+  distanceKm: number;
+  routeShortLabel: string | null;
+}
+
+/**
+ * Real-time telemetry snapshot and dynamic ETAs
+ */
+export interface LiveTripTelemetryDto {
+  currentLatitude: number | null;
+  currentLongitude: number | null;
+  lastPingAt: string | null;
+  etaMinutesRemaining: number;
+  distanceRemainingKm: number | null;
+}
+
+/**
+ * Trip timing lifecycle and delay calculations
+ */
+export interface LiveTripTimingDto {
+  scheduledAt: string;
+  startedAt: string | null;
+  elapsedMinutes: number | null;
+  etaMinutes: number;
+  isDelayed: boolean;
+}
+
+/**
+ * On-site contact information for dispatchers
+ */
+export interface LiveTripContactDto {
+  name: string;
+  phone: string;
+  companyLabel: string;
+}
+
+/**
+ * In-transit concern alert details
+ */
+export interface LiveTripConcernDto {
+  isPending: boolean;
+  type: string | null;
+  reason: string | null;
+  description: string | null;
+  raisedAt: string | null;
+}
+
+/**
+ * Company client representation
+ */
+export interface LiveTripCompanyDto {
+  id: string | null;
+  name: string;
+  contactPerson: string | null;
+  contactPhone: string | null;
+}
+
+/**
+ * Complete Live Trip Data Transfer Object (DTO)
+ */
+export interface LiveTripDto {
+  id: string;
+  code: string;
+  status: 'ASSIGNED' | 'ONGOING' | 'CLOSED' | 'CANCELLED';
+  orderId: string | null;
+  orderCode: string | null;
+  company: LiveTripCompanyDto;
+  driver: LiveTripDriverDto;
+  vehicle: LiveTripVehicleDto;
+  route: LiveTripRouteDto;
+  telemetry: LiveTripTelemetryDto;
+  timing: LiveTripTimingDto;
+  contact: LiveTripContactDto;
+  concern: LiveTripConcernDto;
+  startSelfieVerified: boolean;
+  dropOtp: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Operational dashboard aggregate counters
+ */
+export interface LiveTripsSummaryDto {
+  totalOngoing: number;
+  totalAssigned: number;
+  totalWithConcerns: number;
+  totalDelayed: number;
+}
+
+/**
+ * Pagination metadata
+ */
+export interface LiveTripsPaginationDto {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+/**
+ * Live Trips list query parameters
+ */
+export interface LiveTripsQueryDto {
+  status?: LiveTripFilterStatus;
+  companyId?: string;
+  driverId?: string;
+  search?: string;
+  hasConcern?: boolean;
+  page?: number;
+  limit?: number;
+  sortBy?: 'scheduledAt' | 'startedAt' | 'etaMinutes' | 'createdAt';
+  sortOrder?: 'asc' | 'desc';
+}
+
+/**
+ * Final response payload for GET /api/v1/admin/trips/live
+ */
+export interface LiveTripsResponseData {
+  summary: LiveTripsSummaryDto;
+  trips: LiveTripDto[];
+  pagination: LiveTripsPaginationDto;
+}
+
+/**
+ * Raw database record type returned from repository layers
+ */
+export type DecimalLike = number | string | { toNumber?(): number; toString(): string };
+
+export interface LiveTripRecord {
+  id: string;
+  code: string;
+  orderId: string | null;
+  driverId: string;
+  status: 'ASSIGNED' | 'ONGOING' | 'CLOSED' | 'RELEASED' | 'MISSED' | 'CANCELLED';
+  scheduledAt: Date;
+  pickupLatitude: DecimalLike;
+  pickupLongitude: DecimalLike;
+  destinationLatitude: DecimalLike;
+  destinationLongitude: DecimalLike;
+  pickupAddress: string;
+  dropAddress: string;
+  routeShortLabel: string | null;
+  company: string;
+  vehicleNeeded: string;
+  distanceKm: DecimalLike;
+  etaMinutes: number;
+  contactName: string;
+  contactPhone: string;
+  contactCompanyLabel: string;
+  notes: string | null;
+  concernPending: boolean;
+  concernReason: string | null;
+  concernDescription: string | null;
+  concernRaisedAt: Date | null;
+  pendingStartSelfiePath: string | null;
+  startSelfiePath: string | null;
+  dropOtp: string | null;
+  startLatitude: DecimalLike | null;
+  startLongitude: DecimalLike | null;
+  startedAt: Date | null;
+  completedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  driver: {
+    id: string;
+    driverCode: string;
+    fullName: string;
+    phone: string;
+    vehicleType: string | null;
+    vehicleNumber: string | null;
+    vehicleModel: string | null;
+    status: string;
+  };
+  order: {
+    id: string;
+    code: string;
+    status: string;
+    companyId: string | null;
+    company?: {
+      id: string;
+      companyName: string;
+      contactPerson: string | null;
+      contactPhone: string | null;
+    } | null;
+    vehicle?: {
+      id: string;
+      makeAndModel: string;
+      registrationNumber: string;
+      vehicleType: string;
+      fuelType: string;
+      transmission: string;
+    } | null;
+  } | null;
+  concerns?: Array<{
+    id: string;
+    type: string;
+    reason: string;
+    description: string;
+    status: string;
+    createdAt: Date;
+  }>;
+}
+
+/**
+ * Repository interface contract (Dependency Inversion Principle)
+ */
+export interface IAdminTelemetryRepository {
+  findLiveTrips(query: LiveTripsQueryDto): Promise<{
+    records: LiveTripRecord[];
+    total: number;
+    summary: LiveTripsSummaryDto;
+  }>;
+  findLiveTripById(tripId: string): Promise<LiveTripRecord | null>;
+}
+
+/**
+ * Service interface contract
+ */
+export interface IAdminTelemetryService {
+  getLiveTrips(query: LiveTripsQueryDto): Promise<LiveTripsResponseData>;
+  getLiveTripById(tripId: string): Promise<LiveTripDto>;
+}
+
+/**
+ * Controller interface contract
+ */
+export interface IAdminTelemetryController {
+  getLiveTrips(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  getLiveTripById(req: Request, res: Response, next?: NextFunction): Promise<void>;
+}

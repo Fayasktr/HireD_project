@@ -155,7 +155,6 @@ Content-Type: application/json
   "data": {
     "tripRequest": {
       "id": "7b0a70f4-5fc7-4581-8071-897db674d812",
-      "code": "ORD-MOGV4F-9A2B",
       "code": "ORD-261019-4821",
       "status": "RECEIVED",
       "source": "B2B_PORTAL",
@@ -185,6 +184,49 @@ Content-Type: application/json
     "timestamp": "2026-10-19T05:00:00.050Z",
     "requestId": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
   }
+}
+```
+
+#### Vehicle Availability & Date Scheduling Rules
+
+When a `vehicleId` is provided:
+1. **Current Date Scheduling (`date === today`):** The vehicle must be currently available (`is_available === true`). If the vehicle is currently active on a trip today (`is_available === false`), the request is rejected with a clear domain explanation:
+   - **Status Code:** `400 Bad Request`
+   - **Error Code:** `VEHICLE_UNAVAILABLE`
+   - **Message:** `"The selected vehicle is currently in use today. Please select another vehicle or schedule for a future date."`
+2. **Future Date Scheduling (`date > today`):** If the requested schedule date is tomorrow or later, the vehicle can be scheduled in advance even if it is currently in use today (`is_available === false`). The system validates that there is no existing booking conflict for that vehicle on the requested future date/time.
+3. **Vehicle Ownership & Existence:** If the vehicle ID does not exist, is soft-deleted, or does not belong to the authenticated company, the request is rejected:
+   - **Status Code:** `404 Not Found`
+   - **Error Code:** `VEHICLE_NOT_FOUND`
+   - **Message:** `"The selected company vehicle was not found or has been removed."`
+
+#### Error Responses
+
+##### Vehicle In Use Today (`400 Bad Request`)
+```json
+{
+  "success": false,
+  "statusCode": 400,
+  "error": {
+    "code": "VEHICLE_UNAVAILABLE",
+    "message": "The selected vehicle is currently in use today. Please select another vehicle or schedule for a future date.",
+    "details": null
+  },
+  "timestamp": "2026-10-23T01:00:00.000Z"
+}
+```
+
+##### Vehicle Not Found (`404 Not Found`)
+```json
+{
+  "success": false,
+  "statusCode": 404,
+  "error": {
+    "code": "VEHICLE_NOT_FOUND",
+    "message": "The selected company vehicle was not found or has been removed.",
+    "details": null
+  },
+  "timestamp": "2026-10-23T01:00:00.000Z"
 }
 ```
 

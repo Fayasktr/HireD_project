@@ -1,6 +1,13 @@
-import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error.js';
+import {
+  BadRequestError,
+  NotFoundError,
+  VehicleNotFoundError,
+  VehicleUnavailableTodayError,
+  ERROR_MESSAGES,
+} from '../../../shared/errors/app.error.js';
 import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
 import { ICompanyVehicleLookupRepository } from '../../company-vehicles/repositories/company-vehicles.repository.js';
+import { formatLocalDate } from '../../../shared/utils/schedule-date.util.js';
 import { OrderCodeService } from './order-code.service.js';
 import { TripRequestScheduleService } from './trip-request-schedule.service.js';
 import {
@@ -23,11 +30,29 @@ export class CompanyTripRequestsService {
     private readonly orderCodeService: OrderCodeService
   ) {}
 
-  private async getCompanyVehicle(companyId: string, vehicleId: string) {
-    const vehicle = await this.vehicleLookupRepository.findAvailableById(companyId, vehicleId);
+  private async getCompanyVehicle(
+    companyId: string,
+    vehicleId: string,
+    scheduledAt?: Date
+  ) {
+    let vehicle = null;
+    if (this.vehicleLookupRepository.findById) {
+      vehicle = await this.vehicleLookupRepository.findById(companyId, vehicleId);
+    } else {
+      vehicle = await this.vehicleLookupRepository.findAvailableById(companyId, vehicleId);
+    }
 
     if (!vehicle) {
-      throw new BadRequestError('The selected company vehicle is unavailable.');
+      throw new VehicleNotFoundError(ERROR_MESSAGES.VEHICLE_NOT_FOUND);
+    }
+
+    if (scheduledAt) {
+      const isToday = formatLocalDate(scheduledAt) === formatLocalDate(new Date());
+      if (isToday && !vehicle.isAvailable) {
+        throw new VehicleUnavailableTodayError(ERROR_MESSAGES.VEHICLE_UNAVAILABLE_TODAY);
+      }
+    } else if (!vehicle.isAvailable) {
+      throw new VehicleUnavailableTodayError(ERROR_MESSAGES.VEHICLE_UNAVAILABLE_TODAY);
     }
 
     return vehicle;
@@ -38,10 +63,10 @@ export class CompanyTripRequestsService {
     companyId: string,
     dto: CreateCompanyTripRequestDto
   ): Promise<CompanyTripRequestEntity> {
-    const vehicle = dto.vehicleId
-      ? await this.getCompanyVehicle(companyId, dto.vehicleId)
-      : null;
     const scheduledAt = this.scheduleService.parse(dto.date, dto.time);
+    const vehicle = dto.vehicleId
+      ? await this.getCompanyVehicle(companyId, dto.vehicleId, scheduledAt)
+      : null;
     if (vehicle) {
       await this.scheduleService.ensureVehicleIsAvailable(companyId, vehicle.id, scheduledAt);
     }
@@ -287,7 +312,7 @@ export class CompanyTripRequestsService {
 
     const scheduledAt = this.scheduleService.parse(validation.data.date, validation.data.time);
     const vehicle = validation.data.vehicleId
-      ? await this.getCompanyVehicle(companyId, validation.data.vehicleId)
+      ? await this.getCompanyVehicle(companyId, validation.data.vehicleId, scheduledAt)
       : null;
     if (vehicle) {
       await this.scheduleService.ensureVehicleIsAvailable(companyId, vehicle.id, scheduledAt, id);
@@ -383,7 +408,7 @@ export class CompanyTripRequestsService {
     const targetVehicleId = dto.vehicleId !== undefined ? dto.vehicleId : existing.vehicleId;
     let vehicle = null;
     if (targetVehicleId) {
-      vehicle = await this.getCompanyVehicle(companyId, targetVehicleId);
+      vehicle = await this.getCompanyVehicle(companyId, targetVehicleId, scheduledAt || undefined);
       if (scheduledAt) {
         await this.scheduleService.ensureVehicleIsAvailable(companyId, targetVehicleId, scheduledAt, id);
       }

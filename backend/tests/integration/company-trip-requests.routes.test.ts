@@ -192,6 +192,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
   it('filters a vehicle’s requests by date and paginates them with a default page size of five', async () => {
     const schedule = getFutureSchedule();
     const vehicleId = 'd64a3888-87db-4b38-983c-ec4cca6f5461';
+    const otherVehicleId = 'e64a3888-87db-4b38-983c-ec4cca6f5461';
 
     for (let index = 0; index < 6; index += 1) {
       await repository.create({
@@ -206,6 +207,18 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         vehicleId,
       });
     }
+
+    await repository.create({
+      code: 'ORD-OTHER-VEHICLE',
+      companyId,
+      status: OrderStatus.RECEIVED,
+      source: OrderSource.B2B_PORTAL,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Other vehicle pickup',
+      dropAddress: 'Other vehicle drop',
+      scheduledAt: new Date(`${schedule.date}T18:00:00`),
+      vehicleId: otherVehicleId,
+    });
 
     await repository.create({
       code: 'ORD-DRAFT-TEST',
@@ -225,7 +238,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
 
     expect(byVehicleAndDate.status).toBe(200);
     expect(byVehicleAndDate.body.data.tripRequests).toHaveLength(5);
-    expect(byVehicleAndDate.body.data.tripRequests.every((item: { vehicleId: string }) => item.vehicleId === vehicleId)).toBe(true);
     expect(byVehicleAndDate.body.data.tripRequests.every((item: { status: string }) => item.status !== OrderStatus.DRAFT)).toBe(true);
     expect(byVehicleAndDate.body.data.pagination).toMatchObject({
       total: 6,

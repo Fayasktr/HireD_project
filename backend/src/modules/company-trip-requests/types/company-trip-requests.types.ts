@@ -131,6 +131,8 @@ export class CompanyTripRequestEntity {
       vehicleType: this.props.vehicleNeeded,
       transmission: this.props.transmission,
       fuelType: this.props.fuelType,
+      automatic: this.props.automatic,
+      isElectric: this.props.isElectric,
       contactName: this.props.contactName,
       contactPhone: this.props.contactPhone,
       notes: this.props.notes,

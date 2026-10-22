@@ -247,11 +247,11 @@ Authorization: Bearer <companyAccessToken>
 |---|---|---|---|---|
 | `page` | `integer` | No | `1` | Page number ($\ge 1$) |
 | `limit` | `integer` | No | `5` | Items per page ($1 \le x \le 100$); the default remains five when filtering by `date` and/or `vehicleId` |
-| `status` | `string` | No | `undefined` | Filter by status (`RECEIVED`, `ACCEPTED`, `REJECTED`, `CANCELLED`) |
+| `status` | `string` | No | `undefined` | Filter by status (`RECEIVED`, `ACCEPTED`, `REJECTED`, `CANCELLED`, `COMPLETED`) |
 | `vehicleId` | `UUID` | No | `undefined` | Return only requests for this company vehicle |
 | `date` | `YYYY-MM-DD` | No | `undefined` | Return requests scheduled on this date; use with `vehicleId` to see that vehicle's orders for the day, paginated in groups of five unless `limit` is provided |
 
-`pagination.statusCounts` includes the totals for `RECEIVED`, `ACCEPTED`, `REJECTED`, and `CANCELLED`. These counts respect the selected `vehicleId` and `date`, but not the optional `status` filter, so clients can display all status tabs alongside the currently filtered list.
+`pagination.total` always reflects the total count of submitted orders for the company (excluding drafts), regardless of any active `status` filter, ensuring total order counters and tab badges remain stable. `pagination.statusCounts` includes the totals for `RECEIVED`, `ACCEPTED`, `REJECTED`, `CANCELLED`, and `COMPLETED`. These counts respect the selected `vehicleId` and `date`, but not the optional `status` filter, so clients can display all status tabs alongside the currently filtered list.
 
 #### Success Response (`200 OK`)
 ```json
@@ -293,7 +293,8 @@ Authorization: Bearer <companyAccessToken>
         "RECEIVED": 1,
         "ACCEPTED": 0,
         "REJECTED": 0,
-        "CANCELLED": 0
+        "CANCELLED": 0,
+        "COMPLETED": 0
       }
     }
   },

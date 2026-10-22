@@ -204,9 +204,9 @@ export const MyRequestsPage: React.FC = () => {
     all: serverPagination.total,
     pendingReview: statusCounts?.RECEIVED ?? 0,
     inProgress: statusCounts?.ACCEPTED ?? 0,
-    completed: (statusCounts as any)?.COMPLETED ?? 0,
     rejected: statusCounts?.REJECTED ?? 0,
     cancelled: statusCounts?.CANCELLED ?? 0,
+    completed: statusCounts?.COMPLETED ?? 0,
   };
 
   // Map API models to presentation models
@@ -380,11 +380,10 @@ export const MyRequestsPage: React.FC = () => {
                 {/* Filter Side Section Trigger Button */}
                 <button
                   type="button"
-                  className={`btn-toolbar-control ${
-                    activeFilterCount > 0
+                  className={`btn-toolbar-control ${activeFilterCount > 0
                       ? 'border-indigo-500 text-indigo-700 bg-indigo-50/60 font-semibold shadow-xs'
                       : ''
-                  }`}
+                    }`}
                   onClick={() => setIsFilterDrawerOpen(true)}
                   aria-label="Open filter options"
                 >

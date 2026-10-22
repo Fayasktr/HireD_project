@@ -1,27 +1,71 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Search, Calendar, SlidersHorizontal, Download } from 'lucide-react';
+import {
+  Plus,
+  Search,
+  Calendar,
+  Download,
+  Car,
+  AlertCircle,
+  RotateCw,
+  X,
+  SlidersHorizontal,
+  Loader2,
+} from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { getCompanyProfileApi } from '../services/authService';
-import { getTripRequestsApi } from '../services/tripRequestService';
+import { useTripRequests } from '../hooks/useTripRequests';
+import { useCompanyVehicles } from '../hooks/useVehicles';
+import { useDebounce } from '../hooks/useDebounce';
 import { ROUTES } from '../routes/paths';
 import { toast } from '../store/useToastStore';
+import type { GetTripRequestsQueryParams } from '../services/tripRequestService';
 
 // Layout shell components
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
 import { DashboardTopbar } from '../components/dashboard/DashboardTopbar';
 
+// UI components
+import { Pagination } from '../components/ui/Pagination';
+
 // My Requests domain components
 import { ProtocolBanner } from '../components/my-requests/ProtocolBanner';
 import { RequestCard } from '../components/my-requests/RequestCard';
 import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDrawer';
-import { INITIAL_REQUESTS_MOCK, mapApiToRequestItem } from '../components/my-requests/myRequestsData';
-import type { TransportationRequestItem, RequestStatus } from '../components/my-requests/myRequestsTypes';
+import {
+  RequestFiltersDrawer,
+  type FilterValues,
+} from '../components/my-requests/RequestFiltersDrawer';
+import {
+  mapApiToRequestItem,
+  STATUS_TAB_TO_API_STATUS,
+} from '../components/my-requests/myRequestsData';
+import type {
+  TransportationRequestItem,
+  RequestStatus,
+} from '../components/my-requests/myRequestsTypes';
 
 // Stylesheets
 import '../components/dashboard/dashboard.css';
 import '../components/my-requests/myRequests.css';
+
+/**
+ * MyRequestsPage
+ *
+ * Implements:
+ * 1. List Trip Requests: GET /api/v1/company/trip-requests with pagination, status, vehicleId, and date filters.
+ * 2. Get Trip Request Details: GET /api/v1/company/trip-requests/:id within RequestDetailsDrawer.
+ *
+ * Follows SOLID Principles:
+ * - Single Responsibility: Page orchestrator coordinates query states, UI presentation, and sub-components.
+ * - Open/Closed: Status tabs and API query mappings are decoupled and configuration-driven.
+ * - Liskov Substitution: Strict interfaces across service, hooks, and domain models.
+ * - Interface Segregation: Modular parameter and response contracts.
+ * - Dependency Inversion: Interacts with API and state through abstract React Query hooks.
+ */
+// Pure helper for date filtering outside component render cycle
+const getTodayDateString = (): string => new Date().toISOString().slice(0, 10);
 
 export const MyRequestsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -38,101 +82,129 @@ export const MyRequestsPage: React.FC = () => {
     retry: 1,
   });
 
-  // 2. Fetch live company trip requests from backend API
-  const requestsQuery = useQuery({
-    queryKey: ['companyTripRequests', accessToken],
-    queryFn: () => getTripRequestsApi({ page: 1, limit: 50 }),
-    enabled: Boolean(accessToken),
-    retry: 1,
-    refetchInterval: 15000, // Poll every 15s for live status updates
-  });
-
   const activeCompany = profileQuery.data?.data || company;
-  const companyName = activeCompany?.companyName || user?.companyName || user?.name || 'ABC Technologies';
+  const companyName = activeCompany?.companyName || user?.companyName || user?.name || 'Corporate Partner';
   const userRole = user?.role || 'Transport Admin';
 
   // Navigation & Shell State
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
-  const [selectedRequest, setSelectedRequest] = useState<TransportationRequestItem | null>(null);
 
-  // Filters State
+  // Selected Trip Request State for Details Drawer (GET /api/v1/company/trip-requests/:id)
+  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
+  const [selectedRequestSnapshot, setSelectedRequestSnapshot] = useState<TransportationRequestItem | null>(null);
+
+  // Query & Filters State
   const [selectedStatusTab, setSelectedStatusTab] = useState<RequestStatus>('ALL');
   const [cardSearchQuery, setCardSearchQuery] = useState('');
-  const [dateFilter, setDateFilter] = useState<'today' | 'upcoming' | 'all'>('today');
+  const debouncedSearch = useDebounce(cardSearchQuery, 400);
+  const isSearching = cardSearchQuery.trim() !== debouncedSearch.trim();
+  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 3;
 
-  // Merge Live API Requests with Screenshot Seed Mock
-  const allRequests = useMemo<TransportationRequestItem[]>(() => {
-    const apiRequests = requestsQuery.data?.data?.tripRequests || [];
-    const mappedApi = apiRequests.map(mapApiToRequestItem);
+  // Staged & Applied Filter Values:
+  // Changes in the side drawer are kept in local draft state, and only committed to appliedFilters
+  // when the user explicitly clicks "Apply & View".
+  const [appliedFilters, setAppliedFilters] = useState<FilterValues>({
+    vehicleId: '',
+    dateFilterMode: 'all',
+    customDate: '',
+    pageSize: 5,
+  });
 
-    // If API returned items, prepend them to the catalog
-    if (mappedApi.length > 0) {
-      // Avoid duplicate IDs
-      const apiIds = new Set(mappedApi.map((i) => i.id));
-      const remainingMock = INITIAL_REQUESTS_MOCK.filter((i) => !apiIds.has(i.id));
-      return [...mappedApi, ...remainingMock];
-    }
+  // 2. Fetch company vehicles for vehicle filter dropdown
+  const { data: fleetVehicles = [] } = useCompanyVehicles();
 
-    return INITIAL_REQUESTS_MOCK;
-  }, [requestsQuery.data]);
+  // Selected vehicle object for display in active filter tags
+  const selectedVehicle = useMemo(() => {
+    return fleetVehicles.find((v) => v.id === appliedFilters.vehicleId) || null;
+  }, [fleetVehicles, appliedFilters.vehicleId]);
 
-  // Tab Counts Calculation
-  const statusCounts = useMemo(() => {
-    const counts = {
-      ALL: allRequests.length,
-      PENDING_REVIEW: 0,
-      DRIVER_ASSIGNED: 0,
-      IN_PROGRESS: 0,
-      COMPLETED: 0,
-      REJECTED: 0,
-      CANCELLED: 0,
-      DRAFT: 0,
+  // Derived effective date parameter (YYYY-MM-DD)
+  const effectiveDate = useMemo(() => {
+    if (appliedFilters.dateFilterMode === 'today') return getTodayDateString();
+    if (appliedFilters.dateFilterMode === 'custom' && appliedFilters.customDate) return appliedFilters.customDate;
+    return null;
+  }, [appliedFilters.dateFilterMode, appliedFilters.customDate]);
+
+  // Active filters count for toolbar badge
+  const activeFilterCount =
+    (appliedFilters.vehicleId ? 1 : 0) +
+    (effectiveDate ? 1 : 0) +
+    (appliedFilters.pageSize !== 5 ? 1 : 0);
+
+  // 3. Construct API Query Parameters adhering strictly to APPLIED filters
+  // API request ONLY fires when appliedFilters, currentPage, or selectedStatusTab changes
+  const queryParams: GetTripRequestsQueryParams = useMemo(() => {
+    const params: GetTripRequestsQueryParams = {
+      page: currentPage,
+      limit: appliedFilters.pageSize,
     };
 
-    allRequests.forEach((req) => {
-      if (counts[req.status] !== undefined) {
-        counts[req.status]++;
-      }
-    });
-
-    return counts;
-  }, [allRequests]);
-
-  // Filtered requests list
-  const filteredRequests = useMemo(() => {
-    let list = allRequests;
-
-    // Filter by Status Tab
-    if (selectedStatusTab !== 'ALL') {
-      list = list.filter((req) => req.status === selectedStatusTab);
+    const apiStatus = STATUS_TAB_TO_API_STATUS[selectedStatusTab];
+    if (apiStatus) {
+      params.status = apiStatus;
     }
 
-    // Filter by Search Query
-    const query = cardSearchQuery.trim().toLowerCase();
-    if (query) {
-      list = list.filter(
-        (req) =>
-          req.refCode.toLowerCase().includes(query) ||
-          req.passenger.name.toLowerCase().includes(query) ||
-          req.origin.address.toLowerCase().includes(query) ||
-          req.destination.address.toLowerCase().includes(query) ||
-          req.vehicle.name.toLowerCase().includes(query)
-      );
+    if (effectiveDate) {
+      params.date = effectiveDate;
     }
 
-    return list;
-  }, [allRequests, selectedStatusTab, cardSearchQuery]);
+    if (appliedFilters.vehicleId && appliedFilters.vehicleId.trim().length > 0) {
+      params.vehicleId = appliedFilters.vehicleId.trim();
+    }
 
-  // Pagination slice
-  const paginatedRequests = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return filteredRequests.slice(start, start + pageSize);
-  }, [filteredRequests, currentPage, pageSize]);
+    return params;
+  }, [currentPage, appliedFilters.pageSize, selectedStatusTab, effectiveDate, appliedFilters.vehicleId]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredRequests.length / pageSize));
+  // 4. Fetch Paginated Trip Requests via React Query Hook
+  // GET /api/v1/company/trip-requests
+  const {
+    data: requestsData,
+    isLoading: isLoadingRequests,
+    isError: isRequestsError,
+    error: requestsError,
+    refetch: refetchRequests,
+  } = useTripRequests(queryParams);
+
+  // Extract raw backend items and pagination metadata with stable references
+  const rawTripRequests = requestsData?.data?.tripRequests;
+
+  const serverPagination = useMemo(() => {
+    return requestsData?.data?.pagination || {
+      total: rawTripRequests?.length || 0,
+      page: currentPage,
+      limit: appliedFilters.pageSize,
+      totalPages: Math.max(1, Math.ceil((rawTripRequests?.length || 0) / appliedFilters.pageSize)),
+    };
+  }, [requestsData?.data?.pagination, rawTripRequests?.length, currentPage, appliedFilters.pageSize]);
+
+  // Extract status counts from pagination for live tab badges
+  const statusCounts = serverPagination.statusCounts;
+  const tabCount = {
+    all: serverPagination.total,
+    pendingReview: statusCounts?.RECEIVED ?? 0,
+    inProgress: statusCounts?.ACCEPTED ?? 0,
+    rejected: statusCounts?.REJECTED ?? 0,
+    cancelled: statusCounts?.CANCELLED ?? 0,
+  };
+
+  // Map API models to presentation models
+  const allRequests = useMemo<TransportationRequestItem[]>(() => {
+    if (!rawTripRequests) return [];
+    return rawTripRequests.map(mapApiToRequestItem);
+  }, [rawTripRequests]);
+
+  // Client-side search filtering over current loaded page based strictly on pickup point (origin) and destination
+  const displayedRequests = useMemo(() => {
+    const query = debouncedSearch.trim().toLowerCase();
+    if (!query) return allRequests;
+    return allRequests.filter(
+      (req) =>
+        req.origin.address.toLowerCase().includes(query) ||
+        req.destination.address.toLowerCase().includes(query)
+    );
+  }, [allRequests, debouncedSearch]);
 
   // Handlers
   const handleSignOut = () => {
@@ -145,6 +217,8 @@ export const MyRequestsPage: React.FC = () => {
       navigate(ROUTES.DASHBOARD);
     } else if (tab === 'book-driver') {
       navigate(ROUTES.BOOK_DRIVER);
+    } else if (tab === 'vehicles') {
+      navigate(ROUTES.VEHICLES);
     } else if (tab === 'requests') {
       // Already on requests
     } else {
@@ -152,9 +226,15 @@ export const MyRequestsPage: React.FC = () => {
     }
   };
 
+  const handleSelectRequest = (req: TransportationRequestItem) => {
+    setSelectedRequestId(req.id);
+    setSelectedRequestSnapshot(req);
+  };
+
   const handleCancelRequest = (req: TransportationRequestItem) => {
     toast.info(`Request ${req.refCode} cancellation initiated with Operations Desk.`);
-    setSelectedRequest(null);
+    setSelectedRequestId(null);
+    setSelectedRequestSnapshot(null);
   };
 
   const handleTrackInActiveTrips = (req: TransportationRequestItem) => {
@@ -166,16 +246,16 @@ export const MyRequestsPage: React.FC = () => {
   };
 
   const handleExportCSV = () => {
-    if (filteredRequests.length === 0) {
+    if (displayedRequests.length === 0) {
       toast.error('No requests available to export.', 'Export Error');
       return;
     }
 
-    const headers = 'Request ID,Type,Status,Pickup Location,Destination,Scheduled Time,Passenger,Vehicle\n';
-    const rows = filteredRequests
+    const headers = 'Request ID,Type,Status,Pickup Location,Destination,Scheduled Time,Vehicle\n';
+    const rows = displayedRequests
       .map(
         (r) =>
-          `"${r.refCode}","${r.tripTypeDisplay}","${r.statusDisplay}","${r.origin.address.replace(/"/g, '""')}","${r.destination.address.replace(/"/g, '""')}","${r.scheduledDateLabel}","${r.passenger.name}","${r.vehicle.name}"`
+          `"${r.refCode}","${r.tripTypeDisplay}","${r.statusDisplay}","${r.origin.address.replace(/"/g, '""')}","${r.destination.address.replace(/"/g, '""')}","${r.scheduledDateLabel}","${r.vehicle.name}"`
       )
       .join('\n');
 
@@ -190,6 +270,23 @@ export const MyRequestsPage: React.FC = () => {
     toast.success('Transportation requests exported to CSV.', 'Export Complete');
   };
 
+  // Called when user hits "Apply & View" inside the RequestFiltersDrawer
+  const handleApplyFilters = (newFilters: FilterValues) => {
+    setAppliedFilters(newFilters);
+    setCurrentPage(1);
+    setIsFilterDrawerOpen(false);
+  };
+
+  const handleResetAllFilters = () => {
+    setAppliedFilters({
+      vehicleId: '',
+      dateFilterMode: 'all',
+      customDate: '',
+      pageSize: 5,
+    });
+    setCurrentPage(1);
+  };
+
   return (
     <div className="dashboard-shell">
       {/* 1. Left Persistent Sidebar */}
@@ -199,7 +296,7 @@ export const MyRequestsPage: React.FC = () => {
         onOpenBooking={() => navigate(ROUTES.BOOK_DRIVER)}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
-        requestsCount={statusCounts.ALL}
+        requestsCount={serverPagination.total}
       />
 
       {/* 2. Main Area */}
@@ -253,51 +350,57 @@ export const MyRequestsPage: React.FC = () => {
             {/* 3. Search and Action Filters Toolbar */}
             <div className="requests-toolbar-card">
               <div className="requests-search-box">
-                <Search size={15} className="text-slate-400 shrink-0" />
+                {isSearching ? (
+                  <Loader2 size={15} className="text-indigo-600 animate-spin shrink-0" />
+                ) : (
+                  <Search size={15} className="text-slate-400 shrink-0" />
+                )}
                 <input
                   type="text"
                   value={cardSearchQuery}
                   onChange={(e) => {
                     setCardSearchQuery(e.target.value);
-                    setCurrentPage(1);
                   }}
-                  placeholder="Search by Request ID, Passenger, Destination..."
+                  placeholder="Search by pickup point or destination..."
                   className="requests-search-input"
                 />
+                {cardSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setCardSearchQuery('')}
+                    className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                    title="Clear search"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
               </div>
 
               <div className="requests-toolbar-actions">
+                {/* Filter Side Section Trigger Button */}
                 <button
                   type="button"
-                  className="btn-toolbar-control"
-                  onClick={() =>
-                    setDateFilter(
-                      dateFilter === 'today' ? 'upcoming' : dateFilter === 'upcoming' ? 'all' : 'today'
-                    )
-                  }
+                  className={`btn-toolbar-control ${
+                    activeFilterCount > 0
+                      ? 'border-indigo-500 text-indigo-700 bg-indigo-50/60 font-semibold shadow-xs'
+                      : ''
+                  }`}
+                  onClick={() => setIsFilterDrawerOpen(true)}
+                  aria-label="Open filter options"
                 >
-                  <Calendar size={14} className="text-slate-500" />
-                  <span>
-                    {dateFilter === 'today'
-                      ? 'Today (Scheduled)'
-                      : dateFilter === 'upcoming'
-                      ? 'Upcoming Trips'
-                      : 'All Scheduled Dates'}
-                  </span>
-                  <span className="text-[10px] text-slate-400">⌄</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="btn-toolbar-control"
-                  onClick={() =>
-                    toast.info('Advanced filter drawer: Vehicle categories, EV filter, and department tags.')
-                  }
-                >
-                  <SlidersHorizontal size={14} className="text-slate-500" />
+                  <SlidersHorizontal
+                    size={14}
+                    className={activeFilterCount > 0 ? 'text-indigo-600' : 'text-slate-500'}
+                  />
                   <span>Filters</span>
+                  {activeFilterCount > 0 && (
+                    <span className="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-bold flex items-center justify-center">
+                      {activeFilterCount}
+                    </span>
+                  )}
                 </button>
 
+                {/* Export CSV */}
                 <button
                   type="button"
                   className="btn-toolbar-control"
@@ -309,7 +412,81 @@ export const MyRequestsPage: React.FC = () => {
               </div>
             </div>
 
-            {/* 4. Status Filter Tabs Bar */}
+            {/* Active Filters Summary Strip */}
+            {activeFilterCount > 0 && (
+              <div className="flex items-center gap-2 flex-wrap px-4 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-xs -mt-2 mb-2">
+                <span className="text-slate-500 font-semibold text-[11px] uppercase tracking-wider">
+                  Active Filters:
+                </span>
+                {selectedVehicle && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-indigo-700 border border-indigo-200 rounded-lg shadow-2xs font-medium">
+                    <Car size={12} className="text-indigo-500" />
+                    <span>
+                      Vehicle: {selectedVehicle.makeAndModel} ({selectedVehicle.registrationNumber})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedFilters((prev) => ({ ...prev, vehicleId: '' }));
+                        setCurrentPage(1);
+                      }}
+                      className="hover:text-rose-600 cursor-pointer ml-0.5"
+                      title="Clear vehicle filter"
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                )}
+                {effectiveDate && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-indigo-700 border border-indigo-200 rounded-lg shadow-2xs font-medium">
+                    <Calendar size={12} className="text-indigo-500" />
+                    <span>
+                      Date: {effectiveDate === getTodayDateString() ? `Today (${effectiveDate})` : effectiveDate}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedFilters((prev) => ({
+                          ...prev,
+                          dateFilterMode: 'all',
+                          customDate: '',
+                        }));
+                        setCurrentPage(1);
+                      }}
+                      className="hover:text-rose-600 cursor-pointer ml-0.5"
+                      title="Clear date filter"
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                )}
+                {appliedFilters.pageSize !== 5 && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-indigo-700 border border-indigo-200 rounded-lg shadow-2xs font-medium">
+                    <span>{appliedFilters.pageSize} items/page</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedFilters((prev) => ({ ...prev, pageSize: 5 }));
+                        setCurrentPage(1);
+                      }}
+                      className="hover:text-rose-600 cursor-pointer ml-0.5"
+                      title="Reset page size"
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={handleResetAllFilters}
+                  className="text-xs text-slate-500 hover:text-rose-600 font-semibold underline underline-offset-2 ml-1 cursor-pointer transition"
+                >
+                  Clear all
+                </button>
+              </div>
+            )}
+
+            {/* 4. Status Filter Tabs Bar (Mapped to API query status) */}
             <div className="requests-status-tabs-container">
               <button
                 type="button"
@@ -320,7 +497,9 @@ export const MyRequestsPage: React.FC = () => {
                 }}
               >
                 <span>All Requests</span>
-                <span className="tab-count-badge badge-blue">{statusCounts.ALL}</span>
+                <span className="tab-count-badge badge-blue">
+                  {tabCount.all}
+                </span>
               </button>
 
               <button
@@ -335,23 +514,7 @@ export const MyRequestsPage: React.FC = () => {
               >
                 <span>Pending Review</span>
                 <span className="tab-count-badge badge-amber">
-                  {statusCounts.PENDING_REVIEW || 2}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className={`requests-status-tab-btn ${
-                  selectedStatusTab === 'DRIVER_ASSIGNED' ? 'active' : ''
-                }`}
-                onClick={() => {
-                  setSelectedStatusTab('DRIVER_ASSIGNED');
-                  setCurrentPage(1);
-                }}
-              >
-                <span>Driver Assigned</span>
-                <span className="tab-count-badge badge-cyan">
-                  {statusCounts.DRIVER_ASSIGNED || 4}
+                  {tabCount.pendingReview}
                 </span>
               </button>
 
@@ -366,21 +529,9 @@ export const MyRequestsPage: React.FC = () => {
                 }}
               >
                 <span>In Progress</span>
-                <span className="tab-count-badge badge-cyan">6</span>
-              </button>
-
-              <button
-                type="button"
-                className={`requests-status-tab-btn ${
-                  selectedStatusTab === 'COMPLETED' ? 'active' : ''
-                }`}
-                onClick={() => {
-                  setSelectedStatusTab('COMPLETED');
-                  setCurrentPage(1);
-                }}
-              >
-                <span>Completed</span>
-                <span className="tab-count-badge badge-green">8</span>
+                <span className="tab-count-badge badge-cyan">
+                  {tabCount.inProgress}
+                </span>
               </button>
 
               <button
@@ -393,7 +544,7 @@ export const MyRequestsPage: React.FC = () => {
               >
                 <span>Rejected</span>
                 <span className="tab-count-badge badge-rose">
-                  {statusCounts.REJECTED || 1}
+                  {tabCount.rejected}
                 </span>
               </button>
 
@@ -406,87 +557,148 @@ export const MyRequestsPage: React.FC = () => {
                 }}
               >
                 <span>Cancelled</span>
-                <span className="tab-count-badge badge-slate">3</span>
+                <span className="tab-count-badge badge-slate">
+                  {tabCount.cancelled}
+                </span>
               </button>
             </div>
 
-            {/* 5. Request Cards List Stack */}
+            {/* 5. Request Cards List Stack / Loading / Error / Empty States */}
             <div className="requests-cards-stack">
-              {paginatedRequests.length > 0 ? (
-                paginatedRequests.map((req) => (
+              {isLoadingRequests ? (
+                /* Loading Skeletons */
+                <div className="flex flex-col gap-3.5">
+                  {[1, 2, 3].map((i) => (
+                    <div
+                      key={i}
+                      className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm animate-pulse flex flex-col gap-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="w-24 h-4 bg-slate-200 rounded" />
+                        <div className="w-24 h-5 bg-slate-200 rounded-full" />
+                      </div>
+                      <div className="w-48 h-5 bg-slate-200 rounded" />
+                      <div className="w-full h-12 bg-slate-100 rounded-xl" />
+                    </div>
+                  ))}
+                </div>
+              ) : isRequestsError ? (
+                /* Error State */
+                <div className="bg-white border border-rose-200 rounded-2xl p-8 text-center text-rose-700 shadow-sm">
+                  <AlertCircle className="w-8 h-8 text-rose-500 mx-auto mb-2" />
+                  <p className="font-bold text-sm text-slate-900">Failed to load trip requests</p>
+                  <p className="text-xs text-rose-600 mt-1 mb-4">
+                    {(requestsError as Error)?.message ||
+                      'Unable to retrieve trip requests from operations server.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => refetchRequests()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition cursor-pointer shadow-sm"
+                  >
+                    <RotateCw size={13} />
+                    <span>Retry</span>
+                  </button>
+                </div>
+              ) : displayedRequests.length > 0 ? (
+                /* Real Trip Request Cards */
+                displayedRequests.map((req) => (
                   <RequestCard
                     key={req.id}
                     request={req}
-                    onSelect={(r) => setSelectedRequest(r)}
+                    onSelect={() => handleSelectRequest(req)}
                     onTrackInActiveTrips={handleTrackInActiveTrips}
                     onCancelRequest={handleCancelRequest}
                     onRebookSlot={handleRebookSlot}
                   />
                 ))
               ) : (
-                <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center text-slate-500">
-                  <p className="font-semibold text-slate-800 text-sm">No matching requests found</p>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Try adjusting your status tab or search filter keywords.
+                /* Empty State */
+                <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center text-slate-500 shadow-sm">
+                  <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center mx-auto mb-3">
+                    <Car size={22} />
+                  </div>
+                  <p className="font-bold text-slate-900 text-sm">No trip requests found</p>
+                  <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+                    {selectedStatusTab !== 'ALL' || cardSearchQuery || activeFilterCount > 0
+                      ? 'No requests match the currently applied search or filter criteria. Try resetting your filters.'
+                      : 'No transportation requests scheduled for your company yet. Book a driver to get started.'}
                   </p>
+                  <div className="mt-5 flex items-center justify-center gap-2">
+                    {(selectedStatusTab !== 'ALL' || cardSearchQuery || activeFilterCount > 0) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedStatusTab('ALL');
+                          setCardSearchQuery('');
+                          handleResetAllFilters();
+                        }}
+                        className="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition cursor-pointer"
+                      >
+                        Reset All Filters
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => navigate(ROUTES.BOOK_DRIVER)}
+                      className="btn-primary-indigo inline-flex items-center gap-1.5 px-4 py-2 text-white text-xs font-bold rounded-xl shadow-sm hover:shadow transition cursor-pointer"
+                    >
+                      <Plus size={14} />
+                      <span>Book a Driver</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
 
-            {/* 6. Pagination Footer */}
-            <div className="requests-pagination-bar">
-              <span>
-                Showing {filteredRequests.length > 0 ? (currentPage - 1) * pageSize + 1 : 0} -{' '}
-                {Math.min(currentPage * pageSize, filteredRequests.length)} of {filteredRequests.length}{' '}
-                corporate passenger requests
-              </span>
-
-              <div className="pagination-controls">
-                <button
-                  type="button"
-                  className="pagination-btn"
-                  disabled={currentPage <= 1}
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  aria-label="Previous page"
-                >
-                  ‹
-                </button>
-
-                {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
-                  <button
-                    key={pageNum}
-                    type="button"
-                    className={`pagination-btn ${currentPage === pageNum ? 'active' : ''}`}
-                    onClick={() => setCurrentPage(pageNum)}
-                  >
-                    {pageNum}
-                  </button>
-                ))}
-
-                <button
-                  type="button"
-                  className="pagination-btn"
-                  disabled={currentPage >= totalPages}
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  aria-label="Next page"
-                >
-                  ›
-                </button>
+            {/* 6. Reusable Pagination Component */}
+            {serverPagination.total > 0 && (
+              <div className="mt-4">
+                <Pagination
+                  currentPage={serverPagination.page}
+                  totalPages={serverPagination.totalPages}
+                  totalItems={serverPagination.total}
+                  pageSize={serverPagination.limit}
+                  onPageChange={(page) => setCurrentPage(page)}
+                  onPageSizeChange={(newSize) => {
+                    setAppliedFilters((prev) => ({ ...prev, pageSize: newSize }));
+                    setCurrentPage(1);
+                  }}
+                  pageSizeOptions={[5, 10, 20, 50]}
+                  itemLabel="trip requests"
+                  showPageSizeSelector
+                  showItemCount
+                />
               </div>
-            </div>
+            )}
           </div>
         </main>
       </div>
 
-      {/* 3. Slide-over Request Details Drawer */}
+      {/* 3. Slide-over Request Details Drawer (GET /api/v1/company/trip-requests/:id) */}
       <RequestDetailsDrawer
-        request={selectedRequest}
-        onClose={() => setSelectedRequest(null)}
+        requestId={selectedRequestId}
+        request={selectedRequestSnapshot}
+        onClose={() => {
+          setSelectedRequestId(null);
+          setSelectedRequestSnapshot(null);
+        }}
         onCancelRequest={handleCancelRequest}
         onCallOps={() => alert('Connecting to HireD Operations Desk: +91 80 4000 8899')}
         onDownloadVoucher={(r) =>
           toast.success(`Generating PDF travel voucher for ${r.refCode}...`, 'Voucher Ready')
         }
+      />
+
+      {/* 4. Slide-over Filter Side Section */}
+      <RequestFiltersDrawer
+        isOpen={isFilterDrawerOpen}
+        onClose={() => setIsFilterDrawerOpen(false)}
+        fleetVehicles={fleetVehicles}
+        appliedFilters={appliedFilters}
+        onApplyFilters={handleApplyFilters}
+        todayDateStr={getTodayDateString()}
+        totalResults={serverPagination.total}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   X,
   Phone,
@@ -8,14 +8,18 @@ import {
   CheckCircle2,
   Clock,
   Car,
-  Building,
-  Mail,
   Navigation,
+  Loader2,
+  AlertCircle,
+  RotateCw,
 } from 'lucide-react';
 import type { TransportationRequestItem } from './myRequestsTypes';
+import { useTripRequestDetails } from '../../hooks/useTripRequests';
+import { mapApiToRequestItem } from './myRequestsData';
 
 export interface RequestDetailsDrawerProps {
-  request: TransportationRequestItem | null;
+  request?: TransportationRequestItem | null;
+  requestId?: string | null;
   onClose: () => void;
   onCancelRequest?: (request: TransportationRequestItem) => void;
   onCallOps?: () => void;
@@ -23,7 +27,8 @@ export interface RequestDetailsDrawerProps {
 }
 
 export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
-  request,
+  request: initialRequest,
+  requestId,
   onClose,
   onCancelRequest,
   onCallOps,
@@ -31,7 +36,75 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'Overview' | 'Timeline' | 'Map' | 'Billing' | 'Documents'>('Overview');
 
-  if (!request) return null;
+  // Derive target ID for fetching single trip details
+  const targetId = requestId || initialRequest?.id || null;
+
+  // Query live trip request details: GET /api/v1/company/trip-requests/:id
+  const { data, isLoading, isError, error, refetch } = useTripRequestDetails(targetId);
+
+  // Map authoritative server response to UI presentation model
+  const request = useMemo<TransportationRequestItem | null>(() => {
+    if (data?.data?.tripRequest) {
+      return mapApiToRequestItem(data.data.tripRequest);
+    }
+    return initialRequest || null;
+  }, [data, initialRequest]);
+
+  if (!targetId && !request) return null;
+
+  if (!request) {
+    return (
+      <>
+        <div className="drawer-backdrop" onClick={onClose} aria-hidden="true" />
+        <aside
+          className="details-drawer-panel"
+          role="dialog"
+          aria-label="Trip Details"
+        >
+          <div className="drawer-header">
+            <div className="drawer-header-left">
+              <h2 className="drawer-title">Trip Request Details</h2>
+              <p className="drawer-subtitle">Fetching order #{targetId?.slice(0, 8)}...</p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="drawer-close-btn"
+              aria-label="Close details"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <div className="drawer-body-scrollable flex items-center justify-center p-12">
+            {isLoading ? (
+              <div className="flex flex-col items-center justify-center text-center">
+                <Loader2 className="w-8 h-8 text-indigo-600 animate-spin mb-3" />
+                <p className="text-sm font-semibold text-slate-800">Retrieving trip details</p>
+                <p className="text-xs text-slate-400 mt-1">Connecting to central fleet operations...</p>
+              </div>
+            ) : isError ? (
+              <div className="flex flex-col items-center justify-center text-center p-6 bg-rose-50 border border-rose-200 rounded-xl">
+                <AlertCircle className="w-8 h-8 text-rose-500 mb-2" />
+                <p className="text-sm font-bold text-rose-900">Failed to load trip details</p>
+                <p className="text-xs text-rose-600 mt-1 mb-4">
+                  {(error as Error)?.message || 'Trip request could not be found or connection timed out.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => refetch()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-white border border-rose-300 rounded-lg shadow-sm hover:bg-rose-50 cursor-pointer"
+                >
+                  <RotateCw size={12} />
+                  <span>Retry</span>
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </aside>
+      </>
+    );
+  }
 
   const {
     refCode,
@@ -39,7 +112,6 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
     statusDisplay,
     statusColor,
     journeyDetails,
-    passenger,
     vehicle,
     assignedDriver,
     lifecycleTimeline,
@@ -79,9 +151,15 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
                 />
                 {statusDisplay}
               </span>
+              {isLoading && (
+                <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 font-normal">
+                  <Loader2 size={11} className="animate-spin text-indigo-500" />
+                  Live Sync
+                </span>
+              )}
             </div>
             <p className="drawer-subtitle">
-              Corporate Passenger Transport • {tripTypeDisplay}
+              Corporate Fleet Transport • {tripTypeDisplay}
             </p>
           </div>
 
@@ -218,56 +296,13 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
                 </div>
               </div>
 
-              {/* 3. Passenger & Contact Section */}
+              {/* 3. Driver & Vehicle Section */}
               <div className="drawer-section-card">
                 <div className="drawer-section-title">
-                  <Building size={15} className="text-indigo-600" />
-                  <span>Passenger & Contact</span>
+                  <Car size={15} className="text-indigo-600" />
+                  <span>{assignedDriver ? 'Driver & Vehicle' : 'Assigned Fleet Vehicle'}</span>
                 </div>
-                <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold flex items-center justify-center text-sm shrink-0">
-                    {passenger.name
-                      .split(' ')
-                      .map((n) => n[0])
-                      .slice(0, 2)
-                      .join('')}
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <h4 className="text-xs font-bold text-slate-900">{passenger.name}</h4>
-                      {passenger.badge && <span className="badge-vip">{passenger.badge}</span>}
-                    </div>
-                    {passenger.designation && (
-                      <p className="text-[11px] text-slate-500">{passenger.designation}</p>
-                    )}
-                    <div className="flex flex-col gap-1 mt-2 text-[11px] text-slate-600">
-                      {passenger.phone && (
-                        <span className="flex items-center gap-1.5">
-                          <Phone size={12} className="text-slate-400" /> {passenger.phone}
-                        </span>
-                      )}
-                      {passenger.email && (
-                        <span className="flex items-center gap-1.5">
-                          <Mail size={12} className="text-slate-400" /> {passenger.email}
-                        </span>
-                      )}
-                      {passenger.company && (
-                        <span className="flex items-center gap-1.5">
-                          <Building size={12} className="text-slate-400" /> {passenger.company}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* 4. Driver & Vehicle Section */}
-              {assignedDriver && (
-                <div className="drawer-section-card">
-                  <div className="drawer-section-title">
-                    <Car size={15} className="text-indigo-600" />
-                    <span>Driver & Vehicle</span>
-                  </div>
+                {assignedDriver ? (
                   <div className="flex items-start gap-3">
                     {assignedDriver.avatarUrl ? (
                       <img
@@ -320,7 +355,7 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
                         <div>
                           <p className="text-xs font-bold text-slate-800">{vehicle.name}</p>
                           <p className="text-[11px] text-slate-500 font-mono">
-                            {vehicle.plateNumber || 'KA 01 MJ 4920'} • {vehicle.color || 'Silver'}
+                            {vehicle.plateNumber || 'Corporate Fleet'} • {vehicle.color || vehicle.tier}
                           </p>
                         </div>
                         {/* Car thumbnail */}
@@ -330,8 +365,20 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
                       </div>
                     </div>
                   </div>
-                </div>
-              )}
+                ) : (
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-bold text-slate-800">{vehicle.name}</p>
+                      <p className="text-[11px] text-slate-500 font-mono">
+                        {vehicle.plateNumber || 'Corporate Fleet'} • {vehicle.tier}
+                      </p>
+                    </div>
+                    <div className="w-16 h-8 bg-slate-100 rounded-md flex items-center justify-center text-slate-400">
+                      <Car size={20} className="text-slate-600" />
+                    </div>
+                  </div>
+                )}
+              </div>
 
               {/* 5. Request Lifecycle Timeline Section */}
               <div className="drawer-section-card">

@@ -62,7 +62,7 @@ export interface TransportationRequestItem {
   };
   origin: JourneyStop;
   destination: JourneyStop;
-  passenger: PassengerInfo;
+  passenger?: PassengerInfo;
   vehicle: VehicleInfo;
   status: RequestStatus;
   statusDisplay: string;

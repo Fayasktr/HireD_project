@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Phone,
   Car,
-  User,
   Zap,
   AlertTriangle,
   ArrowRight,
@@ -33,7 +32,6 @@ export const RequestCard: React.FC<RequestCardProps> = ({
     timingBadge,
     origin,
     destination,
-    passenger,
     vehicle,
     status,
     statusDisplay,
@@ -115,24 +113,9 @@ export const RequestCard: React.FC<RequestCardProps> = ({
           </div>
         </div>
 
-        {/* Passenger & Vehicle Snapshot Row */}
+        {/* Vehicle Snapshot Row */}
         <div className="card-passenger-vehicle-bar">
-          <div className="passenger-snippet">
-            <User size={13} className="text-slate-400" />
-            <span className="font-semibold text-slate-800">{passenger.name}</span>
-            {passenger.designation && (
-              <span className="text-slate-400 text-xs">({passenger.designation})</span>
-            )}
-            {passenger.phone && (
-              <span className="text-slate-500 text-xs ml-1 flex items-center gap-1">
-                <Phone size={10} />
-                <span>{passenger.phone}</span>
-              </span>
-            )}
-            {passenger.badge && <span className="badge-vip">{passenger.badge}</span>}
-          </div>
-
-          <div className="vehicle-snippet ml-auto sm:ml-0">
+          <div className="vehicle-snippet">
             <Car size={13} className="text-slate-400" />
             <span className="font-medium text-slate-700">
               {vehicle.name} {vehicle.tier && `(${vehicle.tier})`}
@@ -167,7 +150,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
         </div>
 
         {/* Middle Chauffeur or Status Box */}
-        {status === 'DRIVER_ASSIGNED' && assignedDriver ? (
+        {(status === 'IN_PROGRESS' || status === 'DRIVER_ASSIGNED') && assignedDriver ? (
           <div className="card-driver-box">
             {assignedDriver.avatarUrl ? (
               <img
@@ -223,7 +206,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
 
         {/* Action Buttons Row */}
         <div className="card-actions-row">
-          {status === 'DRIVER_ASSIGNED' ? (
+          {status === 'IN_PROGRESS' || status === 'DRIVER_ASSIGNED' ? (
             <>
               <button
                 type="button"

@@ -317,6 +317,21 @@ export const INITIAL_REQUESTS_MOCK: TransportationRequestItem[] = [
 ];
 
 /**
+ * Mapping between UI status tabs and backend API query status filters.
+ * Demonstrates SOLID Open-Closed Principle (OCP) and Single Responsibility Principle (SRP).
+ */
+export const STATUS_TAB_TO_API_STATUS: Record<string, string | undefined> = {
+  ALL: undefined,
+  PENDING_REVIEW: 'RECEIVED',
+  IN_PROGRESS: 'ACCEPTED',
+  REJECTED: 'REJECTED',
+  CANCELLED: 'CANCELLED',
+  DRIVER_ASSIGNED: 'ACCEPTED', // alias for backward compatibility
+  COMPLETED: undefined,
+  DRAFT: undefined,
+};
+
+/**
  * Maps raw backend TripRequestData to our UI TransportationRequestItem
  */
 export function mapApiToRequestItem(item: TripRequestData): TransportationRequestItem {
@@ -326,8 +341,8 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
 
   const s = String(item.status || '').toUpperCase();
   if (s === 'ACCEPTED') {
-    mappedStatus = 'DRIVER_ASSIGNED';
-    statusDisplay = 'Driver Assigned';
+    mappedStatus = 'IN_PROGRESS';
+    statusDisplay = 'In Progress';
     statusColor = 'blue';
   } else if (s === 'RECEIVED') {
     mappedStatus = 'PENDING_REVIEW';
@@ -348,19 +363,31 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
   }
 
   const scheduledDate = item.scheduledAt ? new Date(item.scheduledAt) : new Date(item.createdAt);
-  const formattedScheduled = new Intl.DateTimeFormat('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(scheduledDate);
+  const now = new Date();
+  const isToday =
+    scheduledDate.getDate() === now.getDate() &&
+    scheduledDate.getMonth() === now.getMonth() &&
+    scheduledDate.getFullYear() === now.getFullYear();
+
+  const formattedScheduled = isToday
+    ? `Today, ${new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false }).format(scheduledDate)}`
+    : new Intl.DateTimeFormat('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(scheduledDate);
 
   const pickup = item.pickupAddress || 'Corporate Pickup Location';
   const drop = item.dropAddress || 'Corporate Drop-off Location';
-  const vehicleName = item.vehicleType
+  const vehicleName = item.vehicleMakeAndModel
+    ? item.vehicleMakeAndModel
+    : item.vehicleType
     ? item.vehicleType.charAt(0).toUpperCase() + item.vehicleType.slice(1)
     : 'Executive Vehicle';
+
+  const isInProgress = mappedStatus === 'IN_PROGRESS';
 
   return {
     id: item.id,
@@ -370,8 +397,8 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
     scheduledDateLabel: formattedScheduled,
     timingLabel: 'SCHEDULED PICKUP',
     timingBadge: {
-      type: 'upcoming',
-      text: 'Scheduled',
+      type: isInProgress ? 'pickup_soon' : 'upcoming',
+      text: isInProgress ? 'In Progress' : mappedStatus === 'REJECTED' ? 'Rejected' : mappedStatus === 'CANCELLED' ? 'Cancelled' : 'Scheduled',
     },
     origin: {
       label: 'ORIGIN',
@@ -382,13 +409,17 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
       label: 'DESTINATION',
       address: drop,
     },
-    passenger: {
-      name: item.contactName || 'Corporate Passenger',
-      phone: item.contactPhone || 'Contact provided',
-    },
     vehicle: {
       name: vehicleName,
-      tier: item.isElectric ? 'Electric Fleet' : 'Corporate Fleet',
+      tier: (() => {
+        // Prefer the vehicle-level transmission string ('automatic' / 'manual')
+        if (item.transmission) {
+          const t = item.transmission.toLowerCase();
+          return t === 'automatic' ? 'Automatic' : t === 'manual' ? 'Manual' : '';
+        }
+        // Fall back to the boolean flag on the trip request
+        return item.automatic ? 'Automatic' : 'Manual';
+      })(),
     },
     status: mappedStatus,
     statusDisplay,
@@ -408,7 +439,7 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
       pickupFullAddress: pickup,
       pickupTime: formattedScheduled,
       dropFullAddress: drop,
-      dropTime: 'Estimated on arrival',
+      dropTime: item.etaMinutes ? `Est. +${item.etaMinutes} mins` : 'Estimated on arrival',
       routeStats: item.distanceKm ? `${item.distanceKm} km` : 'Route plotted',
       etaBadge: item.etaMinutes ? `ETA ${item.etaMinutes} mins` : 'Live route',
     },
@@ -420,10 +451,22 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
         description: `Order Code: ${item.code}`,
       },
       {
-        title: mappedStatus === 'DRIVER_ASSIGNED' ? 'Approved & Assigned' : 'Operations Desk Review',
+        title: isInProgress ? 'Approved & In Progress' : mappedStatus === 'REJECTED' ? 'Request Declined' : mappedStatus === 'CANCELLED' ? 'Request Cancelled' : 'Operations Desk Review',
         timestamp: 'Current',
-        status: mappedStatus === 'DRIVER_ASSIGNED' ? 'completed' : 'in_progress',
-        description: 'Central operations monitoring request lifecycle',
+        status: isInProgress || mappedStatus === 'REJECTED' || mappedStatus === 'CANCELLED' ? 'completed' : 'in_progress',
+        description: mappedStatus === 'REJECTED' ? (item.notes || 'Capacity unavailable') : mappedStatus === 'CANCELLED' ? 'Cancelled by operations' : 'Central operations monitoring request lifecycle',
+      },
+      {
+        title: isInProgress ? 'Chauffeur In Transit to Origin' : 'Driver Assignment & Dispatch',
+        timestamp: isInProgress ? 'Active' : 'Pending',
+        status: isInProgress ? 'in_progress' : 'pending',
+        description: isInProgress ? 'Chauffeur dispatched for scheduled pickup' : 'Awaiting chauffeur confirmation',
+      },
+      {
+        title: 'Trip Completion & Billing Reconciliation',
+        timestamp: 'Pending',
+        status: 'pending',
+        description: 'Auto-reconciled under corporate account',
       },
     ],
     rawApiData: item,

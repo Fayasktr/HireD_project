@@ -146,6 +146,21 @@ describe('Driver onboarding', () => {
     await expect(new DriverOnboardingService(makeRepository(), makeStorage()).submit('driver-1')).rejects.toBeInstanceOf(BadRequestError);
   });
 
+  it('allows document submission when bank details are not yet saved', async () => {
+    const documents = [
+      { documentType: 'PCC', side: 'SINGLE', status: 'UPLOADED' },
+      { documentType: 'PAN', side: 'SINGLE', status: 'UPLOADED' },
+      { documentType: 'AADHAAR', side: 'FRONT', status: 'UPLOADED' },
+      { documentType: 'AADHAAR', side: 'BACK', status: 'UPLOADED' },
+      { documentType: 'DRIVING_LICENCE', side: 'FRONT', status: 'UPLOADED' },
+      { documentType: 'DRIVING_LICENCE', side: 'BACK', status: 'UPLOADED' },
+    ];
+    const repository = makeRepository(documents);
+    (repository.findDriver as ReturnType<typeof vi.fn>).mockResolvedValue({ ...driver, bankAccountHolderName: null, bankAccountNumber: null, bankIfscCode: null });
+    await new DriverOnboardingService(repository, makeStorage()).submit('driver-1');
+    expect(repository.submitDocumentsForReview).toHaveBeenCalledWith('driver-1');
+  });
+
   it('does not accept an object reserved for a different driver', async () => {
     const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', side: 'SINGLE', objectKey: 'driver-documents/driver-1/PAN/SINGLE/file', status: 'PENDING_UPLOAD' };
     await expect(new DriverOnboardingService(makeRepository([document]), makeStorage()).completeUpload('driver-2', {

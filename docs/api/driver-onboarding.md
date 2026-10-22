@@ -452,7 +452,7 @@ normal driver session. The tokens are returned only in this activation response.
 }
 ```
 
-`nextStep` is `LOCATION`, `BANK_ACCOUNT`, or `UPLOAD_DOCUMENTS` while onboarding is pending. It becomes
+`nextStep` is `LOCATION` or `UPLOAD_DOCUMENTS` while onboarding is pending. It becomes
 `UNDER_REVIEW` after document submission and `COMPLETE` for other final driver states.
 
 ## Submit all documents for review
@@ -462,7 +462,9 @@ POST /api/v1/driver-onboarding/submit
 Authorization: Bearer <onboardingToken>
 ```
 
-Submission succeeds only when bank details, PCC, PAN, both Aadhaar images, and both driving-licence images have status `UPLOADED` or `APPROVED`. It changes the driver and documents to `PENDING_REVIEW`. Document changes are
+Submission succeeds when PCC, PAN, both Aadhaar images, and both driving-licence images have status
+`UPLOADED` or `APPROVED`. Bank details are currently optional and do not block document submission
+or activation. It changes the driver and documents to `PENDING_REVIEW`. Document changes are
 then blocked until a future admin review module approves or rejects the application.
 
 ## Errors

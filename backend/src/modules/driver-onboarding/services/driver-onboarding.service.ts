@@ -105,8 +105,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     const driver = await this.requireDriver(driverId);
     const documents = await this.repository.findDocuments(driverId);
     const hasRejectedDocument = documents.some((document) => document.status === 'REJECTED');
-    const passbookApproved = documents.some((document) => document.documentType === PASSBOOK_DOCUMENT_TYPE && document.side === 'SINGLE' && document.status === 'APPROVED');
-    const allDocumentsApproved = this.hasBankAccount(driver) && passbookApproved && REQUIRED_DOCUMENTS.every(({ documentType, side }) =>
+    const allDocumentsApproved = REQUIRED_DOCUMENTS.every(({ documentType, side }) =>
       documents.some((document) => document.documentType === documentType && document.side === side && document.status === 'APPROVED'),
     );
     const activated = allDocumentsApproved && driver.status === 'PENDING_REVIEW' && await this.repository.activateDriver(driverId);
@@ -117,7 +116,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
       driverId,
       name: driver.fullName,
       status,
-      nextStep: await this.getNextStep(activated ? { ...driver, status: 'ACTIVE' } : driver),
+      nextStep: this.getNextStep(activated ? { ...driver, status: 'ACTIVE' } : driver),
       location: { district: driver.district, pincode: driver.pincode, locality: driver.locality },
       vehicle: { vehicleType: driver.vehicleType, vehicleNumber: driver.vehicleNumber, vehicleModel: driver.vehicleModel },
       documents: REQUIRED_DOCUMENTS.map(({ documentType, side }) => {
@@ -132,8 +131,6 @@ export class DriverOnboardingService implements IDriverOnboardingService {
 
   async submit(driverId: string): Promise<void> {
     await this.ensureDocumentsCanBeChanged(driverId);
-    const driver = await this.requireDriver(driverId);
-    if (!this.hasBankAccount(driver)) throw new BadRequestError('Bank details must be completed before submission');
     const documents = await this.repository.findDocuments(driverId);
     const missing = REQUIRED_DOCUMENTS.filter(({ documentType, side }) => !documents.some((document) =>
       document.documentType === documentType
@@ -170,19 +167,10 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     return Boolean(driver.district && driver.pincode);
   }
 
-  private hasBankAccount(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): boolean {
-    return Boolean(driver.bankAccountHolderName && driver.bankAccountNumber && driver.bankIfscCode);
-  }
-
-  private async getNextStep(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): Promise<DriverOnboardingStatus['nextStep']> {
+  private getNextStep(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): DriverOnboardingStatus['nextStep'] {
     if (driver.status === 'PENDING_REVIEW') return 'UNDER_REVIEW';
     if (driver.status !== 'PENDING_ONBOARDING') return 'COMPLETE';
     if (!this.hasLocation(driver)) return 'LOCATION';
-    const documents = await this.repository.findDocuments(driver.id);
-    const documentsUploaded = REQUIRED_DOCUMENTS.every(({ documentType, side }) => documents.some((document) =>
-      document.documentType === documentType && document.side === side && (document.status === 'UPLOADED' || document.status === 'APPROVED'),
-    ));
-    if (documentsUploaded && !this.hasBankAccount(driver)) return 'BANK_ACCOUNT';
     return 'UPLOAD_DOCUMENTS';
   }
 

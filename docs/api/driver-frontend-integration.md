@@ -449,7 +449,6 @@ local state alone.
 | Value | App action |
 | --- | --- |
 | `LOCATION` | Show location form. |
-| `BANK_ACCOUNT` | Show bank-account form. |
 | `UPLOAD_DOCUMENTS` | Show document checklist. |
 | `UNDER_REVIEW` | Show review-pending state and continue polling when appropriate. |
 | `COMPLETE` | Onboarding is finished. |
@@ -465,7 +464,8 @@ Document status meanings:
 | `APPROVED` | Accepted and cannot be replaced. |
 | `REJECTED` | Replace this document; use `rejectionReason` in the UI. |
 
-Submit only after all six checklist entries and bank details are complete:
+Submit after all six checklist entries are complete. Bank details are currently optional and can be
+introduced as a later onboarding step:
 
 ```http
 POST /api/v1/driver-onboarding/submit

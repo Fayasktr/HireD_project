@@ -187,6 +187,7 @@ export const MyRequestsPage: React.FC = () => {
     inProgress: statusCounts?.ACCEPTED ?? 0,
     rejected: statusCounts?.REJECTED ?? 0,
     cancelled: statusCounts?.CANCELLED ?? 0,
+    completed: statusCounts?.COMPLETED ?? 0,
   };
 
   // Map API models to presentation models
@@ -564,6 +565,20 @@ export const MyRequestsPage: React.FC = () => {
                 <span>Cancelled</span>
                 <span className="tab-count-badge badge-slate">
                   {tabCount.cancelled}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className={`requests-status-tab-btn ${selectedStatusTab === 'COMPLETED' ? 'active' : ''}`}
+                onClick={() => {
+                  setSelectedStatusTab('COMPLETED');
+                  setCurrentPage(1);
+                }}
+              >
+                <span>Completed</span>
+                <span className="tab-count-badge badge-emerald">
+                  {tabCount.completed}
                 </span>
               </button>
             </div>

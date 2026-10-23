@@ -10,6 +10,7 @@ export enum OrderStatus {
   ACCEPTED = 'ACCEPTED',
   REJECTED = 'REJECTED',
   CANCELLED = 'CANCELLED',
+  COMPLETED = 'COMPLETED',
 }
 
 // order source enum
@@ -24,6 +25,7 @@ export type CompanyTripRequestStatusCounts = {
   [OrderStatus.ACCEPTED]: number;
   [OrderStatus.REJECTED]: number;
   [OrderStatus.CANCELLED]: number;
+  [OrderStatus.COMPLETED]: number;
 };
 
 // trip request entity properties

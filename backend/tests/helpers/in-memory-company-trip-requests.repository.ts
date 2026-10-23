@@ -114,6 +114,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       [OrderStatus.ACCEPTED]: 0,
       [OrderStatus.REJECTED]: 0,
       [OrderStatus.CANCELLED]: 0,
+      [OrderStatus.COMPLETED]: 0,
     };
     for (const item of items) {
       if (item.status in statusCounts) {
@@ -243,7 +244,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     const isPlaced = true;
     const isDispatched = !!trip;
     const isInTransit = !!trip && (trip.status === 'ONGOING' || !!trip.startedAt || trip.status === 'CLOSED');
-    const isDelivered = record.status === 'DELIVERED' || trip?.status === 'CLOSED';
+    const isDelivered = record.status === 'DELIVERED' || record.status === 'COMPLETED' || trip?.status === 'CLOSED';
 
     let currentStep = 'ORDER_PLACED';
     if (record.status === 'CANCELLED') {

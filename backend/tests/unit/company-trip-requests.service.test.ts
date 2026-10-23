@@ -298,6 +298,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       ACCEPTED: 1,
       REJECTED: 0,
       CANCELLED: 0,
+      COMPLETED: 0,
     });
 
     const receivedList = await service.listTripRequests(companyId, {

@@ -102,6 +102,7 @@ enum OrderStatus {
   CLOSED
   REJECTED
   CANCELLED
+  COMPLETED
 }
 
 enum OrderSource {

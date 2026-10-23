@@ -271,7 +271,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     const isPlaced = true;
     const isDispatched = !!trip;
     const isInTransit = !!trip && (trip.status === 'ONGOING' || !!trip.startedAt || trip.status === 'CLOSED');
-    const isDelivered = trip?.status === 'CLOSED' || trip?.outcome === 'COMPLETED';
+    const isDelivered = trip?.status === 'CLOSED' || trip?.outcome === 'COMPLETED' || record.status === 'COMPLETED';
 
     let currentStep = 'ORDER_PLACED';
     if (record.status === 'CANCELLED') {
@@ -517,6 +517,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       [OrderStatus.ACCEPTED]: 0,
       [OrderStatus.REJECTED]: 0,
       [OrderStatus.CANCELLED]: 0,
+      [OrderStatus.COMPLETED]: 0,
     };
     for (const group of statusGroups) {
       if (group.status in statusCounts) {

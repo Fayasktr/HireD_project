@@ -118,6 +118,7 @@ export interface StatusCounts {
   ACCEPTED: number;
   REJECTED: number;
   CANCELLED: number;
+  COMPLETED?: number;
 }
 
 export interface ListTripRequestsResponse {

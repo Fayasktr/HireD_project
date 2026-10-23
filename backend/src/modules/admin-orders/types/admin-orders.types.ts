@@ -24,6 +24,7 @@ export enum OrderStatus {
   CLOSED = 'CLOSED',
   REJECTED = 'REJECTED',
   CANCELLED = 'CANCELLED',
+  COMPLETED = 'COMPLETED',
 }
 
 /**

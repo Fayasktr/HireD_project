@@ -314,6 +314,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         ACCEPTED: 0,
         REJECTED: 0,
         CANCELLED: 0,
+        COMPLETED: 0,
       },
     });
 
@@ -719,5 +720,28 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe('VEHICLE_NOT_FOUND');
     expect(res.body.error.message).toBe('The selected company vehicle was not found or has been removed.');
+  });
+
+  it('queries completed trip requests with status=COMPLETED and returns 200 OK', async () => {
+    await repository.create({
+      code: 'ORD-COMPLETED-001',
+      companyId,
+      status: OrderStatus.COMPLETED,
+      source: OrderSource.B2B_PORTAL,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Pickup Completed',
+      dropAddress: 'Drop Completed',
+      scheduledAt: new Date(),
+    });
+
+    const res = await request(app)
+      .get('/api/v1/company/trip-requests?status=COMPLETED')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.tripRequests.length).toBeGreaterThanOrEqual(1);
+    expect(res.body.data.tripRequests[0].status).toBe('COMPLETED');
+    expect(res.body.data.pagination.statusCounts.COMPLETED).toBeGreaterThanOrEqual(1);
   });
 });

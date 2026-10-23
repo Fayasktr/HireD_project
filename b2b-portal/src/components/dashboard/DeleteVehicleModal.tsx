@@ -4,7 +4,9 @@ import {
   X,
   CarFront,
   Car,
-  Users,
+  Truck,
+  Van,
+  Bus,
   Sparkles,
   Zap,
   Fuel,
@@ -26,6 +28,14 @@ export interface DeleteVehicleModalProps {
 
 const getCategoryLabel = (cat: VehicleCategory) => {
   switch (cat) {
+    case 'car':
+      return 'Car';
+    case 'pickup':
+      return 'Pickup';
+    case 'van':
+      return 'Van';
+    case 'traveller':
+      return 'Traveller';
     case 'sedan':
       return 'Executive Sedan';
     case 'suv':
@@ -34,8 +44,6 @@ const getCategoryLabel = (cat: VehicleCategory) => {
       return 'Luxury / Premium';
     case 'hatchback':
       return 'Hatchback / Compact';
-    case 'van':
-      return 'Commercial Van';
     default:
       return cat;
   }
@@ -43,10 +51,16 @@ const getCategoryLabel = (cat: VehicleCategory) => {
 
 const renderCategoryIcon = (cat: VehicleCategory) => {
   switch (cat) {
+    case 'car':
+      return <Car size={14} className="text-[#3B50F0]" />;
+    case 'pickup':
+      return <Truck size={14} className="text-[#3B50F0]" />;
+    case 'van':
+      return <Van size={14} className="text-[#3B50F0]" />;
+    case 'traveller':
+      return <Bus size={14} className="text-[#3B50F0]" />;
     case 'luxury':
       return <Sparkles size={14} className="text-amber-500" />;
-    case 'van':
-      return <Users size={14} className="text-blue-500" />;
     case 'suv':
       return <Car size={14} className="text-[#3B50F0]" />;
     case 'sedan':

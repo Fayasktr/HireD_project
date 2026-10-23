@@ -2,7 +2,9 @@ import React, { useState, useMemo } from 'react';
 import {
   CarFront,
   Car,
-  Users,
+  Truck,
+  Van,
+  Bus,
   Plus,
   Search,
   RotateCcw,
@@ -283,6 +285,14 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
 
   const getCategoryLabel = (cat: VehicleCategory) => {
     switch (cat) {
+      case 'car':
+        return 'Car';
+      case 'pickup':
+        return 'Pickup';
+      case 'van':
+        return 'Van';
+      case 'traveller':
+        return 'Traveller';
       case 'sedan':
         return 'Executive Sedan';
       case 'suv':
@@ -291,8 +301,6 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
         return 'Luxury / Premium';
       case 'hatchback':
         return 'Hatchback / Compact';
-      case 'van':
-        return 'Commercial Van / Shuttle';
       default:
         return cat;
     }
@@ -330,10 +338,16 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
 
   const getCategoryIcon = (cat: VehicleCategory) => {
     switch (cat) {
+      case 'pickup':
+        return Truck;
+      case 'van':
+        return Van;
+      case 'traveller':
+        return Bus;
+      case 'car':
+        return Car;
       case 'luxury':
         return Sparkles;
-      case 'van':
-        return Users;
       case 'suv':
         return Car;
       case 'sedan':

@@ -727,6 +727,7 @@ export const BookDriverPage: React.FC = () => {
                   }
                 }}
                 isLoadingVehicles={vehiclesQuery.isLoading}
+                onAddVehicle={() => navigate(ROUTES.VEHICLES)}
                 errors={{
                   pickupLocation: errors.pickupLocation,
                   destinationLocation: errors.destinationLocation,

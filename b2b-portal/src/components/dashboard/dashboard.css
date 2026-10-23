@@ -2077,10 +2077,10 @@
   font-weight: 500;
 }
 
-/* Category Compact Grid - 5 columns */
+/* Category Compact Grid - 4 columns */
 .fleet-category-compact-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
 }
 

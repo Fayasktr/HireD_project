@@ -2,7 +2,6 @@ import React, { useMemo } from 'react';
 import {
   X,
   Phone,
-  MessageSquare,
   FileText,
   CheckCircle2,
   Clock,
@@ -337,14 +336,6 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
                         title="Call Driver"
                       >
                         <Phone size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => alert(`Starting in-portal chat with driver ${assignedDriver.name}`)}
-                        className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center hover:bg-slate-50 transition cursor-pointer text-slate-600"
-                        title="Message Driver"
-                      >
-                        <MessageSquare size={13} />
                       </button>
                     </div>
                   </div>

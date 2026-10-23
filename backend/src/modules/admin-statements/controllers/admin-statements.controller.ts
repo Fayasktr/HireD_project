@@ -116,4 +116,17 @@ export class AdminStatementsController implements IAdminStatementsController {
       next(error);
     }
   }
+
+  /**
+   * POST /api/v1/admin/statements/:id/settle-bank-payment
+   */
+  public async settleBankPayment(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const adminId = this.extractAdminId(req, res);
+      const result = await this.service.settleBankPayment(req.params.id, adminId, req.body);
+      sendSuccess(res, result, 'Bank payment and UTR settlement recorded successfully', 200);
+    } catch (error) {
+      next(error);
+    }
+  }
 }

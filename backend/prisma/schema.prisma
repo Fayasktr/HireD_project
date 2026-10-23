@@ -114,6 +114,7 @@ enum StatementStatus {
   PENDING_VERIFICATION
   VERIFIED
   PUBLISHED
+  PAID
 }
 
 enum TripExpenseType {
@@ -169,6 +170,7 @@ model User {
   refreshTokens      RefreshToken[]
   createdStatements  Statement[]    @relation("StatementCreator")
   verifiedStatements Statement[]    @relation("StatementVerifier")
+  settledStatements  Statement[]    @relation("StatementSettler")
   reviewedExpenses   TripExpense[]  @relation("ExpenseReviewer")
 
   @@index([email])
@@ -649,19 +651,27 @@ model Statement {
   verifierAdminId  String?   @map("verifier_admin_id") @db.Uuid
   secondVerifiedAt DateTime? @map("second_verified_at") @db.Timestamptz(6)
   publishedAt      DateTime? @map("published_at") @db.Timestamptz(6)
+  utrNumber        String?   @unique @map("utr_number") @db.VarChar(50)
+  paymentDate      DateTime? @map("payment_date") @db.Timestamptz(6)
+  bankName         String?   @map("bank_name") @db.VarChar(100)
+  amountPaid       Decimal?  @map("amount_paid") @db.Decimal(12, 2)
+  settledAt        DateTime? @map("settled_at") @db.Timestamptz(6)
+  settledByAdminId String?   @map("settled_by_admin_id") @db.Uuid
 
   notes     String?  @db.VarChar(2000)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  company       Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  creatorAdmin  User                @relation("StatementCreator", fields: [creatorAdminId], references: [id], onDelete: Restrict)
-  verifierAdmin User?               @relation("StatementVerifier", fields: [verifierAdminId], references: [id], onDelete: Restrict)
-  lineItems     StatementLineItem[]
+  company        Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  creatorAdmin   User                @relation("StatementCreator", fields: [creatorAdminId], references: [id], onDelete: Restrict)
+  verifierAdmin  User?               @relation("StatementVerifier", fields: [verifierAdminId], references: [id], onDelete: Restrict)
+  settledByAdmin User?               @relation("StatementSettler", fields: [settledByAdminId], references: [id], onDelete: Restrict)
+  lineItems      StatementLineItem[]
 
   @@unique([companyId, month])
   @@index([companyId, status])
   @@index([month])
+  @@index([utrNumber])
   @@map("statements")
 }
 

@@ -82,7 +82,7 @@ export function mapBackendVehicleToCompanyVehicle(v: BackendVehicle | any): Comp
     id: v.id || v._id || String(Math.random()),
     registrationNumber: v.registrationNumber || '',
     makeAndModel: v.makeAndModel || '',
-    vehicleType: v.vehicleType || 'sedan',
+    vehicleType: v.vehicleType || 'car',
     transmission: v.transmission || 'automatic',
     fuelType: v.fuelType || 'petrol',
     status: isAvail ? 'available' : 'on_trip',
@@ -94,14 +94,14 @@ export function mapBackendVehicleToCompanyVehicle(v: BackendVehicle | any): Comp
 /**
  * Sends a POST request to add a new vehicle to the corporate fleet.
  * Endpoint: POST /api/v1/company/vehicles
- * Headers: Authorization: Bearer <companyAccessToken>, Content-Type: application/json
+ * Headers: Authorization: Bearer <companyAccessToken>, Content-Type: application/json, X-Request-ID: <uuid>
  * 
  * Complies with strict payload validation:
  * - makeAndModel: 2-150 characters, trimmed
  * - registrationNumber: Indian plate format SS-NN-AAA-NNNN, uppercase
  * - transmission: 'automatic' | 'manual'
  * - fuelType: 'diesel' | 'petrol' | 'electric' | 'cng'
- * - vehicleType: 'sedan' | 'suv' | 'luxury' | 'hatchback' | 'van'
+ * - vehicleType: 'car' | 'pickup' | 'van' | 'traveller'
  * - isAvailable: boolean
  */
 export async function addCompanyVehicleApi(
@@ -128,7 +128,12 @@ export async function addCompanyVehicleApi(
     isAvailable: Boolean(payload.isAvailable),
   };
 
-  console.log('[Vehicle API] POST /api/v1/company/vehicles', strictBody);
+  const requestId =
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `req-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
+  console.log('[Vehicle API] POST /api/v1/company/vehicles', strictBody, 'X-Request-ID:', requestId);
 
   try {
     const response = await fetch(API_ENDPOINTS.COMPANY.VEHICLES, {
@@ -137,6 +142,7 @@ export async function addCompanyVehicleApi(
         'Content-Type': 'application/json',
         Accept: 'application/json',
         Authorization: `Bearer ${token.trim()}`,
+        'X-Request-ID': requestId,
         'ngrok-skip-browser-warning': 'true',
       },
       body: JSON.stringify(strictBody),

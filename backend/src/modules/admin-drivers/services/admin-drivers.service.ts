@@ -36,6 +36,9 @@ import {
   AdminDriverProfileDetailDto,
   DriverDirectoryQueryDto,
   DriverDirectoryResponseDto,
+  SettleDriverPayoutsDto,
+  DriverPayoutBatchResponseDto,
+  DriverPayoutBatchWithRelations,
   IAdminDriversRepository,
   IAdminDriversService,
 } from '../types/admin-drivers.types.js';
@@ -687,6 +690,180 @@ export class AdminDriversService implements IAdminDriversService {
         hasNextPage,
         hasPrevPage,
       },
+    };
+  }
+
+  // ==============================================================================
+  // ADM-034 (US-077): Driver Wallet Settlement & Payout Dispersal Desk
+  // ==============================================================================
+
+  /**
+   * POST /api/v1/admin/drivers/payouts/settle
+   * Disperses and settles pending driver trip earnings into an immutable payout batch.
+   * Enforces all 6 domain invariants: idempotency, driver existence, pending trip discovery,
+   * penny conservation, atomic persistence, and DTO transformation.
+   */
+  public async settleDriverPayouts(
+    adminId: string,
+    dto: SettleDriverPayoutsDto
+  ): Promise<DriverPayoutBatchResponseDto> {
+    const trimmedKey = dto.idempotencyKey.trim();
+
+    // 1. Invariant 1: Idempotency check
+    const existingBatch = await this.repository.findPayoutBatchByIdempotencyKey(trimmedKey);
+    if (existingBatch) {
+      logger.info(
+        {
+          audit: true,
+          event: 'DRIVER_PAYOUT_BATCH_IDEMPOTENT_HIT',
+          batchId: existingBatch.id,
+          batchNumber: existingBatch.batchNumber,
+          idempotencyKey: trimmedKey,
+          adminId,
+        },
+        'Idempotent driver payout batch settlement request served'
+      );
+      return this.mapBatchToResponseDto(existingBatch);
+    }
+
+    // 2. Invariant 2: Driver Existence Check
+    if (dto.driverIds && dto.driverIds.length > 0) {
+      const existingDriverIds = await this.repository.verifyDriversExist(dto.driverIds);
+      const existingSet = new Set(existingDriverIds);
+      const missingId = dto.driverIds.find((id) => !existingSet.has(id));
+      if (missingId) {
+        throw new NotFoundError('Driver', missingId);
+      }
+    }
+
+    // 3. Invariant 3: Pending Credited Trips Discovery
+    const pendingTrips = await this.repository.findPendingCreditedTrips(
+      dto.driverIds && dto.driverIds.length > 0 ? dto.driverIds : undefined
+    );
+
+    if (pendingTrips.length === 0) {
+      throw new BadRequestError('No pending driver earnings available for settlement');
+    }
+
+    // 4. Invariant 4: Penny Conservation
+    const driverTripMap = new Map<
+      string,
+      {
+        driverId: string;
+        tripIds: string[];
+        totalCents: number;
+      }
+    >();
+
+    for (const trip of pendingTrips) {
+      const tripCents = Math.round(trip.walletCreditAmount * 100);
+      const entry = driverTripMap.get(trip.driverId) ?? {
+        driverId: trip.driverId,
+        tripIds: [],
+        totalCents: 0,
+      };
+      entry.tripIds.push(trip.id);
+      entry.totalCents += tripCents;
+      driverTripMap.set(trip.driverId, entry);
+    }
+
+    let batchTotalCents = 0;
+    const items: Array<{
+      driverId: string;
+      amount: number;
+      tripsCount: number;
+    }> = [];
+
+    for (const entry of driverTripMap.values()) {
+      batchTotalCents += entry.totalCents;
+      items.push({
+        driverId: entry.driverId,
+        amount: entry.totalCents / 100,
+        tripsCount: entry.tripIds.length,
+      });
+    }
+
+    const sumOfDriverCents = items.reduce(
+      (acc, item) => acc + Math.round(item.amount * 100),
+      0
+    );
+
+    if (sumOfDriverCents !== batchTotalCents) {
+      throw new BadRequestError(
+        'Penny conservation invariant violated: driver totals do not sum to batch total'
+      );
+    }
+
+    const totalAmount = batchTotalCents / 100;
+    const allTripIds = pendingTrips.map((t) => t.id);
+
+    // 5. Invariant 5: Unique batch number & atomic persistence
+    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+    const batchNumber = `PO-${dateStr}-${randomSuffix}`;
+
+    const createdBatch = await this.repository.createPayoutBatch({
+      batchNumber,
+      settledByAdminId: adminId,
+      idempotencyKey: trimmedKey,
+      notes: dto.notes?.trim() || null,
+      totalAmount,
+      tripsCount: allTripIds.length,
+      driversCount: items.length,
+      tripIds: allTripIds,
+      items,
+    });
+
+    logger.info(
+      {
+        audit: true,
+        event: 'DRIVER_PAYOUT_BATCH_SETTLED',
+        batchId: createdBatch.id,
+        batchNumber: createdBatch.batchNumber,
+        adminId,
+        totalAmount,
+        tripsCount: allTripIds.length,
+        driversCount: items.length,
+        idempotencyKey: trimmedKey,
+      },
+      'Driver wallet payout batch settled successfully'
+    );
+
+    // 6. Invariant 6: DTO Transformation
+    return this.mapBatchToResponseDto(createdBatch);
+  }
+
+  private mapBatchToResponseDto(
+    batch: DriverPayoutBatchWithRelations
+  ): DriverPayoutBatchResponseDto {
+    return {
+      id: batch.id,
+      batchNumber: batch.batchNumber,
+      settledByAdminId: batch.settledByAdminId,
+      totalAmount: Number(batch.totalAmount),
+      tripsCount: batch.tripsCount,
+      driversCount: batch.driversCount,
+      idempotencyKey: batch.idempotencyKey,
+      notes: batch.notes,
+      settledAt: batch.settledAt,
+      createdAt: batch.createdAt,
+      updatedAt: batch.updatedAt,
+      items: (batch.items || []).map((item) => ({
+        id: item.id,
+        payoutBatchId: item.payoutBatchId,
+        driverId: item.driverId,
+        driverCode: item.driver?.driverCode,
+        driverName: item.driver?.fullName,
+        amount: Number(item.amount),
+        tripsCount: item.tripsCount,
+        createdAt: item.createdAt,
+      })),
+      trips: batch.trips?.map((t) => ({
+        id: t.id,
+        code: t.code,
+        walletCreditAmount: Number(t.walletCreditAmount ?? 0),
+        driverId: t.driverId,
+      })),
     };
   }
 }

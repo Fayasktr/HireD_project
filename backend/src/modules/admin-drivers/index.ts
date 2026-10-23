@@ -8,7 +8,7 @@
  * ==============================================================================
  */
 
-import { Router } from 'express';
+import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
 import {
@@ -37,7 +37,8 @@ export interface AdminDriversModule {
 }
 
 export function createAdminDriversModule(
-  dbClientOrRepository: PrismaClient | IAdminDriversRepository = defaultPrisma
+  dbClientOrRepository: PrismaClient | IAdminDriversRepository = defaultPrisma,
+  authMiddleware?: RequestHandler
 ): AdminDriversModule {
   const repository =
     typeof (dbClientOrRepository as IAdminDriversRepository).createDriver === 'function'
@@ -46,7 +47,7 @@ export function createAdminDriversModule(
 
   const service = new AdminDriversService(repository);
   const controller = new AdminDriversController(service);
-  const router = createAdminDriversRouter(controller);
+  const router = createAdminDriversRouter(controller, authMiddleware);
 
   return {
     repository,

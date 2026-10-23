@@ -329,3 +329,38 @@ export const driverDirectoryQuerySchema = z
 
 export type DriverDirectoryQueryInput = z.infer<typeof driverDirectoryQuerySchema>;
 
+// ==============================================================================
+// ADM-034 (US-077): Driver Wallet Settlement & Payout Dispersal Desk Schema
+// ==============================================================================
+
+export const settleDriverPayoutsSchema = z
+  .object({
+    driverIds: z
+      .array(
+        z.string().uuid({ message: 'Each driverId must be a valid UUID' }),
+        { invalid_type_error: 'driverIds must be an array of UUIDs' }
+      )
+      .min(1, 'driverIds array must contain at least 1 driver ID if provided')
+      .optional()
+      .nullable(),
+
+    idempotencyKey: z
+      .string({ required_error: 'idempotencyKey is required' })
+      .trim()
+      .min(8, 'idempotencyKey must be at least 8 characters')
+      .max(100, 'idempotencyKey must not exceed 100 characters'),
+
+    notes: z
+      .string()
+      .trim()
+      .max(1000, 'notes must not exceed 1000 characters')
+      .optional()
+      .nullable()
+      .or(z.literal(''))
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : null)),
+  })
+  .strict();
+
+export type SettleDriverPayoutsInput = z.infer<typeof settleDriverPayoutsSchema>;
+
+

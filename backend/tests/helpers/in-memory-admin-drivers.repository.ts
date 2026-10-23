@@ -27,6 +27,9 @@ import {
   DriverDirectoryQueryDto,
   AdminDriverListItemDto,
   REQUIRED_KYC_SLOTS,
+  PendingCreditedTripDto,
+  CreatePayoutBatchPersistenceInput,
+  DriverPayoutBatchWithRelations,
 } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 import { DuplicateError, NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
 
@@ -45,6 +48,10 @@ export interface InMemoryTripRecord {
   vehicleNeeded?: string | null;
   contactName?: string;
   contactPhone?: string;
+  walletCreditAmount?: number | null;
+  payoutStatus?: 'CREDITED' | 'NONE' | 'DECIDED_BY_ADMIN' | 'SETTLED' | null;
+  payoutBatchId?: string | null;
+  settledPayoutAt?: Date | null;
 }
 
 export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
@@ -53,6 +60,7 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
   public activeTripsCountByDriver = new Map<string, number>();
   public refreshTokensByDriver = new Map<string, Array<{ id: string; isRevoked: boolean }>>();
   public seededTrips = new Map<string, InMemoryTripRecord>();
+  public payoutBatches = new Map<string, DriverPayoutBatchWithRelations>();
 
   public async findByPhone(phone: string): Promise<AdminDriverEntity | null> {
     for (const driver of this.drivers.values()) {
@@ -643,6 +651,126 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
     });
 
     return { drivers, total };
+  }
+
+  // ==============================================================================
+  // ADM-034 (US-077): Driver Wallet Settlement & Payout Dispersal Desk
+  // ==============================================================================
+
+  public async findPayoutBatchByIdempotencyKey(
+    key: string
+  ): Promise<DriverPayoutBatchWithRelations | null> {
+    for (const batch of this.payoutBatches.values()) {
+      if (batch.idempotencyKey === key) {
+        return batch;
+      }
+    }
+    return null;
+  }
+
+  public async verifyDriversExist(driverIds: string[]): Promise<string[]> {
+    const existing: string[] = [];
+    for (const id of driverIds) {
+      if (this.drivers.has(id)) {
+        existing.push(id);
+      }
+    }
+    return existing;
+  }
+
+  public async findPendingCreditedTrips(
+    driverIds?: string[]
+  ): Promise<PendingCreditedTripDto[]> {
+    const result: PendingCreditedTripDto[] = [];
+    for (const trip of this.seededTrips.values()) {
+      const walletAmount = trip.walletCreditAmount ?? 0;
+      if (walletAmount <= 0) continue;
+      if (trip.payoutBatchId) continue;
+      if (trip.payoutStatus === 'SETTLED') continue;
+
+      const validStatus =
+        trip.payoutStatus === 'CREDITED' ||
+        trip.payoutStatus === 'DECIDED_BY_ADMIN' ||
+        trip.payoutStatus === null ||
+        trip.payoutStatus === undefined;
+      if (!validStatus) continue;
+
+      if (driverIds && driverIds.length > 0 && !driverIds.includes(trip.driverId)) {
+        continue;
+      }
+
+      const driver = this.drivers.get(trip.driverId);
+      result.push({
+        id: trip.id,
+        code: trip.code,
+        driverId: trip.driverId,
+        driverCode: driver?.driverCode,
+        driverFullName: driver?.fullName,
+        walletCreditAmount: walletAmount,
+      });
+    }
+    return result;
+  }
+
+  public async createPayoutBatch(
+    input: CreatePayoutBatchPersistenceInput
+  ): Promise<DriverPayoutBatchWithRelations> {
+    const id = randomUUID();
+    const settledAt = new Date();
+
+    // Update trips
+    for (const tripId of input.tripIds) {
+      const trip = this.seededTrips.get(tripId);
+      if (trip) {
+        trip.payoutStatus = 'SETTLED';
+        trip.payoutBatchId = id;
+        trip.settledPayoutAt = settledAt;
+      }
+    }
+
+    const batch: DriverPayoutBatchWithRelations = {
+      id,
+      batchNumber: input.batchNumber,
+      settledByAdminId: input.settledByAdminId,
+      totalAmount: input.totalAmount,
+      tripsCount: input.tripsCount,
+      driversCount: input.driversCount,
+      idempotencyKey: input.idempotencyKey,
+      notes: input.notes,
+      settledAt,
+      createdAt: settledAt,
+      updatedAt: settledAt,
+      items: input.items.map((item) => {
+        const driver = this.drivers.get(item.driverId);
+        return {
+          id: randomUUID(),
+          payoutBatchId: id,
+          driverId: item.driverId,
+          amount: item.amount,
+          tripsCount: item.tripsCount,
+          createdAt: settledAt,
+          driver: driver
+            ? {
+                id: driver.id,
+                fullName: driver.fullName,
+                driverCode: driver.driverCode,
+              }
+            : undefined,
+        };
+      }),
+      trips: input.tripIds.map((tripId) => {
+        const trip = this.seededTrips.get(tripId);
+        return {
+          id: tripId,
+          code: trip?.code ?? '',
+          walletCreditAmount: trip?.walletCreditAmount ?? 0,
+          driverId: trip?.driverId ?? '',
+        };
+      }),
+    };
+
+    this.payoutBatches.set(id, batch);
+    return batch;
   }
 }
 

@@ -90,6 +90,7 @@ enum TripPayoutStatus {
   CREDITED
   NONE
   DECIDED_BY_ADMIN
+  SETTLED
 }
 
 enum OrderStatus {
@@ -168,11 +169,12 @@ model User {
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  refreshTokens      RefreshToken[]
-  createdStatements  Statement[]    @relation("StatementCreator")
-  verifiedStatements Statement[]    @relation("StatementVerifier")
-  settledStatements  Statement[]    @relation("StatementSettler")
-  reviewedExpenses   TripExpense[]  @relation("ExpenseReviewer")
+  refreshTokens        RefreshToken[]
+  createdStatements    Statement[]         @relation("StatementCreator")
+  verifiedStatements   Statement[]         @relation("StatementVerifier")
+  settledStatements    Statement[]         @relation("StatementSettler")
+  reviewedExpenses     TripExpense[]       @relation("ExpenseReviewer")
+  settledPayoutBatches DriverPayoutBatch[] @relation("AdminPayoutSettler")
 
   @@index([email])
   @@index([role])
@@ -224,6 +226,7 @@ model Driver {
   expenseReceiptUploads TripExpenseReceiptUpload[]
   concerns              Concern[]
   statementLineItems    StatementLineItem[]
+  payoutBatchItems      DriverPayoutBatchItem[]
 
   @@map("drivers")
 }
@@ -285,6 +288,8 @@ model Trip {
   closedBy                TripClosedBy?     @map("closed_by")
   payoutStatus            TripPayoutStatus? @map("payout_status")
   payoutCreditedAt        DateTime?         @map("payout_credited_at") @db.Timestamptz(6)
+  settledPayoutAt         DateTime?         @map("settled_payout_at") @db.Timestamptz(6)
+  payoutBatchId           String?           @map("payout_batch_id") @db.Uuid
   closureNote             String?           @map("closure_note") @db.VarChar(2000)
   closureNotedAt          DateTime?         @map("closure_noted_at") @db.Timestamptz(6)
   walletCreditAmount      Decimal?          @map("wallet_credit_amount") @db.Decimal(12, 2)
@@ -307,6 +312,7 @@ model Trip {
   rescueTrips           Trip[]                     @relation("TripRecoveryTree")
   driver                Driver                     @relation(fields: [driverId], references: [id], onDelete: Restrict)
   order                 Order?                     @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  payoutBatch           DriverPayoutBatch?         @relation(fields: [payoutBatchId], references: [id], onDelete: SetNull)
   expenses              TripExpense[]
   expenseReceiptUploads TripExpenseReceiptUpload[]
   concerns              Concern[]
@@ -315,6 +321,7 @@ model Trip {
   @@index([driverId, status, scheduledAt])
   @@index([driverId, endedAt, id])
   @@index([parentTripId])
+  @@index([payoutBatchId])
   @@map("trips")
 }
 
@@ -701,4 +708,44 @@ model StatementLineItem {
   @@index([tripId])
   @@index([driverId])
   @@map("statement_line_items")
+}
+
+model DriverPayoutBatch {
+  id               String   @id @default(uuid()) @db.Uuid
+  batchNumber      String   @unique @map("batch_number") @db.VarChar(50)
+  settledByAdminId String   @map("settled_by_admin_id") @db.Uuid
+  totalAmount      Decimal  @map("total_amount") @db.Decimal(12, 2)
+  tripsCount       Int      @map("trips_count")
+  driversCount     Int      @map("drivers_count")
+  idempotencyKey   String   @unique @map("idempotency_key") @db.VarChar(100)
+  notes            String?  @db.VarChar(1000)
+  settledAt        DateTime @default(now()) @map("settled_at") @db.Timestamptz(6)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  settledByAdmin User                    @relation("AdminPayoutSettler", fields: [settledByAdminId], references: [id], onDelete: Restrict)
+  trips          Trip[]
+  items          DriverPayoutBatchItem[]
+
+  @@index([idempotencyKey])
+  @@index([settledAt])
+  @@index([settledByAdminId])
+  @@map("driver_payout_batches")
+}
+
+model DriverPayoutBatchItem {
+  id            String   @id @default(uuid()) @db.Uuid
+  payoutBatchId String   @map("payout_batch_id") @db.Uuid
+  driverId      String   @map("driver_id") @db.Uuid
+  amount        Decimal  @db.Decimal(12, 2)
+  tripsCount    Int      @map("trips_count")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  payoutBatch DriverPayoutBatch @relation(fields: [payoutBatchId], references: [id], onDelete: Cascade)
+  driver      Driver            @relation(fields: [driverId], references: [id], onDelete: Restrict)
+
+  @@unique([payoutBatchId, driverId])
+  @@index([payoutBatchId])
+  @@index([driverId])
+  @@map("driver_payout_batch_items")
 }

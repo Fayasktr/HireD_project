@@ -632,6 +632,106 @@ export interface DriverDirectoryResponseDto {
 }
 
 // ==============================================================================
+// ADM-034 (US-077): Driver Wallet Settlement & Payout Dispersal Desk DTOs
+// ==============================================================================
+
+export interface SettleDriverPayoutsDto {
+  driverIds?: string[] | null;
+  idempotencyKey: string;
+  notes?: string | null;
+}
+
+export interface DriverPayoutBatchItemDto {
+  id: string;
+  payoutBatchId: string;
+  driverId: string;
+  driverCode?: string;
+  driverName?: string;
+  amount: number;
+  tripsCount: number;
+  createdAt: Date;
+}
+
+export interface DriverPayoutBatchResponseDto {
+  id: string;
+  batchNumber: string;
+  settledByAdminId: string;
+  totalAmount: number;
+  tripsCount: number;
+  driversCount: number;
+  idempotencyKey: string;
+  notes: string | null;
+  settledAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+  items: DriverPayoutBatchItemDto[];
+  trips?: Array<{
+    id: string;
+    code: string;
+    walletCreditAmount: number;
+    driverId: string;
+  }>;
+}
+
+export interface PendingCreditedTripDto {
+  id: string;
+  code: string;
+  driverId: string;
+  driverCode?: string;
+  driverFullName?: string;
+  walletCreditAmount: number;
+}
+
+export interface CreatePayoutBatchPersistenceInput {
+  batchNumber: string;
+  settledByAdminId: string;
+  idempotencyKey: string;
+  notes: string | null;
+  totalAmount: number;
+  tripsCount: number;
+  driversCount: number;
+  tripIds: string[];
+  items: Array<{
+    driverId: string;
+    amount: number;
+    tripsCount: number;
+  }>;
+}
+
+export interface DriverPayoutBatchWithRelations {
+  id: string;
+  batchNumber: string;
+  settledByAdminId: string;
+  totalAmount: any;
+  tripsCount: number;
+  driversCount: number;
+  idempotencyKey: string;
+  notes: string | null;
+  settledAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+  items: Array<{
+    id: string;
+    payoutBatchId: string;
+    driverId: string;
+    amount: any;
+    tripsCount: number;
+    createdAt: Date;
+    driver?: {
+      id: string;
+      fullName: string;
+      driverCode: string;
+    };
+  }>;
+  trips?: Array<{
+    id: string;
+    code: string;
+    walletCreditAmount: any;
+    driverId: string;
+  }>;
+}
+
+// ==============================================================================
 // Repository Contract Interface: IAdminDriversRepository
 // ==============================================================================
 
@@ -745,6 +845,14 @@ export interface IAdminDriversRepository {
   findDriversDirectory(
     query: DriverDirectoryQueryDto
   ): Promise<{ drivers: AdminDriverListItemDto[]; total: number }>;
+
+  // ==============================================================================
+  // ADM-034 (US-077): Driver Wallet Settlement & Payout Dispersal Desk
+  // ==============================================================================
+  findPayoutBatchByIdempotencyKey(key: string): Promise<DriverPayoutBatchWithRelations | null>;
+  verifyDriversExist(driverIds: string[]): Promise<string[]>;
+  findPendingCreditedTrips(driverIds?: string[]): Promise<PendingCreditedTripDto[]>;
+  createPayoutBatch(input: CreatePayoutBatchPersistenceInput): Promise<DriverPayoutBatchWithRelations>;
 }
 
 // ==============================================================================
@@ -780,6 +888,12 @@ export interface IAdminDriversService {
   getDriversDirectory(
     query: DriverDirectoryQueryDto
   ): Promise<DriverDirectoryResponseDto>;
+
+  // ADM-034: Driver Wallet Settlement & Payout Dispersal Desk
+  settleDriverPayouts(
+    adminId: string,
+    dto: SettleDriverPayoutsDto
+  ): Promise<DriverPayoutBatchResponseDto>;
 }
 
 // ==============================================================================
@@ -795,4 +909,5 @@ export interface IAdminDriversController {
   activateDriver(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getDriverProfile(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getDriversDirectory(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  settleDriverPayouts(req: Request, res: Response, next?: NextFunction): Promise<void>;
 }

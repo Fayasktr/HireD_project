@@ -8,7 +8,7 @@
  * ==============================================================================
  */
 
-import { Router } from 'express';
+import { RequestHandler, Router } from 'express';
 import { IAdminDriversController } from '../types/admin-drivers.types.js';
 import {
   createAdminDriverSchema,
@@ -20,16 +20,22 @@ import {
   suspendDriverSchema,
   activateDriverSchema,
   driverDirectoryQuerySchema,
+  settleDriverPayoutsSchema,
 } from '../validations/admin-drivers.validation.js';
 import {
+  authenticateAdmin,
   honeypotTrap,
   validateBody,
   validateParams,
   validateQuery,
 } from '../middlewares/admin-drivers.middleware.js';
 
-export function createAdminDriversRouter(controller: IAdminDriversController): Router {
+export function createAdminDriversRouter(
+  controller: IAdminDriversController,
+  authMiddleware?: RequestHandler
+): Router {
   const router = Router();
+  const adminAuth = authMiddleware ?? authenticateAdmin();
 
   // ADM-007 Walk-in Registration
   router.post(
@@ -47,6 +53,18 @@ export function createAdminDriversRouter(controller: IAdminDriversController): R
     '/',
     validateQuery(driverDirectoryQuerySchema),
     (req, res, next) => controller.getDriversDirectory(req, res, next)
+  );
+
+  // ============================================================================
+  // ADM-034 (US-077): POST /payouts/settle - Driver Wallet Settlement Desk
+  // CRITICAL: MUST be mounted BEFORE router.get('/:id') and other /:id routes!
+  // ============================================================================
+  router.post(
+    '/payouts/settle',
+    adminAuth,
+    honeypotTrap,
+    validateBody(settleDriverPayoutsSchema),
+    (req, res, next) => controller.settleDriverPayouts(req, res, next)
   );
 
   // ADM-008 GET KYC Documents

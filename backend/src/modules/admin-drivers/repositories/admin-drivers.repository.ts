@@ -28,6 +28,9 @@ import {
   DriverDirectoryQueryDto,
   AdminDriverListItemDto,
   REQUIRED_KYC_SLOTS,
+  PendingCreditedTripDto,
+  CreatePayoutBatchPersistenceInput,
+  DriverPayoutBatchWithRelations,
 } from '../types/admin-drivers.types.js';
 import { DuplicateError, NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
 
@@ -633,6 +636,243 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
     });
 
     return { drivers, total };
+  }
+
+  // ==============================================================================
+  // ADM-034 (US-077): Driver Wallet Settlement & Payout Dispersal Desk
+  // ==============================================================================
+
+  public async findPayoutBatchByIdempotencyKey(
+    key: string
+  ): Promise<DriverPayoutBatchWithRelations | null> {
+    const record = await this.db.driverPayoutBatch.findUnique({
+      where: { idempotencyKey: key },
+      include: {
+        items: {
+          include: {
+            driver: {
+              select: {
+                id: true,
+                fullName: true,
+                driverCode: true,
+              },
+            },
+          },
+        },
+        trips: {
+          select: {
+            id: true,
+            code: true,
+            walletCreditAmount: true,
+            driverId: true,
+          },
+        },
+      },
+    });
+
+    if (!record) return null;
+
+    return {
+      id: record.id,
+      batchNumber: record.batchNumber,
+      settledByAdminId: record.settledByAdminId,
+      totalAmount: record.totalAmount,
+      tripsCount: record.tripsCount,
+      driversCount: record.driversCount,
+      idempotencyKey: record.idempotencyKey,
+      notes: record.notes,
+      settledAt: record.settledAt,
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
+      items: (record.items || []).map((item: any) => ({
+        id: item.id,
+        payoutBatchId: item.payoutBatchId,
+        driverId: item.driverId,
+        amount: item.amount,
+        tripsCount: item.tripsCount,
+        createdAt: item.createdAt,
+        driver: item.driver
+          ? {
+              id: item.driver.id,
+              fullName: item.driver.fullName,
+              driverCode: item.driver.driverCode,
+            }
+          : undefined,
+      })),
+      trips: (record.trips || []).map((trip: any) => ({
+        id: trip.id,
+        code: trip.code,
+        walletCreditAmount: trip.walletCreditAmount,
+        driverId: trip.driverId,
+      })),
+    };
+  }
+
+  public async verifyDriversExist(driverIds: string[]): Promise<string[]> {
+    if (!driverIds || driverIds.length === 0) {
+      return [];
+    }
+
+    const records = await this.db.driver.findMany({
+      where: {
+        id: { in: driverIds },
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    return records.map((r: { id: string }) => r.id);
+  }
+
+  public async findPendingCreditedTrips(
+    driverIds?: string[]
+  ): Promise<PendingCreditedTripDto[]> {
+    const whereClause: any = {
+      walletCreditAmount: { gt: 0 },
+      payoutBatchId: null,
+      OR: [
+        { payoutStatus: { in: ['CREDITED', 'DECIDED_BY_ADMIN'] } },
+        { payoutStatus: null },
+      ],
+    };
+
+    if (driverIds && driverIds.length > 0) {
+      whereClause.driverId = { in: driverIds };
+    }
+
+    const records = await this.db.trip.findMany({
+      where: whereClause,
+      select: {
+        id: true,
+        code: true,
+        driverId: true,
+        walletCreditAmount: true,
+        driver: {
+          select: {
+            id: true,
+            fullName: true,
+            driverCode: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: 'asc',
+      },
+    });
+
+    return records.map((r: any) => ({
+      id: r.id,
+      code: r.code,
+      driverId: r.driverId,
+      driverCode: r.driver?.driverCode,
+      driverFullName: r.driver?.fullName,
+      walletCreditAmount: Number(r.walletCreditAmount ?? 0),
+    }));
+  }
+
+  public async createPayoutBatch(
+    input: CreatePayoutBatchPersistenceInput
+  ): Promise<DriverPayoutBatchWithRelations> {
+    return await this.prisma.$transaction(async (tx: any) => {
+      // 1. Create the batch record
+      const batch = await tx.driverPayoutBatch.create({
+        data: {
+          batchNumber: input.batchNumber,
+          settledByAdminId: input.settledByAdminId,
+          totalAmount: input.totalAmount,
+          tripsCount: input.tripsCount,
+          driversCount: input.driversCount,
+          idempotencyKey: input.idempotencyKey,
+          notes: input.notes,
+          settledAt: new Date(),
+        },
+      });
+
+      // 2. Create the batch items
+      await tx.driverPayoutBatchItem.createMany({
+        data: input.items.map((item) => ({
+          payoutBatchId: batch.id,
+          driverId: item.driverId,
+          amount: item.amount,
+          tripsCount: item.tripsCount,
+        })),
+      });
+
+      // 3. Mark all trips as SETTLED and link to payout batch
+      const settledAt = new Date();
+      await tx.trip.updateMany({
+        where: {
+          id: { in: input.tripIds },
+        },
+        data: {
+          payoutStatus: 'SETTLED',
+          settledPayoutAt: settledAt,
+          payoutBatchId: batch.id,
+        },
+      });
+
+      // 4. Fetch the full batch with items and trips
+      const fullBatch = await tx.driverPayoutBatch.findUnique({
+        where: { id: batch.id },
+        include: {
+          items: {
+            include: {
+              driver: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  driverCode: true,
+                },
+              },
+            },
+          },
+          trips: {
+            select: {
+              id: true,
+              code: true,
+              walletCreditAmount: true,
+              driverId: true,
+            },
+          },
+        },
+      });
+
+      return {
+        id: fullBatch.id,
+        batchNumber: fullBatch.batchNumber,
+        settledByAdminId: fullBatch.settledByAdminId,
+        totalAmount: fullBatch.totalAmount,
+        tripsCount: fullBatch.tripsCount,
+        driversCount: fullBatch.driversCount,
+        idempotencyKey: fullBatch.idempotencyKey,
+        notes: fullBatch.notes,
+        settledAt: fullBatch.settledAt,
+        createdAt: fullBatch.createdAt,
+        updatedAt: fullBatch.updatedAt,
+        items: (fullBatch.items || []).map((item: any) => ({
+          id: item.id,
+          payoutBatchId: item.payoutBatchId,
+          driverId: item.driverId,
+          amount: item.amount,
+          tripsCount: item.tripsCount,
+          createdAt: item.createdAt,
+          driver: item.driver
+            ? {
+                id: item.driver.id,
+                fullName: item.driver.fullName,
+                driverCode: item.driver.driverCode,
+              }
+            : undefined,
+        })),
+        trips: (fullBatch.trips || []).map((trip: any) => ({
+          id: trip.id,
+          code: trip.code,
+          walletCreditAmount: trip.walletCreditAmount,
+          driverId: trip.driverId,
+        })),
+      };
+    });
   }
 }
 

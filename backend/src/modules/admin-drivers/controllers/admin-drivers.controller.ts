@@ -17,7 +17,7 @@ import {
   IAdminDriversService,
 } from '../types/admin-drivers.types.js';
 import { sendSuccess, sendError } from '../../../shared/utils/response.util.js';
-import { AppError } from '../../../shared/errors/app.error.js';
+import { AppError, UnauthorizedError } from '../../../shared/errors/app.error.js';
 
 export class AdminDriversController implements IAdminDriversController {
   constructor(private readonly service: IAdminDriversService) {}
@@ -198,6 +198,33 @@ export class AdminDriversController implements IAdminDriversController {
         req.query as unknown as DriverDirectoryQueryDto
       );
       sendSuccess(res, result, 'Drivers directory retrieved successfully.', 200);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
+  /**
+   * POST /api/v1/admin/drivers/payouts/settle
+   * Disperses and settles driver wallet trip earnings into a payout batch (ADM-034)
+   */
+  public async settleDriverPayouts(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const user = (req as any).user || res.locals?.user;
+      const adminId = user?.sub || user?.id;
+      if (!adminId) {
+        throw new UnauthorizedError('Administrative credentials missing or invalid.');
+      }
+
+      const result = await this.service.settleDriverPayouts(adminId, req.body);
+      sendSuccess(res, result, 'Driver wallet payout batch settled successfully', 200);
     } catch (error) {
       if (error instanceof AppError) {
         sendError(res, error.errorCode, error.message, error.statusCode, error.details);

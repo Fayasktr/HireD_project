@@ -415,6 +415,7 @@ export function useTripRequestMutations() {
       if (updatedTrip) {
         updateTripRequestInCache(queryClient, updatedTrip);
       }
+      queryClient.invalidateQueries({ queryKey: TRIP_REQUESTS_QUERY_KEYS.lists() });
     },
   });
 
@@ -429,6 +430,7 @@ export function useTripRequestMutations() {
       const cancelledTrip = response?.data?.tripRequest;
       cancelTripRequestInCache(queryClient, deletedId, cancelledTrip);
       decrementPendingRequests(1);
+      queryClient.invalidateQueries({ queryKey: TRIP_REQUESTS_QUERY_KEYS.lists() });
     },
   });
 

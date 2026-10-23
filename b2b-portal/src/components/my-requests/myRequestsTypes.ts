@@ -1,11 +1,14 @@
 export type RequestStatus =
   | 'ALL'
-  | 'PENDING_REVIEW'
+  | 'RECEIVED'
+  | 'ACCEPTED'
   | 'DRIVER_ASSIGNED'
-  | 'IN_PROGRESS'
-  | 'COMPLETED'
+  | 'ONGOING'
   | 'REJECTED'
   | 'CANCELLED'
+  | 'COMPLETED'
+  | 'PENDING_REVIEW'
+  | 'IN_PROGRESS'
   | 'DRAFT';
 
 export interface JourneyStop {
@@ -44,7 +47,7 @@ export interface DriverInfo {
 export interface TimelineEvent {
   title: string;
   timestamp?: string;
-  status: 'completed' | 'in_progress' | 'pending';
+  status: 'completed' | 'in_progress' | 'pending' | 'cancelled' | 'rejected';
   description?: string;
 }
 
@@ -67,7 +70,7 @@ export interface TransportationRequestItem {
   vehicle: VehicleInfo;
   status: RequestStatus;
   statusDisplay: string;
-  statusColor: 'blue' | 'amber' | 'green' | 'rose' | 'slate' | 'indigo';
+  statusColor: 'blue' | 'amber' | 'green' | 'rose' | 'slate' | 'indigo' | 'purple' | 'teal';
   billingCode?: string;
   metaText?: string;
   assignedDriver?: DriverInfo;

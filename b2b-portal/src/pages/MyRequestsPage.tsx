@@ -72,11 +72,16 @@ import '../components/my-requests/myRequests.css';
  */
 
 const STATUS_DISPLAY_LABELS: Record<string, string> = {
-  PENDING_REVIEW: 'Pending',
-  IN_PROGRESS: 'In Progress',
-  COMPLETED: 'Completed',
+  ALL: 'All Statuses',
+  RECEIVED: 'Received',
+  ACCEPTED: 'Accepted',
+  DRIVER_ASSIGNED: 'Driver Assigned',
+  ONGOING: 'Ongoing',
   REJECTED: 'Rejected',
   CANCELLED: 'Cancelled',
+  COMPLETED: 'Completed',
+  PENDING_REVIEW: 'Received',
+  IN_PROGRESS: 'Accepted',
 };
 
 export const MyRequestsPage: React.FC = () => {
@@ -202,14 +207,18 @@ export const MyRequestsPage: React.FC = () => {
   }, [requestsData?.data?.pagination, rawTripRequests?.length, currentPage, appliedFilters.pageSize]);
 
   // Extract status counts from pagination for live tab badges
-  const statusCounts = serverPagination.statusCounts;
+  const statusCounts = serverPagination.statusCounts as Record<string, number> | undefined;
   const tabCount = {
     all: serverPagination.total,
-    pendingReview: statusCounts?.RECEIVED ?? 0,
-    inProgress: statusCounts?.ACCEPTED ?? 0,
+    received: statusCounts?.RECEIVED ?? 0,
+    accepted: statusCounts?.ACCEPTED ?? 0,
+    driverAssigned: statusCounts?.DRIVER_ASSIGNED ?? 0,
+    ongoing: statusCounts?.ONGOING ?? 0,
     rejected: statusCounts?.REJECTED ?? 0,
     cancelled: statusCounts?.CANCELLED ?? 0,
     completed: statusCounts?.COMPLETED ?? 0,
+    pendingReview: statusCounts?.RECEIVED ?? 0,
+    inProgress: statusCounts?.ACCEPTED ?? 0,
   };
 
   // Map API models to presentation models
@@ -270,6 +279,7 @@ export const MyRequestsPage: React.FC = () => {
         setSelectedRequestId(null);
         setSelectedRequestSnapshot(null);
       }
+      refetchRequests();
     } catch (err) {
       const message =
         err instanceof TripRequestApiError
@@ -653,6 +663,7 @@ export const MyRequestsPage: React.FC = () => {
         onClose={() => setEditTarget(null)}
         onSuccess={() => {
           setEditTarget(null);
+          refetchRequests();
         }}
       />
 

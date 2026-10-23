@@ -38,6 +38,11 @@ import {
   OrderPayrollFreezeDbRecord,
   FreezeOrderPayrollRepoInput,
   FreezeOrderPayrollResult,
+  OrderSplitPayoutDbRecord,
+  OrderSplitPayoutTripDbRecord,
+  SplitPayoutRepoInput,
+  SplitPayoutResponseDto,
+  SplitPayoutAllocationResultItemDto,
   OrderStatus,
   OrderSource,
   ReassignTripRepoInput,
@@ -1331,6 +1336,227 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         payrollFrozenAt: updated.payrollFrozenAt ? updated.payrollFrozenAt.toISOString() : input.frozenAt.toISOString(),
         payrollFrozenBy: updated.payrollFrozenBy ?? input.adminId,
         notes: updated.notes,
+      };
+    });
+  }
+
+  /**
+   * Retrieves order and its entire multi-driver recovery tree for split payout validation (ADM-032 / US-071)
+   */
+  public async findOrderForSplitPayout(orderId: string): Promise<OrderSplitPayoutDbRecord | null> {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true,
+        code: true,
+        status: true,
+        isPayrollFrozen: true,
+        splitPayoutAllocated: true,
+        frozenDriverShare: true,
+        frozenCompanyShare: true,
+        notes: true,
+        fareAdjustmentNote: true,
+      },
+    });
+
+    if (!order) {
+      return null;
+    }
+
+    const rootTripRaw = await this.prisma.trip.findFirst({
+      where: { orderId: order.id },
+      include: {
+        driver: {
+          select: {
+            id: true,
+            driverCode: true,
+            fullName: true,
+          },
+        },
+      },
+    });
+
+    if (!rootTripRaw) {
+      return {
+        id: order.id,
+        code: order.code,
+        status: order.status as OrderStatus,
+        isPayrollFrozen: order.isPayrollFrozen,
+        splitPayoutAllocated: order.splitPayoutAllocated,
+        frozenDriverShare: order.frozenDriverShare !== null ? Number(order.frozenDriverShare) : null,
+        frozenCompanyShare: order.frozenCompanyShare !== null ? Number(order.frozenCompanyShare) : null,
+        notes: order.notes,
+        fareAdjustmentNote: order.fareAdjustmentNote,
+        rootTrip: null,
+        allTrips: [],
+      };
+    }
+
+    const mapTrip = (raw: typeof rootTripRaw): OrderSplitPayoutTripDbRecord => ({
+      id: raw.id,
+      code: raw.code,
+      driverId: raw.driverId,
+      parentTripId: raw.parentTripId,
+      status: raw.status,
+      completedAt: raw.completedAt,
+      walletCreditAmount: raw.walletCreditAmount !== null && raw.walletCreditAmount !== undefined ? Number(raw.walletCreditAmount) : null,
+      payoutStatus: raw.payoutStatus,
+      notes: raw.notes,
+      closureNote: raw.closureNote,
+      driver: {
+        id: raw.driver.id,
+        driverCode: raw.driver.driverCode,
+        fullName: raw.driver.fullName,
+      },
+    });
+
+    const rootTrip = mapTrip(rootTripRaw);
+    const allTrips: OrderSplitPayoutTripDbRecord[] = [rootTrip];
+    const visitedTripIds = new Set<string>([rootTrip.id]);
+    let currentParentIds = [rootTrip.id];
+
+    // Iterative BFS to discover all descendant rescue trips
+    while (currentParentIds.length > 0) {
+      const childrenRaw = await this.prisma.trip.findMany({
+        where: {
+          parentTripId: { in: currentParentIds },
+        },
+        include: {
+          driver: {
+            select: {
+              id: true,
+              driverCode: true,
+              fullName: true,
+            },
+          },
+        },
+        orderBy: {
+          createdAt: 'asc',
+        },
+      });
+
+      if (childrenRaw.length === 0) {
+        break;
+      }
+
+      const nextParentIds: string[] = [];
+      for (const childRaw of childrenRaw) {
+        if (!visitedTripIds.has(childRaw.id)) {
+          visitedTripIds.add(childRaw.id);
+          const mapped = mapTrip(childRaw);
+          allTrips.push(mapped);
+          nextParentIds.push(childRaw.id);
+        }
+      }
+      currentParentIds = nextParentIds;
+    }
+
+    return {
+      id: order.id,
+      code: order.code,
+      status: order.status as OrderStatus,
+      isPayrollFrozen: order.isPayrollFrozen,
+      splitPayoutAllocated: order.splitPayoutAllocated,
+      frozenDriverShare: order.frozenDriverShare !== null ? Number(order.frozenDriverShare) : null,
+      frozenCompanyShare: order.frozenCompanyShare !== null ? Number(order.frozenCompanyShare) : null,
+      notes: order.notes,
+      fareAdjustmentNote: order.fareAdjustmentNote,
+      rootTrip,
+      allTrips,
+    };
+  }
+
+  /**
+   * Atomically allocates frozen driver share payout pool across rescue recovery trips (ADM-032 / US-071)
+   */
+  public async allocateSplitPayout(
+    orderId: string,
+    input: SplitPayoutRepoInput
+  ): Promise<SplitPayoutResponseDto> {
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Update each participating trip
+      for (const alloc of input.allocations) {
+        await tx.trip.update({
+          where: { id: alloc.tripId },
+          data: {
+            walletCreditAmount: alloc.amount,
+            payoutStatus: 'DECIDED_BY_ADMIN',
+            payoutCreditedAt: input.allocatedAt,
+            closureNote: alloc.closureNote,
+            closureNotedAt: input.allocatedAt,
+            ...(alloc.setCompletedAt ? { completedAt: input.allocatedAt } : {}),
+          },
+        });
+      }
+
+      // 2. Update order splitPayoutAllocated and append audit note
+      const existingOrder = await tx.order.findUnique({
+        where: { id: orderId },
+        select: { id: true, code: true, status: true, notes: true, frozenDriverShare: true },
+      });
+
+      if (!existingOrder) {
+        throw new Error(`Order ${orderId} not found`);
+      }
+
+      const currentNotes = existingOrder.notes ? `${existingOrder.notes}\n` : '';
+      const combinedNotes = `${currentNotes}${input.auditNote}`.slice(0, 2000);
+
+      const updatedOrder = await tx.order.update({
+        where: { id: orderId },
+        data: {
+          splitPayoutAllocated: true,
+          notes: combinedNotes,
+        },
+      });
+
+      // 3. Query updated trips with drivers for response envelope
+      const updatedTrips = await tx.trip.findMany({
+        where: {
+          id: { in: input.allocations.map((a) => a.tripId) },
+        },
+        include: {
+          driver: {
+            select: {
+              id: true,
+              driverCode: true,
+              fullName: true,
+            },
+          },
+        },
+      });
+
+      const tripMap = new Map(updatedTrips.map((t) => [t.id, t]));
+      const totalAllocated = Number(
+        input.allocations.reduce((sum, item) => sum + item.amount, 0).toFixed(2)
+      );
+
+      const allocationsResult: SplitPayoutAllocationResultItemDto[] = input.allocations.map((alloc) => {
+        const trip = tripMap.get(alloc.tripId);
+        return {
+          driverId: alloc.driverId,
+          driverCode: trip?.driver.driverCode ?? '',
+          driverName: trip?.driver.fullName ?? '',
+          tripId: alloc.tripId,
+          tripCode: trip?.code ?? '',
+          amount: alloc.amount,
+          payoutStatus: 'DECIDED_BY_ADMIN',
+          payoutCreditedAt: input.allocatedAt.toISOString(),
+          notes: alloc.notes ?? null,
+        };
+      });
+
+      return {
+        orderId: updatedOrder.id,
+        orderCode: updatedOrder.code,
+        orderStatus: updatedOrder.status as OrderStatus,
+        frozenDriverShare: Number(updatedOrder.frozenDriverShare),
+        totalAllocated,
+        splitPayoutAllocated: updatedOrder.splitPayoutAllocated,
+        allocatedAt: input.allocatedAt.toISOString(),
+        allocatedBy: input.adminId,
+        allocations: allocationsResult,
+        notes: updatedOrder.notes,
       };
     });
   }

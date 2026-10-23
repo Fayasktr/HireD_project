@@ -342,3 +342,55 @@ export const freezeOrderPayrollSchema = z
   .strict();
 
 export type FreezeOrderPayrollInput = z.infer<typeof freezeOrderPayrollSchema>;
+
+/**
+ * Strict Zod validation schema for single allocation item in multi-driver split payout (ADM-032 / US-071)
+ */
+export const splitPayoutAllocationItemSchema = z
+  .object({
+    driverId: z
+      .string({ required_error: 'driverId is required' })
+      .uuid('driverId must be a valid UUID'),
+    tripId: z
+      .string({ required_error: 'tripId is required' })
+      .uuid('tripId must be a valid UUID'),
+    amount: z
+      .number({
+        required_error: 'amount is required',
+        invalid_type_error: 'amount must be a number',
+      })
+      .positive('amount must be positive')
+      .refine((val) => Number(val.toFixed(2)) === val, {
+        message: 'amount must have at most 2 decimal places',
+      }),
+    notes: z
+      .string({ invalid_type_error: 'notes must be a string' })
+      .trim()
+      .max(1000, 'notes must not exceed 1000 characters')
+      .optional()
+      .nullable(),
+  })
+  .strict();
+
+export type SplitPayoutAllocationItemInput = z.infer<typeof splitPayoutAllocationItemSchema>;
+
+/**
+ * Strict Zod validation schema for Multi-Driver Interrupted Trip Payout Pool Allocation Desk (ADM-032 / US-071)
+ */
+export const splitPayoutSchema = z
+  .object({
+    allocations: z
+      .array(splitPayoutAllocationItemSchema, {
+        required_error: 'allocations is required',
+      })
+      .min(1, 'allocations must contain at least one allocation item'),
+    notes: z
+      .string({ invalid_type_error: 'notes must be a string' })
+      .trim()
+      .max(1000, 'notes must not exceed 1000 characters')
+      .optional()
+      .nullable(),
+  })
+  .strict();
+
+export type SplitPayoutInput = z.infer<typeof splitPayoutSchema>;

@@ -895,6 +895,8 @@ export interface IAdminOrdersRepository {
   overrideOtpLockout(orderId: string, input: OverrideOtpLockoutRepoInput): Promise<OverrideOtpLockoutResult>;
   findOrderForPayrollFreeze(orderId: string): Promise<OrderPayrollFreezeDbRecord | null>;
   freezeOrderPayroll(orderId: string, input: FreezeOrderPayrollRepoInput): Promise<FreezeOrderPayrollResult>;
+  findOrderForSplitPayout(orderId: string): Promise<OrderSplitPayoutDbRecord | null>;
+  allocateSplitPayout(orderId: string, input: SplitPayoutRepoInput): Promise<SplitPayoutResponseDto>;
 }
 
 /**
@@ -1089,6 +1091,7 @@ export interface IAdminOrdersService {
   regenerateOrderOtp(orderId: string, dto: RegenerateOrderOtpDto, adminId: string): Promise<RegenerateOrderOtpResponseDto>;
   overrideOtpLockout(orderId: string, dto: OverrideOtpLockoutDto, adminId: string): Promise<OverrideOtpLockoutResponseDto>;
   freezeOrderPayroll(orderId: string, dto: FreezeOrderPayrollDto, adminId: string): Promise<FreezeOrderPayrollResponseDto>;
+  allocateSplitPayout(orderId: string, dto: SplitPayoutDto, adminId: string): Promise<SplitPayoutResponseDto>;
 }
 
 /**
@@ -1108,6 +1111,7 @@ export interface IAdminOrdersController {
   regenerateOrderOtp(req: Request, res: Response, next: NextFunction): Promise<void>;
   overrideOtpLockout(req: Request, res: Response, next: NextFunction): Promise<void>;
   freezeOrderPayroll(req: Request, res: Response, next: NextFunction): Promise<void>;
+  allocateSplitPayout(req: Request, res: Response, next: NextFunction): Promise<void>;
 }
 
 
@@ -1476,3 +1480,113 @@ export interface FreezeOrderPayrollResult {
   payrollFrozenBy: string;
   notes: string | null;
 }
+
+/**
+ * Item in the incoming split payout allocation request (ADM-032 / US-071)
+ */
+export interface SplitPayoutAllocationItemDto {
+  driverId: string;
+  tripId: string;
+  amount: number;
+  notes?: string | null;
+}
+
+/**
+ * Incoming request body DTO for multi-driver interrupted trip payout pool allocation desk (ADM-032 / US-071)
+ */
+export interface SplitPayoutDto {
+  allocations: SplitPayoutAllocationItemDto[];
+  notes?: string | null;
+}
+
+/**
+ * Detailed individual payout allocation result item in the response (ADM-032 / US-071)
+ */
+export interface SplitPayoutAllocationResultItemDto {
+  driverId: string;
+  driverCode: string;
+  driverName: string;
+  tripId: string;
+  tripCode: string;
+  amount: number;
+  payoutStatus: string;
+  payoutCreditedAt: string;
+  notes?: string | null;
+}
+
+/**
+ * Serialized HTTP JSON Response DTO for split payout pool allocation (ADM-032 / US-071)
+ */
+export interface SplitPayoutResponseDto {
+  orderId: string;
+  orderCode: string;
+  orderStatus: OrderStatus;
+  frozenDriverShare: number;
+  totalAllocated: number;
+  splitPayoutAllocated: boolean;
+  allocatedAt: string;
+  allocatedBy: string;
+  allocations: SplitPayoutAllocationResultItemDto[];
+  notes: string | null;
+}
+
+/**
+ * Database record for a trip participating in split payout (ADM-032 / US-071)
+ */
+export interface OrderSplitPayoutTripDbRecord {
+  id: string;
+  code: string;
+  driverId: string;
+  parentTripId?: string | null;
+  status: string;
+  completedAt?: Date | null;
+  walletCreditAmount?: number | null;
+  payoutStatus?: string | null;
+  notes?: string | null;
+  closureNote?: string | null;
+  driver: {
+    id: string;
+    driverCode: string;
+    fullName: string;
+  };
+}
+
+/**
+ * Database record returned for split payout validation and tree lineage check (ADM-032 / US-071)
+ */
+export interface OrderSplitPayoutDbRecord {
+  id: string;
+  code: string;
+  status: OrderStatus;
+  isPayrollFrozen: boolean;
+  splitPayoutAllocated: boolean;
+  frozenDriverShare: number | null;
+  frozenCompanyShare: number | null;
+  notes: string | null;
+  fareAdjustmentNote: string | null;
+  rootTrip: OrderSplitPayoutTripDbRecord | null;
+  allTrips: OrderSplitPayoutTripDbRecord[];
+}
+
+/**
+ * Repository input item for an individual trip payout update (ADM-032 / US-071)
+ */
+export interface SplitPayoutAllocationRepoItem {
+  tripId: string;
+  driverId: string;
+  amount: number;
+  closureNote: string;
+  setCompletedAt?: boolean;
+  notes?: string | null;
+}
+
+/**
+ * Repository input for atomic split payout pool allocation persistence (ADM-032 / US-071)
+ */
+export interface SplitPayoutRepoInput {
+  adminId: string;
+  allocatedAt: Date;
+  auditNote: string;
+  allocations: SplitPayoutAllocationRepoItem[];
+}
+

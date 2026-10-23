@@ -35,6 +35,11 @@ import {
   OrderPayrollFreezeDbRecord,
   FreezeOrderPayrollRepoInput,
   FreezeOrderPayrollResult,
+  OrderSplitPayoutDbRecord,
+  OrderSplitPayoutTripDbRecord,
+  SplitPayoutRepoInput,
+  SplitPayoutResponseDto,
+  SplitPayoutAllocationResultItemDto,
   OrderStatus,
   ReassignTripRepoInput,
   ReassignedTripDriverDto,
@@ -51,6 +56,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
   private trips = new Map<string, AdminTripEntity>();
   private attemptTreeRecords = new Map<string, OrderAttemptTreeDbRecord>();
   private recoveryTreeRecords = new Map<string, OrderRecoveryTreeDbRecord>();
+  private splitPayoutRecords = new Map<string, OrderSplitPayoutDbRecord>();
 
   private drivers = new Map<string, {
     id: string;
@@ -153,6 +159,10 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
 
   public seedRecoveryTreeRecord(record: OrderRecoveryTreeDbRecord): void {
     this.recoveryTreeRecords.set(record.id, record);
+  }
+
+  public seedOrderSplitPayout(record: OrderSplitPayoutDbRecord): void {
+    this.splitPayoutRecords.set(record.id, record);
   }
 
   public clear(): void {
@@ -1324,6 +1334,139 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       isPayrollFrozen: true,
       payrollFrozenAt: input.frozenAt.toISOString(),
       payrollFrozenBy: input.adminId,
+      notes: combinedNotes,
+    };
+  }
+
+  public async findOrderForSplitPayout(orderId: string): Promise<OrderSplitPayoutDbRecord | null> {
+    const seeded = this.splitPayoutRecords.get(orderId);
+    if (seeded) {
+      return seeded;
+    }
+
+    const existingOrder = this.orders.get(orderId);
+    if (!existingOrder) {
+      return null;
+    }
+
+    return {
+      id: existingOrder.id,
+      code: existingOrder.code,
+      status: existingOrder.status,
+      isPayrollFrozen: existingOrder.isPayrollFrozen,
+      splitPayoutAllocated: existingOrder.splitPayoutAllocated,
+      frozenDriverShare: existingOrder.frozenDriverShare,
+      frozenCompanyShare: existingOrder.frozenCompanyShare,
+      notes: existingOrder.notes,
+      fareAdjustmentNote: existingOrder.fareAdjustmentNote,
+      rootTrip: null,
+      allTrips: [],
+    };
+  }
+
+  public async allocateSplitPayout(
+    orderId: string,
+    input: SplitPayoutRepoInput
+  ): Promise<SplitPayoutResponseDto> {
+    const existingOrder = this.orders.get(orderId);
+    const seededRecord = this.splitPayoutRecords.get(orderId);
+
+    const currentNotes = (existingOrder?.notes ?? seededRecord?.notes) ? `${existingOrder?.notes ?? seededRecord?.notes}\n` : '';
+    const combinedNotes = `${currentNotes}${input.auditNote}`.slice(0, 2000);
+
+    if (existingOrder) {
+      const updatedOrder = new AdminOrderEntity({
+        id: existingOrder.id,
+        code: existingOrder.code,
+        status: existingOrder.status,
+        source: existingOrder.source,
+        companyId: existingOrder.companyId,
+        tripType: existingOrder.tripType,
+        pickupAddress: existingOrder.pickupAddress,
+        pickupLatitude: existingOrder.pickupLatitude,
+        pickupLongitude: existingOrder.pickupLongitude,
+        dropAddress: existingOrder.dropAddress,
+        dropLatitude: existingOrder.dropLatitude,
+        dropLongitude: existingOrder.dropLongitude,
+        scheduledAt: existingOrder.scheduledAt,
+        vehicleNeeded: existingOrder.vehicleNeeded,
+        automatic: existingOrder.automatic,
+        isElectric: existingOrder.isElectric,
+        contactName: existingOrder.contactName,
+        contactPhone: existingOrder.contactPhone,
+        notes: combinedNotes,
+        distanceKm: existingOrder.distanceKm,
+        etaMinutes: existingOrder.etaMinutes,
+        amount: existingOrder.amount,
+        fareConfirmedAt: existingOrder.fareConfirmedAt,
+        fareConfirmedBy: existingOrder.fareConfirmedBy,
+        fareAdjustmentNote: existingOrder.fareAdjustmentNote,
+        deliveryOtp: existingOrder.deliveryOtp,
+        rejectionReason: existingOrder.rejectionReason,
+        rejectionNotedAt: existingOrder.rejectionNotedAt,
+        isPayrollFrozen: existingOrder.isPayrollFrozen,
+        payrollFrozenAt: existingOrder.payrollFrozenAt,
+        payrollFrozenBy: existingOrder.payrollFrozenBy,
+        frozenDriverShare: existingOrder.frozenDriverShare,
+        frozenCompanyShare: existingOrder.frozenCompanyShare,
+        splitPayoutAllocated: true,
+        createdAt: existingOrder.createdAt,
+        updatedAt: input.allocatedAt,
+      });
+      this.orders.set(orderId, updatedOrder);
+    }
+
+    if (seededRecord) {
+      seededRecord.splitPayoutAllocated = true;
+      seededRecord.notes = combinedNotes;
+      for (const alloc of input.allocations) {
+        const trip = seededRecord.allTrips.find((t) => t.id === alloc.tripId);
+        if (trip) {
+          trip.walletCreditAmount = alloc.amount;
+          trip.payoutStatus = 'DECIDED_BY_ADMIN';
+          trip.closureNote = alloc.closureNote;
+          if (alloc.setCompletedAt) {
+            trip.completedAt = input.allocatedAt;
+          }
+        }
+      }
+    }
+
+    const allTrips = seededRecord?.allTrips ?? [];
+    const tripMap = new Map(allTrips.map((t) => [t.id, t]));
+    const totalAllocated = Number(
+      input.allocations.reduce((sum, item) => sum + item.amount, 0).toFixed(2)
+    );
+
+    const allocationsResult: SplitPayoutAllocationResultItemDto[] = input.allocations.map((alloc) => {
+      const trip = tripMap.get(alloc.tripId);
+      return {
+        driverId: alloc.driverId,
+        driverCode: trip?.driver.driverCode ?? '',
+        driverName: trip?.driver.fullName ?? '',
+        tripId: alloc.tripId,
+        tripCode: trip?.code ?? '',
+        amount: alloc.amount,
+        payoutStatus: 'DECIDED_BY_ADMIN',
+        payoutCreditedAt: input.allocatedAt.toISOString(),
+        notes: alloc.notes ?? null,
+      };
+    });
+
+    const orderCode = existingOrder?.code ?? seededRecord?.code ?? 'ORD-SPLIT';
+    const orderStatus = existingOrder?.status ?? seededRecord?.status ?? OrderStatus.DELIVERED;
+    const frozenDriverShare = existingOrder?.frozenDriverShare ?? seededRecord?.frozenDriverShare ?? totalAllocated;
+
+    return {
+      orderId,
+      orderCode,
+      orderStatus,
+      frozenDriverShare: Number(frozenDriverShare),
+      totalAllocated,
+      splitPayoutAllocated: true,
+      allocatedAt: input.allocatedAt.toISOString(),
+      allocatedBy: input.adminId,
+      allocations: allocationsResult,
       notes: combinedNotes,
     };
   }

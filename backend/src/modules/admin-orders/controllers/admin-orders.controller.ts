@@ -255,4 +255,26 @@ export class AdminOrdersController implements IAdminOrdersController {
       next(error);
     }
   }
+
+  /**
+   * Handles POST /api/v1/admin/orders/:id/split-payout
+   * Allocates frozen driver payout share pool across multi-driver recovery tree (ADM-032 / US-071)
+   */
+  public async allocateSplitPayout(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const adminId =
+        (req as any).user?.id ||
+        (req as any).user?.sub ||
+        (res.locals as any)?.user?.id ||
+        (res.locals as any)?.user?.sub ||
+        'ADMIN-SYSTEM';
+
+      const result = await this.service.allocateSplitPayout(id, req.body, adminId);
+
+      sendSuccess(res, result, 'Multi-driver split payout pool allocated successfully.', 200, 'success');
+    } catch (error) {
+      next(error);
+    }
+  }
 }

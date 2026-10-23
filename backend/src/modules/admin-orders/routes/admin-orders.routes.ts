@@ -20,6 +20,7 @@ import {
   regenerateOrderOtpSchema,
   overrideOtpLockoutSchema,
   freezeOrderPayrollSchema,
+  splitPayoutSchema,
   rejectAdminOrderSchema,
 } from '../validations/admin-orders.validation.js';
 import {
@@ -125,6 +126,14 @@ export function createAdminOrdersRouter(
     validateParams(orderIdParamSchema),
     validateBody(freezeOrderPayrollSchema),
     (req, res, next) => controller.freezeOrderPayroll(req, res, next)
+  );
+
+  router.post(
+    '/:id/split-payout',
+    adminAuth,
+    validateParams(orderIdParamSchema),
+    validateBody(splitPayoutSchema),
+    (req, res, next) => controller.allocateSplitPayout(req, res, next)
   );
 
   return router;

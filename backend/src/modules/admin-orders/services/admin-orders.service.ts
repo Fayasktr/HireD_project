@@ -37,6 +37,9 @@ import {
   OverrideOtpLockoutResponseDto,
   FreezeOrderPayrollDto,
   FreezeOrderPayrollResponseDto,
+  SplitPayoutDto,
+  SplitPayoutResponseDto,
+  SplitPayoutAllocationRepoItem,
   OrderDetailsWithSuggestionsDto,
   OrderExecutionAttemptNodeDto,
   OrderStatus,
@@ -1693,5 +1696,117 @@ export class AdminOrdersService implements IAdminOrdersService {
       payrollFrozenBy: result.payrollFrozenBy,
       notes: result.notes,
     };
+  }
+
+  /**
+   * Allocates frozen driver payout pool across multi-driver recovery tree (ADM-032 / US-071)
+   */
+  public async allocateSplitPayout(
+    orderId: string,
+    dto: SplitPayoutDto,
+    adminId: string
+  ): Promise<SplitPayoutResponseDto> {
+    // Invariant 1: Order exists
+    const order = await this.repo.findOrderForSplitPayout(orderId);
+    if (!order) {
+      throw new NotFoundError('Order not found');
+    }
+
+    // Invariant 2a: Payroll must be frozen
+    if (order.isPayrollFrozen !== true) {
+      throw new BadRequestError('Order payroll must be frozen before allocating split payouts');
+    }
+
+    // Invariant 2b: Pool not already allocated
+    if (order.splitPayoutAllocated === true) {
+      throw new BadRequestError('Split payout pool has already been allocated for this order');
+    }
+
+    // Invariant 2c: Positive frozen driver share pool
+    if (order.frozenDriverShare === null || order.frozenDriverShare === undefined || order.frozenDriverShare <= 0) {
+      throw new BadRequestError('Order does not have a positive frozen driver share pool');
+    }
+
+    // Invariant 3: Validate individual amounts and exact penny conservation
+    for (const alloc of dto.allocations) {
+      if (alloc.amount <= 0 || Number(alloc.amount.toFixed(2)) !== alloc.amount) {
+        throw new BadRequestError('Each allocation amount must be positive and have at most 2 decimal places');
+      }
+    }
+
+    const totalAllocated = Number(dto.allocations.reduce((sum, item) => sum + item.amount, 0).toFixed(2));
+    const sumInCents = Math.round(totalAllocated * 100);
+    const poolInCents = Math.round(Number(order.frozenDriverShare) * 100);
+
+    if (sumInCents !== poolInCents) {
+      throw new BadRequestError(
+        `Total allocated amount (₹${totalAllocated.toFixed(2)}) must exactly equal the frozen driver share pool (₹${Number(order.frozenDriverShare).toFixed(2)})`
+      );
+    }
+
+    // Invariant 4: Uniqueness checks for tripId and driverId
+    const seenTripIds = new Set<string>();
+    for (const alloc of dto.allocations) {
+      if (seenTripIds.has(alloc.tripId)) {
+        throw new BadRequestError('Duplicate tripId detected in payout allocations');
+      }
+      seenTripIds.add(alloc.tripId);
+    }
+
+    const seenDriverIds = new Set<string>();
+    for (const alloc of dto.allocations) {
+      if (seenDriverIds.has(alloc.driverId)) {
+        throw new BadRequestError('Duplicate driverId detected in payout allocations');
+      }
+      seenDriverIds.add(alloc.driverId);
+    }
+
+    // Invariant 5: Tree Lineage & Driver Verification
+    const tripMap = new Map(order.allTrips.map((t) => [t.id, t]));
+    for (const alloc of dto.allocations) {
+      const trip = tripMap.get(alloc.tripId);
+      if (!trip) {
+        throw new BadRequestError(`Trip ${alloc.tripId} does not belong to the order recovery tree`);
+      }
+      if (trip.driverId !== alloc.driverId) {
+        throw new BadRequestError(`Driver ${alloc.driverId} is not assigned to trip ${alloc.tripId}`);
+      }
+    }
+
+    // Invariant 6: Atomic persistence via repository and structured audit trail
+    const allocatedAt = new Date();
+    const timestampIso = allocatedAt.toISOString();
+    const trimmedNotes = dto.notes && dto.notes.trim().length > 0 ? dto.notes.trim() : null;
+
+    const breakdown = dto.allocations
+      .map((a) => `Trip ${tripMap.get(a.tripId)!.code} (${tripMap.get(a.tripId)!.driver.fullName}): ₹${a.amount.toFixed(2)}`)
+      .join(', ');
+
+    const auditNote = `[${timestampIso}] Split payout pool allocated by admin ${adminId}. Total: ₹${totalAllocated.toFixed(2)} across ${dto.allocations.length} drivers. Breakdown: ${breakdown}.${trimmedNotes ? ` Notes: ${trimmedNotes}` : ''}`;
+
+    const repoAllocations: SplitPayoutAllocationRepoItem[] = dto.allocations.map((alloc) => {
+      const trip = tripMap.get(alloc.tripId)!;
+      const setCompletedAt = !trip.completedAt;
+      const closureNote =
+        alloc.notes && alloc.notes.trim().length > 0
+          ? alloc.notes.trim()
+          : `Payout ₹${alloc.amount.toFixed(2)} allocated by admin ${adminId}`;
+
+      return {
+        tripId: alloc.tripId,
+        driverId: alloc.driverId,
+        amount: alloc.amount,
+        closureNote,
+        setCompletedAt,
+        notes: alloc.notes ?? null,
+      };
+    });
+
+    return this.repo.allocateSplitPayout(orderId, {
+      adminId,
+      allocatedAt,
+      auditNote,
+      allocations: repoAllocations,
+    });
   }
 }

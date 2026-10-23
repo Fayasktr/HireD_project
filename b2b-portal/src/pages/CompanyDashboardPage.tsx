@@ -43,9 +43,9 @@ export const CompanyDashboardPage: React.FC = () => {
     queryKey: QUERY_KEYS.profile.byToken(accessToken),
     queryFn: () => getCompanyProfileApi(accessToken!),
     enabled: Boolean(accessToken),
-    retry: 1,
-    staleTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    retry: false,
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: true,
   });
 
   const activeCompany = profileQuery.data?.data || company;

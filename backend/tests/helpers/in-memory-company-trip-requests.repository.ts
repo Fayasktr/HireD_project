@@ -106,15 +106,13 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       if (item.status in statusCounts) {
         statusCounts[item.status as keyof CompanyTripRequestStatusCounts] += 1;
       }
-      if (item.assignment?.status === 'CLOSED' || (item.assignment as any)?.outcome === 'COMPLETED') {
+      if ((item.status as string) === 'COMPLETED') {
         statusCounts.COMPLETED = (statusCounts.COMPLETED ?? 0) + 1;
       }
     }
 
     let items = [...baseItems];
-    if (options.status === 'COMPLETED') {
-      items = items.filter((r) => r.assignment?.status === 'CLOSED' || (r.assignment as any)?.outcome === 'COMPLETED');
-    } else if (options.status && !isDraftQuery) {
+    if (options.status && !isDraftQuery) {
       items = items.filter((r) => r.status === options.status);
     }
 

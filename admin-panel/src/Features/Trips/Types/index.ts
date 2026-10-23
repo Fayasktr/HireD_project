@@ -7,12 +7,11 @@ export type TripStatus =
   | 'CANCELLED'
 
 export type VehicleRequirementType =
-  | 'HATCHBACK'
-  | 'SEDAN'
-  | 'SUV_XL'
-  | 'VAN'
-  | 'TRAVELLER'
-  | 'LUXURY'
+  | 'Executive Sedan'
+  | 'SUV/MUV'
+  | 'Luxury/Premium'
+  | 'Hatchback/Compact'
+  | 'Commercial Van/Shuttle'
 
 export interface TripLocationPoint {
   address: string

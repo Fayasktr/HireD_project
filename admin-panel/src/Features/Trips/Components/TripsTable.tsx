@@ -2,11 +2,11 @@ import React from 'react'
 import {
   Car,
   Clock,
-  ChevronRight,
   CheckCircle2,
   Navigation,
   UserCheck,
   UserCog,
+  Eye,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import type { Trip } from '../Types'
@@ -183,15 +183,15 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                 </Button>
               )}
 
-              <Button
-                variant="secondary"
-                size="sm"
+              <button
+                type="button"
                 onClick={() => onSelectTrip(trip)}
-                className="text-xs font-semibold hover:bg-purple-50 hover:text-primary hover:border-purple-200"
+                aria-label={`View details for trip ${trip.tripCode}`}
+                title="View Trip Details"
+                className="w-8 h-8 rounded-xl border border-border bg-surface hover:bg-purple-50 hover:border-purple-300 text-text-muted hover:text-primary flex items-center justify-center transition-colors cursor-pointer shadow-2xs"
               >
-                View Details
-                <ChevronRight className="w-3.5 h-3.5 ml-1" />
-              </Button>
+                <Eye className="w-4 h-4" />
+              </button>
             </div>
           </div>
         )

@@ -39,7 +39,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
     longitude: 76.4019,
   })
 
-  const [vehicleType, setVehicleType] = useState<VehicleRequirementType>('SUV_XL')
+  const [vehicleType, setVehicleType] = useState<VehicleRequirementType>('Executive Sedan')
   const [scheduledDatetime, setScheduledDatetime] = useState(() => {
     const d = new Date(Date.now() + 2 * 60 * 60 * 1000)
     return d.toISOString().slice(0, 16)
@@ -226,12 +226,11 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 value={vehicleType}
                 onChange={(e) => setVehicleType(e.target.value as VehicleRequirementType)}
               >
-                <option value="HATCHBACK">HATCHBACK (Compact)</option>
-                <option value="SEDAN">SEDAN (Executive)</option>
-                <option value="SUV_XL">SUV_XL (Innova / 6-7 Seater)</option>
-                <option value="VAN">VAN (Commercial Freight)</option>
-                <option value="TRAVELLER">TRAVELLER (12-17 Seater)</option>
-                <option value="LUXURY">LUXURY (Mercedes / Audi)</option>
+                <option value="Executive Sedan">Executive Sedan</option>
+                <option value="SUV/MUV">SUV/MUV</option>
+                <option value="Luxury/Premium">Luxury/Premium</option>
+                <option value="Hatchback/Compact">Hatchback/Compact</option>
+                <option value="Commercial Van/Shuttle">Commercial Van/Shuttle</option>
               </select>
             </div>
 

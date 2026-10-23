@@ -10,7 +10,6 @@ import { OrdersMetricsCards } from '@/Features/Orders/Components/OrdersMetricsCa
 import { OrdersTable } from '@/Features/Orders/Components/OrdersTable'
 import { OrderDetailDrawer } from '@/Features/Orders/Components/OrderDetailDrawer'
 import { AcceptOrderModal } from '@/Features/Orders/Components/AcceptOrderModal'
-import { AdjustFareModal } from '@/Features/Orders/Components/AdjustFareModal'
 import { RejectOrderModal } from '@/Features/Orders/Components/RejectOrderModal'
 import { DispatchDriverModal } from '@/Features/Orders/Components/DispatchDriverModal'
 import { ReassignDriverModal } from '@/Features/Orders/Components/ReassignDriverModal'
@@ -27,7 +26,6 @@ export const OrdersPage: React.FC = () => {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
   const [isDetailDrawerOpen, setIsDetailDrawerOpen] = useState<boolean>(false)
   const [acceptingOrder, setAcceptingOrder] = useState<Order | null>(null)
-  const [adjustingOrder, setAdjustingOrder] = useState<Order | null>(null)
   const [rejectingOrder, setRejectingOrder] = useState<Order | null>(null)
   const [dispatchingOrder, setDispatchingOrder] = useState<Order | null>(null)
   const [dispatchDriver, setDispatchDriver] = useState<DriverSuggestion | null>(null)
@@ -58,10 +56,6 @@ export const OrdersPage: React.FC = () => {
 
   const handleOpenAcceptModal = (order: Order) => {
     setAcceptingOrder(order)
-  }
-
-  const handleOpenAdjustModal = (order: Order) => {
-    setAdjustingOrder(order)
   }
 
   const handleOpenRejectModal = (order: Order) => {
@@ -200,10 +194,6 @@ export const OrdersPage: React.FC = () => {
           setIsDetailDrawerOpen(false)
           handleOpenRejectModal(ord)
         }}
-        onAdjustFare={(ord) => {
-          setIsDetailDrawerOpen(false)
-          handleOpenAdjustModal(ord)
-        }}
         onDispatchOrder={(ord, drv) => {
           setIsDetailDrawerOpen(false)
           handleOpenDispatchModal(ord, drv)
@@ -217,19 +207,11 @@ export const OrdersPage: React.FC = () => {
         }}
       />
 
-      {/* Commercial Fare Confirmation Modal */}
+      {/* Order Acceptance Confirmation Modal */}
       <AcceptOrderModal
         order={acceptingOrder}
         isOpen={Boolean(acceptingOrder)}
         onClose={() => setAcceptingOrder(null)}
-        onSuccess={() => refetch()}
-      />
-
-      {/* Pre-Settlement Fare Adjustment Modal */}
-      <AdjustFareModal
-        order={adjustingOrder}
-        isOpen={Boolean(adjustingOrder)}
-        onClose={() => setAdjustingOrder(null)}
         onSuccess={() => refetch()}
       />
 

@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { DRIVER_DOCUMENT_SIDES, DRIVER_DOCUMENT_TYPES, DRIVER_VEHICLE_TYPES } from '../types/driver-onboarding.types.js';
 
+const driverVehicleTypeSchema = z.enum(DRIVER_VEHICLE_TYPES, {
+  errorMap: () => ({ message: 'Choose a vehicle type: CAR, PICKUP, VAN, or TRAVELLER.' }),
+});
+
 export const documentTypeSchema = z.enum(DRIVER_DOCUMENT_TYPES);
 const documentSideSchema = z.enum(DRIVER_DOCUMENT_SIDES);
 export const uploadUrlSchema = z.object({
@@ -22,7 +26,7 @@ export const updateLocationSchema = z.object({
 });
 
 export const updateVehicleSchema = z.object({
-  vehicleType: z.enum(DRIVER_VEHICLE_TYPES),
+  vehicleType: driverVehicleTypeSchema,
   vehicleNumber: z.string().trim().toUpperCase().regex(/^[A-Z]{2}-?\d{1,2}-?[A-Z]{1,3}-?\d{1,4}$/, 'Vehicle number must be a valid Indian registration number'),
   vehicleModel: z.string().trim().min(1).max(150).optional(),
 });

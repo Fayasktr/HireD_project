@@ -105,6 +105,16 @@ describe('Company vehicles API routes', () => {
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
   });
 
+  it('explains the available vehicle types in plain language', async () => {
+    const response = await request(app)
+      .post('/api/v1/company/vehicles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...payload, vehicleType: 'motorcycle' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toBe('Choose a vehicle type: car, pickup, van, or traveller.');
+  });
+
   it('requires availability to be a boolean', async () => {
     const response = await request(app)
       .post('/api/v1/company/vehicles')

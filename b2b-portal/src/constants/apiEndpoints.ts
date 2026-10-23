@@ -16,6 +16,8 @@ export const API_ENDPOINTS = {
     VERIFY_RESET_TOKEN: `${API_BASE_URL}/api/v1/company/auth/verify-reset-token`,
     RESET_PASSWORD: `${API_BASE_URL}/api/v1/company/auth/reset-password`,
     VERIFY_TOKEN: `${API_BASE_URL}/api/v1/company/auth/verify`,
+    REFRESH: `${API_BASE_URL}/api/v1/company/auth/refresh`,
+    LOGOUT: `${API_BASE_URL}/api/v1/company/auth/logout`,
   },
   COMPANY: {
     PROFILE: `${API_BASE_URL}/api/v1/company/profile`,

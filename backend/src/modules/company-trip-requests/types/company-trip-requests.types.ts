@@ -24,6 +24,7 @@ export type CompanyTripRequestStatusCounts = {
   [OrderStatus.ACCEPTED]: number;
   [OrderStatus.REJECTED]: number;
   [OrderStatus.CANCELLED]: number;
+  COMPLETED?: number;
 };
 
 // trip request entity properties
@@ -212,8 +213,29 @@ export interface CreateOrderRepoInput {
 export interface ListCompanyTripRequestsQuery {
   page?: number;
   limit?: number;
-  status?: OrderStatus;
+  status?: OrderStatus | 'COMPLETED';
   excludeDrafts?: boolean;
   vehicleId?: string;
   date?: string;
+}
+
+// dto for updating submitted trip request
+export interface UpdateCompanyTripRequestDto {
+  tripType?: string;
+  pickupAddress?: string;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  dropAddress?: string;
+  dropLatitude?: number;
+  dropLongitude?: number;
+  date?: string;
+  time?: string;
+  vehicleId?: string;
+  note?: string;
+  notes?: string;
+  vehicleType?: string;
+  automatic?: boolean;
+  isElectric?: boolean;
+  contactName?: string;
+  contactPhone?: string;
 }

@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { HeaderLogo } from '../HeaderLogo';
+import { useDashboardCounts } from '../../hooks/useDashboardCounts';
 
 export interface DashboardSidebarProps {
   activeTab: string;
@@ -22,10 +23,6 @@ export interface DashboardSidebarProps {
   onOpenBooking: () => void;
   isOpenMobile?: boolean;
   onCloseMobile?: () => void;
-  /** Count badge for My Requests nav item */
-  requestsCount?: number;
-  /** Count badge for Fleet & Vehicles nav item */
-  fleetCount?: number;
 }
 
 export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
@@ -34,9 +31,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   onOpenBooking,
   isOpenMobile,
   onCloseMobile,
-  requestsCount,
-  fleetCount,
 }) => {
+  /** Single, shared, cache-once API call for sidebar badge counts */
+  const { data: counts } = useDashboardCounts();
+
   const handleNavClick = (tabId: string) => {
     if (tabId === 'book-driver' && onOpenBooking) {
       onOpenBooking();
@@ -117,8 +115,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <CarFront size={17} />
               <span>Fleet &amp; Vehicles</span>
             </div>
-            {typeof fleetCount === 'number' && fleetCount > 0 && (
-              <span className="sidebar-badge badge-blue">{fleetCount}</span>
+            {typeof counts?.fleetCount === 'number' && counts.fleetCount > 0 && (
+              <span className="sidebar-badge badge-blue">{counts.fleetCount}</span>
             )}
           </button>
 
@@ -131,9 +129,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <FileText size={17} />
               <span>My Requests</span>
             </div>
-            <span className="sidebar-badge badge-amber">
-              {requestsCount !== undefined ? requestsCount : 1}
-            </span>
+            {typeof counts?.pendingRequestsCount === 'number' && counts.pendingRequestsCount > 0 && (
+              <span className="sidebar-badge badge-amber">{counts.pendingRequestsCount}</span>
+            )}
           </button>
 
           <button
@@ -145,7 +143,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <Navigation size={17} />
               <span>Active Trips</span>
             </div>
-            <span className="sidebar-badge badge-green">2</span>
+            {typeof counts?.activeTripsCount === 'number' && counts.activeTripsCount > 0 && (
+              <span className="sidebar-badge badge-green">{counts.activeTripsCount}</span>
+            )}
           </button>
 
           <button

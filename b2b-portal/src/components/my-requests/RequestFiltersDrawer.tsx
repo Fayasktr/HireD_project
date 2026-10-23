@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   SlidersHorizontal,
@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import type { CompanyVehicle } from '../../types/vehicle';
 import { useDebounce } from '../../hooks/useDebounce';
+import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
+import { formatDateDMY } from '../../utils/dateUtils';
 
 export interface FilterValues {
   vehicleId: string;
@@ -30,13 +32,18 @@ export interface RequestFiltersDrawerProps {
   totalResults?: number;
 }
 
-const RequestFiltersDrawerContent: React.FC<Omit<RequestFiltersDrawerProps, 'isOpen'>> = ({
+interface RequestFiltersDrawerContentProps extends Omit<RequestFiltersDrawerProps, 'isOpen'> {
+  isClosing?: boolean;
+}
+
+const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = ({
   onClose,
   fleetVehicles,
   appliedFilters,
   onApplyFilters,
   todayDateStr,
   totalResults,
+  isClosing = false,
 }) => {
   // Local staged/draft filter state - initialized from appliedFilters on mount
   // Changes only persist and fire API requests when user hits "Apply & View"
@@ -46,6 +53,30 @@ const RequestFiltersDrawerContent: React.FC<Omit<RequestFiltersDrawerProps, 'isO
   );
   const [draftCustomDate, setDraftCustomDate] = useState<string>(appliedFilters.customDate);
   const [draftPageSize, setDraftPageSize] = useState<number>(appliedFilters.pageSize);
+
+  const dateInputRef = useRef<HTMLInputElement>(null);
+
+  const openDateSelector = () => {
+    if (dateInputRef.current) {
+      try {
+        dateInputRef.current.showPicker();
+      } catch {
+        dateInputRef.current.focus();
+      }
+    }
+  };
+
+  const handleSelectCustomDate = () => {
+    setDraftDateFilterMode('custom');
+    if (!draftCustomDate) {
+      setDraftCustomDate(todayDateStr);
+    }
+    try {
+      dateInputRef.current?.showPicker();
+    } catch {
+      setTimeout(() => openDateSelector(), 50);
+    }
+  };
 
   // Debounced search for the internal fleet vehicle list
   const [vehicleSearch, setVehicleSearch] = useState('');
@@ -102,11 +133,15 @@ const RequestFiltersDrawerContent: React.FC<Omit<RequestFiltersDrawerProps, 'isO
   return (
     <>
       {/* Backdrop - clicking closes without applying draft changes */}
-      <div className="drawer-backdrop" onClick={onClose} aria-hidden="true" />
+      <div
+        className={`drawer-backdrop ${isClosing ? 'drawer-backdrop-closing' : ''}`}
+        onClick={onClose}
+        aria-hidden="true"
+      />
 
       {/* Slide-over Filter Panel */}
       <aside
-        className="details-drawer-panel"
+        className={`details-drawer-panel ${isClosing ? 'drawer-panel-closing' : ''}`}
         role="dialog"
         aria-label="Filter Transportation Requests"
         style={{ width: '480px' }}
@@ -271,7 +306,7 @@ const RequestFiltersDrawerContent: React.FC<Omit<RequestFiltersDrawerProps, 'isO
 
               <button
                 type="button"
-                onClick={() => setDraftDateFilterMode('custom')}
+                onClick={handleSelectCustomDate}
                 className={`px-3 py-2 text-xs font-semibold rounded-lg border text-center transition cursor-pointer ${
                   draftDateFilterMode === 'custom'
                     ? 'border-indigo-500 bg-indigo-50 text-indigo-700 shadow-xs'
@@ -283,23 +318,43 @@ const RequestFiltersDrawerContent: React.FC<Omit<RequestFiltersDrawerProps, 'isO
             </div>
 
             {/* Custom Date Input */}
-            {draftDateFilterMode === 'custom' && (
-              <div className="mt-2 pt-2 border-t border-slate-100 flex flex-col gap-1.5">
-                <label className="text-[11px] font-semibold text-slate-600">
-                  Select Specific Date
-                </label>
+            <div
+              className={`overflow-hidden transition-all duration-400 ease-in-out flex flex-col gap-1.5 ${
+                draftDateFilterMode === 'custom'
+                  ? 'max-h-36 opacity-100 mt-2 pt-2 border-t border-slate-100'
+                  : 'max-h-0 opacity-0 mt-0 pt-0 border-t-0 pointer-events-none'
+              }`}
+            >
+              <label
+                htmlFor="filter-custom-date"
+                className="text-[11px] font-semibold text-slate-600 cursor-pointer"
+                onClick={openDateSelector}
+              >
+                Select Specific Date
+              </label>
+              <div
+                className="relative cursor-pointer"
+                onClick={openDateSelector}
+              >
                 <input
+                  ref={dateInputRef}
+                  id="filter-custom-date"
                   type="date"
                   value={draftCustomDate}
                   onChange={(e) => setDraftCustomDate(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-indigo-500 focus:bg-white text-slate-800"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openDateSelector();
+                  }}
+                  onFocus={openDateSelector}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-indigo-500 focus:bg-white text-slate-800 cursor-pointer"
                 />
               </div>
-            )}
+            </div>
 
             {draftDateFilterMode === 'today' && (
               <p className="text-[11px] text-slate-500 italic">
-                Scheduled for today ({todayDateStr}).
+                Scheduled for today ({formatDateDMY(todayDateStr)}).
               </p>
             )}
           </div>
@@ -378,6 +433,7 @@ const RequestFiltersDrawerContent: React.FC<Omit<RequestFiltersDrawerProps, 'isO
 };
 
 export const RequestFiltersDrawer: React.FC<RequestFiltersDrawerProps> = (props) => {
-  if (!props.isOpen) return null;
-  return <RequestFiltersDrawerContent {...props} />;
+  const { shouldRender, isClosing } = useAnimatedPresence(props.isOpen, 400);
+  if (!shouldRender) return null;
+  return <RequestFiltersDrawerContent {...props} isClosing={isClosing} />;
 };

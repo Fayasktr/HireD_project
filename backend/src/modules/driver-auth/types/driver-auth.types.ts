@@ -1,5 +1,5 @@
 export interface RegisterDriverDto { name: string; email: string; phone: string; password: string; otp: string; }
-export interface DriverRegistrationResult { driverId: string; status: 'PENDING'; nextStep: 'VEHICLE'; onboardingToken: string; }
+export interface DriverRegistrationResult { driverId: string; status: 'PENDING'; nextStep: 'LOCATION'; onboardingToken: string; }
 export interface VerifyOtpDto { phone: string; otp: string; }
 export interface DriverLoginDto { email: string; password: string; }
 export interface RefreshDriverTokenDto { refreshToken: string; }
@@ -28,4 +28,5 @@ export interface DriverProfile {
   vehicleType: string | null;
   vehicleNumber: string | null;
   vehicleModel: string | null;
+  profileImageUrl: string | null;
 }

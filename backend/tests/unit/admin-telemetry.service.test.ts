@@ -86,7 +86,7 @@ describe('AdminTelemetryService Unit Tests (ADM-020 / US-047)', () => {
           id: 'v0000000-0000-0000-0000-000000000001',
           makeAndModel: 'Tata Ace Gold',
           registrationNumber: 'KL-07-CD-4512',
-          vehicleType: 'HATCHBACK',
+          vehicleType: 'CAR',
           fuelType: 'DIESEL',
           transmission: 'MANUAL',
         },

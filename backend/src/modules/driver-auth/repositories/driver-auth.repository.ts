@@ -48,6 +48,7 @@ export class PrismaDriverAuthRepository implements IDriverAuthRepository {
       select: {
         id: true, driverCode: true, fullName: true, email: true, phone: true, status: true,
         district: true, pincode: true, locality: true, vehicleType: true, vehicleNumber: true, vehicleModel: true,
+        profileImageUrl: true,
       },
     });
   }

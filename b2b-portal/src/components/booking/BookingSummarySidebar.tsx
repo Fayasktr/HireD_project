@@ -31,6 +31,7 @@ export interface BookingSummarySidebarProps {
   isSubmitting?: boolean;
   onSubmit: () => void;
   onSaveDraft?: () => void;
+  submitButtonText?: string;
 
   // Backward compatibility
   selectedVehicleTier?: VehicleCategory;
@@ -53,6 +54,7 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
   isSubmitting,
   onSubmit,
   onSaveDraft,
+  submitButtonText = 'Submit Driver Request',
 }) => {
   const activeCategory = vehicleCategory || selectedVehicleTier || 'suv';
   const categoryData = VEHICLE_CATEGORIES.find((c) => c.id === activeCategory);
@@ -239,7 +241,7 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
           ) : (
             <>
               <Send size={15} />
-              <span>Submit Driver Request</span>
+              <span>{submitButtonText}</span>
             </>
           )}
         </button>

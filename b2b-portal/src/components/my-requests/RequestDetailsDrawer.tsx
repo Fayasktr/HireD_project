@@ -2,7 +2,6 @@ import React, { useMemo } from 'react';
 import {
   X,
   Phone,
-  MessageSquare,
   FileText,
   CheckCircle2,
   Clock,
@@ -14,15 +13,18 @@ import {
   MapPin,
   ExternalLink,
   XCircle,
+  Pencil,
 } from 'lucide-react';
 import type { TransportationRequestItem } from './myRequestsTypes';
 import { useTripRequestDetails } from '../../hooks/useTripRequests';
 import { mapApiToRequestItem } from './myRequestsData';
+import { canEditRequest } from './requestPolicies';
 
 export interface RequestDetailsDrawerProps {
   request?: TransportationRequestItem | null;
   requestId?: string | null;
   onClose: () => void;
+  onEditRequest?: (request: TransportationRequestItem) => void;
   onCancelRequest?: (request: TransportationRequestItem) => void;
   onCallOps?: () => void;
   onDownloadVoucher?: (request: TransportationRequestItem) => void;
@@ -32,6 +34,7 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
   request: initialRequest,
   requestId,
   onClose,
+  onEditRequest,
   onCancelRequest,
 }) => {
 
@@ -141,9 +144,7 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
     window.open(googleMapsUrl, '_blank', 'noopener,noreferrer');
   };
 
-  const isReceived =
-    request.status === 'PENDING_REVIEW' ||
-    String(request.rawApiData?.status).toUpperCase() === 'RECEIVED';
+  const isReceived = canEditRequest(request);
 
   return (
     <>
@@ -336,14 +337,6 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
                       >
                         <Phone size={13} />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => alert(`Starting in-portal chat with driver ${assignedDriver.name}`)}
-                        className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center hover:bg-slate-50 transition cursor-pointer text-slate-600"
-                        title="Message Driver"
-                      >
-                        <MessageSquare size={13} />
-                      </button>
                     </div>
                   </div>
 
@@ -418,14 +411,24 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
         {/* Sticky Drawer Footer - only shown if status is RECEIVED */}
         {isReceived && (
           <div className="drawer-footer">
-            <button
-              type="button"
-              className="w-full py-2.5 px-4 bg-rose-50 hover:bg-rose-100 text-rose-700 hover:text-rose-800 border border-rose-200 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
-              onClick={() => onCancelRequest?.(request)}
-            >
-              <XCircle size={15} />
-              <span>Cancel Request</span>
-            </button>
+            <div className="drawer-footer-actions">
+              <button
+                type="button"
+                className="btn-drawer-primary flex-1"
+                onClick={() => onEditRequest?.(request)}
+              >
+                <Pencil size={14} />
+                <span>Edit Request</span>
+              </button>
+              <button
+                type="button"
+                className="py-2.5 px-4 bg-rose-50 hover:bg-rose-100 text-rose-700 hover:text-rose-800 border border-rose-200 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                onClick={() => onCancelRequest?.(request)}
+              >
+                <XCircle size={15} />
+                <span>Cancel Request</span>
+              </button>
+            </div>
           </div>
         )}
       </aside>

@@ -192,13 +192,13 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     const limit = options.limit ?? 20;
     const skip = (page - 1) * limit;
 
+    const isDraftQuery = options.status === OrderStatus.DRAFT;
+
     const statusCountsWhere: Prisma.OrderWhereInput = {
       companyId,
+      ...(isDraftQuery ? { status: OrderStatus.DRAFT } : { status: { not: OrderStatus.DRAFT } }),
     };
 
-    if (options.excludeDrafts) {
-      statusCountsWhere.AND = [{ status: { not: OrderStatus.DRAFT } }];
-    }
     if (options.vehicleId) {
       statusCountsWhere.vehicleId = options.vehicleId;
     }
@@ -209,7 +209,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
 
     const where: Prisma.OrderWhereInput = {
       ...statusCountsWhere,
-      ...(options.status && { status: options.status as Prisma.OrderWhereInput['status'] }),
+      ...(options.status && !isDraftQuery && { status: options.status as Prisma.OrderWhereInput['status'] }),
     };
 
     const [records, total, statusGroups] = await Promise.all([
@@ -220,7 +220,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
         orderBy: { scheduledAt: 'desc' },
         include: tripAssignmentInclude,
       }),
-      this.prisma.order.count({ where }),
+      this.prisma.order.count({ where: statusCountsWhere }),
       this.prisma.order.groupBy({
         by: ['status'],
         where: statusCountsWhere,
@@ -233,6 +233,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       [OrderStatus.ACCEPTED]: 0,
       [OrderStatus.REJECTED]: 0,
       [OrderStatus.CANCELLED]: 0,
+      COMPLETED: 0,
     };
     for (const group of statusGroups) {
       if (group.status in statusCounts) {

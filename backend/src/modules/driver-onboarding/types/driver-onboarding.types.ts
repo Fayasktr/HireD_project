@@ -49,7 +49,7 @@ export interface DriverOnboardingRecord {
   bankIfscCode: string | null;
 }
 
-export const DRIVER_VEHICLE_TYPES = ['HATCHBACK', 'SEDAN', 'SUV_XL', 'VAN', 'TRAVELLER', 'LUXURY'] as const;
+export const DRIVER_VEHICLE_TYPES = ['CAR', 'PICKUP', 'VAN', 'TRAVELLER'] as const;
 export type DriverVehicleType = (typeof DRIVER_VEHICLE_TYPES)[number];
 
 export interface UpdateDriverLocationDto {

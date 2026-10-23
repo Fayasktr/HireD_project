@@ -45,7 +45,7 @@ async function main() {
         dropAddress: 'Kempegowda International Airport, Bengaluru',
         dropLatitude: 13.1986,
         dropLongitude: 77.7066,
-        vehicleNeeded: 'SUV',
+        vehicleNeeded: 'CAR',
         contactName: 'Local B2B Assignment Contact',
         contactPhone: '+919900000203',
         notes: 'Development-only order created for driver-assignment testing.',

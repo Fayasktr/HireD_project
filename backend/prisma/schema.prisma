@@ -438,11 +438,10 @@ enum CompanyLoginMethod {
 }
 
 enum VehicleCategory {
-  SEDAN
-  SUV
-  LUXURY
-  HATCHBACK
+  CAR
+  PICKUP
   VAN
+  TRAVELLER
 }
 
 enum VehicleTransmission {

@@ -12,7 +12,7 @@ const driver = {
   district: 'Ernakulam',
   pincode: '682030',
   locality: 'Kakkanad',
-  vehicleType: 'SUV_XL' as const,
+  vehicleType: 'TRAVELLER' as const,
   vehicleNumber: 'KL-07-AB-1234',
   vehicleModel: 'Toyota Innova Crysta',
   bankAccountHolderName: 'Driver Name',

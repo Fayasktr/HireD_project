@@ -67,7 +67,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       companyId,
       vehicleNumber: 'KL-32-AB-1234',
       vehicleModel: 'Toyota Innova Crysta',
-      vehicleType: 'SUV',
+      vehicleType: 'CAR',
       transmission: 'AUTOMATIC',
       fuelType: 'DIESEL',
       isAvailable: true,
@@ -106,7 +106,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 80.2707,
         date: schedule.date,
         time: schedule.time,
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
     });
@@ -149,7 +149,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 80.2707,
         date: today,
         time: '00:00',
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
       });
@@ -175,7 +175,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       date: schedule.date,
       time: schedule.time,
       note: 'Executive airport transfer',
-      vehicleType: 'sedan',
+      vehicleType: 'car',
       automatic: true,
       isElectric: true,
     };
@@ -201,7 +201,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(tripReq.dropAddress).toBe('Cochin International Airport, Nedumbassery');
     expect(tripReq.dropLatitude).toBe(13.0827);
     expect(tripReq.dropLongitude).toBe(80.2707);
-    expect(tripReq.vehicleType).toBe('sedan');
+    expect(tripReq.vehicleType).toBe('car');
     expect(tripReq).not.toHaveProperty('automatic');
     expect(tripReq).not.toHaveProperty('isElectric');
     expect(tripReq.notes).toBe('Executive airport transfer');
@@ -222,7 +222,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 80.2707,
         date: schedule.date,
         time: schedule.time,
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
       });
@@ -404,7 +404,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 80.2707,
         date: schedule.date,
         time: schedule.time,
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
       });
@@ -420,7 +420,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         id: 'driver-internal-id',
         fullName: 'Alex Driver',
         phone: '+919876543210',
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         vehicleNumber: 'KL-01-AB-1234',
       },
     };
@@ -499,13 +499,13 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .put(`/api/v1/company/trip-requests/drafts/${draftId}`)
       .set('Authorization', `Bearer ${token}`)
       .send({
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
       });
 
     expect(updateDraftRes.status).toBe(200);
-    expect(updateDraftRes.body.data.tripRequest.vehicleType).toBe('sedan');
+    expect(updateDraftRes.body.data.tripRequest.vehicleType).toBe('car');
     expect(updateDraftRes.body.data.tripRequest.status).toBe('DRAFT');
 
     // 3. Submit incomplete draft fails with 400
@@ -568,7 +568,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 80.2707,
         date: schedule.date,
         time: schedule.time,
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
         note: 'Original note text',
@@ -620,7 +620,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 80.27,
         date: schedule.date,
         time: schedule.time,
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
       });
@@ -650,7 +650,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 80.2707,
         date: schedule.date,
         time: schedule.time,
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
       });
@@ -686,7 +686,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 80.27,
         date: schedule.date,
         time: schedule.time,
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
       });
@@ -700,7 +700,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         id: 'driver-internal-id',
         fullName: 'Alex Driver',
         phone: '+919876543210',
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         vehicleNumber: 'KL-01-AB-1234',
       },
     };
@@ -745,7 +745,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 80.27,
         date: schedule.date,
         time: schedule.time,
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
       });

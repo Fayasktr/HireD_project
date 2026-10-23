@@ -26,7 +26,7 @@ describe('Company Trip Request Validation Tests', () => {
     date: schedule.date,
     time: schedule.time,
     note: 'Handle with care',
-    vehicleType: 'sedan',
+    vehicleType: 'car',
     automatic: true,
     isElectric: true,
   };
@@ -178,7 +178,7 @@ describe('Company Trip Request Draft Validation Tests', () => {
   it('accepts partial fields for draft', () => {
     const result = saveCompanyTripRequestDraftSchema.safeParse({
       pickupAddress: 'Infopark, Kakkanad',
-      vehicleType: 'sedan',
+      vehicleType: 'car',
     });
     expect(result.success).toBe(true);
   });

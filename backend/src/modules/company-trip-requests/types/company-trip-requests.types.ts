@@ -26,7 +26,6 @@ export type CompanyTripRequestStatusCounts = {
   [OrderStatus.REJECTED]: number;
   [OrderStatus.CANCELLED]: number;
   [OrderStatus.COMPLETED]: number;
-  COMPLETED?: number;
 };
 
 // trip request entity properties

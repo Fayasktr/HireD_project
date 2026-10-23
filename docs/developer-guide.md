@@ -17,6 +17,7 @@ HireD is a logistics and fleet-management project. The repository currently cont
 | B2B Company authentication & passkeys | `backend/src/modules/company-auth/` | Active and mounted |
 | B2B Company trip requests | `backend/src/modules/company-trip-requests/` | Active and mounted |
 | B2B Company vehicles | `backend/src/modules/company-vehicles/` | Active and mounted |
+| B2B Company dashboard | `backend/src/modules/company-dashboard/` | Active and mounted |
 | Driver availability | `backend/src/modules/driver-availability/` | Active and mounted |
 | Driver details | `backend/src/modules/driver-details/` | Active and mounted |
 | Driver trips | `backend/src/modules/driver-trips/` | Active and mounted; list and start endpoints |
@@ -81,6 +82,7 @@ CodeCrew/
 │   │   │   ├── admin-company-management/ # B2B company onboarding, revenue split, Brevo email
 │   │   │   ├── company-auth/      # B2B company login, setup token, passkeys, password reset
 │   │   │   ├── company-vehicles/  # B2B company fleet vehicle registration
+│   │   │   ├── company-dashboard/ # B2B dashboard badge-count aggregation
 │   │   │   ├── driver-trips/      # Trip lifecycle, execution telemetry, OTP closure
 │   │   │   ├── driver-wallet/     # Driver earnings, wallet ledger, settlement
 │   │   │   └── auth/              # Admin and platform operations authentication
@@ -92,6 +94,7 @@ CodeCrew/
 │   │   ├── companies-b2b.md       # Admin company lifecycle & revenue split API
 │   │   ├── company-auth.md        # Company self-service auth & WebAuthn passkey API
 │   │   ├── company-vehicles.md    # Company fleet vehicle registration API
+│   │   ├── company-dashboard.md   # Company dashboard badge-count API
 │   │   ├── company-password-reset-frontend.md # Company password-reset frontend guide
 │   │   ├── driver-frontend-integration.md # Driver app API integration guide
 │   │   ├── driver-auth.md         # Driver authentication API
@@ -197,6 +200,7 @@ TWILIO_VERIFY_SERVICE_SID="your-verify-service-sid"
 
 AWS_REGION="ap-south-1"
 S3_DRIVER_DOCUMENTS_BUCKET="your-private-driver-documents-bucket"
+S3_SIGNED_URL_EXPIRES_IN=900
 ```
 
 Environment behavior to know:
@@ -209,6 +213,15 @@ Environment behavior to know:
   explicitly `/api/v1/...`; changing `API_PREFIX` alone does not change those routes.
 
 Never commit `.env`, AWS credentials, Twilio credentials, service-account JSON, or JWT secrets.
+
+### Private driver-document bucket
+
+Create the configured bucket in `AWS_REGION` and keep S3 Block Public Access enabled. The backend
+IAM role requires `s3:PutObject`, `s3:GetObject`, and `s3:HeadObject` on
+`arn:aws:s3:::<bucket>/driver-documents/*`; the bucket must not grant public reads. The API issues
+short-lived signed URLs for direct uploads and document viewing, including passbook images. For a
+web driver client, limit bucket CORS to that app's origin with `GET` and `PUT` methods and the
+`content-type` header.
 
 ### 3. Install, generate Prisma, and migrate
 

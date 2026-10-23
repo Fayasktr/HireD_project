@@ -1,0 +1,72 @@
+/**
+ * ==============================================================================
+ * Admin Statements Zod Validation Schemas (EPIC-16: ADM-035 to ADM-039)
+ * File: src/modules/admin-statements/validations/admin-statements.validation.ts
+ * Enforces strict boundary verification and rejects unknown payload properties
+ * ==============================================================================
+ */
+
+import { z } from 'zod';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+export const statementIdParamSchema = z
+  .object({
+    id: z.string().trim().regex(UUID_REGEX, 'Invalid statement UUID format'),
+  })
+  .strict();
+
+export const generateStatementDraftSchema = z
+  .object({
+    companyId: z.string().trim().regex(UUID_REGEX, 'Invalid company UUID format'),
+    month: z
+      .string()
+      .trim()
+      .regex(MONTH_REGEX, 'Month must be in YYYY-MM format (e.g. 2026-10)'),
+    notes: z.string().trim().max(2000, 'Notes cannot exceed 2000 characters').optional(),
+  })
+  .strict();
+
+export const listStatementsQuerySchema = z
+  .object({
+    companyId: z.string().trim().regex(UUID_REGEX, 'Invalid company UUID format').optional(),
+    month: z
+      .string()
+      .trim()
+      .regex(MONTH_REGEX, 'Month must be in YYYY-MM format (e.g. 2026-10)')
+      .optional(),
+    status: z.enum(['DRAFT', 'PENDING_VERIFICATION', 'VERIFIED', 'PUBLISHED']).optional(),
+    page: z.coerce.number().int().min(1, 'Page must be at least 1').default(1),
+    limit: z.coerce.number().int().min(1).max(100, 'Limit cannot exceed 100').default(20),
+  })
+  .strict();
+
+export const listLineItemsQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1, 'Page must be at least 1').default(1),
+    limit: z.coerce.number().int().min(1).max(200, 'Limit cannot exceed 200').default(50),
+  })
+  .strict();
+
+export const signOffStatementSchema = z
+  .object({
+    notes: z.string().trim().max(2000, 'Notes cannot exceed 2000 characters').optional(),
+  })
+  .strict();
+
+export const verifyStatementSchema = z
+  .object({
+    action: z.enum(['APPROVE', 'REJECT'], {
+      required_error: "Action must be either 'APPROVE' or 'REJECT'",
+      invalid_type_error: "Action must be either 'APPROVE' or 'REJECT'",
+    }),
+    notes: z.string().trim().max(2000, 'Notes cannot exceed 2000 characters').optional(),
+  })
+  .strict();
+
+export const publishStatementSchema = z
+  .object({
+    notes: z.string().trim().max(2000, 'Notes cannot exceed 2000 characters').optional(),
+  })
+  .strict();

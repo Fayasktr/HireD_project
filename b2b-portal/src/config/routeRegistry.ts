@@ -20,6 +20,10 @@ export const ROUTE_REGISTRY: RouteMetadata[] = [
     title: 'Fleet & Vehicles',
   },
   {
+    pathPattern: /^\/(requests?|my-requests?)(\/.*)?$/i,
+    title: 'My Requests',
+  },
+  {
     pathPattern: /^\/(dashboard)?$/i,
     title: 'Personal Dashboard',
   },

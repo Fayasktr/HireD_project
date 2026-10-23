@@ -1,6 +1,13 @@
-import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error.js';
+import {
+  BadRequestError,
+  NotFoundError,
+  VehicleNotFoundError,
+  VehicleUnavailableTodayError,
+  ERROR_MESSAGES,
+} from '../../../shared/errors/app.error.js';
 import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
 import { ICompanyVehicleLookupRepository } from '../../company-vehicles/repositories/company-vehicles.repository.js';
+import { formatLocalDate } from '../../../shared/utils/schedule-date.util.js';
 import { OrderCodeService } from './order-code.service.js';
 import { TripRequestScheduleService } from './trip-request-schedule.service.js';
 import {
@@ -8,6 +15,7 @@ import {
   CompanyTripRequestStatusCounts,
   CreateCompanyTripRequestDto,
   SaveCompanyTripRequestDraftDto,
+  UpdateCompanyTripRequestDto,
   ListCompanyTripRequestsQuery,
   OrderStatus,
   OrderSource,
@@ -22,11 +30,29 @@ export class CompanyTripRequestsService {
     private readonly orderCodeService: OrderCodeService
   ) {}
 
-  private async getCompanyVehicle(companyId: string, vehicleId: string) {
-    const vehicle = await this.vehicleLookupRepository.findAvailableById(companyId, vehicleId);
+  private async getCompanyVehicle(
+    companyId: string,
+    vehicleId: string,
+    scheduledAt?: Date
+  ) {
+    let vehicle = null;
+    if (this.vehicleLookupRepository.findById) {
+      vehicle = await this.vehicleLookupRepository.findById(companyId, vehicleId);
+    } else {
+      vehicle = await this.vehicleLookupRepository.findAvailableById(companyId, vehicleId);
+    }
 
     if (!vehicle) {
-      throw new BadRequestError('The selected company vehicle is unavailable.');
+      throw new VehicleNotFoundError(ERROR_MESSAGES.VEHICLE_NOT_FOUND);
+    }
+
+    if (scheduledAt) {
+      const isToday = formatLocalDate(scheduledAt) === formatLocalDate(new Date());
+      if (isToday && !vehicle.isAvailable) {
+        throw new VehicleUnavailableTodayError(ERROR_MESSAGES.VEHICLE_UNAVAILABLE_TODAY);
+      }
+    } else if (!vehicle.isAvailable) {
+      throw new VehicleUnavailableTodayError(ERROR_MESSAGES.VEHICLE_UNAVAILABLE_TODAY);
     }
 
     return vehicle;
@@ -37,10 +63,10 @@ export class CompanyTripRequestsService {
     companyId: string,
     dto: CreateCompanyTripRequestDto
   ): Promise<CompanyTripRequestEntity> {
-    const vehicle = dto.vehicleId
-      ? await this.getCompanyVehicle(companyId, dto.vehicleId)
-      : null;
     const scheduledAt = this.scheduleService.parse(dto.date, dto.time);
+    const vehicle = dto.vehicleId
+      ? await this.getCompanyVehicle(companyId, dto.vehicleId, scheduledAt)
+      : null;
     if (vehicle) {
       await this.scheduleService.ensureVehicleIsAvailable(companyId, vehicle.id, scheduledAt);
     }
@@ -93,7 +119,11 @@ export class CompanyTripRequestsService {
       total,
       page,
       limit,
-      totalPages: Math.ceil(total / limit) || 1,
+      totalPages: Math.ceil(
+        (query.status
+          ? (statusCounts[query.status as keyof CompanyTripRequestStatusCounts] ?? items.length)
+          : total) / limit
+      ) || 1,
       statusCounts,
     };
   }
@@ -286,7 +316,7 @@ export class CompanyTripRequestsService {
 
     const scheduledAt = this.scheduleService.parse(validation.data.date, validation.data.time);
     const vehicle = validation.data.vehicleId
-      ? await this.getCompanyVehicle(companyId, validation.data.vehicleId)
+      ? await this.getCompanyVehicle(companyId, validation.data.vehicleId, scheduledAt)
       : null;
     if (vehicle) {
       await this.scheduleService.ensureVehicleIsAvailable(companyId, vehicle.id, scheduledAt, id);
@@ -329,5 +359,130 @@ export class CompanyTripRequestsService {
     }
 
     return this.repository.delete(id);
+  }
+
+  // update submitted trip request
+  public async updateTripRequest(
+    companyId: string,
+    id: string,
+    dto: UpdateCompanyTripRequestDto
+  ): Promise<CompanyTripRequestEntity> {
+    const existing = await this.repository.findById(id);
+
+    if (!existing || existing.companyId !== companyId) {
+      throw new NotFoundError('TripRequest', id);
+    }
+
+    if (existing.status === OrderStatus.DRAFT) {
+      throw new BadRequestError('Draft trip requests must be updated via /drafts/:id');
+    }
+
+    if (existing.status === OrderStatus.CANCELLED) {
+      throw new BadRequestError('Cancelled trip requests cannot be modified.');
+    }
+
+    if (existing.status === OrderStatus.REJECTED) {
+      throw new BadRequestError('Rejected trip requests cannot be modified.');
+    }
+
+    if (existing.assignment !== null) {
+      throw new BadRequestError('Cannot modify a trip request that has already been assigned to a driver.');
+    }
+
+    if (existing.status === OrderStatus.ACCEPTED) {
+      throw new BadRequestError('Cannot modify a trip request that has already been accepted.');
+    }
+
+    let scheduledAt = existing.scheduledAt;
+    if (dto.date && dto.time) {
+      scheduledAt = this.scheduleService.parse(dto.date, dto.time);
+    } else if (dto.date && existing.scheduledAt) {
+      const prev = existing.scheduledAt;
+      const hours = String(prev.getHours()).padStart(2, '0');
+      const minutes = String(prev.getMinutes()).padStart(2, '0');
+      scheduledAt = this.scheduleService.parse(dto.date, hours + ':' + minutes);
+    } else if (dto.time && existing.scheduledAt) {
+      const prev = existing.scheduledAt;
+      const y = prev.getFullYear();
+      const m = String(prev.getMonth() + 1).padStart(2, '0');
+      const d = String(prev.getDate()).padStart(2, '0');
+      scheduledAt = this.scheduleService.parse(y + '-' + m + '-' + d, dto.time);
+    }
+
+    if (scheduledAt && scheduledAt.getTime() < Date.now() - 60000) {
+      throw new BadRequestError('Reporting date and time must be at or after the submission time');
+    }
+
+    const targetVehicleId = dto.vehicleId !== undefined ? dto.vehicleId : existing.vehicleId;
+    let vehicle = null;
+    if (targetVehicleId) {
+      vehicle = await this.getCompanyVehicle(companyId, targetVehicleId, scheduledAt || undefined);
+      if (scheduledAt) {
+        await this.scheduleService.ensureVehicleIsAvailable(companyId, targetVehicleId, scheduledAt, id);
+      }
+    }
+
+    const tripType = dto.tripType
+      ? dto.tripType.trim().toUpperCase().replace(/\s+/g, '_')
+      : undefined;
+
+    const notes = dto.notes !== undefined ? dto.notes : dto.note !== undefined ? dto.note : undefined;
+
+    return this.repository.update(id, {
+      ...(tripType !== undefined && { tripType }),
+      ...(dto.pickupAddress !== undefined && { pickupAddress: dto.pickupAddress }),
+      ...(dto.pickupLatitude !== undefined && { pickupLatitude: dto.pickupLatitude }),
+      ...(dto.pickupLongitude !== undefined && { pickupLongitude: dto.pickupLongitude }),
+      ...(dto.dropAddress !== undefined && { dropAddress: dto.dropAddress }),
+      ...(dto.dropLatitude !== undefined && { dropLatitude: dto.dropLatitude }),
+      ...(dto.dropLongitude !== undefined && { dropLongitude: dto.dropLongitude }),
+      ...(scheduledAt !== existing.scheduledAt && { scheduledAt }),
+      ...(dto.vehicleId !== undefined && { vehicleId: dto.vehicleId }),
+      ...(vehicle
+        ? {
+            vehicleNeeded: vehicle.vehicleType.toLowerCase(),
+            automatic: vehicle.transmission === 'automatic',
+            isElectric: vehicle.fuelType === 'electric',
+          }
+        : {
+            ...(dto.vehicleType !== undefined && { vehicleNeeded: dto.vehicleType }),
+            ...(dto.automatic !== undefined && { automatic: dto.automatic }),
+            ...(dto.isElectric !== undefined && { isElectric: dto.isElectric }),
+          }),
+      ...(dto.contactName !== undefined && { contactName: dto.contactName }),
+      ...(dto.contactPhone !== undefined && { contactPhone: dto.contactPhone }),
+      ...(notes !== undefined && { notes }),
+    });
+  }
+
+  // cancel submitted trip request (sets status to CANCELLED, no hard delete)
+  public async deleteTripRequest(companyId: string, id: string): Promise<CompanyTripRequestEntity> {
+    const existing = await this.repository.findById(id);
+
+    if (!existing || existing.companyId !== companyId) {
+      throw new NotFoundError('TripRequest', id);
+    }
+
+    if (existing.status === OrderStatus.DRAFT) {
+      throw new BadRequestError('Draft trip requests must be deleted via /drafts/:id');
+    }
+
+    if (existing.status === OrderStatus.CANCELLED) {
+      throw new BadRequestError('Trip request has already been cancelled.');
+    }
+
+    if (existing.status === OrderStatus.REJECTED) {
+      throw new BadRequestError('Cannot cancel a trip request that has been rejected.');
+    }
+
+    if (existing.assignment !== null) {
+      throw new BadRequestError('Cannot cancel a trip request that has already been assigned to a driver.');
+    }
+
+    if (existing.status === OrderStatus.ACCEPTED) {
+      throw new BadRequestError('Cannot cancel a trip request that has already been accepted.');
+    }
+
+    return this.repository.update(id, { status: OrderStatus.CANCELLED });
   }
 }

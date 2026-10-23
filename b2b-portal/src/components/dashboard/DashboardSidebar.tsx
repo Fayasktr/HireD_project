@@ -22,6 +22,9 @@ export interface DashboardSidebarProps {
   onOpenBooking: () => void;
   isOpenMobile?: boolean;
   onCloseMobile?: () => void;
+  /** Count badge for My Requests nav item */
+  requestsCount?: number;
+  /** Count badge for Fleet & Vehicles nav item */
   fleetCount?: number;
 }
 
@@ -31,6 +34,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   onOpenBooking,
   isOpenMobile,
   onCloseMobile,
+  requestsCount,
   fleetCount,
 }) => {
   const handleNavClick = (tabId: string) => {
@@ -127,7 +131,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <FileText size={17} />
               <span>My Requests</span>
             </div>
-            <span className="sidebar-badge badge-amber">1</span>
+            <span className="sidebar-badge badge-amber">
+              {requestsCount !== undefined ? requestsCount : 1}
+            </span>
           </button>
 
           <button
@@ -177,7 +183,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           >
             <div className="sidebar-nav-left">
               <Users size={17} />
-              <span>Team & Access</span>
+              <span>Team &amp; Access</span>
             </div>
           </button>
 
@@ -210,7 +216,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             className="w-full py-1.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 transition shadow-2xs"
           >
             <HelpCircle size={13} />
-            <span>Help & Support</span>
+            <span>Help &amp; Support</span>
           </button>
 
           <p className="text-[10px] text-slate-400 mt-3 font-mono">HireD Partner Portal v2.0.0</p>

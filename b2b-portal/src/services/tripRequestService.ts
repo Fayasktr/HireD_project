@@ -34,6 +34,7 @@ export interface TripRequestData {
   status: 'RECEIVED' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | string;
   source: string;
   companyId: string;
+  companyName?: string | null;
   tripType: string;
   pickupAddress: string;
   pickupLatitude: number;
@@ -44,13 +45,31 @@ export interface TripRequestData {
   scheduledAt?: string;
   vehicleId?: string;
   vehicleType: string;
-  transmission?: string | null;
+  vehicleMakeAndModel?: string | null;
+  vehicleNumber?: string | null;
+  transmission?: string | null;  // 'automatic' | 'manual' — from the vehicle record
   fuelType?: string | null;
+  automatic?: boolean;
+  isElectric?: boolean;
   contactName?: string | null;
   contactPhone?: string | null;
   notes?: string | null;
   distanceKm?: number | null;
   etaMinutes?: number | null;
+  assignment?: {
+    tripId?: string;
+    tripCode?: string;
+    status?: string;
+    driver?: {
+      id?: string;
+      fullName?: string;
+      phone?: string;
+      vehicleType?: string;
+      vehicleNumber?: string;
+      rating?: number;
+      avatarUrl?: string;
+    } | null;
+  } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -73,6 +92,35 @@ export interface CreateTripRequestResponse {
   };
 }
 
+export interface GetTripRequestsQueryParams {
+  page?: number;
+  limit?: number;
+  status?: 'RECEIVED' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | string;
+  vehicleId?: string;
+  date?: string; // YYYY-MM-DD
+}
+
+export interface GetTripRequestDetailsResponse {
+  success: boolean;
+  statusCode: number;
+  message: string;
+  data: {
+    tripRequest: TripRequestData;
+  };
+  meta?: {
+    timestamp: string;
+    requestId: string;
+  };
+}
+
+export interface StatusCounts {
+  RECEIVED: number;
+  ACCEPTED: number;
+  REJECTED: number;
+  CANCELLED: number;
+  COMPLETED?: number;
+}
+
 export interface ListTripRequestsResponse {
   success: boolean;
   statusCode: number;
@@ -84,6 +132,7 @@ export interface ListTripRequestsResponse {
       page: number;
       limit: number;
       totalPages: number;
+      statusCounts?: StatusCounts;
     };
   };
   meta?: {
@@ -243,14 +292,11 @@ export async function createTripRequestApi(
  * List trip requests for the authenticated company.
  * GET /api/v1/company/trip-requests
  */
-export async function getTripRequestsApi(params?: {
-  page?: number;
-  limit?: number;
-  status?: string;
-  vehicleId?: string;
-  date?: string;
-}): Promise<ListTripRequestsResponse> {
-  const token = tokenStorage.getAccessToken();
+export async function getTripRequestsApi(
+  params?: GetTripRequestsQueryParams,
+  customToken?: string
+): Promise<ListTripRequestsResponse> {
+  const token = customToken || tokenStorage.getAccessToken();
   if (!token) {
     throw new TripRequestApiError(
       'Authentication session required. Please log in.',
@@ -260,13 +306,24 @@ export async function getTripRequestsApi(params?: {
   }
 
   const query = new URLSearchParams();
-  if (params?.page) query.append('page', String(params.page));
-  if (params?.limit) query.append('limit', String(params.limit));
-  if (params?.status) query.append('status', params.status);
-  if (params?.vehicleId) query.append('vehicleId', params.vehicleId);
-  if (params?.date) query.append('date', params.date);
+  if (params?.page !== undefined && params.page !== null) {
+    query.append('page', String(params.page));
+  }
+  if (params?.limit !== undefined && params.limit !== null) {
+    query.append('limit', String(params.limit));
+  }
+  if (params?.status) {
+    query.append('status', params.status);
+  }
+  if (params?.vehicleId) {
+    query.append('vehicleId', params.vehicleId);
+  }
+  if (params?.date) {
+    query.append('date', params.date);
+  }
 
-  const url = `${API_ENDPOINTS.TRIP_REQUESTS.BASE}${query.toString() ? `?${query.toString()}` : ''}`;
+  const queryString = query.toString();
+  const url = `${API_ENDPOINTS.TRIP_REQUESTS.BASE}${queryString ? `?${queryString}` : ''}`;
 
   try {
     const response = await fetch(url, {
@@ -361,8 +418,11 @@ export async function getVehicleScheduledTripsApi(
  * Fetch a single trip request details by ID.
  * GET /api/v1/company/trip-requests/:id
  */
-export async function getTripRequestByIdApi(id: string): Promise<CreateTripRequestResponse> {
-  const token = tokenStorage.getAccessToken();
+export async function getTripRequestByIdApi(
+  id: string,
+  customToken?: string
+): Promise<GetTripRequestDetailsResponse> {
+  const token = customToken || tokenStorage.getAccessToken();
   if (!token) {
     throw new TripRequestApiError('Authentication session required.', 401, 'UNAUTHORIZED');
   }
@@ -383,10 +443,125 @@ export async function getTripRequestByIdApi(id: string): Promise<CreateTripReque
       parseApiError(responseData, response.status, `Failed to retrieve trip request #${id}`);
     }
 
-    return responseData as CreateTripRequestResponse;
+    return responseData as GetTripRequestDetailsResponse;
   } catch (err) {
     if (err instanceof TripRequestApiError) throw err;
     throw new TripRequestApiError((err as Error).message || 'Error retrieving trip request details', 500);
+  }
+}
+
+export interface UpdateTripRequestPayload {
+  tripType?: string;
+  pickupAddress?: string;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  dropAddress?: string;
+  dropLatitude?: number;
+  dropLongitude?: number;
+  date?: string;
+  time?: string;
+  vehicleId?: string;
+  note?: string;
+  notes?: string;
+  vehicleType?: string;
+  automatic?: boolean;
+  isElectric?: boolean;
+  contactName?: string;
+  contactPhone?: string;
+}
+
+/**
+ * Update an existing submitted trip request.
+ * PUT /api/v1/company/trip-requests/:id
+ */
+export async function updateTripRequestApi(
+  id: string,
+  payload: UpdateTripRequestPayload,
+  customToken?: string
+): Promise<TripRequestData> {
+  const token = customToken || tokenStorage.getAccessToken();
+  if (!token) {
+    throw new TripRequestApiError(
+      'Authentication session required. Please log in.',
+      401,
+      'UNAUTHORIZED'
+    );
+  }
+
+  const url = API_ENDPOINTS.TRIP_REQUESTS.BY_ID(id);
+
+  try {
+    const response = await fetch(url, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: 'Bearer ' + token,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const isJson = (response.headers.get('content-type') || '').includes('application/json');
+    const responseData = isJson ? await response.json().catch(() => ({})) : {};
+
+    if (!response.ok || responseData.success === false) {
+      parseApiError(
+        responseData,
+        response.status,
+        'Failed to update trip request #' + id
+      );
+    }
+
+    return responseData.data.tripRequest as TripRequestData;
+  } catch (err) {
+    if (err instanceof TripRequestApiError) throw err;
+    throw new TripRequestApiError((err as Error).message || 'Error updating trip request', 500);
+  }
+}
+
+/**
+ * Delete a submitted trip request.
+ * DELETE /api/v1/company/trip-requests/:id
+ */
+export async function deleteTripRequestApi(
+  id: string,
+  customToken?: string
+): Promise<boolean> {
+  const token = customToken || tokenStorage.getAccessToken();
+  if (!token) {
+    throw new TripRequestApiError(
+      'Authentication session required. Please log in.',
+      401,
+      'UNAUTHORIZED'
+    );
+  }
+
+  const url = API_ENDPOINTS.TRIP_REQUESTS.BY_ID(id);
+
+  try {
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: {
+        Accept: 'application/json',
+        Authorization: 'Bearer ' + token,
+      },
+    });
+
+    const isJson = (response.headers.get('content-type') || '').includes('application/json');
+    const responseData = isJson ? await response.json().catch(() => ({})) : {};
+
+    if (!response.ok || responseData.success === false) {
+      parseApiError(
+        responseData,
+        response.status,
+        'Failed to delete trip request #' + id
+      );
+    }
+
+    return true;
+  } catch (err) {
+    if (err instanceof TripRequestApiError) throw err;
+    throw new TripRequestApiError((err as Error).message || 'Error deleting trip request', 500);
   }
 }
 

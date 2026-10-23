@@ -1,0 +1,248 @@
+/**
+ * ==============================================================================
+ * In-Memory Admin Statements Repository Test Helper
+ * File: tests/helpers/in-memory-admin-statements.repository.ts
+ * Facilitates high-speed, zero-IO unit & integration testing without PostgreSQL overhead
+ * ==============================================================================
+ */
+
+import { randomUUID } from 'node:crypto';
+import {
+  IAdminStatementsRepository,
+  StatementEntity,
+  StatementLineItemEntity,
+  StatementDetailWithRelations,
+  EligibleTripEntity,
+  CompanyBillingInfoEntity,
+  CreateStatementDraftInput,
+  UpdateStatementStatusInput,
+  ListStatementsQueryDto,
+} from '../../src/modules/admin-statements/types/admin-statements.types.js';
+
+export class InMemoryAdminStatementsRepository implements IAdminStatementsRepository {
+  public statements = new Map<string, StatementDetailWithRelations>();
+  public trips: EligibleTripEntity[] = [];
+  public companies = new Map<string, CompanyBillingInfoEntity>();
+
+  public clear(): void {
+    this.statements.clear();
+    this.trips = [];
+    this.companies.clear();
+  }
+
+  public seedTrips(trips: EligibleTripEntity[]): void {
+    this.trips.push(...trips);
+  }
+
+  public seedCompany(company: CompanyBillingInfoEntity): void {
+    this.companies.set(company.id, company);
+  }
+
+  public seedStatements(statements: StatementDetailWithRelations[]): void {
+    for (const statement of statements) {
+      this.statements.set(statement.id, statement);
+    }
+  }
+
+  public async findByCompanyAndMonth(companyId: string, month: string): Promise<StatementEntity | null> {
+    for (const stmt of this.statements.values()) {
+      if (stmt.companyId === companyId && stmt.month === month) {
+        return { ...stmt };
+      }
+    }
+    return null;
+  }
+
+  public async findById(id: string): Promise<StatementDetailWithRelations | null> {
+    const record = this.statements.get(id);
+    if (!record) return null;
+    return JSON.parse(JSON.stringify(record));
+  }
+
+  public async findCompanyById(companyId: string): Promise<CompanyBillingInfoEntity | null> {
+    const record = this.companies.get(companyId);
+    if (!record) return null;
+    return { ...record };
+  }
+
+  public async findEligibleTripsForBilling(
+    companyId: string,
+    _companyName: string,
+    startDate: Date,
+    endDate: Date
+  ): Promise<EligibleTripEntity[]> {
+    // Gather all trip IDs already billed across all statements (Invariant 2: Double-billing immunity)
+    const billedTripIds = new Set<string>();
+    for (const stmt of this.statements.values()) {
+      for (const item of stmt.lineItems) {
+        billedTripIds.add(item.tripId);
+      }
+    }
+
+    const startMs = startDate.getTime();
+    const endMs = endDate.getTime();
+
+    return this.trips.filter((t) => {
+      const completedMs = new Date(t.completedAt).getTime();
+      const inDateRange = completedMs >= startMs && completedMs <= endMs;
+      const notBilled = !billedTripIds.has(t.id);
+      return inDateRange && notBilled;
+    });
+  }
+
+  public async createDraftWithLineItems(
+    input: CreateStatementDraftInput
+  ): Promise<StatementDetailWithRelations> {
+    const id = randomUUID();
+    const now = new Date();
+    const company = this.companies.get(input.companyId) || {
+      id: input.companyId,
+      companyName: 'Acme Fleet Corp',
+      contactPerson: 'Corporate Accounts Lead',
+      contactEmail: 'accounts@acme.com',
+      contactPhone: '+919876500000',
+      driverSplitPercent: '80.00',
+      companySplitPercent: '20.00',
+    };
+
+    const lineItems: StatementLineItemEntity[] = input.lineItems.map((item) => ({
+      id: randomUUID(),
+      statementId: id,
+      tripId: item.tripId,
+      tripCode: item.tripCode,
+      driverId: item.driverId,
+      driverName: item.driverName,
+      driverCode: item.driverCode,
+      tripAmount: item.tripAmount,
+      driverSplitPercent: item.driverSplitPercent,
+      companySplitPercent: item.companySplitPercent,
+      driverShare: item.driverShare,
+      companyShare: item.companyShare,
+      completedAt: new Date(item.completedAt),
+      createdAt: now,
+    }));
+
+    const detail: StatementDetailWithRelations = {
+      id,
+      statementNumber: input.statementNumber,
+      companyId: input.companyId,
+      month: input.month,
+      status: 'DRAFT',
+      totalTripAmount: input.totalTripAmount,
+      totalDriverShare: input.totalDriverShare,
+      totalCompanyShare: input.totalCompanyShare,
+      tripsCount: input.tripsCount,
+      creatorAdminId: input.creatorAdminId,
+      firstVerifiedAt: null,
+      verifierAdminId: null,
+      secondVerifiedAt: null,
+      publishedAt: null,
+      notes: input.notes ?? null,
+      createdAt: now,
+      updatedAt: now,
+      company: {
+        id: company.id,
+        companyName: company.companyName,
+        contactPerson: company.contactPerson,
+        contactEmail: company.contactEmail,
+        contactPhone: company.contactPhone,
+      },
+      creatorAdmin: {
+        id: input.creatorAdminId,
+        email: 'creator.admin@hired.com',
+      },
+      verifierAdmin: null,
+      lineItems,
+    };
+
+    this.statements.set(id, detail);
+    return JSON.parse(JSON.stringify(detail));
+  }
+
+  public async updateStatus(
+    id: string,
+    input: UpdateStatementStatusInput
+  ): Promise<StatementDetailWithRelations> {
+    const existing = this.statements.get(id);
+    if (!existing) {
+      throw new Error(`Statement with ID '${id}' not found`);
+    }
+
+    const updated: StatementDetailWithRelations = {
+      ...existing,
+      status: input.status,
+      firstVerifiedAt:
+        input.firstVerifiedAt !== undefined ? input.firstVerifiedAt : existing.firstVerifiedAt,
+      verifierAdminId:
+        input.verifierAdminId !== undefined ? input.verifierAdminId : existing.verifierAdminId,
+      verifierAdmin:
+        input.verifierAdminId !== undefined
+          ? input.verifierAdminId
+            ? { id: input.verifierAdminId, email: 'verifier.admin@hired.com' }
+            : null
+          : existing.verifierAdmin,
+      secondVerifiedAt:
+        input.secondVerifiedAt !== undefined ? input.secondVerifiedAt : existing.secondVerifiedAt,
+      publishedAt: input.publishedAt !== undefined ? input.publishedAt : existing.publishedAt,
+      notes: input.notes !== undefined ? (input.notes ?? null) : existing.notes,
+      updatedAt: new Date(),
+    };
+
+    this.statements.set(id, updated);
+    return JSON.parse(JSON.stringify(updated));
+  }
+
+  public async list(query: ListStatementsQueryDto): Promise<{
+    statements: StatementDetailWithRelations[];
+    total: number;
+  }> {
+    let items = Array.from(this.statements.values());
+
+    if (query.companyId) {
+      items = items.filter((s) => s.companyId === query.companyId);
+    }
+    if (query.month) {
+      items = items.filter((s) => s.month === query.month);
+    }
+    if (query.status) {
+      items = items.filter((s) => s.status === query.status);
+    }
+
+    // Sort desc by createdAt
+    items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    const total = items.length;
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const skip = (page - 1) * limit;
+    const paginated = items.slice(skip, skip + limit);
+
+    return {
+      statements: JSON.parse(JSON.stringify(paginated)),
+      total,
+    };
+  }
+
+  public async findLineItemsByStatementId(
+    statementId: string,
+    pagination?: { skip?: number; take?: number }
+  ): Promise<{ lineItems: StatementLineItemEntity[]; total: number }> {
+    const statement = this.statements.get(statementId);
+    if (!statement) {
+      return { lineItems: [], total: 0 };
+    }
+
+    const allItems = [...statement.lineItems];
+    allItems.sort((a, b) => new Date(a.completedAt).getTime() - new Date(b.completedAt).getTime());
+
+    const total = allItems.length;
+    const skip = pagination?.skip ?? 0;
+    const take = pagination?.take ?? 50;
+    const paginated = allItems.slice(skip, skip + take);
+
+    return {
+      lineItems: JSON.parse(JSON.stringify(paginated)),
+      total,
+    };
+  }
+}

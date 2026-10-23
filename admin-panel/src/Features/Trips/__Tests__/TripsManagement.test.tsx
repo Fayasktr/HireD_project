@@ -145,8 +145,16 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     const contactNameInput = screen.getByLabelText(/Contact Person Name/i)
     await user.type(contactNameInput, 'Anand Varma')
 
-    // 2. Map Location Picker is rendered
+    // 2. Open Pickup Location Picker Modal (Matching B2B portal)
+    const pickupInput = screen.getByLabelText(/Pickup Location/i)
+    await user.click(pickupInput)
+
+    expect(await screen.findByRole('heading', { name: /Select Pickup Location/i })).toBeInTheDocument()
     expect(screen.getByTestId('leaflet-map-container')).toBeInTheDocument()
+
+    // Confirm location
+    const confirmLocBtn = screen.getByRole('button', { name: /Confirm Location/i })
+    await user.click(confirmLocBtn)
 
     // 3. Set fare
     const fareInput = screen.getByLabelText(/Agreed Fare \(₹ INR\)/i)
@@ -163,9 +171,9 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     })
 
     expect(await screen.findByText('Kochi Direct Freight Co.')).toBeInTheDocument()
-  })
+  }, 15000)
 
-  it('enters location into search area and verifies coordinates update and map displays', async () => {
+  it('opens B2B portal style LocationPickerModal, selects a suggestion, and confirms coordinates', async () => {
     const user = userEvent.setup()
     renderApp('/trips')
 
@@ -177,27 +185,33 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
 
     expect(await screen.findByRole('heading', { name: /Create New Trip Dispatch/i })).toBeInTheDocument()
 
-    // Pickup Location Search Area
-    const pickupSearchInput = screen.getByLabelText(/Pickup Address & Location Search/i)
-    await user.clear(pickupSearchInput)
-    await user.type(pickupSearchInput, 'Lulu Mall Edappally')
+    // Click Pickup Location input to open LocationPickerModal
+    const pickupInput = screen.getByLabelText(/Pickup Location/i)
+    await user.click(pickupInput)
 
-    // Find and click the Pickup Search button
-    const pickupSearchBtn = screen.getAllByRole('button', { name: /^Search$/i })[0]
-    await user.click(pickupSearchBtn)
-
-    // Verify feedback message appears with coordinates and map container is visible
-    expect(await screen.findByText(/Draggable pin on map/i)).toBeInTheDocument()
+    // LocationPickerModal is open
+    expect(await screen.findByRole('heading', { name: /Select Pickup Location/i })).toBeInTheDocument()
     expect(screen.getByTestId('leaflet-map-container')).toBeInTheDocument()
 
-    // Verify "Show on Map" button can be clicked
-    const showOnMapBtns = screen.getAllByRole('button', { name: /Show on Map/i })
-    expect(showOnMapBtns.length).toBeGreaterThan(0)
-    await user.click(showOnMapBtns[0])
+    // Search query in modal search bar
+    const modalSearchInput = screen.getByPlaceholderText(/Search street, landmark, area, or city/i)
+    await user.clear(modalSearchInput)
+    await user.type(modalSearchInput, 'Lulu')
 
-    // Verify interactive map toolbar is present
-    expect(screen.getByText('Interactive Route Map')).toBeInTheDocument()
-  })
+    // Suggestion dropdown appears
+    const suggestionBtn = await screen.findByText('Lulu International Shopping Mall')
+    await user.click(suggestionBtn)
+
+    // Confirm location
+    const confirmBtn = screen.getByRole('button', { name: /Confirm Location/i })
+    await user.click(confirmBtn)
+
+    // Modal closes and address is populated in input
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /Select Pickup Location/i })).not.toBeInTheDocument()
+    })
+    expect(pickupInput).toHaveValue('Lulu International Shopping Mall, Edappally, Kochi, Kerala 682024')
+  }, 15000)
 
   it('assigns an active driver to an unassigned trip', async () => {
     const user = userEvent.setup()

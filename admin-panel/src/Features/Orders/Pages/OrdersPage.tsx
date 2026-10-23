@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
 import {
-  PhoneCall,
   Search,
   RefreshCw,
   ChevronLeft,
@@ -16,7 +15,6 @@ import { AdjustFareModal } from '@/Features/Orders/Components/AdjustFareModal'
 import { RejectOrderModal } from '@/Features/Orders/Components/RejectOrderModal'
 import { DispatchDriverModal } from '@/Features/Orders/Components/DispatchDriverModal'
 import { ReassignDriverModal } from '@/Features/Orders/Components/ReassignDriverModal'
-import { CreateManualOrderModal } from '@/Features/Orders/Components/CreateManualOrderModal'
 import { EditManualOrderModal } from '@/Features/Orders/Components/EditManualOrderModal'
 import { useOrders } from '@/Features/Orders/Hooks/UseOrderQueries'
 import type { Order, OrderStatus, DriverSuggestion } from '@/Features/Orders/Types'
@@ -35,7 +33,6 @@ export const OrdersPage: React.FC = () => {
   const [dispatchingOrder, setDispatchingOrder] = useState<Order | null>(null)
   const [dispatchDriver, setDispatchDriver] = useState<DriverSuggestion | null>(null)
   const [reassigningOrder, setReassigningOrder] = useState<Order | null>(null)
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false)
   const [editingOrder, setEditingOrder] = useState<Order | null>(null)
 
   const { data, isLoading, isFetching, refetch } = useOrders({
@@ -100,15 +97,6 @@ export const OrdersPage: React.FC = () => {
           >
             <RefreshCw className={`w-4 h-4 mr-1.5 ${isFetching ? 'animate-spin' : ''}`} />
             Refresh
-          </Button>
-
-          <Button
-            size="sm"
-            onClick={() => setIsCreateModalOpen(true)}
-            className="bg-primary hover:bg-primary-hover active:bg-primary-dark text-white font-medium px-4 py-2 rounded-xl shadow-xs hover:shadow-sm transition-all duration-150 cursor-pointer flex items-center gap-2"
-          >
-            <PhoneCall className="w-4 h-4" />
-            Create Phone Order
           </Button>
         </div>
       </div>
@@ -287,13 +275,6 @@ export const OrdersPage: React.FC = () => {
         order={reassigningOrder}
         isOpen={Boolean(reassigningOrder)}
         onClose={() => setReassigningOrder(null)}
-        onSuccess={() => refetch()}
-      />
-
-      {/* Intake Phone/WhatsApp Booking Modal */}
-      <CreateManualOrderModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
         onSuccess={() => refetch()}
       />
 

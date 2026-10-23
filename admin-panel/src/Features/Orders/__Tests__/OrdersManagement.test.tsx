@@ -66,8 +66,8 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     expect(screen.getAllByText(/Assigned/i).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Declined/i).length).toBeGreaterThan(0)
 
-    // Verify Create Phone Order action button
-    expect(screen.getByRole('button', { name: /Create Phone Order/i })).toBeInTheDocument()
+    // Verify Create Phone Order is not present (direct intake belongs in Trips Management)
+    expect(screen.queryByRole('button', { name: /Create Phone Order/i })).not.toBeInTheDocument()
   })
 
   it('filters orders by clicking status tabs in triage queue', async () => {
@@ -184,43 +184,11 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     })
   }, 15000)
 
-  it('intakes a manual phone/WhatsApp order booking wizard (ADM-012)', async () => {
-    const user = userEvent.setup()
+  it('confirms that direct manual order creation is removed from Orders page and handled in Trips dispatch', async () => {
     renderApp('/orders')
-
-    // Click "Create Phone Order"
-    const createBtn = await screen.findByRole('button', { name: /Create Phone Order/i })
-    await user.click(createBtn)
-
-    // Wizard modal should open
-    expect(
-      await screen.findByRole('heading', { name: /Create Phone Order/i })
-    ).toBeInTheDocument()
-
-    // Fill in required fields
-    const pickupInput = screen.getByLabelText(/Pickup Address/i)
-    await user.type(pickupInput, 'Kochi Port Cargo Hub')
-
-    const dropInput = screen.getByLabelText(/Drop Destination/i)
-    await user.type(dropInput, 'Kalamassery Logistics Hub')
-
-    const callerNameInput = screen.getByLabelText(/Contact Person Name/i)
-    await user.type(callerNameInput, 'Fayas Operations')
-
-    const callerPhoneInput = screen.getByLabelText(/Contact Mobile/i)
-    await user.type(callerPhoneInput, '9876543210')
-
-    // Submit booking
-    const submitBtn = screen.getByRole('button', { name: /^Create Order$/i })
-    await user.click(submitBtn)
-
-    // Modal should close upon successful intake
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('heading', { name: /Create Phone Order/i })
-      ).not.toBeInTheDocument()
-    })
-  }, 15000)
+    await screen.findByRole('heading', { name: /Orders Inbox/i })
+    expect(screen.queryByRole('button', { name: /Create Phone Order/i })).not.toBeInTheDocument()
+  })
   it('allows operations admin to edit a manual phone/WhatsApp order, but does not allow editing portal orders', async () => {
     const user = userEvent.setup()
     renderApp('/orders')

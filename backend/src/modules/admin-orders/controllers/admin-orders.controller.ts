@@ -176,6 +176,21 @@ export class AdminOrdersController implements IAdminOrdersController {
   }
 
   /**
+   * Handles GET /api/v1/admin/orders/:id/recovery-tree
+   * Retrieves order recovery lifecycle audit roster and tree visualizer (ADM-030 / US-067)
+   */
+  public async getRecoveryTree(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.getOrderRecoveryTree(id);
+
+      sendSuccess(res, result, 'Order recovery lifecycle tree retrieved successfully.', 200, 'success');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
    * Handles POST /api/v1/admin/orders/:id/otp/regenerate
    * Invalidates delivery OTP, generates fresh 4-digit code, and synchronizes with linked trip (ADM-024 / US-059)
    */

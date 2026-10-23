@@ -26,6 +26,8 @@ import {
   FindTriageOrdersParams,
   IAdminOrdersRepository,
   OrderAttemptTreeDbRecord,
+  OrderRecoveryTreeDbRecord,
+  OrderRecoveryTreeDbTripRecord,
   RegenerateOrderOtpRepoInput,
   RegenerateOrderOtpResult,
   OverrideOtpLockoutRepoInput,
@@ -45,6 +47,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
   private orderTrips = new Map<string, { status: string }>();
   private trips = new Map<string, AdminTripEntity>();
   private attemptTreeRecords = new Map<string, OrderAttemptTreeDbRecord>();
+  private recoveryTreeRecords = new Map<string, OrderRecoveryTreeDbRecord>();
 
   private drivers = new Map<string, {
     id: string;
@@ -145,6 +148,10 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     this.attemptTreeRecords.set(record.id, record);
   }
 
+  public seedRecoveryTreeRecord(record: OrderRecoveryTreeDbRecord): void {
+    this.recoveryTreeRecords.set(record.id, record);
+  }
+
   public clear(): void {
     this.companies.clear();
     this.orders.clear();
@@ -153,6 +160,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     this.detailedTrips.clear();
     this.trips.clear();
     this.attemptTreeRecords.clear();
+    this.recoveryTreeRecords.clear();
   }
 
   public async findCompanyById(companyId: string): Promise<AdminCompanySummaryDto | null> {
@@ -974,6 +982,84 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
           }
         : null,
       trip: tripRecord,
+    };
+  }
+
+  public async findOrderRecoveryTree(orderId: string): Promise<OrderRecoveryTreeDbRecord | null> {
+    if (this.recoveryTreeRecords.has(orderId)) {
+      return this.recoveryTreeRecords.get(orderId)!;
+    }
+
+    const order = this.orders.get(orderId);
+    if (!order) {
+      return null;
+    }
+
+    const company = this.companies.get(order.companyId);
+    let rootTripRecord: OrderRecoveryTreeDbTripRecord | null = null;
+
+    // Search for root trip belonging to this order
+    for (const trip of this.trips.values()) {
+      if (trip.orderId === orderId) {
+        const driver = this.drivers.get(trip.driverId);
+        rootTripRecord = {
+          id: trip.id,
+          code: trip.code,
+          status: trip.status,
+          outcome: null,
+          driverId: trip.driverId,
+          parentTripId: null,
+          scheduledAt: trip.scheduledAt,
+          startedAt: trip.startedAt ?? null,
+          completedAt: null,
+          endedAt: trip.endedAt ?? null,
+          startLatitude: null,
+          startLongitude: null,
+          endLatitude: null,
+          endLongitude: null,
+          strandedLatitude: null,
+          strandedLongitude: null,
+          requiresRescueDriver: false,
+          interruptionReason: null,
+          interruptedAt: null,
+          dispositionCode: null,
+          cargoStatus: null,
+          notes: trip.notes,
+          closureNote: trip.closureNote,
+          driver: {
+            id: trip.driverId,
+            driverCode: driver?.driverCode ?? 'DRV-UNKNOWN',
+            fullName: driver?.fullName ?? 'Unknown Driver',
+            phone: driver?.phone ?? '',
+            vehicleNumber: driver?.vehicleNumber ?? null,
+          },
+          concerns: [],
+        };
+        break;
+      }
+    }
+
+    return {
+      id: order.id,
+      code: order.code,
+      status: order.status,
+      createdAt: order.createdAt,
+      scheduledAt: order.scheduledAt,
+      pickupAddress: order.pickupAddress,
+      dropAddress: order.dropAddress,
+      pickupLatitude: order.pickupLatitude,
+      pickupLongitude: order.pickupLongitude,
+      dropLatitude: order.dropLatitude,
+      dropLongitude: order.dropLongitude,
+      company: company
+        ? {
+            id: company.id,
+            companyName: company.companyName,
+          }
+        : null,
+      vehicle: null,
+      rootTrip: rootTripRecord,
+      allTrips: rootTripRecord ? [rootTripRecord] : [],
     };
   }
 

@@ -47,6 +47,13 @@ export function createAdminOrdersRouter(
   );
 
   router.get(
+    '/:id/recovery-tree',
+    adminAuth,
+    validateParams(orderIdParamSchema),
+    (req, res, next) => controller.getRecoveryTree(req, res, next)
+  );
+
+  router.get(
     '/triage',
     validateQuery(listTriageOrdersQuerySchema),
     (req, res, next) => controller.getTriageOrders(req, res, next)

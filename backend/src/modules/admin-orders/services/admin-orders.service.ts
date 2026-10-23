@@ -24,6 +24,13 @@ import {
   ListTriageOrdersQueryDto,
   OrderAttemptEventDto,
   OrderAttemptTreeResponseDto,
+  OrderRecoveryTreeResponseDto,
+  OrderRecoveryTreeDbTripRecord,
+  RecoveryTreeNodeDto,
+  RecoveryTimelineEventDto,
+  RecoveryResolutionStatus,
+  RecoveryTreeInterruptionDto,
+  RecoveryTreeConcernDto,
   RegenerateOrderOtpDto,
   RegenerateOrderOtpResponseDto,
   OverrideOtpLockoutDto,
@@ -968,6 +975,484 @@ export class AdminOrdersService implements IAdminOrdersService {
       totalAttempts: attempts.length,
       progression,
       attempts,
+    };
+  }
+
+  /**
+   * Retrieves commercial order recovery lifecycle audit tree and timeline visualizer (ADM-030 / US-067)
+   */
+  public async getOrderRecoveryTree(orderId: string): Promise<OrderRecoveryTreeResponseDto> {
+    // Invariant 1: Throws 404 NotFoundError('Order not found') if order does not exist
+    const record = await this.repo.findOrderRecoveryTree(orderId);
+    if (!record) {
+      throw new NotFoundError('Order not found');
+    }
+
+    const pickupCoords =
+      record.pickupLatitude !== null &&
+      record.pickupLongitude !== null &&
+      record.pickupLatitude !== undefined &&
+      record.pickupLongitude !== undefined
+        ? { latitude: Number(record.pickupLatitude), longitude: Number(record.pickupLongitude) }
+        : null;
+
+    const safeIso = (d: unknown): string => {
+      if (d instanceof Date) return d.toISOString();
+      if (typeof d === 'string' && d.length > 0) {
+        const parsed = new Date(d);
+        if (!isNaN(parsed.getTime())) return parsed.toISOString();
+      }
+      return new Date().toISOString();
+    };
+
+    // Invariant 2: Clean empty tree for orders without dispatched trips
+    if (!record.rootTrip || record.allTrips.length === 0) {
+      return {
+        orderId: record.id,
+        orderCode: record.code,
+        orderStatus: record.status,
+        companyName: record.company?.companyName ?? null,
+        pickupAddress: record.pickupAddress ?? null,
+        dropAddress: record.dropAddress ?? null,
+        totalTrips: 0,
+        totalInterruptions: 0,
+        hasActiveRescue: false,
+        isRecovered: false,
+        resolutionStatus: 'UNINTERRUPTED',
+        finalDeliveryTripCode: null,
+        visualProgression: 'No trips dispatched for this order',
+        summary: 'No trips dispatched for this order',
+        rootTrip: null,
+        timeline: [
+          {
+            type: 'ORDER_CREATED',
+            timestamp: safeIso(record.createdAt),
+            tripCode: null,
+            description: `Order ${record.code} registered in system`,
+            metadata: { orderCode: record.code, status: record.status },
+            coordinates: pickupCoords,
+          },
+        ],
+      };
+    }
+
+    // Invariant 3: Recursive assembly of RecoveryTreeNodeDto tree supporting arbitrary depth chaining
+    const childrenMap = new Map<string, OrderRecoveryTreeDbTripRecord[]>();
+    for (const trip of record.allTrips) {
+      if (trip.parentTripId) {
+        const list = childrenMap.get(trip.parentTripId) || [];
+        list.push(trip);
+        childrenMap.set(trip.parentTripId, list);
+      }
+    }
+
+    const buildInterruptionDto = (trip: OrderRecoveryTreeDbTripRecord): RecoveryTreeInterruptionDto | null => {
+      const isInterrupted =
+        trip.status === 'INTERRUPTED' ||
+        trip.outcome === 'INTERRUPTED' ||
+        Boolean(trip.interruptedAt) ||
+        Boolean(trip.interruptionReason);
+
+      if (!isInterrupted) {
+        return null;
+      }
+
+      const strandedCoords =
+        trip.strandedLatitude !== null &&
+        trip.strandedLongitude !== null &&
+        trip.strandedLatitude !== undefined &&
+        trip.strandedLongitude !== undefined
+          ? { latitude: Number(trip.strandedLatitude), longitude: Number(trip.strandedLongitude) }
+          : null;
+
+      return {
+        interruptedAt: trip.interruptedAt
+          ? safeIso(trip.interruptedAt)
+          : (trip.endedAt ? safeIso(trip.endedAt) : null),
+        reason: trip.interruptionReason ?? null,
+        requiresRescueDriver: Boolean(trip.requiresRescueDriver),
+        strandedCoordinates: strandedCoords,
+        dispositionCode: trip.dispositionCode ?? null,
+        cargoStatus: trip.cargoStatus ?? null,
+      };
+    };
+
+    const buildNode = (
+      trip: OrderRecoveryTreeDbTripRecord,
+      visited: Set<string> = new Set<string>()
+    ): RecoveryTreeNodeDto => {
+      const nextVisited = new Set(visited);
+      nextVisited.add(trip.id);
+
+      const rawChildren = childrenMap.get(trip.id) || [];
+      // Defensive cycle guard: omit any child already present in traversal path
+      const children = rawChildren.filter((child) => !nextVisited.has(child.id));
+
+      // Sort children chronologically by scheduledAt
+      children.sort(
+        (a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime()
+      );
+
+      const concerns: RecoveryTreeConcernDto[] = (trip.concerns || []).map((c) => ({
+        id: c.id,
+        type: c.type,
+        reason: c.reason,
+        description: c.description,
+        status: c.status,
+        createdAt: safeIso(c.createdAt),
+        coordinates:
+          c.latitude !== null &&
+          c.longitude !== null &&
+          c.latitude !== undefined &&
+          c.longitude !== undefined
+            ? { latitude: Number(c.latitude), longitude: Number(c.longitude) }
+            : null,
+      }));
+
+      // Invariant 7: Zero Credential Leakage: deep scrubbing of driver credentials, hashes, and tokens
+      return {
+        tripId: trip.id,
+        tripCode: trip.code,
+        status: trip.status,
+        outcome: trip.outcome ?? null,
+        isRescueTrip: Boolean(trip.parentTripId),
+        parentTripId: trip.parentTripId ?? null,
+        driver: {
+          id: trip.driver.id,
+          driverCode: trip.driver.driverCode,
+          fullName: trip.driver.fullName,
+          phone: trip.driver.phone,
+          vehicleNumber: trip.driver.vehicleNumber ?? null,
+        },
+        scheduledAt: safeIso(trip.scheduledAt),
+        startedAt: trip.startedAt ? safeIso(trip.startedAt) : null,
+        endedAt: trip.endedAt
+          ? safeIso(trip.endedAt)
+          : (trip.completedAt ? safeIso(trip.completedAt) : null),
+        interruption: buildInterruptionDto(trip),
+        concerns,
+        childRescueTrips: children.map((child) => buildNode(child, nextVisited)),
+      };
+    };
+
+    const rootTreeNode = buildNode(record.rootTrip);
+
+    // Invariant 4: Domain metrics calculation
+    const totalTrips = record.allTrips.length;
+    const interruptedTrips = record.allTrips.filter(
+      (t) =>
+        t.status === 'INTERRUPTED' ||
+        t.outcome === 'INTERRUPTED' ||
+        Boolean(t.interruptedAt) ||
+        Boolean(t.interruptionReason)
+    );
+    const totalInterruptions = interruptedTrips.length;
+
+    // Check completed trips
+    const completedTrips = record.allTrips.filter(
+      (t) => t.status === 'CLOSED' || t.outcome === 'COMPLETED'
+    );
+    // Sort completed trips by completedAt or endedAt or scheduledAt desc to find final delivering trip
+    completedTrips.sort((a, b) => {
+      const timeA = new Date(a.completedAt ?? a.endedAt ?? a.scheduledAt).getTime();
+      const timeB = new Date(b.completedAt ?? b.endedAt ?? b.scheduledAt).getTime();
+      return timeB - timeA;
+    });
+
+    const finalDeliveryTrip = completedTrips.length > 0 ? completedTrips[0] : null;
+    const finalDeliveryTripCode = finalDeliveryTrip ? finalDeliveryTrip.code : null;
+
+    // Check active rescue
+    const hasActiveRescue =
+      completedTrips.length === 0 &&
+      (record.allTrips.some(
+        (t) => Boolean(t.parentTripId) && (t.status === 'ASSIGNED' || t.status === 'ONGOING')
+      ) ||
+        record.allTrips.some(
+          (t) =>
+            t.status === 'INTERRUPTED' &&
+            Boolean(t.requiresRescueDriver) &&
+            !record.allTrips.some(
+              (c) =>
+                c.parentTripId === t.id &&
+                (c.status === 'CLOSED' ||
+                  c.outcome === 'COMPLETED' ||
+                  c.status === 'ASSIGNED' ||
+                  c.status === 'ONGOING')
+            )
+        ));
+
+    // Check failed trips
+    const failedTrips = record.allTrips.filter(
+      (t) => t.status === 'FAILED' || t.outcome === 'FAILED'
+    );
+    // Check cancelled trips
+    const cancelledTrips = record.allTrips.filter(
+      (t) => t.status === 'CANCELLED' || t.outcome === 'CANCELLED'
+    );
+
+    // Determine resolutionStatus: 'UNINTERRUPTED' | 'RECOVERED' | 'IN_RESCUE' | 'FAILED' | 'CANCELLED'
+    let resolutionStatus: RecoveryResolutionStatus;
+    let isRecovered = false;
+
+    if (completedTrips.length > 0) {
+      if (totalInterruptions > 0) {
+        resolutionStatus = 'RECOVERED';
+        isRecovered = true;
+      } else {
+        resolutionStatus = 'UNINTERRUPTED';
+        isRecovered = false;
+      }
+    } else if (hasActiveRescue) {
+      resolutionStatus = 'IN_RESCUE';
+      isRecovered = false;
+    } else if (failedTrips.length > 0) {
+      resolutionStatus = 'FAILED';
+      isRecovered = false;
+    } else if (cancelledTrips.length > 0) {
+      resolutionStatus = 'CANCELLED';
+      isRecovered = false;
+    } else if (totalInterruptions > 0) {
+      resolutionStatus = 'IN_RESCUE';
+      isRecovered = false;
+    } else {
+      resolutionStatus = 'UNINTERRUPTED';
+      isRecovered = false;
+    }
+
+    // Invariant 5: Chronological operational timeline synthesis
+    const timeline: RecoveryTimelineEventDto[] = [];
+
+    // 1. ORDER_CREATED
+    timeline.push({
+      type: 'ORDER_CREATED',
+      timestamp: safeIso(record.createdAt),
+      tripCode: null,
+      description: `Order ${record.code} registered in system`,
+      metadata: { orderCode: record.code, status: record.status },
+      coordinates: pickupCoords,
+    });
+
+    for (const trip of record.allTrips) {
+      // 2. TRIP_DISPATCHED
+      timeline.push({
+        type: 'TRIP_DISPATCHED',
+        timestamp: safeIso(trip.scheduledAt),
+        tripCode: trip.code,
+        description: trip.parentTripId
+          ? `Rescue trip ${trip.code} dispatched to driver ${trip.driver.fullName} (${trip.driver.driverCode})`
+          : `Initial trip ${trip.code} dispatched to driver ${trip.driver.fullName} (${trip.driver.driverCode})`,
+        metadata: {
+          tripCode: trip.code,
+          driverId: trip.driver.id,
+          driverName: trip.driver.fullName,
+          driverCode: trip.driver.driverCode,
+          isRescueTrip: Boolean(trip.parentTripId),
+        },
+        coordinates: pickupCoords,
+      });
+
+      // 3. TRIP_STARTED
+      if (trip.startedAt) {
+        const startCoords =
+          trip.startLatitude !== null &&
+          trip.startLongitude !== null &&
+          trip.startLatitude !== undefined &&
+          trip.startLongitude !== undefined
+            ? { latitude: Number(trip.startLatitude), longitude: Number(trip.startLongitude) }
+            : null;
+
+        timeline.push({
+          type: 'TRIP_STARTED',
+          timestamp: safeIso(trip.startedAt),
+          tripCode: trip.code,
+          description: `Trip ${trip.code} started by driver ${trip.driver.fullName}`,
+          metadata: { tripCode: trip.code },
+          coordinates: startCoords,
+        });
+      }
+
+      // 4. CONCERN_RAISED
+      if (trip.concerns && trip.concerns.length > 0) {
+        for (const concern of trip.concerns) {
+          const concernCoords =
+            concern.latitude !== null &&
+            concern.longitude !== null &&
+            concern.latitude !== undefined &&
+            concern.longitude !== undefined
+              ? { latitude: Number(concern.latitude), longitude: Number(concern.longitude) }
+              : null;
+
+          timeline.push({
+            type: 'CONCERN_RAISED',
+            timestamp: safeIso(concern.createdAt),
+            tripCode: trip.code,
+            description: `Concern reported on trip ${trip.code}: ${concern.reason} - ${concern.description}`,
+            metadata: {
+              concernId: concern.id,
+              type: concern.type,
+              reason: concern.reason,
+              status: concern.status,
+            },
+            coordinates: concernCoords,
+          });
+        }
+      }
+
+      // 5. TRIP_INTERRUPTED
+      if (
+        trip.status === 'INTERRUPTED' ||
+        trip.outcome === 'INTERRUPTED' ||
+        Boolean(trip.interruptedAt) ||
+        Boolean(trip.interruptionReason)
+      ) {
+        const interruptedTimestamp = trip.interruptedAt
+          ? safeIso(trip.interruptedAt)
+          : (trip.endedAt ? safeIso(trip.endedAt) : safeIso(trip.scheduledAt));
+
+        const strandedCoords =
+          trip.strandedLatitude !== null &&
+          trip.strandedLongitude !== null &&
+          trip.strandedLatitude !== undefined &&
+          trip.strandedLongitude !== undefined
+            ? { latitude: Number(trip.strandedLatitude), longitude: Number(trip.strandedLongitude) }
+            : null;
+
+        timeline.push({
+          type: 'TRIP_INTERRUPTED',
+          timestamp: interruptedTimestamp,
+          tripCode: trip.code,
+          description: `Trip ${trip.code} interrupted: ${trip.interruptionReason || 'Operational breakdown'}`,
+          metadata: {
+            tripCode: trip.code,
+            reason: trip.interruptionReason,
+            requiresRescueDriver: Boolean(trip.requiresRescueDriver),
+            dispositionCode: trip.dispositionCode,
+            cargoStatus: trip.cargoStatus,
+          },
+          coordinates: strandedCoords,
+        });
+      }
+
+      // 6. TRIP_COMPLETED
+      if (trip.status === 'CLOSED' || trip.outcome === 'COMPLETED' || trip.completedAt) {
+        const completedTimestamp = trip.completedAt
+          ? safeIso(trip.completedAt)
+          : (trip.endedAt ? safeIso(trip.endedAt) : safeIso(trip.scheduledAt));
+
+        const endCoords =
+          trip.endLatitude !== null &&
+          trip.endLongitude !== null &&
+          trip.endLatitude !== undefined &&
+          trip.endLongitude !== undefined
+            ? { latitude: Number(trip.endLatitude), longitude: Number(trip.endLongitude) }
+            : null;
+
+        timeline.push({
+          type: 'TRIP_COMPLETED',
+          timestamp: completedTimestamp,
+          tripCode: trip.code,
+          description: `Trip ${trip.code} successfully completed delivery`,
+          metadata: { tripCode: trip.code, outcome: trip.outcome ?? 'COMPLETED' },
+          coordinates: endCoords,
+        });
+      }
+
+      // 7. TRIP_FAILED
+      if (trip.status === 'FAILED' || trip.outcome === 'FAILED') {
+        const failedTimestamp = trip.endedAt
+          ? safeIso(trip.endedAt)
+          : (trip.interruptedAt ? safeIso(trip.interruptedAt) : safeIso(trip.scheduledAt));
+
+        const strandedCoords =
+          trip.strandedLatitude !== null &&
+          trip.strandedLongitude !== null &&
+          trip.strandedLatitude !== undefined &&
+          trip.strandedLongitude !== undefined
+            ? { latitude: Number(trip.strandedLatitude), longitude: Number(trip.strandedLongitude) }
+            : null;
+
+        timeline.push({
+          type: 'TRIP_FAILED',
+          timestamp: failedTimestamp,
+          tripCode: trip.code,
+          description: `Trip ${trip.code} failed: ${trip.closureNote || trip.interruptionReason || 'Unrecoverable cargo or transport failure'}`,
+          metadata: {
+            tripCode: trip.code,
+            dispositionCode: trip.dispositionCode,
+            cargoStatus: trip.cargoStatus,
+          },
+          coordinates: strandedCoords,
+        });
+      }
+
+      // 8. TRIP_CANCELLED
+      if (trip.status === 'CANCELLED' || trip.outcome === 'CANCELLED') {
+        const cancelledTimestamp = trip.endedAt
+          ? safeIso(trip.endedAt)
+          : safeIso(trip.scheduledAt);
+
+        timeline.push({
+          type: 'TRIP_CANCELLED',
+          timestamp: cancelledTimestamp,
+          tripCode: trip.code,
+          description: `Trip ${trip.code} cancelled (${trip.status})`,
+          metadata: {
+            tripCode: trip.code,
+            dispositionCode: trip.dispositionCode,
+          },
+          coordinates: null,
+        });
+      }
+    }
+
+    // Sort timeline ascending by timestamp
+    timeline.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+
+    // Invariant 6: Visual progression string and executive summary generation
+    const progressionParts: string[] = [];
+    const sortedTripsForProgression = [...record.allTrips].sort(
+      (a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime()
+    );
+
+    for (const trip of sortedTripsForProgression) {
+      const prefix = trip.parentTripId ? '[RESCUE] ' : '';
+      const statusLabel = trip.outcome || trip.status;
+      progressionParts.push(`${prefix}${trip.code} (${statusLabel})`);
+    }
+
+    const visualProgression = progressionParts.join(' -> ');
+
+    let summary: string;
+    if (resolutionStatus === 'UNINTERRUPTED') {
+      summary = `Order executed without interruption by trip ${record.rootTrip.code} (${record.rootTrip.status}).`;
+    } else if (resolutionStatus === 'RECOVERED') {
+      summary = `Order successfully recovered after ${totalInterruptions} interruption(s). Final delivery completed by rescue trip ${finalDeliveryTripCode}.`;
+    } else if (resolutionStatus === 'IN_RESCUE') {
+      summary = `Order is currently undergoing active recovery (${totalInterruptions} interruption(s)). Active rescue operations in progress.`;
+    } else if (resolutionStatus === 'FAILED') {
+      summary = `Order recovery failed after ${totalInterruptions} interruption(s). Delivery could not be fulfilled.`;
+    } else {
+      summary = `Order delivery was cancelled during recovery lifecycle (${totalInterruptions} interruption(s)).`;
+    }
+
+    return {
+      orderId: record.id,
+      orderCode: record.code,
+      orderStatus: record.status,
+      companyName: record.company?.companyName ?? null,
+      pickupAddress: record.pickupAddress ?? null,
+      dropAddress: record.dropAddress ?? null,
+      totalTrips,
+      totalInterruptions,
+      hasActiveRescue,
+      isRecovered,
+      resolutionStatus,
+      finalDeliveryTripCode,
+      visualProgression,
+      summary,
+      rootTrip: rootTreeNode,
+      timeline,
     };
   }
 

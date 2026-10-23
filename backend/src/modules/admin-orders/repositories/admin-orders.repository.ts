@@ -29,6 +29,8 @@ import {
   FindTriageOrdersParams,
   IAdminOrdersRepository,
   OrderAttemptTreeDbRecord,
+  OrderRecoveryTreeDbRecord,
+  OrderRecoveryTreeDbTripRecord,
   RegenerateOrderOtpRepoInput,
   RegenerateOrderOtpResult,
   OverrideOtpLockoutRepoInput,
@@ -908,6 +910,208 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
             })),
           }
         : null,
+    };
+  }
+
+  /**
+   * Retrieves full order recovery lifecycle tree including root trip and descendant rescue trips (ADM-030 / US-067)
+   */
+  public async findOrderRecoveryTree(orderId: string): Promise<OrderRecoveryTreeDbRecord | null> {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        company: {
+          select: {
+            id: true,
+            companyName: true,
+          },
+        },
+        vehicle: {
+          select: {
+            id: true,
+            registrationNumber: true,
+            makeAndModel: true,
+          },
+        },
+      },
+    });
+
+    if (!order) {
+      return null;
+    }
+
+    // Query root trip dispatched for this order
+    const rootTripRaw = await this.prisma.trip.findFirst({
+      where: { orderId: order.id },
+      include: {
+        driver: {
+          select: {
+            id: true,
+            driverCode: true,
+            fullName: true,
+            phone: true,
+            vehicleNumber: true,
+          },
+        },
+        concerns: {
+          orderBy: {
+            createdAt: 'asc',
+          },
+        },
+      },
+    });
+
+    const mapTripRecord = (raw: any): OrderRecoveryTreeDbTripRecord => ({
+      id: raw.id,
+      code: raw.code,
+      status: raw.status,
+      outcome: raw.outcome ?? null,
+      driverId: raw.driverId,
+      parentTripId: raw.parentTripId ?? null,
+      scheduledAt: raw.scheduledAt,
+      startedAt: raw.startedAt ?? null,
+      completedAt: raw.completedAt ?? null,
+      endedAt: raw.endedAt ?? null,
+      startLatitude: raw.startLatitude !== null && raw.startLatitude !== undefined ? Number(raw.startLatitude) : null,
+      startLongitude: raw.startLongitude !== null && raw.startLongitude !== undefined ? Number(raw.startLongitude) : null,
+      endLatitude: raw.endLatitude !== null && raw.endLatitude !== undefined ? Number(raw.endLatitude) : null,
+      endLongitude: raw.endLongitude !== null && raw.endLongitude !== undefined ? Number(raw.endLongitude) : null,
+      strandedLatitude: raw.strandedLatitude !== null && raw.strandedLatitude !== undefined ? Number(raw.strandedLatitude) : null,
+      strandedLongitude: raw.strandedLongitude !== null && raw.strandedLongitude !== undefined ? Number(raw.strandedLongitude) : null,
+      requiresRescueDriver: raw.requiresRescueDriver !== null && raw.requiresRescueDriver !== undefined ? Boolean(raw.requiresRescueDriver) : false,
+      interruptionReason: raw.interruptionReason ?? null,
+      interruptedAt: raw.interruptedAt ?? null,
+      dispositionCode: raw.dispositionCode ?? null,
+      cargoStatus: raw.cargoStatus ?? null,
+      notes: raw.notes ?? null,
+      closureNote: raw.closureNote ?? null,
+      driver: {
+        id: raw.driver.id,
+        driverCode: raw.driver.driverCode,
+        fullName: raw.driver.fullName,
+        phone: raw.driver.phone,
+        vehicleNumber: raw.driver.vehicleNumber ?? null,
+      },
+      concerns: raw.concerns
+        ? raw.concerns.map((c: any) => ({
+            id: c.id,
+            type: c.type,
+            reason: c.reason,
+            description: c.description,
+            status: c.status,
+            createdAt: c.createdAt,
+            latitude: c.latitude !== null && c.latitude !== undefined ? Number(c.latitude) : null,
+            longitude: c.longitude !== null && c.longitude !== undefined ? Number(c.longitude) : null,
+          }))
+        : [],
+    });
+
+    if (!rootTripRaw) {
+      return {
+        id: order.id,
+        code: order.code,
+        status: order.status,
+        createdAt: order.createdAt,
+        scheduledAt: order.scheduledAt,
+        pickupAddress: order.pickupAddress,
+        dropAddress: order.dropAddress,
+        pickupLatitude: order.pickupLatitude !== null && order.pickupLatitude !== undefined ? Number(order.pickupLatitude) : null,
+        pickupLongitude: order.pickupLongitude !== null && order.pickupLongitude !== undefined ? Number(order.pickupLongitude) : null,
+        dropLatitude: order.dropLatitude !== null && order.dropLatitude !== undefined ? Number(order.dropLatitude) : null,
+        dropLongitude: order.dropLongitude !== null && order.dropLongitude !== undefined ? Number(order.dropLongitude) : null,
+        company: order.company
+          ? {
+              id: order.company.id,
+              companyName: order.company.companyName,
+            }
+          : null,
+        vehicle: order.vehicle
+          ? {
+              id: order.vehicle.id,
+              registrationNumber: order.vehicle.registrationNumber,
+              makeAndModel: order.vehicle.makeAndModel,
+            }
+          : null,
+        rootTrip: null,
+        allTrips: [],
+      };
+    }
+
+    const rootTrip = mapTripRecord(rootTripRaw);
+    const allTrips: OrderRecoveryTreeDbTripRecord[] = [rootTrip];
+    const visitedTripIds = new Set<string>([rootTrip.id]);
+    let currentParentIds = [rootTrip.id];
+
+    // Iterative BFS to retrieve all descendant rescue trips
+    while (currentParentIds.length > 0) {
+      const childrenRaw = await this.prisma.trip.findMany({
+        where: {
+          parentTripId: { in: currentParentIds },
+        },
+        include: {
+          driver: {
+            select: {
+              id: true,
+              driverCode: true,
+              fullName: true,
+              phone: true,
+              vehicleNumber: true,
+            },
+          },
+          concerns: {
+            orderBy: {
+              createdAt: 'asc',
+            },
+          },
+        },
+        orderBy: {
+          createdAt: 'asc',
+        },
+      });
+
+      if (childrenRaw.length === 0) {
+        break;
+      }
+
+      const nextParentIds: string[] = [];
+      for (const childRaw of childrenRaw) {
+        if (!visitedTripIds.has(childRaw.id)) {
+          visitedTripIds.add(childRaw.id);
+          const mapped = mapTripRecord(childRaw);
+          allTrips.push(mapped);
+          nextParentIds.push(childRaw.id);
+        }
+      }
+      currentParentIds = nextParentIds;
+    }
+
+    return {
+      id: order.id,
+      code: order.code,
+      status: order.status,
+      createdAt: order.createdAt,
+      scheduledAt: order.scheduledAt,
+      pickupAddress: order.pickupAddress,
+      dropAddress: order.dropAddress,
+      pickupLatitude: order.pickupLatitude !== null && order.pickupLatitude !== undefined ? Number(order.pickupLatitude) : null,
+      pickupLongitude: order.pickupLongitude !== null && order.pickupLongitude !== undefined ? Number(order.pickupLongitude) : null,
+      dropLatitude: order.dropLatitude !== null && order.dropLatitude !== undefined ? Number(order.dropLatitude) : null,
+      dropLongitude: order.dropLongitude !== null && order.dropLongitude !== undefined ? Number(order.dropLongitude) : null,
+      company: order.company
+        ? {
+            id: order.company.id,
+            companyName: order.company.companyName,
+          }
+        : null,
+      vehicle: order.vehicle
+        ? {
+            id: order.vehicle.id,
+            registrationNumber: order.vehicle.registrationNumber,
+            makeAndModel: order.vehicle.makeAndModel,
+          }
+        : null,
+      rootTrip,
+      allTrips,
     };
   }
 

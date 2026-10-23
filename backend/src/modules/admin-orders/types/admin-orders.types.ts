@@ -872,6 +872,7 @@ export interface IAdminOrdersRepository {
     input: ReassignTripRepoInput
   ): Promise<{ trip: AdminTripEntity; newDriver: ReassignedTripDriverDto }>;
   findOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeDbRecord | null>;
+  findOrderRecoveryTree(orderId: string): Promise<OrderRecoveryTreeDbRecord | null>;
   regenerateOrderOtp(orderId: string, input: RegenerateOrderOtpRepoInput): Promise<RegenerateOrderOtpResult>;
   overrideOtpLockout(orderId: string, input: OverrideOtpLockoutRepoInput): Promise<OverrideOtpLockoutResult>;
 }
@@ -1064,6 +1065,7 @@ export interface IAdminOrdersService {
   dispatchOrder(orderId: string, dto: DispatchAdminOrderDto): Promise<DispatchOrderResponseDto>;
   reassignTrip(tripId: string, dto: ReassignTripDto): Promise<ReassignedTripResponseDto>;
   getOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeResponseDto>;
+  getOrderRecoveryTree(orderId: string): Promise<OrderRecoveryTreeResponseDto>;
   regenerateOrderOtp(orderId: string, dto: RegenerateOrderOtpDto, adminId: string): Promise<RegenerateOrderOtpResponseDto>;
   overrideOtpLockout(orderId: string, dto: OverrideOtpLockoutDto, adminId: string): Promise<OverrideOtpLockoutResponseDto>;
 }
@@ -1081,6 +1083,7 @@ export interface IAdminOrdersController {
   dispatchOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   reassignTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
   getOrderAttemptTree(req: Request, res: Response, next: NextFunction): Promise<void>;
+  getRecoveryTree(req: Request, res: Response, next: NextFunction): Promise<void>;
   regenerateOrderOtp(req: Request, res: Response, next: NextFunction): Promise<void>;
   overrideOtpLockout(req: Request, res: Response, next: NextFunction): Promise<void>;
 }
@@ -1191,3 +1194,186 @@ export interface OverrideOtpLockoutResponseDto {
   tripId: string | null;
   tripCode: string | null;
 }
+
+/**
+ * Sanitized driver DTO for recovery tree nodes (ADM-030 / US-067)
+ */
+export interface RecoveryTreeDriverDto {
+  id: string;
+  driverCode: string;
+  fullName: string;
+  phone: string;
+  vehicleNumber?: string | null;
+}
+
+/**
+ * Interruption and rescue requirement details for a trip node (ADM-030 / US-067)
+ */
+export interface RecoveryTreeInterruptionDto {
+  interruptedAt: string | null;
+  reason: string | null;
+  requiresRescueDriver: boolean;
+  strandedCoordinates: {
+    latitude: number;
+    longitude: number;
+  } | null;
+  dispositionCode?: string | null;
+  cargoStatus?: string | null;
+}
+
+/**
+ * Concern raised during a trip in the recovery lifecycle (ADM-030 / US-067)
+ */
+export interface RecoveryTreeConcernDto {
+  id: string;
+  type: string;
+  reason: string;
+  description: string;
+  status: string;
+  createdAt: string;
+  coordinates?: {
+    latitude: number;
+    longitude: number;
+  } | null;
+}
+
+/**
+ * Recursive tree node representing an execution/rescue trip (ADM-030 / US-067)
+ */
+export interface RecoveryTreeNodeDto {
+  tripId: string;
+  tripCode: string;
+  status: string;
+  outcome?: string | null;
+  isRescueTrip: boolean;
+  parentTripId?: string | null;
+  driver: RecoveryTreeDriverDto;
+  scheduledAt: string;
+  startedAt?: string | null;
+  endedAt?: string | null;
+  interruption?: RecoveryTreeInterruptionDto | null;
+  concerns: RecoveryTreeConcernDto[];
+  childRescueTrips: RecoveryTreeNodeDto[];
+}
+
+/**
+ * Chronological lifecycle event across the entire recovery lifecycle (ADM-030 / US-067)
+ */
+export interface RecoveryTimelineEventDto {
+  type: string;
+  timestamp: string;
+  tripCode?: string | null;
+  description: string;
+  metadata?: Record<string, unknown> | null;
+  coordinates?: {
+    latitude: number;
+    longitude: number;
+  } | null;
+}
+
+/**
+ * Operational resolution classification of the recovery tree (ADM-030 / US-067)
+ */
+export type RecoveryResolutionStatus =
+  | 'UNINTERRUPTED'
+  | 'RECOVERED'
+  | 'IN_RESCUE'
+  | 'FAILED'
+  | 'CANCELLED';
+
+/**
+ * Full serialized HTTP response DTO for GET /api/v1/admin/orders/:id/recovery-tree (ADM-030 / US-067)
+ */
+export interface OrderRecoveryTreeResponseDto {
+  orderId: string;
+  orderCode: string;
+  orderStatus: string;
+  companyName: string | null;
+  pickupAddress: string | null;
+  dropAddress: string | null;
+  totalTrips: number;
+  totalInterruptions: number;
+  hasActiveRescue: boolean;
+  isRecovered: boolean;
+  resolutionStatus: RecoveryResolutionStatus;
+  finalDeliveryTripCode: string | null;
+  visualProgression: string;
+  summary: string;
+  rootTrip: RecoveryTreeNodeDto | null;
+  timeline: RecoveryTimelineEventDto[];
+}
+
+/**
+ * Database trip record including driver, concerns, and interruption fields (ADM-030 / US-067)
+ */
+export interface OrderRecoveryTreeDbTripRecord {
+  id: string;
+  code: string;
+  status: string;
+  outcome?: string | null;
+  driverId: string;
+  parentTripId?: string | null;
+  scheduledAt: Date;
+  startedAt?: Date | null;
+  completedAt?: Date | null;
+  endedAt?: Date | null;
+  startLatitude?: number | null;
+  startLongitude?: number | null;
+  endLatitude?: number | null;
+  endLongitude?: number | null;
+  strandedLatitude?: number | null;
+  strandedLongitude?: number | null;
+  requiresRescueDriver?: boolean;
+  interruptionReason?: string | null;
+  interruptedAt?: Date | null;
+  dispositionCode?: string | null;
+  cargoStatus?: string | null;
+  notes?: string | null;
+  closureNote?: string | null;
+  driver: {
+    id: string;
+    driverCode: string;
+    fullName: string;
+    phone: string;
+    vehicleNumber?: string | null;
+  };
+  concerns?: Array<{
+    id: string;
+    type: string;
+    reason: string;
+    description: string;
+    status: string;
+    createdAt: Date;
+    latitude?: number | null;
+    longitude?: number | null;
+  }>;
+}
+
+/**
+ * Repository return type for order recovery tree reconstruction (ADM-030 / US-067)
+ */
+export interface OrderRecoveryTreeDbRecord {
+  id: string;
+  code: string;
+  status: string;
+  createdAt: Date;
+  scheduledAt?: Date | null;
+  pickupAddress?: string | null;
+  dropAddress?: string | null;
+  pickupLatitude?: number | null;
+  pickupLongitude?: number | null;
+  dropLatitude?: number | null;
+  dropLongitude?: number | null;
+  company?: {
+    id: string;
+    companyName: string;
+  } | null;
+  vehicle?: {
+    id: string;
+    registrationNumber: string;
+    makeAndModel: string;
+  } | null;
+  rootTrip: OrderRecoveryTreeDbTripRecord | null;
+  allTrips: OrderRecoveryTreeDbTripRecord[];
+}
+

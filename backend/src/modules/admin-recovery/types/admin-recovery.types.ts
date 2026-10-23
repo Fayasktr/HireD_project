@@ -154,12 +154,58 @@ export interface FailedTripResponseDto {
 }
 
 /**
+ * Operational disposition codes for trip cancellation (ADM-028 / US-064)
+ */
+export type TripDispositionCode =
+  | 'WEATHER'
+  | 'VEHICLE_ISSUE'
+  | 'CLIENT_REQUEST'
+  | 'ACCIDENT'
+  | 'DRIVER_UNAVAILABLE'
+  | 'OPERATIONAL_HALT';
+
+/**
+ * Incoming DTO for Cancel Ongoing Trip (ADM-028 / US-064)
+ */
+export interface CancelTripDto {
+  dispositionCode: TripDispositionCode;
+  notes?: string | null;
+}
+
+/**
+ * Repository input payload for atomic trip cancellation
+ */
+export interface CancelTripRepoInput {
+  adminId: string;
+  dispositionCode: TripDispositionCode;
+  notes?: string | null;
+  auditEntry: string;
+  cancelledAt: Date;
+}
+
+/**
+ * Sanitized JSON Response DTO returned to caller for POST /api/v1/admin/trips/:id/cancel
+ */
+export interface CancelledTripResponseDto {
+  tripId: string;
+  tripCode: string;
+  status: 'CANCELLED';
+  dispositionCode: TripDispositionCode;
+  cancelledAt: string;
+  cancelledBy: string;
+  notes: string | null;
+  orderId: string | null;
+  driverId: string;
+}
+
+/**
  * Abstract Repository interface for Admin Recovery Module (Dependency Inversion)
  */
 export interface IAdminRecoveryRepository {
   findTripById(tripId: string): Promise<AdminTripRecoveryEntity | null>;
   interruptTrip(tripId: string, input: InterruptTripRepoInput): Promise<AdminTripRecoveryEntity>;
   failTrip(tripId: string, input: FailTripRepoInput): Promise<AdminTripRecoveryEntity>;
+  cancelTrip(tripId: string, input: CancelTripRepoInput): Promise<AdminTripRecoveryEntity>;
 }
 
 /**
@@ -168,6 +214,7 @@ export interface IAdminRecoveryRepository {
 export interface IAdminRecoveryService {
   interruptTrip(tripId: string, dto: InterruptTripDto, adminId: string): Promise<InterruptedTripResponseDto>;
   failTrip(tripId: string, dto: FailTripDto, adminId: string): Promise<FailedTripResponseDto>;
+  cancelTrip(tripId: string, dto: CancelTripDto, adminId: string): Promise<CancelledTripResponseDto>;
 }
 
 /**
@@ -176,4 +223,5 @@ export interface IAdminRecoveryService {
 export interface IAdminRecoveryController {
   interruptTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
   failTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
+  cancelTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
 }

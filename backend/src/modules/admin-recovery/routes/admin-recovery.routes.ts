@@ -19,6 +19,7 @@ import {
   tripIdParamSchema,
   interruptTripSchema,
   failTripSchema,
+  cancelTripSchema,
 } from '../validations/admin-recovery.validation.js';
 
 export function createAdminRecoveryRouter(
@@ -50,6 +51,18 @@ export function createAdminRecoveryRouter(
     validateParams(tripIdParamSchema),
     validateBody(failTripSchema),
     (req, res, next) => controller.failTrip(req, res, next)
+  );
+
+  /**
+   * ADM-028 (US-064): Cancel Ongoing Trip with Disposition Code
+   * POST /api/v1/admin/trips/:id/cancel
+   */
+  router.post(
+    '/:id/cancel',
+    adminAuth,
+    validateParams(tripIdParamSchema),
+    validateBody(cancelTripSchema),
+    (req, res, next) => controller.cancelTrip(req, res, next)
   );
 
   return router;

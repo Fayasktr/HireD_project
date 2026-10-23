@@ -14,6 +14,7 @@ import {
   IAdminRecoveryRepository,
   InterruptTripRepoInput,
   FailTripRepoInput,
+  CancelTripRepoInput,
   TripRecoveryStatus,
 } from '../types/admin-recovery.types.js';
 
@@ -155,6 +156,63 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
           cargoStatus: input.cargoStatus,
           interruptionReason: input.reason,
           endedAt: input.failedAt,
+          notes: combinedNotes,
+        },
+        include: {
+          driver: {
+            select: {
+              id: true,
+              fullName: true,
+              phone: true,
+              driverCode: true,
+              vehicleNumber: true,
+            },
+          },
+          order: {
+            select: {
+              id: true,
+              code: true,
+              companyId: true,
+              status: true,
+              contactName: true,
+              contactPhone: true,
+            },
+          },
+        },
+      });
+
+      return this.mapPrismaToEntity(updated);
+    });
+  }
+
+  /**
+   * Executes atomic trip cancellation, sets operational disposition code, and appends audit note
+   */
+  async cancelTrip(
+    tripId: string,
+    input: CancelTripRepoInput
+  ): Promise<AdminTripRecoveryEntity> {
+    return this.prisma.$transaction(async (tx) => {
+      const existingTrip = await tx.trip.findUnique({
+        where: { id: tripId },
+      });
+
+      if (!existingTrip) {
+        throw new Error(`Trip ${tripId} not found during atomic cancellation transaction`);
+      }
+
+      const existingNotes = existingTrip.notes ? existingTrip.notes.trim() : '';
+      const combinedNotes = existingNotes
+        ? `${existingNotes}\n${input.auditEntry}`
+        : input.auditEntry;
+
+      const updated = await tx.trip.update({
+        where: { id: tripId },
+        data: {
+          status: 'CANCELLED' as any,
+          outcome: 'CANCELLED' as any,
+          dispositionCode: input.dispositionCode,
+          endedAt: input.cancelledAt,
           notes: combinedNotes,
         },
         include: {

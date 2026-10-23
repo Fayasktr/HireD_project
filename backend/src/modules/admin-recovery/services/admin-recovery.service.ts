@@ -19,6 +19,10 @@ import {
   FailedTripResponseDto,
   FailTripRepoInput,
   CargoStatus,
+  CancelTripDto,
+  CancelledTripResponseDto,
+  CancelTripRepoInput,
+  TripDispositionCode,
 } from '../types/admin-recovery.types.js';
 import { NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
 
@@ -159,6 +163,68 @@ export class AdminRecoveryService implements IAdminRecoveryService {
       reason: updated.interruptionReason || cleanReason,
       failedAt: endedAtStr,
       failedBy: adminId,
+      notes: updated.notes,
+      orderId: updated.orderId,
+      driverId: updated.driverId,
+    };
+  }
+
+  /**
+   * Cancels an active ongoing, assigned, or interrupted trip with disposition code (ADM-028 / US-064)
+   */
+  async cancelTrip(
+    tripId: string,
+    dto: CancelTripDto,
+    adminId: string
+  ): Promise<CancelledTripResponseDto> {
+    // Invariant 1: Trip Existence Guard
+    const trip = await this.repo.findTripById(tripId);
+    if (!trip) {
+      throw new NotFoundError('Trip not found');
+    }
+
+    // Invariant 2: Lifecycle State Precondition Guard (Must be ONGOING, ASSIGNED, or INTERRUPTED)
+    if (
+      trip.status !== 'ONGOING' &&
+      trip.status !== 'ASSIGNED' &&
+      trip.status !== 'INTERRUPTED'
+    ) {
+      throw new BadRequestError('Only active, assigned, or interrupted trips can be cancelled');
+    }
+
+    const cancelledAt = new Date();
+    const timestampStr = cancelledAt.toISOString();
+
+    const cleanNotes = dto.notes ? dto.notes.trim() : 'N/A';
+
+    // Invariant 3: Audit Trail Entry Construction
+    const auditEntry = `[${timestampStr}] Trip CANCELLED by admin ${adminId}. Disposition code: ${dto.dispositionCode}. Notes: ${cleanNotes}`;
+
+    const repoInput: CancelTripRepoInput = {
+      adminId,
+      dispositionCode: dto.dispositionCode,
+      notes: dto.notes,
+      auditEntry,
+      cancelledAt,
+    };
+
+    const updated = await this.repo.cancelTrip(tripId, repoInput);
+
+    const endedAtStr =
+      updated.endedAt instanceof Date
+        ? updated.endedAt.toISOString()
+        : typeof updated.endedAt === 'string'
+        ? updated.endedAt
+        : timestampStr;
+
+    // Invariant 4: Sanitized Response Construction (Zero Credential Leakage)
+    return {
+      tripId: updated.id,
+      tripCode: updated.code,
+      status: 'CANCELLED',
+      dispositionCode: (updated.dispositionCode as TripDispositionCode) || dto.dispositionCode,
+      cancelledAt: endedAtStr,
+      cancelledBy: adminId,
       notes: updated.notes,
       orderId: updated.orderId,
       driverId: updated.driverId,

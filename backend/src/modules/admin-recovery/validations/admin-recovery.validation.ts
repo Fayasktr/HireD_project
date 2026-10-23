@@ -84,3 +84,34 @@ export const failTripSchema = z
   .strict();
 
 export type FailTripInput = z.infer<typeof failTripSchema>;
+
+/**
+ * Validates request payload for POST /api/v1/admin/trips/:id/cancel (ADM-028 / US-064)
+ */
+export const cancelTripSchema = z
+  .object({
+    dispositionCode: z.enum(
+      [
+        'WEATHER',
+        'VEHICLE_ISSUE',
+        'CLIENT_REQUEST',
+        'ACCIDENT',
+        'DRIVER_UNAVAILABLE',
+        'OPERATIONAL_HALT',
+      ],
+      {
+        required_error: 'Disposition code is required',
+        invalid_type_error:
+          'Disposition code must be one of: WEATHER, VEHICLE_ISSUE, CLIENT_REQUEST, ACCIDENT, DRIVER_UNAVAILABLE, OPERATIONAL_HALT',
+      }
+    ),
+    notes: z
+      .string()
+      .trim()
+      .max(2000, { message: 'Notes must not exceed 2000 characters' })
+      .optional()
+      .nullable(),
+  })
+  .strict();
+
+export type CancelTripInput = z.infer<typeof cancelTripSchema>;

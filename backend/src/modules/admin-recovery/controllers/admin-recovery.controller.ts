@@ -48,4 +48,21 @@ export class AdminRecoveryController implements IAdminRecoveryController {
       next(error);
     }
   }
+
+  /**
+   * Handles POST /api/v1/admin/trips/:id/cancel (ADM-028 / US-064)
+   */
+  async cancelTrip(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const tripId = req.params.id;
+      const user = (req as any).user || res.locals.user;
+      const adminId = user?.id || user?.sub || 'SYSTEM_ADMIN';
+
+      const result = await this.service.cancelTrip(tripId, req.body, adminId);
+
+      sendSuccess(res, result, 'Trip cancelled successfully.', 200, 'success');
+    } catch (error) {
+      next(error);
+    }
+  }
 }

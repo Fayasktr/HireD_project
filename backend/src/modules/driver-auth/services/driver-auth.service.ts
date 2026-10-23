@@ -85,7 +85,7 @@ export class DriverAuthService implements IDriverAuthService {
     // Argon2id protects passwords against modern cracking hardware.
     const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
     const driver = await this.repository.createDriver({ ...dto, email, phone, passwordHash, driverCode: `DRV-${randomUUID().slice(0, 8).toUpperCase()}` });
-    return { driverId: driver.id, status: 'PENDING', nextStep: 'VEHICLE', onboardingToken: await this.tokenIssuer.issue(driver.id) };
+    return { driverId: driver.id, status: 'PENDING', nextStep: 'LOCATION', onboardingToken: await this.tokenIssuer.issue(driver.id) };
   }
   async login(dto: DriverLoginDto, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult> {
     const driver = await this.repository.findByEmail(dto.email.toLowerCase().trim());

@@ -26,3 +26,20 @@ export const updateVehicleSchema = z.object({
   vehicleNumber: z.string().trim().toUpperCase().regex(/^[A-Z]{2}-?\d{1,2}-?[A-Z]{1,3}-?\d{1,4}$/, 'Vehicle number must be a valid Indian registration number'),
   vehicleModel: z.string().trim().min(1).max(150).optional(),
 });
+
+export const updateBankAccountSchema = z.object({
+  accountHolderName: z.string().trim().min(1).max(150),
+  accountNumber: z.string().trim().regex(/^\d{9,18}$/, 'Account number must contain 9 to 18 digits'),
+  ifscCode: z.string().trim().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'IFSC code must be valid'),
+  passbookObjectKey: z.string().min(1).max(512),
+});
+
+export const passbookUploadUrlSchema = z.object({
+  contentType: z.enum(['image/jpeg', 'image/png']),
+});
+
+export const completePassbookUploadSchema = z.object({
+  objectKey: z.string().min(1).max(512),
+  originalFileName: z.string().trim().min(1).max(255),
+  contentType: z.enum(['image/jpeg', 'image/png']),
+});

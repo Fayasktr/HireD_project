@@ -67,7 +67,7 @@ describe('Company vehicles API routes', () => {
     registrationNumber: 'KL-32-AB-1234',
     transmission: 'automatic',
     fuelType: 'diesel',
-    vehicleType: 'suv',
+    vehicleType: 'car',
     isAvailable: true,
   };
   let app: ReturnType<typeof createApp>;

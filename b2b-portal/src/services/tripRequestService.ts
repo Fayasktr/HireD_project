@@ -1,5 +1,6 @@
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
 import { tokenStorage } from './tokenStorage';
+import { notifySessionExpired } from './authService';
 
 /**
  * Payload interface for submitting a corporate trip request.
@@ -226,6 +227,10 @@ export class TripRequestApiError extends Error {
  * Helper to parse backend error responses and construct detailed TripRequestApiError
  */
 function parseApiError(errorData: unknown, statusCode: number, fallbackMsg: string): never {
+  if (statusCode === 401) {
+    notifySessionExpired('Session finished - please login again');
+  }
+
   let message = fallbackMsg;
   let code = 'ERROR';
   let details: ApiValidationErrorDetail[] | null = null;

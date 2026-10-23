@@ -18,6 +18,7 @@ import { useTripRequests, useTripRequestMutations } from '../hooks/useTripReques
 import { useCompanyVehicles } from '../hooks/useVehicles';
 import { useDebounce } from '../hooks/useDebounce';
 import { ROUTES } from '../routes/paths';
+import { QUERY_KEYS } from '../config/queryKeys';
 import { toast } from '../store/useToastStore';
 import {
   TripRequestApiError,
@@ -87,10 +88,12 @@ export const MyRequestsPage: React.FC = () => {
 
   // 1. Fetch live company profile
   const profileQuery = useQuery({
-    queryKey: ['companyProfile', accessToken],
+    queryKey: QUERY_KEYS.profile.byToken(accessToken),
     queryFn: () => getCompanyProfileApi(accessToken!),
     enabled: Boolean(accessToken),
-    retry: 1,
+    retry: false,
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: true,
   });
 
   const activeCompany = profileQuery.data?.data || company;

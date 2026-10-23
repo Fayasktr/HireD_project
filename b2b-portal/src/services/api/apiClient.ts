@@ -12,7 +12,7 @@ export interface RequestOptions extends RequestInit {
  */
 async function parseErrorResponse(response: Response): Promise<AppApiError> {
   if (response.status === 401) {
-    notifySessionExpired('Session finished - please login again');
+    notifySessionExpired();
   }
 
   const contentType = response.headers.get('content-type') || '';
@@ -29,7 +29,7 @@ async function parseErrorResponse(response: Response): Promise<AppApiError> {
 
   let message =
     response.status === 401
-      ? 'Session finished - please login again'
+      ? 'Session expired. Please log in again.'
       : `HTTP ${response.status}: Request failed`;
   let code = 'API_ERROR';
   let details: ApiValidationErrorDetail[] | null = null;

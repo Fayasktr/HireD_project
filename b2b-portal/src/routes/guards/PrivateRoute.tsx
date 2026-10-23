@@ -17,7 +17,7 @@ import type { PrivateRouteProps } from '../types';
  * 
  * In addition to client-side token validity, actively validates the live session
  * against GET /api/v1/company/auth/me. If the session has expired or the endpoint returns
- * an error, warns the user ("Session finished - please login again") and resets the session.
+ * an error, warns the user ("Session expired. Please log in again.") and resets the session.
  */
 export const PrivateRoute: React.FC<PrivateRouteProps> = ({
   children,
@@ -37,7 +37,7 @@ export const PrivateRoute: React.FC<PrivateRouteProps> = ({
   useEffect(() => {
     // If store thinks user is authenticated but token is missing or expired, warn and sync store
     if (!hasActiveToken && isAuthenticated) {
-      notifySessionExpired('Session finished - please login again');
+      notifySessionExpired();
       checkAuthValidity();
     }
   }, [hasActiveToken, isAuthenticated, checkAuthValidity]);

@@ -268,11 +268,13 @@ export async function setupPasswordApi(
 
 let lastSessionExpiredWarning = 0;
 
+export const DEFAULT_SESSION_EXPIRED_MESSAGE = 'Session expired. Please log in again.';
+
 /**
  * Warns the user when an active session has expired or failed,
  * clears local auth credentials, and prompts the user to log in again.
  */
-export function notifySessionExpired(message = 'Session finished - please login again'): void {
+export function notifySessionExpired(message: string = DEFAULT_SESSION_EXPIRED_MESSAGE): void {
   const isAuth = useAuthStore.getState().isAuthenticated || Boolean(tokenStorage.getAccessToken());
   if (!isAuth) {
     return;
@@ -301,7 +303,7 @@ export function notifySessionExpired(message = 'Session finished - please login 
  * Header: Authorization: Bearer <accessToken>
  *
  * If this endpoint returns any error (401, network failure, or API error payload),
- * it warns the user ("Session finished - please login again") and resets the session.
+ * it warns the user ("Session expired. Please log in again.") and resets the session.
  */
 export async function getCompanyProfileApi(
   accessToken: string
@@ -309,8 +311,8 @@ export async function getCompanyProfileApi(
   console.log('[API Service] GET request to profile endpoint:', API_ENDPOINTS.AUTH.ME);
 
   if (!accessToken || !accessToken.trim()) {
-    notifySessionExpired('Session finished - please login again');
-    throw new AuthApiError('Session finished - please login again', 401, 'UNAUTHORIZED');
+    notifySessionExpired();
+    throw new AuthApiError(DEFAULT_SESSION_EXPIRED_MESSAGE, 401, 'UNAUTHORIZED');
   }
 
   try {
@@ -329,19 +331,19 @@ export async function getCompanyProfileApi(
       : await response.text().then((text) => ({ message: text }));
 
     if (!response.ok || data.success === false) {
-      notifySessionExpired('Session finished - please login again');
-      handleApiError(data, response.status, 'Session finished - please login again');
+      notifySessionExpired();
+      handleApiError(data, response.status, DEFAULT_SESSION_EXPIRED_MESSAGE);
     }
 
     return data;
   } catch (error) {
-    notifySessionExpired('Session finished - please login again');
+    notifySessionExpired();
     if (error instanceof AuthApiError) {
       throw error;
     }
 
     throw new AuthApiError(
-      (error as Error).message || 'Session finished - please login again'
+      (error as Error).message || DEFAULT_SESSION_EXPIRED_MESSAGE
     );
   }
 }

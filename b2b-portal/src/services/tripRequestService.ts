@@ -228,7 +228,7 @@ export class TripRequestApiError extends Error {
  */
 function parseApiError(errorData: unknown, statusCode: number, fallbackMsg: string): never {
   if (statusCode === 401) {
-    notifySessionExpired('Session finished - please login again');
+    notifySessionExpired();
   }
 
   let message = fallbackMsg;

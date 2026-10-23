@@ -185,7 +185,7 @@ export async function addCompanyVehicleApi(
 
     // 3. Handle 401 UNAUTHORIZED
     if (response.status === 401 || data.error?.code === 'UNAUTHORIZED') {
-      notifySessionExpired('Session finished - please login again');
+      notifySessionExpired();
       throw new VehicleApiError(
         data.error?.message || 'The Company Access Token is absent, invalid, or expired.',
         401,
@@ -369,7 +369,7 @@ export async function getCompanyVehiclesApi(
 
     // 3. Handle 401 UNAUTHORIZED
     if (response.status === 401 || data.error?.code === 'UNAUTHORIZED') {
-      notifySessionExpired('Session finished - please login again');
+      notifySessionExpired();
       throw new VehicleApiError(
         data.error?.message || 'The Company Access Token is absent, invalid, or expired.',
         401,
@@ -554,7 +554,7 @@ export async function updateCompanyVehicleApi(
 
     // 3. Handle 401 UNAUTHORIZED
     if (response.status === 401 || data.error?.code === 'UNAUTHORIZED') {
-      notifySessionExpired('Session finished - please login again');
+      notifySessionExpired();
       throw new VehicleApiError(
         data.error?.message || 'The Company Access Token is absent, invalid, or expired.',
         401,
@@ -685,7 +685,7 @@ export async function deleteCompanyVehicleApi(
 
     // 3. Handle 401 UNAUTHORIZED
     if (response.status === 401 || data.error?.code === 'UNAUTHORIZED') {
-      notifySessionExpired('Session finished - please login again');
+      notifySessionExpired();
       throw new VehicleApiError(
         data.error?.message || 'The Company Access Token is absent, invalid, or expired.',
         401,

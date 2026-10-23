@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
-import { Search, RefreshCw } from 'lucide-react'
-import { Button } from '@/Components/Ui/Button'
+import { Search } from 'lucide-react'
 import { Input } from '@/Components/Ui/Input'
 import { DriversMetricsCards } from '../Components/DriversMetricsCards'
 import { DriversTable } from '../Components/DriversTable'
@@ -15,7 +14,7 @@ export const DriverDirectoryPage: React.FC = () => {
   const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null)
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false)
 
-  const { data, isLoading, refetch, isFetching } = useDrivers({
+  const { data, isLoading, refetch } = useDrivers({
     search: search.trim() || undefined,
     status: statusFilter !== 'ALL' ? statusFilter : undefined,
     vehicleType: vehicleFilter !== 'ALL' ? vehicleFilter : undefined,
@@ -58,25 +57,11 @@ export const DriverDirectoryPage: React.FC = () => {
   return (
     <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-8">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-text">Driver Fleet Directory</h1>
-          <p className="text-xs text-text-muted mt-1">
-            Monitor active fleet drivers, inspect performance profiles, check availability calendars, and manage account governance.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Button
-            variant="secondary"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="text-xs font-semibold cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${isFetching ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
-        </div>
+      <div>
+        <h1 className="text-2xl font-bold text-text">Driver Fleet Directory</h1>
+        <p className="text-xs text-text-muted mt-1">
+          Monitor active fleet drivers, inspect performance profiles, check availability calendars, and manage account governance.
+        </p>
       </div>
 
       {/* KPI Metrics */}

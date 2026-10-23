@@ -1,7 +1,6 @@
 import React, { useState } from 'react'
 import {
   Search,
-  RefreshCw,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
@@ -35,7 +34,7 @@ export const OrdersPage: React.FC = () => {
   const [reassigningOrder, setReassigningOrder] = useState<Order | null>(null)
   const [editingOrder, setEditingOrder] = useState<Order | null>(null)
 
-  const { data, isLoading, isFetching, refetch } = useOrders({
+  const { data, isLoading, refetch } = useOrders({
     page,
     limit: 10,
     status: statusFilter,
@@ -81,24 +80,8 @@ export const OrdersPage: React.FC = () => {
   return (
     <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-text tracking-tight">Orders Inbox</h1>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="cursor-pointer"
-            title="Refresh Orders"
-          >
-            <RefreshCw className={`w-4 h-4 mr-1.5 ${isFetching ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
-        </div>
+      <div>
+        <h1 className="text-2xl font-bold text-text tracking-tight">Orders Inbox</h1>
       </div>
 
       {/* Metrics Summary Cards */}

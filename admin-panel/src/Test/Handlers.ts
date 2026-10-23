@@ -1084,6 +1084,64 @@ export const handlers = [
     })
   }),
 
+  http.patch(`${COMPANY_ENDPOINTS.COMPANIES}/:id`, async ({ params, request }) => {
+    const { id } = params as { id: string }
+    const body = (await request.clone().json()) as UpdateCompanyPayload
+    const companyIndex = inMemoryCompanies.findIndex((c) => c.id === id)
+
+    if (companyIndex === -1) {
+      return HttpResponse.json(
+        {
+          status: 'error',
+          code: 'NOT_FOUND',
+          message: 'Company not found.',
+        },
+        { status: 404 }
+      )
+    }
+
+    const current = inMemoryCompanies[companyIndex]
+    const legalChanged =
+      (body.name !== undefined && body.name.trim() !== current.name) ||
+      (body.gstin !== undefined && body.gstin.trim().toUpperCase() !== current.gstin)
+
+    if (legalChanged && (!body.auditReason || body.auditReason.trim().length < 10)) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 400,
+          error: {
+            code: 'AUDIT_REASON_REQUIRED',
+            message: 'Audit reason is required when modifying corporate legal name or GSTIN',
+          },
+        },
+        { status: 400 }
+      )
+    }
+
+    const updated: Company = {
+      ...current,
+      name: body.name?.trim() || current.name,
+      gstin: body.gstin?.trim().toUpperCase() || current.gstin,
+      billingAddress: body.billingAddress?.trim() || current.billingAddress,
+      notes: body.notes !== undefined ? body.notes.trim() : current.notes,
+      spoc: {
+        ...current.spoc,
+        name: body.spocName?.trim() || current.spoc.name,
+        email: body.spocEmail?.trim().toLowerCase() || current.spoc.email,
+        phone: body.spocPhone?.trim() || current.spoc.phone,
+      },
+      updatedAt: new Date().toISOString(),
+    }
+
+    inMemoryCompanies[companyIndex] = updated
+
+    return HttpResponse.json({
+      status: 'success',
+      data: updated,
+    })
+  }),
+
   http.patch(`${COMPANY_ENDPOINTS.COMPANIES}/:id/status`, async ({ params, request }) => {
     const { id } = params as { id: string }
     const body = (await request.clone().json()) as UpdateCompanyStatusPayload
@@ -1117,6 +1175,85 @@ export const handlers = [
     const updated: Company = {
       ...inMemoryCompanies[companyIndex],
       status: body.status,
+      updatedAt: new Date().toISOString(),
+    }
+
+    inMemoryCompanies[companyIndex] = updated
+
+    return HttpResponse.json({
+      status: 'success',
+      data: updated,
+    })
+  }),
+
+  http.patch(`${COMPANY_ENDPOINTS.COMPANIES}/:id/splits`, async ({ params, request }) => {
+    const { id } = params as { id: string }
+    const body = (await request.clone().json()) as ScheduleCommissionPayload & { driverSplitPercent?: number; companySplitPercent?: number }
+    const companyIndex = inMemoryCompanies.findIndex((c) => c.id === id)
+
+    if (companyIndex === -1) {
+      return HttpResponse.json(
+        {
+          status: 'error',
+          code: 'NOT_FOUND',
+          message: 'Company not found.',
+        },
+        { status: 404 }
+      )
+    }
+
+    const driverSharePct = body.driverSplitPercent ?? body.driverSharePct
+    const hiredSharePct = body.companySplitPercent ?? body.hiredSharePct
+
+    if (Math.abs(driverSharePct + hiredSharePct - 100) > 0.001) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 400,
+          error: {
+            code: 'INVALID_SPLIT',
+            message: 'Split percentages must sum to exactly 100.00%',
+          },
+        },
+        { status: 400 }
+      )
+    }
+
+    const effTime = body.effectiveFrom ? new Date(body.effectiveFrom).getTime() : NaN
+    if (!isNaN(effTime) && effTime <= Date.now()) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 400,
+          error: {
+            code: 'INVALID_EFFECTIVE_TIME',
+            message: 'Effective timestamp must be in the future',
+          },
+        },
+        { status: 400 }
+      )
+    }
+
+    const newConfig = {
+      id: `cfg_${Date.now()}`,
+      companyId: id,
+      driverSharePct,
+      hiredSharePct,
+      effectiveFrom: body.effectiveFrom || new Date().toISOString(),
+      status: 'SCHEDULED' as const,
+      rationale: body.rationale || 'Commission split update',
+      createdAt: new Date().toISOString(),
+    }
+
+    const history = inMemoryCompanies[companyIndex].commissionHistory || []
+    const updated: Company = {
+      ...inMemoryCompanies[companyIndex],
+      activeCommissionConfig: {
+        ...inMemoryCompanies[companyIndex].activeCommissionConfig,
+        driverSharePct,
+        hiredSharePct,
+      },
+      commissionHistory: [newConfig, ...history],
       updatedAt: new Date().toISOString(),
     }
 

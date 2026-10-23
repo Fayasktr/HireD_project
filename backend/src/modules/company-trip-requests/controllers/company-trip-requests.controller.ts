@@ -57,6 +57,7 @@ export class CompanyTripRequestsController {
       notes: item.notes,
       distanceKm: item.distanceKm,
       etaMinutes: item.etaMinutes,
+      tripStatus: item.assignment?.status ?? null,
       assignment: item.assignment
         ? {
             status: item.assignment.status,

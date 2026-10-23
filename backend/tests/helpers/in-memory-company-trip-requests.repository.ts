@@ -98,6 +98,8 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     const statusCounts: CompanyTripRequestStatusCounts = {
       [OrderStatus.RECEIVED]: 0,
       [OrderStatus.ACCEPTED]: 0,
+      [OrderStatus.DRIVER_ASSIGNED]: 0,
+      [OrderStatus.ONGOING]: 0,
       [OrderStatus.REJECTED]: 0,
       [OrderStatus.CANCELLED]: 0,
       COMPLETED: 0,
@@ -142,7 +144,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       request.companyId === companyId &&
       request.vehicleId === vehicleId &&
       request.scheduledAt?.getTime() === scheduledAt.getTime() &&
-      [OrderStatus.RECEIVED, OrderStatus.ACCEPTED].includes(request.status) &&
+      [OrderStatus.RECEIVED, OrderStatus.ACCEPTED, OrderStatus.DRIVER_ASSIGNED, OrderStatus.ONGOING].includes(request.status) &&
       request.id !== excludeId
     );
 

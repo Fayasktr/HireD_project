@@ -710,7 +710,7 @@ export class AdminReportsService implements IAdminReportsService {
       TripStatus.ASSIGNED,
       TripStatus.ONGOING,
       TripStatus.CLOSED,
-      TripStatus.RELEASED,
+      TripStatus.REASSIGNED,
       TripStatus.MISSED,
       TripStatus.CANCELLED,
     ];
@@ -793,6 +793,8 @@ export class AdminReportsService implements IAdminReportsService {
     const statusList: OrderStatus[] = [
       OrderStatus.RECEIVED,
       OrderStatus.ACCEPTED,
+      OrderStatus.DRIVER_ASSIGNED,
+      OrderStatus.ONGOING,
       OrderStatus.REJECTED,
       OrderStatus.CANCELLED,
       OrderStatus.DRAFT,

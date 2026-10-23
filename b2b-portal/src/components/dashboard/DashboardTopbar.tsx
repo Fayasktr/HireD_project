@@ -96,28 +96,12 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
           <Menu size={20} />
         </button>
 
-        {breadcrumbs && breadcrumbs.length > 0 ? (
-          <div>
-            <nav className="flex items-center gap-1.5 text-xs text-slate-500 font-medium" aria-label="Breadcrumb">
-              {breadcrumbs.map((crumb, idx) => (
-                <React.Fragment key={crumb.label}>
-                  {idx > 0 && <span className="text-slate-300 font-normal">›</span>}
-                  {crumb.active ? (
-                    <span className="font-semibold text-slate-900">{crumb.label}</span>
-                  ) : (
-                    <span className="text-slate-500">{crumb.label}</span>
-                  )}
-                </React.Fragment>
-              ))}
-            </nav>
-            <h1 className="topbar-page-title">{breadcrumbs.find((b) => b.active)?.label ?? resolvedTitle}</h1>
-          </div>
-        ) : (
-          <div>
-            <h1 className="topbar-page-title">{resolvedTitle}</h1>
-            <p className="topbar-page-date">{todayFormatted}</p>
-          </div>
-        )}
+        <div>
+          <h1 className="topbar-page-title">
+            {breadcrumbs?.find((b) => b.active)?.label ?? resolvedTitle}
+          </h1>
+          <p className="topbar-page-date">{todayFormatted}</p>
+        </div>
       </div>
 
       {/* Right: Help SLA, Notifications, User Menu */}

@@ -57,6 +57,7 @@ export interface TripRequestData {
   notes?: string | null;
   distanceKm?: number | null;
   etaMinutes?: number | null;
+  tripStatus?: string;
   assignment?: {
     tripId?: string;
     tripCode?: string;

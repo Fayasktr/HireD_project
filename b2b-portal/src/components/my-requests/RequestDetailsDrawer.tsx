@@ -18,7 +18,7 @@ import {
 import type { TransportationRequestItem } from './myRequestsTypes';
 import { useTripRequestDetails } from '../../hooks/useTripRequests';
 import { mapApiToRequestItem } from './myRequestsData';
-import { canEditRequest } from './requestPolicies';
+import { canEditRequest, canCancelRequest } from './requestPolicies';
 
 export interface RequestDetailsDrawerProps {
   request?: TransportationRequestItem | null;
@@ -144,7 +144,7 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
     window.open(googleMapsUrl, '_blank', 'noopener,noreferrer');
   };
 
-  const isReceived = canEditRequest(request);
+  const canEditOrCancel = canEditRequest(request) || canCancelRequest(request);
 
   return (
     <>
@@ -164,13 +164,21 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
               <h2 className="drawer-title">{refCode} Details</h2>
               <span className={`status-badge-pill ${statusColor}`}>
                 <span
-                  className={`w-1.5 h-1.5 rounded-full ${statusColor === 'blue'
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusColor === 'blue'
                     ? 'bg-blue-600'
-                    : statusColor === 'amber'
-                      ? 'bg-amber-500'
-                      : statusColor === 'rose'
-                        ? 'bg-rose-500'
-                        : 'bg-slate-400'
+                    : statusColor === 'purple'
+                      ? 'bg-purple-600'
+                      : statusColor === 'teal'
+                        ? 'bg-teal-600'
+                        : statusColor === 'indigo'
+                          ? 'bg-indigo-600'
+                          : statusColor === 'amber'
+                            ? 'bg-amber-500'
+                            : statusColor === 'green'
+                              ? 'bg-emerald-500'
+                              : statusColor === 'rose'
+                                ? 'bg-rose-500'
+                                : 'bg-slate-400'
                     }`}
                 />
                 {statusDisplay}
@@ -381,21 +389,41 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
             </div>
             <div className="lifecycle-stepper">
               {lifecycleTimeline.map((step, idx) => (
-                <div key={idx} className="stepper-item">
+                <div key={idx} className={`stepper-item ${step.status}`}>
                   <div className={`stepper-icon-box ${step.status}`}>
                     {step.status === 'completed' ? (
                       <CheckCircle2 size={13} />
                     ) : step.status === 'in_progress' ? (
-                      <span className="w-2 h-2 rounded-full bg-white" />
+                      <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                    ) : step.status === 'cancelled' || step.status === 'rejected' ? (
+                      <XCircle size={13} />
                     ) : (
                       <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
                     )}
                   </div>
                   <div className="stepper-content">
                     <div className="stepper-header-row">
-                      <span className="stepper-title">{step.title}</span>
+                      <span
+                        className={`stepper-title ${step.status === 'cancelled' || step.status === 'rejected'
+                          ? 'text-rose-700 font-bold'
+                          : ''
+                          }`}
+                      >
+                        {step.title}
+                      </span>
                       {step.timestamp && (
-                        <span className="stepper-time font-mono">{step.timestamp}</span>
+                        <span
+                          className={`stepper-time font-mono ${step.status === 'completed'
+                            ? 'stepper-time-completed'
+                            : step.status === 'in_progress'
+                              ? 'stepper-time-active'
+                              : step.status === 'cancelled' || step.status === 'rejected'
+                                ? 'stepper-time-cancelled'
+                                : 'stepper-time-pending'
+                            }`}
+                        >
+                          {step.timestamp}
+                        </span>
                       )}
                     </div>
                     {step.description && (
@@ -408,8 +436,8 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
           </div>
         </div>
 
-        {/* Sticky Drawer Footer - only shown if status is RECEIVED */}
-        {isReceived && (
+        {/* Sticky Drawer Footer - only shown if status is editable/cancellable (RECEIVED or ACCEPTED) */}
+        {canEditOrCancel && (
           <div className="drawer-footer">
             <div className="drawer-footer-actions">
               <button

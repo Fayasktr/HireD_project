@@ -1,0 +1,134 @@
+/**
+ * ==============================================================================
+ * Admin Recovery Domain Types & Interfaces
+ * File: admin-recovery.types.ts
+ *
+ * Implements domain models, DTOs, and contracts for Breakdown, Interruption & Recovery Lifecycle
+ * (PRD Section 5.3 & Epic 11: ADM-026 through ADM-030).
+ * Strictly adheres to GEMINI.md Clean Architecture & Commandment 2 standards.
+ * ==============================================================================
+ */
+
+import { Request, Response, NextFunction } from 'express';
+
+export type TripRecoveryStatus =
+  | 'ASSIGNED'
+  | 'ONGOING'
+  | 'CLOSED'
+  | 'RELEASED'
+  | 'MISSED'
+  | 'CANCELLED'
+  | 'INTERRUPTED'
+  | 'FAILED';
+
+export interface AdminTripRecoveryEntity {
+  id: string;
+  code: string;
+  orderId: string | null;
+  driverId: string;
+  status: TripRecoveryStatus;
+  scheduledAt: Date;
+  startedAt: Date | null;
+  endedAt: Date | null;
+  pickupLatitude: number;
+  pickupLongitude: number;
+  destinationLatitude: number;
+  destinationLongitude: number;
+  pickupAddress: string;
+  dropAddress: string;
+  strandedLatitude: number | null;
+  strandedLongitude: number | null;
+  requiresRescueDriver: boolean;
+  interruptionReason: string | null;
+  interruptedAt: Date | null;
+  dispositionCode: string | null;
+  cargoStatus: string | null;
+  parentTripId: string | null;
+  dropOtp: string | null;
+  notes: string | null;
+  closureNote: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  driver?: {
+    id: string;
+    fullName: string;
+    phone: string;
+    driverCode: string;
+    vehicleNumber?: string | null;
+  } | null;
+  order?: {
+    id: string;
+    code: string;
+    companyId: string | null;
+    status: string;
+    contactName?: string | null;
+    contactPhone?: string | null;
+  } | null;
+}
+
+/**
+ * Incoming DTO for Mark Ongoing Trip as Interrupted (ADM-026 / US-062)
+ */
+export interface InterruptTripDto {
+  reason: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  requiresRescueDriver?: boolean;
+  notes?: string | null;
+}
+
+/**
+ * Repository input payload for atomic trip interruption
+ */
+export interface InterruptTripRepoInput {
+  adminId: string;
+  reason: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  requiresRescueDriver: boolean;
+  notes?: string | null;
+  auditEntry: string;
+  interruptedAt: Date;
+}
+
+/**
+ * Sanitized JSON Response DTO returned to caller for POST /api/v1/admin/trips/:id/interrupt
+ */
+export interface InterruptedTripResponseDto {
+  tripId: string;
+  tripCode: string;
+  status: 'INTERRUPTED';
+  interruptedAt: string;
+  interruptedBy: string;
+  reason: string;
+  strandedCoordinates: {
+    latitude: number;
+    longitude: number;
+  } | null;
+  requiresRescueDriver: boolean;
+  notes: string | null;
+  orderId: string | null;
+  driverId: string;
+}
+
+/**
+ * Abstract Repository interface for Admin Recovery Module (Dependency Inversion)
+ */
+export interface IAdminRecoveryRepository {
+  findTripById(tripId: string): Promise<AdminTripRecoveryEntity | null>;
+  interruptTrip(tripId: string, input: InterruptTripRepoInput): Promise<AdminTripRecoveryEntity>;
+}
+
+/**
+ * Abstract Service interface for Admin Recovery Module (Dependency Inversion)
+ */
+export interface IAdminRecoveryService {
+  interruptTrip(tripId: string, dto: InterruptTripDto, adminId: string): Promise<InterruptedTripResponseDto>;
+}
+
+/**
+ * Abstract Controller interface for Admin Recovery Module (Dependency Inversion)
+ */
+export interface IAdminRecoveryController {
+  interruptTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
+}

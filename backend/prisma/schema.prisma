@@ -66,6 +66,8 @@ enum TripStatus {
   RELEASED
   MISSED
   CANCELLED
+  INTERRUPTED
+  FAILED
 }
 
 enum TripOutcome {
@@ -74,6 +76,8 @@ enum TripOutcome {
   RELEASED
   MISSED
   CANCELLED
+  INTERRUPTED
+  FAILED
 }
 
 enum TripClosedBy {
@@ -283,7 +287,17 @@ model Trip {
   companyShareAmount     Decimal?   @map("company_share_amount") @db.Decimal(12, 2)
   createdAt              DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt              DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  parentTripId           String?    @map("parent_trip_id") @db.Uuid
+  strandedLatitude       Decimal?   @map("stranded_latitude") @db.Decimal(9, 6)
+  strandedLongitude      Decimal?   @map("stranded_longitude") @db.Decimal(9, 6)
+  requiresRescueDriver   Boolean    @default(false) @map("requires_rescue_driver")
+  interruptionReason     String?    @map("interruption_reason") @db.VarChar(500)
+  interruptedAt          DateTime?  @map("interrupted_at") @db.Timestamptz(6)
+  dispositionCode        String?    @map("disposition_code") @db.VarChar(50)
+  cargoStatus            String?    @map("cargo_status") @db.VarChar(50)
 
+  parentTrip             Trip?      @relation("TripRecoveryTree", fields: [parentTripId], references: [id], onDelete: SetNull)
+  rescueTrips            Trip[]     @relation("TripRecoveryTree")
   driver                Driver                     @relation(fields: [driverId], references: [id], onDelete: Restrict)
   order                 Order?                     @relation(fields: [orderId], references: [id], onDelete: SetNull)
   expenses              TripExpense[]
@@ -293,6 +307,7 @@ model Trip {
 
   @@index([driverId, status, scheduledAt])
   @@index([driverId, endedAt, id])
+  @@index([parentTripId])
   @@map("trips")
 }
 

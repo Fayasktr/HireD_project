@@ -1,0 +1,43 @@
+/**
+ * ==============================================================================
+ * Admin Recovery Routes (ADM-026 through ADM-030)
+ * File: src/modules/admin-recovery/routes/admin-recovery.routes.ts
+ *
+ * Implements Express routing definitions for Breakdown, Interruption & Recovery Lifecycle.
+ * Adheres strictly to GEMINI.md Commandment 2 & Full Dot Notation standards.
+ * ==============================================================================
+ */
+
+import { Router } from 'express';
+import { IAdminRecoveryController } from '../types/admin-recovery.types.js';
+import {
+  authenticateAdmin,
+  validateParams,
+  validateBody,
+} from '../middlewares/admin-recovery.middleware.js';
+import {
+  tripIdParamSchema,
+  interruptTripSchema,
+} from '../validations/admin-recovery.validation.js';
+
+export function createAdminRecoveryRouter(
+  controller: IAdminRecoveryController,
+  authMiddleware?: any
+): Router {
+  const router = Router();
+  const adminAuth = authMiddleware || authenticateAdmin();
+
+  /**
+   * ADM-026 (US-062): Mark Ongoing Trip as Interrupted
+   * POST /api/v1/admin/trips/:id/interrupt
+   */
+  router.post(
+    '/:id/interrupt',
+    adminAuth,
+    validateParams(tripIdParamSchema),
+    validateBody(interruptTripSchema),
+    (req, res, next) => controller.interruptTrip(req, res, next)
+  );
+
+  return router;
+}

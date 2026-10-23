@@ -28,6 +28,7 @@ import { createAdminReportsModule, AdminReportsModule } from './modules/admin-re
 import { createAdminOrdersModule, AdminOrdersModule } from './modules/admin-orders/index.js';
 import { createAdminDriversModule, AdminDriversModule } from './modules/admin-drivers/index.js';
 import { createAdminExpensesModule, AdminExpensesModule } from './modules/admin-expenses/index.js';
+import { createAdminRecoveryModule, AdminRecoveryModule } from './modules/admin-recovery/index.js';
 
 export interface AppCustomModules {
   customAuthModule?: AuthModule;
@@ -42,6 +43,7 @@ export interface AppCustomModules {
   customAdminOrdersModule?: AdminOrdersModule;
   customAdminDriversModule?: AdminDriversModule;
   customAdminExpensesModule?: AdminExpensesModule;
+  customAdminRecoveryModule?: AdminRecoveryModule;
 }
 
 export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModules): express.Application {
@@ -125,6 +127,10 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     customModules.customAdminTelemetryModule?.router ?? createAdminTelemetryModule().router
   );
   app.use('/api/v1/admin/trips', adminOrdersModule.tripsRouter);
+  app.use(
+    '/api/v1/admin/trips',
+    customModules.customAdminRecoveryModule?.router ?? createAdminRecoveryModule().router
+  );
 
   app.use(
     '/api/v1/admin/statements',

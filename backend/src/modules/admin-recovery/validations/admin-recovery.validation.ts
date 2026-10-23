@@ -1,0 +1,61 @@
+/**
+ * ==============================================================================
+ * Admin Recovery Domain Validation Schemas
+ * File: admin-recovery.validation.ts
+ *
+ * Implements strict Zod schemas for Admin Trip Recovery & Interruption Lifecycle.
+ * Strictly adheres to Commandment 3 (Defensive Programming & Fail-Closed Boundaries).
+ * ==============================================================================
+ */
+
+import { z } from 'zod';
+
+/**
+ * Validates route parameter :id as a RFC 4122 UUID
+ */
+export const tripIdParamSchema = z
+  .object({
+    id: z.string({ required_error: 'Trip ID is required' }).uuid({
+      message: 'Trip ID must be a valid RFC 4122 UUID',
+    }),
+  })
+  .strict();
+
+export type TripIdParam = z.infer<typeof tripIdParamSchema>;
+
+/**
+ * Validates request payload for POST /api/v1/admin/trips/:id/interrupt (ADM-026 / US-062)
+ */
+export const interruptTripSchema = z
+  .object({
+    reason: z
+      .string({ required_error: 'Interruption reason is required' })
+      .trim()
+      .min(5, { message: 'Interruption reason must be at least 5 characters long' })
+      .max(1000, { message: 'Interruption reason must not exceed 1000 characters' }),
+    latitude: z
+      .number({ invalid_type_error: 'Stranded latitude must be a valid number' })
+      .min(-90, { message: 'Latitude must be between -90 and 90 degrees' })
+      .max(90, { message: 'Latitude must be between -90 and 90 degrees' })
+      .optional()
+      .nullable(),
+    longitude: z
+      .number({ invalid_type_error: 'Stranded longitude must be a valid number' })
+      .min(-180, { message: 'Longitude must be between -180 and 180 degrees' })
+      .max(180, { message: 'Longitude must be between -180 and 180 degrees' })
+      .optional()
+      .nullable(),
+    requiresRescueDriver: z
+      .boolean({ invalid_type_error: 'requiresRescueDriver must be a boolean' })
+      .optional()
+      .default(true),
+    notes: z
+      .string()
+      .trim()
+      .max(2000, { message: 'Notes must not exceed 2000 characters' })
+      .optional()
+      .nullable(),
+  })
+  .strict();
+
+export type InterruptTripInput = z.infer<typeof interruptTripSchema>;

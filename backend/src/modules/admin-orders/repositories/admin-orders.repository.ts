@@ -29,6 +29,8 @@ import {
   FindTriageOrdersParams,
   IAdminOrdersRepository,
   OrderAttemptTreeDbRecord,
+  RegenerateOrderOtpRepoInput,
+  RegenerateOrderOtpResult,
   OrderStatus,
   OrderSource,
   ReassignTripRepoInput,
@@ -906,7 +908,69 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         : null,
     };
   }
+
+  /**
+   * Invalidates existing delivery OTP, synchronizes with linked trip, and records audit note (ADM-024 / US-059)
+   */
+  public async regenerateOrderOtp(
+    orderId: string,
+    input: RegenerateOrderOtpRepoInput
+  ): Promise<RegenerateOrderOtpResult> {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({
+        where: { id: orderId },
+        include: { trip: true },
+      });
+
+      if (!order) {
+        throw new Error('Order not found');
+      }
+
+      // Update order delivery OTP
+      const updatedOrder = await tx.order.update({
+        where: { id: orderId },
+        data: {
+          deliveryOtp: input.newOtp,
+          updatedAt: input.regeneratedAt,
+        },
+      });
+
+      let tripId: string | null = null;
+      let tripCode: string | null = null;
+
+      // If linked trip exists, update dropOtp and append audit entry to notes
+      if (order.trip) {
+        tripId = order.trip.id;
+        tripCode = order.trip.code;
+
+        const currentNotes = order.trip.notes ? `${order.trip.notes}\n` : '';
+        const combinedNotes = `${currentNotes}${input.auditEntry}`.slice(0, 2000);
+
+        await tx.trip.update({
+          where: { id: order.trip.id },
+          data: {
+            dropOtp: input.newOtp,
+            notes: combinedNotes,
+            updatedAt: input.regeneratedAt,
+          },
+        });
+      }
+
+      return {
+        orderId: updatedOrder.id,
+        orderCode: updatedOrder.code,
+        deliveryOtp: input.newOtp,
+        previousOtpInvalidated: true,
+        regeneratedAt: input.regeneratedAt.toISOString(),
+        regeneratedBy: input.adminId,
+        reason: input.reason,
+        tripId,
+        tripCode,
+      };
+    });
+  }
 }
+
 
 
 

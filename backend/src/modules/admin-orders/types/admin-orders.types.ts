@@ -645,6 +645,8 @@ export interface AdminOrderDetailTripDto {
   scheduledAt: string;
   startedAt: string | null;
   completedAt: string | null;
+  notes?: string | null;
+  dropOtp?: string | null;
 }
 
 /**
@@ -870,6 +872,7 @@ export interface IAdminOrdersRepository {
     input: ReassignTripRepoInput
   ): Promise<{ trip: AdminTripEntity; newDriver: ReassignedTripDriverDto }>;
   findOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeDbRecord | null>;
+  regenerateOrderOtp(orderId: string, input: RegenerateOrderOtpRepoInput): Promise<RegenerateOrderOtpResult>;
 }
 
 /**
@@ -1060,6 +1063,7 @@ export interface IAdminOrdersService {
   dispatchOrder(orderId: string, dto: DispatchAdminOrderDto): Promise<DispatchOrderResponseDto>;
   reassignTrip(tripId: string, dto: ReassignTripDto): Promise<ReassignedTripResponseDto>;
   getOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeResponseDto>;
+  regenerateOrderOtp(orderId: string, dto: RegenerateOrderOtpDto, adminId: string): Promise<RegenerateOrderOtpResponseDto>;
 }
 
 /**
@@ -1075,7 +1079,58 @@ export interface IAdminOrdersController {
   dispatchOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   reassignTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
   getOrderAttemptTree(req: Request, res: Response, next: NextFunction): Promise<void>;
+  regenerateOrderOtp(req: Request, res: Response, next: NextFunction): Promise<void>;
 }
 
 
 
+
+/**
+ * Incoming DTO for Delivery OTP Invalidation and Re-issuance (ADM-024 / US-059)
+ */
+export interface RegenerateOrderOtpDto {
+  reason: string;
+  notes?: string | null;
+}
+
+/**
+ * Repository input for atomic OTP regeneration & audit persistence
+ */
+export interface RegenerateOrderOtpRepoInput {
+  newOtp: string;
+  adminId: string;
+  reason: string;
+  notes?: string | null;
+  auditEntry: string;
+  regeneratedAt: Date;
+}
+
+/**
+ * Database result returned by repository upon atomic OTP regeneration
+ */
+export interface RegenerateOrderOtpResult {
+  orderId: string;
+  orderCode: string;
+  deliveryOtp: string;
+  previousOtpInvalidated: boolean;
+  regeneratedAt: string;
+  regeneratedBy: string;
+  reason: string;
+  tripId: string | null;
+  tripCode: string | null;
+}
+
+/**
+ * Sanitized JSON Response DTO returned to caller for POST /api/v1/admin/orders/:id/otp/regenerate
+ */
+export interface RegenerateOrderOtpResponseDto {
+  orderId: string;
+  orderCode: string;
+  deliveryOtp: string;
+  previousOtpInvalidated: boolean;
+  regeneratedAt: string;
+  regeneratedBy: string;
+  reason: string;
+  tripId: string | null;
+  tripCode: string | null;
+}

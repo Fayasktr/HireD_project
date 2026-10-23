@@ -17,6 +17,7 @@ import {
   dispatchAdminOrderSchema,
   listTriageOrdersQuerySchema,
   orderIdParamSchema,
+  regenerateOrderOtpSchema,
   rejectAdminOrderSchema,
 } from '../validations/admin-orders.validation.js';
 import {
@@ -89,6 +90,15 @@ export function createAdminOrdersRouter(
     validateParams(orderIdParamSchema),
     validateBody(dispatchAdminOrderSchema),
     (req, res, next) => controller.dispatchOrder(req, res, next)
+  );
+
+  
+  router.post(
+    '/:id/otp/regenerate',
+    adminAuth,
+    validateParams(orderIdParamSchema),
+    validateBody(regenerateOrderOtpSchema),
+    (req, res, next) => controller.regenerateOrderOtp(req, res, next)
   );
 
   return router;

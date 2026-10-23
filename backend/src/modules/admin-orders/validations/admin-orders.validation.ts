@@ -266,3 +266,27 @@ export type ReassignTripInput = z.infer<typeof reassignTripSchema>;
 
 
 
+
+/**
+ * Strict Zod validation schema for Delivery OTP Invalidation & Re-issuance (ADM-024 / US-059)
+ */
+export const regenerateOrderOtpSchema = z
+  .object({
+    reason: z
+      .string({
+        required_error: 'reason is required',
+        invalid_type_error: 'reason must be a string',
+      })
+      .trim()
+      .min(5, 'reason must be at least 5 characters')
+      .max(1000, 'reason must not exceed 1000 characters'),
+    notes: z
+      .string({ invalid_type_error: 'notes must be a string' })
+      .trim()
+      .max(2000, 'notes must not exceed 2000 characters')
+      .optional()
+      .nullable(),
+  })
+  .strict();
+
+export type RegenerateOrderOtpInput = z.infer<typeof regenerateOrderOtpSchema>;

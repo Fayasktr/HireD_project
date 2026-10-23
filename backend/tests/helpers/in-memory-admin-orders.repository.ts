@@ -26,6 +26,8 @@ import {
   FindTriageOrdersParams,
   IAdminOrdersRepository,
   OrderAttemptTreeDbRecord,
+  RegenerateOrderOtpRepoInput,
+  RegenerateOrderOtpResult,
   OrderStatus,
   ReassignTripRepoInput,
   ReassignedTripDriverDto,
@@ -113,6 +115,8 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     scheduledAt: Date;
     startedAt?: Date | null;
     completedAt?: Date | null;
+    notes?: string | null;
+    dropOtp?: string | null;
   }): void {
     this.detailedTrips.set(orderId, trip);
     this.orderTrips.set(orderId, { status: trip.status });
@@ -125,7 +129,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         driverId: trip.driverId,
         status: trip.status,
         scheduledAt: trip.scheduledAt,
-        notes: null,
+        notes: trip.notes ?? null,
         closureNote: null,
       })
     );
@@ -363,6 +367,8 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
           scheduledAt: detailedTrip.scheduledAt.toISOString(),
           startedAt: detailedTrip.startedAt ? detailedTrip.startedAt.toISOString() : null,
           completedAt: detailedTrip.completedAt ? detailedTrip.completedAt.toISOString() : null,
+          notes: detailedTrip.notes ?? null,
+          dropOtp: detailedTrip.dropOtp ?? null,
         }
       : basicTrip
       ? {
@@ -968,6 +974,101 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       trip: tripRecord,
     };
   }
+
+  public async regenerateOrderOtp(
+    orderId: string,
+    input: RegenerateOrderOtpRepoInput
+  ): Promise<RegenerateOrderOtpResult> {
+    const existing = this.orders.get(orderId);
+    if (!existing) {
+      throw new Error(`Order ${orderId} not found in in-memory repository`);
+    }
+
+    const updated = new AdminOrderEntity({
+      id: existing.id,
+      code: existing.code,
+      status: existing.status,
+      source: existing.source,
+      companyId: existing.companyId,
+      tripType: existing.tripType,
+      pickupAddress: existing.pickupAddress,
+      pickupLatitude: existing.pickupLatitude,
+      pickupLongitude: existing.pickupLongitude,
+      dropAddress: existing.dropAddress,
+      dropLatitude: existing.dropLatitude,
+      dropLongitude: existing.dropLongitude,
+      scheduledAt: existing.scheduledAt,
+      vehicleNeeded: existing.vehicleNeeded,
+      automatic: existing.automatic,
+      isElectric: existing.isElectric,
+      contactName: existing.contactName,
+      contactPhone: existing.contactPhone,
+      notes: existing.notes,
+      distanceKm: existing.distanceKm,
+      etaMinutes: existing.etaMinutes,
+      amount: existing.amount,
+      fareConfirmedAt: existing.fareConfirmedAt,
+      fareConfirmedBy: existing.fareConfirmedBy,
+      fareAdjustmentNote: existing.fareAdjustmentNote,
+      deliveryOtp: input.newOtp,
+      createdAt: existing.createdAt,
+      updatedAt: input.regeneratedAt,
+      rejectionReason: existing.rejectionReason,
+      rejectionNotedAt: existing.rejectionNotedAt,
+    });
+    this.orders.set(orderId, updated);
+
+    let tripId: string | null = null;
+    let tripCode: string | null = null;
+
+    // Check detailedTrips
+    const detailedTrip = this.detailedTrips.get(orderId);
+    if (detailedTrip) {
+      tripId = detailedTrip.id;
+      tripCode = detailedTrip.code;
+      const currentNotes = detailedTrip.notes ? `${detailedTrip.notes}\n` : '';
+      const combinedNotes = `${currentNotes}${input.auditEntry}`.slice(0, 2000);
+      detailedTrip.notes = combinedNotes;
+      detailedTrip.dropOtp = input.newOtp;
+      this.detailedTrips.set(orderId, detailedTrip);
+    }
+
+    // Check trips
+    for (const trip of this.trips.values()) {
+      if (trip.orderId === orderId) {
+        tripId = trip.id;
+        tripCode = trip.code;
+        const currentNotes = trip.notes ? `${trip.notes}\n` : '';
+        const combinedNotes = `${currentNotes}${input.auditEntry}`.slice(0, 2000);
+        this.trips.set(
+          trip.id,
+          new AdminTripEntity({
+            id: trip.id,
+            code: trip.code,
+            orderId: trip.orderId,
+            driverId: trip.driverId,
+            status: trip.status,
+            scheduledAt: trip.scheduledAt,
+            startedAt: trip.startedAt,
+            endedAt: trip.endedAt,
+            notes: combinedNotes,
+            closureNote: trip.closureNote,
+          })
+        );
+        break;
+      }
+    }
+
+    return {
+      orderId: updated.id,
+      orderCode: updated.code,
+      deliveryOtp: input.newOtp,
+      previousOtpInvalidated: true,
+      regeneratedAt: input.regeneratedAt.toISOString(),
+      regeneratedBy: input.adminId,
+      reason: input.reason,
+      tripId,
+      tripCode,
+    };
+  }
 }
-
-

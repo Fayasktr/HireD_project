@@ -174,7 +174,30 @@ export class AdminOrdersController implements IAdminOrdersController {
       next(error);
     }
   }
+
+  /**
+   * Handles POST /api/v1/admin/orders/:id/otp/regenerate
+   * Invalidates delivery OTP, generates fresh 4-digit code, and synchronizes with linked trip (ADM-024 / US-059)
+   */
+  public async regenerateOrderOtp(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const adminId =
+        (req as any).user?.id ||
+        (req as any).user?.sub ||
+        (res.locals as any)?.user?.id ||
+        (res.locals as any)?.user?.sub ||
+        'ADMIN-SYSTEM';
+
+      const result = await this.service.regenerateOrderOtp(id, req.body, adminId);
+
+      sendSuccess(res, result, 'Delivery OTP regenerated and synchronized successfully.', 200, 'success');
+    } catch (error) {
+      next(error);
+    }
+  }
 }
+
 
 
 

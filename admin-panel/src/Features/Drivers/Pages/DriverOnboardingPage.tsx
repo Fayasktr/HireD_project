@@ -42,7 +42,6 @@ export const DriverOnboardingPage: React.FC = () => {
     { id: 'ALL', label: 'All Applications' },
     { id: 'PENDING_REVIEW', label: 'Awaiting Verification' },
     { id: 'CORRECTIONS', label: 'Requires Re-upload' },
-    { id: 'PENDING_ONBOARDING', label: 'Incomplete' },
     { id: 'ACTIVE', label: 'Activated' },
   ]
 
@@ -57,11 +56,7 @@ export const DriverOnboardingPage: React.FC = () => {
       </div>
 
       {/* KPI Metrics */}
-      <DriverOnboardingMetricsCards
-        summary={summary}
-        activeTab={statusFilter}
-        onSelectTab={(tab) => setStatusFilter(tab)}
-      />
+      <DriverOnboardingMetricsCards summary={summary} />
 
       {/* Filter Tabs & Search Bar */}
       <div className="space-y-4">

@@ -65,11 +65,7 @@ export const DriverDirectoryPage: React.FC = () => {
       </div>
 
       {/* KPI Metrics */}
-      <DriversMetricsCards
-        summary={summary}
-        activeTab={statusFilter}
-        onSelectTab={(tab) => setStatusFilter(tab)}
-      />
+      <DriversMetricsCards summary={summary} />
 
       {/* Filter Controls & Search Bar */}
       <div className="space-y-4">

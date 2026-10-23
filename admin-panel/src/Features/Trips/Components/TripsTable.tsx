@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Navigation,
   UserCheck,
+  UserCog,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import type { Trip } from '../Types'
@@ -167,6 +168,18 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                   className="bg-primary hover:bg-primary-dark text-white text-xs font-semibold cursor-pointer shadow-xs"
                 >
                   Assign Driver
+                </Button>
+              )}
+
+              {trip.status === 'ASSIGNED' && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onAssignDriver(trip)}
+                  className="text-xs font-semibold border-purple-200 text-primary hover:bg-purple-50 cursor-pointer shadow-xs"
+                >
+                  <UserCog className="w-3.5 h-3.5 mr-1" />
+                  Reassign Driver
                 </Button>
               )}
 

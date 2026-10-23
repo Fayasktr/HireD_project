@@ -247,4 +247,39 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
       expect(within(updatedCard).getByText('Sunil Kulkarni')).toBeInTheDocument()
     })
   })
+
+  it('reassigns an active driver to an assigned trip from the trips table', async () => {
+    const user = userEvent.setup()
+    renderApp('/trips')
+
+    expect(await screen.findByText('TRP-1001')).toBeInTheDocument()
+
+    // TRP-1001 is already assigned to Rajesh Kumar; click Reassign Driver
+    const card = screen.getByText('TRP-1001').closest('[data-testid^="trip-card"]') as HTMLElement
+    const reassignBtn = within(card).getByRole('button', { name: /Reassign Driver/i })
+    await user.click(reassignBtn)
+
+    // Modal opens with Reassign heading
+    expect(await screen.findByRole('heading', { name: /Reassign Driver to Trip TRP-1001/i })).toBeInTheDocument()
+
+    // Select replacement driver
+    const driverSelect = screen.getByRole('combobox')
+    await waitFor(() => {
+      expect(within(driverSelect).getByText(/Sunil Kulkarni/i)).toBeInTheDocument()
+    })
+    await user.selectOptions(driverSelect, 'drv-101')
+
+    const confirmBtn = screen.getByRole('button', { name: /Confirm Reassignment/i })
+    await user.click(confirmBtn)
+
+    // Modal closes and driver name updates
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /Reassign Driver to Trip TRP-1001/i })).not.toBeInTheDocument()
+    })
+
+    await waitFor(() => {
+      const updatedCard = screen.getByText('TRP-1001').closest('[data-testid^="trip-card"]') as HTMLElement
+      expect(within(updatedCard).getByText('Sunil Kulkarni')).toBeInTheDocument()
+    })
+  })
 })

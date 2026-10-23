@@ -64,8 +64,8 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Assign Driver to Trip ${trip.tripCode}`}
-      description="Select an available active driver from the fleet roster"
+      title={trip.driverId ? `Reassign Driver to Trip ${trip.tripCode}` : `Assign Driver to Trip ${trip.tripCode}`}
+      description={trip.driverId ? `Currently assigned: ${trip.driverName || 'Driver'}. Select replacement driver:` : "Select an available active driver from the fleet roster"}
       className="max-w-md"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -118,7 +118,9 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
             disabled={assignMutation.isPending || !selectedDriverId}
             className="bg-primary hover:bg-primary-dark text-white font-semibold px-4 cursor-pointer"
           >
-            {assignMutation.isPending ? 'Assigning...' : 'Confirm Assignment'}
+            {assignMutation.isPending
+              ? trip.driverId ? 'Reassigning...' : 'Assigning...'
+              : trip.driverId ? 'Confirm Reassignment' : 'Confirm Assignment'}
           </Button>
         </div>
       </form>

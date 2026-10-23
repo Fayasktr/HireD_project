@@ -114,7 +114,8 @@ export const driverApi = {
       }
     } catch (err) {
       if (is404OrNetwork(err)) {
-        let filtered = [...localOnboardingDrivers]
+        // Admin only reviews drivers who completed mobile registration (exclude PENDING_ONBOARDING)
+        let filtered = localOnboardingDrivers.filter((d) => d.status !== 'PENDING_ONBOARDING')
         const search = params?.search?.toLowerCase().trim()
         const status = params?.status?.toUpperCase().trim()
         const page = params?.page || 1

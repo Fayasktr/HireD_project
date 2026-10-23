@@ -196,10 +196,26 @@ export class AdminOrdersController implements IAdminOrdersController {
       next(error);
     }
   }
+
+  /**
+   * Handles POST /api/v1/admin/orders/:id/otp/override-lockout
+   * Overrides OTP failed entry lockout upon telephone consignee verification (ADM-025 / US-061)
+   */
+  public async overrideOtpLockout(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const adminId =
+        (req as any).user?.id ||
+        (req as any).user?.sub ||
+        (res.locals as any)?.user?.id ||
+        (res.locals as any)?.user?.sub ||
+        'ADMIN-SYSTEM';
+
+      const result = await this.service.overrideOtpLockout(id, req.body, adminId);
+
+      sendSuccess(res, result, 'OTP lockout overridden successfully after consignee phone verification.', 200, 'success');
+    } catch (error) {
+      next(error);
+    }
+  }
 }
-
-
-
-
-
-

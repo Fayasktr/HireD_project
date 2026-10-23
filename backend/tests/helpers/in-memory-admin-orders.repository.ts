@@ -28,6 +28,8 @@ import {
   OrderAttemptTreeDbRecord,
   RegenerateOrderOtpRepoInput,
   RegenerateOrderOtpResult,
+  OverrideOtpLockoutRepoInput,
+  OverrideOtpLockoutResult,
   OrderStatus,
   ReassignTripRepoInput,
   ReassignedTripDriverDto,
@@ -1067,6 +1069,67 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       regeneratedAt: input.regeneratedAt.toISOString(),
       regeneratedBy: input.adminId,
       reason: input.reason,
+      tripId,
+      tripCode,
+    };
+  }
+
+  public async overrideOtpLockout(
+    orderId: string,
+    input: OverrideOtpLockoutRepoInput
+  ): Promise<OverrideOtpLockoutResult> {
+    const existing = this.orders.get(orderId);
+    if (!existing) {
+      throw new Error(`Order ${orderId} not found in in-memory repository`);
+    }
+
+    let tripId: string | null = null;
+    let tripCode: string | null = null;
+
+    const detailedTrip = this.detailedTrips.get(orderId);
+    if (detailedTrip) {
+      tripId = detailedTrip.id;
+      tripCode = detailedTrip.code;
+      const currentNotes = detailedTrip.notes ? `${detailedTrip.notes}\n` : '';
+      const combinedNotes = `${currentNotes}${input.auditEntry}`.slice(0, 2000);
+      detailedTrip.notes = combinedNotes;
+      this.detailedTrips.set(orderId, detailedTrip);
+    }
+
+    for (const trip of this.trips.values()) {
+      if (trip.orderId === orderId) {
+        tripId = trip.id;
+        tripCode = trip.code;
+        const currentNotes = trip.notes ? `${trip.notes}\n` : '';
+        const combinedNotes = `${currentNotes}${input.auditEntry}`.slice(0, 2000);
+        this.trips.set(
+          trip.id,
+          new AdminTripEntity({
+            id: trip.id,
+            code: trip.code,
+            orderId: trip.orderId,
+            driverId: trip.driverId,
+            status: trip.status,
+            scheduledAt: trip.scheduledAt,
+            startedAt: trip.startedAt,
+            endedAt: trip.endedAt,
+            notes: combinedNotes,
+            closureNote: trip.closureNote,
+          })
+        );
+        break;
+      }
+    }
+
+    return {
+      orderId: existing.id,
+      orderCode: existing.code,
+      lockoutOverridden: true,
+      telephoneVerified: true,
+      receiverPhone: input.receiverPhone,
+      ticketReference: input.ticketReference ?? null,
+      overriddenAt: input.overriddenAt.toISOString(),
+      overriddenBy: input.adminId,
       tripId,
       tripCode,
     };

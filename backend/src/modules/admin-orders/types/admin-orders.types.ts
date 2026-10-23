@@ -873,6 +873,7 @@ export interface IAdminOrdersRepository {
   ): Promise<{ trip: AdminTripEntity; newDriver: ReassignedTripDriverDto }>;
   findOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeDbRecord | null>;
   regenerateOrderOtp(orderId: string, input: RegenerateOrderOtpRepoInput): Promise<RegenerateOrderOtpResult>;
+  overrideOtpLockout(orderId: string, input: OverrideOtpLockoutRepoInput): Promise<OverrideOtpLockoutResult>;
 }
 
 /**
@@ -1064,6 +1065,7 @@ export interface IAdminOrdersService {
   reassignTrip(tripId: string, dto: ReassignTripDto): Promise<ReassignedTripResponseDto>;
   getOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeResponseDto>;
   regenerateOrderOtp(orderId: string, dto: RegenerateOrderOtpDto, adminId: string): Promise<RegenerateOrderOtpResponseDto>;
+  overrideOtpLockout(orderId: string, dto: OverrideOtpLockoutDto, adminId: string): Promise<OverrideOtpLockoutResponseDto>;
 }
 
 /**
@@ -1080,6 +1082,7 @@ export interface IAdminOrdersController {
   reassignTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
   getOrderAttemptTree(req: Request, res: Response, next: NextFunction): Promise<void>;
   regenerateOrderOtp(req: Request, res: Response, next: NextFunction): Promise<void>;
+  overrideOtpLockout(req: Request, res: Response, next: NextFunction): Promise<void>;
 }
 
 
@@ -1131,6 +1134,60 @@ export interface RegenerateOrderOtpResponseDto {
   regeneratedAt: string;
   regeneratedBy: string;
   reason: string;
+  tripId: string | null;
+  tripCode: string | null;
+}
+
+/**
+ * Incoming DTO for Consignee Telephone Identity Verification & OTP Lockout Emergency Override (ADM-025 / US-061)
+ */
+export interface OverrideOtpLockoutDto {
+  telephoneVerified: boolean;
+  receiverPhone: string;
+  ticketReference?: string | null;
+  notes: string;
+}
+
+/**
+ * Repository input for atomic OTP lockout override & audit persistence
+ */
+export interface OverrideOtpLockoutRepoInput {
+  adminId: string;
+  receiverPhone: string;
+  ticketReference?: string | null;
+  notes: string;
+  auditEntry: string;
+  overriddenAt: Date;
+}
+
+/**
+ * Database result returned by repository upon atomic OTP lockout override
+ */
+export interface OverrideOtpLockoutResult {
+  orderId: string;
+  orderCode: string;
+  lockoutOverridden: boolean;
+  telephoneVerified: boolean;
+  receiverPhone: string;
+  ticketReference: string | null;
+  overriddenAt: string;
+  overriddenBy: string;
+  tripId: string | null;
+  tripCode: string | null;
+}
+
+/**
+ * Sanitized JSON Response DTO returned to caller for POST /api/v1/admin/orders/:id/otp/override-lockout
+ */
+export interface OverrideOtpLockoutResponseDto {
+  orderId: string;
+  orderCode: string;
+  lockoutOverridden: boolean;
+  telephoneVerified: boolean;
+  receiverPhone: string;
+  ticketReference: string | null;
+  overriddenAt: string;
+  overriddenBy: string;
   tripId: string | null;
   tripCode: string | null;
 }

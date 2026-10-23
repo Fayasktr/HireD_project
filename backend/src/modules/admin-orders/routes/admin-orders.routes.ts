@@ -18,6 +18,7 @@ import {
   listTriageOrdersQuerySchema,
   orderIdParamSchema,
   regenerateOrderOtpSchema,
+  overrideOtpLockoutSchema,
   rejectAdminOrderSchema,
 } from '../validations/admin-orders.validation.js';
 import {
@@ -99,6 +100,15 @@ export function createAdminOrdersRouter(
     validateParams(orderIdParamSchema),
     validateBody(regenerateOrderOtpSchema),
     (req, res, next) => controller.regenerateOrderOtp(req, res, next)
+  );
+
+  
+  router.post(
+    '/:id/otp/override-lockout',
+    adminAuth,
+    validateParams(orderIdParamSchema),
+    validateBody(overrideOtpLockoutSchema),
+    (req, res, next) => controller.overrideOtpLockout(req, res, next)
   );
 
   return router;

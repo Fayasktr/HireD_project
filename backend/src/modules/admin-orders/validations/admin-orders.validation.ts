@@ -290,3 +290,39 @@ export const regenerateOrderOtpSchema = z
   .strict();
 
 export type RegenerateOrderOtpInput = z.infer<typeof regenerateOrderOtpSchema>;
+
+/**
+ * Strict Zod validation schema for Telephone Identity Verification & OTP Lockout Override (ADM-025 / US-061)
+ */
+export const overrideOtpLockoutSchema = z
+  .object({
+    telephoneVerified: z.literal(true, {
+      errorMap: () => ({ message: 'telephoneVerified must be explicitly true to perform an emergency override' }),
+    }),
+    receiverPhone: z
+      .string({
+        required_error: 'receiverPhone is required',
+        invalid_type_error: 'receiverPhone must be a string',
+      })
+      .trim()
+      .min(10, 'receiverPhone must be at least 10 characters')
+      .max(20, 'receiverPhone must not exceed 20 characters')
+      .regex(/^\+?[1-9]\d{1,14}$|^[0-9]{10}$/, 'Invalid phone number format'),
+    ticketReference: z
+      .string({ invalid_type_error: 'ticketReference must be a string' })
+      .trim()
+      .max(100, 'ticketReference must not exceed 100 characters')
+      .optional()
+      .nullable(),
+    notes: z
+      .string({
+        required_error: 'notes is required',
+        invalid_type_error: 'notes must be a string',
+      })
+      .trim()
+      .min(10, 'notes must be at least 10 characters detailing verification justification')
+      .max(2000, 'notes must not exceed 2000 characters'),
+  })
+  .strict();
+
+export type OverrideOtpLockoutInput = z.infer<typeof overrideOtpLockoutSchema>;

@@ -31,6 +31,8 @@ import {
   OrderAttemptTreeDbRecord,
   RegenerateOrderOtpRepoInput,
   RegenerateOrderOtpResult,
+  OverrideOtpLockoutRepoInput,
+  OverrideOtpLockoutResult,
   OrderStatus,
   OrderSource,
   ReassignTripRepoInput,
@@ -969,9 +971,55 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       };
     });
   }
+
+  /**
+   * Overrides OTP failed attempt lockout after telephone verification and logs audit note (ADM-025 / US-061)
+   */
+  public async overrideOtpLockout(
+    orderId: string,
+    input: OverrideOtpLockoutRepoInput
+  ): Promise<OverrideOtpLockoutResult> {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({
+        where: { id: orderId },
+        include: { trip: true },
+      });
+
+      if (!order) {
+        throw new Error('Order not found');
+      }
+
+      let tripId: string | null = null;
+      let tripCode: string | null = null;
+
+      if (order.trip) {
+        tripId = order.trip.id;
+        tripCode = order.trip.code;
+
+        const currentNotes = order.trip.notes ? `${order.trip.notes}\n` : '';
+        const combinedNotes = `${currentNotes}${input.auditEntry}`.slice(0, 2000);
+
+        await tx.trip.update({
+          where: { id: order.trip.id },
+          data: {
+            notes: combinedNotes,
+            updatedAt: input.overriddenAt,
+          },
+        });
+      }
+
+      return {
+        orderId: order.id,
+        orderCode: order.code,
+        lockoutOverridden: true,
+        telephoneVerified: true,
+        receiverPhone: input.receiverPhone,
+        ticketReference: input.ticketReference ?? null,
+        overriddenAt: input.overriddenAt.toISOString(),
+        overriddenBy: input.adminId,
+        tripId,
+        tripCode,
+      };
+    });
+  }
 }
-
-
-
-
-

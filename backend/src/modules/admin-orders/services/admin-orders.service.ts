@@ -26,6 +26,8 @@ import {
   OrderAttemptTreeResponseDto,
   RegenerateOrderOtpDto,
   RegenerateOrderOtpResponseDto,
+  OverrideOtpLockoutDto,
+  OverrideOtpLockoutResponseDto,
   OrderDetailsWithSuggestionsDto,
   OrderExecutionAttemptNodeDto,
   OrderStatus,
@@ -1050,10 +1052,82 @@ export class AdminOrdersService implements IAdminOrdersService {
       tripCode: result.tripCode,
     };
   }
+
+  /**
+   * Consignee telephone identity verification & OTP lockout emergency override (ADM-025 / US-061)
+   * - Invariant 1: Order exists (404) and active in-flight or assigned delivery status (400)
+   * - Invariant 2: Explicit telephone verification confirmation (telephoneVerified must be true)
+   * - Invariant 3: Atomic database transaction appending immutable audit log to notes
+   * - Invariant 4: Sanitized JSON response envelope
+   * - Invariant 5: Strict clean architecture separation with zero Express or Prisma leaks
+   */
+  public async overrideOtpLockout(
+    orderId: string,
+    dto: OverrideOtpLockoutDto,
+    adminId: string
+  ): Promise<OverrideOtpLockoutResponseDto> {
+    const order = await this.repo.findOrderDetailsById(orderId);
+    if (!order) {
+      throw new NotFoundError('Order not found');
+    }
+
+    // Invariant 1 (Active Delivery Lifecycle State):
+    const invalidOrderStatuses: OrderStatus[] = [
+      OrderStatus.DRAFT,
+      OrderStatus.RECEIVED,
+      OrderStatus.REJECTED,
+      OrderStatus.CANCELLED,
+    ];
+
+    if (invalidOrderStatuses.includes(order.status)) {
+      throw new BadRequestError('OTP lockout override can only be performed for active in-flight or assigned orders');
+    }
+
+    const terminalTripStatuses = ['CLOSED', 'CANCELLED', 'MISSED', 'RELEASED'];
+    if (order.trip && terminalTripStatuses.includes(order.trip.status)) {
+      throw new BadRequestError('OTP lockout override can only be performed for active in-flight or assigned orders');
+    }
+
+    const isActiveLifecycle =
+      order.status === OrderStatus.ACCEPTED ||
+      (order.trip !== null && (order.trip.status === 'ASSIGNED' || order.trip.status === 'ONGOING'));
+
+    if (!isActiveLifecycle) {
+      throw new BadRequestError('OTP lockout override can only be performed for active in-flight or assigned orders');
+    }
+
+    // Invariant 2: Strict telephone verification confirmation
+    if (dto.telephoneVerified !== true) {
+      throw new BadRequestError('Telephone verification must be completed and confirmed before overriding lockout');
+    }
+
+    // Invariant 3: Immutable audit trail construction
+    const overriddenAt = new Date();
+    const timestampIso = overriddenAt.toISOString();
+    const ticketRef = dto.ticketReference && dto.ticketReference.trim().length > 0 ? dto.ticketReference.trim() : 'N/A';
+    const auditEntry = `[${timestampIso}] OTP lockout emergency override by admin ${adminId}. Telephone verified: true (${dto.receiverPhone.trim()}). Ticket: ${ticketRef}. Notes: ${dto.notes.trim()}`;
+
+    const result = await this.repo.overrideOtpLockout(orderId, {
+      adminId,
+      receiverPhone: dto.receiverPhone.trim(),
+      ticketReference: dto.ticketReference ?? null,
+      notes: dto.notes.trim(),
+      auditEntry,
+      overriddenAt,
+    });
+
+    // Invariant 4: Sanitized Response Envelope
+    return {
+      orderId: result.orderId,
+      orderCode: result.orderCode,
+      lockoutOverridden: true,
+      telephoneVerified: true,
+      receiverPhone: result.receiverPhone,
+      ticketReference: result.ticketReference,
+      overriddenAt: result.overriddenAt,
+      overriddenBy: result.overriddenBy,
+      tripId: result.tripId,
+      tripCode: result.tripCode,
+    };
+  }
 }
-
-
-
-
-
-

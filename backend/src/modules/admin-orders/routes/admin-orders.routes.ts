@@ -19,6 +19,7 @@ import {
   orderIdParamSchema,
   regenerateOrderOtpSchema,
   overrideOtpLockoutSchema,
+  freezeOrderPayrollSchema,
   rejectAdminOrderSchema,
 } from '../validations/admin-orders.validation.js';
 import {
@@ -116,6 +117,14 @@ export function createAdminOrdersRouter(
     validateParams(orderIdParamSchema),
     validateBody(overrideOtpLockoutSchema),
     (req, res, next) => controller.overrideOtpLockout(req, res, next)
+  );
+
+  router.post(
+    '/:id/payroll-freeze',
+    adminAuth,
+    validateParams(orderIdParamSchema),
+    validateBody(freezeOrderPayrollSchema),
+    (req, res, next) => controller.freezeOrderPayroll(req, res, next)
   );
 
   return router;

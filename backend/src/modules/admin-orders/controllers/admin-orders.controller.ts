@@ -233,4 +233,26 @@ export class AdminOrdersController implements IAdminOrdersController {
       next(error);
     }
   }
+
+  /**
+   * Handles POST /api/v1/admin/orders/:id/payroll-freeze
+   * Freezes commercial order amount & revenue snapshot for payroll (ADM-031 / US-068)
+   */
+  public async freezeOrderPayroll(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const adminId =
+        (req as any).user?.id ||
+        (req as any).user?.sub ||
+        (res.locals as any)?.user?.id ||
+        (res.locals as any)?.user?.sub ||
+        'ADMIN-SYSTEM';
+
+      const result = await this.service.freezeOrderPayroll(id, req.body, adminId);
+
+      sendSuccess(res, result, 'Order payroll amount and revenue snapshot frozen successfully.', 200, 'success');
+    } catch (error) {
+      next(error);
+    }
+  }
 }

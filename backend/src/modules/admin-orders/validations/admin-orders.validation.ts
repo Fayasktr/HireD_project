@@ -326,3 +326,19 @@ export const overrideOtpLockoutSchema = z
   .strict();
 
 export type OverrideOtpLockoutInput = z.infer<typeof overrideOtpLockoutSchema>;
+
+/**
+ * Strict Zod validation schema for Commercial Order Payroll Freeze (ADM-031 / US-068)
+ */
+export const freezeOrderPayrollSchema = z
+  .object({
+    notes: z
+      .string({ invalid_type_error: 'notes must be a string' })
+      .trim()
+      .max(1000, 'notes must not exceed 1000 characters')
+      .optional()
+      .nullable(),
+  })
+  .strict();
+
+export type FreezeOrderPayrollInput = z.infer<typeof freezeOrderPayrollSchema>;

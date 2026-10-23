@@ -18,6 +18,10 @@ export enum OrderStatus {
   DRAFT = 'DRAFT',
   RECEIVED = 'RECEIVED',
   ACCEPTED = 'ACCEPTED',
+  ASSIGNED = 'ASSIGNED',
+  ONGOING = 'ONGOING',
+  DELIVERED = 'DELIVERED',
+  CLOSED = 'CLOSED',
   REJECTED = 'REJECTED',
   CANCELLED = 'CANCELLED',
 }
@@ -40,6 +44,8 @@ export interface AdminCompanySummaryDto {
   contactEmail: string;
   contactPhone: string;
   isActive: boolean;
+  driverSplitPercent?: number;
+  companySplitPercent?: number;
 }
 
 /**
@@ -131,6 +137,12 @@ export interface AdminOrderProps {
   deliveryOtp: string | null;
   rejectionReason?: string | null;
   rejectionNotedAt?: Date | null;
+  isPayrollFrozen?: boolean;
+  payrollFrozenAt?: Date | null;
+  payrollFrozenBy?: string | null;
+  frozenDriverShare?: number | null;
+  frozenCompanyShare?: number | null;
+  splitPayoutAllocated?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -169,6 +181,12 @@ export class AdminOrderEntity {
   public get deliveryOtp(): string | null { return this.props.deliveryOtp; }
   public get rejectionReason(): string | null { return this.props.rejectionReason ?? null; }
   public get rejectionNotedAt(): Date | null { return this.props.rejectionNotedAt ?? null; }
+  public get isPayrollFrozen(): boolean { return this.props.isPayrollFrozen ?? false; }
+  public get payrollFrozenAt(): Date | null { return this.props.payrollFrozenAt ?? null; }
+  public get payrollFrozenBy(): string | null { return this.props.payrollFrozenBy ?? null; }
+  public get frozenDriverShare(): number | null { return this.props.frozenDriverShare ?? null; }
+  public get frozenCompanyShare(): number | null { return this.props.frozenCompanyShare ?? null; }
+  public get splitPayoutAllocated(): boolean { return this.props.splitPayoutAllocated ?? false; }
   public get createdAt(): Date { return this.props.createdAt; }
   public get updatedAt(): Date { return this.props.updatedAt; }
 
@@ -875,6 +893,8 @@ export interface IAdminOrdersRepository {
   findOrderRecoveryTree(orderId: string): Promise<OrderRecoveryTreeDbRecord | null>;
   regenerateOrderOtp(orderId: string, input: RegenerateOrderOtpRepoInput): Promise<RegenerateOrderOtpResult>;
   overrideOtpLockout(orderId: string, input: OverrideOtpLockoutRepoInput): Promise<OverrideOtpLockoutResult>;
+  findOrderForPayrollFreeze(orderId: string): Promise<OrderPayrollFreezeDbRecord | null>;
+  freezeOrderPayroll(orderId: string, input: FreezeOrderPayrollRepoInput): Promise<FreezeOrderPayrollResult>;
 }
 
 /**
@@ -1068,6 +1088,7 @@ export interface IAdminOrdersService {
   getOrderRecoveryTree(orderId: string): Promise<OrderRecoveryTreeResponseDto>;
   regenerateOrderOtp(orderId: string, dto: RegenerateOrderOtpDto, adminId: string): Promise<RegenerateOrderOtpResponseDto>;
   overrideOtpLockout(orderId: string, dto: OverrideOtpLockoutDto, adminId: string): Promise<OverrideOtpLockoutResponseDto>;
+  freezeOrderPayroll(orderId: string, dto: FreezeOrderPayrollDto, adminId: string): Promise<FreezeOrderPayrollResponseDto>;
 }
 
 /**
@@ -1086,6 +1107,7 @@ export interface IAdminOrdersController {
   getRecoveryTree(req: Request, res: Response, next: NextFunction): Promise<void>;
   regenerateOrderOtp(req: Request, res: Response, next: NextFunction): Promise<void>;
   overrideOtpLockout(req: Request, res: Response, next: NextFunction): Promise<void>;
+  freezeOrderPayroll(req: Request, res: Response, next: NextFunction): Promise<void>;
 }
 
 
@@ -1377,3 +1399,80 @@ export interface OrderRecoveryTreeDbRecord {
   allTrips: OrderRecoveryTreeDbTripRecord[];
 }
 
+
+/**
+ * Incoming DTO for freezing commercial order amount & revenue snapshot for payroll (ADM-031 / US-068)
+ */
+export interface FreezeOrderPayrollDto {
+  notes?: string | null;
+}
+
+/**
+ * Serialized HTTP JSON Response DTO for payroll freeze operation (ADM-031 / US-068)
+ */
+export interface FreezeOrderPayrollResponseDto {
+  orderId: string;
+  orderCode: string;
+  orderStatus: OrderStatus;
+  amount: number;
+  driverSplitPercent: number;
+  companySplitPercent: number;
+  frozenDriverShare: number;
+  frozenCompanyShare: number;
+  isPayrollFrozen: boolean;
+  payrollFrozenAt: string;
+  payrollFrozenBy: string;
+  notes: string | null;
+}
+
+/**
+ * Database record returned for payroll freeze validation (ADM-031 / US-068)
+ */
+export interface OrderPayrollFreezeDbRecord {
+  id: string;
+  code: string;
+  status: OrderStatus;
+  amount: number | null;
+  isPayrollFrozen: boolean;
+  payrollFrozenAt: Date | null;
+  payrollFrozenBy: string | null;
+  frozenDriverShare: number | null;
+  frozenCompanyShare: number | null;
+  splitPayoutAllocated: boolean;
+  notes: string | null;
+  company: {
+    id: string;
+    companyName: string;
+    driverSplitPercent: number;
+    companySplitPercent: number;
+  } | null;
+}
+
+/**
+ * Repository input for atomic order payroll freeze & revenue snapshot persistence (ADM-031 / US-068)
+ */
+export interface FreezeOrderPayrollRepoInput {
+  adminId: string;
+  frozenDriverShare: number;
+  frozenCompanyShare: number;
+  frozenAt: Date;
+  auditNote: string;
+}
+
+/**
+ * Database result returned by repository upon atomic payroll freeze (ADM-031 / US-068)
+ */
+export interface FreezeOrderPayrollResult {
+  orderId: string;
+  orderCode: string;
+  orderStatus: OrderStatus;
+  amount: number;
+  driverSplitPercent: number;
+  companySplitPercent: number;
+  frozenDriverShare: number;
+  frozenCompanyShare: number;
+  isPayrollFrozen: boolean;
+  payrollFrozenAt: string;
+  payrollFrozenBy: string;
+  notes: string | null;
+}

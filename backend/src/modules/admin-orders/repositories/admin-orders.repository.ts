@@ -35,6 +35,9 @@ import {
   RegenerateOrderOtpResult,
   OverrideOtpLockoutRepoInput,
   OverrideOtpLockoutResult,
+  OrderPayrollFreezeDbRecord,
+  FreezeOrderPayrollRepoInput,
+  FreezeOrderPayrollResult,
   OrderStatus,
   OrderSource,
   ReassignTripRepoInput,
@@ -83,6 +86,12 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       deliveryOtp: record.deliveryOtp,
       rejectionReason: record.rejectionReason,
       rejectionNotedAt: record.rejectionNotedAt,
+      isPayrollFrozen: record.isPayrollFrozen,
+      payrollFrozenAt: record.payrollFrozenAt,
+      payrollFrozenBy: record.payrollFrozenBy,
+      frozenDriverShare: record.frozenDriverShare !== null ? Number(record.frozenDriverShare) : null,
+      frozenCompanyShare: record.frozenCompanyShare !== null ? Number(record.frozenCompanyShare) : null,
+      splitPayoutAllocated: record.splitPayoutAllocated,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
     });
@@ -1223,6 +1232,105 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         overriddenBy: input.adminId,
         tripId,
         tripCode,
+      };
+    });
+  }
+
+  /**
+   * Retrieves an order and its corporate company split configuration for payroll freeze validation (ADM-031 / US-068)
+   */
+  public async findOrderForPayrollFreeze(orderId: string): Promise<OrderPayrollFreezeDbRecord | null> {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        company: {
+          select: {
+            id: true,
+            companyName: true,
+            driverSplitPercent: true,
+            companySplitPercent: true,
+          },
+        },
+      },
+    });
+
+    if (!order) {
+      return null;
+    }
+
+    return {
+      id: order.id,
+      code: order.code,
+      status: order.status as OrderStatus,
+      amount: order.amount !== null ? Number(order.amount) : null,
+      isPayrollFrozen: order.isPayrollFrozen,
+      payrollFrozenAt: order.payrollFrozenAt,
+      payrollFrozenBy: order.payrollFrozenBy,
+      frozenDriverShare: order.frozenDriverShare !== null ? Number(order.frozenDriverShare) : null,
+      frozenCompanyShare: order.frozenCompanyShare !== null ? Number(order.frozenCompanyShare) : null,
+      splitPayoutAllocated: order.splitPayoutAllocated,
+      notes: order.notes,
+      company: order.company
+        ? {
+            id: order.company.id,
+            companyName: order.company.companyName,
+            driverSplitPercent: Number(order.company.driverSplitPercent),
+            companySplitPercent: Number(order.company.companySplitPercent),
+          }
+        : null,
+    };
+  }
+
+  /**
+   * Atomically freezes order payroll amounts and appends audit note to notes log (ADM-031 / US-068)
+   */
+  public async freezeOrderPayroll(
+    orderId: string,
+    input: FreezeOrderPayrollRepoInput
+  ): Promise<FreezeOrderPayrollResult> {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({
+        where: { id: orderId },
+        include: {
+          company: true,
+        },
+      });
+
+      if (!order) {
+        throw new Error('Order not found');
+      }
+
+      const currentNotes = order.notes ? `${order.notes}\n` : '';
+      const combinedNotes = `${currentNotes}${input.auditNote}`.slice(0, 2000);
+
+      const updated = await tx.order.update({
+        where: { id: orderId },
+        data: {
+          isPayrollFrozen: true,
+          payrollFrozenAt: input.frozenAt,
+          payrollFrozenBy: input.adminId,
+          frozenDriverShare: input.frozenDriverShare,
+          frozenCompanyShare: input.frozenCompanyShare,
+          notes: combinedNotes,
+        },
+        include: {
+          company: true,
+        },
+      });
+
+      return {
+        orderId: updated.id,
+        orderCode: updated.code,
+        orderStatus: updated.status as OrderStatus,
+        amount: Number(updated.amount),
+        driverSplitPercent: updated.company ? Number(updated.company.driverSplitPercent) : 0,
+        companySplitPercent: updated.company ? Number(updated.company.companySplitPercent) : 0,
+        frozenDriverShare: Number(updated.frozenDriverShare),
+        frozenCompanyShare: Number(updated.frozenCompanyShare),
+        isPayrollFrozen: updated.isPayrollFrozen,
+        payrollFrozenAt: updated.payrollFrozenAt ? updated.payrollFrozenAt.toISOString() : input.frozenAt.toISOString(),
+        payrollFrozenBy: updated.payrollFrozenBy ?? input.adminId,
+        notes: updated.notes,
       };
     });
   }

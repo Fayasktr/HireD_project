@@ -35,6 +35,8 @@ import {
   RegenerateOrderOtpResponseDto,
   OverrideOtpLockoutDto,
   OverrideOtpLockoutResponseDto,
+  FreezeOrderPayrollDto,
+  FreezeOrderPayrollResponseDto,
   OrderDetailsWithSuggestionsDto,
   OrderExecutionAttemptNodeDto,
   OrderStatus,
@@ -1613,6 +1615,83 @@ export class AdminOrdersService implements IAdminOrdersService {
       overriddenBy: result.overriddenBy,
       tripId: result.tripId,
       tripCode: result.tripCode,
+    };
+  }
+
+  /**
+   * Freezes commercial order amount & revenue snapshot for payroll (ADM-031 / US-068)
+   */
+  public async freezeOrderPayroll(
+    orderId: string,
+    dto: FreezeOrderPayrollDto,
+    adminId: string
+  ): Promise<FreezeOrderPayrollResponseDto> {
+    // Invariant 1: Order exists
+    const order = await this.repo.findOrderForPayrollFreeze(orderId);
+    if (!order) {
+      throw new NotFoundError('Order not found');
+    }
+
+    // Invariant 2: Order status checks
+    if (order.status === OrderStatus.CANCELLED) {
+      throw new BadRequestError('Cannot freeze payroll for a cancelled order');
+    }
+
+    if (order.status !== OrderStatus.DELIVERED && order.status !== OrderStatus.CLOSED) {
+      throw new BadRequestError('Payroll amount can only be frozen for delivered or closed orders');
+    }
+
+    // Invariant 3: Confirmed fare amount
+    if (order.amount === null || order.amount === undefined || order.amount <= 0) {
+      throw new BadRequestError('Order does not have a confirmed fare amount');
+    }
+
+    // Invariant 4: Corporate client company association
+    if (!order.company) {
+      throw new BadRequestError('Order is not associated with a corporate client company');
+    }
+
+    // Invariant 5: Immutability / Idempotency
+    if (order.isPayrollFrozen) {
+      throw new BadRequestError('Order payroll amount has already been frozen');
+    }
+
+    // Invariant 6: Penny conservation math
+    const amount = Number(order.amount);
+    const driverSplitPercent = order.company.driverSplitPercent ?? 70;
+    const companySplitPercent = order.company.companySplitPercent ?? 30;
+
+    const driverShare = Number((amount * (driverSplitPercent / 100)).toFixed(2));
+    const companyShare = Number((amount - driverShare).toFixed(2));
+
+    // Invariant 7: Atomic repository call with audit note formatting
+    const frozenAt = new Date();
+    const timestampIso = frozenAt.toISOString();
+    const trimmedNotes = dto.notes && dto.notes.trim().length > 0 ? dto.notes.trim() : null;
+    const auditNote = `[${timestampIso}] Payroll frozen by admin ${adminId}. Driver share: ₹${driverShare.toFixed(2)} (${driverSplitPercent}%), Company share: ₹${companyShare.toFixed(2)} (${companySplitPercent}%). Total fare: ₹${amount.toFixed(2)}.${trimmedNotes ? ` Notes: ${trimmedNotes}` : ''}`;
+
+    const result = await this.repo.freezeOrderPayroll(orderId, {
+      adminId,
+      frozenDriverShare: driverShare,
+      frozenCompanyShare: companyShare,
+      frozenAt,
+      auditNote,
+    });
+
+    // Invariant 8: Returns sanitized response DTO
+    return {
+      orderId: result.orderId,
+      orderCode: result.orderCode,
+      orderStatus: result.orderStatus,
+      amount: result.amount,
+      driverSplitPercent: result.driverSplitPercent,
+      companySplitPercent: result.companySplitPercent,
+      frozenDriverShare: result.frozenDriverShare,
+      frozenCompanyShare: result.frozenCompanyShare,
+      isPayrollFrozen: result.isPayrollFrozen,
+      payrollFrozenAt: result.payrollFrozenAt,
+      payrollFrozenBy: result.payrollFrozenBy,
+      notes: result.notes,
     };
   }
 }

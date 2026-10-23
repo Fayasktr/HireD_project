@@ -32,6 +32,9 @@ import {
   RegenerateOrderOtpResult,
   OverrideOtpLockoutRepoInput,
   OverrideOtpLockoutResult,
+  OrderPayrollFreezeDbRecord,
+  FreezeOrderPayrollRepoInput,
+  FreezeOrderPayrollResult,
   OrderStatus,
   ReassignTripRepoInput,
   ReassignedTripDriverDto,
@@ -1218,6 +1221,110 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       overriddenBy: input.adminId,
       tripId,
       tripCode,
+    };
+  }
+
+  public async findOrderForPayrollFreeze(orderId: string): Promise<OrderPayrollFreezeDbRecord | null> {
+    const order = this.orders.get(orderId);
+    if (!order) {
+      return null;
+    }
+
+    const company = this.companies.get(order.companyId);
+
+    return {
+      id: order.id,
+      code: order.code,
+      status: order.status,
+      amount: order.amount,
+      isPayrollFrozen: order.isPayrollFrozen,
+      payrollFrozenAt: order.payrollFrozenAt,
+      payrollFrozenBy: order.payrollFrozenBy,
+      frozenDriverShare: order.frozenDriverShare,
+      frozenCompanyShare: order.frozenCompanyShare,
+      splitPayoutAllocated: order.splitPayoutAllocated,
+      notes: order.notes,
+      company: company
+        ? {
+            id: company.id,
+            companyName: company.companyName,
+            driverSplitPercent: company.driverSplitPercent ?? 70,
+            companySplitPercent: company.companySplitPercent ?? 30,
+          }
+        : null,
+    };
+  }
+
+  public async freezeOrderPayroll(
+    orderId: string,
+    input: FreezeOrderPayrollRepoInput
+  ): Promise<FreezeOrderPayrollResult> {
+    const existing = this.orders.get(orderId);
+    if (!existing) {
+      throw new Error(`Order ${orderId} not found in in-memory repository`);
+    }
+
+    const company = this.companies.get(existing.companyId);
+    const driverSplitPercent = company?.driverSplitPercent ?? 70;
+    const companySplitPercent = company?.companySplitPercent ?? 30;
+
+    const currentNotes = existing.notes ? `${existing.notes}\n` : '';
+    const combinedNotes = `${currentNotes}${input.auditNote}`.slice(0, 2000);
+
+    const updated = new AdminOrderEntity({
+      id: existing.id,
+      code: existing.code,
+      status: existing.status,
+      source: existing.source,
+      companyId: existing.companyId,
+      tripType: existing.tripType,
+      pickupAddress: existing.pickupAddress,
+      pickupLatitude: existing.pickupLatitude,
+      pickupLongitude: existing.pickupLongitude,
+      dropAddress: existing.dropAddress,
+      dropLatitude: existing.dropLatitude,
+      dropLongitude: existing.dropLongitude,
+      scheduledAt: existing.scheduledAt,
+      vehicleNeeded: existing.vehicleNeeded,
+      automatic: existing.automatic,
+      isElectric: existing.isElectric,
+      contactName: existing.contactName,
+      contactPhone: existing.contactPhone,
+      notes: combinedNotes,
+      distanceKm: existing.distanceKm,
+      etaMinutes: existing.etaMinutes,
+      amount: existing.amount,
+      fareConfirmedAt: existing.fareConfirmedAt,
+      fareConfirmedBy: existing.fareConfirmedBy,
+      fareAdjustmentNote: existing.fareAdjustmentNote,
+      deliveryOtp: existing.deliveryOtp,
+      rejectionReason: existing.rejectionReason,
+      rejectionNotedAt: existing.rejectionNotedAt,
+      isPayrollFrozen: true,
+      payrollFrozenAt: input.frozenAt,
+      payrollFrozenBy: input.adminId,
+      frozenDriverShare: input.frozenDriverShare,
+      frozenCompanyShare: input.frozenCompanyShare,
+      splitPayoutAllocated: existing.splitPayoutAllocated,
+      createdAt: existing.createdAt,
+      updatedAt: input.frozenAt,
+    });
+
+    this.orders.set(orderId, updated);
+
+    return {
+      orderId: updated.id,
+      orderCode: updated.code,
+      orderStatus: updated.status,
+      amount: updated.amount !== null ? Number(updated.amount) : 0,
+      driverSplitPercent,
+      companySplitPercent,
+      frozenDriverShare: input.frozenDriverShare,
+      frozenCompanyShare: input.frozenCompanyShare,
+      isPayrollFrozen: true,
+      payrollFrozenAt: input.frozenAt.toISOString(),
+      payrollFrozenBy: input.adminId,
+      notes: combinedNotes,
     };
   }
 }

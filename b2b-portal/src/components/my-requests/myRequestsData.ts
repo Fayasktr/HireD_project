@@ -324,10 +324,10 @@ export const STATUS_TAB_TO_API_STATUS: Record<string, string | undefined> = {
   ALL: undefined,
   PENDING_REVIEW: 'RECEIVED',
   IN_PROGRESS: 'ACCEPTED',
+  COMPLETED: 'COMPLETED',
   REJECTED: 'REJECTED',
   CANCELLED: 'CANCELLED',
   DRIVER_ASSIGNED: 'ACCEPTED', // alias for backward compatibility
-  COMPLETED: undefined,
   DRAFT: undefined,
 };
 
@@ -376,27 +376,27 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
   const formattedScheduled = isToday
     ? `Today, ${new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false }).format(scheduledDate)}`
     : new Intl.DateTimeFormat('en-IN', {
-        day: 'numeric',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      }).format(scheduledDate);
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(scheduledDate);
 
   const formattedScheduledFull = isNaN(scheduledDate.getTime())
     ? 'Flexible Timing'
     : new Intl.DateTimeFormat('en-IN', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }).format(scheduledDate);
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(scheduledDate);
 
   const pickup = item.pickupAddress || 'Corporate Pickup Location';
   const drop = item.dropAddress || 'Corporate Drop-off Location';
   const vehicleName = item.vehicleMakeAndModel
     ? item.vehicleMakeAndModel
     : item.vehicleType
-    ? item.vehicleType.charAt(0).toUpperCase() + item.vehicleType.slice(1)
-    : 'Executive Vehicle';
+      ? item.vehicleType.charAt(0).toUpperCase() + item.vehicleType.slice(1)
+      : 'Executive Vehicle';
 
   const isInProgress = mappedStatus === 'IN_PROGRESS';
   const isCompleted = mappedStatus === 'COMPLETED';
@@ -410,9 +410,9 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
     const a =
       Math.sin(dLat / 2) * Math.sin(dLat / 2) +
       Math.cos((item.pickupLatitude * Math.PI) / 180) *
-        Math.cos((item.dropLatitude * Math.PI) / 180) *
-        Math.sin(dLon / 2) *
-        Math.sin(dLon / 2);
+      Math.cos((item.dropLatitude * Math.PI) / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     distanceKm = Math.max(1, Math.round(R * c * 1.25 * 10) / 10);
   }
@@ -427,24 +427,24 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
   const routeTag = distanceKm && formattedEta
     ? `${distanceKm} km • ETA: ${formattedEta}`
     : distanceKm
-    ? `${distanceKm} km route`
-    : formattedEta
-    ? `ETA: ${formattedEta}`
-    : undefined;
+      ? `${distanceKm} km route`
+      : formattedEta
+        ? `ETA: ${formattedEta}`
+        : undefined;
 
   // Check driver assignment from response
   const driverData = item.assignment?.driver;
   const assignedDriver: DriverInfo | undefined =
     driverData && (driverData.fullName || driverData.phone)
       ? {
-          name: driverData.fullName || 'Assigned Driver',
-          phone: driverData.phone || '',
-          vehicleText: (item.vehicleNumber || driverData.vehicleNumber)
-            ? `${item.vehicleNumber || driverData.vehicleNumber} • ${driverData.vehicleType || vehicleName}`
-            : driverData.vehicleType || vehicleName,
-          avatarUrl: driverData.avatarUrl,
-          languages: 'English / Hindi',
-        }
+        name: driverData.fullName || 'Assigned Driver',
+        phone: driverData.phone || '',
+        vehicleText: (item.vehicleNumber || driverData.vehicleNumber)
+          ? `${item.vehicleNumber || driverData.vehicleNumber} • ${driverData.vehicleType || vehicleName}`
+          : driverData.vehicleType || vehicleName,
+        avatarUrl: driverData.avatarUrl,
+        languages: 'English / Hindi',
+      }
       : undefined;
 
   return {
@@ -521,19 +521,19 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
         title: isInProgress
           ? 'Approved & In Progress'
           : mappedStatus === 'REJECTED'
-          ? 'Request Declined'
-          : mappedStatus === 'CANCELLED'
-          ? 'Request Cancelled'
-          : isCompleted
-          ? 'Approved & Completed'
-          : 'Operations Desk Review',
+            ? 'Request Declined'
+            : mappedStatus === 'CANCELLED'
+              ? 'Request Cancelled'
+              : isCompleted
+                ? 'Approved & Completed'
+                : 'Operations Desk Review',
         timestamp: 'Current',
         status: isInProgress || isCompleted || mappedStatus === 'REJECTED' || mappedStatus === 'CANCELLED' ? 'completed' : 'in_progress',
         description: mappedStatus === 'REJECTED'
           ? (item.notes || 'Capacity unavailable')
           : mappedStatus === 'CANCELLED'
-          ? 'Cancelled by operations'
-          : 'Central operations monitoring request lifecycle',
+            ? 'Cancelled by operations'
+            : 'Central operations monitoring request lifecycle',
       },
       {
         title: isInProgress || isCompleted

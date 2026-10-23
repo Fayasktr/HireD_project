@@ -15,64 +15,72 @@ export interface GeocodingResult {
 }
 
 /**
- * Common corporate hubs in Bengaluru for instant autocomplete bootstrapping & offline fallback
+ * Common corporate hubs and landmarks in Ernakulam (Kochi) for instant autocomplete suggestions & offline fallback
  */
 export const POPULAR_CORPORATE_HUBS: GeocodingResult[] = [
   {
-    placeId: 'hub-1',
-    shortName: 'Kempegowda International Airport (BLR)',
-    displayName: 'Kempegowda International Airport, Terminal 1 & 2, Devanahalli, Bengaluru, Karnataka 560300',
-    lat: 13.1986,
-    lng: 77.7066,
+    placeId: 'ekm-hub-1',
+    shortName: 'Infopark Kochi (Kakkanad)',
+    displayName: 'Infopark Kochi, Infopark Road, Kakkanad, Ernakulam, Kerala 682042',
+    lat: 10.0104,
+    lng: 76.3639,
+    type: 'commercial',
+  },
+  {
+    placeId: 'ekm-hub-2',
+    shortName: 'Cochin International Airport (COK)',
+    displayName: 'Cochin International Airport, Nedumbassery, Ernakulam, Kerala 683111',
+    lat: 10.1518,
+    lng: 76.393,
     type: 'airport',
   },
   {
-    placeId: 'hub-2',
-    shortName: 'Manyata Embassy Business Park',
-    displayName: 'Manyata Embassy Business Park, Outer Ring Road, Nagavara, Bengaluru, Karnataka 560045',
-    lat: 13.0475,
-    lng: 77.6212,
+    placeId: 'ekm-hub-3',
+    shortName: 'Lulu Mall & Corporate Hub (Edappally)',
+    displayName: 'Lulu International Shopping Mall, Edappally Junction, Ernakulam, Kerala 682024',
+    lat: 10.0284,
+    lng: 76.3079,
     type: 'commercial',
   },
   {
-    placeId: 'hub-3',
-    shortName: 'International Tech Park Bangalore (ITPL)',
-    displayName: 'ITPL, Whitefield Main Road, Pattandur Agrahara, Whitefield, Bengaluru, Karnataka 560066',
-    lat: 12.9863,
-    lng: 77.7314,
+    placeId: 'ekm-hub-4',
+    shortName: 'SmartCity Kochi (Kakkanad)',
+    displayName: 'SmartCity Kochi, Infopark Expressway, Kakkanad, Ernakulam, Kerala 682030',
+    lat: 10.0075,
+    lng: 76.3712,
     type: 'commercial',
   },
   {
-    placeId: 'hub-4',
-    shortName: 'Electronic City Phase 1 (Infosys/Wipro Hub)',
-    displayName: 'Electronic City Phase 1, Hosur Road, Bengaluru, Karnataka 560100',
-    lat: 12.8452,
-    lng: 77.6602,
-    type: 'commercial',
-  },
-  {
-    placeId: 'hub-5',
-    shortName: 'RMZ Ecoworld / EcoSpace Technology Park',
-    displayName: 'RMZ Ecoworld, Bellandur, Outer Ring Road, Bengaluru, Karnataka 560103',
-    lat: 12.9248,
-    lng: 77.6836,
-    type: 'commercial',
-  },
-  {
-    placeId: 'hub-6',
-    shortName: 'Indiranagar 100ft Road (Executive Transit Hub)',
-    displayName: 'Indiranagar 100 Feet Road, HAL 2nd Stage, Bengaluru, Karnataka 560038',
-    lat: 12.9719,
-    lng: 77.6412,
+    placeId: 'ekm-hub-5',
+    shortName: 'Vyttila Mobility Hub (Metro & Bus)',
+    displayName: 'Vyttila Mobility Hub, Kaniyampuzha Road, Vyttila, Ernakulam, Kerala 682019',
+    lat: 9.9686,
+    lng: 76.3217,
     type: 'transit',
   },
   {
-    placeId: 'hub-7',
-    shortName: 'MG Road Metro & Corporate Center',
-    displayName: 'Mahatma Gandhi Road, Ashok Nagar, Bengaluru, Karnataka 560001',
-    lat: 12.9756,
-    lng: 77.6066,
+    placeId: 'ekm-hub-6',
+    shortName: 'Marine Drive & High Court (Central EKM)',
+    displayName: 'Marine Drive Promenade, Shanmugham Road, Ernakulam, Kerala 682031',
+    lat: 9.9816,
+    lng: 76.2753,
     type: 'commercial',
+  },
+  {
+    placeId: 'ekm-hub-7',
+    shortName: 'Ernakulam South Railway Station (ERS)',
+    displayName: 'Ernakulam Junction (South), Railway Station Road, Ernakulam, Kerala 682016',
+    lat: 9.9699,
+    lng: 76.2897,
+    type: 'transit',
+  },
+  {
+    placeId: 'ekm-hub-8',
+    shortName: 'Kundannoor Junction (Maradu)',
+    displayName: 'Kundannoor Junction, NH 66, Maradu, Ernakulam, Kerala 682304',
+    lat: 9.9355,
+    lng: 76.3195,
+    type: 'transit',
   },
 ];
 
@@ -100,6 +108,32 @@ export function deduplicateLocations(locations: GeocodingResult[]): GeocodingRes
   }
 
   return uniqueList;
+}
+
+/**
+ * Intelligently combines a specific place/POI name (e.g. "Paragon") with its
+ * premise/street address (e.g. "LuLu International Shopping Mall, Edappally, Kochi")
+ * avoiding duplicate repeating substrings.
+ */
+export function combineNameAndAddress(
+  name?: string | null,
+  address?: string | null,
+  fallback?: string | null
+): string {
+  const cleanName = name?.trim();
+  const cleanAddr = address?.trim() || fallback?.trim() || '';
+  if (!cleanName) return cleanAddr;
+  if (!cleanAddr) return cleanName;
+
+  const lowerName = cleanName.toLowerCase();
+  const lowerAddr = cleanAddr.toLowerCase();
+
+  // If the address already contains the business name, avoid redundant prefix
+  if (lowerAddr.startsWith(lowerName) || lowerAddr.includes(lowerName)) {
+    return cleanAddr;
+  }
+
+  return `${cleanName}, ${cleanAddr}`;
 }
 
 /**
@@ -266,11 +300,41 @@ export async function reverseGeocodeApi(
   _signal?: AbortSignal,
   placeId?: string | null
 ): Promise<string> {
-  // 1. Direct Place lookup if user clicked a place/POI on Google Maps
+  // 1. Direct Place lookup if user clicked an explicit place/POI on Google Maps
   if (placeId && typeof window !== 'undefined' && window.google?.maps) {
     try {
+      // 1A. Google Places (New) Place class (Standard for modern Maps JS API post-March 2025)
+      const placesLib = window.google.maps.places as Record<string, unknown> | undefined;
+      const PlaceClass = placesLib?.Place as
+        | {
+            new (opts: { id: string }): {
+              formattedAddress?: string;
+              shortFormattedAddress?: string;
+              displayName?: string;
+              fetchFields: (opts: { fields: string[] }) => Promise<void>;
+            };
+          }
+        | undefined;
+
+      if (PlaceClass && !placeId.includes('-')) {
+        try {
+          const place = new PlaceClass({ id: placeId });
+          await place.fetchFields({
+            fields: ['displayName', 'formattedAddress', 'shortFormattedAddress'],
+          });
+          const name = place.displayName;
+          const addr = place.formattedAddress || place.shortFormattedAddress;
+          const combined = combineNameAndAddress(name, addr);
+          if (combined) {
+            return combined;
+          }
+        } catch {
+          // Fall through to classic PlacesService below
+        }
+      }
+
+      // 1B. Classic Google Places Library PlacesService
       const placeDetails = await new Promise<string | null>((resolve) => {
-        // A. Google Places Library (New or Classic)
         if (window.google.maps.places?.PlacesService) {
           const dummy = document.createElement('div');
           const service = new window.google.maps.places.PlacesService(dummy);
@@ -283,11 +347,7 @@ export async function reverseGeocodeApi(
               ) {
                 const name = place.name;
                 const addr = place.formatted_address || place.vicinity;
-                if (name && addr && !addr.startsWith(name)) {
-                  resolve(`${name}, ${addr}`);
-                } else {
-                  resolve(addr || name || null);
-                }
+                resolve(combineNameAndAddress(name, addr));
               } else {
                 resolve(null);
               }
@@ -296,7 +356,7 @@ export async function reverseGeocodeApi(
           return;
         }
 
-        // B. Geocoder by placeId
+        // 1C. Geocoder by placeId (fallback)
         if (window.google.maps.Geocoder) {
           const geocoder = new window.google.maps.Geocoder();
           geocoder.geocode({ placeId }, (results, status) => {
@@ -557,7 +617,11 @@ export async function getPlaceCoordinatesApi(
           const res = {
             lat,
             lng,
-            address: placeInstance.formattedAddress || placeInstance.displayName || fallbackAddress,
+            address: combineNameAndAddress(
+              placeInstance.displayName,
+              placeInstance.formattedAddress,
+              fallbackAddress
+            ),
           };
           if (cacheKey) placeCoordinatesCache.set(cacheKey, res);
           return res;
@@ -601,7 +665,11 @@ export async function getPlaceCoordinatesApi(
             const res = {
               lat,
               lng,
-              address: place.formattedAddress || place.displayName || fallbackAddress,
+              address: combineNameAndAddress(
+                place.displayName,
+                place.formattedAddress,
+                fallbackAddress
+              ),
             };
             if (cacheKey) placeCoordinatesCache.set(cacheKey, res);
             return res;
@@ -636,7 +704,11 @@ export async function getPlaceCoordinatesApi(
         const res = {
           lat: geocodeResult[0].geometry.location.lat(),
           lng: geocodeResult[0].geometry.location.lng(),
-          address: geocodeResult[0].formatted_address,
+          address: combineNameAndAddress(
+            fallbackAddress?.split(',')?.[0]?.trim(),
+            geocodeResult[0].formatted_address,
+            fallbackAddress
+          ),
         };
         if (cacheKey) placeCoordinatesCache.set(cacheKey, res);
         return res;

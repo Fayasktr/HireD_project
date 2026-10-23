@@ -1,5 +1,6 @@
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
 import { tokenStorage } from './tokenStorage';
+import { notifySessionExpired } from './authService';
 
 /**
  * Payload interface for submitting a corporate trip request.
@@ -118,6 +119,69 @@ export interface StatusCounts {
   ACCEPTED: number;
   REJECTED: number;
   CANCELLED: number;
+  COMPLETED?: number;
+}
+
+/**
+ * Payload interface for updating an existing submitted trip request (status RECEIVED).
+ * All fields are optional. Any provided fields will update the existing request.
+ * PUT /api/v1/company/trip-requests/:id
+ */
+export interface UpdateTripRequestPayload {
+  tripType?: string;
+  pickupAddress?: string;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  dropAddress?: string;
+  dropLatitude?: number;
+  dropLongitude?: number;
+  date?: string; // YYYY-MM-DD (must be today or future)
+  time?: string; // HH:mm or HH:mm:ss
+  vehicleId?: string; // UUID of valid company vehicle
+  note?: string; // Max 2000 characters
+  notes?: string; // Max 2000 characters
+  contactName?: string; // Max 150 characters
+  contactPhone?: string; // Max 30 characters
+  vehicleType?: string;
+  automatic?: boolean;
+  isElectric?: boolean;
+}
+
+/**
+ * API Response for updating a submitted trip request.
+ * 200 OK
+ */
+export interface UpdateTripRequestResponse {
+  success: boolean;
+  statusCode: number;
+  message: string;
+  data: {
+    tripRequest: TripRequestData;
+  };
+  meta?: {
+    timestamp?: string;
+    requestId?: string;
+  };
+}
+
+/**
+ * API Response for cancelling/deleting an unaccepted submitted trip request (status RECEIVED).
+ * Soft delete transitions order status to CANCELLED and returns the updated trip request record.
+ * 200 OK
+ */
+export interface DeleteTripRequestResponse {
+  success: boolean;
+  statusCode: number;
+  message: string;
+  data: {
+    deleted: boolean;
+    cancelled?: boolean;
+    tripRequest: TripRequestData;
+  };
+  meta?: {
+    timestamp?: string;
+    requestId?: string;
+  };
 }
 
 export interface ListTripRequestsResponse {
@@ -163,6 +227,10 @@ export class TripRequestApiError extends Error {
  * Helper to parse backend error responses and construct detailed TripRequestApiError
  */
 function parseApiError(errorData: unknown, statusCode: number, fallbackMsg: string): never {
+  if (statusCode === 401) {
+    notifySessionExpired();
+  }
+
   let message = fallbackMsg;
   let code = 'ERROR';
   let details: ApiValidationErrorDetail[] | null = null;
@@ -449,120 +517,217 @@ export async function getTripRequestByIdApi(
   }
 }
 
-export interface UpdateTripRequestPayload {
-  tripType?: string;
-  pickupAddress?: string;
-  pickupLatitude?: number;
-  pickupLongitude?: number;
-  dropAddress?: string;
-  dropLatitude?: number;
-  dropLongitude?: number;
-  date?: string;
-  time?: string;
-  vehicleId?: string;
-  note?: string;
-  notes?: string;
-  vehicleType?: string;
-  automatic?: boolean;
-  isElectric?: boolean;
-  contactName?: string;
-  contactPhone?: string;
-}
-
 /**
- * Update an existing submitted trip request.
+ * Update an existing submitted trip request (status RECEIVED).
+ * Only unaccepted and unassigned requests owned by the authenticated company can be modified.
+ * Draft trip requests must be updated via updateDraftTripRequestApi (PUT /api/v1/company/trip-requests/drafts/:id).
+ *
  * PUT /api/v1/company/trip-requests/:id
  */
 export async function updateTripRequestApi(
   id: string,
   payload: UpdateTripRequestPayload,
   customToken?: string
-): Promise<TripRequestData> {
+): Promise<UpdateTripRequestResponse> {
   const token = customToken || tokenStorage.getAccessToken();
   if (!token) {
     throw new TripRequestApiError(
-      'Authentication session required. Please log in.',
+      'Authentication session required. Please log in with your corporate credentials.',
       401,
       'UNAUTHORIZED'
     );
   }
 
-  const url = API_ENDPOINTS.TRIP_REQUESTS.BY_ID(id);
+  if (!id || typeof id !== 'string' || !id.trim()) {
+    throw new TripRequestApiError(
+      'Valid trip request ID is required for update.',
+      400,
+      'VALIDATION_ERROR'
+    );
+  }
+
+  // Sanitize and normalize payload according to API contract (all fields optional)
+  const requestBody: Record<string, unknown> = {};
+
+  if (payload.tripType !== undefined) {
+    requestBody.tripType = payload.tripType;
+  }
+  if (payload.pickupAddress !== undefined) {
+    requestBody.pickupAddress = payload.pickupAddress.trim();
+  }
+  if (payload.pickupLatitude !== undefined) {
+    requestBody.pickupLatitude = Number(payload.pickupLatitude);
+  }
+  if (payload.pickupLongitude !== undefined) {
+    requestBody.pickupLongitude = Number(payload.pickupLongitude);
+  }
+  if (payload.dropAddress !== undefined) {
+    requestBody.dropAddress = payload.dropAddress.trim();
+  }
+  if (payload.dropLatitude !== undefined) {
+    requestBody.dropLatitude = Number(payload.dropLatitude);
+  }
+  if (payload.dropLongitude !== undefined) {
+    requestBody.dropLongitude = Number(payload.dropLongitude);
+  }
+  if (payload.date !== undefined) {
+    requestBody.date = payload.date.trim();
+  }
+  if (payload.time !== undefined) {
+    requestBody.time = payload.time.trim();
+  }
+  if (payload.vehicleId !== undefined) {
+    requestBody.vehicleId = payload.vehicleId.trim();
+  }
+  // Support both notes and note parameters in schema
+  if (payload.notes !== undefined) {
+    requestBody.notes = payload.notes.trim();
+  } else if (payload.note !== undefined) {
+    requestBody.note = payload.note.trim();
+  }
+  if (payload.contactName !== undefined) {
+    requestBody.contactName = payload.contactName.trim();
+  }
+  if (payload.contactPhone !== undefined) {
+    requestBody.contactPhone = payload.contactPhone.trim();
+  }
+  if (payload.vehicleType !== undefined) {
+    requestBody.vehicleType = payload.vehicleType.trim();
+  }
+  if (payload.automatic !== undefined) {
+    requestBody.automatic = Boolean(payload.automatic);
+  }
+  if (payload.isElectric !== undefined) {
+    requestBody.isElectric = Boolean(payload.isElectric);
+  }
 
   try {
-    const response = await fetch(url, {
+    const response = await fetch(API_ENDPOINTS.TRIP_REQUESTS.BY_ID(id.trim()), {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
-        Authorization: 'Bearer ' + token,
+        Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(requestBody),
     });
 
-    const isJson = (response.headers.get('content-type') || '').includes('application/json');
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
     const responseData = isJson ? await response.json().catch(() => ({})) : {};
 
     if (!response.ok || responseData.success === false) {
       parseApiError(
         responseData,
         response.status,
-        'Failed to update trip request #' + id
+        response.status === 409
+          ? 'This vehicle already has a driver request at that time. Choose another vehicle or time.'
+          : response.status === 404
+            ? "We couldn't find what you were looking for."
+            : response.status === 401
+              ? 'Invalid credentials. Please log in again.'
+              : `Failed to update trip request #${id}. Please check the information and try again.`
       );
     }
 
-    return responseData.data.tripRequest as TripRequestData;
+    return responseData as UpdateTripRequestResponse;
   } catch (err) {
     if (err instanceof TripRequestApiError) throw err;
-    throw new TripRequestApiError((err as Error).message || 'Error updating trip request', 500);
+
+    if (err instanceof TypeError && err.message.includes('fetch')) {
+      throw new TripRequestApiError(
+        'Unable to reach operations server. Please check your network connection.',
+        0,
+        'NETWORK_ERROR'
+      );
+    }
+
+    throw new TripRequestApiError(
+      (err as Error).message || 'An unexpected error occurred while updating the trip request.',
+      500,
+      'UNKNOWN_ERROR'
+    );
   }
 }
 
 /**
- * Delete a submitted trip request.
+/**
+ * Cancel / Delete an unassigned submitted trip request (status RECEIVED).
+ * Soft delete semantics: transitions status to CANCELLED and frees up the vehicle.
+ * Requests assigned to a driver or in ACCEPTED/CANCELLED status cannot be cancelled.
+ *
  * DELETE /api/v1/company/trip-requests/:id
  */
 export async function deleteTripRequestApi(
   id: string,
   customToken?: string
-): Promise<boolean> {
+): Promise<DeleteTripRequestResponse> {
   const token = customToken || tokenStorage.getAccessToken();
   if (!token) {
     throw new TripRequestApiError(
-      'Authentication session required. Please log in.',
+      'Authentication session required. Please log in with your corporate credentials.',
       401,
       'UNAUTHORIZED'
     );
   }
 
-  const url = API_ENDPOINTS.TRIP_REQUESTS.BY_ID(id);
+  if (!id || typeof id !== 'string' || !id.trim()) {
+    throw new TripRequestApiError(
+      'Valid trip request ID is required for cancellation.',
+      400,
+      'VALIDATION_ERROR'
+    );
+  }
 
   try {
-    const response = await fetch(url, {
+    const response = await fetch(API_ENDPOINTS.TRIP_REQUESTS.BY_ID(id.trim()), {
       method: 'DELETE',
       headers: {
         Accept: 'application/json',
-        Authorization: 'Bearer ' + token,
+        Authorization: `Bearer ${token}`,
       },
     });
 
-    const isJson = (response.headers.get('content-type') || '').includes('application/json');
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
     const responseData = isJson ? await response.json().catch(() => ({})) : {};
 
     if (!response.ok || responseData.success === false) {
       parseApiError(
         responseData,
         response.status,
-        'Failed to delete trip request #' + id
+        response.status === 404
+          ? "We couldn't find what you were looking for."
+          : response.status === 401
+            ? 'Invalid credentials. Please log in again.'
+            : response.status === 400
+              ? 'Cannot cancel a trip request that has already been assigned to a driver or is not in received status.'
+              : `Failed to cancel driver request #${id}.`
       );
     }
 
-    return true;
+    return responseData as DeleteTripRequestResponse;
   } catch (err) {
     if (err instanceof TripRequestApiError) throw err;
-    throw new TripRequestApiError((err as Error).message || 'Error deleting trip request', 500);
+
+    if (err instanceof TypeError && err.message.includes('fetch')) {
+      throw new TripRequestApiError(
+        'Unable to reach operations server. Please check your network connection.',
+        0,
+        'NETWORK_ERROR'
+      );
+    }
+
+    throw new TripRequestApiError(
+      (err as Error).message || 'An unexpected error occurred while cancelling the trip request.',
+      500,
+      'UNKNOWN_ERROR'
+    );
   }
 }
+
+/** Semantic alias for deleting/cancelling submitted trip request */
+export const cancelTripRequestApi = deleteTripRequestApi;
 
 /* ==========================================================================
    Draft Orders Management API & Local Storage Mirror

@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { prisma as defaultPrisma } from '../../../shared/database/prisma.js';
 import { CompanyVehicleRecord, CreateCompanyVehicleDto, ListCompanyVehiclesQuery, UpdateCompanyVehicleDto } from '../types/company-vehicles.types.js';
 
@@ -12,6 +13,7 @@ export interface ICompanyVehiclesRepository {
 /** Narrow dependency used by other modules that only need vehicle lookup. */
 export interface ICompanyVehicleLookupRepository {
   findAvailableById(companyId: string, vehicleId: string): Promise<CompanyVehicleRecord | null>;
+  findById(companyId: string, vehicleId: string): Promise<CompanyVehicleRecord | null>;
 }
 
 export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesRepository, ICompanyVehicleLookupRepository {
@@ -31,10 +33,14 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
   }
 
   async create(companyId: string, vehicle: CreateCompanyVehicleDto): Promise<CompanyVehicleRecord> {
+    // Supply the identifier explicitly: an old migration removed the database
+    // default, and this keeps vehicle creation safe during and after upgrades.
+    const id = randomUUID();
     const rows = await this.db.$queryRaw<any[]>(Prisma.sql`
       INSERT INTO "company_vehicles" (
-        "company_id", "make_and_model", "registration_number", "transmission", "fuel_type", "vehicle_type", "is_available", "updated_at"
+        "id", "company_id", "make_and_model", "registration_number", "transmission", "fuel_type", "vehicle_type", "is_available", "updated_at"
       ) VALUES (
+        ${id}::uuid,
         ${companyId}::uuid,
         ${vehicle.makeAndModel},
         ${vehicle.registrationNumber},
@@ -86,6 +92,17 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
       WHERE "id" = ${vehicleId}::uuid
         AND "company_id" = ${companyId}::uuid
         AND "is_available" = true
+        AND "deleted_at" IS NULL
+    `);
+    return rows[0] ? this.toRecord(rows[0]) : null;
+  }
+
+  async findById(companyId: string, vehicleId: string): Promise<CompanyVehicleRecord | null> {
+    const rows = await this.db.$queryRaw<any[]>(Prisma.sql`
+      SELECT ${this.vehicleColumns()}
+      FROM "company_vehicles"
+      WHERE "id" = ${vehicleId}::uuid
+        AND "company_id" = ${companyId}::uuid
         AND "deleted_at" IS NULL
     `);
     return rows[0] ? this.toRecord(rows[0]) : null;

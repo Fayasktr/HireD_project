@@ -16,6 +16,7 @@
     "prisma:migrate:deploy": "prisma migrate deploy && prisma generate",
     "prisma:seed": "tsx seed/seed.ts",
     "seed:company-vehicles": "tsx seed/company-vehicles.ts",
+    "seed:assign-ord-261023-0002": "tsx seed/assign-driver-ord-261023-0002.ts",
     "seed:trips": "tsx seed/trips.ts",
     "seed:wallet:local": "tsx seed/local-wallet-dashboard.ts"
   },
@@ -50,6 +51,7 @@
     "jsonwebtoken": "^9.0.3",
     "pino": "^9.5.0",
     "pino-pretty": "^11.3.0",
+    "rotating-file-stream": "^3.2.10",
     "twilio": "^6.1.2",
     "zod": "^3.23.8"
   },

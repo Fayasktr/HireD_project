@@ -59,3 +59,28 @@ export const interruptTripSchema = z
   .strict();
 
 export type InterruptTripInput = z.infer<typeof interruptTripSchema>;
+
+/**
+ * Validates request payload for POST /api/v1/admin/trips/:id/fail (ADM-027 / US-063)
+ */
+export const failTripSchema = z
+  .object({
+    reason: z
+      .string({ required_error: 'Failure reason is required' })
+      .trim()
+      .min(5, { message: 'Failure reason must be at least 5 characters long' })
+      .max(1000, { message: 'Failure reason must not exceed 1000 characters' }),
+    cargoStatus: z.enum(['DAMAGED', 'LOST', 'TOTAL_LOSS', 'SALVAGED'], {
+      required_error: 'Cargo status is required',
+      invalid_type_error: 'Cargo status must be one of: DAMAGED, LOST, TOTAL_LOSS, SALVAGED',
+    }),
+    notes: z
+      .string()
+      .trim()
+      .max(2000, { message: 'Notes must not exceed 2000 characters' })
+      .optional()
+      .nullable(),
+  })
+  .strict();
+
+export type FailTripInput = z.infer<typeof failTripSchema>;

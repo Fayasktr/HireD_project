@@ -15,6 +15,10 @@ import {
   InterruptTripDto,
   InterruptedTripResponseDto,
   InterruptTripRepoInput,
+  FailTripDto,
+  FailedTripResponseDto,
+  FailTripRepoInput,
+  CargoStatus,
 } from '../types/admin-recovery.types.js';
 import { NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
 
@@ -94,6 +98,67 @@ export class AdminRecoveryService implements IAdminRecoveryService {
         longitude: strandedLng,
       },
       requiresRescueDriver: updated.requiresRescueDriver,
+      notes: updated.notes,
+      orderId: updated.orderId,
+      driverId: updated.driverId,
+    };
+  }
+
+  /**
+   * Marks an active or interrupted trip as FAILED & quarantines cargo (ADM-027 / US-063)
+   */
+  async failTrip(
+    tripId: string,
+    dto: FailTripDto,
+    adminId: string
+  ): Promise<FailedTripResponseDto> {
+    // Invariant 1: Trip Existence Guard
+    const trip = await this.repo.findTripById(tripId);
+    if (!trip) {
+      throw new NotFoundError('Trip not found');
+    }
+
+    // Invariant 2: Lifecycle State Precondition Guard (Must be ONGOING or INTERRUPTED)
+    if (trip.status !== 'ONGOING' && trip.status !== 'INTERRUPTED') {
+      throw new BadRequestError('Only ongoing or interrupted trips can be marked as failed');
+    }
+
+    const failedAt = new Date();
+    const timestampStr = failedAt.toISOString();
+
+    const cleanReason = dto.reason.trim();
+    const cleanNotes = dto.notes ? dto.notes.trim() : 'N/A';
+
+    // Invariant 3: Audit Trail Entry Construction
+    const auditEntry = `[${timestampStr}] Trip marked as FAILED by admin ${adminId}. Reason: ${cleanReason}. Cargo status: ${dto.cargoStatus}. Notes: ${cleanNotes}`;
+
+    const repoInput: FailTripRepoInput = {
+      adminId,
+      reason: cleanReason,
+      cargoStatus: dto.cargoStatus,
+      notes: dto.notes,
+      auditEntry,
+      failedAt,
+    };
+
+    const updated = await this.repo.failTrip(tripId, repoInput);
+
+    const endedAtStr =
+      updated.endedAt instanceof Date
+        ? updated.endedAt.toISOString()
+        : typeof updated.endedAt === 'string'
+        ? updated.endedAt
+        : timestampStr;
+
+    // Invariant 4: Sanitized Response Construction (Zero Credential Leakage)
+    return {
+      tripId: updated.id,
+      tripCode: updated.code,
+      status: 'FAILED',
+      cargoStatus: (updated.cargoStatus as CargoStatus) || dto.cargoStatus,
+      reason: updated.interruptionReason || cleanReason,
+      failedAt: endedAtStr,
+      failedBy: adminId,
       notes: updated.notes,
       orderId: updated.orderId,
       driverId: updated.driverId,

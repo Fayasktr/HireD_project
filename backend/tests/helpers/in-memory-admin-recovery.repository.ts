@@ -11,6 +11,7 @@ import {
   AdminTripRecoveryEntity,
   IAdminRecoveryRepository,
   InterruptTripRepoInput,
+  FailTripRepoInput,
 } from '../../src/modules/admin-recovery/types/admin-recovery.types.js';
 
 export class InMemoryAdminRecoveryRepository implements IAdminRecoveryRepository {
@@ -62,6 +63,34 @@ export class InMemoryAdminRecoveryRepository implements IAdminRecoveryRepository
       requiresRescueDriver: input.requiresRescueDriver,
       strandedLatitude: strandedLat,
       strandedLongitude: strandedLng,
+      notes: combinedNotes,
+      updatedAt: new Date(),
+    };
+
+    this.trips.set(tripId, updated);
+    return { ...updated };
+  }
+
+  public async failTrip(
+    tripId: string,
+    input: FailTripRepoInput
+  ): Promise<AdminTripRecoveryEntity> {
+    const existing = this.trips.get(tripId);
+    if (!existing) {
+      throw new Error(`Trip with ID ${tripId} not found in memory repository`);
+    }
+
+    const existingNotes = existing.notes ? existing.notes.trim() : '';
+    const combinedNotes = existingNotes
+      ? `${existingNotes}\n${input.auditEntry}`
+      : input.auditEntry;
+
+    const updated: AdminTripRecoveryEntity = {
+      ...existing,
+      status: 'FAILED',
+      cargoStatus: input.cargoStatus,
+      interruptionReason: input.reason,
+      endedAt: input.failedAt,
       notes: combinedNotes,
       updatedAt: new Date(),
     };

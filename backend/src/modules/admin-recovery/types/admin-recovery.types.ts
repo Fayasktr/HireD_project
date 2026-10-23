@@ -112,11 +112,54 @@ export interface InterruptedTripResponseDto {
 }
 
 /**
+ * Cargo disposition status options for failed trips (ADM-027 / US-063)
+ */
+export type CargoStatus = 'DAMAGED' | 'LOST' | 'TOTAL_LOSS' | 'SALVAGED';
+
+/**
+ * Incoming DTO for Mark Unrecoverable Trip as Failed (ADM-027 / US-063)
+ */
+export interface FailTripDto {
+  reason: string;
+  cargoStatus: CargoStatus;
+  notes?: string | null;
+}
+
+/**
+ * Repository input payload for atomic trip failure
+ */
+export interface FailTripRepoInput {
+  adminId: string;
+  reason: string;
+  cargoStatus: CargoStatus;
+  notes?: string | null;
+  auditEntry: string;
+  failedAt: Date;
+}
+
+/**
+ * Sanitized JSON Response DTO returned to caller for POST /api/v1/admin/trips/:id/fail
+ */
+export interface FailedTripResponseDto {
+  tripId: string;
+  tripCode: string;
+  status: 'FAILED';
+  cargoStatus: CargoStatus;
+  reason: string;
+  failedAt: string;
+  failedBy: string;
+  notes: string | null;
+  orderId: string | null;
+  driverId: string;
+}
+
+/**
  * Abstract Repository interface for Admin Recovery Module (Dependency Inversion)
  */
 export interface IAdminRecoveryRepository {
   findTripById(tripId: string): Promise<AdminTripRecoveryEntity | null>;
   interruptTrip(tripId: string, input: InterruptTripRepoInput): Promise<AdminTripRecoveryEntity>;
+  failTrip(tripId: string, input: FailTripRepoInput): Promise<AdminTripRecoveryEntity>;
 }
 
 /**
@@ -124,6 +167,7 @@ export interface IAdminRecoveryRepository {
  */
 export interface IAdminRecoveryService {
   interruptTrip(tripId: string, dto: InterruptTripDto, adminId: string): Promise<InterruptedTripResponseDto>;
+  failTrip(tripId: string, dto: FailTripDto, adminId: string): Promise<FailedTripResponseDto>;
 }
 
 /**
@@ -131,4 +175,5 @@ export interface IAdminRecoveryService {
  */
 export interface IAdminRecoveryController {
   interruptTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
+  failTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
 }

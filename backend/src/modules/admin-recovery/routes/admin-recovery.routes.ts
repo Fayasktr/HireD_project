@@ -18,6 +18,7 @@ import {
 import {
   tripIdParamSchema,
   interruptTripSchema,
+  failTripSchema,
 } from '../validations/admin-recovery.validation.js';
 
 export function createAdminRecoveryRouter(
@@ -37,6 +38,18 @@ export function createAdminRecoveryRouter(
     validateParams(tripIdParamSchema),
     validateBody(interruptTripSchema),
     (req, res, next) => controller.interruptTrip(req, res, next)
+  );
+
+  /**
+   * ADM-027 (US-063): Mark Unrecoverable Trip as Failed & Cargo Quarantine
+   * POST /api/v1/admin/trips/:id/fail
+   */
+  router.post(
+    '/:id/fail',
+    adminAuth,
+    validateParams(tripIdParamSchema),
+    validateBody(failTripSchema),
+    (req, res, next) => controller.failTrip(req, res, next)
   );
 
   return router;

@@ -31,4 +31,21 @@ export class AdminRecoveryController implements IAdminRecoveryController {
       next(error);
     }
   }
+
+  /**
+   * Handles POST /api/v1/admin/trips/:id/fail (ADM-027 / US-063)
+   */
+  async failTrip(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const tripId = req.params.id;
+      const user = (req as any).user || res.locals.user;
+      const adminId = user?.id || user?.sub || 'SYSTEM_ADMIN';
+
+      const result = await this.service.failTrip(tripId, req.body, adminId);
+
+      sendSuccess(res, result, 'Trip marked as failed successfully.', 200, 'success');
+    } catch (error) {
+      next(error);
+    }
+  }
 }

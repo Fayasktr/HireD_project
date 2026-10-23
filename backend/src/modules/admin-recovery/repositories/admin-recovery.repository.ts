@@ -13,6 +13,7 @@ import {
   AdminTripRecoveryEntity,
   IAdminRecoveryRepository,
   InterruptTripRepoInput,
+  FailTripRepoInput,
   TripRecoveryStatus,
 } from '../types/admin-recovery.types.js';
 
@@ -96,6 +97,64 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
           requiresRescueDriver: input.requiresRescueDriver,
           strandedLatitude: strandedLat,
           strandedLongitude: strandedLng,
+          notes: combinedNotes,
+        },
+        include: {
+          driver: {
+            select: {
+              id: true,
+              fullName: true,
+              phone: true,
+              driverCode: true,
+              vehicleNumber: true,
+            },
+          },
+          order: {
+            select: {
+              id: true,
+              code: true,
+              companyId: true,
+              status: true,
+              contactName: true,
+              contactPhone: true,
+            },
+          },
+        },
+      });
+
+      return this.mapPrismaToEntity(updated);
+    });
+  }
+
+  /**
+   * Executes atomic trip failure, sets cargo status, and appends audit note
+   */
+  async failTrip(
+    tripId: string,
+    input: FailTripRepoInput
+  ): Promise<AdminTripRecoveryEntity> {
+    return this.prisma.$transaction(async (tx) => {
+      const existingTrip = await tx.trip.findUnique({
+        where: { id: tripId },
+      });
+
+      if (!existingTrip) {
+        throw new Error(`Trip ${tripId} not found during atomic failure transaction`);
+      }
+
+      const existingNotes = existingTrip.notes ? existingTrip.notes.trim() : '';
+      const combinedNotes = existingNotes
+        ? `${existingNotes}\n${input.auditEntry}`
+        : input.auditEntry;
+
+      const updated = await tx.trip.update({
+        where: { id: tripId },
+        data: {
+          status: 'FAILED' as any,
+          outcome: 'FAILED' as any,
+          cargoStatus: input.cargoStatus,
+          interruptionReason: input.reason,
+          endedAt: input.failedAt,
           notes: combinedNotes,
         },
         include: {

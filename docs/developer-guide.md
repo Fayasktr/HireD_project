@@ -200,6 +200,7 @@ TWILIO_VERIFY_SERVICE_SID="your-verify-service-sid"
 
 AWS_REGION="ap-south-1"
 S3_DRIVER_DOCUMENTS_BUCKET="your-private-driver-documents-bucket"
+S3_SIGNED_URL_EXPIRES_IN=900
 ```
 
 Environment behavior to know:
@@ -212,6 +213,15 @@ Environment behavior to know:
   explicitly `/api/v1/...`; changing `API_PREFIX` alone does not change those routes.
 
 Never commit `.env`, AWS credentials, Twilio credentials, service-account JSON, or JWT secrets.
+
+### Private driver-document bucket
+
+Create the configured bucket in `AWS_REGION` and keep S3 Block Public Access enabled. The backend
+IAM role requires `s3:PutObject`, `s3:GetObject`, and `s3:HeadObject` on
+`arn:aws:s3:::<bucket>/driver-documents/*`; the bucket must not grant public reads. The API issues
+short-lived signed URLs for direct uploads and document viewing, including passbook images. For a
+web driver client, limit bucket CORS to that app's origin with `GET` and `PUT` methods and the
+`content-type` header.
 
 ### 3. Install, generate Prisma, and migrate
 

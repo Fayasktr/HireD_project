@@ -236,17 +236,21 @@ export class CompanyTripRequestsController {
     }
   }
 
-  // delete trip request
+  // cancel / delete trip request
   public async deleteTripRequest(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const companyId = this.getCompanyId(req, res);
       const { id } = req.params;
-      await this.service.deleteTripRequest(companyId, id);
+      const cancelled = await this.service.deleteTripRequest(companyId, id);
 
       sendSuccess(
         res,
-        null,
-        'Your driver request has been deleted.',
+        {
+          deleted: true,
+          cancelled: true,
+          tripRequest: cancelled.toJSON(),
+        },
+        'Your driver request has been cancelled.',
         200
       );
     } catch (error) {

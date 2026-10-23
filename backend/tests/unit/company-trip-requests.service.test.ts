@@ -68,7 +68,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       date: schedule.date,
       time: schedule.time,
       note: 'Urgent airport drop',
-      vehicleType: 'sedan',
+      vehicleType: 'car',
       automatic: true,
       isElectric: true,
     };
@@ -87,7 +87,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     expect(result.dropAddress).toBe('Cochin International Airport, Nedumbassery');
     expect(result.dropLatitude).toBe(10.0159);
     expect(result.dropLongitude).toBe(76.3419);
-    expect(result.vehicleNeeded).toBe('sedan');
+    expect(result.vehicleNeeded).toBe('car');
     expect(result.automatic).toBe(true);
     expect(result.isElectric).toBe(true);
     expect(result.notes).toBe('Urgent airport drop');
@@ -114,7 +114,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       scheduledAt: now,
       vehicleId: null,
       vehicleMakeAndModel: 'Toyota Innova Crysta',
-      vehicleNeeded: 'sedan',
+      vehicleNeeded: 'car',
       transmission: 'AUTOMATIC',
       fuelType: 'PETROL',
       automatic: true,
@@ -132,7 +132,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
           id: 'driver-1',
           fullName: 'Alex Driver',
           phone: '9888888888',
-          vehicleType: 'sedan',
+          vehicleType: 'car',
           vehicleNumber: 'KL-07-AB-1234',
         },
       },
@@ -148,7 +148,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         id: 'driver-1',
         fullName: 'Alex Driver',
         phone: '9888888888',
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         vehicleNumber: 'KL-07-AB-1234',
       },
     });
@@ -170,7 +170,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       {
         findAvailableById: async () => ({
           id: vehicleId,
-          vehicleType: 'suv',
+          vehicleType: 'car',
           transmission: 'automatic',
           fuelType: 'petrol',
           makeAndModel: 'Test vehicle',
@@ -215,7 +215,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropLongitude: 76.34,
       date: schedule.date,
       time: schedule.time,
-      vehicleType: 'sedan',
+      vehicleType: 'car',
       automatic: true,
       isElectric: true,
     });
@@ -229,7 +229,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropLongitude: 76.35,
       date: schedule.date,
       time: schedule.time,
-      vehicleType: 'sedan',
+      vehicleType: 'car',
       automatic: true,
       isElectric: true,
     });
@@ -253,7 +253,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropLongitude: 76.34,
       date: schedule1.date,
       time: schedule1.time,
-      vehicleType: 'suv',
+      vehicleType: 'car',
       automatic: false,
       isElectric: false,
     });
@@ -267,7 +267,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropLongitude: 76.35,
       date: schedule2.date,
       time: schedule2.time,
-      vehicleType: 'sedan',
+      vehicleType: 'car',
       automatic: true,
       isElectric: true,
     });
@@ -283,7 +283,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropLongitude: 76.36,
       date: schedule3.date,
       time: schedule3.time,
-      vehicleType: 'sedan',
+      vehicleType: 'car',
       automatic: true,
       isElectric: true,
     });
@@ -306,7 +306,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       limit: 10,
       status: OrderStatus.RECEIVED,
     });
-    expect(receivedList.total).toBe(1);
+    expect(receivedList.total).toBe(2);
+    expect(receivedList.items.length).toBe(1);
     expect(receivedList.statusCounts).toEqual(list.statusCounts);
   });
 
@@ -321,7 +322,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropLongitude: 76.34,
       date: schedule.date,
       time: schedule.time,
-      vehicleType: 'suv',
+      vehicleType: 'car',
       automatic: false,
       isElectric: false,
     });
@@ -341,7 +342,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropLongitude: 76.34,
       date: schedule.date,
       time: schedule.time,
-      vehicleType: 'suv',
+      vehicleType: 'car',
       automatic: false,
       isElectric: false,
     });
@@ -355,14 +356,14 @@ describe('CompanyTripRequestsService Unit Tests', () => {
   it('creates a draft trip request with partial data', async () => {
     const draft = await service.createDraft(companyId, {
       pickupAddress: 'Infopark Kochi',
-      vehicleType: 'sedan',
+      vehicleType: 'car',
     });
 
     expect(draft.id).toBeDefined();
     expect(draft.code).toMatch(/^ORD-\d{6}-\d{4}$/);
     expect(draft.status).toBe(OrderStatus.DRAFT);
     expect(draft.pickupAddress).toBe('Infopark Kochi');
-    expect(draft.vehicleNeeded).toBe('sedan');
+    expect(draft.vehicleNeeded).toBe('car');
     expect(draft.dropAddress).toBeNull();
     expect(draft.scheduledAt).toBeNull();
   });
@@ -374,7 +375,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
 
     const updated = await service.updateDraft(companyId, draft.id, {
       dropAddress: 'Airport',
-      vehicleType: 'suv',
+      vehicleType: 'car',
       automatic: true,
       isElectric: true,
     });
@@ -382,7 +383,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     expect(updated.id).toBe(draft.id);
     expect(updated.pickupAddress).toBe('Infopark Kochi');
     expect(updated.dropAddress).toBe('Airport');
-    expect(updated.vehicleNeeded).toBe('suv');
+    expect(updated.vehicleNeeded).toBe('car');
     expect(updated.automatic).toBe(true);
     expect(updated.isElectric).toBe(true);
   });
@@ -401,7 +402,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropLongitude: 76.393,
       date: schedule.date,
       time: schedule.time,
-      vehicleType: 'sedan',
+      vehicleType: 'car',
       automatic: true,
       isElectric: true,
       note: 'Executive transfer',
@@ -410,7 +411,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     expect(submitted.id).toBe(draft.id);
     expect(submitted.status).toBe(OrderStatus.RECEIVED);
     expect(submitted.dropAddress).toBe('Cochin Airport');
-    expect(submitted.vehicleNeeded).toBe('sedan');
+    expect(submitted.vehicleNeeded).toBe('car');
     expect(submitted.scheduledAt).toBeInstanceOf(Date);
   });
 
@@ -446,7 +447,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropLongitude: 76.34,
       date: schedule.date,
       time: schedule.time,
-      vehicleType: 'sedan',
+      vehicleType: 'car',
       automatic: true,
       isElectric: true,
       note: 'Initial Note',
@@ -481,7 +482,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropLongitude: 76.34,
       date: schedule.date,
       time: schedule.time,
-      vehicleType: 'sedan',
+      vehicleType: 'car',
       automatic: true,
       isElectric: true,
     });
@@ -492,10 +493,10 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     ).rejects.toThrow(BadRequestError);
   });
 
-  it('deletes a submitted trip request successfully', async () => {
+  it('cancels a submitted trip request successfully by updating status to CANCELLED without hard delete', async () => {
     const schedule = getFutureSchedule();
     const created = await service.createTripRequest(companyId, {
-      pickupAddress: 'Address To Delete',
+      pickupAddress: 'Address To Cancel',
       pickupLatitude: 9.93,
       pickupLongitude: 76.26,
       dropAddress: 'Address B',
@@ -503,15 +504,55 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropLongitude: 76.34,
       date: schedule.date,
       time: schedule.time,
-      vehicleType: 'sedan',
+      vehicleType: 'car',
       automatic: true,
       isElectric: true,
     });
 
-    const deleted = await service.deleteTripRequest(companyId, created.id);
-    expect(deleted).toBe(true);
+    const cancelled = await service.deleteTripRequest(companyId, created.id);
+    expect(cancelled.status).toBe(OrderStatus.CANCELLED);
 
-    await expect(service.getTripRequestById(companyId, created.id)).rejects.toThrow(NotFoundError);
+    const fetched = await service.getTripRequestById(companyId, created.id);
+    expect(fetched.status).toBe(OrderStatus.CANCELLED);
+  });
+
+  it('fails to update or cancel trip request if already assigned to a driver', async () => {
+    const schedule = getFutureSchedule();
+    const created = await service.createTripRequest(companyId, {
+      pickupAddress: 'Address A',
+      pickupLatitude: 9.93,
+      pickupLongitude: 76.26,
+      dropAddress: 'Address B',
+      dropLatitude: 10.01,
+      dropLongitude: 76.34,
+      date: schedule.date,
+      time: schedule.time,
+      vehicleType: 'car',
+      automatic: true,
+      isElectric: true,
+    });
+
+    const stored = repository.store.get(created.id)!;
+    stored.assignment = {
+      tripId: 'trip-1',
+      tripCode: 'TRP-1',
+      status: 'ASSIGNED',
+      driver: {
+        id: 'driver-1',
+        fullName: 'John Driver',
+        phone: '+919876543210',
+        vehicleType: 'car',
+        vehicleNumber: 'KA-01-AB-1234',
+      },
+    };
+
+    await expect(
+      service.updateTripRequest(companyId, created.id, { pickupAddress: 'New Address' })
+    ).rejects.toThrow('Cannot modify a trip request that has already been assigned to a driver.');
+
+    await expect(
+      service.deleteTripRequest(companyId, created.id)
+    ).rejects.toThrow('Cannot cancel a trip request that has already been assigned to a driver.');
   });
 
   it('fails to delete trip request if draft or already accepted', async () => {
@@ -533,7 +574,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       dropLongitude: 76.34,
       date: schedule.date,
       time: schedule.time,
-      vehicleType: 'sedan',
+      vehicleType: 'car',
       automatic: true,
       isElectric: true,
     });
@@ -542,6 +583,33 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     await expect(
       service.deleteTripRequest(companyId, created.id)
     ).rejects.toThrow(BadRequestError);
+  });
+
+  it('rejects modifying or cancelling an already cancelled trip request', async () => {
+    const schedule = getFutureSchedule();
+    const created = await service.createTripRequest(companyId, {
+      pickupAddress: 'Address To Cancel Once',
+      pickupLatitude: 9.93,
+      pickupLongitude: 76.26,
+      dropAddress: 'Address B',
+      dropLatitude: 10.01,
+      dropLongitude: 76.34,
+      date: schedule.date,
+      time: schedule.time,
+      vehicleType: 'car',
+      automatic: true,
+      isElectric: true,
+    });
+
+    await service.deleteTripRequest(companyId, created.id);
+
+    await expect(
+      service.deleteTripRequest(companyId, created.id)
+    ).rejects.toThrow('Trip request has already been cancelled.');
+
+    await expect(
+      service.updateTripRequest(companyId, created.id, { pickupAddress: 'New Address' })
+    ).rejects.toThrow('Cancelled trip requests cannot be modified.');
   });
 
   describe('Vehicle Date Availability & Error Response Invariants', () => {
@@ -555,7 +623,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         registrationNumber: 'KA-03-LX-9999',
         transmission: 'automatic',
         fuelType: 'petrol',
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         isAvailable: false, // running today on an active trip
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -603,7 +671,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
 
       expect(created.id).toBeDefined();
       expect(created.vehicleId).toBe(runningVehicleId);
-      expect(created.vehicleNeeded).toBe('sedan');
+      expect(created.vehicleNeeded).toBe('car');
       expect(created.automatic).toBe(true);
       expect(created.status).toBe(OrderStatus.RECEIVED);
     });

@@ -26,6 +26,7 @@ export type CompanyTripRequestStatusCounts = {
   [OrderStatus.REJECTED]: number;
   [OrderStatus.CANCELLED]: number;
   [OrderStatus.COMPLETED]: number;
+  COMPLETED?: number;
 };
 
 // trip request entity properties
@@ -228,7 +229,7 @@ export interface CreateOrderRepoInput {
 export interface ListCompanyTripRequestsQuery {
   page?: number;
   limit?: number;
-  status?: OrderStatus;
+  status?: OrderStatus | 'COMPLETED';
   excludeDrafts?: boolean;
   vehicleId?: string;
   date?: string;

@@ -7,11 +7,11 @@ const prisma = new PrismaClient();
 const companyEmail = 'venkiteshns2001@gmail.com';
 
 const vehicles = [
-  { makeAndModel: 'Toyota Innova Crysta / Fortuner', registrationNumber: 'KL-32-AB-1234', transmission: 'AUTOMATIC', fuelType: 'DIESEL', vehicleType: 'SUV', isAvailable: true },
-  { makeAndModel: 'Honda City ZX', registrationNumber: 'KA-01-MN-5678', transmission: 'MANUAL', fuelType: 'PETROL', vehicleType: 'SEDAN', isAvailable: true },
-  { makeAndModel: 'Tata Nexon EV', registrationNumber: 'KL-07-EV-2026', transmission: 'AUTOMATIC', fuelType: 'ELECTRIC', vehicleType: 'SUV', isAvailable: false },
+  { makeAndModel: 'Toyota Innova Crysta / Fortuner', registrationNumber: 'KL-32-AB-1234', transmission: 'AUTOMATIC', fuelType: 'DIESEL', vehicleType: 'CAR', isAvailable: true },
+  { makeAndModel: 'Honda City ZX', registrationNumber: 'KA-01-MN-5678', transmission: 'MANUAL', fuelType: 'PETROL', vehicleType: 'CAR', isAvailable: true },
+  { makeAndModel: 'Tata Nexon EV', registrationNumber: 'KL-07-EV-2026', transmission: 'AUTOMATIC', fuelType: 'ELECTRIC', vehicleType: 'CAR', isAvailable: false },
   { makeAndModel: 'Maruti Ertiga Tour', registrationNumber: 'TN-38-CD-4321', transmission: 'MANUAL', fuelType: 'CNG', vehicleType: 'VAN', isAvailable: true },
-  { makeAndModel: 'Mercedes-Benz E-Class', registrationNumber: 'KA-03-LX-9999', transmission: 'AUTOMATIC', fuelType: 'DIESEL', vehicleType: 'LUXURY', isAvailable: false },
+  { makeAndModel: 'Mercedes-Benz E-Class', registrationNumber: 'KA-03-LX-9999', transmission: 'AUTOMATIC', fuelType: 'DIESEL', vehicleType: 'CAR', isAvailable: false },
 ] as const;
 
 async function main(): Promise<void> {

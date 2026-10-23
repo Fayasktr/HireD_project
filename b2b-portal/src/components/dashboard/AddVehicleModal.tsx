@@ -3,6 +3,9 @@ import {
   X,
   CarFront,
   Car,
+  Truck,
+  Van,
+  Bus,
   Check,
   AlertCircle,
   Zap,
@@ -47,6 +50,26 @@ interface CategoryConfigItem {
 }
 
 const CATEGORY_CONFIG: Record<VehicleCategory, CategoryConfigItem> = {
+  car: {
+    title: 'Car',
+    subtitle: 'Sedan, Hatchback, SUV, Luxury',
+    icon: Car,
+  },
+  pickup: {
+    title: 'Pickup',
+    subtitle: 'Pickup Truck, Utility',
+    icon: Truck,
+  },
+  van: {
+    title: 'Van',
+    subtitle: 'Commercial Van, Cargo',
+    icon: Van,
+  },
+  traveller: {
+    title: 'Traveller',
+    subtitle: 'Tempo Traveller, Minibus',
+    icon: Bus,
+  },
   sedan: {
     title: 'Executive Sedan',
     subtitle: 'Honda City, Dzire, Verna, Camry, Ciaz',
@@ -68,11 +91,6 @@ const CATEGORY_CONFIG: Record<VehicleCategory, CategoryConfigItem> = {
     subtitle: 'Swift, Baleno, i20, Tiago, Altroz',
     icon: CarFront,
   },
-  van: {
-    title: 'Commercial Van / Shuttle',
-    subtitle: 'Force Urbania, Traveller 12-16S, Toyota HiAce',
-    icon: Users,
-  },
   commercial: {
     title: 'Commercial Vehicle',
     subtitle: 'Shuttle, Mini-Bus, Tempo Traveller',
@@ -81,11 +99,10 @@ const CATEGORY_CONFIG: Record<VehicleCategory, CategoryConfigItem> = {
 };
 
 const DISPLAY_CATEGORIES: VehicleCategory[] = [
-  'sedan',
-  'suv',
-  'luxury',
-  'hatchback',
+  'car',
+  'pickup',
   'van',
+  'traveller',
 ];
 
 interface VehicleFormContentProps {
@@ -205,8 +222,8 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
     // 5. Vehicle Category / Body Type (mandatory)
     if (!vehicleType) {
       errs.vehicleType = 'Vehicle category is mandatory. Please select a category';
-    } else if (!['sedan', 'suv', 'luxury', 'hatchback', 'van'].includes(vehicleType)) {
-      errs.vehicleType = 'Invalid vehicle category selected';
+    } else if (!['car', 'pickup', 'van', 'traveller', 'sedan', 'suv', 'luxury', 'hatchback', 'commercial'].includes(vehicleType)) {
+      errs.vehicleType = 'Choose a vehicle type: car, pickup, van, or traveller.';
     }
 
     setErrors(errs);

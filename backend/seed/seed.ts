@@ -41,6 +41,15 @@ function tripCode(n: number): string {
   return `TRP-${String(n).padStart(4, '0')}`;
 }
 
+const demoDrivers: DemoDriver[] = [
+  { number: 1, status: 'ACTIVE', vehicleType: 'CAR', vehicleNumber: 'KA01AB1234', vehicleModel: 'Toyota Etios' },
+  { number: 2, status: 'ACTIVE', vehicleType: 'CAR', vehicleNumber: 'KA02CD2345', vehicleModel: 'Mahindra XUV500' },
+  { number: 3, status: 'ACTIVE', vehicleType: 'PICKUP', vehicleNumber: 'KA03EF3456', vehicleModel: 'Tata Ace Gold' },
+  { number: 4, status: 'ACTIVE', vehicleType: 'CAR', vehicleNumber: 'KA04GH4567', vehicleModel: 'Maruti Swift' },
+  { number: 5, status: 'PENDING_ONBOARDING', vehicleType: 'TRAVELLER', vehicleNumber: 'KA05IJ5678', vehicleModel: 'Force Traveller' },
+  { number: 6, status: 'SUSPENDED', vehicleType: 'CAR', vehicleNumber: 'KA06KL6789', vehicleModel: 'Honda Amaze' },
+];
+
 function orderCode(n: number): string {
   return `ORD-${String(n).padStart(4, '0')}`;
 }
@@ -242,21 +251,11 @@ async function main() {
 
   // Driver 2: active assigned trip — start-trip and pre-trip-concern testing.
   const driver2Order = await ensureOrder({
-    number: 2,
-    companyId: company.id,
-    scheduledAt: new Date(now.getTime() - 30 * 60_000),
-    pickupAddress: 'Indiranagar Metro Station, Bengaluru',
-    pickupLatitude: 12.9784,
-    pickupLongitude: 77.6408,
-    dropAddress: 'Electronic City Phase 1, Bengaluru',
-    dropLatitude: 12.8399,
-    dropLongitude: 77.677,
-    vehicleNeeded: 'SUV',
-    contactName: 'Demo Contact Two',
-    contactPhone: '+919900000082',
-    notes: 'Assigned demo trip ready for start-trip and pre-trip-concern testing.',
-    distanceKm: 22.8,
-    etaMinutes: 55,
+    number: 2, companyId: company.id, scheduledAt: new Date(now.getTime() - 30 * 60_000),
+    pickupAddress: 'Indiranagar Metro Station, Bengaluru', pickupLatitude: 12.9784, pickupLongitude: 77.6408,
+    dropAddress: 'Electronic City Phase 1, Bengaluru', dropLatitude: 12.8399, dropLongitude: 77.677,
+    vehicleNeeded: 'CAR', contactName: 'Demo Contact Two', contactPhone: '+919900000082',
+    notes: 'Assigned demo trip ready for start-trip and pre-trip-concern testing.', distanceKm: 22.8, etaMinutes: 55,
   });
   const driver2Trip = await prisma.trip.upsert({
     where: { code: tripCode(2) }, update: {},
@@ -265,7 +264,7 @@ async function main() {
       scheduledAt: driver2Order.scheduledAt, pickupLatitude: 12.9784, pickupLongitude: 77.6408,
       destinationLatitude: 12.8399, destinationLongitude: 77.677,
       pickupAddress: driver2Order.pickupAddress, dropAddress: driver2Order.dropAddress,
-      routeShortLabel: 'Indiranagar → Electronic City', company: demoCompanyName, vehicleNeeded: 'SUV',
+      routeShortLabel: 'Indiranagar → Electronic City', company: demoCompanyName, vehicleNeeded: 'CAR',
       distanceKm: 22.8, etaMinutes: 55, contactName: 'Demo Contact Two', contactPhone: '+919900000082',
       contactCompanyLabel: demoCompanyName, notes: driver2Order.notes, dropOtp: '639427',
     },
@@ -277,7 +276,7 @@ async function main() {
     scheduledAt: new Date(now.getTime() + 6 * 60 * 60_000),
     pickupAddress: 'HSR Layout, Bengaluru', pickupLatitude: 12.9116, pickupLongitude: 77.6389,
     dropAddress: 'Kempegowda International Airport, Bengaluru', dropLatitude: 13.1986, dropLongitude: 77.7066,
-    vehicleNeeded: 'SUV', contactName: 'B2B Queue Contact', contactPhone: '+919900000101',
+    vehicleNeeded: 'CAR', contactName: 'B2B Queue Contact', contactPhone: '+919900000101',
     notes: 'Awaiting operations review.', distanceKm: 43.2, etaMinutes: 80,
   });
   const b2bAcceptedOrder = await ensureCompanyTripOrder({
@@ -293,7 +292,7 @@ async function main() {
     scheduledAt: new Date(now.getTime() + 10 * 60 * 60_000),
     pickupAddress: 'Koramangala 5th Block, Bengaluru', pickupLatitude: 12.9352, pickupLongitude: 77.6245,
     dropAddress: 'Electronic City Phase 1, Bengaluru', dropLatitude: 12.8399, dropLongitude: 77.677,
-    vehicleNeeded: driver2.vehicleType ?? 'SUV', contactName: 'B2B Assigned Contact', contactPhone: '+919900000103',
+    vehicleNeeded: driver2.vehicleType ?? 'CAR', contactName: 'B2B Assigned Contact', contactPhone: '+919900000103',
     notes: 'Accepted and assigned for B2B assignment-response testing.', distanceKm: 21.8, etaMinutes: 55,
   });
   await prisma.trip.upsert({
@@ -303,7 +302,7 @@ async function main() {
       status: TripStatus.ASSIGNED, scheduledAt: b2bAssignedOrder.scheduledAt ?? new Date(now.getTime() + 10 * 60 * 60_000),
       pickupLatitude: 12.9352, pickupLongitude: 77.6245, destinationLatitude: 12.8399, destinationLongitude: 77.677,
       pickupAddress: 'Koramangala 5th Block, Bengaluru', dropAddress: 'Electronic City Phase 1, Bengaluru',
-      routeShortLabel: 'Koramangala → Electronic City', company: company.companyName, vehicleNeeded: driver2.vehicleType ?? 'SUV',
+      routeShortLabel: 'Koramangala → Electronic City', company: company.companyName, vehicleNeeded: driver2.vehicleType ?? 'CAR',
       distanceKm: 21.8, etaMinutes: 55, contactName: 'B2B Assigned Contact', contactPhone: '+919900000103',
       contactCompanyLabel: company.companyName, notes: 'B2B assignment seed trip.', dropOtp: '246810',
     },

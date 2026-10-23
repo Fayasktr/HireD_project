@@ -28,6 +28,7 @@ enum DriverDocumentType {
   PAN
   AADHAAR
   DRIVING_LICENCE
+  PASSBOOK
 }
 
 enum DriverDocumentSide {
@@ -214,6 +215,12 @@ model Driver {
   vehicleType   String?      @map("vehicle_type") @db.VarChar(30)
   vehicleNumber String?      @map("vehicle_number") @db.VarChar(20)
   vehicleModel  String?      @map("vehicle_model") @db.VarChar(150)
+  bankAccountHolderName String? @map("bank_account_holder_name") @db.VarChar(150)
+  bankAccountNumber     String? @map("bank_account_number") @db.VarChar(34)
+  bankIfscCode          String? @map("bank_ifsc_code") @db.VarChar(11)
+  profileImageObjectKey String? @map("profile_image_object_key") @db.VarChar(512)
+  profileImageUrl       String? @map("profile_image_url") @db.VarChar(2048)
+  pendingProfileImageObjectKey String? @map("pending_profile_image_object_key") @db.VarChar(512)
   status        DriverStatus @default(PENDING_ONBOARDING)
   createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -497,11 +504,10 @@ enum CompanyLoginMethod {
 }
 
 enum VehicleCategory {
-  SEDAN
-  SUV
-  LUXURY
-  HATCHBACK
+  CAR
+  PICKUP
   VAN
+  TRAVELLER
 }
 
 enum VehicleTransmission {

@@ -9,7 +9,7 @@ Base URL: `/api/v1/driver`
 Authorization: Bearer <driverAccessToken>
 ```
 
-All requests have no body. Successful responses use this envelope:
+Successful responses use this envelope:
 
 ```json
 {
@@ -30,7 +30,7 @@ All requests have no body. Successful responses use this envelope:
 GET /api/v1/driver/me/personal-info
 ```
 
-Returns `id`, `driverCode`, `fullName`, `email`, `phone`, account `status`, `createdAt`, and
+Returns `id`, `driverCode`, `fullName`, `email`, `phone`, account `status`, `profileImageUrl`, `createdAt`, and
 `updatedAt`.
 
 ### Request
@@ -54,6 +54,7 @@ Authorization: Bearer <driverAccessToken>
     "email": "anjali@example.com",
     "phone": "+919876543210",
     "status": "ACTIVE",
+    "profileImageUrl": "https://hired-driver-profile.s3.ap-south-1.amazonaws.com/driver-profile-images/...",
     "createdAt": "2026-10-01T08:00:00.000Z",
     "updatedAt": "2026-10-18T09:30:00.000Z"
   },
@@ -62,6 +63,49 @@ Authorization: Bearer <driverAccessToken>
 ```
 
 `email` can be `null`.
+
+## Profile picture
+
+Profile pictures use a direct S3 upload. Only the authenticated driver's access token can create or
+complete an upload, and the API never accepts a profile URL supplied by the client.
+
+### 1. Request an upload URL
+
+```http
+POST /api/v1/driver/me/profile-picture/upload-url
+Authorization: Bearer <driverAccessToken>
+Content-Type: application/json
+
+{ "contentType": "image/jpeg" }
+```
+
+The response `data` contains `objectKey`, a short-lived `uploadUrl`, and `expiresAt`. Upload the
+image bytes to `uploadUrl` with the same `Content-Type` used in the request. Only `image/jpeg`,
+`image/png`, and `image/webp` are accepted.
+
+### 2. Confirm the upload
+
+```http
+POST /api/v1/driver/me/profile-picture/complete
+Authorization: Bearer <driverAccessToken>
+Content-Type: application/json
+
+{ "objectKey": "driver-profile-images/<driver-id>/<upload-id>" }
+```
+
+The server reads the S3 object metadata before saving it. It rejects unsupported image content types
+and files over 5 MB. On success it stores the public S3 URL in the driver record and returns:
+
+```json
+{
+  "success": true,
+  "message": "Profile picture updated",
+  "data": { "profileImageUrl": "https://hired-driver-profile.s3.ap-south-1.amazonaws.com/driver-profile-images/..." }
+}
+```
+
+Requesting and confirming another upload replaces the URL returned from profile APIs. The current
+URL is included in both this personal-information API and `GET /api/v1/driver-auth/me`.
 
 ## Vehicle and preferred location
 
@@ -95,6 +139,86 @@ Authorization: Bearer <driverAccessToken>
 ```
 
 Every `location` and `vehicle` field can be `null` until it has been saved during onboarding.
+
+## Payout bank details
+
+```http
+GET /api/v1/driver/me/bank
+```
+
+Returns the signed-in driver's saved payout account. The account number is display-masked and the
+passbook image is a short-lived signed private URL; neither a raw S3 key nor the full account number
+is exposed.
+
+### Response — `200 OK`
+
+```json
+{
+  "success": true,
+  "message": "OK",
+  "data": {
+    "accountHolderName": "Ravi Kumar",
+    "accountNumberMasked": "XXXXXXXX9012",
+    "ifscCode": "SBIN0001234",
+    "passbookImageUrl": "https://signed-download-url.example/..."
+  }
+}
+```
+
+Returns `404` when the driver has not saved bank details and `401` for a missing, invalid, or expired
+access token.
+
+### Edit bank details
+
+```http
+PUT /api/v1/driver/me/bank
+Authorization: Bearer <driverAccessToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "accountHolderName": "Ravi Kumar",
+  "accountNumber": "123456789012",
+  "ifscCode": "SBIN0001234"
+}
+```
+
+Updates the saved account details for the authenticated driver. The existing passbook image remains
+unchanged. Account numbers must contain 9–18 digits and IFSC codes must be valid. Returns `404` if
+bank details have not been saved yet.
+
+### Replace passbook image
+
+Use the same private S3 direct-upload pattern to replace the passbook while keeping the saved bank
+account fields unchanged. Both endpoints require the signed-in driver's access token.
+
+```http
+POST /api/v1/driver/me/bank/passbook/upload-url
+Authorization: Bearer <driverAccessToken>
+Content-Type: application/json
+
+{ "contentType": "image/jpeg" }
+```
+
+The response contains a short-lived `uploadUrl`, `expiresAt`, and an `objectKey`. Upload the JPEG
+or PNG bytes to that URL using the requested `Content-Type`, then confirm the upload:
+
+```http
+POST /api/v1/driver/me/bank/passbook/complete
+Authorization: Bearer <driverAccessToken>
+Content-Type: application/json
+
+{
+  "objectKey": "drivers/<driver-id>/passbook/<upload-id>.jpg",
+  "originalFileName": "passbook.jpg",
+  "contentType": "image/jpeg"
+}
+```
+
+The backend verifies the private object metadata and rejects files larger than 10 MB. A successful
+confirmation replaces the passbook image used by `GET /api/v1/driver/me/bank`; it does not change
+the account holder name, account number, or IFSC code.
 
 ## All document statuses
 

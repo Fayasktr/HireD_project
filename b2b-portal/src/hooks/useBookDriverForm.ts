@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import { toast } from '../store/useToastStore';
+import { incrementPendingRequestsCountInCache } from './useDashboardCounts';
+import { addTripRequestToCache } from './useTripRequests';
 import {
   createTripRequestApi,
   getDraftTripRequestsApi,
@@ -73,6 +75,7 @@ function validateSpecialNotes(notes: string): string | null {
  * Conforms to Single Responsibility Principle (SRP).
  */
 export function useBookDriverForm() {
+  const queryClient = useQueryClient();
   const accessToken = useAuthStore((state) => state.accessToken);
 
   // Form Fields
@@ -337,6 +340,11 @@ export function useBookDriverForm() {
           .then(() => draftsQuery.refetch())
           .catch(() => {});
         setActiveDraftId(null);
+      }
+
+      if (tripRequest) {
+        addTripRequestToCache(queryClient, tripRequest);
+        incrementPendingRequestsCountInCache(queryClient, 1);
       }
 
       const submittedData: SubmittedBookingData = {

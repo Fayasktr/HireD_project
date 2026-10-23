@@ -1,4 +1,5 @@
 import { tokenStorage } from '../tokenStorage';
+import { notifySessionExpired } from '../authService';
 import { AppApiError, type ApiValidationErrorDetail } from './errors';
 
 export interface RequestOptions extends RequestInit {
@@ -10,6 +11,10 @@ export interface RequestOptions extends RequestInit {
  * Universal error response parser
  */
 async function parseErrorResponse(response: Response): Promise<AppApiError> {
+  if (response.status === 401) {
+    notifySessionExpired();
+  }
+
   const contentType = response.headers.get('content-type') || '';
   const isJson = contentType.includes('application/json');
   let errorData: Record<string, unknown> = {};
@@ -24,7 +29,7 @@ async function parseErrorResponse(response: Response): Promise<AppApiError> {
 
   let message =
     response.status === 401
-      ? 'Session expired or unauthorized. Please re-authenticate.'
+      ? 'Session expired. Please log in again.'
       : `HTTP ${response.status}: Request failed`;
   let code = 'API_ERROR';
   let details: ApiValidationErrorDetail[] | null = null;

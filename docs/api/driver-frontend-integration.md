@@ -44,6 +44,9 @@ Every path below is relative to this origin. The currently available driver rout
 | Add trip expense | `POST /api/v1/driver/trips/:tripId/expenses` | Access token |
 | Save vehicle | `PUT /api/v1/driver-onboarding/profile/vehicle` | Onboarding token |
 | Save driving location | `PUT /api/v1/driver-onboarding/profile/location` | Onboarding token |
+| Request passbook upload | `POST /api/v1/driver-onboarding/profile/bank/passbook/upload-url` | Onboarding token |
+| Confirm passbook upload | `POST /api/v1/driver-onboarding/profile/bank/passbook/complete` | Onboarding token |
+| Save bank account | `PUT /api/v1/driver-onboarding/profile/bank` | Onboarding token |
 | Start document upload | `POST /api/v1/driver-onboarding/documents/:type/upload-url` | Onboarding token |
 | Confirm document upload | `POST /api/v1/driver-onboarding/documents/:type/complete` | Onboarding token |
 | Read onboarding progress | `GET /api/v1/driver-onboarding/status` | Onboarding token |
@@ -179,7 +182,7 @@ Successful registration returns:
   "data": {
     "driverId": "driver-id",
     "status": "PENDING",
-    "nextStep": "VEHICLE",
+    "nextStep": "LOCATION",
     "onboardingToken": "eyJ..."
   }
 }
@@ -308,6 +311,7 @@ It returns the currently authenticated driver, never a driver ID provided by the
     "email": "driver@example.com",
     "phone": "+919999999999",
     "status": "ACTIVE",
+    "profileImageUrl": "https://hired-driver-profile.s3.ap-south-1.amazonaws.com/driver-profile-images/...",
     "district": "Ernakulam",
     "pincode": "682030",
     "locality": "Kakkanad",
@@ -318,8 +322,10 @@ It returns the currently authenticated driver, never a driver ID provided by the
 }
 ```
 
-Location and vehicle fields are `null` until saved. This endpoint rejects missing, invalid, or
-expired access tokens with `401`; it returns `403` if the driver has since been suspended.
+Location, vehicle, and `profileImageUrl` fields are `null` until saved. This endpoint rejects
+missing, invalid, or expired access tokens with `401`; it returns `403` if the driver has since
+been suspended. For the profile-picture direct-upload flow, see
+[`driver-details.md`](./driver-details.md#profile-picture).
 
 ## 6. Onboarding flow
 
@@ -327,17 +333,17 @@ Onboarding uses `onboardingToken`, not the normal access token. Follow this orde
 
 ```text
 register or login
-  → save vehicle
   → save location
-  → upload six required document sides
+  → upload six required document entries
+  → upload passbook and save bank account
   → submit for review
   → poll status
   → approved: save returned session tokens and enter active app
 ```
 
-### 6.1 Vehicle and location
+### 6.1 Location and optional vehicle details
 
-Save vehicle first:
+Vehicle details are optional and may be saved while onboarding is pending:
 
 ```http
 PUT /api/v1/driver-onboarding/profile/vehicle
@@ -356,7 +362,7 @@ Content-Type: application/json
 Allowed `vehicleType` values are `HATCHBACK`, `SEDAN`, `SUV_XL`, `VAN`, `TRAVELLER`, and `LUXURY`.
 `vehicleNumber` must be a valid Indian registration format. `vehicleModel` is optional.
 
-Then save location:
+Save location before starting document uploads:
 
 ```json
 {
@@ -370,9 +376,16 @@ Send it to `PUT /api/v1/driver-onboarding/profile/location`. District and a six-
 required; locality is optional. Vehicle and location can be changed only while the driver is
 `PENDING_ONBOARDING`.
 
-### 6.2 Required documents
+### 6.2 Bank account
 
-The complete checklist is exactly six uploads:
+After normal document uploads, request and complete a passbook image upload through
+`/driver-onboarding/profile/bank/passbook/upload-url` and `/complete`, then send the returned key,
+account-holder name, account number, and IFSC code to `PUT /api/v1/driver-onboarding/profile/bank`.
+The backend accepts a 9–18 digit account number and a valid IFSC code.
+
+### 6.3 Required documents
+
+The complete document checklist is exactly six uploads; passbook is a separate private bank-image upload:
 
 | Document | Required sides |
 | --- | --- |
@@ -428,7 +441,7 @@ A document can be replaced while onboarding is pending or under review, except w
 already `APPROVED`. Replacement uses the same object key, so the new direct upload overwrites the
 previous object.
 
-### 6.3 Status, review, and resubmission
+### 6.4 Status, review, and resubmission
 
 Load `GET /api/v1/driver-onboarding/status` whenever the onboarding screen opens and after every
 mutation. Render the returned `documents` list as the source of truth; do not infer completion from
@@ -438,7 +451,6 @@ local state alone.
 
 | Value | App action |
 | --- | --- |
-| `VEHICLE` | Show vehicle form. |
 | `LOCATION` | Show location form. |
 | `UPLOAD_DOCUMENTS` | Show document checklist. |
 | `UNDER_REVIEW` | Show review-pending state and continue polling when appropriate. |
@@ -455,7 +467,8 @@ Document status meanings:
 | `APPROVED` | Accepted and cannot be replaced. |
 | `REJECTED` | Replace this document; use `rejectionReason` in the UI. |
 
-Submit only after all six checklist entries are `UPLOADED` or `APPROVED`:
+Submit after all six checklist entries are complete. Bank details are currently optional and can be
+introduced as a later onboarding step:
 
 ```http
 POST /api/v1/driver-onboarding/submit
@@ -468,7 +481,7 @@ submission changes the driver to `PENDING_REVIEW`.
 If any document is rejected, status returns top-level `status: "REJECTED"` and each failed item has
 its own `rejectionReason`. Request a new URL, replace only the rejected item, then submit again.
 
-When all six items have been approved, the **first** status response that performs activation returns
+When all six document items and the passbook have been approved, the **first** status response that performs activation returns
 `data.status: "ACTIVE"` together with `accessToken` and `refreshToken`. Store both immediately. Later
 status calls do not return those tokens, so do not discard them before persisting. An active driver
 can then use `/driver-auth/me` with the returned access token.

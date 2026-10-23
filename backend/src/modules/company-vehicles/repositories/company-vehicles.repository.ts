@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { prisma as defaultPrisma } from '../../../shared/database/prisma.js';
 import { CompanyVehicleRecord, CreateCompanyVehicleDto, ListCompanyVehiclesQuery, UpdateCompanyVehicleDto } from '../types/company-vehicles.types.js';
 
@@ -32,10 +33,14 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
   }
 
   async create(companyId: string, vehicle: CreateCompanyVehicleDto): Promise<CompanyVehicleRecord> {
+    // Supply the identifier explicitly: an old migration removed the database
+    // default, and this keeps vehicle creation safe during and after upgrades.
+    const id = randomUUID();
     const rows = await this.db.$queryRaw<any[]>(Prisma.sql`
       INSERT INTO "company_vehicles" (
-        "company_id", "make_and_model", "registration_number", "transmission", "fuel_type", "vehicle_type", "is_available", "updated_at"
+        "id", "company_id", "make_and_model", "registration_number", "transmission", "fuel_type", "vehicle_type", "is_available", "updated_at"
       ) VALUES (
+        ${id}::uuid,
         ${companyId}::uuid,
         ${vehicle.makeAndModel},
         ${vehicle.registrationNumber},

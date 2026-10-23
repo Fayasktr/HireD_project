@@ -144,7 +144,7 @@ export const saveCompanyTripRequestDraftSchema = z
 export const listCompanyTripRequestsSchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(100).optional(),
-  status: z.nativeEnum(OrderStatus).optional(),
+  status: z.union([z.nativeEnum(OrderStatus), z.literal('COMPLETED')]).optional(),
   vehicleId: z.string().uuid('Select a valid company vehicle.').optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').optional(),
   search: z.string().trim().max(200).optional(),

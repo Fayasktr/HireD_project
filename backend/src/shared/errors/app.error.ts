@@ -33,6 +33,11 @@ export const ERROR_MESSAGES = {
   ACCOUNT_SUSPENDED: 'Your account is currently unavailable. Please contact support.',
   ACCOUNT_TEMPORARILY_LOCKED: 'Too many attempts were made. Please try again later.',
   INTERNAL_SERVER_ERROR: 'Something went wrong on our side. Please try again shortly.',
+  CANNOT_MODIFY_ASSIGNED_TRIP_REQUEST: 'Cannot modify a trip request that has already been assigned to a driver.',
+  CANNOT_CANCEL_ASSIGNED_TRIP_REQUEST: 'Cannot cancel a trip request that has already been assigned to a driver.',
+  CANNOT_MODIFY_ACCEPTED_TRIP_REQUEST: 'Cannot modify a trip request that has already been accepted.',
+  CANNOT_CANCEL_ACCEPTED_TRIP_REQUEST: 'Cannot cancel a trip request that has already been accepted.',
+  TRIP_REQUEST_ALREADY_CANCELLED: 'Trip request has already been cancelled.',
 } as const;
 
 /**

@@ -113,7 +113,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
           id: 'v1111111-1111-1111-1111-111111111111',
           makeAndModel: 'Tata Ace Gold',
           registrationNumber: 'KL-07-BB-1122',
-          vehicleType: 'HATCHBACK',
+          vehicleType: 'CAR',
           fuelType: 'DIESEL',
           transmission: 'MANUAL',
         },

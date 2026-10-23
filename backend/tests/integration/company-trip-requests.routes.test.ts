@@ -67,7 +67,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       companyId,
       vehicleNumber: 'KL-32-AB-1234',
       vehicleModel: 'Toyota Innova Crysta',
-      vehicleType: 'SUV',
+      vehicleType: 'CAR',
       transmission: 'AUTOMATIC',
       fuelType: 'DIESEL',
       isAvailable: true,
@@ -106,7 +106,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 80.2707,
         date: schedule.date,
         time: schedule.time,
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
     });
@@ -149,7 +149,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 80.2707,
         date: today,
         time: '00:00',
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
       });
@@ -175,7 +175,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       date: schedule.date,
       time: schedule.time,
       note: 'Executive airport transfer',
-      vehicleType: 'sedan',
+      vehicleType: 'car',
       automatic: true,
       isElectric: true,
     };
@@ -201,7 +201,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(tripReq.dropAddress).toBe('Cochin International Airport, Nedumbassery');
     expect(tripReq.dropLatitude).toBe(13.0827);
     expect(tripReq.dropLongitude).toBe(80.2707);
-    expect(tripReq.vehicleType).toBe('sedan');
+    expect(tripReq.vehicleType).toBe('car');
     expect(tripReq).not.toHaveProperty('automatic');
     expect(tripReq).not.toHaveProperty('isElectric');
     expect(tripReq.notes).toBe('Executive airport transfer');
@@ -222,7 +222,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 80.2707,
         date: schedule.date,
         time: schedule.time,
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
       });
@@ -327,6 +327,68 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(paginated.body.data.pagination.limit).toBe(5);
   });
 
+  it('keeps pagination.total as total non-draft orders independent of active status filter', async () => {
+    const schedule = getFutureSchedule();
+
+    // Create 1 RECEIVED order
+    await repository.create({
+      code: 'ORD-TOTAL-REC',
+      companyId,
+      status: OrderStatus.RECEIVED,
+      source: OrderSource.B2B_PORTAL,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Pickup Rec',
+      dropAddress: 'Drop Rec',
+      scheduledAt: new Date(`${schedule.date}T10:00:00`),
+    });
+
+    // Create 1 CANCELLED order
+    await repository.create({
+      code: 'ORD-TOTAL-CAN',
+      companyId,
+      status: OrderStatus.CANCELLED,
+      source: OrderSource.B2B_PORTAL,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Pickup Can',
+      dropAddress: 'Drop Can',
+      scheduledAt: new Date(`${schedule.date}T11:00:00`),
+    });
+
+    // Create 1 DRAFT (must be excluded from total)
+    await repository.create({
+      code: 'ORD-TOTAL-DFT',
+      companyId,
+      status: OrderStatus.DRAFT,
+      source: OrderSource.B2B_PORTAL,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Pickup Dft',
+      dropAddress: 'Drop Dft',
+      scheduledAt: new Date(`${schedule.date}T12:00:00`),
+    });
+
+    // Filter by CANCELLED
+    const cancelledRes = await request(app)
+      .get('/api/v1/company/trip-requests?status=CANCELLED')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(cancelledRes.status).toBe(200);
+    expect(cancelledRes.body.data.tripRequests.every((r: any) => r.status === 'CANCELLED')).toBe(true);
+    // total must reflect all non-draft orders for the company (not just cancelled, and excluding drafts)
+    expect(cancelledRes.body.data.pagination.total).toBeGreaterThanOrEqual(2);
+    expect(cancelledRes.body.data.pagination.statusCounts).toHaveProperty('CANCELLED');
+    expect(cancelledRes.body.data.pagination.statusCounts).toHaveProperty('COMPLETED');
+    expect(cancelledRes.body.data.pagination.statusCounts.CANCELLED).toBeGreaterThanOrEqual(1);
+
+    // Filter by RECEIVED
+    const receivedRes = await request(app)
+      .get('/api/v1/company/trip-requests?status=RECEIVED')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(receivedRes.status).toBe(200);
+    expect(receivedRes.body.data.tripRequests.every((r: any) => r.status === 'RECEIVED')).toBe(true);
+    expect(receivedRes.body.data.pagination.total).toBe(cancelledRes.body.data.pagination.total);
+  });
+
   it('retrieves single trip request by id with 200', async () => {
     const schedule = getFutureSchedule();
     const createdRes = await request(app)
@@ -342,7 +404,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 80.2707,
         date: schedule.date,
         time: schedule.time,
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
       });
@@ -358,7 +420,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         id: 'driver-internal-id',
         fullName: 'Alex Driver',
         phone: '+919876543210',
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         vehicleNumber: 'KL-01-AB-1234',
       },
     };
@@ -437,13 +499,13 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .put(`/api/v1/company/trip-requests/drafts/${draftId}`)
       .set('Authorization', `Bearer ${token}`)
       .send({
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
       });
 
     expect(updateDraftRes.status).toBe(200);
-    expect(updateDraftRes.body.data.tripRequest.vehicleType).toBe('sedan');
+    expect(updateDraftRes.body.data.tripRequest.vehicleType).toBe('car');
     expect(updateDraftRes.body.data.tripRequest.status).toBe('DRAFT');
 
     // 3. Submit incomplete draft fails with 400
@@ -506,7 +568,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 80.2707,
         date: schedule.date,
         time: schedule.time,
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
         note: 'Original note text',
@@ -558,7 +620,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 80.27,
         date: schedule.date,
         time: schedule.time,
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
       });
@@ -588,7 +650,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 80.2707,
         date: schedule.date,
         time: schedule.time,
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
       });
@@ -605,7 +667,56 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     const getRes = await request(app)
       .get('/api/v1/company/trip-requests/' + requestId)
       .set('Authorization', 'Bearer ' + token);
-    expect(getRes.status).toBe(404);
+    expect(getRes.status).toBe(200);
+    expect(getRes.body.data.tripRequest.status).toBe('CANCELLED');
+  });
+
+  it('rejects PUT /:id and DELETE /:id with 400 if trip request has already been assigned to a driver', async () => {
+    const schedule = getFutureSchedule();
+    const orderRes = await request(app)
+      .post('/api/v1/company/trip-requests')
+      .set('Authorization', 'Bearer ' + token)
+      .send({
+        tripType: 'point to point',
+        pickupAddress: 'Pickup Place Assigned',
+        pickupLatitude: 12.97,
+        pickupLongitude: 77.59,
+        dropAddress: 'Drop Place Assigned',
+        dropLatitude: 13.08,
+        dropLongitude: 80.27,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'car',
+        automatic: true,
+        isElectric: true,
+      });
+    const orderId = orderRes.body.data.tripRequest.id;
+    const stored = repository.store.get(orderId)!;
+    stored.assignment = {
+      tripId: 'trip-internal-id',
+      tripCode: 'TRIP-001',
+      status: 'ASSIGNED',
+      driver: {
+        id: 'driver-internal-id',
+        fullName: 'Alex Driver',
+        phone: '+919876543210',
+        vehicleType: 'car',
+        vehicleNumber: 'KL-01-AB-1234',
+      },
+    };
+
+    const putRes = await request(app)
+      .put('/api/v1/company/trip-requests/' + orderId)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ pickupAddress: 'Cannot Change Address' });
+    expect(putRes.status).toBe(400);
+    expect(putRes.body.error.message).toBe('Cannot modify a trip request that has already been assigned to a driver.');
+
+    const deleteRes = await request(app)
+      .delete('/api/v1/company/trip-requests/' + orderId)
+      .set('Authorization', 'Bearer ' + token);
+    expect(deleteRes.status).toBe(400);
+    expect(deleteRes.body.error.message).toBe('Cannot cancel a trip request that has already been assigned to a driver.');
   });
 
   it('rejects DELETE /:id with 400 if trip request is a draft or already accepted', async () => {
@@ -634,7 +745,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 80.27,
         date: schedule.date,
         time: schedule.time,
-        vehicleType: 'sedan',
+        vehicleType: 'car',
         automatic: true,
         isElectric: true,
       });

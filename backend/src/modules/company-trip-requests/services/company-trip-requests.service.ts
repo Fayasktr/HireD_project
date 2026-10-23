@@ -146,7 +146,11 @@ export class CompanyTripRequestsService {
       total,
       page,
       limit,
-      totalPages: Math.ceil(total / limit) || 1,
+      totalPages: Math.ceil(
+        (query.status
+          ? (statusCounts[query.status as keyof CompanyTripRequestStatusCounts] ?? items.length)
+          : total) / limit
+      ) || 1,
       statusCounts,
     };
   }
@@ -499,8 +503,12 @@ export class CompanyTripRequestsService {
       throw new BadRequestError('Rejected trip requests cannot be modified.');
     }
 
-    if (existing.status === OrderStatus.ACCEPTED || existing.assignment !== null) {
-      throw new BadRequestError('Cannot modify a trip request that has already been accepted or assigned.');
+    if (existing.assignment !== null) {
+      throw new BadRequestError('Cannot modify a trip request that has already been assigned to a driver.');
+    }
+
+    if (existing.status === OrderStatus.ACCEPTED) {
+      throw new BadRequestError('Cannot modify a trip request that has already been accepted.');
     }
 
     let scheduledAt = existing.scheduledAt;
@@ -565,8 +573,8 @@ export class CompanyTripRequestsService {
     });
   }
 
-  // delete submitted trip request
-  public async deleteTripRequest(companyId: string, id: string): Promise<boolean> {
+  // cancel submitted trip request (sets status to CANCELLED, no hard delete)
+  public async deleteTripRequest(companyId: string, id: string): Promise<CompanyTripRequestEntity> {
     const existing = await this.repository.findById(id);
 
     if (!existing || existing.companyId !== companyId) {
@@ -577,10 +585,22 @@ export class CompanyTripRequestsService {
       throw new BadRequestError('Draft trip requests must be deleted via /drafts/:id');
     }
 
-    if (existing.status === OrderStatus.ACCEPTED || existing.assignment !== null) {
-      throw new BadRequestError('Cannot delete a trip request that has already been accepted or assigned.');
+    if (existing.status === OrderStatus.CANCELLED) {
+      throw new BadRequestError('Trip request has already been cancelled.');
     }
 
-    return this.repository.delete(id);
+    if (existing.status === OrderStatus.REJECTED) {
+      throw new BadRequestError('Cannot cancel a trip request that has been rejected.');
+    }
+
+    if (existing.assignment !== null) {
+      throw new BadRequestError('Cannot cancel a trip request that has already been assigned to a driver.');
+    }
+
+    if (existing.status === OrderStatus.ACCEPTED) {
+      throw new BadRequestError('Cannot cancel a trip request that has already been accepted.');
+    }
+
+    return this.repository.update(id, { status: OrderStatus.CANCELLED });
   }
 }

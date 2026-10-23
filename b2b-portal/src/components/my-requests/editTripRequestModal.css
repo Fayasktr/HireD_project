@@ -1,0 +1,644 @@
+/* ============================================================
+   HireD B2B Partner Portal — Edit Trip Request Modal
+   ============================================================ */
+
+/* Backdrop */
+.etrm-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+  z-index: 500;
+  animation: etrm-fade-in 0.18s ease;
+}
+
+/* Panel */
+.etrm-panel {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 501;
+  width: 100%;
+  max-width: 580px;
+  max-height: 92vh;
+  background: #ffffff;
+  border-radius: 20px;
+  box-shadow:
+    0 4px 6px -1px rgba(0, 0, 0, 0.1),
+    0 20px 60px -10px rgba(15, 23, 42, 0.22),
+    0 0 0 1px rgba(226, 232, 240, 0.9);
+  display: flex;
+  flex-direction: column;
+  animation: etrm-slide-up 0.22s cubic-bezier(0.34, 1.26, 0.64, 1);
+  overflow: hidden;
+}
+
+@keyframes etrm-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes etrm-slide-up {
+  from { opacity: 0; transform: translate(-50%, -44%); }
+  to   { opacity: 1; transform: translate(-50%, -50%); }
+}
+
+/* Header */
+.etrm-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.etrm-header-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.etrm-header-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+  border: 1px solid #c7d2fe;
+  color: #4f46e5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.etrm-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.etrm-ref-code {
+  font-size: 11px;
+  font-weight: 600;
+  color: #6366f1;
+  margin: 2px 0 0;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  letter-spacing: 0.05em;
+}
+
+.etrm-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  flex-shrink: 0;
+}
+
+.etrm-close-btn:hover {
+  background: #fff1f2;
+  border-color: #fecdd3;
+  color: #e11d48;
+}
+
+/* Body */
+.etrm-body {
+  padding: 20px 24px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+/* State displays (loading / error / success) */
+.etrm-state-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 40px 0;
+  min-height: 200px;
+}
+
+.etrm-spinner {
+  color: #6366f1;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+.etrm-state-text {
+  font-size: 13px;
+  color: #64748b;
+  text-align: center;
+  margin: 0;
+}
+
+/* Form grid */
+.etrm-form-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.etrm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.etrm-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+  letter-spacing: 0.01em;
+}
+
+.etrm-required {
+  color: #e11d48;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.etrm-optional {
+  color: #94a3b8;
+  font-weight: 400;
+  font-size: 11px;
+  margin-left: 2px;
+}
+
+.etrm-input,
+.etrm-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  font-size: 13px;
+  color: #1e293b;
+  background: #f8fafc;
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+  outline: none;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.etrm-input:focus,
+.etrm-textarea:focus {
+  border-color: #6366f1;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+.etrm-input:disabled,
+.etrm-textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.etrm-input-error {
+  border-color: #f43f5e !important;
+  background: #fff1f2 !important;
+}
+
+.etrm-input-error:focus {
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.12) !important;
+}
+
+.etrm-textarea {
+  resize: vertical;
+  min-height: 76px;
+  line-height: 1.5;
+}
+
+.etrm-error-msg {
+  font-size: 11px;
+  color: #e11d48;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.etrm-row-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+/* Note footer (char count) */
+.etrm-note-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.etrm-char-count {
+  font-size: 11px;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Vehicle dropdown */
+.etrm-vehicle-dropdown-wrap {
+  position: relative;
+}
+
+.etrm-vehicle-trigger {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  font-size: 13px;
+  color: #1e293b;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+  text-align: left;
+  font-family: inherit;
+}
+
+.etrm-vehicle-trigger:focus {
+  outline: none;
+  border-color: #6366f1;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+.etrm-vehicle-trigger:hover:not(:disabled) {
+  border-color: #a5b4fc;
+  background: #ffffff;
+}
+
+.etrm-vehicle-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.etrm-vehicle-placeholder {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.etrm-vehicle-selected {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  color: #1e293b;
+}
+
+.etrm-chevron {
+  flex-shrink: 0;
+  color: #64748b;
+  transition: transform 0.18s;
+}
+
+.etrm-chevron.rotated {
+  transform: rotate(180deg);
+}
+
+.etrm-vehicle-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+}
+
+.etrm-vehicle-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 4px;
+  list-style: none;
+  margin: 0;
+  animation: etrm-fade-in 0.12s ease;
+}
+
+.etrm-vehicle-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.etrm-vehicle-option:hover {
+  background: #f1f5f9;
+}
+
+.etrm-vehicle-option.selected {
+  background: #eef2ff;
+}
+
+.etrm-vehicle-option-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.etrm-vehicle-option-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.etrm-vehicle-option-plate {
+  font-size: 11px;
+  color: #64748b;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+.etrm-vehicle-empty {
+  padding: 16px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+/* Footer */
+.etrm-footer {
+  padding: 16px 24px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+  background: #f8fafc;
+}
+
+.etrm-btn-secondary {
+  padding: 9px 18px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  font-family: inherit;
+}
+
+.etrm-btn-secondary:hover:not(:disabled) {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+.etrm-btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.etrm-btn-primary {
+  padding: 9px 20px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: opacity 0.15s, box-shadow 0.15s, transform 0.1s;
+  font-family: inherit;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35);
+}
+
+.etrm-btn-primary:hover:not(:disabled) {
+  opacity: 0.92;
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);
+  transform: translateY(-1px);
+}
+
+.etrm-btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.etrm-btn-primary:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+  .etrm-panel {
+    max-width: calc(100vw - 24px);
+    max-height: 96vh;
+    border-radius: 16px;
+  }
+
+  .etrm-header,
+  .etrm-body,
+  .etrm-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .etrm-row-2col {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Map Location Picker Integration Styles */
+.etrm-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.etrm-map-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #4f46e5;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.etrm-map-pick-btn:hover {
+  background: #e0e7ff;
+  border-color: #a5b4fc;
+  color: #4338ca;
+  transform: translateY(-0.5px);
+}
+
+.etrm-map-pick-btn.emerald {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #059669;
+}
+
+.etrm-map-pick-btn.emerald:hover {
+  background: #d1fae5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
+.etrm-input-action-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+/* Interactive clickable fields (Location & DateTime) */
+.etrm-clickable-field {
+  cursor: pointer;
+  border-radius: 10px;
+  outline: none;
+  transition: all 0.15s ease;
+}
+
+.etrm-clickable-field.disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.etrm-input-clickable {
+  cursor: pointer !important;
+}
+
+.etrm-clickable-field:hover:not(.disabled) .etrm-input-clickable {
+  border-color: #a5b4fc;
+  background: #ffffff;
+}
+
+.etrm-clickable-field:hover:not(.disabled) .etrm-input-clickable.emerald-focus {
+  border-color: #6ee7b7;
+  background: #ffffff;
+}
+
+.etrm-clickable-field:hover:not(.disabled) .etrm-input-action-icon-btn {
+  background: #eef2ff;
+  color: #4338ca;
+  transform: translateY(-50%) scale(1.08);
+}
+
+.etrm-clickable-field:hover:not(.disabled) .etrm-input-action-icon-btn.emerald {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.etrm-clickable-field:focus-visible {
+  outline: none;
+}
+
+.etrm-clickable-field:focus-visible .etrm-input-clickable {
+  border-color: #6366f1;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+}
+
+.etrm-clickable-field:focus-visible .etrm-input-clickable.emerald-focus {
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+}
+
+/* Native Webkit Date & Time Picker Indicator Polish */
+input[type="date"].etrm-input,
+input[type="time"].etrm-input {
+  cursor: pointer;
+}
+
+input[type="date"].etrm-input::-webkit-calendar-picker-indicator,
+input[type="time"].etrm-input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.75;
+  padding: 3px;
+  border-radius: 6px;
+  transition: opacity 0.15s, transform 0.15s, background-color 0.15s;
+}
+
+input[type="date"].etrm-input::-webkit-calendar-picker-indicator:hover,
+input[type="time"].etrm-input::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+  background-color: #eef2ff;
+  transform: scale(1.1);
+}
+
+.etrm-input-with-action {
+  padding-right: 42px !important;
+}
+
+.etrm-input-action-icon-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: transparent;
+  border: none;
+  color: #6366f1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.1s;
+}
+
+.etrm-input-action-icon-btn:hover {
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.etrm-input-action-icon-btn.emerald {
+  color: #10b981;
+}
+
+.etrm-input-action-icon-btn.emerald:hover {
+  background: #ecfdf5;
+  color: #047857;
+}

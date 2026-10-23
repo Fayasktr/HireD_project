@@ -1,5 +1,6 @@
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
-import type { CompanyUser } from '../store/useAuthStore';
+import { useAuthStore, type CompanyUser } from '../store/useAuthStore';
+import { toast } from '../store/useToastStore';
 import { tokenStorage } from './tokenStorage';
 
 export interface LoginCredentials {
@@ -265,16 +266,54 @@ export async function setupPasswordApi(
   }
 }
 
+let lastSessionExpiredWarning = 0;
+
+export const DEFAULT_SESSION_EXPIRED_MESSAGE = 'Session expired. Please log in again.';
+
+/**
+ * Warns the user when an active session has expired or failed,
+ * clears local auth credentials, and prompts the user to log in again.
+ */
+export function notifySessionExpired(message: string = DEFAULT_SESSION_EXPIRED_MESSAGE): void {
+  const isAuth = useAuthStore.getState().isAuthenticated || Boolean(tokenStorage.getAccessToken());
+  if (!isAuth) {
+    return;
+  }
+
+  const now = Date.now();
+  // Throttle warning toasts to at most once every 3.5 seconds to prevent spam
+  if (now - lastSessionExpiredWarning < 3500) {
+    return;
+  }
+  lastSessionExpiredWarning = now;
+
+  toast.warning(message, 'Session Expired', 6000);
+
+  try {
+    useAuthStore.getState().logout();
+  } catch (err) {
+    console.error('[AuthService] Error clearing auth session:', err);
+  }
+}
+
 /**
  * Step 3: Get Logged-In Company Profile
  * Method: GET
  * URL: /api/v1/company/auth/me
  * Header: Authorization: Bearer <accessToken>
+ *
+ * If this endpoint returns any error (401, network failure, or API error payload),
+ * it warns the user ("Session expired. Please log in again.") and resets the session.
  */
 export async function getCompanyProfileApi(
   accessToken: string
 ): Promise<CompanyProfileResponse> {
   console.log('[API Service] GET request to profile endpoint:', API_ENDPOINTS.AUTH.ME);
+
+  if (!accessToken || !accessToken.trim()) {
+    notifySessionExpired();
+    throw new AuthApiError(DEFAULT_SESSION_EXPIRED_MESSAGE, 401, 'UNAUTHORIZED');
+  }
 
   try {
     const response = await fetch(API_ENDPOINTS.AUTH.ME, {
@@ -292,17 +331,19 @@ export async function getCompanyProfileApi(
       : await response.text().then((text) => ({ message: text }));
 
     if (!response.ok || data.success === false) {
-      handleApiError(data, response.status, 'Failed to fetch company profile.');
+      notifySessionExpired();
+      handleApiError(data, response.status, DEFAULT_SESSION_EXPIRED_MESSAGE);
     }
 
     return data;
   } catch (error) {
+    notifySessionExpired();
     if (error instanceof AuthApiError) {
       throw error;
     }
 
     throw new AuthApiError(
-      (error as Error).message || 'Unable to retrieve company profile.'
+      (error as Error).message || DEFAULT_SESSION_EXPIRED_MESSAGE
     );
   }
 }

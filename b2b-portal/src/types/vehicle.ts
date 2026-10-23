@@ -4,11 +4,14 @@
  */
 
 export type VehicleCategory =
+  | 'car'
+  | 'pickup'
+  | 'van'
+  | 'traveller'
   | 'sedan'
   | 'suv'
   | 'luxury'
   | 'hatchback'
-  | 'van'
   | 'commercial';
 
 export type VehicleTransmission = 'manual' | 'automatic';

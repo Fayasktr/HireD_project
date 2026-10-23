@@ -199,13 +199,83 @@ export interface CancelledTripResponseDto {
 }
 
 /**
+ * Driver Summary for rescue operations
+ */
+export interface RescueDriverSummaryDto {
+  id: string;
+  fullName: string;
+  phone: string;
+  driverCode: string;
+  vehicleNumber?: string | null;
+  status?: string;
+  deletedAt?: Date | null;
+}
+
+/**
+ * Incoming DTO for Spawn Replacement Rescue Trip (ADM-029 / US-065)
+ */
+export interface RecoverTripDto {
+  rescueDriverId: string;
+  notes?: string | null;
+}
+
+/**
+ * Repository input payload for atomic rescue trip spawning
+ */
+export interface RecoverTripRepoInput {
+  adminId: string;
+  rescueDriverId: string;
+  rescueTripCode: string;
+  notes?: string | null;
+  parentAuditEntry: string;
+  rescueNotes: string;
+  spawnedAt: Date;
+}
+
+/**
+ * Sanitized JSON Response DTO returned to caller for POST /api/v1/admin/trips/:id/recover
+ */
+export interface RecoveredTripResponseDto {
+  rescueTripId: string;
+  rescueTripCode: string;
+  parentTripId: string;
+  parentTripCode: string;
+  status: 'ASSIGNED';
+  rescueDriver: {
+    id: string;
+    fullName: string;
+    phone: string;
+    driverCode: string;
+    vehicleNumber?: string | null;
+  };
+  pickupAddress: string;
+  dropAddress: string;
+  pickupCoordinates: {
+    latitude: number;
+    longitude: number;
+  };
+  destinationCoordinates: {
+    latitude: number;
+    longitude: number;
+  };
+  spawnedAt: string;
+  spawnedBy: string;
+}
+
+/**
  * Abstract Repository interface for Admin Recovery Module (Dependency Inversion)
  */
 export interface IAdminRecoveryRepository {
   findTripById(tripId: string): Promise<AdminTripRecoveryEntity | null>;
+  findDriverById(driverId: string): Promise<RescueDriverSummaryDto | null>;
+  isDriverCurrentlyAssigned(driverId: string): Promise<boolean>;
   interruptTrip(tripId: string, input: InterruptTripRepoInput): Promise<AdminTripRecoveryEntity>;
   failTrip(tripId: string, input: FailTripRepoInput): Promise<AdminTripRecoveryEntity>;
   cancelTrip(tripId: string, input: CancelTripRepoInput): Promise<AdminTripRecoveryEntity>;
+  spawnRescueTrip(
+    parentTripId: string,
+    input: RecoverTripRepoInput
+  ): Promise<{ rescueTrip: AdminTripRecoveryEntity; parentTrip: AdminTripRecoveryEntity }>;
 }
 
 /**
@@ -215,6 +285,7 @@ export interface IAdminRecoveryService {
   interruptTrip(tripId: string, dto: InterruptTripDto, adminId: string): Promise<InterruptedTripResponseDto>;
   failTrip(tripId: string, dto: FailTripDto, adminId: string): Promise<FailedTripResponseDto>;
   cancelTrip(tripId: string, dto: CancelTripDto, adminId: string): Promise<CancelledTripResponseDto>;
+  recoverTrip(tripId: string, dto: RecoverTripDto, adminId: string): Promise<RecoveredTripResponseDto>;
 }
 
 /**
@@ -224,4 +295,5 @@ export interface IAdminRecoveryController {
   interruptTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
   failTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
   cancelTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
+  recoverTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
 }

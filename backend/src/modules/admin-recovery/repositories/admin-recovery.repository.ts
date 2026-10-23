@@ -15,6 +15,8 @@ import {
   InterruptTripRepoInput,
   FailTripRepoInput,
   CancelTripRepoInput,
+  RecoverTripRepoInput,
+  RescueDriverSummaryDto,
   TripRecoveryStatus,
 } from '../types/admin-recovery.types.js';
 
@@ -55,6 +57,39 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
     }
 
     return this.mapPrismaToEntity(trip);
+  }
+
+  /**
+   * Finds driver by ID for rescue assignment checks
+   */
+  async findDriverById(driverId: string): Promise<RescueDriverSummaryDto | null> {
+    const driver = await this.prisma.driver.findUnique({
+      where: { id: driverId },
+      select: {
+        id: true,
+        fullName: true,
+        phone: true,
+        driverCode: true,
+        vehicleNumber: true,
+        status: true,
+      },
+    });
+
+    return driver ?? null;
+  }
+
+  /**
+   * Checks whether the driver is currently engaged in an active trip
+   */
+  async isDriverCurrentlyAssigned(driverId: string): Promise<boolean> {
+    const activeCount = await this.prisma.trip.count({
+      where: {
+        driverId,
+        status: { in: ['ASSIGNED', 'ONGOING'] as any },
+      },
+    });
+
+    return activeCount > 0;
   }
 
   /**
@@ -239,6 +274,114 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
       });
 
       return this.mapPrismaToEntity(updated);
+    });
+  }
+
+  /**
+   * Atomically spawns a child rescue trip and updates parent interrupted trip
+   */
+  async spawnRescueTrip(
+    parentTripId: string,
+    input: RecoverTripRepoInput
+  ): Promise<{ rescueTrip: AdminTripRecoveryEntity; parentTrip: AdminTripRecoveryEntity }> {
+    return this.prisma.$transaction(async (tx) => {
+      const parent = await tx.trip.findUnique({
+        where: { id: parentTripId },
+      });
+
+      if (!parent) {
+        throw new Error(`Parent trip ${parentTripId} not found during rescue spawn transaction`);
+      }
+
+      const pickupLat = parent.strandedLatitude ?? parent.pickupLatitude;
+      const pickupLng = parent.strandedLongitude ?? parent.pickupLongitude;
+
+      const rescue = await tx.trip.create({
+        data: {
+          code: input.rescueTripCode,
+          parentTripId: parentTripId,
+          driverId: input.rescueDriverId,
+          orderId: null,
+          status: 'ASSIGNED' as any,
+          outcome: 'ONGOING' as any,
+          company: parent.company,
+          vehicleNeeded: parent.vehicleNeeded,
+          distanceKm: parent.distanceKm,
+          etaMinutes: parent.etaMinutes,
+          contactName: parent.contactName,
+          contactPhone: parent.contactPhone,
+          contactCompanyLabel: parent.contactCompanyLabel,
+          scheduledAt: input.spawnedAt,
+          pickupLatitude: pickupLat,
+          pickupLongitude: pickupLng,
+          destinationLatitude: parent.destinationLatitude,
+          destinationLongitude: parent.destinationLongitude,
+          pickupAddress: `[RESCUE] ${parent.pickupAddress} (Stranded Location)`,
+          dropAddress: parent.dropAddress,
+          dropOtp: parent.dropOtp,
+          notes: input.rescueNotes,
+        },
+        include: {
+          driver: {
+            select: {
+              id: true,
+              fullName: true,
+              phone: true,
+              driverCode: true,
+              vehicleNumber: true,
+            },
+          },
+          order: {
+            select: {
+              id: true,
+              code: true,
+              companyId: true,
+              status: true,
+              contactName: true,
+              contactPhone: true,
+            },
+          },
+        },
+      });
+
+      const parentExistingNotes = parent.notes ? parent.notes.trim() : '';
+      const parentCombinedNotes = parentExistingNotes
+        ? `${parentExistingNotes}\n${input.parentAuditEntry}`
+        : input.parentAuditEntry;
+
+      const updatedParent = await tx.trip.update({
+        where: { id: parentTripId },
+        data: {
+          requiresRescueDriver: false,
+          notes: parentCombinedNotes,
+        },
+        include: {
+          driver: {
+            select: {
+              id: true,
+              fullName: true,
+              phone: true,
+              driverCode: true,
+              vehicleNumber: true,
+            },
+          },
+          order: {
+            select: {
+              id: true,
+              code: true,
+              companyId: true,
+              status: true,
+              contactName: true,
+              contactPhone: true,
+            },
+          },
+        },
+      });
+
+      return {
+        rescueTrip: this.mapPrismaToEntity(rescue),
+        parentTrip: this.mapPrismaToEntity(updatedParent),
+      };
     });
   }
 

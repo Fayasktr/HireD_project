@@ -20,6 +20,7 @@ import {
   interruptTripSchema,
   failTripSchema,
   cancelTripSchema,
+  recoverTripSchema,
 } from '../validations/admin-recovery.validation.js';
 
 export function createAdminRecoveryRouter(
@@ -63,6 +64,18 @@ export function createAdminRecoveryRouter(
     validateParams(tripIdParamSchema),
     validateBody(cancelTripSchema),
     (req, res, next) => controller.cancelTrip(req, res, next)
+  );
+
+  /**
+   * ADM-029 (US-065): Spawn Replacement Rescue Recovery Trip
+   * POST /api/v1/admin/trips/:id/recover
+   */
+  router.post(
+    '/:id/recover',
+    adminAuth,
+    validateParams(tripIdParamSchema),
+    validateBody(recoverTripSchema),
+    (req, res, next) => controller.recoverTrip(req, res, next)
   );
 
   return router;

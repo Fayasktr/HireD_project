@@ -115,3 +115,22 @@ export const cancelTripSchema = z
   .strict();
 
 export type CancelTripInput = z.infer<typeof cancelTripSchema>;
+
+/**
+ * Validates request payload for POST /api/v1/admin/trips/:id/recover (ADM-029 / US-065)
+ */
+export const recoverTripSchema = z
+  .object({
+    rescueDriverId: z
+      .string({ required_error: 'Rescue driver ID is required' })
+      .uuid({ message: 'Rescue driver ID must be a valid RFC 4122 UUID' }),
+    notes: z
+      .string()
+      .trim()
+      .max(2000, { message: 'Notes must not exceed 2000 characters' })
+      .optional()
+      .nullable(),
+  })
+  .strict();
+
+export type RecoverTripInput = z.infer<typeof recoverTripSchema>;

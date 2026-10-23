@@ -23,6 +23,9 @@ import {
   CancelledTripResponseDto,
   CancelTripRepoInput,
   TripDispositionCode,
+  RecoverTripDto,
+  RecoveredTripResponseDto,
+  RecoverTripRepoInput,
 } from '../types/admin-recovery.types.js';
 import { NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
 
@@ -228,6 +231,103 @@ export class AdminRecoveryService implements IAdminRecoveryService {
       notes: updated.notes,
       orderId: updated.orderId,
       driverId: updated.driverId,
+    };
+  }
+
+  /**
+   * Spawns a replacement rescue recovery trip for an interrupted trip (ADM-029 / US-065)
+   */
+  async recoverTrip(
+    tripId: string,
+    dto: RecoverTripDto,
+    adminId: string
+  ): Promise<RecoveredTripResponseDto> {
+    // Invariant 1: Parent Trip Existence Guard
+    const parentTrip = await this.repo.findTripById(tripId);
+    if (!parentTrip) {
+      throw new NotFoundError('Trip not found');
+    }
+
+    // Invariant 2: Parent Trip Lifecycle Precondition Guard (Must be INTERRUPTED)
+    if (parentTrip.status !== 'INTERRUPTED') {
+      throw new BadRequestError('Rescue recovery trip can only be spawned for interrupted trips');
+    }
+
+    // Invariant 3: Rescue Requirement Guard
+    if (parentTrip.requiresRescueDriver === false) {
+      throw new BadRequestError('Trip does not require a rescue driver or has already been rescued');
+    }
+
+    // Invariant 4: Rescue Driver Non-Identity Guard
+    if (dto.rescueDriverId === parentTrip.driverId) {
+      throw new BadRequestError('Rescue driver cannot be the same as the interrupted trip driver');
+    }
+
+    // Invariant 5: Rescue Driver Existence & Status Guard
+    const rescueDriver = await this.repo.findDriverById(dto.rescueDriverId);
+    if (!rescueDriver) {
+      throw new NotFoundError('Rescue driver not found');
+    }
+
+    if (rescueDriver.status && rescueDriver.status !== 'ACTIVE') {
+      throw new BadRequestError('Rescue driver is not active or verified');
+    }
+
+    // Invariant 6: Rescue Driver Availability Guard
+    const isEngaged = await this.repo.isDriverCurrentlyAssigned(dto.rescueDriverId);
+    if (isEngaged) {
+      throw new BadRequestError('Rescue driver is currently engaged in another active trip');
+    }
+
+    const spawnedAt = new Date();
+    const timestampStr = spawnedAt.toISOString();
+
+    const dateSlug = timestampStr.slice(0, 10).replace(/-/g, '');
+    const randomHex = Math.floor(1000 + Math.random() * 9000).toString();
+    const rescueTripCode = `TRP-RESCUE-${dateSlug}-${randomHex}`;
+
+    const cleanNotes = dto.notes ? dto.notes.trim() : 'N/A';
+
+    const parentAuditEntry = `[${timestampStr}] Rescue recovery trip ${rescueTripCode} spawned by admin ${adminId} with driver ${rescueDriver.fullName} (${rescueDriver.id}). Notes: ${cleanNotes}`;
+    const rescueNotes = `[${timestampStr}] Spawned as RESCUE recovery trip for parent trip ${parentTrip.code}. Notes: ${cleanNotes}`;
+
+    const repoInput: RecoverTripRepoInput = {
+      adminId,
+      rescueDriverId: dto.rescueDriverId,
+      rescueTripCode,
+      notes: dto.notes,
+      parentAuditEntry,
+      rescueNotes,
+      spawnedAt,
+    };
+
+    const { rescueTrip } = await this.repo.spawnRescueTrip(tripId, repoInput);
+
+    return {
+      rescueTripId: rescueTrip.id,
+      rescueTripCode: rescueTrip.code,
+      parentTripId: parentTrip.id,
+      parentTripCode: parentTrip.code,
+      status: 'ASSIGNED',
+      rescueDriver: {
+        id: rescueDriver.id,
+        fullName: rescueDriver.fullName,
+        phone: rescueDriver.phone,
+        driverCode: rescueDriver.driverCode,
+        vehicleNumber: rescueDriver.vehicleNumber ?? null,
+      },
+      pickupAddress: rescueTrip.pickupAddress,
+      dropAddress: rescueTrip.dropAddress,
+      pickupCoordinates: {
+        latitude: rescueTrip.pickupLatitude,
+        longitude: rescueTrip.pickupLongitude,
+      },
+      destinationCoordinates: {
+        latitude: rescueTrip.destinationLatitude,
+        longitude: rescueTrip.destinationLongitude,
+      },
+      spawnedAt: timestampStr,
+      spawnedBy: adminId,
     };
   }
 }

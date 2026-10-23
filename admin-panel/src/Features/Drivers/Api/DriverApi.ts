@@ -3,6 +3,7 @@ import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
 import { DRIVER_ENDPOINTS } from './DriverEndpoints'
 import { REFERENCE_ONBOARDING_DRIVERS, REFERENCE_ROSTER_DRIVERS } from './ReferenceDrivers'
+import { isVehicleTypeMatching } from '@/Features/Trips/Utils/DriverEligibility'
 import type {
   Driver,
   DriverListParams,
@@ -57,7 +58,7 @@ export const driverApi = {
         }
 
         if (vehicleType && vehicleType !== 'ALL') {
-          filtered = filtered.filter((d) => d.vehicleType === vehicleType)
+          filtered = filtered.filter((d) => isVehicleTypeMatching(d.vehicleType, vehicleType))
         }
 
         if (search) {

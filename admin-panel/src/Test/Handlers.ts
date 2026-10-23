@@ -4,6 +4,7 @@ import { ADMIN_ENDPOINTS } from '@/Features/AdminManagement/Api/Endpoints'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
 import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
 import { REFERENCE_ONBOARDING_DRIVERS, REFERENCE_ROSTER_DRIVERS } from '@/Features/Drivers/Api/ReferenceDrivers'
+import { isVehicleTypeMatching } from '@/Features/Trips/Utils/DriverEligibility'
 import { resetLocalOrders } from '@/Features/Orders/Api/OrderApi'
 import type { Driver } from '@/Features/Drivers/Types'
 import { GSTIN_REGEX } from '@/Features/B2B/Schemas/CompanySchemas'
@@ -252,7 +253,7 @@ export const handlers = [
       filtered = filtered.filter((d) => d.status === status)
     }
     if (vehicleType && vehicleType !== 'ALL') {
-      filtered = filtered.filter((d) => d.vehicleType === vehicleType)
+      filtered = filtered.filter((d) => isVehicleTypeMatching(d.vehicleType, vehicleType))
     }
     if (search) {
       filtered = filtered.filter(

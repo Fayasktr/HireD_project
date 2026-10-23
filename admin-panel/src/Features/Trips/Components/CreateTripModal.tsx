@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
@@ -6,6 +6,7 @@ import { Alert } from '@/Components/Ui/Alert'
 import { MapLocationPicker } from './MapLocationPicker'
 import { useCreateTrip } from '../Hooks/UseTripQueries'
 import { useDrivers } from '@/Features/Drivers/Hooks/UseDriverQueries'
+import { filterEligibleDrivers } from '../Utils/DriverEligibility'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { MapPin, User, Car } from 'lucide-react'
 import type { VehicleRequirementType } from '../Types'
@@ -52,7 +53,15 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
 
   const createTripMutation = useCreateTrip()
   const { data: driversData } = useDrivers({ status: 'ACTIVE' })
-  const activeDrivers = driversData?.items || []
+  const activeDrivers = useMemo(() => driversData?.items || [], [driversData?.items])
+
+  // Filter drivers matching required vehicle and schedule window
+  const eligibleDrivers = useMemo(() => {
+    return filterEligibleDrivers(activeDrivers, {
+      scheduledDatetime,
+      vehicleType,
+    })
+  }, [activeDrivers, scheduledDatetime, vehicleType])
 
   if (!isOpen) return null
 
@@ -300,12 +309,17 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 onChange={(e) => setSelectedDriverId(e.target.value)}
               >
                 <option value="">Leave Unassigned (Dispatch Later)</option>
-                {activeDrivers.map((d) => (
+                {eligibleDrivers.map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.driverCode} - {d.fullName} ({d.vehicleType || 'SUV_XL'})
+                    {d.driverCode} - {d.fullName} ({d.vehicleType || 'Vehicle'} • {d.vehicleNumber || 'No plate'}) • {d.isOnline ? 'Online' : 'Offline'}
                   </option>
                 ))}
               </select>
+              {eligibleDrivers.length === 0 && (
+                <span className="text-[10px] text-amber-700 mt-1 block">
+                  No drivers currently available for {vehicleType} at this scheduled slot.
+                </span>
+              )}
             </div>
           </div>
         </div>

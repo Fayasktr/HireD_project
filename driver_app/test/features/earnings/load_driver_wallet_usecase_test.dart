@@ -1,6 +1,5 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
-import 'package:driver_app/features/earnings/domain/entities/wallet_snapshot.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_summary.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_transaction.dart';
 import 'package:driver_app/features/earnings/domain/usecases/load_driver_wallet_usecase.dart';

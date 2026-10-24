@@ -7,7 +7,6 @@ import 'package:driver_app/features/trips/presentation/selfie/trip_selfie_captur
 import 'package:driver_app/features/trips/presentation/widgets/selfie/trip_selfie_consent_dialog.dart';
 import 'package:driver_app/shared/presentation/pages/otp_verification_screen.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Consent → selfie → upload/verify → OTP. Returns close result or `null`.

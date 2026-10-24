@@ -34,6 +34,11 @@ class GoToDocumentOnboarding extends StartupDestination {
   final bool openConsent;
 }
 
+/// Final onboarding step — passbook + payout account.
+class GoToBankDetails extends StartupDestination {
+  const GoToBankDetails();
+}
+
 class GoToHome extends StartupDestination {
   const GoToHome();
 }

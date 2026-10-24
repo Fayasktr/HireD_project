@@ -7,6 +7,7 @@ import 'package:driver_app/features/home/domain/entities/document_checklist_stat
 import 'package:driver_app/features/home/presentation/providers/onboarding_status_provider.dart';
 import 'package:driver_app/features/profile/di/profile_injector.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
+import 'package:driver_app/features/profile/presentation/pages/bank_details_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/personal_info_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/profile_documents_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/vehicle_profile_screen.dart';
@@ -111,6 +112,21 @@ class DriverProfileScreen extends ConsumerWidget {
                             builder: (_) => VehicleProfileScreen(
                               controller: ProfileInjector
                                   .createVehicleProfileController(),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    ProfileMenuItem(
+                      icon: Icons.account_balance_outlined,
+                      label: ProfileStrings.bankDetails,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => BankDetailsScreen(
+                              controller: ProfileInjector
+                                  .createBankDetailsController(),
                             ),
                           ),
                         );

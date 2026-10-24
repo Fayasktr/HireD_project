@@ -4,6 +4,9 @@ import 'package:driver_app/features/onboardings/data/datasources/document_image_
 import 'package:driver_app/features/onboardings/data/datasources/onboarding_local_datasource.dart';
 import 'package:driver_app/features/onboardings/data/datasources/onboarding_remote_datasource.dart';
 import 'package:driver_app/features/onboardings/data/utils/document_content_type.dart';
+import 'package:driver_app/features/onboardings/data/models/driver_bank_account_model.dart';
+import 'package:driver_app/features/onboardings/data/utils/document_content_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_bank_details.dart';
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_details.dart';
@@ -18,6 +21,11 @@ class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
   })  : _remote = remote,
         _local = local,
         _compressor = compressor ?? DocumentImageCompressorImpl();
+  OnboardingProfileRepositoryImpl(
+    this._remote,
+    this._local, {
+    DocumentImageCompressor? compressor,
+  }) : _compressor = compressor ?? DocumentImageCompressorImpl();
 
   final OnboardingRemoteDataSource _remote;
   final OnboardingLocalDataSource _local;
@@ -101,7 +109,7 @@ class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
     VehicleDetails details,
   ) async {
     try {
-      final token = await _requireToken();
+      final token = await _requireOnboardingToken();
       await _remote.saveVehicleDetails(
         token: token,
         vehicleType: details.vehicleType.apiValue,
@@ -128,7 +136,7 @@ class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
     OperatingLocation location,
   ) async {
     try {
-      final token = await _requireToken();
+      final token = await _requireOnboardingToken();
       await _remote.saveOperatingLocation(
         token: token,
         district: location.district,
@@ -150,7 +158,153 @@ class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
     }
   }
 
-  Future<String> _requireToken() async {
+  @override
+  Future<Either<Failure, Unit>> saveBankDetails(
+    DriverBankDetails details,
+  ) async {
+    try {
+      final token = await _requireOnboardingToken();
+      final compressed = await _compressor.compress(details.passbookImage.path);
+      final contentType = contentTypeForPath(compressed.path);
+      final sizeBytes = await compressed.length();
+
+      if (contentType == 'application/octet-stream') {
+        return const Left(
+          ValidationFailure(
+            'Please choose a clear JPG or PNG passbook photo (max 10 MB).',
+          ),
+        );
+      }
+
+      final uploadSession = await _remote.requestBankPassbookUploadUrl(
+        token: token,
+        contentType: contentType,
+      );
+
+      await _remote.uploadFileToS3(
+        uploadUrl: uploadSession.uploadUrl,
+        file: compressed,
+        contentType: contentType,
+      );
+
+      await _remote.completeBankPassbookUpload(
+        token: token,
+        objectKey: uploadSession.objectKey,
+        originalFileName: details.passbookImage.name,
+        contentType: contentType,
+        sizeBytes: sizeBytes,
+      );
+
+      await _remote.saveBankDetails(
+        token: token,
+        accountHolderName: details.accountHolderName,
+        accountNumber: details.accountNumber,
+        ifscCode: details.ifscCode,
+        passbookObjectKey: uploadSession.objectKey,
+      );
+
+      await _local.setBankDetailsSaved(value: true);
+      return const Right(unit);
+    } on UnauthorizedException {
+      return const Left(
+        UnauthorizedFailure(
+          'Your session expired. Please sign in again to continue.',
+        ),
+      );
+    } on ConflictException {
+      return const Left(
+        ConflictFailure(
+          'Bank details can only be updated while your onboarding is still pending.',
+        ),
+      );
+    } on ServerException catch (e) {
+      final message = e.message.trim();
+      return Left(
+        ServerFailure(
+          message.isEmpty || message == 'Something went wrong'
+              ? 'Could not save your bank details. Please check and try again.'
+              : message,
+        ),
+      );
+    } on NetworkException {
+      return const Left(
+        NetworkFailure(
+          'No internet connection. Check your network and try again.',
+        ),
+      );
+    } on ImagePickException {
+      return const Left(
+        ImagePickFailure(
+          'Could not open that photo. Please choose another passbook image.',
+        ),
+      );
+    } catch (_) {
+      return const Left(
+        ServerFailure(
+          'Could not save your bank details. Please check and try again.',
+        ),
+      );
+    }
+  }
+
+  @override
+  Future<bool> isBankDetailsSaved() => _local.isBankDetailsSaved();
+
+  @override
+  Future<void> setBankDetailsSaved({required bool value}) =>
+      _local.setBankDetailsSaved(value: value);
+
+  @override
+  Future<Either<Failure, DriverBankAccount>> getBankDetails() async {
+    try {
+      final accessToken = await _local.readAccessToken();
+      if (accessToken == null || accessToken.isEmpty) {
+        return const Left(
+          UnauthorizedFailure(
+            'Session missing. Please sign in again',
+          ),
+        );
+      }
+
+      final decoded = await _remote.getBankDetails(accessToken: accessToken);
+      return Right(DriverBankAccountModel.fromJson(decoded).toEntity());
+    } on UnauthorizedException {
+      return const Left(
+        UnauthorizedFailure(
+          'Your session expired. Please sign in again to continue.',
+        ),
+      );
+    } on ConflictException {
+      return const Left(
+        ConflictFailure(
+          'Bank details can only be updated while your onboarding is still pending.',
+        ),
+      );
+    } on ServerException catch (e) {
+      final message = e.message.trim();
+      return Left(
+        ServerFailure(
+          message.isEmpty || message == 'Something went wrong'
+              ? 'Could not load your bank details. Please try again.'
+              : message,
+        ),
+      );
+    } on NetworkException {
+      return const Left(
+        NetworkFailure(
+          'No internet connection. Check your network and try again.',
+        ),
+      );
+    } catch (_) {
+      return const Left(
+        ServerFailure(
+          'Could not load your bank details. Please try again.',
+        ),
+      );
+    }
+  }
+
+  Future<String> _requireOnboardingToken() async {
     final token = await _local.readOnBoardingToken();
     if (token == null || token.isEmpty) {
       throw const UnauthorizedException(

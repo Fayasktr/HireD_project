@@ -8,11 +8,10 @@ import 'package:fpdart/fpdart.dart';
 ///
 /// Requests notification permission and attaches FCM credentials when available.
 class RegisterDriverUseCase {
-  const RegisterDriverUseCase({
-    required AuthRepository repository,
-    required PushDeviceCredentialsReader pushCredentials,
-  })  : _repository = repository,
-        _pushCredentials = pushCredentials;
+  const RegisterDriverUseCase(
+    this._repository,
+    this._pushCredentials,
+  );
 
   final AuthRepository _repository;
   final PushDeviceCredentialsReader _pushCredentials;

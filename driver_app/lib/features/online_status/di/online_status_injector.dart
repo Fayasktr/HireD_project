@@ -22,16 +22,16 @@ class OnlineStatusInjector {
 
   static OnlineStatusRepository repository() {
     return _repository ??= OnlineStatusRepositoryImpl(
-      remote: remoteDataSource(),
-      tokens: OnboardingInjector.createTokenManager(),
+      remoteDataSource(),
+      OnboardingInjector.createTokenManager(),
     );
   }
 
   static OnlineStatusController controller() {
     final repo = repository();
     return OnlineStatusController(
-      getOnlineStatus: GetOnlineStatusUseCase(repo),
-      updateOnlineStatus: UpdateOnlineStatusUseCase(repo),
+      GetOnlineStatusUseCase(repo),
+      UpdateOnlineStatusUseCase(repo),
     );
   }
 

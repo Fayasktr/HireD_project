@@ -106,6 +106,58 @@ class OnboardingStrings {
       'with HireD for verification.';
   static const String acceptAndSubmit = 'Accept and submit';
 
+  // Bank / passbook details (payment settlement)
+  static const String bankAppBarTitle = 'Bank details';
+  static const String bankTitle = 'Payment settlement account';
+  static const String bankSubtitle =
+      'Add the bank account where HireD should send your trip payouts.';
+  static const String bankWhyWeNeedThis =
+      'Under India’s DPDP Act, we collect your passbook photo and account '
+      'details only to settle your HireD earnings to the right bank account. '
+      'We do not use them for any other purpose.';
+  static const String bankPassbookLabel = 'Passbook photo';
+  static const String bankPassbookHint = 'Clear photo of your bank passbook';
+  static const String bankHolderNameLabel = 'Account holder name';
+  static const String bankHolderNameHint = 'Name as on the passbook';
+  static const String bankAccountNumberLabel = 'Account number';
+  static const String bankAccountNumberHint = 'Enter account number';
+  static const String bankConfirmAccountNumberLabel = 'Confirm account number';
+  static const String bankConfirmAccountNumberHint = 'Re-enter account number';
+  static const String bankIfscLabel = 'IFSC code';
+  static const String bankIfscHint = 'e.g. SBIN0001234';
+  static const String bankContinueLabel = 'Save and continue';
+  static const String bankRequiredBeforeContinue =
+      'Please upload your passbook and fill every account field.';
+  static const String bankAccountMismatch =
+      'Account numbers do not match. Please check and try again.';
+  static const String bankInvalidAccountNumber =
+      'Enter a valid account number (9–18 digits).';
+  static const String bankInvalidIfsc =
+      'Enter a valid IFSC code (for example SBIN0001234).';
+  static const String bankHolderNameRequired =
+      'Enter the account holder name as shown on your passbook.';
+  static const String bankPassbookImageInvalid =
+      'Please choose a clear JPG or PNG passbook photo (max 10 MB).';
+  static const String bankSaveSuccessMessage =
+      'Bank details saved for payment settlement.';
+  static const String bankSaveFailed =
+      'Could not save your bank details. Please check and try again.';
+  static const String bankPassbookUploadFailed =
+      'Could not upload your passbook photo. Please try again.';
+  static const String bankNetworkError =
+      'No internet connection. Check your network and try again.';
+  static const String bankSessionExpired =
+      'Your session expired. Please sign in again to continue.';
+  static const String bankConflictPendingOnly =
+      'Bank details can only be updated while your onboarding is still pending.';
+  static const String bankPickFailed =
+      'Could not open that photo. Please choose another passbook image.';
+  static const List<String> bankPassbookTips = [
+    'Show the account number and IFSC clearly',
+    'Avoid glare and cropped edges',
+    'Use a recent passbook page',
+  ];
+
   static String documentName(DocumentType type) {
     switch (type) {
       case DocumentType.drivingLicence:

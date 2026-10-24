@@ -1,7 +1,6 @@
 import 'package:driver_app/features/history/domain/entities/closure_note.dart';
 import 'package:driver_app/features/history/domain/entities/history_trip_details.dart';
 import 'package:driver_app/features/history/domain/entities/trip_expense.dart';
-import 'package:driver_app/features/history/domain/entities/trip_issue_summary.dart';
 import 'package:driver_app/features/history/domain/entities/trip_payout.dart';
 import 'package:driver_app/features/history/domain/value_objects/trip_outcome.dart';
 import 'package:driver_app/features/history/presentation/view_models/trip_details_view_model.dart';

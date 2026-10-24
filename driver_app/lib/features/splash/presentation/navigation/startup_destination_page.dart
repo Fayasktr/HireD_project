@@ -1,4 +1,5 @@
 import 'package:driver_app/features/authentication/presentation/pages/sign_in_screen.dart';
+import 'package:driver_app/features/onboardings/presentation/pages/bank_details_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/document_onboarding_flow.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/operating_location_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/profile_picture_screen.dart';
@@ -19,6 +20,7 @@ Widget pageForStartupDestination(StartupDestination destination) {
         initialType: initialType,
         openConsent: openConsent,
       ),
+    GoToBankDetails() => const BankDetailsScreen(),
     GoToHome() => const MainShellScreen(),
   };
 }

@@ -4,11 +4,10 @@ import 'package:flutter/foundation.dart';
 
 /// Presentation state for the Trips home Online/Offline switch.
 class OnlineStatusController extends ChangeNotifier {
-  OnlineStatusController({
-    required GetOnlineStatusUseCase getOnlineStatus,
-    required UpdateOnlineStatusUseCase updateOnlineStatus,
-  })  : _getOnlineStatus = getOnlineStatus,
-        _updateOnlineStatus = updateOnlineStatus;
+  OnlineStatusController(
+    this._getOnlineStatus,
+    this._updateOnlineStatus,
+  );
 
   final GetOnlineStatusUseCase _getOnlineStatus;
   final UpdateOnlineStatusUseCase _updateOnlineStatus;

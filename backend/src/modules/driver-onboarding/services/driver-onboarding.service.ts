@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/errors/app.error.js';
 import { IDriverOnboardingRepository } from '../repositories/driver-onboarding.repository.js';
-import { DriverDocumentStorage } from './s3-document-storage.service.js';
-import { CompleteDocumentUploadDto, CompletePassbookUploadDto, DriverDocumentSide, DriverOnboardingStatus, REQUIRED_DOCUMENTS, UpdateDriverBankAccountDto, UpdateDriverLocationDto, UpdateDriverVehicleDto, UploadUrlRequest, UploadUrlResult } from '../types/driver-onboarding.types.js';
+import type { DriverDocumentStorage } from '../../../shared/storage/private-object-storage.js';
+import { CompletePassbookUploadDto, DriverDocumentSide, REQUIRED_DOCUMENTS, UploadUrlResult } from '../../../shared/driver-documents/index.js';
+import { CompleteDocumentUploadDto, DriverOnboardingStatus, UpdateDriverBankAccountDto, UpdateDriverLocationDto, UpdateDriverVehicleDto, UploadUrlRequest } from '../types/driver-onboarding.types.js';
 import { DriverSessionIssuer } from '../../driver-auth/services/driver-session.service.js';
 
 const ALLOWED_CONTENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
@@ -101,14 +102,26 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     await this.repository.completeDocumentUpload(driverId, dto.documentType, side, dto);
   }
 
+  /**
+   * Activates a driver when all documents are approved and status is PENDING_REVIEW.
+   * Extracted from getStatus for SRP; still invoked by getStatus to preserve existing client flow.
+   */
+  async activateIfEligible(driverId: string): Promise<boolean> {
+    const driver = await this.requireDriver(driverId);
+    const documents = await this.repository.findDocuments(driverId);
+    const allDocumentsApproved = REQUIRED_DOCUMENTS.every(({ documentType, side }) =>
+      documents.some((document) => document.documentType === documentType && document.side === side && document.status === 'APPROVED'),
+    );
+    if (!allDocumentsApproved || driver.status !== 'PENDING_REVIEW') return false;
+    return this.repository.activateDriver(driverId);
+  }
+
   async getStatus(driverId: string): Promise<DriverOnboardingStatus> {
     const driver = await this.requireDriver(driverId);
     const documents = await this.repository.findDocuments(driverId);
     const hasRejectedDocument = documents.some((document) => document.status === 'REJECTED');
-    const allDocumentsApproved = REQUIRED_DOCUMENTS.every(({ documentType, side }) =>
-      documents.some((document) => document.documentType === documentType && document.side === side && document.status === 'APPROVED'),
-    );
-    const activated = allDocumentsApproved && driver.status === 'PENDING_REVIEW' && await this.repository.activateDriver(driverId);
+    // Preserve prior behavior: status poll may activate and issue a session when KYC is complete.
+    const activated = await this.activateIfEligible(driverId);
     const status = hasRejectedDocument ? 'REJECTED' : activated ? 'ACTIVE' : driver.status;
     const session = activated && this.sessionIssuer ? await this.sessionIssuer.issue(driverId, 'ACTIVE') : undefined;
 

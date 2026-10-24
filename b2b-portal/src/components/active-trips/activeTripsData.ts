@@ -1,4 +1,5 @@
 import type { ActiveTripItem, ActiveTripsSummaryMetrics } from './activeTripsTypes';
+import type { TransportationRequestItem, TimelineEvent } from '../my-requests/myRequestsTypes';
 
 export const INITIAL_ACTIVE_TRIPS: ActiveTripItem[] = [
   {
@@ -301,3 +302,89 @@ export function mapApiToActiveTripItem(item: ActiveTripApiItem): ActiveTripItem 
   };
 }
 
+/**
+ * Maps an ActiveTripItem to a TransportationRequestItem for the RequestDetailsDrawer
+ * ensuring seamless detail viewing with complete milestone timeline.
+ */
+export function mapActiveTripToRequestItem(activeTrip: ActiveTripItem): TransportationRequestItem {
+  const isTransit = activeTrip.status === 'IN_TRANSIT';
+
+  const lifecycleTimeline: TimelineEvent[] = activeTrip.timeline.map((step) => ({
+    title: step.label,
+    timestamp: step.time,
+    status:
+      step.status === 'completed'
+        ? 'completed'
+        : step.status === 'current'
+          ? 'in_progress'
+          : 'pending',
+    description:
+      step.status === 'completed'
+        ? 'Milestone completed'
+        : step.status === 'current'
+          ? 'Currently in progress'
+          : 'Upcoming milestone',
+  }));
+
+  const pickupFull = activeTrip.pickup.subtitle
+    ? `${activeTrip.pickup.title}, ${activeTrip.pickup.subtitle}`
+    : activeTrip.pickup.title;
+
+  const dropFull = activeTrip.destination.subtitle
+    ? `${activeTrip.destination.title}, ${activeTrip.destination.subtitle}`
+    : activeTrip.destination.title;
+
+  return {
+    id: activeTrip.id,
+    refCode: activeTrip.tripCode,
+    tripType: 'POINT_TO_POINT',
+    tripTypeDisplay: 'Point-to-Point Transit',
+    scheduledDateLabel: 'Today',
+    scheduledTripDate: 'Today',
+    timingLabel: 'SCHEDULED PICKUP',
+    timingBadge: {
+      type: 'pickup_soon',
+      text: isTransit ? 'In Transit' : 'Driver Arriving',
+      subtext: activeTrip.etaDisplay,
+    },
+    origin: {
+      label: 'PICKUP LOCATION',
+      address: pickupFull,
+    },
+    destination: {
+      label: 'DESTINATION',
+      address: dropFull,
+    },
+    vehicle: {
+      name: activeTrip.vehicle.model,
+      tier: activeTrip.vehicle.category,
+      plateNumber: activeTrip.vehicle.licensePlate,
+    },
+    status: isTransit ? 'ONGOING' : 'DRIVER_ASSIGNED',
+    statusDisplay: isTransit ? 'In Transit' : 'Driver Assigned',
+    statusColor: isTransit ? 'teal' : 'purple',
+    assignedDriver: {
+      name: activeTrip.driver.name,
+      rating: activeTrip.driver.rating,
+      vehicleText: activeTrip.vehicle.model,
+      phone: activeTrip.driver.phone,
+      avatarUrl: activeTrip.driver.avatarUrl,
+    },
+    lifecycleTimeline,
+    journeyDetails: {
+      pickupFullAddress: pickupFull,
+      pickupTime: 'Scheduled',
+      pickupLatitude: activeTrip.originLocation?.[0],
+      pickupLongitude: activeTrip.originLocation?.[1],
+      dropFullAddress: dropFull,
+      dropTime: activeTrip.etaDisplay,
+      dropLatitude: activeTrip.destinationLocation?.[0],
+      dropLongitude: activeTrip.destinationLocation?.[1],
+      routeStats: `${activeTrip.distanceLeftDisplay} • ${activeTrip.etaDisplay}`,
+      etaBadge: activeTrip.etaDisplay,
+    },
+    requestedBy: 'Fleet Dispatch',
+    createdOn: 'Today',
+    businessPurpose: activeTrip.tripName,
+  };
+}

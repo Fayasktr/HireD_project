@@ -9,16 +9,18 @@ import {
   CheckCircle,
   X,
   Phone,
-  MessageSquare,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
 import { DashboardTopbar } from '../components/dashboard/DashboardTopbar';
 import { ActiveTripCard } from '../components/active-trips/ActiveTripCard';
-import { LiveMapDrawer } from '../components/active-trips/LiveMapDrawer';
+import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDrawer';
+import { EditTripRequestModal } from '../components/my-requests/EditTripRequestModal';
+import type { TransportationRequestItem } from '../components/my-requests/myRequestsTypes';
 import {
   INITIAL_ACTIVE_TRIPS,
   mapApiToActiveTripItem,
+  mapActiveTripToRequestItem,
 } from '../components/active-trips/activeTripsData';
 import type { ActiveTripItem } from '../components/active-trips/activeTripsTypes';
 import { useAuthStore } from '../store/useAuthStore';
@@ -27,6 +29,7 @@ import { QUERY_KEYS } from '../config/queryKeys';
 import { ROUTES } from '../routes/paths';
 import '../components/dashboard/dashboard.css';
 import '../components/active-trips/activeTrips.css';
+import '../components/my-requests/myRequests.css';
 
 export const ActiveTripsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -64,12 +67,9 @@ export const ActiveTripsPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<'latest' | 'eta' | 'distance'>('latest');
 
-  // Interactive Call / Message Modal State
-  const [activeModalTrip, setActiveModalTrip] = useState<{
-    trip: ActiveTripItem;
-    type: 'call' | 'message';
-  } | null>(null);
-  const [messageText, setMessageText] = useState('');
+  // Driver Call Modal State & Edit Target
+  const [callingTrip, setCallingTrip] = useState<ActiveTripItem | null>(null);
+  const [editTarget, setEditTarget] = useState<TransportationRequestItem | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -369,8 +369,7 @@ export const ActiveTripsPage: React.FC = () => {
                       trip={trip}
                       isSelected={selectedTripId === trip.id}
                       onSelect={() => handleTripCardClick(trip.id)}
-                      onCallDriver={(t) => setActiveModalTrip({ trip: t, type: 'call' })}
-                      onMessageDriver={(t) => setActiveModalTrip({ trip: t, type: 'message' })}
+                      onCallDriver={(t) => setCallingTrip(t)}
                     />
                   ))
                 )}
@@ -380,18 +379,35 @@ export const ActiveTripsPage: React.FC = () => {
         </main>
       </div>
 
-      {/* Sliding Map Overlay Drawer (From Left Side) */}
-      <LiveMapDrawer
-        isOpen={Boolean(selectedTripId)}
-        trip={selectedTrip}
-        allTrips={trips}
+      {/* Slide-over Request Details Drawer with Timeline (matching My Requests page) */}
+      <RequestDetailsDrawer
+        requestId={selectedTripId}
+        request={selectedTrip ? mapActiveTripToRequestItem(selectedTrip) : null}
         onClose={() => setSelectedTripId(null)}
-        onCallDriver={(t) => setActiveModalTrip({ trip: t, type: 'call' })}
-        onMessageDriver={(t) => setActiveModalTrip({ trip: t, type: 'message' })}
+        onEditRequest={(req) => {
+          setSelectedTripId(null);
+          setEditTarget(req);
+        }}
+        onCallOps={() => showToast('Connecting to HireD Operations Desk: +91 80 4000 8899')}
+        onDownloadVoucher={(r) =>
+          showToast(`Generating PDF travel voucher for ${r.refCode}...`)
+        }
       />
 
-      {/* Driver Call / Message Modal */}
-      {activeModalTrip && (
+      {/* Edit Trip Request Modal */}
+      <EditTripRequestModal
+        isOpen={editTarget !== null}
+        request={editTarget}
+        onClose={() => setEditTarget(null)}
+        onSuccess={() => {
+          setEditTarget(null);
+          activeTripsQuery.refetch();
+          showToast('Trip request updated successfully.');
+        }}
+      />
+
+      {/* Driver Call Modal */}
+      {callingTrip && (
         <div
           style={{
             position: 'fixed',
@@ -429,46 +445,27 @@ export const ActiveTripsPage: React.FC = () => {
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                {activeModalTrip.type === 'call' ? (
-                  <div
-                    style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: '50%',
-                      backgroundColor: '#ECFDF5',
-                      color: '#10B981',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Phone size={16} />
-                  </div>
-                ) : (
-                  <div
-                    style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: '50%',
-                      backgroundColor: '#EFF6FF',
-                      color: '#3B50F0',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <MessageSquare size={16} />
-                  </div>
-                )}
+                <div
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: '50%',
+                    backgroundColor: '#ECFDF5',
+                    color: '#10B981',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Phone size={16} />
+                </div>
                 <h3 style={{ fontSize: 14, fontWeight: 800, color: '#0F172A', margin: 0 }}>
-                  {activeModalTrip.type === 'call'
-                    ? `Call Driver: ${activeModalTrip.trip.driver.name}`
-                    : `Message Driver: ${activeModalTrip.trip.driver.name}`}
+                  Call Driver: {callingTrip.driver.name}
                 </h3>
               </div>
               <button
                 type="button"
-                onClick={() => setActiveModalTrip(null)}
+                onClick={() => setCallingTrip(null)}
                 style={{
                   width: 28,
                   height: 28,
@@ -487,115 +484,61 @@ export const ActiveTripsPage: React.FC = () => {
             </div>
 
             {/* Modal Body */}
-            {activeModalTrip.type === 'call' ? (
-              <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <img
-                  src={activeModalTrip.trip.driver.avatarUrl}
-                  alt={activeModalTrip.trip.driver.name}
-                  style={{
-                    width: 64,
-                    height: 64,
-                    borderRadius: '50%',
-                    margin: '0 auto',
-                    objectFit: 'cover',
-                    border: '2px solid #10B981',
+            <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <img
+                src={callingTrip.driver.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'}
+                alt={callingTrip.driver.name}
+                style={{
+                  width: 64,
+                  height: 64,
+                  borderRadius: '50%',
+                  margin: '0 auto',
+                  objectFit: 'cover',
+                  border: '2px solid #10B981',
+                }}
+              />
+              <div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: '#0F172A' }}>
+                  {callingTrip.driver.name}
+                </div>
+                <div style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>
+                  {callingTrip.vehicle.model} &bull; {callingTrip.vehicle.licensePlate}
+                </div>
+                <div style={{ fontSize: 14, fontWeight: 800, fontFamily: 'monospace', color: '#3B50F0', marginTop: 6 }}>
+                  {callingTrip.driver.phone}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+                <a
+                  href={`tel:${callingTrip.driver.phone}`}
+                  onClick={() => {
+                    showToast(`Calling ${callingTrip.driver.name}...`);
+                    setCallingTrip(null);
                   }}
-                />
-                <div>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: '#0F172A' }}>
-                    {activeModalTrip.trip.driver.name}
-                  </div>
-                  <div style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>
-                    {activeModalTrip.trip.vehicle.model} &bull; {activeModalTrip.trip.vehicle.licensePlate}
-                  </div>
-                  <div style={{ fontSize: 14, fontWeight: 800, fontFamily: 'monospace', color: '#3B50F0', marginTop: 6 }}>
-                    {activeModalTrip.trip.driver.phone}
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-                  <a
-                    href={`tel:${activeModalTrip.trip.driver.phone}`}
-                    onClick={() => {
-                      showToast(`Calling ${activeModalTrip.trip.driver.name}...`);
-                      setActiveModalTrip(null);
-                    }}
-                    style={{
-                      flex: 1,
-                      padding: '10px 16px',
-                      backgroundColor: '#10B981',
-                      color: '#FFFFFF',
-                      borderRadius: 10,
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      textDecoration: 'none',
-                      textAlign: 'center',
-                    }}
-                  >
-                    Start Call
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => setActiveModalTrip(null)}
-                    className="toolbar-dropdown-btn"
-                    style={{ padding: '10px 16px' }}
-                  >
-                    Cancel
-                  </button>
-                </div>
+                  style={{
+                    flex: 1,
+                    padding: '10px 16px',
+                    backgroundColor: '#10B981',
+                    color: '#FFFFFF',
+                    borderRadius: 10,
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                    textAlign: 'center',
+                  }}
+                >
+                  Start Call
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setCallingTrip(null)}
+                  className="toolbar-dropdown-btn"
+                  style={{ padding: '10px 16px' }}
+                >
+                  Cancel
+                </button>
               </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div>
-                  <label
-                    htmlFor="driverMsg"
-                    style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 6 }}
-                  >
-                    Message to Driver Console
-                  </label>
-                  <textarea
-                    id="driverMsg"
-                    rows={3}
-                    placeholder="Enter dispatch notes, gate directions, or contact updates..."
-                    value={messageText}
-                    onChange={(e) => setMessageText(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: 10,
-                      fontSize: 12.5,
-                      backgroundColor: '#F8FAFC',
-                      border: '1px solid #E2E8F0',
-                      borderRadius: 10,
-                      color: '#0F172A',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!messageText.trim()) return;
-                      showToast(`Message transmitted to ${activeModalTrip.trip.driver.name}'s vehicle.`);
-                      setMessageText('');
-                      setActiveModalTrip(null);
-                    }}
-                    className="btn-book-driver-primary"
-                    style={{ flex: 1, justifyContent: 'center' }}
-                  >
-                    Send to Driver
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveModalTrip(null)}
-                    className="toolbar-dropdown-btn"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
+            </div>
           </div>
         </div>
       )}

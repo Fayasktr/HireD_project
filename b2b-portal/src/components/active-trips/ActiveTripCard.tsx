@@ -7,8 +7,6 @@ import {
   MapPin,
   ArrowRight,
   Phone,
-  MessageSquare,
-  Eye,
   Star,
 } from 'lucide-react';
 import type { ActiveTripItem } from './activeTripsTypes';
@@ -18,7 +16,6 @@ interface ActiveTripCardProps {
   isSelected?: boolean;
   onSelect?: () => void;
   onCallDriver?: (trip: ActiveTripItem) => void;
-  onMessageDriver?: (trip: ActiveTripItem) => void;
 }
 
 export const ActiveTripCard: React.FC<ActiveTripCardProps> = ({
@@ -26,7 +23,6 @@ export const ActiveTripCard: React.FC<ActiveTripCardProps> = ({
   isSelected = false,
   onSelect,
   onCallDriver,
-  onMessageDriver,
 }) => {
   const isTransit = trip.status === 'IN_TRANSIT';
 
@@ -200,30 +196,6 @@ export const ActiveTripCard: React.FC<ActiveTripCardProps> = ({
           >
             <Phone size={13} color="#475569" />
             <span>Call Driver</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onMessageDriver?.(trip);
-            }}
-            className="btn-driver-action"
-          >
-            <MessageSquare size={13} color="#475569" />
-            <span>Message</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelect?.();
-            }}
-            className={`btn-live-track ${isSelected ? 'active' : ''}`}
-          >
-            <Eye size={13} />
-            <span>Live Track</span>
           </button>
         </div>
       </div>

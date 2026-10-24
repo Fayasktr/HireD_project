@@ -3,6 +3,8 @@ import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/core/storage/token_manager.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
 import 'package:driver_app/features/profile/data/datasources/driver_profile_remote_data_source.dart';
+import 'package:driver_app/features/profile/domain/entities/bank_account_update.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_document.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_personal_info.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_vehicle_profile.dart';
@@ -47,6 +49,55 @@ class DriverProfileRepositoryImpl implements DriverProfileRepository {
       return Left(UnauthorizedFailure(e.message));
     } on NotFoundException catch (e) {
       return Left(NotFoundFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, DriverBankDetails>> getBankDetails() async {
+    try {
+      final accessToken = await _requireAccessToken();
+      final model = await remote.getBankDetails(accessToken: accessToken);
+      return Right(model.toEntity());
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on NotFoundException catch (e) {
+      return Left(NotFoundFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, DriverBankDetails>> updateBankDetails(
+    BankAccountUpdate update,
+  ) async {
+    try {
+      final accessToken = await _requireAccessToken();
+      await remote.updateBankDetails(
+        accessToken: accessToken,
+        accountHolderName: update.accountHolderName,
+        accountNumber: update.accountNumber,
+        ifscCode: update.ifscCode,
+      );
+      // Re-fetch so the UI shows the server-masked account number + passbook URL.
+      final model = await remote.getBankDetails(accessToken: accessToken);
+      return Right(model.toEntity());
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on NotFoundException catch (e) {
+      return Left(NotFoundFailure(e.message));
+    } on ConflictException catch (e) {
+      return Left(ConflictFailure(e.message));
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
     } on NetworkException catch (e) {

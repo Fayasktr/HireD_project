@@ -10,6 +10,9 @@ import 'package:driver_app/features/onboardings/presentation/widgets/privacy_pol
 import 'package:flutter/material.dart';
 
 /// Scrollable content of the consent screen.
+///
+/// Hero / usage / privacy stay const; only the documents card and checkbox
+/// subscribe to controller updates (and document rows filter further).
 class ConsentBody extends StatelessWidget {
   const ConsentBody({super.key, required this.controller});
 
@@ -39,9 +42,14 @@ class ConsentBody extends StatelessWidget {
           const SizedBox(height: AppDimensions.space12),
           const PrivacyPolicyLink(),
           const SizedBox(height: AppDimensions.space16),
-          ConsentCheckboxCard(
-            value: controller.consentAccepted,
-            onChanged: controller.setConsentAccepted,
+          ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              return ConsentCheckboxCard(
+                value: controller.consentAccepted,
+                onChanged: controller.setConsentAccepted,
+              );
+            },
           ),
         ],
       ),

@@ -13,7 +13,7 @@ void main() {
   setUp(() {
     remote = FakeAvailabilityRemoteDataSource();
     tokens = FakeTokenManager();
-    repository = AvailabilityRepositoryImpl(remote: remote, tokens: tokens);
+    repository = AvailabilityRepositoryImpl(remote, tokens);
   });
 
   group('getAvailability', () {

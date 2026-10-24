@@ -23,6 +23,9 @@ class StorageKeys {
   /// `true` after operating location was saved during onboarding.
   static const String operatingLocationSaved = 'operatingLocationSaved';
 
+  /// `true` after bank / passbook details were saved during onboarding.
+  static const String bankDetailsSaved = 'bankDetailsSaved';
+
   static const String documentDrivingLicenceUploaded =
       'documentDrivingLicenceUploaded';
   static const String documentAadhaarUploaded = 'documentAadhaarUploaded';

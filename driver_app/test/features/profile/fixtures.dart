@@ -2,6 +2,7 @@ import 'package:driver_app/features/home/domain/entities/document_checklist_stat
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_document.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_document_side.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_personal_info.dart';
@@ -45,6 +46,19 @@ DriverVehicleProfile sampleVehicleProfile({
       vehicleNumber: 'KL-07-AB-1234',
       vehicleModel: 'Toyota Innova Crysta',
     ),
+  );
+}
+
+DriverBankDetails sampleBankDetails({
+  bool nullPassbook = false,
+}) {
+  return DriverBankDetails(
+    accountHolderName: 'Ravi Kumar',
+    accountNumberMasked: 'XXXXXXXX9012',
+    ifscCode: 'SBIN0001234',
+    passbookImageUrl: nullPassbook
+        ? null
+        : 'https://signed.example/passbook.jpg',
   );
 }
 

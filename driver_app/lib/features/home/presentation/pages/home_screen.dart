@@ -75,10 +75,18 @@ class HomeScreen extends ConsumerWidget {
                                   ? message
                                   : HomeStrings.statusUpdated,
                             );
-                            // Approved → refresh shared `/me` so shell switches to Trips.
-                            context
-                                .read<AuthUserBloc>()
-                                .add(const AuthUserRefreshRequested());
+                            // Approved → flip shell to Trips immediately, then
+                            // confirm with `/me` (status API can lead `/me`).
+                            final authBloc = context.read<AuthUserBloc>();
+                            final current = authBloc.state.driverOrNull;
+                            if (current != null && !current.isActive) {
+                              authBloc.add(
+                                AuthUserDriverUpdated(
+                                  current.copyWith(status: 'ACTIVE'),
+                                ),
+                              );
+                            }
+                            authBloc.add(const AuthUserRefreshRequested());
                           } else {
                             AppSnackBar.success(
                               context,

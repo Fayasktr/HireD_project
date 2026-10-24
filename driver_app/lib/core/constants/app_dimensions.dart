@@ -34,7 +34,7 @@ class AppDimensions {
   static const double otpBorderWidth = 1.5;
   static const double otpFocusRingWidth = 3;
   static const int otpLength = 6;
-  static const int onboardingTotalSteps = 8;
+  static const int onboardingTotalSteps = 9;
 
   // Document onboarding
   static const double space2 = 2;

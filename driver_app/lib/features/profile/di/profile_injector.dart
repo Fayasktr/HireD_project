@@ -4,10 +4,16 @@ import 'package:driver_app/core/storage/token_manager.dart';
 import 'package:driver_app/features/profile/data/datasources/driver_profile_remote_data_source.dart';
 import 'package:driver_app/features/profile/data/repositories/driver_profile_repository_impl.dart';
 import 'package:driver_app/features/profile/domain/repositories/driver_profile_repository.dart';
+import 'package:driver_app/features/onboardings/data/datasources/document_image_picker_datasource.dart';
+import 'package:driver_app/features/onboardings/data/repositories/document_image_repository_impl.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/pick_document_image_usecase.dart';
+import 'package:driver_app/features/profile/domain/usecases/get_driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_documents.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_documents_by_type.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_personal_info.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_profile.dart';
+import 'package:driver_app/features/profile/domain/usecases/update_driver_bank_details.dart';
+import 'package:driver_app/features/profile/presentation/controllers/bank_details_controller.dart';
 import 'package:driver_app/features/profile/presentation/controllers/personal_info_controller.dart';
 import 'package:driver_app/features/profile/presentation/controllers/profile_documents_controller.dart';
 import 'package:driver_app/features/profile/presentation/controllers/vehicle_profile_controller.dart';
@@ -51,6 +57,17 @@ class ProfileInjector {
   static GetDriverVehicleProfile createGetDriverVehicleProfile() =>
       GetDriverVehicleProfile(createRepository());
 
+  static GetDriverBankDetails createGetDriverBankDetails() =>
+      GetDriverBankDetails(createRepository());
+
+  static UpdateDriverBankDetails createUpdateDriverBankDetails() =>
+      UpdateDriverBankDetails(createRepository());
+
+  static PickDocumentImageUseCase createPickDocumentImageUseCase() =>
+      PickDocumentImageUseCase(
+        DocumentImageRepositoryImpl(DocumentImagePickerDataSourceImpl()),
+      );
+
   static GetDriverDocuments createGetDriverDocuments() =>
       GetDriverDocuments(createRepository());
 
@@ -62,6 +79,13 @@ class ProfileInjector {
 
   static VehicleProfileController createVehicleProfileController() =>
       VehicleProfileController(createGetDriverVehicleProfile());
+
+  static BankDetailsController createBankDetailsController() =>
+      BankDetailsController(
+        createGetDriverBankDetails(),
+        createUpdateDriverBankDetails(),
+        createPickDocumentImageUseCase(),
+      );
 
   static ProfileDocumentsController createProfileDocumentsController() =>
       ProfileDocumentsController(

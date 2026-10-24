@@ -718,6 +718,35 @@ describe('Close trip', () => {
     });
   });
 
+  it('synchronizes order status to COMPLETED when closing a trip with an orderId', async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const findFirst = vi.fn().mockResolvedValue({
+      ...ongoingTrip,
+      orderId: 'order-123-uuid',
+      status: 'CLOSED',
+      completedAt: serverTime,
+    });
+    const orderUpdate = vi.fn().mockResolvedValue({ id: 'order-123-uuid', status: 'COMPLETED' });
+    const transaction = vi.fn(async (operation) =>
+      operation({ trip: { updateMany, findFirst }, order: { update: orderUpdate } })
+    );
+    const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
+
+    await repository.closeOngoingTrip({
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      otp: otpDto.otp,
+      selfiePath,
+      completedAt: serverTime,
+      location: otpDto.location,
+    });
+
+    expect(orderUpdate).toHaveBeenCalledWith({
+      where: { id: 'order-123-uuid' },
+      data: { status: 'COMPLETED' },
+    });
+  });
+
   it('returns only contract-safe terminal-history fields and a stable next cursor', async () => {
     const first = {
       ...assignedTrip,

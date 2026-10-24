@@ -90,8 +90,8 @@ export class NotFoundError extends AppError {
   public readonly statusCode = 404;
   public readonly errorCode = 'NOT_FOUND';
 
-  constructor(entityName: string, identifier: string | number) {
-    super(`${entityName} with identifier '${identifier}' was not found`);
+  constructor(entityName: string, identifier?: string | number) {
+    super(identifier !== undefined ? `${entityName} with identifier '${identifier}' was not found` : entityName);
   }
 }
 

@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import type { TransportationRequestItem } from './myRequestsTypes';
 import { useTripRequestDetails } from '../../hooks/useTripRequests';
-import { mapApiToRequestItem } from './myRequestsData';
+import { mapApiToRequestItem, STATUS_DOT_CLASS } from './myRequestsData';
 import { canEditRequest, canCancelRequest } from './requestPolicies';
 
 export interface RequestDetailsDrawerProps {
@@ -164,22 +164,7 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
               <h2 className="drawer-title">{refCode} Details</h2>
               <span className={`status-badge-pill ${statusColor}`}>
                 <span
-                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusColor === 'blue'
-                    ? 'bg-blue-600'
-                    : statusColor === 'purple'
-                      ? 'bg-purple-600'
-                      : statusColor === 'teal'
-                        ? 'bg-teal-600'
-                        : statusColor === 'indigo'
-                          ? 'bg-indigo-600'
-                          : statusColor === 'amber'
-                            ? 'bg-amber-500'
-                            : statusColor === 'green'
-                              ? 'bg-emerald-500'
-                              : statusColor === 'rose'
-                                ? 'bg-rose-500'
-                                : 'bg-slate-400'
-                    }`}
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${STATUS_DOT_CLASS[statusColor] || 'bg-slate-400'}`}
                 />
                 {statusDisplay}
               </span>

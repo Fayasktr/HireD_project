@@ -16,6 +16,7 @@ import {
   SignOffStatementDto,
   VerifyStatementDto,
   PublishStatementDto,
+  SettleBankPaymentDto,
   StatementDetailDto,
   StatementSummaryDto,
   StatementLineItemDto,
@@ -335,6 +336,72 @@ export class AdminStatementsService implements IAdminStatementsService {
     };
   }
 
+  /**
+   * ADM-033 (US-073): Records external B2B bank payment & UTR settlement
+   * Enforces Invariants 1 through 6
+   */
+  public async settleBankPayment(
+    id: string,
+    adminId: string,
+    dto: SettleBankPaymentDto
+  ): Promise<StatementDetailDto> {
+    // Invariant 1: 404 NotFoundError if statement missing
+    const statement = await this.repository.findById(id);
+    if (!statement) {
+      throw new NotFoundError('Statement', id);
+    }
+
+    // Invariant 2: FSM Preconditions
+    if (statement.status === 'PAID') {
+      throw new BadRequestError('Statement has already been marked as paid');
+    }
+    if (statement.status !== 'PUBLISHED') {
+      throw new BadRequestError('Bank payment can only be settled for published statements');
+    }
+
+    // Invariant 3: Exact Penny Conservation & Billed Amount Match
+    const amountPaidCents = Math.round(dto.amountPaid * 100);
+    const billedAmountCents = Math.round(Number(statement.totalTripAmount) * 100);
+    if (amountPaidCents !== billedAmountCents) {
+      throw new BadRequestError(
+        `Amount paid (₹${dto.amountPaid.toFixed(2)}) must exactly equal the total statement amount (₹${Number(statement.totalTripAmount).toFixed(2)})`
+      );
+    }
+
+    // Invariant 4: Duplicate UTR Defense
+    const normalizedUtr = dto.utrNumber.trim().toUpperCase();
+    const existing = await this.repository.findByUtrNumber(normalizedUtr);
+    if (existing && existing.id !== id) {
+      throw new ConflictError(
+        `UTR number ${dto.utrNumber} has already been recorded for another statement`
+      );
+    }
+
+    // Invariant 5: Audit Trail Formatting
+    const nowIso = new Date().toISOString();
+    const notesSuffix = dto.notes?.trim() ? ` Notes: ${dto.notes.trim()}` : '';
+    const auditStamp = `[SETTLED | ${nowIso} | Admin: ${adminId} | Bank: ${dto.bankName.trim()} | UTR: ${normalizedUtr}]${notesSuffix}`;
+
+    const combinedNotes = statement.notes
+      ? `${statement.notes}\n${auditStamp}`
+      : auditStamp;
+    const finalNotes = combinedNotes.length > 2000 ? combinedNotes.slice(0, 2000) : combinedNotes;
+
+    const settled = await this.repository.settleBankPayment(id, {
+      status: 'PAID',
+      utrNumber: normalizedUtr,
+      paymentDate: new Date(dto.paymentDate),
+      bankName: dto.bankName.trim(),
+      amountPaid: dto.amountPaid.toFixed(2),
+      settledAt: new Date(),
+      settledByAdminId: adminId,
+      notes: finalNotes,
+    });
+
+    // Invariant 6: Sanitized DTO returned via this.mapToDetailDto
+    return this.mapToDetailDto(settled);
+  }
+
   // ----------------------------------------------------------------------------
   // Private DTO Mappers & HTML Templates
   // ----------------------------------------------------------------------------
@@ -358,6 +425,13 @@ export class AdminStatementsService implements IAdminStatementsService {
       firstVerifiedAt: entity.firstVerifiedAt ? new Date(entity.firstVerifiedAt).toISOString() : null,
       secondVerifiedAt: entity.secondVerifiedAt ? new Date(entity.secondVerifiedAt).toISOString() : null,
       publishedAt: entity.publishedAt ? new Date(entity.publishedAt).toISOString() : null,
+      utrNumber: entity.utrNumber ?? null,
+      paymentDate: entity.paymentDate ? new Date(entity.paymentDate).toISOString() : null,
+      bankName: entity.bankName ?? null,
+      amountPaid: entity.amountPaid ? Number(entity.amountPaid) : null,
+      settledAt: entity.settledAt ? new Date(entity.settledAt).toISOString() : null,
+      settledByAdminId: entity.settledByAdminId ?? null,
+      settledByAdminEmail: entity.settledByAdmin?.email ?? null,
       createdAt: new Date(entity.createdAt).toISOString(),
       updatedAt: new Date(entity.updatedAt).toISOString(),
     };

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -14,17 +14,11 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { getCompanyProfileApi } from '../services/authService';
-import { useTripRequests, useTripRequestMutations } from '../hooks/useTripRequests';
-import { useCompanyVehicles } from '../hooks/useVehicles';
-import { useDebounce } from '../hooks/useDebounce';
+import { useMyRequestsPageState } from '../hooks/useMyRequestsPageState';
 import { ROUTES } from '../routes/paths';
 import { QUERY_KEYS } from '../config/queryKeys';
-import { toast } from '../store/useToastStore';
-import {
-  TripRequestApiError,
-  type GetTripRequestsQueryParams,
-} from '../services/tripRequestService';
 import { formatDateDMY, getTodayDateString } from '../utils/dateUtils';
+import { toast } from '../store/useToastStore';
 
 // Layout shell components
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
@@ -39,18 +33,7 @@ import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDr
 import { EditTripRequestModal } from '../components/my-requests/EditTripRequestModal';
 import { DeleteTripRequestModal } from '../components/my-requests/DeleteTripRequestModal';
 import { StatusFilterDropdown } from '../components/my-requests/StatusFilterDropdown';
-import {
-  RequestFiltersDrawer,
-  type FilterValues,
-} from '../components/my-requests/RequestFiltersDrawer';
-import {
-  mapApiToRequestItem,
-  STATUS_TAB_TO_API_STATUS,
-} from '../components/my-requests/myRequestsData';
-import type {
-  TransportationRequestItem,
-  RequestStatus,
-} from '../components/my-requests/myRequestsTypes';
+import { RequestFiltersDrawer } from '../components/my-requests/RequestFiltersDrawer';
 
 // Stylesheets
 import '../components/dashboard/dashboard.css';
@@ -73,14 +56,14 @@ import '../components/my-requests/myRequests.css';
 
 const STATUS_DISPLAY_LABELS: Record<string, string> = {
   ALL: 'All Statuses',
-  RECEIVED: 'Received',
+  RECEIVED: 'Pending',
   ACCEPTED: 'Accepted',
   DRIVER_ASSIGNED: 'Driver Assigned',
   ONGOING: 'Ongoing',
   REJECTED: 'Rejected',
   CANCELLED: 'Cancelled',
   COMPLETED: 'Completed',
-  PENDING_REVIEW: 'Received',
+  PENDING_REVIEW: 'Pending',
   IN_PROGRESS: 'Accepted',
 };
 
@@ -109,136 +92,49 @@ export const MyRequestsPage: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
 
-  // Selected Trip Request State for Details Drawer (GET /api/v1/company/trip-requests/:id)
-  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
-  const [selectedRequestSnapshot, setSelectedRequestSnapshot] = useState<TransportationRequestItem | null>(null);
-
-  // Edit & Delete Modal States
-  const [editTarget, setEditTarget] = useState<TransportationRequestItem | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<TransportationRequestItem | null>(null);
-
-  // React Query Mutations for Trip Requests (SOLID DIP)
-  const { deleteTripRequest, isDeleting } = useTripRequestMutations();
-
-  // Query & Filters State
-  const [selectedStatusTab, setSelectedStatusTab] = useState<RequestStatus>('ALL');
-  const [cardSearchQuery, setCardSearchQuery] = useState('');
-  const debouncedSearch = useDebounce(cardSearchQuery, 400);
-  const isSearching = cardSearchQuery.trim() !== debouncedSearch.trim();
-  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
-
-  // Staged & Applied Filter Values:
-  // Changes in the side drawer are kept in local draft state, and only committed to appliedFilters
-  // when the user explicitly clicks "Apply & View".
-  const [appliedFilters, setAppliedFilters] = useState<FilterValues>({
-    vehicleId: '',
-    dateFilterMode: 'all',
-    customDate: '',
-    pageSize: 5,
-  });
-
-  // 2. Fetch company vehicles for vehicle filter dropdown
-  const { data: fleetVehicles = [] } = useCompanyVehicles();
-
-  // Selected vehicle object for display in active filter tags
-  const selectedVehicle = useMemo(() => {
-    return fleetVehicles.find((v) => v.id === appliedFilters.vehicleId) || null;
-  }, [fleetVehicles, appliedFilters.vehicleId]);
-
-  // Derived effective date parameter (YYYY-MM-DD)
-  const effectiveDate = useMemo(() => {
-    if (appliedFilters.dateFilterMode === 'today') return getTodayDateString();
-    if (appliedFilters.dateFilterMode === 'custom' && appliedFilters.customDate) return appliedFilters.customDate;
-    return null;
-  }, [appliedFilters.dateFilterMode, appliedFilters.customDate]);
-
-  // Active filters count for toolbar badge
-  const activeFilterCount =
-    (selectedStatusTab !== 'ALL' ? 1 : 0) +
-    (appliedFilters.vehicleId ? 1 : 0) +
-    (effectiveDate ? 1 : 0) +
-    (appliedFilters.pageSize !== 5 ? 1 : 0);
-
-  // 3. Construct API Query Parameters adhering strictly to APPLIED filters
-  // API request ONLY fires when appliedFilters, currentPage, or selectedStatusTab changes
-  const queryParams: GetTripRequestsQueryParams = useMemo(() => {
-    const params: GetTripRequestsQueryParams = {
-      page: currentPage,
-      limit: appliedFilters.pageSize,
-    };
-
-    const apiStatus = STATUS_TAB_TO_API_STATUS[selectedStatusTab];
-    if (apiStatus) {
-      params.status = apiStatus;
-    }
-
-    if (effectiveDate) {
-      params.date = effectiveDate;
-    }
-
-    if (appliedFilters.vehicleId && appliedFilters.vehicleId.trim().length > 0) {
-      params.vehicleId = appliedFilters.vehicleId.trim();
-    }
-
-    return params;
-  }, [currentPage, appliedFilters.pageSize, selectedStatusTab, effectiveDate, appliedFilters.vehicleId]);
-
-  // 4. Fetch Paginated Trip Requests via React Query Hook
-  // GET /api/v1/company/trip-requests
+  // Encapsulated MyRequests Page Domain State & Mutations (SOLID SRP & DIP)
   const {
-    data: requestsData,
-    isLoading: isLoadingRequests,
-    isError: isRequestsError,
-    error: requestsError,
-    refetch: refetchRequests,
-  } = useTripRequests(queryParams);
+    selectedRequestId,
+    setSelectedRequestId,
+    selectedRequestSnapshot,
+    setSelectedRequestSnapshot,
+    editTarget,
+    setEditTarget,
+    deleteTarget,
+    setDeleteTarget,
+    isDeleting,
+    selectedStatusTab,
+    setSelectedStatusTab,
+    cardSearchQuery,
+    setCardSearchQuery,
+    isSearching,
+    isFilterDrawerOpen,
+    setIsFilterDrawerOpen,
+    setCurrentPage,
+    appliedFilters,
+    setAppliedFilters,
+    fleetVehicles,
+    selectedVehicle,
+    effectiveDate,
+    activeFilterCount,
+    serverPagination,
+    tabCount,
+    displayedRequests,
+    isLoadingRequests,
+    isRequestsError,
+    requestsError,
+    refetchRequests,
+    handleSelectRequest,
+    handleCancelRequest,
+    handleConfirmDelete,
+    handleTrackInActiveTrips,
+    handleRebookSlot,
+    handleEditRequest,
+    handleApplyFilters,
+    handleResetAllFilters,
+  } = useMyRequestsPageState();
 
-  // Extract raw backend items and pagination metadata with stable references
-  const rawTripRequests = requestsData?.data?.tripRequests;
-
-  const serverPagination = useMemo(() => {
-    return requestsData?.data?.pagination || {
-      total: rawTripRequests?.length || 0,
-      page: currentPage,
-      limit: appliedFilters.pageSize,
-      totalPages: Math.max(1, Math.ceil((rawTripRequests?.length || 0) / appliedFilters.pageSize)),
-    };
-  }, [requestsData?.data?.pagination, rawTripRequests?.length, currentPage, appliedFilters.pageSize]);
-
-  // Extract status counts from pagination for live tab badges
-  const statusCounts = serverPagination.statusCounts as Record<string, number> | undefined;
-  const tabCount = {
-    all: serverPagination.total,
-    received: statusCounts?.RECEIVED ?? 0,
-    accepted: statusCounts?.ACCEPTED ?? 0,
-    driverAssigned: statusCounts?.DRIVER_ASSIGNED ?? 0,
-    ongoing: statusCounts?.ONGOING ?? 0,
-    rejected: statusCounts?.REJECTED ?? 0,
-    cancelled: statusCounts?.CANCELLED ?? 0,
-    completed: statusCounts?.COMPLETED ?? 0,
-    pendingReview: statusCounts?.RECEIVED ?? 0,
-    inProgress: statusCounts?.ACCEPTED ?? 0,
-  };
-
-  // Map API models to presentation models
-  const allRequests = useMemo<TransportationRequestItem[]>(() => {
-    if (!rawTripRequests) return [];
-    return rawTripRequests.map(mapApiToRequestItem);
-  }, [rawTripRequests]);
-
-  // Client-side search filtering over current loaded page based strictly on pickup point (origin) and destination
-  const displayedRequests = useMemo(() => {
-    const query = debouncedSearch.trim().toLowerCase();
-    if (!query) return allRequests;
-    return allRequests.filter(
-      (req) =>
-        req.origin.address.toLowerCase().includes(query) ||
-        req.destination.address.toLowerCase().includes(query)
-    );
-  }, [allRequests, debouncedSearch]);
-
-  // Handlers
+  // Navigation Handlers
   const handleSignOut = () => {
     logout();
     navigate(ROUTES.LOGIN);
@@ -253,74 +149,13 @@ export const MyRequestsPage: React.FC = () => {
       navigate(ROUTES.VEHICLES);
     } else if (tab === 'requests') {
       // Already on requests
+    } else if (tab === 'active-trips') {
+      navigate(ROUTES.ACTIVE_TRIPS);
+    } else if (tab === 'history' || tab === 'trip-history') {
+      navigate(ROUTES.TRIP_HISTORY);
     } else {
       navigate(ROUTES.DASHBOARD);
     }
-  };
-
-  const handleSelectRequest = (req: TransportationRequestItem) => {
-    setSelectedRequestId(req.id);
-    setSelectedRequestSnapshot(req);
-  };
-
-  const handleCancelRequest = (req: TransportationRequestItem) => {
-    // Open the confirmation modal to delete the unaccepted submitted request
-    setDeleteTarget(req);
-  };
-
-  const handleConfirmDelete = async (req: TransportationRequestItem) => {
-    try {
-      const response = await deleteTripRequest(req.id);
-      toast.success(response.message || `Trip request ${req.refCode} has been cancelled.`, 'Request Cancelled');
-      setDeleteTarget(null);
-
-      // If the drawer was viewing this request, close it
-      if (selectedRequestId === req.id) {
-        setSelectedRequestId(null);
-        setSelectedRequestSnapshot(null);
-      }
-      refetchRequests();
-    } catch (err) {
-      const message =
-        err instanceof TripRequestApiError
-          ? err.message
-          : (err as Error)?.message || 'Failed to cancel trip request. Please try again.';
-      toast.error(message, 'Cancellation Failed');
-    }
-  };
-
-  const handleTrackInActiveTrips = (req: TransportationRequestItem) => {
-    toast.success(`Tracking live driver telemetry for ${req.refCode}`, 'Active Trip');
-  };
-
-  const handleRebookSlot = (_req: TransportationRequestItem) => {
-    navigate(ROUTES.BOOK_DRIVER);
-  };
-
-  const handleEditRequest = (req: TransportationRequestItem) => {
-    // Close the details drawer first, then open the edit modal in-place
-    setSelectedRequestId(null);
-    setSelectedRequestSnapshot(null);
-    setEditTarget(req);
-  };
-
-
-  // Called when user hits "Apply & View" inside the RequestFiltersDrawer
-  const handleApplyFilters = (newFilters: FilterValues) => {
-    setAppliedFilters(newFilters);
-    setCurrentPage(1);
-    setIsFilterDrawerOpen(false);
-  };
-
-  const handleResetAllFilters = () => {
-    setSelectedStatusTab('ALL');
-    setAppliedFilters({
-      vehicleId: '',
-      dateFilterMode: 'all',
-      customDate: '',
-      pageSize: 5,
-    });
-    setCurrentPage(1);
   };
 
   return (
@@ -394,8 +229,8 @@ export const MyRequestsPage: React.FC = () => {
                 <button
                   type="button"
                   className={`btn-toolbar-control ${activeFilterCount > 0
-                      ? 'border-indigo-500 text-indigo-700 bg-indigo-50/60 font-semibold shadow-xs'
-                      : ''
+                    ? 'border-indigo-500 text-indigo-700 bg-indigo-50/60 font-semibold shadow-xs'
+                    : ''
                     }`}
                   onClick={() => setIsFilterDrawerOpen(true)}
                   aria-label="Open filter options"

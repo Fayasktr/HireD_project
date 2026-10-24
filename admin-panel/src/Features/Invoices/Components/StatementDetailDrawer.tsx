@@ -1,0 +1,339 @@
+import { X, Building2, ShieldCheck, ShieldAlert, Send, FileEdit, Truck, Mail, Phone } from 'lucide-react'
+import { Button } from '@/Components/Ui'
+import type { Statement } from '../Types'
+
+interface StatementDetailDrawerProps {
+  isOpen: boolean
+  onClose: () => void
+  statement: Statement | null
+  onSignOff: (statement: Statement) => void
+  onVerify: (statement: Statement) => void
+  onPublish: (statement: Statement) => void
+}
+
+export function StatementDetailDrawer({
+  isOpen,
+  onClose,
+  statement,
+  onSignOff,
+  onVerify,
+  onPublish,
+}: StatementDetailDrawerProps) {
+  if (!isOpen || !statement) return null
+
+  const getStatusBadge = (status: Statement['status']) => {
+    switch (status) {
+      case 'DRAFT':
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-700 border border-gray-200 uppercase">
+            <FileEdit className="w-3 h-3" /> Draft
+          </span>
+        )
+      case 'PENDING_VERIFICATION':
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 uppercase">
+            <ShieldAlert className="w-3 h-3" /> Pending 2nd Verify
+          </span>
+        )
+      case 'VERIFIED':
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 uppercase">
+            <ShieldCheck className="w-3 h-3" /> Dual Verified
+          </span>
+        )
+      case 'PUBLISHED':
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-800 border border-blue-200 uppercase">
+            <Send className="w-3 h-3" /> Published
+          </span>
+        )
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-hidden">
+      {/* Backdrop */}
+      <div
+        className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
+        onClick={onClose}
+      />
+
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
+        <div className="w-screen max-w-2xl bg-surface border-l border-border shadow-xl flex flex-col justify-between">
+          {/* Header */}
+          <div className="p-5 border-b border-border flex items-center justify-between">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <span className="text-base font-bold font-mono text-primary">
+                  {statement.statementNumber}
+                </span>
+                {getStatusBadge(statement.status)}
+              </div>
+              <p className="text-xs text-text-muted mt-1">
+                Month-End Billing Statement for {statement.month}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-xl border border-border text-text-muted hover:text-text hover:bg-page transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Body Content */}
+          <div className="flex-1 overflow-y-auto p-5 space-y-5">
+            {/* Rejection Alert if rejected */}
+            {statement.rejectionReason && (
+              <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-900 flex items-start gap-2.5">
+                <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold">Returned from 2nd Verification:</span>
+                  <p className="mt-0.5 text-rose-800">{statement.rejectionReason}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Financial Overview Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3 bg-page/70 border border-border rounded-xl">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted block">
+                  Total Amount
+                </span>
+                <span className="text-base font-bold text-text mt-0.5 block">
+                  ₹{statement.totalTripAmount.toLocaleString('en-IN')}
+                </span>
+              </div>
+              <div className="p-3 bg-page/70 border border-border rounded-xl">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-800 block">
+                  Driver Net Payout
+                </span>
+                <span className="text-base font-bold text-emerald-900 mt-0.5 block">
+                  ₹{statement.totalDriverShare.toLocaleString('en-IN')}
+                </span>
+              </div>
+              <div className="p-3 bg-page/70 border border-border rounded-xl">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-indigo-800 block">
+                  HireD Margin
+                </span>
+                <span className="text-base font-bold text-indigo-900 mt-0.5 block">
+                  ₹{statement.totalCompanyShare.toLocaleString('en-IN')}
+                </span>
+              </div>
+              <div className="p-3 bg-page/70 border border-border rounded-xl">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted block">
+                  Closed Trips
+                </span>
+                <span className="text-base font-bold text-text mt-0.5 block font-mono">
+                  {statement.tripsCount}
+                </span>
+              </div>
+            </div>
+
+            {/* Partner Details */}
+            <div className="p-4 bg-page/50 border border-border rounded-xl">
+              <div className="flex items-center gap-2 mb-3">
+                <Building2 className="w-4 h-4 text-primary" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-text">
+                  Corporate Client Details
+                </h4>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <span className="text-text-muted block text-[11px]">Legal Entity</span>
+                  <span className="font-semibold text-text">{statement.companyName}</span>
+                </div>
+                <div>
+                  <span className="text-text-muted block text-[11px]">Primary SPOC</span>
+                  <span className="text-text">{statement.companyContactPerson || 'Corporate Accounts'}</span>
+                </div>
+                {statement.companyContactEmail && (
+                  <div className="flex items-center gap-1.5 text-text-muted">
+                    <Mail className="w-3.5 h-3.5 shrink-0" />
+                    <span className="font-mono text-xs">{statement.companyContactEmail}</span>
+                  </div>
+                )}
+                {statement.companyContactPhone && (
+                  <div className="flex items-center gap-1.5 text-text-muted">
+                    <Phone className="w-3.5 h-3.5 shrink-0" />
+                    <span className="font-mono text-xs">{statement.companyContactPhone}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Two-Person Verification Timeline */}
+            <div className="p-4 bg-surface border border-border rounded-xl shadow-2xs">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-text mb-3 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                Dual-Admin Verification Governance Trail
+              </h4>
+              <div className="space-y-3 relative pl-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-border">
+                {/* 1. Created */}
+                <div className="relative">
+                  <div className="w-2 h-2 rounded-full bg-primary absolute -left-[19px] top-1.5" />
+                  <p className="text-xs font-semibold text-text">Draft Batch Generated</p>
+                  <p className="text-[11px] text-text-muted">
+                    By {statement.creatorAdminEmail || statement.creatorAdminId} on{' '}
+                    {new Date(statement.createdAt).toLocaleString('en-IN', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    })}
+                  </p>
+                </div>
+
+                {/* 2. Creator Sign-Off */}
+                <div className="relative">
+                  <div
+                    className={`w-2 h-2 rounded-full absolute -left-[19px] top-1.5 ${
+                      statement.firstVerifiedAt ? 'bg-indigo-600' : 'bg-gray-300'
+                    }`}
+                  />
+                  <p className="text-xs font-semibold text-text">1st Verification: Creator Sign-Off</p>
+                  <p className="text-[11px] text-text-muted">
+                    {statement.firstVerifiedAt
+                      ? `Signed off on ${new Date(statement.firstVerifiedAt).toLocaleString('en-IN', {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}`
+                      : 'Pending creator review and sign-off.'}
+                  </p>
+                </div>
+
+                {/* 3. Second Admin Verification */}
+                <div className="relative">
+                  <div
+                    className={`w-2 h-2 rounded-full absolute -left-[19px] top-1.5 ${
+                      statement.secondVerifiedAt ? 'bg-emerald-600' : 'bg-gray-300'
+                    }`}
+                  />
+                  <p className="text-xs font-semibold text-text">2nd Verification: Secondary Admin Audit</p>
+                  <p className="text-[11px] text-text-muted">
+                    {statement.secondVerifiedAt
+                      ? `Approved by ${statement.verifierAdminEmail || statement.verifierAdminId} on ${new Date(
+                          statement.secondVerifiedAt
+                        ).toLocaleString('en-IN', {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}`
+                      : 'Must be verified by an administrator distinct from the creator.'}
+                  </p>
+                </div>
+
+                {/* 4. Publication */}
+                <div className="relative">
+                  <div
+                    className={`w-2 h-2 rounded-full absolute -left-[19px] top-1.5 ${
+                      statement.publishedAt ? 'bg-blue-600' : 'bg-gray-300'
+                    }`}
+                  />
+                  <p className="text-xs font-semibold text-text">Portal Publication & Client Dispatch</p>
+                  <p className="text-[11px] text-text-muted">
+                    {statement.publishedAt
+                      ? `Published on ${new Date(statement.publishedAt).toLocaleString('en-IN', {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}`
+                      : 'Statement is not yet published to the B2B client.'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Line Items Ledger */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-text flex items-center gap-1.5">
+                  <Truck className="w-4 h-4 text-text-muted" />
+                  Trip Line Items ({statement.lineItems?.length || statement.tripsCount})
+                </h4>
+                <span className="text-[11px] text-text-muted">Zero Double-Billing Immunity</span>
+              </div>
+
+              <div className="border border-border rounded-xl overflow-hidden bg-surface">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-border bg-page/60 text-[10px] font-semibold text-text-muted uppercase">
+                      <th className="py-2.5 px-3">Trip Code</th>
+                      <th className="py-2.5 px-3">Driver</th>
+                      <th className="py-2.5 px-3">Amount</th>
+                      <th className="py-2.5 px-3">Driver Share</th>
+                      <th className="py-2.5 px-3">HireD Share</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border text-[11px]">
+                    {!statement.lineItems || statement.lineItems.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-6 text-center text-text-muted">
+                          {statement.tripsCount} trips consolidated in this batch.
+                        </td>
+                      </tr>
+                    ) : (
+                      statement.lineItems.map((item) => (
+                        <tr key={item.id} className="hover:bg-page/40">
+                          <td className="py-2.5 px-3 font-mono font-bold text-primary">
+                            {item.tripCode}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className="font-semibold block">{item.driverName}</span>
+                            <span className="text-[10px] text-text-muted font-mono">{item.driverCode}</span>
+                          </td>
+                          <td className="py-2.5 px-3 font-semibold">
+                            ₹{item.tripAmount.toLocaleString('en-IN')}
+                          </td>
+                          <td className="py-2.5 px-3 text-emerald-800">
+                            ₹{item.driverShare.toLocaleString('en-IN')} ({item.driverSplitPercent}%)
+                          </td>
+                          <td className="py-2.5 px-3 text-indigo-800 font-medium">
+                            ₹{item.companyShare.toLocaleString('en-IN')} ({item.companySplitPercent}%)
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          {/* Footer Action Bar */}
+          <div className="p-4 border-t border-border bg-surface flex items-center justify-between">
+            <Button variant="ghost" onClick={onClose} className="cursor-pointer">
+              Close
+            </Button>
+            <div className="flex items-center gap-2">
+              {statement.status === 'DRAFT' && (
+                <Button
+                  onClick={() => onSignOff(statement)}
+                  className="bg-primary hover:bg-primary-hover text-white cursor-pointer flex items-center gap-1.5"
+                >
+                  <FileEdit className="w-4 h-4" />
+                  Sign Off Draft (1st Verify)
+                </Button>
+              )}
+              {statement.status === 'PENDING_VERIFICATION' && (
+                <Button
+                  onClick={() => onVerify(statement)}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer flex items-center gap-1.5"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  Audit & Verify (2nd Admin)
+                </Button>
+              )}
+              {statement.status === 'VERIFIED' && (
+                <Button
+                  onClick={() => onPublish(statement)}
+                  className="bg-blue-600 hover:bg-blue-700 text-white cursor-pointer flex items-center gap-1.5"
+                >
+                  <Send className="w-4 h-4" />
+                  Publish to Partner Portal
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

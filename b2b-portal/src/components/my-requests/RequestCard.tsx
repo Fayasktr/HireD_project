@@ -8,6 +8,7 @@ import {
   Pencil,
 } from 'lucide-react';
 import type { TransportationRequestItem } from './myRequestsTypes';
+import { STATUS_DOT_CLASS } from './myRequestsData';
 import {
   canShowDetails,
   canEditRequest,
@@ -123,22 +124,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
         <div className="card-status-header">
           <span className={`status-badge-pill ${statusColor}`}>
             <span
-              className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusColor === 'blue'
-                  ? 'bg-blue-600'
-                  : statusColor === 'purple'
-                    ? 'bg-purple-600'
-                    : statusColor === 'teal'
-                      ? 'bg-teal-600'
-                      : statusColor === 'indigo'
-                        ? 'bg-indigo-600'
-                        : statusColor === 'amber'
-                          ? 'bg-amber-500'
-                          : statusColor === 'green'
-                            ? 'bg-emerald-500'
-                            : statusColor === 'rose'
-                              ? 'bg-rose-500'
-                              : 'bg-slate-400'
-                }`}
+              className={`w-1.5 h-1.5 rounded-full shrink-0 ${STATUS_DOT_CLASS[statusColor] || 'bg-slate-400'}`}
             />
             {statusDisplay}
           </span>

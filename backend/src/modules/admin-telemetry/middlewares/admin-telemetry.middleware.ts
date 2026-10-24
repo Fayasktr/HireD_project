@@ -77,6 +77,16 @@ export function validateParams(schema: ZodSchema) {
 export function validateBody(schema: ZodSchema) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
+      if (req.body && typeof req.body === 'object') {
+        const hasProto = Object.prototype.hasOwnProperty.call(req.body, '__proto__');
+        const hasConstructor = Object.prototype.hasOwnProperty.call(req.body, 'constructor');
+        if (hasProto || hasConstructor) {
+          sendError(res, 'VALIDATION_ERROR', 'Prototype tampering detected in request body.', 400, [
+            { field: '__proto__', message: 'Prototype tampering is strictly disallowed' },
+          ]);
+          return;
+        }
+      }
       req.body = await schema.parseAsync(req.body);
       next();
     } catch (error) {

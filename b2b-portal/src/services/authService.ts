@@ -80,22 +80,17 @@ export interface CompanyProfileResponse {
   error?: ApiErrorPayload;
 }
 
-export class AuthApiError extends Error {
-  statusCode?: number;
-  code?: string;
-  fieldErrors?: Record<string, string>;
+import { AppApiError } from './api/errors';
 
+export class AuthApiError extends AppApiError {
   constructor(
     message: string,
-    statusCode?: number,
-    code?: string,
-    fieldErrors?: Record<string, string>
+    statusCode: number = 400,
+    code: string = 'AUTH_ERROR',
+    fieldErrors: Record<string, string> = {}
   ) {
-    super(message);
+    super(message, statusCode, code, null, fieldErrors);
     this.name = 'AuthApiError';
-    this.statusCode = statusCode;
-    this.code = code;
-    this.fieldErrors = fieldErrors;
   }
 }
 

@@ -8,9 +8,11 @@ import {
   B2B_ACCOUNTS,
   DRIVERS,
   DRIVER_ONBOARDING,
+  INVOICES,
   REPORTS,
   SET_PASSWORD,
   ADMINS,
+  PAYROLL,
   LANDING_ROUTE,
 } from '@/Lib/Constants'
 import { LoginPage } from '@/Features/Auth/Pages/LoginPage'
@@ -25,6 +27,8 @@ import { B2BAccountsPage } from '@/Features/B2B/Pages/B2BAccountsPage'
 import { DriverDirectoryPage } from '@/Features/Drivers/Pages/DriverDirectoryPage'
 import { DriverOnboardingPage } from '@/Features/Drivers/Pages/DriverOnboardingPage'
 import { ReportsPage } from '@/Features/Reports/Pages/ReportsPage'
+import { InvoicesPage } from '@/Features/Invoices/Pages/InvoicesPage'
+import { PayrollPage } from '@/Features/Payroll/Pages/PayrollPage'
 import { NotFoundPage } from '@/Components/Layout/NotFoundPage'
 
 export const routes: RouteObject[] = [
@@ -64,6 +68,14 @@ export const routes: RouteObject[] = [
             element: <TripsPage />,
           },
           {
+            path: DRIVERS,
+            element: <DriverDirectoryPage />,
+          },
+          {
+            path: DRIVER_ONBOARDING,
+            element: <DriverOnboardingPage />,
+          },
+          {
             path: COMPANIES,
             element: <B2BAccountsPage />,
           },
@@ -72,12 +84,12 @@ export const routes: RouteObject[] = [
             element: <B2BAccountsPage />,
           },
           {
-            path: DRIVERS,
-            element: <DriverDirectoryPage />,
+            path: PAYROLL,
+            element: <PayrollPage />,
           },
           {
-            path: DRIVER_ONBOARDING,
-            element: <DriverOnboardingPage />,
+            path: INVOICES,
+            element: <InvoicesPage />,
           },
           {
             path: REPORTS,

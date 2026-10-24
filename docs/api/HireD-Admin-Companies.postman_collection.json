@@ -1,0 +1,229 @@
+{
+  "info": {
+    "name": "HireD - Admin B2B Corporate Management API",
+    "description": "Complete Postman Collection for testing Admin Corporate Fleet Partner Management (ADM-001 through ADM-006). Covers B2B Company Onboarding, Directory Querying with Status Filters, Detailed Profile Inspection, Account Status Toggling, Profile Updates, and Commission Revenue Split Management ($100.00\\% invariant).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "companyId",
+      "value": "c1000000-0000-0000-0000-000000000001",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Register B2B Company (ADM-001)",
+      "item": [
+        {
+          "name": "Register B2B Company",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var json = pm.response.json();",
+                  "    if (json.data && json.data.id) {",
+                  "        pm.collectionVariables.set('companyId', json.data.id);",
+                  "        console.log('Created company ID: ' + json.data.id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"companyName\": \"Apex Logistics Pvt Ltd\",\n  \"contactPerson\": \"Sanjay Nair\",\n  \"contactEmail\": \"sanjay.nair1792662231612@apexlogistics.com\",\n  \"contactPhone\": \"+919876543210\",\n  \"address\": \"Plot 45, Infopark Phase II, Kochi, Kerala\",\n  \"notes\": \"Primary freight partner for southern corridor\",\n  \"driverSplitPercent\": 80,\n  \"companySplitPercent\": 20\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies"
+              ]
+            },
+            "description": "Creates a new B2B company account with temporary credentials and inactive initial state."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Company Directory & Profiling (ADM-002, ADM-003)",
+      "item": [
+        {
+          "name": "List Companies (Paginated & Filtered)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Retrieves paginated company directory with operational status."
+          }
+        },
+        {
+          "name": "Get Company Profile by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}"
+              ]
+            },
+            "description": "Fetches detailed company profile including active commission splits."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Company Lifecycle & Financial Governance (ADM-004, ADM-005, ADM-006)",
+      "item": [
+        {
+          "name": "Update Company Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"companyName\": \"Apex Global Freight Private Limited\",\n  \"contactPerson\": \"Sanjay V. Nair\",\n  \"address\": \"Tower B, 4th Floor, Infopark Phase II, Kakkanad, Kochi\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}"
+              ]
+            },
+            "description": "Updates company operational attributes."
+          }
+        },
+        {
+          "name": "Toggle Company Status (Activate / Suspend)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "status"
+              ]
+            },
+            "description": "Activates or suspends company portal access."
+          }
+        },
+        {
+          "name": "Update Commission Revenue Split (100% Invariant)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"driverSplitPercent\": 82.5,\n  \"companySplitPercent\": 17.5\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/splits",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "splits"
+              ]
+            },
+            "description": "Updates revenue share percentage. Invariant strictly enforces sum equals exactly 100.00%."
+          }
+        }
+      ]
+    }
+  ]
+}

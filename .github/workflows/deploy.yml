@@ -163,7 +163,7 @@ jobs:
       - name: Validate deployment configuration
         shell: bash
         env:
-          HOST: ${{ secrets.EC2_KNOWN_HOSTS }}
+          HOST: ${{ secrets.EC2_HOST }}
           SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
         run: |
@@ -201,7 +201,7 @@ jobs:
       - name: Synchronize release files
         shell: bash
         env:
-          HOST: ${{ secrets.EC2_KNOWN_HOSTS }}
+          HOST: ${{ secrets.EC2_HOST }}
         run: |
           set -Eeuo pipefail
 
@@ -218,7 +218,7 @@ jobs:
       - name: Migrate and restart application
         shell: bash
         env:
-          HOST: ${{ secrets.EC2_KNOWN_HOSTS }}
+          HOST: ${{ secrets.EC2_HOST }}
         run: |
           set -Eeuo pipefail
 

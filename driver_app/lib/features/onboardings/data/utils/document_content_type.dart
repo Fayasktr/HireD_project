@@ -8,6 +8,8 @@ String contentTypeForPath(String path) {
       return 'image/jpeg';
     case '.png':
       return 'image/png';
+    case '.webp':
+      return 'image/webp';
     case '.pdf':
       return 'application/pdf';
     default:

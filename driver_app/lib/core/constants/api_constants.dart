@@ -72,4 +72,12 @@ class ApiConstants {
   /// `GET /driver/me/documents/{type}` — `PCC` | `PAN` | `AADHAAR` | `DRIVING_LICENCE`
   static String driverDocumentByType(String documentType) =>
       '$driverDocuments/$documentType';
+
+  /// `POST /driver/me/profile-picture/upload-url`
+  static const String driverProfilePictureUploadUrl =
+      '$driverMe/profile-picture/upload-url';
+
+  /// `POST /driver/me/profile-picture/complete`
+  static const String driverProfilePictureComplete =
+      '$driverMe/profile-picture/complete';
 }

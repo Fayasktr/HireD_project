@@ -1,14 +1,19 @@
 import 'package:driver_app/core/error/failures.dart';
-import 'package:driver_app/features/onboardings/domain/entities/document_image_rules.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_profile_repository.dart';
 import 'package:fpdart/fpdart.dart';
 
 /// Validates and uploads the onboarding profile selfie, then sets the local flag.
+///
+/// Server contract: JPEG / PNG / WebP, max 5 MB after S3 metadata check.
 class UploadProfilePictureUseCase {
   const UploadProfilePictureUseCase(this._repository);
 
   final OnboardingProfileRepository _repository;
+
+  static const int maxSizeInBytes = 5 * 1024 * 1024;
+  static const int maxSizeInMegabytes = 5;
+  static const Set<String> allowedExtensions = {'jpg', 'jpeg', 'png', 'webp'};
 
   Future<Either<Failure, Unit>> call(PickedDocumentImage image) {
     final failure = _validate(image);
@@ -19,12 +24,14 @@ class UploadProfilePictureUseCase {
   }
 
   ValidationFailure? _validate(PickedDocumentImage image) {
-    if (!DocumentImageRules.allowedExtensions.contains(image.extension)) {
-      return const ValidationFailure('Only JPG or PNG images are supported');
-    }
-    if (image.sizeInBytes > DocumentImageRules.maxSizeInBytes) {
+    if (!allowedExtensions.contains(image.extension)) {
       return const ValidationFailure(
-        'Image is too large. Max ${DocumentImageRules.maxSizeInMegabytes} MB',
+        'Only JPG, PNG, or WebP images are supported',
+      );
+    }
+    if (image.sizeInBytes > maxSizeInBytes) {
+      return const ValidationFailure(
+        'Image is too large. Max $maxSizeInMegabytes MB',
       );
     }
     if (image.path.trim().isEmpty) {

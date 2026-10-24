@@ -28,14 +28,16 @@ class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
     PickedDocumentImage image,
   ) async {
     try {
-      final token = await _requireToken();
+      // Profile-picture APIs require the signed-in driver access token.
+      final token = await _requireAccessToken();
       final compressed = await _compressor.compress(image.path);
       final contentType = contentTypeForPath(compressed.path);
-      final sizeBytes = await compressed.length();
 
-      if (contentType == 'application/octet-stream') {
+      if (!_isAllowedProfilePictureContentType(contentType)) {
         return const Left(
-          ValidationFailure('Only JPG or PNG images are supported'),
+          ValidationFailure(
+            'Only JPG, PNG, or WebP images are supported',
+          ),
         );
       }
 
@@ -53,9 +55,6 @@ class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
       await _remote.completeProfilePhotoUpload(
         token: token,
         objectKey: uploadSession.objectKey,
-        originalFileName: image.name,
-        contentType: contentType,
-        sizeBytes: sizeBytes,
       );
 
       await _local.setProfilePictureUploaded(value: true);
@@ -159,5 +158,21 @@ class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
       );
     }
     return token;
+  }
+
+  Future<String> _requireAccessToken() async {
+    final token = await _local.readAccessToken();
+    if (token == null || token.isEmpty) {
+      throw const UnauthorizedException(
+        'Session missing. Please sign in again',
+      );
+    }
+    return token;
+  }
+
+  static bool _isAllowedProfilePictureContentType(String contentType) {
+    return contentType == 'image/jpeg' ||
+        contentType == 'image/png' ||
+        contentType == 'image/webp';
   }
 }

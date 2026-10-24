@@ -38,8 +38,12 @@ export const TripHistoryPage: React.FC = () => {
       navigate(ROUTES.DASHBOARD);
     } else if (tabId === 'book-driver') {
       navigate(ROUTES.BOOK_DRIVER);
-    } else if (tabId === 'history') {
+    } else if (tabId === 'history' || tabId === 'trip-history') {
       // already here
+    } else if (tabId === 'requests') {
+      navigate(ROUTES.MY_REQUESTS);
+    } else if (tabId === 'active-trips') {
+      navigate(ROUTES.ACTIVE_TRIPS);
     } else {
       navigate(ROUTES.DASHBOARD);
     }

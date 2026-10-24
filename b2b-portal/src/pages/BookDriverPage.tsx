@@ -482,6 +482,8 @@ export const BookDriverPage: React.FC = () => {
       navigate(ROUTES.MY_REQUESTS);
     } else if (tab === 'active-trips') {
       navigate(ROUTES.ACTIVE_TRIPS);
+    } else if (tab === 'history' || tab === 'trip-history') {
+      navigate(ROUTES.TRIP_HISTORY);
     } else {
       navigate(ROUTES.DASHBOARD);
     }

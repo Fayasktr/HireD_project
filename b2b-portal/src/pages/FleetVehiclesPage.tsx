@@ -59,6 +59,10 @@ export const FleetVehiclesPage: React.FC = () => {
       case 'active-trips':
         navigate(ROUTES.ACTIVE_TRIPS);
         break;
+      case 'history':
+      case 'trip-history':
+        navigate(ROUTES.TRIP_HISTORY);
+        break;
       default:
         navigate(ROUTES.DASHBOARD);
     }

@@ -17,8 +17,8 @@ env:
   NODE_VERSION: "24"
 
 jobs:
-  verify:
-    name: Verify backend and admin panel
+  verify-backend:
+    name: Verify backend
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 15
     services:
@@ -54,9 +54,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: |
-            backend/package-lock.json
-            admin-panel/package-lock.json
+          cache-dependency-path: backend/package-lock.json
 
       - name: Install backend dependencies
         working-directory: backend
@@ -82,6 +80,52 @@ jobs:
         working-directory: backend
         run: npm run build
 
+  verify-b2b:
+    name: Verify B2B portal
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: b2b-portal/package-lock.json
+
+      - name: Install B2B portal dependencies
+        working-directory: b2b-portal
+        run: npm ci --prefer-offline --no-audit --fund=false
+
+      - name: Lint B2B portal
+        working-directory: b2b-portal
+        run: npm run lint
+
+      - name: Build B2B portal
+        working-directory: b2b-portal
+        run: npm run build
+
+  verify-admin:
+    name: Verify admin panel
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: admin-panel/package-lock.json
+
       - name: Install admin-panel dependencies
         working-directory: admin-panel
         run: npm ci --prefer-offline --no-audit --fund=false
@@ -100,7 +144,7 @@ jobs:
 
   deploy:
     name: Deploy to development EC2
-    needs: verify
+    needs: [verify-backend, verify-b2b, verify-admin]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/chore/ci-deploy-hardening')
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 15

@@ -338,10 +338,11 @@ changing behavior.
 
 ## CI and deployment
 
-The GitHub Actions workflow verifies pull requests and pushes targeting `develop` on an ephemeral
-GitHub-hosted runner. It installs dependencies from lockfiles, applies the committed Prisma
-migrations to a temporary PostgreSQL database, and runs the backend and admin-panel test, lint, and
-build commands.
+The GitHub Actions workflow verifies pull requests and pushes targeting `develop` with separate
+self-hosted jobs for the backend, B2B portal, and admin panel. The backend job applies committed
+Prisma migrations to a temporary PostgreSQL database before running tests, lint, and build. The B2B
+job runs lint and build, while the admin job runs tests, lint, and build. Each job installs its own
+dependencies from its lockfile, and deployment requires all three jobs to pass.
 
 After verification succeeds on a `develop` push, the self-hosted deployment runner synchronizes the
 release to EC2, starts Docker Compose services, generates Prisma Client, builds the backend, applies

@@ -118,9 +118,12 @@ export interface GetTripRequestDetailsResponse {
 export interface StatusCounts {
   RECEIVED: number;
   ACCEPTED: number;
+  DRIVER_ASSIGNED?: number;
+  ONGOING?: number;
   REJECTED: number;
   CANCELLED: number;
   COMPLETED?: number;
+  [key: string]: number | undefined;
 }
 
 /**

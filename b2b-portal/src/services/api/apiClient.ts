@@ -1,5 +1,5 @@
 import { tokenStorage } from '../tokenStorage';
-import { notifySessionExpired } from '../authService';
+import { notifySessionExpired, refreshAccessTokenApi } from '../authService';
 import { AppApiError, type ApiValidationErrorDetail } from './errors';
 
 export interface RequestOptions extends RequestInit {
@@ -88,7 +88,14 @@ export class ApiClient {
     };
 
     if (requiresAuth) {
-      const token = tokenStorage.getAccessToken();
+      let token = tokenStorage.getAccessToken();
+      if (token && tokenStorage.isAccessTokenExpired() && tokenStorage.hasSession()) {
+        try {
+          token = await refreshAccessTokenApi();
+        } catch {
+          // Fall through to request; 401 handler will handle expiration
+        }
+      }
       if (token) {
         requestHeaders.Authorization = `Bearer ${token}`;
       }
@@ -97,9 +104,26 @@ export class ApiClient {
     const config: RequestInit = {
       ...customConfig,
       headers: requestHeaders,
+      credentials: 'include',
     };
 
-    const response = await fetch(url, config);
+    let response = await fetch(url, config);
+
+    // If 401 occurs on an authenticated endpoint, attempt automatic token rotation and retry once
+    if (response.status === 401 && requiresAuth) {
+      try {
+        const refreshedToken = await refreshAccessTokenApi();
+        if (refreshedToken) {
+          requestHeaders.Authorization = `Bearer ${refreshedToken}`;
+          response = await fetch(url, {
+            ...config,
+            headers: requestHeaders,
+          });
+        }
+      } catch {
+        // If refresh fails, parseErrorResponse handles session termination
+      }
+    }
 
     if (!response.ok) {
       const apiError = await parseErrorResponse(response);

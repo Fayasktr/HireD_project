@@ -41,6 +41,7 @@ interface AuthState {
   ) => void;
   setSetupSession: (payload: SetupSessionPayload) => void;
   clearSetupSession: () => void;
+  setAccessToken: (accessToken: string) => void;
   logout: () => void;
   checkAuthValidity: () => boolean;
   syncFromStorage: () => void;
@@ -133,6 +134,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({
       setupToken: null,
       tempPassword: null,
+    });
+  },
+
+  setAccessToken: (accessToken: string) => {
+    tokenStorage.setAccessToken(accessToken);
+    set({
+      accessToken,
+      isAuthenticated: true,
     });
   },
 

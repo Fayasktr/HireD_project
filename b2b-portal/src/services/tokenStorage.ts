@@ -266,8 +266,25 @@ export const tokenStorage = {
   },
 
   /**
+   * Checks if stored access token is expired according to JWT exp claim.
+   */
+  isAccessTokenExpired(): boolean {
+    const token = this.getAccessToken();
+    if (!token) {
+      return true;
+    }
+    return isJwtExpired(token);
+  },
+
+  /**
+   * Verifies if any session markers (token or user profile) exist in storage.
+   */
+  hasSession(): boolean {
+    return Boolean(this.getAccessToken() || this.getUserProfile());
+  },
+
+  /**
    * Verifies if an active, non-expired authentication token is available.
-   * If an existing token is found to be expired, all keys are automatically purged.
    */
   hasValidActiveToken(): boolean {
     const token = this.getAccessToken();
@@ -276,8 +293,6 @@ export const tokenStorage = {
     }
 
     if (isJwtExpired(token)) {
-      console.warn('[tokenStorage] Stored access token has expired. Purging session.');
-      this.clearAll();
       return false;
     }
 

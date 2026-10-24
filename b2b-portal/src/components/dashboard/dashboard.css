@@ -1738,9 +1738,89 @@
   border-color: #FECDD3;
 }
 
+/* ============================================================
+   16C. TODAY'S SCHEDULE CARDS
+   ============================================================ */
+
+.schedule-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 640px) {
+  .schedule-cards-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.schedule-ride-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.schedule-ride-card:hover {
+  border-color: #CBD5E1;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07);
+  transform: translateY(-2px);
+}
+
+.schedule-ride-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.schedule-ride-route {
+  background-color: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.schedule-allocation-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 10px 12px;
+  background-color: #FAFCFF;
+  border: 1px solid #E0EAFF;
+  border-radius: 10px;
+}
+
+@media (max-width: 500px) {
+  .schedule-allocation-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
+.schedule-ride-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #F1F5F9;
+  margin-top: auto;
+}
+
 /* Reference-density utility cards */
 #booking-section,
-#schedule-section,
 #support-section,
 #billing-section {
   width: 100%;

@@ -13,10 +13,7 @@ import { WelcomeBanner } from '../components/dashboard/WelcomeBanner';
 import { KpiSummaryCards } from '../components/dashboard/KpiSummaryCards';
 import { ActiveJourneysSection } from '../components/dashboard/ActiveJourneysSection';
 import { RequestsTable, type TransportRequest } from '../components/dashboard/RequestsTable';
-import { DriverBookingCard } from '../components/dashboard/DriverBookingCard';
 import { ScheduleCard } from '../components/dashboard/ScheduleCard';
-import { OpsSupportCard } from '../components/dashboard/OpsSupportCard';
-import { BillingSummaryCard } from '../components/dashboard/BillingSummaryCard';
 import { LiveTrackingModal } from '../components/dashboard/LiveTrackingModal';
 import { DriverCallModal } from '../components/dashboard/DriverCallModal';
 import { RequestDetailsModal } from '../components/dashboard/RequestDetailsModal';
@@ -168,40 +165,27 @@ export const CompanyDashboardPage: React.FC = () => {
               {/* 4 KPI Summary Cards */}
               <KpiSummaryCards />
 
-              {/* Main 2-Column Content Layout (Left: Live Journeys + Requests, Right: Booking + Schedule + Ops + Billing) */}
-              <div className="dashboard-columns-grid">
-                {/* Left Column (Main Operational Feed) */}
-                <div className="dashboard-column-stack dashboard-column-stack--primary">
-                  {/* Live Active Journeys */}
-                  <ActiveJourneysSection
-                    onOpenLiveTracking={(tripId) => setActiveTrackingTripId(tripId)}
-                    onCallDriver={(name, phone) => setCallDriverData({ name, phone })}
-                  />
+              {/* Main Operational Feed: 1. Today's Schedule, 2. Live Active Journeys, 3. Transportation Requests */}
+              <div className="flex flex-col gap-6">
+                {/* 1. Today's Schedule */}
+                <ScheduleCard
+                  onCallDriver={(name, phone) => setCallDriverData({ name, phone })}
+                />
 
-                  {/* Recent Transportation Requests */}
-                  <RequestsTable
-                    searchQuery={searchQuery}
-                    onViewDetails={(req) => setSelectedRequest(req)}
-                    onViewAllRequests={() => {
-                      navigate(ROUTES.MY_REQUESTS);
-                    }}
-                  />
-                </div>
+                {/* 2. Live Active Journeys */}
+                <ActiveJourneysSection
+                  onOpenLiveTracking={(tripId) => setActiveTrackingTripId(tripId)}
+                  onCallDriver={(name, phone) => setCallDriverData({ name, phone })}
+                />
 
-                {/* Right Column (Dispatch & Management Utilities) */}
-                <div className="dashboard-column-stack dashboard-column-stack--secondary">
-                  {/* Book a Driver Panel */}
-                  <DriverBookingCard />
-
-                  {/* Today's Schedule */}
-                  <ScheduleCard />
-
-                  {/* Dedicated Ops Support Desk 24/7 */}
-                  <OpsSupportCard />
-
-                  {/* Billing & Statements */}
-                  <BillingSummaryCard />
-                </div>
+                {/* 3. Recent Transportation Requests of Today */}
+                <RequestsTable
+                  searchQuery={searchQuery}
+                  onViewDetails={(req) => setSelectedRequest(req)}
+                  onViewAllRequests={() => {
+                    navigate(ROUTES.MY_REQUESTS);
+                  }}
+                />
               </div>
             </>
           )}

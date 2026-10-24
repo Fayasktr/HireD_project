@@ -38,7 +38,10 @@ import { RequestCard } from '../components/my-requests/RequestCard';
 import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDrawer';
 import { EditTripRequestModal } from '../components/my-requests/EditTripRequestModal';
 import { DeleteTripRequestModal } from '../components/my-requests/DeleteTripRequestModal';
-import { StatusFilterDropdown } from '../components/my-requests/StatusFilterDropdown';
+import {
+  StatusFilterDropdown,
+  type StatusCountsMap,
+} from '../components/my-requests/StatusFilterDropdown';
 import {
   RequestFiltersDrawer,
   type FilterValues,
@@ -73,14 +76,14 @@ import '../components/my-requests/myRequests.css';
 
 const STATUS_DISPLAY_LABELS: Record<string, string> = {
   ALL: 'All Statuses',
-  RECEIVED: 'Received',
+  RECEIVED: 'Pending',
   ACCEPTED: 'Accepted',
   DRIVER_ASSIGNED: 'Driver Assigned',
   ONGOING: 'Ongoing',
   REJECTED: 'Rejected',
   CANCELLED: 'Cancelled',
   COMPLETED: 'Completed',
-  PENDING_REVIEW: 'Received',
+  PENDING_REVIEW: 'Pending',
   IN_PROGRESS: 'Accepted',
 };
 
@@ -198,28 +201,45 @@ export const MyRequestsPage: React.FC = () => {
   const rawTripRequests = requestsData?.data?.tripRequests;
 
   const serverPagination = useMemo(() => {
-    return requestsData?.data?.pagination || {
-      total: rawTripRequests?.length || 0,
-      page: currentPage,
-      limit: appliedFilters.pageSize,
-      totalPages: Math.max(1, Math.ceil((rawTripRequests?.length || 0) / appliedFilters.pageSize)),
-    };
+    return (
+      requestsData?.data?.pagination || {
+        total: rawTripRequests?.length || 0,
+        page: currentPage,
+        limit: appliedFilters.pageSize,
+        totalPages: Math.max(1, Math.ceil((rawTripRequests?.length || 0) / appliedFilters.pageSize)),
+        statusCounts: undefined,
+      }
+    );
   }, [requestsData?.data?.pagination, rawTripRequests?.length, currentPage, appliedFilters.pageSize]);
 
   // Extract status counts from pagination for live tab badges
-  const statusCounts = serverPagination.statusCounts as Record<string, number> | undefined;
-  const tabCount = {
-    all: serverPagination.total,
-    received: statusCounts?.RECEIVED ?? 0,
-    accepted: statusCounts?.ACCEPTED ?? 0,
-    driverAssigned: statusCounts?.DRIVER_ASSIGNED ?? 0,
-    ongoing: statusCounts?.ONGOING ?? 0,
-    rejected: statusCounts?.REJECTED ?? 0,
-    cancelled: statusCounts?.CANCELLED ?? 0,
-    completed: statusCounts?.COMPLETED ?? 0,
-    pendingReview: statusCounts?.RECEIVED ?? 0,
-    inProgress: statusCounts?.ACCEPTED ?? 0,
-  };
+  const statusCounts = requestsData?.data?.pagination?.statusCounts || serverPagination.statusCounts;
+
+  const totalAll = useMemo(() => {
+    if (statusCounts) {
+      return Object.values(statusCounts).reduce(
+        (sum: number, count) => sum + (typeof count === 'number' ? count : 0),
+        0
+      );
+    }
+    return serverPagination.total;
+  }, [statusCounts, serverPagination.total]);
+
+  const tabCount: StatusCountsMap = useMemo(
+    () => ({
+      all: totalAll,
+      received: statusCounts?.RECEIVED ?? 0,
+      accepted: statusCounts?.ACCEPTED ?? 0,
+      driverAssigned: statusCounts?.DRIVER_ASSIGNED ?? 0,
+      ongoing: statusCounts?.ONGOING ?? 0,
+      rejected: statusCounts?.REJECTED ?? 0,
+      cancelled: statusCounts?.CANCELLED ?? 0,
+      completed: statusCounts?.COMPLETED ?? 0,
+      pendingReview: statusCounts?.RECEIVED ?? 0,
+      inProgress: statusCounts?.ACCEPTED ?? 0,
+    }),
+    [totalAll, statusCounts]
+  );
 
   // Map API models to presentation models
   const allRequests = useMemo<TransportationRequestItem[]>(() => {
@@ -253,6 +273,8 @@ export const MyRequestsPage: React.FC = () => {
       navigate(ROUTES.VEHICLES);
     } else if (tab === 'requests') {
       // Already on requests
+    } else if (tab === 'active-trips') {
+      navigate(ROUTES.ACTIVE_TRIPS);
     } else {
       navigate(ROUTES.DASHBOARD);
     }

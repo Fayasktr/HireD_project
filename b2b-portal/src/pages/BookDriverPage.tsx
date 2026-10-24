@@ -464,7 +464,7 @@ export const BookDriverPage: React.FC = () => {
   };
 
   const handleSidebarTabSelect = (tab: string) => {
-    if (tab === 'fleet') {
+    if (tab === 'fleet' || tab === 'vehicles') {
       navigate(ROUTES.VEHICLES);
     } else if (tab === 'dashboard') {
       navigate(ROUTES.DASHBOARD);
@@ -472,6 +472,8 @@ export const BookDriverPage: React.FC = () => {
       // already on book-driver
     } else if (tab === 'requests') {
       navigate(ROUTES.MY_REQUESTS);
+    } else if (tab === 'active-trips') {
+      navigate(ROUTES.ACTIVE_TRIPS);
     } else {
       navigate(ROUTES.DASHBOARD);
     }

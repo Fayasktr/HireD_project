@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   CarFront,
@@ -15,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { HeaderLogo } from '../HeaderLogo';
+import { ROUTES } from '../../routes/paths';
 import { useDashboardCounts } from '../../hooks/useDashboardCounts';
 
 export interface DashboardSidebarProps {
@@ -32,14 +34,41 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   isOpenMobile,
   onCloseMobile,
 }) => {
+  const navigate = useNavigate();
+
   /** Single, shared, cache-once API call for sidebar badge counts */
   const { data: counts } = useDashboardCounts();
 
   const handleNavClick = (tabId: string) => {
-    if (tabId === 'book-driver' && onOpenBooking) {
-      onOpenBooking();
+    if (tabId === 'book-driver') {
+      if (onOpenBooking) {
+        onOpenBooking();
+      } else if (onSelectTab) {
+        onSelectTab('book-driver');
+      } else {
+        navigate(ROUTES.BOOK_DRIVER);
+      }
     } else if (onSelectTab) {
       onSelectTab(tabId);
+    } else {
+      switch (tabId) {
+        case 'dashboard':
+          navigate(ROUTES.DASHBOARD);
+          break;
+        case 'fleet':
+        case 'vehicles':
+          navigate(ROUTES.VEHICLES);
+          break;
+        case 'requests':
+          navigate(ROUTES.MY_REQUESTS);
+          break;
+        case 'active-trips':
+          navigate(ROUTES.ACTIVE_TRIPS);
+          break;
+        default:
+          navigate(ROUTES.DASHBOARD);
+          break;
+      }
     }
 
     if (onCloseMobile) {

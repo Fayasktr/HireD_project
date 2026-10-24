@@ -28,7 +28,7 @@ const STATUS_OPTIONS: StatusOption[] = [
   },
   {
     id: 'RECEIVED',
-    label: 'Received',
+    label: 'Pending',
     countKey: 'received',
     dotColor: 'amber',
     badgeTheme: 'amber',

@@ -55,7 +55,31 @@ export const ActiveTripsPage: React.FC = () => {
 
   const handleSignOut = () => {
     logout();
-    navigate('/login');
+    navigate(ROUTES.LOGIN);
+  };
+
+  const handleSidebarTabSelect = (tab: string) => {
+    switch (tab) {
+      case 'dashboard':
+        navigate(ROUTES.DASHBOARD);
+        break;
+      case 'book-driver':
+        navigate(ROUTES.BOOK_DRIVER);
+        break;
+      case 'fleet':
+      case 'vehicles':
+        navigate(ROUTES.VEHICLES);
+        break;
+      case 'requests':
+        navigate(ROUTES.MY_REQUESTS);
+        break;
+      case 'active-trips':
+        // Already on active-trips
+        break;
+      default:
+        navigate(ROUTES.DASHBOARD);
+        break;
+    }
   };
 
   // Filtered trips
@@ -118,11 +142,8 @@ export const ActiveTripsPage: React.FC = () => {
       {/* Main Left Navigation Sidebar */}
       <DashboardSidebar
         activeTab="active-trips"
-        onSelectTab={(tab) => {
-          if (tab === 'dashboard') navigate(ROUTES.DASHBOARD);
-          else if (tab === 'active-trips') navigate(ROUTES.ACTIVE_TRIPS);
-        }}
-        onOpenBooking={() => navigate(ROUTES.DASHBOARD)}
+        onSelectTab={handleSidebarTabSelect}
+        onOpenBooking={() => navigate(ROUTES.BOOK_DRIVER)}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />

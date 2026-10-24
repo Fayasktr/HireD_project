@@ -107,16 +107,6 @@ export const AppRoutes: React.FC = () => {
         <Route path={ROUTES.ACTIVE_TRIPS} element={<ActiveTripsPage />} />
       </Route>
 
-      {/* Direct accessible route for Active Trips preview */}
-      <Route
-        path={ROUTES.ACTIVE_TRIPS}
-        element={
-          <ErrorBoundary>
-            <ActiveTripsPage />
-          </ErrorBoundary>
-        }
-      />
-
       {/* ============================================================
           ROOT REDIRECT & UNMATCHED FALLBACK
           ============================================================ */}

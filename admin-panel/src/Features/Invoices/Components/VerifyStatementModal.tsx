@@ -53,7 +53,7 @@ export function VerifyStatementModal({ isOpen, onClose, statement }: VerifyState
         onSuccess: () => {
           onClose()
         },
-        onError: (err: any) => {
+        onError: (err: Error) => {
           setErrorMessage(err.message || 'Verification failed.')
         },
       }

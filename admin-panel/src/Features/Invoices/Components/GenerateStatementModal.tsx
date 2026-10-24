@@ -49,7 +49,7 @@ export function GenerateStatementModal({
         onSuccess: () => {
           onClose()
         },
-        onError: (err: any) => {
+        onError: (err: Error) => {
           setErrorMessage(err.message || 'Failed to generate statement batch.')
         },
       }

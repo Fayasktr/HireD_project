@@ -30,7 +30,7 @@ export function PublishStatementModal({ isOpen, onClose, statement }: PublishSta
         onSuccess: () => {
           onClose()
         },
-        onError: (err: any) => {
+        onError: (err: Error) => {
           setErrorMessage(err.message || 'Failed to publish statement.')
         },
       }

@@ -30,7 +30,7 @@ export function SignOffStatementModal({ isOpen, onClose, statement }: SignOffSta
         onSuccess: () => {
           onClose()
         },
-        onError: (err: any) => {
+        onError: (err: Error) => {
           setErrorMessage(err.message || 'Failed to sign off statement.')
         },
       }

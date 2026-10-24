@@ -135,7 +135,7 @@ export const statementApi = {
       if (isOfflineOr404(err)) {
         const found = localStatements.find((s) => s.id === id)
         if (!found) {
-          throw new Error('Statement not found')
+          throw new Error('Statement not found', { cause: err })
         }
         return found
       }
@@ -184,7 +184,7 @@ export const statementApi = {
           (s) => s.companyId === payload.companyId && s.month === payload.month
         )
         if (duplicate) {
-          throw new Error(`Statement draft already exists for this company and month (${payload.month}).`)
+          throw new Error(`Statement draft already exists for this company and month (${payload.month}).`, { cause: err })
         }
 
         const cleanMonth = payload.month.replace('-', '')
@@ -286,9 +286,9 @@ export const statementApi = {
     } catch (err) {
       if (isOfflineOr404(err)) {
         const stmt = localStatements.find((s) => s.id === id)
-        if (!stmt) throw new Error('Statement not found')
+        if (!stmt) throw new Error('Statement not found', { cause: err })
         if (stmt.status !== 'DRAFT') {
-          throw new Error('Only DRAFT statements can be signed off.')
+          throw new Error('Only DRAFT statements can be signed off.', { cause: err })
         }
 
         const now = new Date().toISOString()
@@ -335,14 +335,14 @@ export const statementApi = {
     } catch (err) {
       if (isOfflineOr404(err)) {
         const stmt = localStatements.find((s) => s.id === id)
-        if (!stmt) throw new Error('Statement not found')
+        if (!stmt) throw new Error('Statement not found', { cause: err })
         if (stmt.status !== 'PENDING_VERIFICATION') {
-          throw new Error('Only statements pending verification can be audited.')
+          throw new Error('Only statements pending verification can be audited.', { cause: err })
         }
 
         // Dual-admin invariant check: creator cannot verify own statement
         if (currentAdmin && stmt.creatorAdminId && currentAdmin.id === stmt.creatorAdminId) {
-          throw new Error('Dual-admin governance violation: Creator cannot verify own statement. Two-person rule enforced.')
+          throw new Error('Dual-admin governance violation: Creator cannot verify own statement. Two-person rule enforced.', { cause: err })
         }
 
         const now = new Date().toISOString()
@@ -390,9 +390,9 @@ export const statementApi = {
     } catch (err) {
       if (isOfflineOr404(err)) {
         const stmt = localStatements.find((s) => s.id === id)
-        if (!stmt) throw new Error('Statement not found')
+        if (!stmt) throw new Error('Statement not found', { cause: err })
         if (stmt.status !== 'VERIFIED') {
-          throw new Error('Only VERIFIED statements can be published to partner portal.')
+          throw new Error('Only VERIFIED statements can be published to partner portal.', { cause: err })
         }
 
         const now = new Date().toISOString()

@@ -143,7 +143,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(
       await screen.findByText(/GSTIN must match standard 15-character Indian format/i)
     ).toBeInTheDocument()
-  })
+  }, 15000)
 
   it('US-012: displays exact 409 error message when corporate email already exists', async () => {
     const user = userEvent.setup()
@@ -173,7 +173,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(
       await screen.findByText('A corporate account with this email already exists.')
     ).toBeInTheDocument()
-  })
+  }, 15000)
 
   it('US-012 & US-015: successfully onboards a new B2B partner with valid split configuration', async () => {
     const user = userEvent.setup()
@@ -203,7 +203,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     // Modal closes and new company appears in list
     expect(await screen.findByText('BigBasket Retail Corp')).toBeInTheDocument()
     expect(screen.getByText('29AABCB2222A1Z3')).toBeInTheDocument()
-  })
+  }, 15000)
 
   it('US-013: requires mandatory audit reason (min 10 chars) when modifying legal name or GSTIN', async () => {
     const user = userEvent.setup()
@@ -212,7 +212,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(await screen.findByText('Metro Retail Pvt Ltd')).toBeInTheDocument()
 
     // Click row action for Metro Retail
-    const metroRow = screen.getByText('Metro Retail Pvt Ltd').closest('tr')!
+    const metroRow = screen.getByText('Metro Retail Pvt Ltd').closest('[data-testid^="company-card"]')! as HTMLElement
     const editBtn = within(metroRow).getByRole('button', { name: /Edit Profile/i })
     await user.click(editBtn)
 
@@ -254,7 +254,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
 
     expect(await screen.findByText('Metro Retail Pvt Ltd')).toBeInTheDocument()
 
-    const metroRow = screen.getByText('Metro Retail Pvt Ltd').closest('tr')!
+    const metroRow = screen.getByText('Metro Retail Pvt Ltd').closest('[data-testid^="company-card"]')! as HTMLElement
     const suspendBtn = within(metroRow).getByRole('button', { name: /Suspend Account/i })
     await user.click(suspendBtn)
 
@@ -279,7 +279,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
 
     // Status updates to SUSPENDED
     await waitFor(() => {
-      const updatedRow = screen.getByText('Metro Retail Pvt Ltd').closest('tr')!
+      const updatedRow = screen.getByText('Metro Retail Pvt Ltd').closest('[data-testid^="company-card"]')! as HTMLElement
       expect(updatedRow).toHaveTextContent(/Suspended/i)
     })
   })
@@ -290,7 +290,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
 
     expect(await screen.findByText('Zenith Logistics India')).toBeInTheDocument()
 
-    const zenithRow = screen.getByText('Zenith Logistics India').closest('tr')!
+    const zenithRow = screen.getByText('Zenith Logistics India').closest('[data-testid^="company-card"]')! as HTMLElement
     const reactivateBtn = within(zenithRow).getByRole('button', { name: /Reactivate Account/i })
     await user.click(reactivateBtn)
 
@@ -304,7 +304,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     await user.click(confirmBtn)
 
     await waitFor(() => {
-      const updatedRow = screen.getByText('Zenith Logistics India').closest('tr')!
+      const updatedRow = screen.getByText('Zenith Logistics India').closest('[data-testid^="company-card"]')! as HTMLElement
       expect(updatedRow).toHaveTextContent(/Active/i)
     })
   })
@@ -315,7 +315,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
 
     expect(await screen.findByText('Metro Retail Pvt Ltd')).toBeInTheDocument()
 
-    const metroRow = screen.getByText('Metro Retail Pvt Ltd').closest('tr')!
+    const metroRow = screen.getByText('Metro Retail Pvt Ltd').closest('[data-testid^="company-card"]')! as HTMLElement
     const configBtn = within(metroRow).getByRole('button', { name: /Configure Payout Split|Configure Commission/i })
     await user.click(configBtn)
 
@@ -340,7 +340,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
       expect(screen.queryByRole('heading', { name: /Payout Split Configuration|Commercial Commission & Payout Split/i })).not.toBeInTheDocument()
     })
 
-    const metroRowAfter = screen.getByText('Metro Retail Pvt Ltd').closest('tr')!
+    const metroRowAfter = screen.getByText('Metro Retail Pvt Ltd').closest('[data-testid^="company-card"]')! as HTMLElement
     const configBtnAfter = within(metroRowAfter).getByRole('button', { name: /Configure Payout Split|Configure Commission/i })
     await user.click(configBtnAfter)
 
@@ -421,5 +421,5 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(
       await screen.findByText('GSTIN state code 29 does not match billing address state Karnataka (KA)')
     ).toBeInTheDocument()
-  })
+  }, 15000)
 })

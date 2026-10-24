@@ -36,6 +36,46 @@ All endpoints require a valid Company Access Token passed in the `Authorization`
 Authorization: Bearer <companyAccessToken>
 ```
 
+## Assignment Projection
+
+For `GET` endpoints, only the single-request detail endpoint includes the read-only `assignment` field. It is `null` while a request is waiting for dispatch or has only been accepted. Once operations creates the linked trip and assigns a driver, it contains the assignment status and the driver's name and phone number. Internal trip/driver identifiers and driver vehicle details are not returned.
+
+The paginated list endpoint does not return `assignment`.
+
+```json
+{
+  "assignment": {
+    "status": "ASSIGNED",
+    "driver": {
+      "fullName": "Demo Driver 2",
+      "phone": "+919900000002"
+    }
+  }
+}
+```
+
+For a request without a linked trip, the field is:
+
+```json
+{ "assignment": null }
+```
+
+## Development Seed Scenario
+
+The normal development seed associates its demo orders with the seeded B2B company and creates explicit B2B lifecycle examples. Run:
+
+```bash
+NODE_ENV=development npm run prisma:seed
+```
+
+The seed is idempotent and creates orders for the seeded company in these states:
+
+| Order code | Order status | Assignment response |
+|---|---|---|
+| `B2B-ORDER-RECEIVED-001` | `RECEIVED` | `assignment: null` |
+| `B2B-ORDER-ACCEPTED-001` | `ACCEPTED` | `assignment: null` |
+| `B2B-ORDER-ASSIGNED-001` | `ACCEPTED` | linked `ASSIGNED` trip with Demo Driver 2 |
+
 ---
 
 ## Endpoints Index
@@ -45,6 +85,8 @@ Authorization: Bearer <companyAccessToken>
 | `POST` | `/api/v1/company/trip-requests` | Submit a new trip request | `201 Created` |
 | `GET` | `/api/v1/company/trip-requests` | List trip requests for authenticated company | `200 OK` |
 | `GET` | `/api/v1/company/trip-requests/:id` | Fetch trip request details by ID | `200 OK` |
+| `PUT` | `/api/v1/company/trip-requests/:id` | Update a submitted trip request | `200 OK` |
+| `DELETE` | `/api/v1/company/trip-requests/:id` | Delete an unaccepted submitted trip request | `200 OK` |
 | `GET` | `/api/v1/company/trip-requests/drafts` | List saved drafts for authenticated company | `200 OK` |
 | `GET` | `/api/v1/company/trip-requests/drafts/:id` | Fetch a saved draft by ID | `200 OK` |
 | `POST` | `/api/v1/company/trip-requests/drafts` | Create a partial trip request draft | `201 Created` |
@@ -113,7 +155,6 @@ Content-Type: application/json
   "data": {
     "tripRequest": {
       "id": "7b0a70f4-5fc7-4581-8071-897db674d812",
-      "code": "ORD-MOGV4F-9A2B",
       "code": "ORD-261019-4821",
       "status": "RECEIVED",
       "source": "B2B_PORTAL",
@@ -128,8 +169,8 @@ Content-Type: application/json
       "scheduledAt": "2026-10-25T09:00:00.000Z",
       "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
       "vehicleType": "sedan",
-      "automatic": true,
-      "isElectric": true,
+      "transmission": "AUTOMATIC",
+      "fuelType": "ELECTRIC",
       "contactName": null,
       "contactPhone": null,
       "notes": "Executive airport transfer",
@@ -143,6 +184,49 @@ Content-Type: application/json
     "timestamp": "2026-10-19T05:00:00.050Z",
     "requestId": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
   }
+}
+```
+
+#### Vehicle Availability & Date Scheduling Rules
+
+When a `vehicleId` is provided:
+1. **Current Date Scheduling (`date === today`):** The vehicle must be currently available (`is_available === true`). If the vehicle is currently active on a trip today (`is_available === false`), the request is rejected with a clear domain explanation:
+   - **Status Code:** `400 Bad Request`
+   - **Error Code:** `VEHICLE_UNAVAILABLE`
+   - **Message:** `"The selected vehicle is currently in use today. Please select another vehicle or schedule for a future date."`
+2. **Future Date Scheduling (`date > today`):** If the requested schedule date is tomorrow or later, the vehicle can be scheduled in advance even if it is currently in use today (`is_available === false`). The system validates that there is no existing booking conflict for that vehicle on the requested future date/time.
+3. **Vehicle Ownership & Existence:** If the vehicle ID does not exist, is soft-deleted, or does not belong to the authenticated company, the request is rejected:
+   - **Status Code:** `404 Not Found`
+   - **Error Code:** `VEHICLE_NOT_FOUND`
+   - **Message:** `"The selected company vehicle was not found or has been removed."`
+
+#### Error Responses
+
+##### Vehicle In Use Today (`400 Bad Request`)
+```json
+{
+  "success": false,
+  "statusCode": 400,
+  "error": {
+    "code": "VEHICLE_UNAVAILABLE",
+    "message": "The selected vehicle is currently in use today. Please select another vehicle or schedule for a future date.",
+    "details": null
+  },
+  "timestamp": "2026-10-23T01:00:00.000Z"
+}
+```
+
+##### Vehicle Not Found (`404 Not Found`)
+```json
+{
+  "success": false,
+  "statusCode": 404,
+  "error": {
+    "code": "VEHICLE_NOT_FOUND",
+    "message": "The selected company vehicle was not found or has been removed.",
+    "details": null
+  },
+  "timestamp": "2026-10-23T01:00:00.000Z"
 }
 ```
 
@@ -163,9 +247,11 @@ Authorization: Bearer <companyAccessToken>
 |---|---|---|---|---|
 | `page` | `integer` | No | `1` | Page number ($\ge 1$) |
 | `limit` | `integer` | No | `5` | Items per page ($1 \le x \le 100$); the default remains five when filtering by `date` and/or `vehicleId` |
-| `status` | `string` | No | `undefined` | Filter by status (`RECEIVED`, `ACCEPTED`, `REJECTED`, `CANCELLED`) |
+| `status` | `string` | No | `undefined` | Filter by status (`RECEIVED`, `ACCEPTED`, `REJECTED`, `CANCELLED`, `COMPLETED`) |
 | `vehicleId` | `UUID` | No | `undefined` | Return only requests for this company vehicle |
 | `date` | `YYYY-MM-DD` | No | `undefined` | Return requests scheduled on this date; use with `vehicleId` to see that vehicle's orders for the day, paginated in groups of five unless `limit` is provided |
+
+`pagination.total` always reflects the total count of submitted orders for the company (excluding drafts), regardless of any active `status` filter, ensuring total order counters and tab badges remain stable. `pagination.statusCounts` includes the totals for `RECEIVED`, `ACCEPTED`, `REJECTED`, `CANCELLED`, and `COMPLETED`. These counts respect the selected `vehicleId` and `date`, but not the optional `status` filter, so clients can display all status tabs alongside the currently filtered list.
 
 #### Success Response (`200 OK`)
 ```json
@@ -177,26 +263,21 @@ Authorization: Bearer <companyAccessToken>
     "tripRequests": [
       {
         "id": "7b0a70f4-5fc7-4581-8071-897db674d812",
-        "code": "ORD-MOGV4F-9A2B",
         "code": "ORD-261019-4821",
         "status": "RECEIVED",
-        "source": "B2B_PORTAL",
         "companyId": "c0000000-0000-0000-0000-000000000001",
+        "companyName": "Acme Fleet Solutions",
         "tripType": "POINT_TO_POINT",
         "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
-        "pickupLatitude": 9.9312,
-        "pickupLongitude": 76.2673,
         "dropAddress": "Cochin International Airport, Nedumbassery",
-        "dropLatitude": 10.1518,
-        "dropLongitude": 76.393,
         "scheduledAt": "2026-10-25T09:00:00.000Z",
         "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
-        "vehicleType": "sedan",
+        "vehicleMakeAndModel": "Toyota Innova Crysta",
+        "vehicleNumber": "KA01AB1234",
+        "transmission": "AUTOMATIC",
+        "fuelType": "ELECTRIC",
         "automatic": true,
         "isElectric": true,
-        "contactName": null,
-        "contactPhone": null,
-        "notes": "Executive airport transfer",
         "distanceKm": null,
         "etaMinutes": null,
         "createdAt": "2026-10-19T05:00:00.000Z",
@@ -207,7 +288,14 @@ Authorization: Bearer <companyAccessToken>
       "total": 1,
       "page": 1,
       "limit": 5,
-      "totalPages": 1
+      "totalPages": 1,
+      "statusCounts": {
+        "RECEIVED": 1,
+        "ACCEPTED": 0,
+        "REJECTED": 0,
+        "CANCELLED": 0,
+        "COMPLETED": 0
+      }
     }
   },
   "meta": {
@@ -243,11 +331,9 @@ Authorization: Bearer <companyAccessToken>
   "data": {
     "tripRequest": {
       "id": "7b0a70f4-5fc7-4581-8071-897db674d812",
-      "code": "ORD-MOGV4F-9A2B",
       "code": "ORD-261019-4821",
       "status": "RECEIVED",
-      "source": "B2B_PORTAL",
-      "companyId": "c0000000-0000-0000-0000-000000000001",
+      "companyName": "Acme Fleet Solutions",
       "tripType": "POINT_TO_POINT",
       "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
       "pickupLatitude": 9.9312,
@@ -257,14 +343,21 @@ Authorization: Bearer <companyAccessToken>
       "dropLongitude": 76.393,
       "scheduledAt": "2026-10-25T09:00:00.000Z",
       "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
-      "vehicleType": "sedan",
+      "vehicleMakeAndModel": "Toyota Innova Crysta",
+      "vehicleNumber": "KA01AB1234",
+      "transmission": "AUTOMATIC",
       "automatic": true,
       "isElectric": true,
-      "contactName": null,
-      "contactPhone": null,
       "notes": "Executive airport transfer",
       "distanceKm": null,
       "etaMinutes": null,
+      "assignment": {
+        "status": "ASSIGNED",
+        "driver": {
+          "fullName": "Demo Driver 2",
+          "phone": "+919900000002"
+        }
+      },
       "createdAt": "2026-10-19T05:00:00.000Z",
       "updatedAt": "2026-10-19T05:00:00.000Z"
     }
@@ -398,8 +491,8 @@ All fields in the payload are optional:
       "scheduledAt": null,
       "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
       "vehicleType": null,
-      "automatic": false,
-      "isElectric": false,
+      "transmission": null,
+      "fuelType": null,
       "contactName": null,
       "contactPhone": null,
       "notes": null,
@@ -490,8 +583,8 @@ Content-Type: application/json
       "dropAddress": "Cochin International Airport",
       "scheduledAt": "2026-10-25T09:00:00.000Z",
       "vehicleType": "sedan",
-      "automatic": true,
-      "isElectric": true,
+      "transmission": "AUTOMATIC",
+      "fuelType": "ELECTRIC",
       "notes": "Executive airport transfer"
     }
   }
@@ -516,6 +609,131 @@ Authorization: Bearer <companyAccessToken>
   "statusCode": 200,
   "message": "Your draft has been deleted.",
   "data": null
+}
+```
+
+---
+
+### 10. Update Submitted Trip Request (`PUT /api/v1/company/trip-requests/:id`)
+
+Updates an existing submitted trip request (status `RECEIVED`). Only unaccepted and unassigned requests owned by the authenticated company can be modified. Draft trip requests must be updated via `PUT /api/v1/company/trip-requests/drafts/:id`.
+
+```http
+PUT /api/v1/company/trip-requests/:id
+Authorization: Bearer <companyAccessToken>
+Content-Type: application/json
+```
+
+#### Path Parameters
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `UUID` | **Yes** | Unique identifier of the trip request |
+
+#### Request Body Schema
+All fields are optional. Any provided fields will update the existing request:
+
+| Field | Type | Required | Constraints | Description |
+|---|---|---|---|---|
+| `tripType` | `string` | No | E.g. `"point to point"` | Trip category |
+| `pickupAddress` | `string` | No | 1 - 500 characters | Updated pickup address |
+| `pickupLatitude` | `number` | No | -90 to 90 | Updated pickup latitude |
+| `pickupLongitude` | `number` | No | -180 to 180 | Updated pickup longitude |
+| `dropAddress` | `string` | No | 1 - 500 characters | Updated drop-off address |
+| `dropLatitude` | `number` | No | -90 to 90 | Updated drop-off latitude |
+| `dropLongitude` | `number` | No | -180 to 180 | Updated drop-off longitude |
+| `date` | `string` | No | `YYYY-MM-DD` | Scheduled date (must be today or future) |
+| `time` | `string` | No | `HH:mm` or `HH:mm:ss` | Scheduled pickup time |
+| `vehicleId` | `UUID` | No | Valid company vehicle | Reassigns the required company vehicle |
+| `note` / `notes` | `string` | No | Max 2000 characters | Updated notes or special instructions |
+| `contactName` | `string` | No | Max 150 characters | Updated contact person name |
+| `contactPhone` | `string` | No | Max 30 characters | Updated contact phone number |
+
+#### Business Rules & Validation
+- **Driver Assignment Guard:** If an order has been assigned to a driver (`assignment !== null`), editing is rejected with `400 Bad Request` (`Cannot modify a trip request that has already been assigned to a driver.`).
+- **Status State Machine:** Only requests in `RECEIVED` status can be updated. Requests in `ACCEPTED`, `CANCELLED`, or `REJECTED` return `400 Bad Request`.
+- **Vehicle Availability Check:** If `date`, `time`, or `vehicleId` is changed, vehicle schedule overlap is validated against existing active orders (`RECEIVED` or `ACCEPTED`). Conflicts return `409 Conflict`.
+
+#### Response (`200 OK`)
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Trip request updated successfully",
+  "data": {
+    "tripRequest": {
+      "id": "c64b0a48-5057-40e5-99f2-8171fdeb8130",
+      "code": "ORD-261022-0042",
+      "companyId": "c0000000-0000-0000-0000-000000000001",
+      "status": "RECEIVED",
+      "pickupAddress": "Updated Pickup Address, Bangalore",
+      "pickupLatitude": 12.9716,
+      "pickupLongitude": 77.5946,
+      "dropAddress": "Updated Drop Address, Airport Road",
+      "dropLatitude": 13.0827,
+      "dropLongitude": 80.2707,
+      "scheduledAt": "2026-10-24T14:30:00.000Z",
+      "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
+      "vehicleNeeded": "sedan",
+      "automatic": true,
+      "isElectric": true,
+      "notes": "Updated executive notes",
+      "contactName": "John Doe",
+      "contactPhone": "+919876543210",
+      "createdAt": "2026-10-22T08:00:00.000Z",
+      "updatedAt": "2026-10-22T08:30:00.000Z"
+    }
+  }
+}
+```
+
+---
+
+### 11. Cancel / Delete Submitted Trip Request (`DELETE /api/v1/company/trip-requests/:id`)
+
+Cancels an unassigned submitted trip request by updating its status to `CANCELLED` (soft cancellation, no hard delete). Requests that have already been assigned to a driver cannot be cancelled or deleted. Cannot be used on drafts (use `DELETE /api/v1/company/trip-requests/drafts/:id`) or requests that have already been accepted or cancelled.
+
+```http
+DELETE /api/v1/company/trip-requests/:id
+Authorization: Bearer <companyAccessToken>
+```
+
+#### Path Parameters
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `UUID` | **Yes** | Unique identifier of the trip request to cancel |
+
+#### Business Rules & Validation
+- **Driver Assignment Guard:** If an order has been assigned to a driver (`assignment !== null`), cancellation is rejected with `400 Bad Request` (`Cannot cancel a trip request that has already been assigned to a driver.`).
+- **Status State Machine:** Only requests in `RECEIVED` status can be cancelled. Requests in `ACCEPTED` or `CANCELLED` return `400 Bad Request`.
+- **Soft Delete Semantics:** Does not hard-delete the database record. The order status is transitioned to `CANCELLED`, preserving complete audit history while immediately freeing up the company vehicle for subsequent bookings.
+
+#### Response (`200 OK`)
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Your driver request has been cancelled.",
+  "data": {
+    "deleted": true,
+    "cancelled": true,
+    "tripRequest": {
+      "id": "c64b0a48-5057-40e5-99f2-8171fdeb8130",
+      "code": "ORD-261022-0042",
+      "companyId": "c0000000-0000-0000-0000-000000000001",
+      "status": "CANCELLED",
+      "pickupAddress": "Infopark Phase 2, Kakkanad, Kochi",
+      "pickupLatitude": 9.9312,
+      "pickupLongitude": 76.2673,
+      "dropAddress": "Cochin International Airport (COK), Nedumbassery",
+      "dropLatitude": 10.1556,
+      "dropLongitude": 76.3914,
+      "scheduledAt": "2026-10-24T14:30:00.000Z",
+      "vehicleId": "d64a3888-87db-4b38-983c-ec4cca6f5461",
+      "notes": "Flight departure at 18:00",
+      "createdAt": "2026-10-22T08:00:00.000Z",
+      "updatedAt": "2026-10-22T09:15:00.000Z"
+    }
+  }
 }
 ```
 
@@ -546,7 +764,7 @@ An active `RECEIVED` or `ACCEPTED` order already exists for the selected company
   "statusCode": 401,
   "error": {
     "code": "UNAUTHORIZED",
-    "message": "Please sign in to continue.",
+    "message": "Invalid credntials.",
     "details": null
   },
   "timestamp": "2026-10-19T05:00:12.000Z",

@@ -20,8 +20,32 @@ export const ROUTE_REGISTRY: RouteMetadata[] = [
     title: 'Fleet & Vehicles',
   },
   {
+    pathPattern: /^\/(requests?|my-requests?)(\/.*)?$/i,
+    title: 'My Requests',
+  },
+  {
+    pathPattern: /^\/(active-trips?)(\/.*)?$/i,
+    title: 'Active Trips',
+  },
+  {
+    pathPattern: /^\/(trip-history|history)(\/.*)?$/i,
+    title: 'Trip History',
+  },
+  {
+    pathPattern: /^\/(invoices?)(\/.*)?$/i,
+    title: 'Invoices',
+  },
+  {
+    pathPattern: /^\/(team|team-access)(\/.*)?$/i,
+    title: 'Team & Access',
+  },
+  {
+    pathPattern: /^\/(profile|company-profile)(\/.*)?$/i,
+    title: 'Company Profile',
+  },
+  {
     pathPattern: /^\/(dashboard)?$/i,
-    title: 'Personal Dashboard',
+    title: 'Dashboard',
   },
 ];
 
@@ -44,5 +68,5 @@ export function resolveRouteTitle(pathname: string, explicitTitle?: string): str
     }
   }
 
-  return 'Personal Dashboard';
+  return 'Dashboard';
 }

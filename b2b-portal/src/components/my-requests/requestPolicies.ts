@@ -1,0 +1,102 @@
+import type { TransportationRequestItem } from './myRequestsTypes';
+
+/**
+ * Domain policies for Transportation Request lifecycle states.
+ * Follows SOLID Principles:
+ * - Single Responsibility Principle (SRP): Encapsulates business rules for request states,
+ *   editability, and cancellation in a single place.
+ * - Open/Closed Principle (OCP): State rules can be extended without modifying presentation components.
+ * - Liskov Substitution Principle (LSP): Operates predictably on any TransportationRequestItem contract.
+ */
+
+/**
+ * Normalizes any status string (including legacy aliases or raw API values) to the canonical backend status.
+ */
+export function normalizeTripStatus(status?: string, rawApiStatus?: string): string {
+  const normRaw = (rawApiStatus || '').toUpperCase();
+  if (normRaw) {
+    if (normRaw === 'PENDING' || normRaw === 'PENDING_REVIEW') return 'RECEIVED';
+    return normRaw;
+  }
+  const normStatus = (status || '').toUpperCase();
+  if (normStatus === 'PENDING' || normStatus === 'PENDING_REVIEW') return 'RECEIVED';
+  return normStatus;
+}
+
+/**
+ * Checks if a given status string indicates a 'RECEIVED' state.
+ */
+export function isReceivedStatus(status?: string, rawApiStatus?: string): boolean {
+  const norm = normalizeTripStatus(status, rawApiStatus);
+  return norm === 'RECEIVED';
+}
+
+/**
+ * Checks if a given status string indicates an accepted / driver assigned / ongoing order state.
+ */
+export function isAcceptedStatus(status?: string, rawApiStatus?: string): boolean {
+  const norm = normalizeTripStatus(status, rawApiStatus);
+  return norm === 'ACCEPTED' || norm === 'IN_PROGRESS' || norm === 'DRIVER_ASSIGNED' || norm === 'ONGOING';
+}
+
+/**
+ * Determines whether the "Show Details" action should be displayed.
+ * Permitted ONLY for:
+ * - RECEIVED
+ * - ACCEPTED
+ * - DRIVER_ASSIGNED
+ * - REJECTED
+ * - CANCELLED
+ * (NOT displayed for ONGOING or COMPLETED)
+ */
+export function canShowDetails(status?: string, rawApiStatus?: string): boolean {
+  const norm = normalizeTripStatus(status, rawApiStatus);
+  return (
+    norm === 'RECEIVED' ||
+    norm === 'ACCEPTED' ||
+    norm === 'DRIVER_ASSIGNED' ||
+    norm === 'REJECTED' ||
+    norm === 'CANCELLED'
+  );
+}
+
+/**
+ * Determines whether a transportation request is eligible for editing.
+ * Permitted ONLY for:
+ * - RECEIVED
+ * - ACCEPTED
+ */
+export function canEditRequest(request?: TransportationRequestItem | null): boolean {
+  if (!request) return false;
+  const norm = normalizeTripStatus(request.status, request.rawApiData?.status);
+  return norm === 'RECEIVED' || norm === 'ACCEPTED';
+}
+
+/**
+ * Determines whether a transportation request can be cancelled by the corporate user.
+ * Permitted ONLY for:
+ * - RECEIVED
+ * - ACCEPTED
+ */
+export function canCancelRequest(request?: TransportationRequestItem | null): boolean {
+  if (!request) return false;
+  const norm = normalizeTripStatus(request.status, request.rawApiData?.status);
+  return norm === 'RECEIVED' || norm === 'ACCEPTED';
+}
+
+/**
+ * Determines whether the "Track Trip" action should be displayed.
+ * Permitted ONLY when: trip.status === "ONGOING"
+ */
+export function canTrackTrip(status?: string, rawApiStatus?: string): boolean {
+  const norm = normalizeTripStatus(status, rawApiStatus);
+  return norm === 'ONGOING';
+}
+
+/**
+ * Determines whether an unaccepted submitted trip request can be deleted.
+ * Alias for canCancelRequest.
+ */
+export function canDeleteRequest(request?: TransportationRequestItem | null): boolean {
+  return canCancelRequest(request);
+}

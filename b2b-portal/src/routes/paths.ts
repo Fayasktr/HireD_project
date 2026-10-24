@@ -10,6 +10,7 @@ export const ROUTES = {
   RESET_PASSWORD: '/reset-password',
   DASHBOARD: '/dashboard',
   BOOK_DRIVER: '/book-driver',
+  MY_REQUESTS: '/requests',
   VEHICLES: '/vehicles',
   TRIP_HISTORY: '/trip-history',
   NOT_FOUND: '/404',

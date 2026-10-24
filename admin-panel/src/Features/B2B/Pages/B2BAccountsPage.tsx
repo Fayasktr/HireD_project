@@ -2,8 +2,6 @@ import { useState, useEffect } from 'react'
 import {
   Search,
   Plus,
-  HelpCircle,
-  Bell,
 } from 'lucide-react'
 import { B2BMetricsCards } from '@/Features/B2B/Components/B2BMetricsCards'
 import { B2BTable } from '@/Features/B2B/Components/B2BTable'
@@ -81,29 +79,6 @@ export function B2BAccountsPage() {
 
   return (
     <div className="py-8 px-6 sm:px-10 max-w-[1440px] mx-auto space-y-8 font-sans">
-      {/* Top Bar with Help & Notification Bell */}
-      <div className="flex items-center justify-end gap-3 text-gray-500">
-        <button
-          type="button"
-          aria-label="Help & Documentation"
-          className="p-2 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
-        >
-          <HelpCircle className="w-5 h-5" />
-        </button>
-        <div className="relative">
-          <button
-            type="button"
-            aria-label="Notifications"
-            className="p-2 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
-          >
-            <Bell className="w-5 h-5" />
-          </button>
-          <span className="absolute top-1.5 right-1.5 w-3.5 h-3.5 bg-rose-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
-            3
-          </span>
-        </div>
-      </div>
-
       {/* Page Title & Add Company Button */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -119,7 +94,7 @@ export function B2BAccountsPage() {
           type="button"
           aria-label="Onboard Partner"
           onClick={() => setIsCreateModalOpen(true)}
-          className="bg-[#4F46E5] hover:bg-[#4338CA] active:scale-[0.98] text-white px-5 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 shadow-sm hover:shadow-md transition-all cursor-pointer self-start sm:self-auto"
+          className="bg-primary hover:bg-primary-hover active:bg-primary-dark active:scale-[0.98] text-white px-5 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 shadow-sm hover:shadow-md transition-all cursor-pointer self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>Add Company</span>
@@ -134,125 +109,122 @@ export function B2BAccountsPage() {
         isLoading={isLoading}
       />
 
-      {/* Main Table Card */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_8px_rgba(0,0,0,0.04)] p-6 sm:p-8 space-y-6">
-        {/* Search & Status Filter Row */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          {/* Search Input */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              aria-label="Search by legal name, GSTIN, SPOC email"
-              placeholder="Search by company, contact or email..."
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="w-full pl-11 pr-4 py-2.5 text-sm bg-gray-50/80 border border-gray-200/90 rounded-full text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs transition-all"
-            />
-          </div>
-
-          {/* Status Segmented Pills */}
-          <div className="flex items-center gap-1.5 p-1 bg-gray-50/80 border border-gray-200/70 rounded-full self-start md:self-auto">
-            <button
-              type="button"
-              aria-label="All Partners"
-              onClick={() => {
-                setStatusFilter('ALL')
-                setPage(1)
-              }}
-              className={`px-5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                statusFilter === 'ALL'
-                  ? 'bg-[#4F46E5] text-white shadow-xs'
-                  : 'text-gray-500 hover:text-gray-900 font-medium'
-              }`}
-            >
-              All ({metrics.totalCompanies})
-            </button>
-            <button
-              type="button"
-              aria-label="ACTIVE"
-              onClick={() => {
-                setStatusFilter('ACTIVE')
-                setPage(1)
-              }}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                statusFilter === 'ACTIVE'
-                  ? 'bg-[#4F46E5] text-white shadow-xs'
-                  : 'text-gray-500 hover:text-gray-900 font-medium'
-              }`}
-            >
-              Active ({metrics.activeCompanies})
-            </button>
-            <button
-              type="button"
-              aria-label="SUSPENDED"
-              onClick={() => {
-                setStatusFilter('SUSPENDED')
-                setPage(1)
-              }}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                statusFilter === 'SUSPENDED'
-                  ? 'bg-[#4F46E5] text-white shadow-xs'
-                  : 'text-gray-500 hover:text-gray-900 font-medium'
-              }`}
-            >
-              Inactive ({metrics.suspendedCompanies})
-            </button>
-          </div>
+      {/* Search & Filter Controls Card */}
+      <div className="bg-surface rounded-2xl border border-border p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xs">
+        {/* Search Input on the LEFT */}
+        <div className="relative w-full sm:w-80 shrink-0">
+          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            aria-label="Search by legal name, GSTIN, SPOC email"
+            placeholder="Search by company, contact or email..."
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            className="w-full bg-surface border border-border rounded-xl pl-10 pr-4 py-2 text-xs text-text placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors shadow-2xs"
+          />
         </div>
 
-        {/* Data Table */}
-        <B2BTable
-          companies={companiesList}
-          isLoading={isLoading}
-          onSelectCompany={handleSelectCompany}
-          onEditCompany={handleEditClick}
-          onConfigCommission={handleCommissionClick}
-          onToggleStatus={handleStatusClick}
-        />
+        {/* Status Filter Tabs on the RIGHT */}
+        <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto justify-start sm:justify-end text-xs font-medium">
+          <button
+            type="button"
+            aria-label="All Partners"
+            onClick={() => {
+              setStatusFilter('ALL')
+              setPage(1)
+            }}
+            className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+              statusFilter === 'ALL'
+                ? 'bg-primary text-white font-semibold shadow-xs'
+                : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
+            }`}
+          >
+            All ({metrics.totalCompanies})
+          </button>
+          <button
+            type="button"
+            aria-label="ACTIVE"
+            onClick={() => {
+              setStatusFilter('ACTIVE')
+              setPage(1)
+            }}
+            className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+              statusFilter === 'ACTIVE'
+                ? 'bg-primary text-white font-semibold shadow-xs'
+                : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
+            }`}
+          >
+            Active ({metrics.activeCompanies})
+          </button>
+          <button
+            type="button"
+            aria-label="SUSPENDED"
+            onClick={() => {
+              setStatusFilter('SUSPENDED')
+              setPage(1)
+            }}
+            className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+              statusFilter === 'SUSPENDED'
+                ? 'bg-primary text-white font-semibold shadow-xs'
+                : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
+            }`}
+          >
+            Inactive ({metrics.suspendedCompanies})
+          </button>
+        </div>
+      </div>
 
-        {/* Pagination Footer */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t border-gray-100">
-          <p className="text-xs text-gray-400 font-normal">
-            Showing <span className="font-semibold text-gray-700">{startRecord}</span> to{' '}
-            <span className="font-semibold text-gray-700">{endRecord}</span> of{' '}
-            <span className="font-semibold text-gray-700">{total}</span> companies
-          </p>
+      {/* Corporate Partners Cards List */}
+      <B2BTable
+        companies={companiesList}
+        isLoading={isLoading}
+        onSelectCompany={handleSelectCompany}
+        onEditCompany={handleEditClick}
+        onConfigCommission={handleCommissionClick}
+        onToggleStatus={handleStatusClick}
+      />
 
-          <div className="flex items-center gap-2">
+      {/* Pagination Footer */}
+      <div className="p-4 sm:px-6 bg-surface rounded-2xl border border-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-text-muted shadow-2xs">
+        <p className="text-xs text-text-muted font-normal">
+          Showing <span className="font-semibold text-text">{startRecord}</span> to{' '}
+          <span className="font-semibold text-text">{endRecord}</span> of{' '}
+          <span className="font-semibold text-text">{total}</span> companies
+        </p>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={page === 1 || isLoading}
+            className="px-3 py-1.5 text-xs font-medium text-gray-500 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          >
+            Previous
+          </button>
+
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
             <button
+              key={p}
               type="button"
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page === 1 || isLoading}
-              className="px-3 py-1.5 text-xs font-medium text-gray-500 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              onClick={() => setPage(p)}
+              className={`w-8 h-8 rounded-xl text-xs font-semibold flex items-center justify-center transition-all cursor-pointer ${
+                p === page
+                  ? 'bg-primary text-white shadow-xs'
+                  : 'text-gray-600 hover:bg-gray-100'
+              }`}
             >
-              Previous
+              {p}
             </button>
+          ))}
 
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPage(p)}
-                className={`w-8 h-8 rounded-xl text-xs font-semibold flex items-center justify-center transition-all cursor-pointer ${
-                  p === page
-                    ? 'bg-[#4F46E5] text-white shadow-xs'
-                    : 'text-gray-600 hover:bg-gray-100'
-                }`}
-              >
-                {p}
-              </button>
-            ))}
-
-            <button
-              type="button"
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={page >= totalPages || isLoading}
-              className="px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
-            >
-              Next
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            disabled={page === totalPages || isLoading}
+            className="px-3 py-1.5 text-xs font-medium text-gray-500 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          >
+            Next
+          </button>
         </div>
       </div>
 

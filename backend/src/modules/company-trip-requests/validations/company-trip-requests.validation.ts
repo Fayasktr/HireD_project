@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { OrderStatus } from '../types/company-trip-requests.types.js';
 
+export const tripRequestIdParamSchema = z.object({
+  id: z.string().uuid('Trip request ID must be a valid UUID'),
+});
+
 // validate note format
 function isValidNote(val: string | undefined): boolean {
   if (val === undefined || val === null) {
@@ -144,7 +148,82 @@ export const saveCompanyTripRequestDraftSchema = z
 export const listCompanyTripRequestsSchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(100).optional(),
-  status: z.nativeEnum(OrderStatus).optional(),
+  status: z.union([z.nativeEnum(OrderStatus), z.literal('COMPLETED')]).optional(),
   vehicleId: z.string().uuid('Select a valid company vehicle.').optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').optional(),
 });
+
+// schema for updating submitted trip request
+export const updateCompanyTripRequestSchema = z
+  .object({
+    tripType: z.string().max(100).optional(),
+    pickupAddress: z.string().min(1, 'Pickup address is required').max(500).optional(),
+    pickupLatitude: z.number().min(-90, 'Pickup latitude must be between -90 and 90').max(90, 'Pickup latitude must be between -90 and 90').optional(),
+    pickupLongitude: z.number().min(-180, 'Pickup longitude must be between -180 and 180').max(180, 'Pickup longitude must be between -180 and 180').optional(),
+    dropAddress: z.string().min(1, 'Drop address is required').max(500).optional(),
+    dropLatitude: z.number().min(-90, 'Drop latitude must be between -90 and 90').max(90, 'Drop latitude must be between -90 and 90').optional(),
+    dropLongitude: z.number().min(-180, 'Drop longitude must be between -180 and 180').max(180, 'Drop longitude must be between -180 and 180').optional(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').optional(),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'Time must be in HH:mm or HH:mm:ss format').optional(),
+    note: z.string().max(2000).optional(),
+    notes: z.string().max(2000).optional(),
+    vehicleId: z.string().uuid('Select a valid company vehicle.').optional(),
+    vehicleType: z.string().max(100).optional(),
+    automatic: z.boolean().optional(),
+    isElectric: z.boolean().optional(),
+    contactName: z.string().max(150).optional(),
+    contactPhone: z.string().max(30).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.date) {
+      const now = new Date();
+      const todayY = now.getFullYear();
+      const todayM = String(now.getMonth() + 1).padStart(2, '0');
+      const todayD = String(now.getDate()).padStart(2, '0');
+      const todayDateString = todayY + '-' + todayM + '-' + todayD;
+
+      if (data.date < todayDateString) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Reporting date must be today or after today's date",
+          path: ['date'],
+        });
+      }
+    }
+
+    if (data.date && data.time) {
+      const formattedTime = data.time.length === 5 ? data.time + ':00' : data.time;
+      const scheduled = new Date(data.date + 'T' + formattedTime);
+      const now = new Date();
+
+      if (isNaN(scheduled.getTime())) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Invalid scheduled date or time',
+          path: ['time'],
+        });
+      } else if (scheduled.getTime() < now.getTime() - 60000) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Reporting date and time must be at or after the submission time',
+          path: ['time'],
+        });
+      }
+    }
+
+    if (data.note !== undefined && !isValidNote(data.note)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Note must contain more than 2 letters and cannot be empty spaces or special characters only',
+        path: ['note'],
+      });
+    }
+
+    if (data.notes !== undefined && !isValidNote(data.notes)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Notes must contain more than 2 letters and cannot be empty spaces or special characters only',
+        path: ['notes'],
+      });
+    }
+  });

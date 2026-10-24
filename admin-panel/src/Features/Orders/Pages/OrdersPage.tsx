@@ -1,0 +1,259 @@
+import React, { useState } from 'react'
+import {
+  Search,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react'
+import { Button } from '@/Components/Ui/Button'
+import { Input } from '@/Components/Ui/Input'
+import { OrdersMetricsCards } from '@/Features/Orders/Components/OrdersMetricsCards'
+import { OrdersTable } from '@/Features/Orders/Components/OrdersTable'
+import { OrderDetailDrawer } from '@/Features/Orders/Components/OrderDetailDrawer'
+import { AcceptOrderModal } from '@/Features/Orders/Components/AcceptOrderModal'
+import { RejectOrderModal } from '@/Features/Orders/Components/RejectOrderModal'
+import { DispatchDriverModal } from '@/Features/Orders/Components/DispatchDriverModal'
+import { ReassignDriverModal } from '@/Features/Orders/Components/ReassignDriverModal'
+import { EditManualOrderModal } from '@/Features/Orders/Components/EditManualOrderModal'
+import { useOrders } from '@/Features/Orders/Hooks/UseOrderQueries'
+import type { Order, OrderStatus, DriverSuggestion } from '@/Features/Orders/Types'
+
+export const OrdersPage: React.FC = () => {
+  const [page, setPage] = useState<number>(1)
+  const [search, setSearch] = useState<string>('')
+  const [statusFilter, setStatusFilter] = useState<'ALL_TRIAGE' | OrderStatus | undefined>(undefined)
+
+  // Modal & Drawer states
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
+  const [isDetailDrawerOpen, setIsDetailDrawerOpen] = useState<boolean>(false)
+  const [acceptingOrder, setAcceptingOrder] = useState<Order | null>(null)
+  const [rejectingOrder, setRejectingOrder] = useState<Order | null>(null)
+  const [dispatchingOrder, setDispatchingOrder] = useState<Order | null>(null)
+  const [dispatchDriver, setDispatchDriver] = useState<DriverSuggestion | null>(null)
+  const [reassigningOrder, setReassigningOrder] = useState<Order | null>(null)
+  const [editingOrder, setEditingOrder] = useState<Order | null>(null)
+
+  const { data, isLoading, refetch } = useOrders({
+    page,
+    limit: 10,
+    status: statusFilter,
+    search: search.trim() || undefined,
+  })
+
+  const orders = (data?.items || []).filter((o) => o.status !== 'ASSIGNED')
+  const pagination = data?.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 }
+  const summary = data?.summary || {
+    totalOrders: 0,
+    received: 0,
+    accepted: 0,
+    assigned: 0,
+    rejected: 0,
+  }
+
+  const handleSelectOrder = (order: Order) => {
+    setSelectedOrder(order)
+    setIsDetailDrawerOpen(true)
+  }
+
+  const handleOpenAcceptModal = (order: Order) => {
+    setAcceptingOrder(order)
+  }
+
+  const handleOpenRejectModal = (order: Order) => {
+    setRejectingOrder(order)
+  }
+
+  const handleOpenDispatchModal = (order: Order, driver?: DriverSuggestion) => {
+    setDispatchingOrder(order)
+    setDispatchDriver(driver || null)
+  }
+
+  const handleOpenReassignModal = (order: Order) => {
+    setReassigningOrder(order)
+  }
+
+  return (
+    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
+      {/* Top Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-text tracking-tight">Orders Inbox</h1>
+      </div>
+
+      {/* Metrics Summary Cards */}
+      <OrdersMetricsCards summary={summary} />
+
+      {/* Search & Filter Controls Card */}
+      <div className="bg-surface rounded-2xl border border-border p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xs">
+        {/* Search Input on the LEFT */}
+        <div className="relative w-full sm:w-80 shrink-0">
+          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Input
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+            }}
+            placeholder="Search order, company, route..."
+            className="pl-10 text-xs"
+          />
+        </div>
+
+        {/* Status Filter Tabs on the RIGHT */}
+        <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto justify-start sm:justify-end text-xs font-medium">
+          {[
+            { id: undefined, label: 'All' },
+            { id: 'RECEIVED' as OrderStatus, label: 'New' },
+            { id: 'ACCEPTED' as OrderStatus, label: 'Confirmed' },
+            { id: 'REJECTED' as OrderStatus, label: 'Declined' },
+          ].map((tab) => {
+            const isActive = statusFilter === tab.id
+            return (
+              <button
+                key={String(tab.id ?? 'ALL')}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(tab.id)
+                  setPage(1)
+                }}
+                className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? 'bg-primary text-white font-semibold shadow-xs'
+                    : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
+                }`}
+              >
+                {tab.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Orders Cards List */}
+      <OrdersTable
+        orders={orders}
+        isLoading={isLoading}
+        onSelectOrder={handleSelectOrder}
+        onAcceptOrder={handleOpenAcceptModal}
+        onRejectOrder={handleOpenRejectModal}
+        onDispatchOrder={handleOpenDispatchModal}
+        onReassignDriver={handleOpenReassignModal}
+      />
+
+      {/* Pagination Bar */}
+      {pagination.total > 0 && (
+        <div className="bg-surface rounded-2xl border border-border p-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-text-muted shadow-2xs">
+          <div>
+            Showing <span className="font-semibold text-text">{(pagination.page - 1) * pagination.limit + 1}</span> to{' '}
+            <span className="font-semibold text-text">
+              {Math.min(pagination.page * pagination.limit, pagination.total)}
+            </span>{' '}
+            of <span className="font-semibold text-text">{pagination.total}</span> orders
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={pagination.page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4 mr-1" />
+              Previous
+            </Button>
+            <span className="font-medium text-text px-2">
+              Page {pagination.page} of {pagination.totalPages}
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={pagination.page >= pagination.totalPages}
+              onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+              className="cursor-pointer"
+            >
+              Next
+              <ChevronRight className="w-4 h-4 ml-1" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Slide-over Inspection Drawer */}
+      <OrderDetailDrawer
+        order={selectedOrder}
+        isOpen={isDetailDrawerOpen}
+        onClose={() => {
+          setIsDetailDrawerOpen(false)
+          setSelectedOrder(null)
+        }}
+        onAcceptOrder={(ord) => {
+          setIsDetailDrawerOpen(false)
+          handleOpenAcceptModal(ord)
+        }}
+        onRejectOrder={(ord) => {
+          setIsDetailDrawerOpen(false)
+          handleOpenRejectModal(ord)
+        }}
+        onDispatchOrder={(ord, drv) => {
+          setIsDetailDrawerOpen(false)
+          handleOpenDispatchModal(ord, drv)
+        }}
+        onReassignDriver={(ord) => {
+          setIsDetailDrawerOpen(false)
+          handleOpenReassignModal(ord)
+        }}
+        onEditOrder={(ord) => {
+          setEditingOrder(ord)
+        }}
+      />
+
+      {/* Order Acceptance Confirmation Modal */}
+      <AcceptOrderModal
+        order={acceptingOrder}
+        isOpen={Boolean(acceptingOrder)}
+        onClose={() => setAcceptingOrder(null)}
+        onSuccess={() => refetch()}
+      />
+
+      {/* Decline Order Modal */}
+      <RejectOrderModal
+        order={rejectingOrder}
+        isOpen={Boolean(rejectingOrder)}
+        onClose={() => setRejectingOrder(null)}
+        onSuccess={() => refetch()}
+      />
+
+      {/* Direct Dispatch Driver Modal */}
+      <DispatchDriverModal
+        order={dispatchingOrder}
+        preselectedDriver={dispatchDriver}
+        isOpen={Boolean(dispatchingOrder)}
+        onClose={() => {
+          setDispatchingOrder(null)
+          setDispatchDriver(null)
+        }}
+        onSuccess={() => refetch()}
+      />
+
+      {/* Reassign Driver Modal */}
+      <ReassignDriverModal
+        order={reassigningOrder}
+        isOpen={Boolean(reassigningOrder)}
+        onClose={() => setReassigningOrder(null)}
+        onSuccess={() => refetch()}
+      />
+
+      {/* Edit Phone/WhatsApp Booking Modal (Only for admin manual orders) */}
+      <EditManualOrderModal
+        order={editingOrder}
+        isOpen={Boolean(editingOrder)}
+        onClose={() => setEditingOrder(null)}
+        onSuccess={() => {
+          refetch()
+          if (selectedOrder && editingOrder && selectedOrder.id === editingOrder.id) {
+            setSelectedOrder((prev) => (prev ? { ...prev, ...editingOrder } : null))
+          }
+        }}
+      />
+    </div>
+  )
+}

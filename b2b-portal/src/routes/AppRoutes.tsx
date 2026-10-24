@@ -14,6 +14,8 @@ import { CompanyResetPasswordPage } from '../pages/CompanyResetPasswordPage';
 import { CompanyDashboardPage } from '../pages/CompanyDashboardPage';
 import { BookDriverPage } from '../pages/BookDriverPage';
 import { TripHistoryPage } from '../pages/TripHistoryPage';
+import { MyRequestsPage } from '../pages/MyRequestsPage';
+import { FleetVehiclesPage } from '../pages/FleetVehiclesPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 /**
@@ -34,7 +36,7 @@ const RootRedirect: React.FC = () => {
 
 /**
  * Enterprise Application Routing Architecture
- * 
+ *
  * Guarantees:
  * 1. Logged-in partners only see protected dashboard & operational modules.
  * 2. Logged-in partners visiting login/auth routes are redirected to dashboard.
@@ -91,9 +93,12 @@ export const AppRoutes: React.FC = () => {
       >
         <Route path={ROUTES.DASHBOARD} element={<CompanyDashboardPage />} />
         <Route path={ROUTES.BOOK_DRIVER} element={<BookDriverPage />} />
-        <Route path={ROUTES.VEHICLES} element={<CompanyDashboardPage />} />
+        <Route path={ROUTES.MY_REQUESTS} element={<MyRequestsPage />} />
+
+        {/* Fleet & Vehicles — dedicated standalone page */}
+        <Route path={ROUTES.VEHICLES} element={<FleetVehiclesPage />} />
         <Route path="/vehicle" element={<Navigate to={ROUTES.VEHICLES} replace />} />
-        <Route path="/vehicles/*" element={<CompanyDashboardPage />} />
+        <Route path="/vehicles/*" element={<FleetVehiclesPage />} />
         <Route path="/fleet" element={<Navigate to={ROUTES.VEHICLES} replace />} />
         <Route path="/dashboard/fleet" element={<Navigate to={ROUTES.VEHICLES} replace />} />
         <Route path={ROUTES.TRIP_HISTORY} element={<TripHistoryPage />} />

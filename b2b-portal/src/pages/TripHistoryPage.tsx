@@ -4,10 +4,8 @@
  */
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import { ROUTES } from '../routes/paths';
-import { getCompanyVehiclesApi } from '../services/vehicleService';
 
 // Layout shell components
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
@@ -20,21 +18,11 @@ import '../components/dashboard/dashboard.css';
 export const TripHistoryPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, company, logout } = useAuthStore();
-  const accessToken = useAuthStore((state) => state.accessToken);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [helpNoticeModal, setHelpNoticeModal] = useState(false);
 
-  // Fetch company vehicles count for sidebar badge
-  const vehiclesQuery = useQuery({
-    queryKey: ['vehicles', 'count'],
-    queryFn: () => getCompanyVehiclesApi({ page: 1, limit: 1 }, accessToken || undefined),
-    enabled: Boolean(accessToken),
-    staleTime: 60_000,
-  });
-
-  const fleetCount = vehiclesQuery.data?.data?.pagination?.total || 0;
   const companyName = company?.companyName || user?.companyName || user?.name || '';
   const userRole = user?.role || 'Transport Admin';
 
@@ -66,7 +54,6 @@ export const TripHistoryPage: React.FC = () => {
         onOpenBooking={() => navigate(ROUTES.BOOK_DRIVER)}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
-        fleetCount={fleetCount}
       />
 
       {/* 2. Main Scrollable Content Area */}

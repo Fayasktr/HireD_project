@@ -1,0 +1,85 @@
+/**
+ * ==============================================================================
+ * Admin Telemetry Zod Validation Schemas (ADM-020 / US-047)
+ * File: admin-telemetry.validation.ts (Full Dot Notation per agent.md)
+ * Strictly enforces boundary validation and fail-closed validation policies
+ * ==============================================================================
+ */
+
+import { z } from 'zod';
+
+/**
+ * Zod schema for GET /api/v1/admin/trips/live query parameters
+ */
+export const liveTripsQuerySchema = z
+  .object({
+    status: z
+      .enum(['ONGOING', 'ASSIGNED', 'ALL_ACTIVE'], {
+        errorMap: () => ({ message: "Status must be 'ONGOING', 'ASSIGNED', or 'ALL_ACTIVE'" }),
+      })
+      .optional()
+      .default('ONGOING'),
+    companyId: z
+      .string()
+      .uuid({ message: 'companyId must be a valid RFC 4122 UUID' })
+      .optional(),
+    driverId: z
+      .string()
+      .uuid({ message: 'driverId must be a valid RFC 4122 UUID' })
+      .optional(),
+    search: z
+      .string()
+      .trim()
+      .max(100, { message: 'Search query must not exceed 100 characters' })
+      .optional(),
+    hasConcern: z
+      .preprocess((val) => {
+        if (typeof val === 'string') {
+          const lower = val.toLowerCase().trim();
+          if (lower === 'true' || lower === '1') return true;
+          if (lower === 'false' || lower === '0') return false;
+        }
+        return val;
+      }, z.boolean({ invalid_type_error: 'hasConcern must be a boolean' }).optional())
+      .optional(),
+    page: z
+      .preprocess((val) => {
+        if (typeof val === 'string' && val.trim() !== '') {
+          const num = Number(val);
+          return isNaN(num) ? val : num;
+        }
+        return val === undefined ? 1 : val;
+      }, z.number({ invalid_type_error: 'page must be a number' }).int({ message: 'page must be an integer' }).min(1, { message: 'page must be at least 1' }).default(1))
+      .default(1),
+    limit: z
+      .preprocess((val) => {
+        if (typeof val === 'string' && val.trim() !== '') {
+          const num = Number(val);
+          return isNaN(num) ? val : num;
+        }
+        return val === undefined ? 50 : val;
+      }, z.number({ invalid_type_error: 'limit must be a number' }).int({ message: 'limit must be an integer' }).min(1, { message: 'limit must be at least 1' }).max(100, { message: 'limit cannot exceed 100' }).default(50))
+      .default(50),
+    sortBy: z
+      .enum(['scheduledAt', 'startedAt', 'etaMinutes', 'createdAt'], {
+        errorMap: () => ({ message: "sortBy must be one of 'scheduledAt', 'startedAt', 'etaMinutes', 'createdAt'" }),
+      })
+      .optional()
+      .default('scheduledAt'),
+    sortOrder: z
+      .enum(['asc', 'desc'], {
+        errorMap: () => ({ message: "sortOrder must be 'asc' or 'desc'" }),
+      })
+      .optional()
+      .default('desc'),
+  })
+  .strict();
+
+/**
+ * Zod schema for Trip ID route parameters
+ */
+export const tripIdParamSchema = z
+  .object({
+    id: z.string().uuid({ message: 'Trip ID must be a valid RFC 4122 UUID' }),
+  })
+  .strict();

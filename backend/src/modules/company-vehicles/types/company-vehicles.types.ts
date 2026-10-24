@@ -1,4 +1,4 @@
-export const VEHICLE_CATEGORIES = ['sedan', 'suv', 'luxury', 'hatchback', 'van'] as const;
+export const VEHICLE_CATEGORIES = ['car', 'pickup', 'van', 'traveller'] as const;
 export const VEHICLE_TRANSMISSIONS = ['automatic', 'manual'] as const;
 export const VEHICLE_FUEL_TYPES = ['diesel', 'petrol', 'electric', 'cng'] as const;
 

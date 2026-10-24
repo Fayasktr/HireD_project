@@ -1,0 +1,79 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { tripsApi } from '../Api/TripsApi'
+import type { TripStatus, CreateTripInput } from '../Types'
+
+export const TRIP_QUERY_KEYS = {
+  all: ['trips'] as const,
+  lists: () => [...TRIP_QUERY_KEYS.all, 'list'] as const,
+  list: (params?: { search?: string; status?: TripStatus; page?: number; limit?: number }) =>
+    [...TRIP_QUERY_KEYS.lists(), params] as const,
+  summary: () => [...TRIP_QUERY_KEYS.all, 'summary'] as const,
+  detail: (id: string) => [...TRIP_QUERY_KEYS.all, 'detail', id] as const,
+}
+
+export function useTripsList(params?: {
+  search?: string
+  status?: TripStatus
+  page?: number
+  limit?: number
+}) {
+  return useQuery({
+    queryKey: TRIP_QUERY_KEYS.list(params),
+    queryFn: () => tripsApi.getTrips(params),
+  })
+}
+
+export function useTripsSummary() {
+  return useQuery({
+    queryKey: TRIP_QUERY_KEYS.summary(),
+    queryFn: () => tripsApi.getTripsSummary(),
+  })
+}
+
+export function useTripDetail(id: string | null) {
+  return useQuery({
+    queryKey: TRIP_QUERY_KEYS.detail(id || ''),
+    queryFn: () => (id ? tripsApi.getTripById(id) : null),
+    enabled: Boolean(id),
+  })
+}
+
+export function useCreateTrip() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: CreateTripInput) => tripsApi.createTrip(input),
+    onSuccess: () => {
+      // Automatically invalidate trips cache and refresh list & metrics
+      queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
+    },
+  })
+}
+
+export function useAssignTripDriver() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (params: {
+      tripId: string
+      driverId: string
+      driverName: string
+      driverPhone?: string
+      driverVehicleNumber?: string
+    }) => tripsApi.assignDriver(params),
+    onSuccess: (updatedTrip) => {
+      queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
+      queryClient.invalidateQueries({ queryKey: ['drivers'] })
+      queryClient.setQueryData(TRIP_QUERY_KEYS.detail(updatedTrip.id), updatedTrip)
+    },
+  })
+}
+
+export function useCancelTrip() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (tripId: string) => tripsApi.cancelTrip(tripId),
+    onSuccess: (updatedTrip) => {
+      queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
+      queryClient.setQueryData(TRIP_QUERY_KEYS.detail(updatedTrip.id), updatedTrip)
+    },
+  })
+}

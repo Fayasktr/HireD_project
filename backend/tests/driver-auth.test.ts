@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.hoisted(() => {
-  process.env.TWILIO_ACCOUNT_SID = 'test-account';
+  process.env.TWILIO_ACCOUNT_SID = 'AC00000000000000000000000000000000';
   process.env.TWILIO_AUTH_TOKEN = 'test-token';
   process.env.TWILIO_VERIFY_SERVICE_SID = 'test-service';
   process.env.ONBOARDING_JWT_SECRET = 'test-onboarding-secret-at-least-16-chars';
@@ -88,7 +88,7 @@ describe('Driver authentication', () => {
       name: 'Driver Name', email: 'DRIVER@example.com', phone: '+91XXXXXXXXXX', password: 'password123', otp: '123456',
     });
 
-    expect(result).toMatchObject({ driverId: 'driver-1', status: 'PENDING', nextStep: 'VEHICLE' });
+    expect(result).toMatchObject({ driverId: 'driver-1', status: 'PENDING', nextStep: 'LOCATION' });
     expect(result.onboardingToken).toEqual(expect.any(String));
     await expect(onboardingTokenService.verify(result.onboardingToken)).resolves.toBe('driver-1');
     expect(repository.createDriver).toHaveBeenCalledWith(expect.objectContaining({ email: 'driver@example.com', passwordHash: expect.stringContaining('$argon2id$') }));

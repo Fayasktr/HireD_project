@@ -7,10 +7,17 @@ import { resolveRouteTitle } from '../../config/routeRegistry';
 import { TopbarNotificationsMenu } from './TopbarNotificationsMenu';
 import { TopbarUserMenu } from './TopbarUserMenu';
 
+export interface BreadcrumbItem {
+  label: string;
+  active?: boolean;
+}
+
 export interface DashboardTopbarProps {
   companyName: string;
   userRole?: string;
   title?: string;
+  /** Optional breadcrumbs — when provided, replaces the auto-resolved title */
+  breadcrumbs?: BreadcrumbItem[];
   searchQuery?: string;
   onSearchChange?: (q: string) => void;
   onSignOut: () => void;
@@ -27,6 +34,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   companyName,
   userRole = 'Transport Admin',
   title,
+  breadcrumbs,
   onSignOut,
   onToggleMobileMenu,
   onOpenHelp,
@@ -89,7 +97,9 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
         </button>
 
         <div>
-          <h1 className="topbar-page-title">{resolvedTitle}</h1>
+          <h1 className="topbar-page-title">
+            {breadcrumbs?.find((b) => b.active)?.label ?? resolvedTitle}
+          </h1>
           <p className="topbar-page-date">{todayFormatted}</p>
         </div>
       </div>

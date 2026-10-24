@@ -11,15 +11,23 @@ import {
   FileText,
   BarChart3,
   ShieldCheck,
-  KeyRound,
-  LogOut,
   type LucideIcon,
 } from 'lucide-react'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { useLogout } from '@/Features/Auth/Hooks/UseLogout'
 import { Modal, Button } from '@/Components/Ui'
+import { TopNavbar } from '@/Components/Layout/TopNavbar'
 import { ChangePasswordModal } from '@/Features/Auth/Components/ChangePasswordModal'
-import { DASHBOARD, ORDERS, ADMINS, COMPANIES } from '@/Lib/Constants'
+import {
+  DASHBOARD,
+  ORDERS,
+  TRIPS,
+  ADMINS,
+  COMPANIES,
+  DRIVERS,
+  DRIVER_ONBOARDING,
+  INVOICES,
+} from '@/Lib/Constants'
 import { cn } from '@/Lib/Utils'
 
 interface NavItem {
@@ -40,9 +48,9 @@ const baseNavSections: NavSection[] = [
     items: [
       { label: 'Dashboard', icon: LayoutDashboard, path: DASHBOARD },
       { label: 'Orders Inbox', icon: Inbox, path: ORDERS },
-      { label: 'Ongoing Trips', icon: Truck, disabled: true },
-      { label: 'Driver Directory', icon: Users, disabled: true },
-      { label: 'Driver Onboarding', icon: UserPlus, disabled: true },
+      { label: 'Trips Management', icon: Truck, path: TRIPS },
+      { label: 'Driver Directory', icon: Users, path: DRIVERS },
+      { label: 'Driver Onboarding', icon: UserPlus, path: DRIVER_ONBOARDING },
     ],
   },
   {
@@ -50,7 +58,7 @@ const baseNavSections: NavSection[] = [
     items: [
       { label: 'Companies', icon: Building2, path: COMPANIES },
       { label: 'Payroll Settings', icon: CreditCard, disabled: true },
-      { label: 'Invoices & Statements', icon: FileText, disabled: true },
+      { label: 'Invoices & Statements', icon: FileText, path: INVOICES },
     ],
   },
   {
@@ -82,15 +90,6 @@ export function AppShell() {
       : []),
   ]
 
-  const initials = admin?.name
-    ? admin.name
-        .split(' ')
-        .map((p) => p[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase()
-    : 'AD'
-
   return (
     <div className="min-h-screen bg-page flex font-sans">
       {/* Fixed Left Sidebar */}
@@ -99,9 +98,7 @@ export function AppShell() {
         <div className="flex-1 flex flex-col min-h-0">
           {/* Logo Header */}
           <div className="h-16 px-6 flex items-center border-b border-border gap-2 shrink-0">
-            <span className="text-xl font-bold tracking-tight text-text">
-              Hire<span className="text-primary">D</span>
-            </span>
+            <img src="/logo.png" alt="HireD" className="h-10 w-auto object-contain" />
             <span className="bg-primary/10 text-primary text-[10px] font-semibold tracking-wider px-2 py-0.5 rounded-full uppercase">
               OPS
             </span>
@@ -151,51 +148,19 @@ export function AppShell() {
             ))}
           </div>
         </div>
-
-        {/* Pinned Bottom Profile & Actions */}
-        <div className="p-4 border-t border-border shrink-0 bg-surface">
-          <div className="flex items-center gap-3 px-2 py-2">
-            <div className="h-9 w-9 rounded-full bg-primary/10 text-primary font-semibold flex items-center justify-center text-xs shrink-0">
-              {initials}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-text truncate">
-                {admin?.name || 'Administrator'}
-              </p>
-              <p className="text-xs text-text-muted truncate">
-                {admin?.email || 'admin@hired.com'}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled
-            title="Password change endpoint pending backend development"
-            className="w-full mt-2 flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-text-muted/50 bg-page/40 cursor-not-allowed"
-          >
-            <div className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 shrink-0" />
-              <span>Change password</span>
-            </div>
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface border border-border text-text-muted/60">Soon</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsSignOutModalOpen(true)}
-            className="w-full mt-1 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-text-muted hover:text-danger-text hover:bg-danger-bg transition-colors cursor-pointer"
-          >
-            <LogOut className="h-4 w-4 shrink-0" />
-            <span>Sign out</span>
-          </button>
-        </div>
       </aside>
 
-      {/* Main Content Area */}
-      <main className="ml-[260px] flex-1 min-h-screen overflow-y-auto">
-        <Outlet />
-      </main>
+      {/* Main Content Area with Top Navbar */}
+      <div className="ml-[260px] flex-1 min-h-screen flex flex-col bg-page">
+        <TopNavbar
+          admin={admin}
+          onOpenChangePassword={() => setIsChangePasswordOpen(true)}
+          onOpenSignOut={() => setIsSignOutModalOpen(true)}
+        />
+        <main className="flex-1">
+          <Outlet />
+        </main>
+      </div>
 
       <ChangePasswordModal
         isOpen={isChangePasswordOpen}

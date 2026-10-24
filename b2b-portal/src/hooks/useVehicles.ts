@@ -11,6 +11,7 @@ import {
   type GetVehiclesQueryParams,
 } from '../services/vehicleService';
 import type { CompanyVehicle } from '../components/dashboard/fleetTypes';
+import { useDashboardCountsActions } from './useDashboardCounts';
 
 /**
  * Hook to retrieve the list of vehicles belonging to the authenticated company.
@@ -38,6 +39,7 @@ export function useCompanyVehicles(params: GetVehiclesQueryParams = {}) {
 export function useVehicleMutations() {
   const queryClient = useQueryClient();
   const accessToken = useAuthStore((state) => state.accessToken);
+  const { invalidateCounts } = useDashboardCountsActions();
 
   const addVehicleMutation = useMutation({
     mutationFn: (payload: AddVehiclePayload) =>
@@ -49,6 +51,8 @@ export function useVehicleMutations() {
         ...old,
       ]);
       queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+      // Update sidebar fleet badge
+      invalidateCounts();
     },
   });
 
@@ -96,6 +100,8 @@ export function useVehicleMutations() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+      // Update sidebar fleet badge
+      invalidateCounts();
     },
   });
 
@@ -127,6 +133,8 @@ export function useVehicleMutations() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+      // Update sidebar fleet badge
+      invalidateCounts();
     },
   });
 

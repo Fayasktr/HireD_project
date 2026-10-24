@@ -2,10 +2,75 @@ import { Request, Response, NextFunction } from 'express';
 import { CompanyTripRequestsService } from '../services/company-trip-requests.service.js';
 import { sendSuccess, sendError } from '../../../shared/utils/response.util.js';
 import { AppError, getUserFriendlyErrorMessage, UnauthorizedError } from '../../../shared/errors/app.error.js';
-import { OrderStatus } from '../types/company-trip-requests.types.js';
+import { CompanyTripRequestEntity, OrderStatus } from '../types/company-trip-requests.types.js';
 
 export class CompanyTripRequestsController {
   constructor(private readonly service: CompanyTripRequestsService) {}
+
+  /** Shapes the lightweight collection response without changing detail views. */
+  private toListItem(item: CompanyTripRequestEntity) {
+    return {
+      id: item.id,
+      code: item.code,
+      status: item.status,
+      companyId: item.companyId,
+      companyName: item.companyName,
+      tripType: item.tripType,
+      pickupAddress: item.pickupAddress,
+      dropAddress: item.dropAddress,
+      scheduledAt: item.scheduledAt ? item.scheduledAt.toISOString() : null,
+      vehicleId: item.vehicleId,
+      vehicleMakeAndModel: item.vehicleMakeAndModel,
+      vehicleNumber: item.vehicleRegistrationNumber,
+      transmission: item.transmission,
+      fuelType: item.fuelType,
+      automatic: item.automatic,
+      isElectric: item.isElectric,
+      distanceKm: item.distanceKm,
+      etaMinutes: item.etaMinutes,
+      createdAt: item.createdAt.toISOString(),
+      updatedAt: item.updatedAt.toISOString(),
+    };
+  }
+
+  /** Shapes an individual request without exposing internal company, vehicle, or dispatch identifiers. */
+  private toDetailItem(item: CompanyTripRequestEntity) {
+    return {
+      id: item.id,
+      code: item.code,
+      status: item.status,
+      companyName: item.companyName,
+      tripType: item.tripType,
+      pickupAddress: item.pickupAddress,
+      pickupLatitude: item.pickupLatitude,
+      pickupLongitude: item.pickupLongitude,
+      dropAddress: item.dropAddress,
+      dropLatitude: item.dropLatitude,
+      dropLongitude: item.dropLongitude,
+      scheduledAt: item.scheduledAt ? item.scheduledAt.toISOString() : null,
+      vehicleId: item.vehicleId,
+      vehicleMakeAndModel: item.vehicleMakeAndModel,
+      vehicleNumber: item.vehicleRegistrationNumber,
+      transmission: item.transmission,
+      automatic: item.automatic,
+      isElectric: item.isElectric,
+      notes: item.notes,
+      distanceKm: item.distanceKm,
+      etaMinutes: item.etaMinutes,
+      tripStatus: item.assignment?.status ?? null,
+      assignment: item.assignment
+        ? {
+            status: item.assignment.status,
+            driver: {
+              fullName: item.assignment.driver.fullName,
+              phone: item.assignment.driver.phone,
+            },
+          }
+        : null,
+      createdAt: item.createdAt.toISOString(),
+      updatedAt: item.updatedAt.toISOString(),
+    };
+  }
 
   // get authenticated company id
   private getCompanyId(req: Request, res: Response): string {
@@ -53,15 +118,41 @@ export class CompanyTripRequestsController {
       sendSuccess(
         res,
         {
-          tripRequests: result.items.map((item) => item.toJSON()),
+          tripRequests: result.items.map((item) => this.toListItem(item)),
           pagination: {
             total: result.total,
             page: result.page,
             limit: result.limit,
             totalPages: result.totalPages,
+            statusCounts: result.statusCounts,
           },
         },
         'Your driver requests are ready.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // list active trips for company
+  public async listActiveTrips(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const activeTrips = await this.service.listActiveTrips(companyId);
+
+      sendSuccess(
+        res,
+        { activeTrips: activeTrips.map((item) => this.toDetailItem(item)) },
+        'Your active trips are ready.',
         200
       );
     } catch (error) {
@@ -122,8 +213,64 @@ export class CompanyTripRequestsController {
 
       sendSuccess(
         res,
-        { tripRequest: result.toJSON() },
+        { tripRequest: this.toDetailItem(result) },
         'Your driver request is ready.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // update trip request
+  public async updateTripRequest(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const { id } = req.params;
+      const result = await this.service.updateTripRequest(companyId, id, req.body);
+
+      sendSuccess(
+        res,
+        { tripRequest: result.toJSON() },
+        'Your driver request has been updated.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // cancel / delete trip request
+  public async deleteTripRequest(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const { id } = req.params;
+      const cancelled = await this.service.deleteTripRequest(companyId, id);
+
+      sendSuccess(
+        res,
+        {
+          deleted: true,
+          cancelled: true,
+          tripRequest: cancelled.toJSON(),
+        },
+        'Your driver request has been cancelled.',
         200
       );
     } catch (error) {

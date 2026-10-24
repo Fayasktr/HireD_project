@@ -23,6 +23,8 @@ class AuthRepositoryImpl implements AuthRepository {
     required String phone,
     required String password,
     required String otp,
+    String? fcmToken,
+    String? platform,
   }) async {
     try {
       final result = await _remoteDataSource.register(
@@ -31,6 +33,8 @@ class AuthRepositoryImpl implements AuthRepository {
         phone: phone,
         password: password,
         otp: otp,
+        fcmToken: fcmToken,
+        platform: platform,
       );
       if (!result.success) {
         return Left(ServerFailure(result.message));
@@ -51,11 +55,15 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Either<Failure, LoginResult>> login({
     required String email,
     required String password,
+    String? fcmToken,
+    String? platform,
   }) async {
     try {
       final result = await _remoteDataSource.login(
         email: email,
         password: password,
+        fcmToken: fcmToken,
+        platform: platform,
       );
       if (!result.success) {
         return Left(ServerFailure(result.message));

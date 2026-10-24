@@ -5,6 +5,8 @@ import {
   Clock,
   MapPin,
   AlertCircle,
+  CheckCircle2,
+  Calendar,
 } from 'lucide-react';
 
 export interface TransportRequest {
@@ -89,8 +91,34 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
     }
   };
 
+  const getInitials = (name: string): string => {
+    const clean = name.replace(/[^a-zA-Z\s]/g, '').trim();
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'TR';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  };
+
+  const parseRoute = (routeStr: string) => {
+    const parts = routeStr.split(/→|->/);
+    if (parts.length >= 2) {
+      return {
+        pickup: parts[0].trim(),
+        drop: parts.slice(1).join('→').trim(),
+      };
+    }
+    return {
+      pickup: routeStr,
+      drop: '',
+    };
+  };
+
   return (
-    <section id="requests-section" className="surface-card" aria-label="Recent Transportation Requests">
+    <section
+      id="requests-section"
+      className="surface-card"
+      aria-label="Recent Transportation Requests"
+    >
       {/* Header */}
       <div className="surface-card-header">
         <div className="flex items-center gap-2.5">
@@ -100,7 +128,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
           <h2 className="surface-card-title">
             Recent Transportation Requests
             <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-xs font-bold border border-amber-200/60">
-              Active Queue
+              Active Queue ({filteredRequests.length})
             </span>
           </h2>
         </div>
@@ -108,116 +136,156 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
         <button
           type="button"
           onClick={onViewAllRequests}
-          className="text-xs font-bold text-[#3B50F0] hover:text-[#2F42DE] flex items-center gap-1 transition"
+          className="text-xs font-bold text-[#3B50F0] hover:text-[#2F42DE] flex items-center gap-1 transition cursor-pointer"
         >
           <span>View All Requests (14)</span>
           <ArrowRight size={14} />
         </button>
       </div>
 
-      {/* Table Container */}
-      <div className="overflow-x-auto">
-        <table className="dashboard-table">
-          <thead>
-            <tr>
-              <th className="w-28 whitespace-nowrap">Request Code</th>
-              <th className="w-36 whitespace-nowrap">Scheduled Pickup</th>
-              <th className="min-w-[150px] whitespace-nowrap">Passenger / Group</th>
-              <th className="min-w-[180px]">Route</th>
-              <th className="w-32 text-center whitespace-nowrap">Status</th>
-              <th className="w-32 text-right whitespace-nowrap">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredRequests.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="py-8 text-center text-slate-400">
-                  No matching transportation requests found for "{searchQuery}".
-                </td>
-              </tr>
-            ) : (
-              filteredRequests.map((req) => (
-                <tr key={req.code}>
-                  {/* Code */}
-                  <td className="font-mono font-bold text-slate-900 whitespace-nowrap">
-                    {req.code}
-                  </td>
+      {/* Cards Container */}
+      {filteredRequests.length === 0 ? (
+        <div className="py-12 text-center bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
+          <FileText size={32} className="mx-auto text-slate-300 mb-2" />
+          <p className="text-sm font-semibold text-slate-700">No matching requests found</p>
+          <p className="text-xs text-slate-400 mt-0.5">
+            No transportation requests match &quot;{searchQuery}&quot;
+          </p>
+        </div>
+      ) : (
+        <div className="recent-requests-cards-grid">
+          {filteredRequests.map((req) => {
+            const { pickup, drop } = parseRoute(req.route);
 
-                  {/* Scheduled Pickup */}
-                  <td className="whitespace-nowrap">
-                    <p className="font-bold text-slate-800">{req.pickupTime}</p>
-                    <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                      <Clock size={11} className="text-slate-400" />
-                      <span>{req.timeRemaining}</span>
-                    </p>
-                  </td>
-
-                  {/* Passenger / Group */}
-                  <td className="whitespace-nowrap">
-                    <p className="font-bold text-slate-900">{req.passengerName}</p>
-                    <p className="text-[11px] text-slate-500">{req.passengerRole}</p>
-                  </td>
-
-                  {/* Route */}
-                  <td className="font-medium text-slate-700">
-                    <span className="flex items-center gap-1.5">
-                      <MapPin size={13} className="text-[#3B50F0] shrink-0" />
-                      <span>{req.route}</span>
+            return (
+              <article
+                key={req.code}
+                className="recent-request-card"
+                aria-label={`Transportation Request ${req.code}`}
+              >
+                {/* 1. Card Top Bar: Request Code, Status Badge, Countdown */}
+                <div className="recent-request-card-header">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-bold px-2 py-0.5 bg-slate-100 text-slate-800 rounded-md border border-slate-200">
+                      {req.code}
                     </span>
-                  </td>
 
-                  {/* Status Badge */}
-                  <td className="text-center whitespace-nowrap">
+                    {/* Status Badge */}
                     {req.status === 'Submitted' && (
-                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200/80">
-                        Submitted
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                        <span>Submitted</span>
                       </span>
                     )}
                     {req.status === 'Processing' && (
-                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200/80">
-                        Processing
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                        <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                        <span>Processing</span>
                       </span>
                     )}
                     {req.status === 'Confirmed' && (
-                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                        Confirmed
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <CheckCircle2 size={12} className="text-emerald-600" />
+                        <span>Confirmed</span>
                       </span>
                     )}
                     {req.status === 'Cancelled' && (
-                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200/80">
-                        Cancelled
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                        <span>Cancelled</span>
                       </span>
                     )}
-                  </td>
+                  </div>
 
-                  {/* Actions */}
-                  <td className="text-right whitespace-nowrap">
-                    <div className="inline-flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => onViewDetails(req)}
-                        className="px-2.5 py-1 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg shadow-2xs transition"
-                      >
-                        Details
-                      </button>
+                  {/* Pickup countdown pill */}
+                  <div className="flex items-center gap-1 text-[11px] font-semibold text-slate-600 bg-slate-50 px-2 py-0.5 rounded border border-slate-200/60">
+                    <Clock size={11} className="text-slate-400" />
+                    <span>{req.timeRemaining}</span>
+                  </div>
+                </div>
 
-                      {req.canCancel && (
-                        <button
-                          type="button"
-                          onClick={() => setCancelModalItem(req)}
-                          className="px-2.5 py-1 text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition"
-                        >
-                          Cancel
-                        </button>
-                      )}
+                {/* 2. Passenger / Group Details */}
+                <div className="recent-request-passenger">
+                  <div className="w-9 h-9 rounded-full bg-indigo-50 text-[#3B50F0] border border-indigo-100 font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
+                    {getInitials(req.passengerName)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-slate-900 truncate">
+                      {req.passengerName}
+                    </p>
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      {req.passengerRole}
+                    </p>
+                  </div>
+                </div>
+
+                {/* 3. Route Details */}
+                <div className="recent-request-route">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <div className="w-2 h-2 rounded-full bg-[#3B50F0] ring-3 ring-indigo-100 mt-1 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                        Pickup
+                      </span>
+                      <p className="text-xs font-semibold text-slate-800 truncate">
+                        {pickup}
+                      </p>
                     </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+                  </div>
+
+                  {drop && (
+                    <>
+                      <div className="route-connector-line ml-1 border-l-2 border-dashed border-slate-200 h-2.5 my-0.5" />
+                      <div className="flex items-start gap-2 min-w-0">
+                        <MapPin size={12} className="text-rose-500 mt-0.5 shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                            Destination
+                          </span>
+                          <p className="text-xs font-semibold text-slate-800 truncate">
+                            {drop}
+                          </p>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* 4. Scheduled Pickup Time Strip */}
+                <div className="flex items-center justify-between text-[11px] text-slate-600 bg-slate-50/80 px-2.5 py-1.5 rounded-lg border border-slate-200/50">
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <Calendar size={12} className="text-slate-400" />
+                    <span>Scheduled:</span>
+                    <strong className="text-slate-800">{req.pickupTime}</strong>
+                  </span>
+                </div>
+
+                {/* 5. Footer Actions */}
+                <div className="recent-request-card-footer">
+                  <button
+                    type="button"
+                    onClick={() => onViewDetails(req)}
+                    className="btn-request-details"
+                  >
+                    <span>View Details</span>
+                    <ArrowRight size={13} />
+                  </button>
+
+                  {req.canCancel && (
+                    <button
+                      type="button"
+                      onClick={() => setCancelModalItem(req)}
+                      className="btn-request-cancel"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
       {/* Cancellation Confirmation Modal */}
       {cancelModalItem && (
@@ -232,20 +300,21 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
             </div>
             <h3 className="text-base font-bold text-slate-900 mb-1">Cancel Request?</h3>
             <p className="text-xs text-slate-500 mb-4">
-              Are you sure you want to cancel transportation request <strong>{cancelModalItem.code}</strong> for {cancelModalItem.passengerName}?
+              Are you sure you want to cancel transportation request{' '}
+              <strong>{cancelModalItem.code}</strong> for {cancelModalItem.passengerName}?
             </p>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setCancelModalItem(null)}
-                className="flex-1 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition"
+                className="flex-1 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer"
               >
                 Keep Request
               </button>
               <button
                 type="button"
                 onClick={handleConfirmCancel}
-                className="flex-1 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition shadow-xs"
+                className="flex-1 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition shadow-xs cursor-pointer"
               >
                 Confirm Cancel
               </button>

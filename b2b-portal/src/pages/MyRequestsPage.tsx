@@ -17,15 +17,6 @@ import { getCompanyProfileApi } from '../services/authService';
 import { useMyRequestsPageState } from '../hooks/useMyRequestsPageState';
 import { ROUTES } from '../routes/paths';
 import { QUERY_KEYS } from '../config/queryKeys';
-<<<<<<< HEAD
-import { toast } from '../store/useToastStore';
-import {
-  TripRequestApiError,
-  type GetTripRequestsQueryParams,
-  type TripRequestPagination,
-} from '../services/tripRequestService';
-=======
->>>>>>> origin/develop
 import { formatDateDMY, getTodayDateString } from '../utils/dateUtils';
 import { toast } from '../store/useToastStore';
 
@@ -42,23 +33,7 @@ import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDr
 import { EditTripRequestModal } from '../components/my-requests/EditTripRequestModal';
 import { DeleteTripRequestModal } from '../components/my-requests/DeleteTripRequestModal';
 import { StatusFilterDropdown } from '../components/my-requests/StatusFilterDropdown';
-<<<<<<< HEAD
-import type { StatusCountsMap } from '../components/my-requests/StatusFilterTabs';
-import {
-  RequestFiltersDrawer,
-  type FilterValues,
-} from '../components/my-requests/RequestFiltersDrawer';
-import {
-  mapApiToRequestItem,
-  STATUS_TAB_TO_API_STATUS,
-} from '../components/my-requests/myRequestsData';
-import type {
-  TransportationRequestItem,
-  RequestStatus,
-} from '../components/my-requests/myRequestsTypes';
-=======
 import { RequestFiltersDrawer } from '../components/my-requests/RequestFiltersDrawer';
->>>>>>> origin/develop
 
 // Stylesheets
 import '../components/dashboard/dashboard.css';
@@ -159,55 +134,7 @@ export const MyRequestsPage: React.FC = () => {
     handleResetAllFilters,
   } = useMyRequestsPageState();
 
-<<<<<<< HEAD
-  // Extract raw backend items and pagination metadata with stable references
-  const rawTripRequests = requestsData?.data?.tripRequests;
-
-  const serverPagination: TripRequestPagination = useMemo(() => {
-    return requestsData?.data?.pagination || {
-      total: rawTripRequests?.length || 0,
-      page: currentPage,
-      limit: appliedFilters.pageSize,
-      totalPages: Math.max(1, Math.ceil((rawTripRequests?.length || 0) / appliedFilters.pageSize)),
-    };
-  }, [requestsData?.data?.pagination, rawTripRequests?.length, currentPage, appliedFilters.pageSize]);
-
-  // Extract status counts from pagination for live tab badges
-  const statusCounts = serverPagination.statusCounts;
-  const tabCount: StatusCountsMap = {
-    all: serverPagination.total,
-    received: statusCounts?.RECEIVED ?? 0,
-    accepted: statusCounts?.ACCEPTED ?? 0,
-    driverAssigned: statusCounts?.DRIVER_ASSIGNED ?? 0,
-    ongoing: statusCounts?.ONGOING ?? 0,
-    rejected: statusCounts?.REJECTED ?? 0,
-    cancelled: statusCounts?.CANCELLED ?? 0,
-    completed: statusCounts?.COMPLETED ?? 0,
-    pendingReview: statusCounts?.RECEIVED ?? 0,
-    inProgress: statusCounts?.ACCEPTED ?? 0,
-  };
-
-  // Map API models to presentation models
-  const allRequests = useMemo<TransportationRequestItem[]>(() => {
-    if (!rawTripRequests) return [];
-    return rawTripRequests.map(mapApiToRequestItem);
-  }, [rawTripRequests]);
-
-  // Client-side search filtering over current loaded page based strictly on pickup point (origin) and destination
-  const displayedRequests = useMemo(() => {
-    const query = debouncedSearch.trim().toLowerCase();
-    if (!query) return allRequests;
-    return allRequests.filter(
-      (req) =>
-        req.origin.address.toLowerCase().includes(query) ||
-        req.destination.address.toLowerCase().includes(query)
-    );
-  }, [allRequests, debouncedSearch]);
-
-  // Handlers
-=======
   // Navigation Handlers
->>>>>>> origin/develop
   const handleSignOut = () => {
     logout();
     navigate(ROUTES.LOGIN);

@@ -62,6 +62,27 @@ export interface HistoryTrip {
   adminVerified: boolean;
 }
 
+// ── Segregated Card View Model (Interface Segregation Principle) ─────────────
+export type TripCardData = Pick<
+  HistoryTrip,
+  | 'id'
+  | 'refCode'
+  | 'categoryDisplay'
+  | 'dateLabel'
+  | 'origin'
+  | 'destination'
+  | 'driver'
+  | 'vehicle'
+  | 'fareLabel'
+  | 'fareBase'
+  | 'fareTotal'
+  | 'fareExtraBadge'
+  | 'billingNote'
+  | 'routeBadge'
+  | 'duration'
+  | 'expenses'
+>;
+
 // ── KPI Stats ─────────────────────────────────────────────────────────────
 export interface TripHistoryStats {
   totalReconciled: string;

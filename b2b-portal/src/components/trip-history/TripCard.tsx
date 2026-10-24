@@ -14,11 +14,17 @@ import {
   MapPin,
   Star,
 } from 'lucide-react';
-import type { HistoryTrip } from './tripHistoryTypes';
-import { formatINR } from './tripHistoryData';
+import type { HistoryTrip, TripCardData } from './tripHistoryTypes';
+import {
+  formatINR,
+  getApproxKilometers,
+  getStartTime,
+  getEndTime,
+  calculateIncidentalExpenses,
+} from './tripHistoryUtils';
 
 interface Props {
-  trip: HistoryTrip;
+  trip: TripCardData | HistoryTrip;
   isSelected: boolean;
   onSelect: (trip: HistoryTrip) => void;
   onRepeatTrip: (trip: HistoryTrip) => void;
@@ -30,57 +36,17 @@ export const TripCard: React.FC<Props> = ({
   onSelect,
   onRepeatTrip,
 }) => {
-  // Helper to extract approximate kilometers from routeBadge or fallback
-  const getApproxKilometers = (): string => {
-    if (trip.routeBadge) {
-      const match = trip.routeBadge.match(/([\d.]+\s*km)/i);
-      if (match) return `${match[1]} approx`;
-    }
-    return '25.0 km approx';
-  };
-
-  // Helper to format start time
-  const getStartTime = (): string => {
-    if (trip.origin.time) return `${trip.origin.time} HRS`;
-    const match = trip.origin.label.match(/\((\d{1,2}:\d{2})\)/);
-    if (match) return `${match[1]} HRS`;
-    return '14:22 HRS';
-  };
-
-  // Helper to format end time
-  const getEndTime = (): string => {
-    if (trip.destination.time) return `${trip.destination.time} HRS`;
-    const match = trip.destination.label.match(/\((\d{1,2}:\d{2})\)/);
-    if (match) return `${match[1]} HRS`;
-    return '15:14 HRS';
-  };
-
-  // Filter incidental / non-base expenses for this trip
-  const incidentalExpenses = (trip.expenses || []).filter(
-    (e) =>
-      !e.label.toLowerCase().includes('base fare') &&
-      !e.label.toLowerCase().includes('base rate') &&
-      !e.label.toLowerCase().includes('shift rate') &&
-      !e.label.toLowerCase().includes('chauffeur shift')
+  // Total incidental expenses for this trip calculated via centralized utility
+  const { totalAmount: tripExpensesAmount } = calculateIncidentalExpenses(
+    trip.expenses,
+    trip.fareTotal,
+    trip.fareBase
   );
-
-  const calculatedIncidentalTotal = incidentalExpenses.reduce(
-    (acc, curr) => acc + curr.amount,
-    0
-  );
-
-  // Total expenses for this trip
-  const tripExpensesAmount =
-    calculatedIncidentalTotal > 0
-      ? calculatedIncidentalTotal
-      : trip.fareTotal > trip.fareBase
-      ? trip.fareTotal - trip.fareBase
-      : 0;
 
   return (
     <div
       className={`th-trip-card ${isSelected ? 'selected' : ''}`}
-      onClick={() => onSelect(trip)}
+      onClick={() => onSelect(trip as HistoryTrip)}
     >
       <div className="th-trip-card-inner">
         {/* Extended Main Section: Header (Trip ID & Status), Route Timeline & Driver/Vehicle */}
@@ -109,7 +75,7 @@ export const TripCard: React.FC<Props> = ({
                   <span className="th-route-label">Pickup Point</span>
                   <span className="th-time-pill start">
                     <Clock size={10} />
-                    <span>Start: {getStartTime()}</span>
+                    <span>Start: {getStartTime(trip.origin)}</span>
                   </span>
                 </div>
                 <span className="th-route-address">{trip.origin.address}</span>
@@ -121,7 +87,7 @@ export const TripCard: React.FC<Props> = ({
               <div className="th-journey-metrics-ribbon">
                 <span className="th-metric-pill distance">
                   <MapPin size={11} />
-                  <span>{getApproxKilometers()}</span>
+                  <span>{getApproxKilometers(trip.routeBadge)}</span>
                 </span>
                 <span className="th-metric-divider">•</span>
                 <span className="th-metric-pill duration">
@@ -145,7 +111,7 @@ export const TripCard: React.FC<Props> = ({
                   <span className="th-route-label">Destination</span>
                   <span className="th-time-pill end">
                     <Clock size={10} />
-                    <span>End: {getEndTime()}</span>
+                    <span>End: {getEndTime(trip.destination)}</span>
                   </span>
                 </div>
                 <span className="th-route-address">{trip.destination.address}</span>
@@ -228,7 +194,7 @@ export const TripCard: React.FC<Props> = ({
               className="th-btn-view-report"
               onClick={(e) => {
                 e.stopPropagation();
-                onSelect(trip);
+                onSelect(trip as HistoryTrip);
               }}
             >
               <FileText size={13} />
@@ -240,7 +206,7 @@ export const TripCard: React.FC<Props> = ({
               className="th-btn-repeat"
               onClick={(e) => {
                 e.stopPropagation();
-                onRepeatTrip(trip);
+                onRepeatTrip(trip as HistoryTrip);
               }}
             >
               <RotateCcw size={13} />

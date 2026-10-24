@@ -19,7 +19,15 @@ import {
   FileCheck,
 } from 'lucide-react';
 import type { HistoryTrip } from './tripHistoryTypes';
-import { formatINR } from './tripHistoryData';
+import {
+  formatINR,
+  getApproxKilometers,
+  getStartTime,
+  getEndTime,
+  calculateIncidentalExpenses,
+} from './tripHistoryUtils';
+import { downloadTripDossierTxt } from './tripHistoryExport';
+import { ReceiptScanModal } from './ReceiptScanModal';
 
 interface Props {
   trip: HistoryTrip | null;
@@ -65,65 +73,13 @@ export const TripAuditDrawer: React.FC<Props> = ({
     if (onDownloadPdf) {
       onDownloadPdf();
     } else {
-      const element = document.createElement('a');
-      const file = new Blob(
-        [
-          `HireD Trip Audit & Incidentals Report\n` +
-          `Ref: ${trip.refCode}\n` +
-          `Category: ${trip.categoryDisplay}\n` +
-          `Date: ${trip.dateLabel}\n` +
-          `Driver: ${trip.driver.name} (${trip.vehicle.name} - ${trip.vehicle.plate})\n` +
-          `Pickup: ${trip.origin.address}\n` +
-          `Destination: ${trip.destination.address}\n` +
-          `OTP Token: [${trip.otpCode}]\n`
-        ],
-        { type: 'text/plain' }
-      );
-      element.href = URL.createObjectURL(file);
-      element.download = `${trip.refCode}_trip_details.txt`;
-      document.body.appendChild(element);
-      element.click();
-      document.body.removeChild(element);
+      downloadTripDossierTxt(trip);
     }
-  };
-
-  // Helper to extract approx kilometers
-  const getApproxKilometers = (): string => {
-    if (trip.routeBadge) {
-      const match = trip.routeBadge.match(/([\d.]+\s*km)/i);
-      if (match) return `${match[1]} approx`;
-    }
-    return '25.0 km approx';
-  };
-
-  // Start & End times
-  const getStartTime = (): string => {
-    if (trip.origin.time) return `${trip.origin.time} HRS`;
-    const match = trip.origin.label.match(/\((\d{1,2}:\d{2})\)/);
-    if (match) return `${match[1]} HRS`;
-    return '14:22 HRS';
-  };
-
-  const getEndTime = (): string => {
-    if (trip.destination.time) return `${trip.destination.time} HRS`;
-    const match = trip.destination.label.match(/\((\d{1,2}:\d{2})\)/);
-    if (match) return `${match[1]} HRS`;
-    return '15:14 HRS';
   };
 
   // Filter ONLY incidental expenses (exclude base fare / shift rate per user instruction)
-  const incidentalExpenses = (trip.expenses || []).filter(
-    (e) =>
-      !e.label.toLowerCase().includes('base fare') &&
-      !e.label.toLowerCase().includes('base rate') &&
-      !e.label.toLowerCase().includes('shift rate') &&
-      !e.label.toLowerCase().includes('chauffeur shift')
-  );
-
-  const totalIncidentalExpenses = incidentalExpenses.reduce(
-    (acc, curr) => acc + curr.amount,
-    0
-  );
+  const { incidentalExpenses, totalAmount: totalIncidentalExpenses } =
+    calculateIncidentalExpenses(trip.expenses, trip.fareTotal, trip.fareBase);
 
   return (
     <div className="th-drawer-overlay" onClick={onClose}>
@@ -197,7 +153,7 @@ export const TripAuditDrawer: React.FC<Props> = ({
                     <span className="th-d-point-name">Pickup Location</span>
                     <span className="th-time-pill start">
                       <Clock size={10} />
-                      <span>Start: {getStartTime()}</span>
+                      <span>Start: {getStartTime(trip.origin)}</span>
                     </span>
                   </div>
                   <p className="th-d-point-address">{trip.origin.address}</p>
@@ -209,7 +165,7 @@ export const TripAuditDrawer: React.FC<Props> = ({
                 <div className="th-journey-metrics-ribbon">
                   <span className="th-metric-pill distance">
                     <MapPin size={11} />
-                    <span>{getApproxKilometers()}</span>
+                    <span>{getApproxKilometers(trip.routeBadge)}</span>
                   </span>
                   <span className="th-metric-divider">•</span>
                   <span className="th-metric-pill duration">
@@ -229,7 +185,7 @@ export const TripAuditDrawer: React.FC<Props> = ({
                     <span className="th-d-point-name">Destination Location</span>
                     <span className="th-time-pill end">
                       <Clock size={10} />
-                      <span>End: {getEndTime()}</span>
+                      <span>End: {getEndTime(trip.destination)}</span>
                     </span>
                   </div>
                   <p className="th-d-point-address">{trip.destination.address}</p>
@@ -441,97 +397,14 @@ export const TripAuditDrawer: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* ── Modal for High-Resolution Receipt Scan Preview ──────────── */}
-      {previewScan && (
-        <div
-          className="fixed inset-0 z-70 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
-          onClick={() => setPreviewScan(null)}
-        >
-          <div
-            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 relative animate-scaleUp"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition"
-              onClick={() => setPreviewScan(null)}
-            >
-              <X size={16} />
-            </button>
-
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <Receipt size={16} />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-slate-900">Digital Expense Scan</h4>
-                <p className="text-xs text-slate-500">{previewScan}</p>
-              </div>
-            </div>
-
-            {/* High-fidelity Receipt Slip Graphic */}
-            <div className="bg-amber-50/60 border border-amber-200/80 rounded-xl p-5 font-mono text-xs text-slate-800 shadow-inner space-y-3">
-              <div className="text-center border-b border-dashed border-amber-300 pb-3">
-                <div className="text-[10px] tracking-widest text-slate-500 uppercase font-bold">
-                  NATIONAL HIGHWAYS AUTHORITY OF INDIA
-                </div>
-                <div className="text-sm font-bold text-slate-900 mt-0.5">
-                  ELECTRONIC TOLL RECEIPT
-                </div>
-                <div className="text-[11px] text-emerald-700 font-semibold mt-1">
-                  ✓ FASTAG AUTO-DEBITED
-                </div>
-              </div>
-
-              <div className="space-y-1.5 text-[11px]">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Trip Ref:</span>
-                  <span className="font-bold">{trip.refCode}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Vehicle No:</span>
-                  <span className="font-bold text-blue-700">{trip.vehicle.plate}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Driver Name:</span>
-                  <span>{trip.driver.name}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Date &amp; Time:</span>
-                  <span>{trip.dateLabel}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Plaza ID:</span>
-                  <span>PLZ-BLR-EXP-12</span>
-                </div>
-                <div className="flex justify-between border-t border-dashed border-amber-300 pt-2 font-bold text-sm text-slate-900">
-                  <span>AMOUNT PAID:</span>
-                  <span className="text-emerald-700">
-                    {formatINR(totalIncidentalExpenses || 150)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="border-t border-dashed border-amber-300 pt-3 text-center">
-                <div className="tracking-widest text-[13px] font-bold text-slate-600">
-                  ||||| ||| ||||||| |||| |||||||||||| ||||
-                </div>
-                <div className="text-[9px] text-slate-400 mt-1">
-                  CRYPTOGRAPHICALLY RECONCILED UNDER CORPORATE EXPENSE POLICY
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className="mt-4 w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl text-xs transition"
-              onClick={() => setPreviewScan(null)}
-            >
-              Close Receipt Preview
-            </button>
-          </div>
-        </div>
-      )}
+      {/* ── Modal for High-Resolution Receipt Scan Preview (Extracted Component) ──── */}
+      <ReceiptScanModal
+        isOpen={Boolean(previewScan)}
+        scanLabel={previewScan}
+        trip={trip}
+        totalExpenses={totalIncidentalExpenses}
+        onClose={() => setPreviewScan(null)}
+      />
     </div>
   );
 };

@@ -11,6 +11,9 @@ import 'package:driver_app/shared/widgets/step_progress_bar.dart';
 import 'package:flutter/material.dart';
 
 /// Document consent step — review shared documents, then continue to bank.
+///
+/// Static chrome (app bar / progress) is not rebuilt on controller ticks;
+/// only the bottom bar listens for submit enablement / loading.
 class ConsentScreen extends StatelessWidget {
   const ConsentScreen({super.key, required this.controller});
 
@@ -39,29 +42,30 @@ class ConsentScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const progress =
-        8 / AppDimensions.onboardingTotalSteps;
+    const progress = 8 / AppDimensions.onboardingTotalSteps;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: const OnboardingAppBar(
         title: OnboardingStrings.consentAppBarTitle,
       ),
-      body: ListenableBuilder(
-        listenable: controller,
-        builder: (context, _) => Column(
-          children: [
-            const SizedBox(height: AppDimensions.space8),
-            const StepProgressBar(progress: progress),
-            Expanded(child: ConsentBody(controller: controller)),
-            PrimaryBottomBar(
-              label: OnboardingStrings.acceptAndSubmit,
-              enabled: controller.canSubmit,
-              isLoading: controller.isSubmitting,
-              onPressed: () => _onSubmit(context),
-            ),
-          ],
-        ),
+      body: Column(
+        children: [
+          const SizedBox(height: AppDimensions.space8),
+          const StepProgressBar(progress: progress),
+          Expanded(child: ConsentBody(controller: controller)),
+          ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              return PrimaryBottomBar(
+                label: OnboardingStrings.acceptAndSubmit,
+                enabled: controller.canSubmit,
+                isLoading: controller.isSubmitting,
+                onPressed: () => _onSubmit(context),
+              );
+            },
+          ),
+        ],
       ),
     );
   }

@@ -338,16 +338,37 @@ changing behavior.
 
 ## CI and deployment
 
-The GitHub Actions workflow runs on pushes to `develop` and performs:
+The GitHub Actions workflow verifies pull requests and pushes targeting `develop` on an ephemeral
+GitHub-hosted runner. It installs dependencies from lockfiles, applies the committed Prisma
+migrations to a temporary PostgreSQL database, and runs the backend and admin-panel test, lint, and
+build commands.
 
-1. Checkout and Node 24 setup.
-2. `npm ci`, Prisma client generation, tests, and production build in `backend/`.
-3. File synchronization to the configured EC2 host.
-4. Docker Compose startup for PostgreSQL, Prisma `migrate deploy`, systemd restart, and health check.
+After verification succeeds on a `develop` push, the self-hosted deployment runner synchronizes the
+release to EC2, starts Docker Compose services, generates Prisma Client, builds the backend, applies
+committed migrations with `prisma migrate deploy`, restarts systemd, and checks application health.
+Deployment does not modify server infrastructure or seed application data.
 
-The workflow requires the repository secrets `EC2_SSH_KEY` and `EC2_HOST`. It expects deployment
-environment files to already exist on the server; neither repository `.env` files nor `node_modules`
-are synchronized.
+Configure the `development` GitHub environment with these secrets:
+
+| Secret | Purpose |
+| --- | --- |
+| `EC2_HOST` | DNS name or IPv4 address of the deployment host |
+| `EC2_SSH_KEY` | Private key used by the deployment runner |
+| `EC2_KNOWN_HOSTS` | Pinned SSH host-key entry for strict host verification |
+
+The following repository or environment variables are optional and retain the listed defaults:
+
+| Variable | Default |
+| --- | --- |
+| `EC2_USER` | `ubuntu` |
+| `EC2_DEPLOY_PATH` | `/home/ubuntu/codecrew` |
+| `EC2_SERVICE_NAME` | `codecrew` |
+| `EC2_HEALTHCHECK_URL` | `http://127.0.0.1:3000/health` |
+
+The server must already have Node.js 24, Docker Compose, the systemd service, sufficient memory or
+swap, and the deployment directories and environment files. Repository `.env` files,
+`node_modules`, Git metadata, and CI configuration are not synchronized. Generate the pinned host
+key entry through a trusted channel; do not accept an unverified key during deployment.
 
 ## Documentation map
 

@@ -6,15 +6,21 @@ on:
   push:
     branches: [develop]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-deploy-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: "24"
 
 jobs:
   verify:
     name: Verify backend and admin panel
-    runs-on: [self-hosted, Linux, X64]
-    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16
@@ -32,110 +38,221 @@ jobs:
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/codecrew_test?schema=public
-      JWT_ACCESS_SECRET: ci-access-secret-at-least-16-characters
-      JWT_REFRESH_SECRET: ci-refresh-secret-at-least-16-characters
+      JWT_ACCESS_SECRET: ci-only-access-secret-at-least-16-characters
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-at-least-16-characters
       TWILIO_ACCOUNT_SID: AC00000000000000000000000000000000
-      TWILIO_AUTH_TOKEN: ci-token
-      TWILIO_VERIFY_SERVICE_SID: ci-service
+      TWILIO_AUTH_TOKEN: ci-only-token
+      TWILIO_VERIFY_SERVICE_SID: ci-only-service
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          node-version: 24
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: |
             backend/package-lock.json
             admin-panel/package-lock.json
 
       - name: Install backend dependencies
-        run: |
-          cd backend
-          npm ci --prefer-offline --no-audit --fund=false
+        working-directory: backend
+        run: npm ci --prefer-offline --no-audit --fund=false
 
-      - name: Prepare test database and Prisma Client
-        run: |
-          cd backend
-          npm run prisma:generate
-          npx prisma db push --skip-generate
+      - name: Generate Prisma Client
+        working-directory: backend
+        run: npm run prisma:generate
 
-      - name: Test and build backend
-        run: |
-          cd backend
-          npm run test
-          npm run lint
-          npm run build
+      - name: Apply test database migrations
+        working-directory: backend
+        run: npx prisma migrate deploy
+
+      - name: Test backend
+        working-directory: backend
+        run: npm run test
+
+      - name: Lint and type-check backend
+        working-directory: backend
+        run: npm run lint
+
+      - name: Build backend
+        working-directory: backend
+        run: npm run build
 
       - name: Install admin-panel dependencies
-        run: |
-          cd admin-panel
-          npm ci --prefer-offline --no-audit --fund=false
+        working-directory: admin-panel
+        run: npm ci --prefer-offline --no-audit --fund=false
 
-      - name: Test, lint, and build admin panel
-        run: |
-          cd admin-panel
-          npm run test
-          npm run lint
-          npm run build
+      - name: Test admin panel
+        working-directory: admin-panel
+        run: npm run test
+
+      - name: Lint admin panel
+        working-directory: admin-panel
+        run: npm run lint
+
+      - name: Build admin panel
+        working-directory: admin-panel
+        run: npm run build
 
   deploy:
-    name: Deploy to EC2
+    name: Deploy to development EC2
     needs: verify
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     runs-on: [self-hosted, Linux, X64]
-    timeout-minutes: 10
+    timeout-minutes: 15
+    environment: development
+    env:
+      DEPLOY_USER: ${{ vars.EC2_USER || 'ubuntu' }}
+      DEPLOY_PATH: ${{ vars.EC2_DEPLOY_PATH || '/home/ubuntu/codecrew' }}
+      SERVICE_NAME: ${{ vars.EC2_SERVICE_NAME || 'codecrew' }}
+      HEALTHCHECK_URL: ${{ vars.EC2_HEALTHCHECK_URL || 'http://127.0.0.1:3000/health' }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - name: Update server
+      - name: Validate deployment configuration
+        shell: bash
+        env:
+          HOST: ${{ secrets.EC2_HOST }}
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          set -Eeuo pipefail
+
+          : "${HOST:?EC2_HOST secret is required}"
+          : "${SSH_KEY:?EC2_SSH_KEY secret is required}"
+          : "${SSH_KNOWN_HOSTS:?EC2_KNOWN_HOSTS secret is required}"
+
+          [[ "$HOST" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "EC2_HOST has an invalid format"; exit 1; }
+          [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "EC2_USER has an invalid format"; exit 1; }
+          [[ "$DEPLOY_PATH" =~ ^/[a-zA-Z0-9._/-]+$ ]] || { echo "EC2_DEPLOY_PATH must be an absolute path"; exit 1; }
+          [[ "$SERVICE_NAME" =~ ^[a-zA-Z0-9_.@-]+$ ]] || { echo "EC2_SERVICE_NAME has an invalid format"; exit 1; }
+          healthcheck_pattern='^http://127\.0\.0\.1:[0-9]+/[a-zA-Z0-9._/?=&-]*$'
+          [[ "$HEALTHCHECK_URL" =~ $healthcheck_pattern ]] || {
+            echo "EC2_HEALTHCHECK_URL must use loopback HTTP"
+            exit 1
+          }
+
+      - name: Configure SSH
+        shell: bash
         env:
           SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          set -Eeuo pipefail
+
+          ssh_dir="$RUNNER_TEMP/codecrew-ssh"
+          install -m 700 -d "$ssh_dir"
+          printf '%s\n' "$SSH_KEY" > "$ssh_dir/id_ed25519"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          chmod 600 "$ssh_dir/id_ed25519" "$ssh_dir/known_hosts"
+          printf 'SSH_DIR=%s\n' "$ssh_dir" >> "$GITHUB_ENV"
+
+      - name: Synchronize release files
+        shell: bash
+        env:
           HOST: ${{ secrets.EC2_HOST }}
         run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts
+          set -Eeuo pipefail
+
           rsync -az \
-            --exclude node_modules --exclude .env \
-            -e "ssh -i ~/.ssh/id_ed25519" \
-            ./ ubuntu@"$HOST":/home/ubuntu/codecrew/
-          ssh -i ~/.ssh/id_ed25519 ubuntu@"$HOST" '
-            export PATH="/home/ubuntu/.nvm/versions/node/v24.21.0/bin:$PATH"
-            export NODE_OPTIONS="--max-old-space-size=512"
+            --exclude '.git/' \
+            --exclude '.github/' \
+            --exclude 'graphify-out/' \
+            --exclude 'node_modules/' \
+            --exclude '.env' \
+            --exclude '*/.env' \
+            -e "ssh -i $SSH_DIR/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$SSH_DIR/known_hosts" \
+            ./ "$DEPLOY_USER@$HOST:$DEPLOY_PATH/"
 
-            # Ensure swapfile exists to prevent OOM killer on low-memory EC2 instance
-            if ! swapon --show | grep -q "/swapfile"; then
-              sudo fallocate -l 2G /swapfile 2>/dev/null || sudo dd if=/dev/zero of=/swapfile bs=1M count=2048
-              sudo chmod 600 /swapfile
-              sudo mkswap /swapfile
-              sudo swapon /swapfile
+      - name: Migrate and restart application
+        shell: bash
+        env:
+          HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          set -Eeuo pipefail
+
+          ssh_args=(
+            -i "$SSH_DIR/id_ed25519"
+            -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes
+            -o "UserKnownHostsFile=$SSH_DIR/known_hosts"
+          )
+
+          ssh "${ssh_args[@]}" "$DEPLOY_USER@$HOST" \
+            "bash -s -- '$DEPLOY_PATH' '$SERVICE_NAME' '$HEALTHCHECK_URL' '$NODE_VERSION'" <<'REMOTE_SCRIPT'
+          set -Eeuo pipefail
+
+          deploy_path="$1"
+          service_name="$2"
+          healthcheck_url="$3"
+          node_version="$4"
+
+          report_failure() {
+            status=$?
+            echo "Deployment failed with exit code $status"
+            sudo systemctl status "$service_name" --no-pager || true
+            exit "$status"
+          }
+          trap report_failure ERR
+
+          cd "$deploy_path"
+          test -f .env
+          test -f backend/.env
+
+          if [ -s "$HOME/.nvm/nvm.sh" ]; then
+            # shellcheck disable=SC1091
+            . "$HOME/.nvm/nvm.sh"
+            nvm use --silent "$node_version"
+          fi
+
+          command -v node >/dev/null
+          command -v npm >/dev/null
+          command -v npx >/dev/null
+          export NODE_OPTIONS="--max-old-space-size=512"
+
+          sudo docker compose --env-file .env up -d --wait --wait-timeout 60
+
+          cd backend
+          if [ ! -f node_modules/.codecrew-package-lock.sha256 ] ||
+             ! sha256sum --check --status node_modules/.codecrew-package-lock.sha256; then
+            npm ci --prefer-offline --no-audit --fund=false
+            sha256sum package-lock.json > node_modules/.codecrew-package-lock.sha256
+          fi
+
+          npm run prisma:generate
+          npm run build
+          npx prisma migrate deploy
+          sudo systemctl restart "$service_name"
+
+          for attempt in 1 2 3 4 5 6; do
+            if curl --fail --silent --show-error "$healthcheck_url"; then
+              echo "Health check passed on attempt $attempt"
+              exit 0
             fi
+            echo "Health check retry $attempt/6..."
+            sleep 5
+          done
 
-            cd /home/ubuntu/codecrew &&
-            test -f .env &&
-            test -f backend/.env &&
-            sudo docker compose --env-file .env up -d --wait --wait-timeout 60 &&
-            cd backend &&
-            if [ ! -f node_modules/.codecrew-package-lock.sha256 ] ||
-               ! sha256sum --check --status node_modules/.codecrew-package-lock.sha256; then
-              npm ci --prefer-offline --no-audit --fund=false &&
-              sha256sum package-lock.json > node_modules/.codecrew-package-lock.sha256
-            fi &&
-            npx prisma db push &&
-            if [ "${{ github.ref }}" = "refs/heads/develop" ]; then
-              npm run prisma:seed
-            fi &&
-            sudo systemctl restart codecrew &&
-            for attempt in 1 2 3 4 5 6; do
-              if curl --fail --silent --show-error http://127.0.0.1:3000/health; then
-                echo "Health check passed on attempt $attempt"
-                exit 0
-              fi
-              echo "Health check retry $attempt/6..."
-              sleep 5
-            done
-            echo "Health check failed after 6 attempts"
-            sudo systemctl status codecrew --no-pager
-            exit 1
-          '
+          echo "Health check failed after 6 attempts"
+          exit 1
+          REMOTE_SCRIPT
+
+      - name: Remove temporary SSH credentials
+        if: always()
+        shell: bash
+        run: |
+          ssh_dir="${SSH_DIR:-$RUNNER_TEMP/codecrew-ssh}"
+          if [ -d "$ssh_dir" ]; then
+            if command -v shred >/dev/null; then
+              find "$ssh_dir" -type f -exec shred -u {} \; 2>/dev/null || true
+            fi
+            find "$ssh_dir" -type f -delete 2>/dev/null || true
+            rmdir "$ssh_dir" 2>/dev/null || true
+          fi

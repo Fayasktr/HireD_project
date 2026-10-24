@@ -71,6 +71,21 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     return this.toDomain(record);
   }
 
+  public async findActiveByCompanyId(companyId: string): Promise<CompanyTripRequestEntity[]> {
+    return Array.from(this.store.values())
+      .filter((request) =>
+        request.companyId === companyId &&
+        request.assignment !== null &&
+        ['ASSIGNED', 'ONGOING'].includes(request.assignment.status)
+      )
+      .sort((a, b) => {
+        const timeA = a.scheduledAt ? a.scheduledAt.getTime() : 0;
+        const timeB = b.scheduledAt ? b.scheduledAt.getTime() : 0;
+        return timeB - timeA;
+      })
+      .map((request) => this.toDomain(request));
+  }
+
   // list orders for company
   public async findByCompanyId(
     companyId: string,

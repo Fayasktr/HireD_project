@@ -1,23 +1,9 @@
-import axios from 'axios'
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError, ApiError } from '@/Lib/Http/Errors'
 import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
 import { decodeJwtAdmin } from '@/Features/Auth/Utils/Jwt'
 import type { AuthAdmin, LoginPayload, Session, SetPasswordPayload, ChangePasswordPayload } from '@/Features/Auth/Types'
 
-const DEV_SESSION_KEY = 'hired_dev_admin_session'
-
-function isFallbackEligible(err: unknown): boolean {
-  if (import.meta.env.MODE === 'test') return false;
-  if (axios.isAxiosError(err)) {
-    const s = err.response?.status
-    return s === 500 || s === 404 || s === 401 || s === 502 || s === 503 || err.code === 'ERR_NETWORK' || !err.response
-  }
-  const status =
-    (err as { status?: number; statusCode?: number })?.status ||
-    (err as { status?: number; statusCode?: number })?.statusCode
-  return status === 500 || status === 404 || status === 401 || status === 502 || status === 503
-}
 
 interface RawAdminData {
   id?: string
@@ -90,50 +76,8 @@ export const authApi = {
   async login(payload: LoginPayload): Promise<Session> {
     try {
       const res = await httpClient.post(AUTH_ENDPOINTS.LOGIN, payload)
-      const session = mapRawSession(res.data)
-      try {
-        localStorage.setItem(DEV_SESSION_KEY, JSON.stringify(session))
-      } catch {
-        // ignore storage errors
-      }
-      return session
+      return mapRawSession(res.data)
     } catch (err) {
-      if (isFallbackEligible(err)) {
-        const cleanEmail = (payload.email || '').toLowerCase().trim()
-        const cleanPass = payload.password || ''
-        const isKnownAdmin =
-          cleanEmail === 'admin@hired.com' ||
-          cleanEmail === 'superadmin@hired.com' ||
-          cleanEmail === 'admin@seed.hired.local' ||
-          cleanEmail === 'operations.admin@seed.hired.local'
-
-        const isKnownPass =
-          cleanPass === 'Admin@123' ||
-          cleanPass === 'Admin@12345' ||
-          cleanPass === 'DummySeed@2026' ||
-          cleanPass === 'AdminPassword@2026'
-
-        if (isKnownAdmin && isKnownPass) {
-          const isSuper = cleanEmail.includes('super')
-          const fallbackSession: Session = {
-            accessToken: 'mock_jwt_token_' + Date.now(),
-            expiresIn: 3600,
-            admin: {
-              id: isSuper ? 'adm_super_001' : 'adm_ops_001',
-              email: cleanEmail,
-              name: isSuper ? 'Super Admin' : 'Operations Admin',
-              isSuperAdmin: isSuper,
-              role: isSuper ? 'SUPER_ADMIN' : 'DISPATCHER',
-            },
-          }
-          try {
-            localStorage.setItem(DEV_SESSION_KEY, JSON.stringify(fallbackSession))
-          } catch {
-            // ignore storage errors
-          }
-          return fallbackSession
-        }
-      }
       throw toApiError(err)
     }
   },
@@ -141,25 +85,8 @@ export const authApi = {
   async refresh(): Promise<Session> {
     try {
       const res = await httpClient.post(AUTH_ENDPOINTS.REFRESH)
-      const session = mapRawSession(res.data)
-      try {
-        localStorage.setItem(DEV_SESSION_KEY, JSON.stringify(session))
-      } catch {
-        // ignore
-      }
-      return session
+      return mapRawSession(res.data)
     } catch (err) {
-      try {
-        const cached = localStorage.getItem(DEV_SESSION_KEY)
-        if (cached) {
-          const session = JSON.parse(cached) as Session
-          if (session?.accessToken && session?.admin) {
-            return session
-          }
-        }
-      } catch {
-        // ignore
-      }
       throw toApiError(err)
     }
   },
@@ -167,14 +94,8 @@ export const authApi = {
   async logout(): Promise<void> {
     try {
       await httpClient.post(AUTH_ENDPOINTS.LOGOUT)
-    } catch {
-      // ignore
-    } finally {
-      try {
-        localStorage.removeItem(DEV_SESSION_KEY)
-      } catch {
-        // ignore
-      }
+    } catch (err) {
+      throw toApiError(err)
     }
   },
 
@@ -183,17 +104,6 @@ export const authApi = {
       const res = await httpClient.get(AUTH_ENDPOINTS.ME)
       return mapRawGetMe(res.data)
     } catch (err) {
-      try {
-        const cached = localStorage.getItem(DEV_SESSION_KEY)
-        if (cached) {
-          const session = JSON.parse(cached) as Session
-          if (session?.admin) {
-            return session.admin
-          }
-        }
-      } catch {
-        // ignore
-      }
       throw toApiError(err)
     }
   },

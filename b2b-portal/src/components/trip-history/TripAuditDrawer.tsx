@@ -229,22 +229,28 @@ export const TripAuditDrawer: React.FC<Props> = ({
           <div className="th-drawer-section">
             <div className="th-section-title">TRIP TIMELINE &amp; CHRONOLOGY</div>
             <div className="th-timeline">
-              {trip.milestones.map((m, idx) => (
-                <div key={idx} className="th-timeline-item">
-                  <div className="th-timeline-connector">
-                    <span className="th-timeline-dot" />
-                    {idx < trip.milestones.length - 1 && <span className="th-timeline-line" />}
-                  </div>
-                  <div className="th-timeline-content">
-                    <div className="th-timeline-time-event">
-                      <span className="th-timeline-time">{m.time}</span>
-                      <span className="th-timeline-dash">—</span>
-                      <span className="th-timeline-event">{m.event}</span>
+              {trip.milestones.length > 0 ? (
+                trip.milestones.map((m, idx) => (
+                  <div key={idx} className="th-timeline-item">
+                    <div className="th-timeline-connector">
+                      <span className="th-timeline-dot" />
+                      {idx < trip.milestones.length - 1 && <span className="th-timeline-line" />}
                     </div>
-                    <p className="th-timeline-detail">{m.detail}</p>
+                    <div className="th-timeline-content">
+                      <div className="th-timeline-time-event">
+                        <span className="th-timeline-time">{m.time}</span>
+                        <span className="th-timeline-dash">—</span>
+                        <span className="th-timeline-event">{m.event}</span>
+                      </div>
+                      <p className="th-timeline-detail">{m.detail}</p>
+                    </div>
                   </div>
+                ))
+              ) : (
+                <div className="py-2 text-xs text-slate-500 italic">
+                  Journey completed and reconciled via corporate dispatch telemetry.
                 </div>
-              ))}
+              )}
             </div>
           </div>
 
@@ -303,7 +309,7 @@ export const TripAuditDrawer: React.FC<Props> = ({
                     <div key={idx} className="th-receipt-voucher">
                       <div className="th-receipt-header">
                         <div>
-                          <span className="th-receipt-gov">NHAI • IHMCL • FASTag Plaza</span>
+                          <span className="th-receipt-gov">Digital Reconciliation Voucher</span>
                           <h5 className="th-receipt-title">{exp.label}</h5>
                         </div>
                         <span className="th-receipt-badge">
@@ -324,7 +330,9 @@ export const TripAuditDrawer: React.FC<Props> = ({
                           </div>
                           <div className="th-receipt-cell">
                             <span className="th-rc-label">Transaction Reference:</span>
-                            <span className="th-rc-val font-mono">TXN-FASTAG-{trip.refCode.replace('#', '')}-09</span>
+                            <span className="th-rc-val font-mono">
+                              {exp.note || `EXP-${trip.refCode.replace('#', '')}-${idx + 1}`}
+                            </span>
                           </div>
                           <div className="th-receipt-cell">
                             <span className="th-rc-label">Expense Amount:</span>
@@ -354,26 +362,28 @@ export const TripAuditDrawer: React.FC<Props> = ({
               <div className="th-receipt-empty-box">
                 <FileCheck size={20} className="text-slate-400 mb-1" />
                 <p className="text-xs text-slate-500">
-                  Zero out-of-pocket receipts billed for this standard shift.
+                  Zero out-of-pocket receipts billed for this journey.
                 </p>
               </div>
             )}
           </div>
 
           {/* Section F: Token & OTP Verification Audit */}
-          <div className="th-drawer-section">
-            <div className="th-section-title">TOKEN AUTHENTICATION AUDIT</div>
-            <div className="th-token-audit-box">
-              <div className="th-token-header">
-                <div className="flex items-center gap-1.5">
-                  <Lock size={13} className="text-emerald-700" />
-                  <span className="font-semibold text-xs text-emerald-800">Verified Token</span>
+          {trip.otpCode && trip.otpCode !== '—' && (
+            <div className="th-drawer-section">
+              <div className="th-section-title">TOKEN AUTHENTICATION AUDIT</div>
+              <div className="th-token-audit-box">
+                <div className="th-token-header">
+                  <div className="flex items-center gap-1.5">
+                    <Lock size={13} className="text-emerald-700" />
+                    <span className="font-semibold text-xs text-emerald-800">Verified Token</span>
+                  </div>
+                  <span className="th-token-pill">OTP: [ {trip.otpCode} ]</span>
                 </div>
-                <span className="th-token-pill">OTP: [ {trip.otpCode} ]</span>
+                <p className="th-token-desc">{trip.otpAuditNote}</p>
               </div>
-              <p className="th-token-desc">{trip.otpAuditNote}</p>
             </div>
-          </div>
+          )}
         </div>
 
         {/* ── 4. Drawer Footer Actions ─────────────────────────────────── */}

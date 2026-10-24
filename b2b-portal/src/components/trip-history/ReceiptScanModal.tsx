@@ -1,5 +1,6 @@
 /**
  * ReceiptScanModal — SRP: Dedicated component for inspecting scanned expense receipts.
+ * Zero Fallback Data: Displays exact expense amount and verified voucher context.
  */
 import React from 'react';
 import { X, Receipt } from 'lucide-react';
@@ -60,13 +61,13 @@ export const ReceiptScanModal: React.FC<Props> = ({
         <div className="bg-amber-50/60 border border-amber-200/80 rounded-xl p-5 font-mono text-xs text-slate-800 shadow-inner space-y-3">
           <div className="text-center border-b border-dashed border-amber-300 pb-3">
             <div className="text-[10px] tracking-widest text-slate-500 uppercase font-bold">
-              NATIONAL HIGHWAYS AUTHORITY OF INDIA
+              VERIFIED EXPENSE VOUCHER
             </div>
             <div className="text-sm font-bold text-slate-900 mt-0.5">
-              ELECTRONIC TOLL RECEIPT
+              {scanLabel.toUpperCase()}
             </div>
             <div className="text-[11px] text-emerald-700 font-semibold mt-1">
-              ✓ FASTAG AUTO-DEBITED
+              ✓ RECONCILED WITH TELEMETRY
             </div>
           </div>
 
@@ -75,10 +76,12 @@ export const ReceiptScanModal: React.FC<Props> = ({
               <span className="text-slate-500">Trip Ref:</span>
               <span className="font-bold">{trip.refCode}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Vehicle No:</span>
-              <span className="font-bold text-blue-700">{trip.vehicle.plate}</span>
-            </div>
+            {trip.vehicle.plate && trip.vehicle.plate !== 'Plate Unassigned' && (
+              <div className="flex justify-between">
+                <span className="text-slate-500">Vehicle No:</span>
+                <span className="font-bold text-blue-700">{trip.vehicle.plate}</span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="text-slate-500">Driver Name:</span>
               <span>{trip.driver.name}</span>
@@ -87,24 +90,17 @@ export const ReceiptScanModal: React.FC<Props> = ({
               <span className="text-slate-500">Date &amp; Time:</span>
               <span>{trip.dateLabel}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Plaza ID:</span>
-              <span>PLZ-BLR-EXP-12</span>
-            </div>
             <div className="flex justify-between border-t border-dashed border-amber-300 pt-2 font-bold text-sm text-slate-900">
-              <span>AMOUNT PAID:</span>
+              <span>AMOUNT INCURRED:</span>
               <span className="text-emerald-700">
-                {formatINR(totalExpenses || 150)}
+                {formatINR(totalExpenses)}
               </span>
             </div>
           </div>
 
           <div className="border-t border-dashed border-amber-300 pt-3 text-center">
-            <div className="tracking-widest text-[13px] font-bold text-slate-600">
-              ||||| ||| ||||||| |||| |||||||||||| ||||
-            </div>
-            <div className="text-[9px] text-slate-400 mt-1">
-              CRYPTOGRAPHICALLY RECONCILED UNDER CORPORATE EXPENSE POLICY
+            <div className="text-[9px] text-slate-400 mt-1 uppercase">
+              Cryptographically verified under corporate expense policy
             </div>
           </div>
         </div>

@@ -3,11 +3,11 @@
  * Adheres to SOLID principles:
  * - Single Responsibility: Coordinates trip state, filtering, and dossier inspection.
  * - Open/Closed: Extensible filter criteria and view mode switching without altering child components.
- * - Dependency Inversion: Driven by typed interfaces and data services.
+ * - Dependency Inversion: Driven by typed interfaces and live data hook (zero mock seed).
  */
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download, Plus, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Download, Plus, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { ROUTES } from '../../routes/paths';
 import type { HistoryTrip, TripHistoryFilters, TripHistoryViewMode } from './tripHistoryTypes';
 import { useTripHistory } from './useTripHistory';
@@ -37,8 +37,15 @@ export const TripHistoryView: React.FC = () => {
   const [isItineraryOpen, setIsItineraryOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
-  // ── Data Hook via Inversion of Control (DIP & OCP) ──────────────────────
-  const { trips: filteredTrips, allTrips, stats } = useTripHistory(filters, viewMode);
+  // ── Live Data Hook via Inversion of Control (DIP & OCP) ───────────────────
+  const {
+    trips: filteredTrips,
+    allTrips,
+    stats,
+    totalCount,
+    totalPages,
+    isLoading,
+  } = useTripHistory(filters, viewMode, currentPage, 10);
 
   // ── Action Handlers ──────────────────────────────────────────────────────
   const handleFilterChange = (newFilters: Partial<TripHistoryFilters>) => {
@@ -77,7 +84,7 @@ export const TripHistoryView: React.FC = () => {
             <h1 className="th-main-title">Trip History &amp; Audit Archive</h1>
             <span className="th-journey-pill">
               <span className="th-journey-dot" />
-              <span>128 Closed Journeys</span>
+              <span>{stats.tripCount} Closed Journeys</span>
             </span>
           </div>
           <p className="th-subtitle">
@@ -124,9 +131,14 @@ export const TripHistoryView: React.FC = () => {
 
       {/* 4. Main Body: Ledger Cards List + Sticky Audit Dossier */}
       <div className="th-body">
-        {/* Left / Center Column: Cards or Empty State */}
+        {/* Left / Center Column: Cards, Loader, or Empty State */}
         <div className="th-cards-col">
-          {filteredTrips.length === 0 ? (
+          {isLoading ? (
+            <div className="py-20 flex flex-col items-center justify-center text-slate-500">
+              <Loader2 className="animate-spin text-indigo-600 mb-3" size={32} />
+              <p className="text-sm font-medium">Fetching verified trip history from server...</p>
+            </div>
+          ) : filteredTrips.length === 0 ? (
             <TripHistoryEmptyState onResetFilters={handleResetFilters} />
           ) : (
             <>
@@ -140,62 +152,45 @@ export const TripHistoryView: React.FC = () => {
                 />
               ))}
 
-              {/* Pagination Bar */}
-              <div className="th-pagination-bar">
-                <span>
-                  Showing 1-{filteredTrips.length} of 128 verified corporate journeys
-                </span>
+              {/* Dynamic Pagination Bar without Mock Numbers */}
+              {totalCount > 0 && (
+                <div className="th-pagination-bar">
+                  <span>
+                    Showing {filteredTrips.length > 0 ? 1 : 0}-{filteredTrips.length} of {totalCount} verified corporate journeys
+                  </span>
 
-                <div className="th-page-controls">
-                  <button
-                    type="button"
-                    className="th-page-btn"
-                    disabled={currentPage === 1}
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
+                  {totalPages > 1 && (
+                    <div className="th-page-controls">
+                      <button
+                        type="button"
+                        className="th-page-btn"
+                        disabled={currentPage === 1}
+                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                        aria-label="Previous page"
+                      >
+                        <ChevronLeft size={14} />
+                      </button>
 
-                  <button
-                    type="button"
-                    className={`th-page-btn ${currentPage === 1 ? 'active' : ''}`}
-                    onClick={() => setCurrentPage(1)}
-                  >
-                    1
-                  </button>
-                  <button
-                    type="button"
-                    className={`th-page-btn ${currentPage === 2 ? 'active' : ''}`}
-                    onClick={() => setCurrentPage(2)}
-                  >
-                    2
-                  </button>
-                  <button
-                    type="button"
-                    className={`th-page-btn ${currentPage === 3 ? 'active' : ''}`}
-                    onClick={() => setCurrentPage(3)}
-                  >
-                    3
-                  </button>
-                  <span className="px-1 text-slate-400">...</span>
-                  <button
-                    type="button"
-                    className="th-page-btn"
-                    onClick={() => setCurrentPage(43)}
-                  >
-                    43
-                  </button>
+                      <button
+                        type="button"
+                        className="th-page-btn active"
+                      >
+                        {currentPage}
+                      </button>
 
-                  <button
-                    type="button"
-                    className="th-page-btn"
-                    disabled={currentPage === 43}
-                    onClick={() => setCurrentPage((p) => Math.min(43, p + 1))}
-                  >
-                    <ChevronRight size={14} />
-                  </button>
+                      <button
+                        type="button"
+                        className="th-page-btn"
+                        disabled={currentPage >= totalPages}
+                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                        aria-label="Next page"
+                      >
+                        <ChevronRight size={14} />
+                      </button>
+                    </div>
+                  )}
                 </div>
-              </div>
+              )}
             </>
           )}
         </div>

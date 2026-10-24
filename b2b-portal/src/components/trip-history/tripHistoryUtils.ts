@@ -8,6 +8,7 @@ import type { TripExpense } from './tripHistoryTypes';
  * Formats a numeric value into INR currency representation (₹X,XXX.XX)
  */
 export function formatINR(amount: number): string {
+  if (isNaN(amount) || amount === null || amount === undefined) return '₹0.00';
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
@@ -17,34 +18,40 @@ export function formatINR(amount: number): string {
 }
 
 /**
- * Extracts approximate kilometers from routeBadge or returns a sensible default.
+ * Extracts approximate kilometers from routeBadge or returns '—' when not available.
  */
 export function getApproxKilometers(routeBadge?: string): string {
   if (routeBadge) {
     const match = routeBadge.match(/([\d.]+\s*km)/i);
-    if (match) return `${match[1]} approx`;
+    if (match) return `${match[1]}`;
   }
-  return '25.0 km approx';
+  return '—';
 }
 
 /**
- * Standardizes extraction of start time from origin.
+ * Standardizes extraction of start time from origin or returns '—'.
  */
-export function getStartTime(origin: { time?: string; label: string }): string {
+export function getStartTime(origin?: { time?: string; label?: string }): string {
+  if (!origin) return '—';
   if (origin.time) return `${origin.time} HRS`;
-  const match = origin.label.match(/\((\d{1,2}:\d{2})\)/);
-  if (match) return `${match[1]} HRS`;
-  return '14:22 HRS';
+  if (origin.label) {
+    const match = origin.label.match(/\((\d{1,2}:\d{2})\)/);
+    if (match) return `${match[1]} HRS`;
+  }
+  return '—';
 }
 
 /**
- * Standardizes extraction of end time from destination.
+ * Standardizes extraction of end time from destination or returns '—'.
  */
-export function getEndTime(destination: { time?: string; label: string }): string {
+export function getEndTime(destination?: { time?: string; label?: string }): string {
+  if (!destination) return '—';
   if (destination.time) return `${destination.time} HRS`;
-  const match = destination.label.match(/\((\d{1,2}:\d{2})\)/);
-  if (match) return `${match[1]} HRS`;
-  return '15:14 HRS';
+  if (destination.label) {
+    const match = destination.label.match(/\((\d{1,2}:\d{2})\)/);
+    if (match) return `${match[1]} HRS`;
+  }
+  return '—';
 }
 
 /**
@@ -58,7 +65,7 @@ export function calculateIncidentalExpenses(
   incidentalExpenses: TripExpense[];
   totalAmount: number;
 } {
-  const incidentalExpenses = expenses.filter(
+  const incidentalExpenses = (expenses || []).filter(
     (e) =>
       !e.label.toLowerCase().includes('base fare') &&
       !e.label.toLowerCase().includes('base rate') &&

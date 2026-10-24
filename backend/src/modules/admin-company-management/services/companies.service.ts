@@ -7,10 +7,10 @@
  */
 
 import crypto from 'node:crypto';
-import argon2 from 'argon2';
 import { logger } from '../../../shared/utils/logger.util.js';
 import { DuplicateError, NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
 import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
+import { IPasswordHasher, argon2PasswordHasher } from '../../../shared/security/index.js';
 import {
   ICompaniesService,
   ICompaniesRepository,
@@ -28,7 +28,8 @@ import {
 export class CompaniesService implements ICompaniesService {
   constructor(
     private readonly companiesRepository: ICompaniesRepository,
-    private readonly emailService: IEmailService = emailUtil
+    private readonly emailService: IEmailService = emailUtil,
+    private readonly passwordHasher: IPasswordHasher = argon2PasswordHasher,
   ) {}
 
   /**
@@ -52,11 +53,9 @@ export class CompaniesService implements ICompaniesService {
       throw new DuplicateError('Company', 'contactEmail', dto.contactEmail);
     }
 
-    // 2. Generate temporary password and hash using Argon2id
+    // 2. Generate temporary password and hash via injected IPasswordHasher
     const generatedPassword = this.generateCompanyPassword(dto.companyName);
-    const passwordHash = await argon2.hash(generatedPassword, {
-      type: argon2.argon2id,
-    });
+    const passwordHash = await this.passwordHasher.hash(generatedPassword);
 
     // 3. Persist company entity with isActive = false enforced
     const company = await this.companiesRepository.create({

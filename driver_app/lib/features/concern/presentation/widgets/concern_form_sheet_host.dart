@@ -12,17 +12,18 @@ import 'package:driver_app/features/concern/presentation/widgets/concern_sheet_s
 import 'package:driver_app/features/concern/presentation/widgets/concern_success_sheet.dart';
 import 'package:driver_app/features/concern/presentation/widgets/concern_trip_summary_card.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
-import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
 
 /// Shared modal presentation for concern form sheets.
 ///
 /// Returns `true` when the concern was submitted successfully.
+///
+/// Sheet result: `true` = success, [String] = failure message, else dismissed.
 Future<bool> showConcernFormSheet({
   required BuildContext context,
   required WidgetBuilder builder,
 }) async {
-  final submitted = await showModalBottomSheet<bool>(
+  final outcome = await showModalBottomSheet<Object>(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.surfaceCard,
@@ -33,9 +34,13 @@ Future<bool> showConcernFormSheet({
     ),
     builder: builder,
   );
-  if (submitted == true && context.mounted) {
+  if (!context.mounted) return false;
+  if (outcome == true) {
     await ConcernSuccessSheet.show(context);
     return true;
+  }
+  if (outcome is String) {
+    await ConcernSuccessSheet.showFailure(context, message: outcome);
   }
   return false;
 }
@@ -131,7 +136,7 @@ class _ConcernFormSheetHostState extends State<ConcernFormSheetHost> {
     if (!mounted) return;
 
     result.fold(
-      (failure) => AppSnackBar.error(context, failure.message),
+      (failure) => Navigator.pop(context, failure.message),
       (_) => Navigator.pop(context, true),
     );
   }

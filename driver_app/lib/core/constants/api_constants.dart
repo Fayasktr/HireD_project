@@ -72,4 +72,7 @@ class ApiConstants {
   /// `GET /driver/me/documents/{type}` — `PCC` | `PAN` | `AADHAAR` | `DRIVING_LICENCE`
   static String driverDocumentByType(String documentType) =>
       '$driverDocuments/$documentType';
+
+  /// `GET` / `PUT /driver/me/online-status` — Trips home Online/Offline toggle.
+  static const String driverOnlineStatus = '$driverMe/online-status';
 }

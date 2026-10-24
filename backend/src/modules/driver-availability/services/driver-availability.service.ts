@@ -23,7 +23,7 @@ export class DriverAvailabilityService implements IDriverAvailabilityService {
     const conflictingDate = dates.find((date) => assigned.has(date));
     if (conflictingDate) throw new BadRequestError(`Date ${conflictingDate} already has an assigned trip`);
     await this.repository.replaceUnavailableDates(driver.id, dates);
-    return this.response(driver.driverCode, dates, assignedDates);
+    return this.response(driver.id, driver.driverCode, dates, assignedDates);
   }
 
   async remove(driverId: string, date: string): Promise<DriverAvailabilityResponse> {
@@ -39,7 +39,7 @@ export class DriverAvailabilityService implements IDriverAvailabilityService {
       this.repository.findUnavailableDates(driverId),
       this.repository.findTripAssignedDates(driverId),
     ]);
-    return this.response(driver.driverCode, unavailableDates, tripAssignedDates);
+    return this.response(driver.id, driver.driverCode, unavailableDates, tripAssignedDates);
   }
 
   private async requireDriver(driverId: string): Promise<{ id: string; driverCode: string }> {
@@ -64,7 +64,17 @@ export class DriverAvailabilityService implements IDriverAvailabilityService {
     return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
   }
 
-  private response(driverId: string, unavailableDates: string[], tripAssignedDates: string[]): DriverAvailabilityResponse {
-    return { driverId, unavailableDates: [...unavailableDates].sort(), tripAssignedDates: [...tripAssignedDates].sort() };
+  private response(
+    driverId: string,
+    driverCode: string,
+    unavailableDates: string[],
+    tripAssignedDates: string[],
+  ): DriverAvailabilityResponse {
+    return {
+      driverId,
+      driverCode,
+      unavailableDates: [...unavailableDates].sort(),
+      tripAssignedDates: [...tripAssignedDates].sort(),
+    };
   }
 }

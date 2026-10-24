@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { DriverDetailsDocument, DriverDetailsRecord, UpdateDriverBankDetailsDto } from '../types/driver-details.types.js';
-import { CompletePassbookUploadDto } from '../../driver-onboarding/types/driver-onboarding.types.js';
+import { CompletePassbookUploadDto } from '../../../shared/driver-documents/index.js';
 
 export interface IDriverDetailsRepository {
   findById(driverId: string): Promise<DriverDetailsRecord | null>;

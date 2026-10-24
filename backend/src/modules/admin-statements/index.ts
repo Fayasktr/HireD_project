@@ -18,6 +18,8 @@ import { PrismaAdminStatementsRepository } from './repositories/admin-statements
 import { AdminStatementsService } from './services/admin-statements.service.js';
 import { AdminStatementsController } from './controllers/admin-statements.controller.js';
 import { createAdminStatementsRouter } from './routes/admin-statements.routes.js';
+import { StatementBillingCalculator } from './services/statement-billing-calculator.js';
+import { HtmlStatementInvoicePresenter } from './services/statement-invoice-presenter.js';
 import { IEmailService, emailUtil } from '../../shared/utils/email.util.js';
 
 export * from './types/admin-statements.types.js';
@@ -25,6 +27,8 @@ export * from './validations/admin-statements.validation.js';
 export * from './middlewares/admin-statements.middleware.js';
 export * from './repositories/admin-statements.repository.js';
 export * from './services/admin-statements.service.js';
+export * from './services/statement-billing-calculator.js';
+export * from './services/statement-invoice-presenter.js';
 export * from './controllers/admin-statements.controller.js';
 export * from './routes/admin-statements.routes.js';
 
@@ -48,7 +52,14 @@ export function createAdminStatementsModule(
       ? (dbClientOrRepository as IAdminStatementsRepository)
       : new PrismaAdminStatementsRepository(dbClientOrRepository as PrismaClient);
 
-  const service = new AdminStatementsService(repository, emailService);
+  const billingCalculator = new StatementBillingCalculator();
+  const invoicePresenter = new HtmlStatementInvoicePresenter();
+  const service = new AdminStatementsService(
+    repository,
+    emailService,
+    billingCalculator,
+    invoicePresenter
+  );
   const controller = new AdminStatementsController(service);
   const router = createAdminStatementsRouter(controller, authMiddleware);
 

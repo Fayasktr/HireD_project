@@ -1,4 +1,10 @@
-import { DriverDocumentRecord, DriverDocumentStatus, DriverDocumentType, DriverDocumentSide, DriverVehicleType } from '../../driver-onboarding/types/driver-onboarding.types.js';
+import {
+  DriverDocumentRecord,
+  DriverDocumentStatus,
+  DriverDocumentType,
+  DriverDocumentSide,
+  DriverVehicleType,
+} from '../../../shared/driver-documents/index.js';
 
 export interface DriverDetailsRecord {
   id: string;

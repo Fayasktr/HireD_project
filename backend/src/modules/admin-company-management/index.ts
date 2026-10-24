@@ -10,6 +10,7 @@ import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
 import { IEmailService, emailUtil } from '../../shared/utils/email.util.js';
+import { IPasswordHasher, argon2PasswordHasher } from '../../shared/security/index.js';
 import { ICompaniesRepository, ICompaniesService } from './types/companies.types.js';
 import { PrismaCompaniesRepository } from './repositories/companies.repository.js';
 import { CompaniesService } from './services/companies.service.js';
@@ -35,14 +36,15 @@ export type CompaniesModule = AdminCompanyManagementModule;
 
 export function createAdminCompanyManagementModule(
   dbClientOrRepository: PrismaClient | ICompaniesRepository = defaultPrisma,
-  emailService: IEmailService = emailUtil
+  emailService: IEmailService = emailUtil,
+  passwordHasher: IPasswordHasher = argon2PasswordHasher,
 ): AdminCompanyManagementModule {
   const repository =
     typeof (dbClientOrRepository as ICompaniesRepository).create === 'function'
       ? (dbClientOrRepository as ICompaniesRepository)
       : new PrismaCompaniesRepository(dbClientOrRepository as PrismaClient);
 
-  const service = new CompaniesService(repository, emailService);
+  const service = new CompaniesService(repository, emailService, passwordHasher);
   const controller = new CompaniesController(service);
   const router = createCompaniesRouter(controller);
 

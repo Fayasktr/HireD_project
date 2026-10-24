@@ -23,6 +23,8 @@ const envSchema = z.object({
   AWS_SESSION_TOKEN: z.string().min(1).optional(),
   S3_DRIVER_DOCUMENTS_BUCKET: z.string().min(3).optional(),
   S3_DRIVER_PROFILE_BUCKET: z.string().min(3).optional(),
+  /** Optional CDN/base URL for public profile objects; falls back to regional S3 URL when unset. */
+  CDN_BASE_URL: z.string().url().optional(),
   S3_SIGNED_URL_EXPIRES_IN: z.coerce.number().int().min(60).max(3600).default(900),
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
   SUPPORT_PHONE: z.string().regex(/^\+[1-9]\d{6,14}$/, 'SUPPORT_PHONE must be an E.164 phone number').default('+919847012345'),

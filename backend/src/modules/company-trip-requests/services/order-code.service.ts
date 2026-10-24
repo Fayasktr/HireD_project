@@ -2,8 +2,14 @@ import { OrderCodeConflictError } from '../../../shared/errors/app.error.js';
 import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
 import { CompanyTripRequestEntity, CreateOrderRepoInput } from '../types/company-trip-requests.types.js';
 
+export interface IOrderCodeGenerator {
+  createWithUniqueCode(
+    data: Omit<CreateOrderRepoInput, 'code'>
+  ): Promise<CompanyTripRequestEntity>;
+}
+
 /** Owns order-code generation and collision retries. */
-export class OrderCodeService {
+export class OrderCodeService implements IOrderCodeGenerator {
   constructor(private readonly repository: ICompanyTripRequestsRepository) {}
 
   public async createWithUniqueCode(

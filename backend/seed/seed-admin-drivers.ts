@@ -29,14 +29,18 @@ dotenv.config({ path: new URL('../.env', import.meta.url) });
 
 const prisma = new PrismaClient();
 
-const DUMMY_PASSWORD = 'DummySeed@2026';
+const defaultSeedPassword = 'DummySeed@2026';
 
 async function main() {
+  if (process.env.NODE_ENV !== 'development') {
+    throw new Error('Admin driver seed requires NODE_ENV=development.');
+  }
+
   console.log('========================================================================');
   console.log('Seeding Admin Driver Governance Test Fixtures (ADM-007 to ADM-011)...');
   console.log('========================================================================');
 
-  const passwordHash = await argon2.hash(DUMMY_PASSWORD, {
+  const passwordHash = await argon2.hash(process.env.SEED_ADMIN_PASSWORD ?? defaultSeedPassword, {
     type: argon2.argon2id,
     memoryCost: 65536,
     timeCost: 3,

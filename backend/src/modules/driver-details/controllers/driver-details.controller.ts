@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
 import { IDriverDetailsService } from '../services/driver-details.service.js';
-import { completePassbookUploadSchema, documentTypeSchema, passbookUploadUrlSchema } from '../../driver-onboarding/validations/driver-onboarding.validation.js';
+import { completePassbookUploadSchema, documentTypeSchema, passbookUploadUrlSchema } from '../../../shared/driver-documents/index.js';
 import { completeProfilePictureUploadSchema, requestProfilePictureUploadSchema, updateBankDetailsSchema } from '../validations/driver-details.validation.js';
 
 export class DriverDetailsController {

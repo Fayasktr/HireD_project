@@ -154,32 +154,6 @@ class InMemoryAuthRepository implements IAuthRepository {
     return count;
   }
 
-  // Anti-Brute-Force Lockout Tracker methods
-  private readonly lockoutAttempts = new Map<string, number>();
-
-  public async recordFailedAttempt(identifier: string): Promise<number> {
-    const key = identifier.toLowerCase().trim();
-    const current = (this.lockoutAttempts.get(key) || 0) + 1;
-    this.lockoutAttempts.set(key, current);
-    return current;
-  }
-
-  public async getFailedAttempts(identifier: string): Promise<number> {
-    const key = identifier.toLowerCase().trim();
-    return this.lockoutAttempts.get(key) || 0;
-  }
-
-  public async isLocked(identifier: string): Promise<{ locked: boolean; retryAfterSeconds: number }> {
-    const count = await this.getFailedAttempts(identifier);
-    if (count >= 5) {
-      return { locked: true, retryAfterSeconds: 900 };
-    }
-    return { locked: false, retryAfterSeconds: 0 };
-  }
-
-  public async resetFailedAttempts(identifier: string): Promise<void> {
-    this.lockoutAttempts.delete(identifier.toLowerCase().trim());
-  }
 }
 
 describe('Dependency Inversion & Repository Pattern Validation', () => {

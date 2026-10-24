@@ -9,9 +9,9 @@
 import { PrismaClient, Prisma } from '@prisma/client';
 import {
   IAdminTelemetryRepository,
+  LiveTripDelayInput,
   LiveTripRecord,
   LiveTripsQueryDto,
-  LiveTripsSummaryDto,
 } from '../types/admin-telemetry.types.js';
 
 export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository {
@@ -74,7 +74,8 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
   public async findLiveTrips(query: LiveTripsQueryDto): Promise<{
     records: LiveTripRecord[];
     total: number;
-    summary: LiveTripsSummaryDto;
+    summary: { totalOngoing: number; totalAssigned: number; totalWithConcerns: number };
+    delayInputs: LiveTripDelayInput[];
   }> {
     const where = this.buildWhereClause(query);
     const page = query.page ?? 1;
@@ -140,8 +141,8 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       },
     };
 
-    // Execute queries in parallel
-    const [records, total, totalOngoing, totalAssigned, totalWithConcerns] = await Promise.all([
+    // Execute queries in parallel — delayInputs are unpaginated so summary.totalDelayed is accurate
+    const [records, total, totalOngoing, totalAssigned, totalWithConcerns, delayInputs] = await Promise.all([
       this.prisma.trip.findMany({
         where,
         orderBy,
@@ -158,23 +159,16 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
           concernPending: true,
         },
       }),
+      this.prisma.trip.findMany({
+        where: { status: { in: ['ONGOING', 'ASSIGNED'] } },
+        select: {
+          status: true,
+          startedAt: true,
+          scheduledAt: true,
+          etaMinutes: true,
+        },
+      }),
     ]);
-
-    // Calculate delayed ongoing trips
-    const now = Date.now();
-    let totalDelayed = 0;
-    for (const record of records) {
-      if (record.status === 'ONGOING' && record.startedAt) {
-        const elapsedMinutes = Math.floor((now - new Date(record.startedAt).getTime()) / 60000);
-        if (elapsedMinutes > record.etaMinutes) {
-          totalDelayed++;
-        }
-      } else if (record.status === 'ASSIGNED' && record.scheduledAt) {
-        if (new Date(record.scheduledAt).getTime() < now) {
-          totalDelayed++;
-        }
-      }
-    }
 
     return {
       records: records as unknown as LiveTripRecord[],
@@ -183,8 +177,8 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
         totalOngoing,
         totalAssigned,
         totalWithConcerns,
-        totalDelayed,
       },
+      delayInputs,
     };
   }
 

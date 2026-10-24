@@ -1,10 +1,14 @@
 import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/errors/app.error.js';
 import { randomUUID } from 'node:crypto';
-import { DriverDocumentStorage } from '../../driver-onboarding/services/s3-document-storage.service.js';
-import { DriverDocumentType, REQUIRED_DOCUMENTS } from '../../driver-onboarding/types/driver-onboarding.types.js';
+import type { DriverDocumentStorage } from '../../../shared/storage/private-object-storage.js';
+import {
+  CompletePassbookUploadDto,
+  DriverDocumentType,
+  REQUIRED_DOCUMENTS,
+  UploadUrlResult,
+} from '../../../shared/driver-documents/index.js';
 import { IDriverDetailsRepository } from '../repositories/driver-details.repository.js';
 import { CompleteProfilePictureUploadDto, DriverBankDetails, DriverDetailsDocument, DriverDocumentDetails, DriverPersonalInfo, DriverVehicleInfo, ProfilePictureUploadUrl, RequestProfilePictureUploadDto, UpdateDriverBankDetailsDto } from '../types/driver-details.types.js';
-import { CompletePassbookUploadDto, UploadUrlResult } from '../../driver-onboarding/types/driver-onboarding.types.js';
 import { DriverProfileImageStorage } from './s3-profile-image-storage.service.js';
 
 const ALLOWED_PROFILE_IMAGE_CONTENT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);

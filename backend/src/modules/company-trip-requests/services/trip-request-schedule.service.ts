@@ -2,8 +2,18 @@ import { BadRequestError, VehicleAlreadyRequestedError } from '../../../shared/e
 import { parseLocalSchedule } from '../../../shared/utils/schedule-date.util.js';
 import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
 
+export interface ITripRequestSchedule {
+  parse(date: string, time: string): Date;
+  ensureVehicleIsAvailable(
+    companyId: string,
+    vehicleId: string,
+    scheduledAt: Date,
+    excludeRequestId?: string
+  ): Promise<void>;
+}
+
 /** Owns trip-request scheduling rules independently of the request use case. */
-export class TripRequestScheduleService {
+export class TripRequestScheduleService implements ITripRequestSchedule {
   constructor(private readonly repository: ICompanyTripRequestsRepository) {}
 
   public parse(date: string, time: string): Date {

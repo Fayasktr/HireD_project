@@ -5,6 +5,7 @@ import { createApp } from '../../src/app.js';
 import { companyTokenService } from '../../src/modules/company-auth/services/company-token.service.js';
 import {
   CompanyVehicleRecord,
+  CompanyVehicleDeletionResult,
   CreateCompanyVehicleDto,
   ListCompanyVehiclesQuery,
   UpdateCompanyVehicleDto,
@@ -14,6 +15,7 @@ import type { ICompanyVehiclesRepository } from '../../src/modules/company-vehic
 
 class InMemoryCompanyVehiclesRepository implements ICompanyVehiclesRepository {
   private readonly vehicles = new Map<string, CompanyVehicleRecord>();
+  private readonly vehiclesWithActiveTrips = new Set<string>();
 
   async create(companyId: string, vehicle: CreateCompanyVehicleDto): Promise<CompanyVehicleRecord> {
     if ([...this.vehicles.values()].some((item) => item.registrationNumber === vehicle.registrationNumber)) {
@@ -52,11 +54,16 @@ class InMemoryCompanyVehiclesRepository implements ICompanyVehiclesRepository {
     return updated;
   }
 
-  async softDelete(companyId: string, id: string): Promise<boolean> {
+  markActiveTrip(vehicleId: string): void {
+    this.vehiclesWithActiveTrips.add(vehicleId);
+  }
+
+  async softDelete(companyId: string, id: string): Promise<CompanyVehicleDeletionResult> {
     const existing = this.vehicles.get(id);
-    if (!existing || existing.companyId !== companyId || existing.deletedAt !== null) return false;
+    if (!existing || existing.companyId !== companyId || existing.deletedAt !== null) return 'not_found';
+    if (this.vehiclesWithActiveTrips.has(id)) return 'active_trip';
     this.vehicles.set(id, { ...existing, deletedAt: new Date(), updatedAt: new Date() });
-    return true;
+    return 'deleted';
   }
 }
 
@@ -72,10 +79,12 @@ describe('Company vehicles API routes', () => {
   };
   let app: ReturnType<typeof createApp>;
   let token: string;
+  let repository: InMemoryCompanyVehiclesRepository;
 
   beforeEach(async () => {
+    repository = new InMemoryCompanyVehiclesRepository();
     app = createApp({
-      customCompanyVehiclesModule: createCompanyVehiclesModule(new InMemoryCompanyVehiclesRepository()),
+      customCompanyVehiclesModule: createCompanyVehiclesModule(repository),
     });
     token = await companyTokenService.issueAccessToken(companyId, 'Apex Logistics');
   });
@@ -185,6 +194,30 @@ describe('Company vehicles API routes', () => {
       .delete(`/api/v1/company/vehicles/${id}`)
       .set('Authorization', `Bearer ${token}`);
     expect(deletedAgain.status).toBe(404);
+  });
+
+  it('does not delete a vehicle with an assigned or ongoing trip', async () => {
+    const created = await request(app)
+      .post('/api/v1/company/vehicles')
+      .set('Authorization', `Bearer ${token}`)
+      .send(payload);
+    const id = created.body.data.vehicle.id;
+    repository.markActiveTrip(id);
+
+    const deleted = await request(app)
+      .delete(`/api/v1/company/vehicles/${id}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(deleted.status).toBe(409);
+    expect(deleted.body.error).toMatchObject({
+      code: 'CONFLICT',
+      message: 'Vehicle cannot be deleted while it has an assigned or ongoing trip',
+    });
+
+    const listed = await request(app)
+      .get('/api/v1/company/vehicles')
+      .set('Authorization', `Bearer ${token}`);
+    expect(listed.body.data.vehicles).toHaveLength(1);
   });
 
   it('rejects unexpected payload fields', async () => {

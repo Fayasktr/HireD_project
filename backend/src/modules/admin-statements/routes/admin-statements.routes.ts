@@ -23,6 +23,7 @@ import {
   signOffStatementSchema,
   verifyStatementSchema,
   publishStatementSchema,
+  settleBankPaymentSchema,
 } from '../validations/admin-statements.validation.js';
 
 export function createAdminStatementsRouter(
@@ -93,6 +94,16 @@ export function createAdminStatementsRouter(
     validateParams(statementIdParamSchema),
     validateBody(publishStatementSchema),
     (req, res, next) => controller.publishStatement(req, res, next)
+  );
+
+  // ADM-033: Record External B2B Bank Payment & UTR Settlement Desk
+  router.post(
+    '/:id/settle-bank-payment',
+    authMiddleware,
+    honeypotTrap,
+    validateParams(statementIdParamSchema),
+    validateBody(settleBankPaymentSchema),
+    (req, res, next) => controller.settleBankPayment(req, res, next)
   );
 
   return router;

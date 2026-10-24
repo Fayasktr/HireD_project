@@ -89,7 +89,10 @@ export class CompanyTripRequestsController {
 
       sendSuccess(
         res,
-        { tripRequest: result.toJSON() },
+        {
+          tripRequest: result.toJSON(),
+          order: result.toJSON(),
+        },
         'Your driver request has been sent. We will update you when a driver is assigned.',
         201
       );
@@ -119,6 +122,7 @@ export class CompanyTripRequestsController {
         res,
         {
           tripRequests: result.items.map((item) => this.toListItem(item)),
+          orders: result.items.map((item) => item.toJSON()),
           pagination: {
             total: result.total,
             page: result.page,
@@ -181,6 +185,8 @@ export class CompanyTripRequestsController {
         res,
         {
           drafts: result.items.map((item) => item.toJSON()),
+          orders: result.items.map((item) => item.toJSON()),
+          tripRequests: result.items.map((item) => item.toJSON()),
           pagination: {
             total: result.total,
             page: result.page,
@@ -405,6 +411,84 @@ export class CompanyTripRequestsController {
         next(error);
       } else {
         sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // track order live stepper and telemetry
+  public async trackOrder(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const { id } = req.params;
+      const tracking = await this.service.trackOrder(companyId, id);
+
+      sendSuccess(
+        res,
+        { tracking },
+        'Order tracking telemetry retrieved successfully.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
+  // retrieve 4-digit delivery OTP for active in-transit order (CMP-007 / US-057)
+  public async getOrderDeliveryOtp(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const { id } = req.params;
+      const result = await this.service.getOrderDeliveryOtp(companyId, id);
+
+      sendSuccess(
+        res,
+        result,
+        'Delivery OTP retrieved successfully.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
+  // cancel order with tiered fee calculation (CMP-008 / US-064)
+  public async cancelOrder(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const { id } = req.params;
+      const result = await this.service.cancelOrder(companyId, id, req.body);
+
+      sendSuccess(
+        res,
+        result,
+        'Order cancelled successfully.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
       }
     }
   }

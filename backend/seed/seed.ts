@@ -1,33 +1,45 @@
-import argon2 from 'argon2';
-import bcrypt from 'bcryptjs';
-import dotenv from 'dotenv';
-import {
-  ConcernReason, ConcernStatus, ConcernType, DriverDocumentSide, DriverDocumentStatus,
-  DriverDocumentType, OrderSource, OrderStatus, PrismaClient, Role, UserStatus,
-  TripClosedBy, TripExpenseType, TripOutcome, TripPayoutStatus, TripStatus,
-} from '@prisma/client';
+// ==============================================================================
+// Shared Development Database Seeder
+// Seeds idempotent realistic data for local development & manual endpoint verification
+// ==============================================================================
 
-dotenv.config({ path: new URL('../.env', import.meta.url) });
+import {
+  PrismaClient,
+  Role,
+  UserStatus,
+  DriverStatus,
+  TripStatus,
+  TripOutcome,
+  TripClosedBy,
+  TripPayoutStatus,
+  OrderStatus,
+  OrderSource,
+  DriverDocumentType,
+  DriverDocumentSide,
+  DriverDocumentStatus,
+  ConcernType,
+  ConcernReason,
+  ConcernStatus,
+  TripExpenseType,
+} from '@prisma/client';
+import bcrypt from 'bcrypt';
+import argon2 from 'argon2';
 
 const prisma = new PrismaClient();
-const demoDomain = 'seed.hired.local';
-const demoCompanyName = 'Seed Active Logistics';
-const seedCompanyEmail = 'venkiteshns2001@gmail.com';
-const dummySeedPassword = 'DummySeed@2026';
-const dummyCompanyPassword = 'DummyCompany@2026';
-const driverCode = (number: number) => `DRV-DRIVER${number}-001`;
-const driverEmail = (number: number) => `driver${number}@${demoDomain}`;
-const driverPhone = (number: number) => `+9199000000${String(number).padStart(2, '0')}`;
-const tripCode = (number: number) => `DRIVER${number}-TRIP-001`;
-const orderCode = (number: number) => `DRIVER${number}-ORDER-001`;
 
-type DemoDriver = {
-  number: number;
-  status: 'ACTIVE' | 'PENDING_ONBOARDING' | 'SUSPENDED';
-  vehicleType: string;
-  vehicleNumber: string;
-  vehicleModel: string;
-};
+const demoDomain = 'seed.hired.local';
+const demoCompanyName = 'Apex Freight Logistics';
+const seedCompanyEmail = 'client.partner@seed.hired.local';
+const dummySeedPassword = 'Password@123';
+const dummyCompanyPassword = 'Company@123';
+
+function driverCode(n: number): string {
+  return `DRV-${String(n).padStart(4, '0')}`;
+}
+
+function tripCode(n: number): string {
+  return `TRP-${String(n).padStart(4, '0')}`;
+}
 
 const demoDrivers: DemoDriver[] = [
   { number: 1, status: 'ACTIVE', vehicleType: 'CAR', vehicleNumber: 'KA01AB1234', vehicleModel: 'Toyota Etios' },
@@ -38,15 +50,24 @@ const demoDrivers: DemoDriver[] = [
   { number: 6, status: 'SUSPENDED', vehicleType: 'CAR', vehicleNumber: 'KA06KL6789', vehicleModel: 'Honda Amaze' },
 ];
 
-async function ensureDriver(input: DemoDriver, passwordHash: string) {
+function orderCode(n: number): string {
+  return `ORD-${String(n).padStart(4, '0')}`;
+}
+
+async function ensureDriver(
+  input: {
+    driverCode: string; name: string; phone: string; district: string;
+    vehicleType: string; vehicleNumber: string; vehicleModel: string; status: DriverStatus;
+  },
+  passwordHash: string
+) {
   return prisma.driver.upsert({
-    where: { driverCode: driverCode(input.number) },
-    // Do not overwrite data changed through the shared development URL.
-    update: {},
+    where: { driverCode: input.driverCode },
+    update: { status: input.status, passwordHash },
     create: {
-      driverCode: driverCode(input.number), fullName: `Demo Driver ${input.number}`,
-      email: driverEmail(input.number), phone: driverPhone(input.number), passwordHash,
-      district: 'Bengaluru Urban', pincode: '560001', locality: 'Koramangala',
+      driverCode: input.driverCode, name: input.name,
+      email: `${input.driverCode.toLowerCase()}@${demoDomain}`,
+      phone: input.phone, passwordHash, district: input.district,
       vehicleType: input.vehicleType, vehicleNumber: input.vehicleNumber,
       vehicleModel: input.vehicleModel, status: input.status,
     },
@@ -54,16 +75,47 @@ async function ensureDriver(input: DemoDriver, passwordHash: string) {
 }
 
 async function ensureOrder(input: {
-  number: number; companyId: string; scheduledAt: Date; pickupAddress: string; pickupLatitude: number;
-  pickupLongitude: number; dropAddress: string; dropLatitude: number; dropLongitude: number;
-  vehicleNeeded: string; contactName: string; contactPhone: string; notes: string;
-  distanceKm: number; etaMinutes: number;
+  number?: number;
+  code?: string;
+  status?: OrderStatus;
+  companyId?: string | null;
+  scheduledAt: Date;
+  pickupAddress: string;
+  pickupLatitude: number;
+  pickupLongitude: number;
+  dropAddress: string;
+  dropLatitude: number;
+  dropLongitude: number;
+  vehicleNeeded: string;
+  contactName: string;
+  contactPhone: string;
+  notes: string;
+  distanceKm: number;
+  etaMinutes: number;
+  cancellationFee?: number | null;
+  cancellationReason?: string | null;
+  cancelledAt?: Date | null;
+  cancelledBy?: string | null;
 }) {
+  const code = input.code ?? orderCode(input.number ?? 1);
+  const status = input.status ?? OrderStatus.ACCEPTED;
   const { number, ...order } = input;
   const savedOrder = await prisma.order.upsert({
-    where: { code: orderCode(number) },
-    update: { companyId: order.companyId },
-    create: { code: orderCode(number), status: OrderStatus.ACCEPTED, source: OrderSource.B2B_PORTAL, ...order },
+    where: { code },
+    update: {
+      status,
+      companyId: input.companyId,
+      cancellationFee: input.cancellationFee,
+      cancellationReason: input.cancellationReason,
+      cancelledAt: input.cancelledAt,
+      cancelledBy: input.cancelledBy,
+    },
+    create: {
+      code,
+      status,
+      source: OrderSource.B2B_PORTAL,
+      ...order,
+    },
   });
 
   // Seed inputs always include these fields, even though persisted orders may be nullable.
@@ -97,20 +149,47 @@ async function main() {
   const adminPasswordHash = await bcrypt.hash(adminPassword, 12);
   const companyPasswordHash = await argon2.hash(dummyCompanyPassword, { type: argon2.argon2id });
 
+  // 1. Primary B2B Partner Company
   const company = await prisma.company.upsert({
     where: { contactEmail: seedCompanyEmail },
-    // Do not overwrite data changed through the shared development URL.
-    update: {},
+    update: {
+      passwordHash: companyPasswordHash,
+      isActive: true,
+      mustChangePassword: false,
+    },
     create: {
-      companyName: 'Venkitesh Logistics',
+      companyName: 'Apex Freight Logistics Ltd',
       contactPerson: 'Venkitesh N S',
       contactEmail: seedCompanyEmail,
       contactPhone: '+919900000090',
-      address: 'Koramangala, Bengaluru, Karnataka 560034',
-      notes: 'Development seed company account.',
+      address: 'Plot 42, KINFRA Hi-Tech Park, Kalamassery, Kochi',
+      notes: 'Primary B2B Development Seed Partner Account.',
       passwordHash: companyPasswordHash,
       driverSplitPercent: 80,
       companySplitPercent: 20,
+      isActive: true,
+      mustChangePassword: false,
+    },
+  });
+
+  // 2. Secondary Foreign Partner Company (for multi-tenant isolation testing)
+  const foreignCompany = await prisma.company.upsert({
+    where: { contactEmail: 'foreign.partner@seed.hired.local' },
+    update: {
+      passwordHash: companyPasswordHash,
+      isActive: true,
+      mustChangePassword: false,
+    },
+    create: {
+      companyName: 'BlueDart Express Logistics',
+      contactPerson: 'Rahul Sharma',
+      contactEmail: 'foreign.partner@seed.hired.local',
+      contactPhone: '+919900000091',
+      address: 'Indiranagar, Bengaluru, Karnataka 560038',
+      notes: 'Secondary seed company account for multi-tenant isolation testing.',
+      passwordHash: companyPasswordHash,
+      driverSplitPercent: 85,
+      companySplitPercent: 15,
       isActive: true,
       mustChangePassword: false,
     },
@@ -124,16 +203,35 @@ async function main() {
     create: { email, passwordHash: adminPasswordHash, role, status: UserStatus.ACTIVE },
   })));
 
+  const demoDrivers = [
+    { driverCode: driverCode(1), name: 'Aarav Sharma', phone: '+919900000001', district: 'Bengaluru Urban', vehicleType: 'Sedan', vehicleNumber: 'KA-01-AB-1001', vehicleModel: 'Maruti Dzire', status: DriverStatus.ACTIVE },
+    { driverCode: driverCode(2), name: 'Vihaan Verma', phone: '+919900000002', district: 'Bengaluru Urban', vehicleType: 'SUV', vehicleNumber: 'KA-01-AB-1002', vehicleModel: 'Toyota Innova', status: DriverStatus.ACTIVE },
+    { driverCode: driverCode(3), name: 'Aditya Nair', phone: '+919900000003', district: 'Bengaluru Urban', vehicleType: 'Mini Truck', vehicleNumber: 'KA-01-AB-1003', vehicleModel: 'Tata Ace', status: DriverStatus.ACTIVE },
+    { driverCode: driverCode(4), name: 'Sai Krishna', phone: '+919900000004', district: 'Bengaluru Rural', vehicleType: 'Sedan', vehicleNumber: 'KA-01-AB-1004', vehicleModel: 'Hyundai Aura', status: DriverStatus.ACTIVE },
+    { driverCode: driverCode(5), name: 'Mohammed Riyas', phone: '+919900000005', district: 'Bengaluru Urban', vehicleType: 'Hatchback', vehicleNumber: 'KA-01-AB-1005', vehicleModel: 'Maruti WagonR', status: DriverStatus.PENDING_ONBOARDING },
+    { driverCode: driverCode(6), name: 'Rohan Joshi', phone: '+919900000006', district: 'Bengaluru Urban', vehicleType: 'SUV', vehicleNumber: 'KA-01-AB-1006', vehicleModel: 'Mahindra XUV700', status: DriverStatus.SUSPENDED },
+  ];
+
   const [driver1, driver2, driver3] = await Promise.all(demoDrivers.map((driver) => ensureDriver(driver, passwordHash)));
   const now = new Date();
 
   // Driver 1: active ongoing trip — expense, OTP, close-trip, and emergency-concern testing.
   const driver1Order = await ensureOrder({
-    number: 1, companyId: company.id, scheduledAt: new Date(now.getTime() - 90 * 60_000),
-    pickupAddress: 'Koramangala 5th Block, Bengaluru', pickupLatitude: 12.9352, pickupLongitude: 77.6245,
-    dropAddress: 'Kempegowda International Airport, Bengaluru', dropLatitude: 13.1986, dropLongitude: 77.7066,
-    vehicleNeeded: 'Sedan', contactName: 'Demo Contact One', contactPhone: '+919900000081',
-    notes: 'Ongoing demo trip for expense and close-trip testing.', distanceKm: 42.5, etaMinutes: 85,
+    number: 1,
+    companyId: company.id,
+    scheduledAt: new Date(now.getTime() - 90 * 60_000),
+    pickupAddress: 'Koramangala 5th Block, Bengaluru',
+    pickupLatitude: 12.9352,
+    pickupLongitude: 77.6245,
+    dropAddress: 'Kempegowda International Airport, Bengaluru',
+    dropLatitude: 13.1986,
+    dropLongitude: 77.7066,
+    vehicleNeeded: 'Sedan',
+    contactName: 'Demo Contact One',
+    contactPhone: '+919900000081',
+    notes: 'Ongoing demo trip for expense, live tracking stepper, and cancellation fee testing.',
+    distanceKm: 42.5,
+    etaMinutes: 85,
   });
   const driver1Trip = await prisma.trip.upsert({
     where: { code: tripCode(1) }, update: {},
@@ -213,11 +311,21 @@ async function main() {
   // Driver 3: completed trip — history, wallet, expense, and resolved-concern testing.
   const completedAt = new Date(now.getTime() - 2 * 24 * 60 * 60_000);
   const driver3Order = await ensureOrder({
-    number: 3, companyId: company.id, scheduledAt: new Date(completedAt.getTime() - 75 * 60_000),
-    pickupAddress: 'Whitefield Main Road, Bengaluru', pickupLatitude: 12.9698, pickupLongitude: 77.7499,
-    dropAddress: 'MG Road Metro Station, Bengaluru', dropLatitude: 12.9757, dropLongitude: 77.6068,
-    vehicleNeeded: 'Mini Truck', contactName: 'Demo Contact Three', contactPhone: '+919900000083',
-    notes: 'Completed demo trip for wallet and history testing.', distanceKm: 18.6, etaMinutes: 50,
+    number: 3,
+    companyId: company.id,
+    scheduledAt: new Date(completedAt.getTime() - 75 * 60_000),
+    pickupAddress: 'Whitefield Main Road, Bengaluru',
+    pickupLatitude: 12.9698,
+    pickupLongitude: 77.7499,
+    dropAddress: 'MG Road Metro Station, Bengaluru',
+    dropLatitude: 12.9757,
+    dropLongitude: 77.6068,
+    vehicleNeeded: 'Mini Truck',
+    contactName: 'Demo Contact Three',
+    contactPhone: '+919900000083',
+    notes: 'Completed demo trip for wallet and history testing.',
+    distanceKm: 18.6,
+    etaMinutes: 50,
   });
   const driver3Trip = await prisma.trip.upsert({
     where: { code: tripCode(3) }, update: {},
@@ -236,6 +344,70 @@ async function main() {
       outcome: TripOutcome.COMPLETED, closedBy: TripClosedBy.DRIVER,
       payoutStatus: TripPayoutStatus.CREDITED, walletCreditAmount: 855, payoutCreditedAt: completedAt,
     },
+  });
+
+  // Demo Order 4: Freshly received booking (pre-dispatch, unassigned, free cancellation)
+  const receivedOrder = await ensureOrder({
+    code: 'ORD-DEMO-RECEIVED-001',
+    status: OrderStatus.RECEIVED,
+    companyId: company.id,
+    scheduledAt: new Date(now.getTime() + 60 * 60_000),
+    pickupAddress: 'Hebbal Flyover, Bengaluru',
+    pickupLatitude: 13.0358,
+    pickupLongitude: 77.597,
+    dropAddress: 'Whitefield ITPL, Bengaluru',
+    dropLatitude: 12.9855,
+    dropLongitude: 77.7314,
+    vehicleNeeded: 'Sedan',
+    contactName: 'Rajesh Kumar',
+    contactPhone: '+919900000084',
+    notes: 'Pre-dispatch booking demo order (status RECEIVED, zero cancellation fee).',
+    distanceKm: 25.0,
+    etaMinutes: 60,
+  });
+
+  // Demo Order 5: Cancelled booking with recorded fee
+  const cancelledOrder = await ensureOrder({
+    code: 'ORD-DEMO-CANCELLED-001',
+    status: OrderStatus.CANCELLED,
+    companyId: company.id,
+    scheduledAt: new Date(now.getTime() - 3 * 60 * 60_000),
+    pickupAddress: 'Jayanagar 4th Block, Bengaluru',
+    pickupLatitude: 12.9299,
+    pickupLongitude: 77.5824,
+    dropAddress: 'Bannerghatta Road, Bengaluru',
+    dropLatitude: 12.8943,
+    dropLongitude: 77.5986,
+    vehicleNeeded: 'Hatchback',
+    contactName: 'Sneha Rao',
+    contactPhone: '+919900000085',
+    notes: 'Cancelled order demo with recorded fee.',
+    distanceKm: 12.0,
+    etaMinutes: 35,
+    cancellationFee: 250,
+    cancellationReason: 'Client cancelled after vehicle dispatch.',
+    cancelledAt: new Date(now.getTime() - 2 * 60 * 60_000),
+    cancelledBy: 'B2B_COMPANY',
+  });
+
+  // Demo Order 6: Foreign company order for multi-tenant isolation verification
+  const foreignOrder = await ensureOrder({
+    code: 'ORD-FOREIGN-001',
+    status: OrderStatus.ACCEPTED,
+    companyId: foreignCompany.id,
+    scheduledAt: new Date(now.getTime() - 30 * 60_000),
+    pickupAddress: 'MG Road Metro Station, Bengaluru',
+    pickupLatitude: 12.9757,
+    pickupLongitude: 77.6068,
+    dropAddress: 'Marathahalli Bridge, Bengaluru',
+    dropLatitude: 12.9569,
+    dropLongitude: 77.7011,
+    vehicleNeeded: 'SUV',
+    contactName: 'Foreign Partner Client',
+    contactPhone: '+919900000086',
+    notes: 'Order belonging to BlueDart Express Logistics for multi-tenant isolation testing.',
+    distanceKm: 15.0,
+    etaMinutes: 40,
   });
 
   const existingConcern = await prisma.concern.findFirst({
@@ -285,21 +457,31 @@ async function main() {
     },
   })));
 
-  console.log('Shared development seed is ready.');
+  console.log('========================================================================');
+  console.log('Shared Development Seed Successfully Applied');
+  console.log('========================================================================');
   console.table([
-    { driver: 'Driver 1', scenario: 'Active: ongoing trip, OTP 123456' },
-    { driver: 'Driver 2', scenario: 'Active: assigned trip' },
-    { driver: 'Driver 3', scenario: 'Active: completed trip, history, wallet, expense' },
-    { driver: 'Driver 4', scenario: 'Active: no trips (empty state)' },
-    { driver: 'Driver 5', scenario: 'Pending onboarding' },
-    { driver: 'Driver 6', scenario: 'Suspended login' },
-    { driver: 'Admin users', scenario: 'Super admin and normal admin (DISPATCHER role)' },
-    { driver: 'Company', scenario: `Active company account: ${seedCompanyEmail}` },
-    { driver: 'B2B lifecycle', scenario: `${b2bReceivedOrder.code} received; ${b2bAcceptedOrder.code} accepted; ${b2bAssignedOrder.code} assigned` },
+    { entity: 'Primary Company', id: company.id, credentials: `${seedCompanyEmail} / ${dummyCompanyPassword}` },
+    { entity: 'Foreign Company', id: foreignCompany.id, credentials: `foreign.partner@seed.hired.local / ${dummyCompanyPassword}` },
+    { entity: 'Super Admin', id: 'admin@seed.hired.local', credentials: `admin@seed.hired.local / ${dummySeedPassword}` },
+    { entity: 'Driver 1', id: driver1.id, credentials: `driver1@seed.hired.local / ${dummySeedPassword}` },
+    { entity: 'Driver 2', id: driver2.id, credentials: `driver2@seed.hired.local / ${dummySeedPassword}` },
+    { entity: 'Driver 3', id: driver3.id, credentials: `driver3@seed.hired.local / ${dummySeedPassword}` },
   ]);
-  console.log(`All demo-driver emails use @${demoDomain}.`);
-  console.log(`Company seed password (dummy): ${dummyCompanyPassword}`);
-  console.log(`Driver 1 trip ID: ${driver1Trip.id}; Driver 2 trip ID: ${driver2Trip.id}.`);
+
+  console.log('\n--- B2B Seed Orders for Manual Testing ---');
+  console.table([
+    { code: driver1Order.code, id: driver1Order.id, status: driver1Order.status, trip: 'ONGOING', otp: '123456', cancelFee: '₹250' },
+    { code: driver2Order.code, id: driver2Order.id, status: driver2Order.status, trip: 'ASSIGNED', otp: '639427', cancelFee: '₹0' },
+    { code: driver3Order.code, id: driver3Order.id, status: driver3Order.status, trip: 'CLOSED', otp: 'N/A', cancelFee: 'N/A' },
+    { code: receivedOrder.code, id: receivedOrder.id, status: receivedOrder.status, trip: 'NONE', otp: 'N/A', cancelFee: '₹0' },
+    { code: cancelledOrder.code, id: cancelledOrder.id, status: cancelledOrder.status, trip: 'NONE', otp: 'N/A', cancelFee: '₹250 (CANCELLED)' },
+    { code: foreignOrder.code, id: foreignOrder.id, status: foreignOrder.status, trip: 'NONE', otp: 'N/A', cancelFee: 'Foreign tenant (IDOR test)' },
+  ]);
+  console.log(`Driver 1 Trip ID: ${driver1Trip.id}`);
+  console.log(`Driver 2 Trip ID: ${driver2Trip.id}`);
+  console.log(`Driver 3 Trip ID: ${driver3Trip.id}`);
+  console.log('========================================================================\n');
 }
 
 main()

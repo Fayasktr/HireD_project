@@ -8,12 +8,19 @@ import {
   OrderStatus,
   OrderSource,
   CompanyTripRequestProps,
+  OrderTrackingDetails,
+  OrderTrackingStep,
+  OrderDriverInfo,
+  OrderTelemetryInfo,
+  CancelOrderRepoInput,
+  OrderCancellationResult,
 } from '../../src/modules/company-trip-requests/index.js';
 import { formatLocalDate } from '../../src/shared/utils/schedule-date.util.js';
 
 // in-memory repository for tests
 export class InMemoryCompanyTripRequestsRepository implements ICompanyTripRequestsRepository {
   public store = new Map<string, CompanyTripRequestProps>();
+  public trips = new Map<string, any>();
 
   // map props to domain entity
   private toDomain(props: CompanyTripRequestProps): CompanyTripRequestEntity {
@@ -51,8 +58,8 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       contactName: data.contactName ?? null,
       contactPhone: data.contactPhone ?? null,
       notes: data.notes ?? null,
-      distanceKm: null,
-      etaMinutes: null,
+      distanceKm: (data as any).distanceKm ?? null,
+      etaMinutes: (data as any).etaMinutes ?? null,
       assignment: null,
       createdAt: now,
       updatedAt: now,
@@ -66,6 +73,18 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
   public async findById(id: string): Promise<CompanyTripRequestEntity | null> {
     const record = this.store.get(id);
     if (!record) {
+      return null;
+    }
+    return this.toDomain(record);
+  }
+
+  // find order by id strictly scoped to company id (OWASP ASVS IDOR defense)
+  public async findByIdAndCompanyId(
+    id: string,
+    companyId: string
+  ): Promise<CompanyTripRequestEntity | null> {
+    const record = this.store.get(id);
+    if (!record || record.companyId !== companyId) {
       return null;
     }
     return this.toDomain(record);
@@ -117,7 +136,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       [OrderStatus.ONGOING]: 0,
       [OrderStatus.REJECTED]: 0,
       [OrderStatus.CANCELLED]: 0,
-      COMPLETED: 0,
+      [OrderStatus.COMPLETED]: 0,
     };
     for (const item of baseItems) {
       if (item.status in statusCounts) {
@@ -131,6 +150,17 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     let items = [...baseItems];
     if (options.status && !isDraftQuery) {
       items = items.filter((r) => r.status === options.status);
+    }
+
+    if (options.search) {
+      const term = options.search.trim().toLowerCase();
+      items = items.filter(
+        (r) =>
+          (r.code && r.code.toLowerCase().includes(term)) ||
+          (r.pickupAddress && r.pickupAddress.toLowerCase().includes(term)) ||
+          (r.dropAddress && r.dropAddress.toLowerCase().includes(term)) ||
+          (r.contactName && r.contactName.toLowerCase().includes(term))
+      );
     }
 
     items.sort((a, b) => {
@@ -201,8 +231,15 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     return this.toDomain(updated);
   }
 
-  // delete order from memory
-  public async delete(id: string): Promise<boolean> {
+  // delete order from memory (strictly scoped to company when provided)
+  public async delete(id: string, companyId?: string): Promise<boolean> {
+    const existing = this.store.get(id);
+    if (!existing) {
+      return false;
+    }
+    if (companyId && existing.companyId !== companyId) {
+      return false;
+    }
     return this.store.delete(id);
   }
 
@@ -214,5 +251,199 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       .sort()
       .reverse();
     return matching[0] ?? null;
+  }
+
+  // retrieve complete order live tracking stepper and driver telemetry
+  public async findOrderTracking(
+    id: string,
+    companyId: string
+  ): Promise<OrderTrackingDetails | null> {
+    const record = this.store.get(id);
+    if (!record || record.companyId !== companyId) {
+      return null;
+    }
+
+    const trip = this.trips.get(id) ?? Array.from(this.trips.values()).find((t: any) => t.orderId === id);
+    const driver = trip?.driver;
+
+    const isPlaced = true;
+    const isDispatched = !!trip;
+    const isInTransit = !!trip && (trip.status === 'ONGOING' || !!trip.startedAt || trip.status === 'CLOSED');
+    const isDelivered = record.status === 'DELIVERED' || record.status === 'COMPLETED' || trip?.status === 'CLOSED';
+
+    let currentStep = 'ORDER_PLACED';
+    if (record.status === 'CANCELLED') {
+      currentStep = 'CANCELLED';
+    } else if (record.status === 'REJECTED') {
+      currentStep = 'REJECTED';
+    } else if (isDelivered) {
+      currentStep = 'DELIVERED';
+    } else if (isInTransit) {
+      currentStep = 'IN_TRANSIT';
+    } else if (isDispatched) {
+      currentStep = 'DRIVER_DISPATCHED';
+    }
+
+    const steps: OrderTrackingStep[] = [
+      {
+        name: 'ORDER_PLACED',
+        completed: isPlaced,
+        timestamp: record.createdAt ? new Date(record.createdAt).toISOString() : new Date().toISOString(),
+      },
+      {
+        name: 'DRIVER_DISPATCHED',
+        completed: isDispatched,
+        timestamp: trip?.createdAt ? new Date(trip.createdAt).toISOString() : null,
+      },
+      {
+        name: 'IN_TRANSIT',
+        completed: isInTransit,
+        timestamp: trip?.startedAt ? new Date(trip.startedAt).toISOString() : null,
+      },
+      {
+        name: 'DELIVERED',
+        completed: isDelivered,
+        timestamp: trip?.completedAt
+          ? new Date(trip.completedAt).toISOString()
+          : trip?.endedAt
+          ? new Date(trip.endedAt).toISOString()
+          : null,
+      },
+    ];
+
+    let driverInfo: OrderDriverInfo | null = null;
+    if (driver) {
+      const rawPhone = driver.phone ?? '';
+      const maskedPhone =
+        rawPhone.length > 5
+          ? rawPhone.slice(0, 3) + '***' + rawPhone.slice(-3)
+          : rawPhone;
+
+      driverInfo = {
+        name: driver.fullName ?? driver.name ?? 'Driver',
+        phone: maskedPhone,
+        vehicleModel: driver.vehicleModel ?? null,
+        vehicleNumber: driver.vehicleNumber ?? null,
+      };
+    }
+
+    let telemetryInfo: OrderTelemetryInfo | null = null;
+    if (trip && isInTransit) {
+      telemetryInfo = {
+        currentLatitude: trip.startLatitude
+          ? Number(trip.startLatitude)
+          : record.pickupLatitude
+          ? Number(record.pickupLatitude)
+          : null,
+        currentLongitude: trip.startLongitude
+          ? Number(trip.startLongitude)
+          : record.pickupLongitude
+          ? Number(record.pickupLongitude)
+          : null,
+        etaMinutesRemaining: record.etaMinutes ?? 15,
+        distanceRemainingKm: record.distanceKm ? Number(record.distanceKm) : null,
+      };
+    }
+
+    return {
+      orderId: record.id,
+      orderCode: record.code,
+      orderStatus: record.status,
+      currentStep,
+      steps,
+      driver: driverInfo,
+      telemetry: telemetryInfo,
+    };
+  }
+
+  // retrieve order with associated trip details for delivery OTP and status validation
+  public async findOrderWithTrip(
+    id: string,
+    companyId: string
+  ): Promise<{
+    id: string;
+    code: string;
+    status: OrderStatus;
+    companyId: string | null;
+    trip: {
+      id: string;
+      status: string;
+      dropOtp: string | null;
+    } | null;
+  } | null> {
+    const record = this.store.get(id);
+    if (!record || record.companyId !== companyId) {
+      return null;
+    }
+
+    const trip = this.trips.get(id) ?? Array.from(this.trips.values()).find((t: any) => t.orderId === id);
+
+    return {
+      id: record.id,
+      code: record.code,
+      status: record.status,
+      companyId: record.companyId,
+      trip: trip
+        ? {
+            id: trip.id ?? id,
+            status: trip.status ?? 'ASSIGNED',
+            dropOtp: trip.dropOtp ?? null,
+          }
+        : null,
+    };
+  }
+
+  // update drop OTP on trip in memory
+  public async updateTripDropOtp(tripId: string, dropOtp: string): Promise<void> {
+    const trip =
+      this.trips.get(tripId) ??
+      Array.from(this.trips.values()).find((t: any) => t.id === tripId || t.orderId === tripId);
+    if (trip) {
+      trip.dropOtp = dropOtp;
+    }
+  }
+
+  // execute atomic cancellation in memory (CMP-008 / US-064)
+  public async cancelOrder(
+    orderId: string,
+    companyId: string,
+    input: CancelOrderRepoInput,
+    tripId?: string | null
+  ): Promise<OrderCancellationResult> {
+    const existing = this.store.get(orderId);
+    if (!existing || existing.companyId !== companyId) {
+      throw new Error(`Order ${orderId} not found`);
+    }
+
+    const updated: CompanyTripRequestProps = {
+      ...existing,
+      status: input.status,
+      cancellationFee: input.cancellationFee,
+      cancellationReason: input.cancellationReason,
+      cancelledAt: input.cancelledAt,
+      cancelledBy: input.cancelledBy,
+      updatedAt: new Date(),
+    };
+    this.store.set(orderId, updated);
+
+    // Cancel trip if exists
+    const trip =
+      (tripId ? this.trips.get(tripId) : null) ??
+      this.trips.get(orderId) ??
+      Array.from(this.trips.values()).find((t: any) => t.id === tripId || t.orderId === orderId);
+
+    if (trip) {
+      trip.status = 'CANCELLED';
+      trip.outcome = 'CANCELLED';
+    }
+
+    return {
+      orderId: updated.id,
+      orderCode: updated.code,
+      status: updated.status,
+      cancellationFee: updated.cancellationFee ?? 0,
+      cancellationReason: updated.cancellationReason ?? input.cancellationReason,
+      cancelledAt: (updated.cancelledAt ?? input.cancelledAt).toISOString(),
+    };
   }
 }

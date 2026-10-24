@@ -188,6 +188,7 @@ export interface DeleteTripRequestResponse {
     timestamp?: string;
     requestId?: string;
   };
+
 }
 
 export interface TripRequestPagination {

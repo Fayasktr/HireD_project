@@ -101,7 +101,7 @@ jobs:
   deploy:
     name: Deploy to development EC2
     needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/chore/ci-deploy-hardening')
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 15
     environment: development

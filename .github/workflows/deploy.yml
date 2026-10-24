@@ -163,17 +163,17 @@ jobs:
       - name: Validate deployment configuration
         shell: bash
         env:
-          HOST: ${{ secrets.EC2_HOST }}
+          HOST: ${{ secrets.EC2_KNOWN_HOSTS }}
           SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.EC2_HOST }}
+          SSH_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
         run: |
           set -Eeuo pipefail
 
-          : "${HOST:?EC2_HOST secret is required}"
+          : "${HOST:?EC2_KNOWN_HOSTS secret is required}"
           : "${SSH_KEY:?EC2_SSH_KEY secret is required}"
-          : "${SSH_KNOWN_HOSTS:?EC2_HOST secret is required}"
+          : "${SSH_KNOWN_HOSTS:?EC2_KNOWN_HOSTS secret is required}"
 
-          [[ "$HOST" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "EC2_HOST has an invalid format"; exit 1; }
+          [[ "$HOST" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "EC2_KNOWN_HOSTS has an invalid format"; exit 1; }
           [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "EC2_USER has an invalid format"; exit 1; }
           [[ "$DEPLOY_PATH" =~ ^/[a-zA-Z0-9._/-]+$ ]] || { echo "EC2_DEPLOY_PATH must be an absolute path"; exit 1; }
           [[ "$SERVICE_NAME" =~ ^[a-zA-Z0-9_.@-]+$ ]] || { echo "EC2_SERVICE_NAME has an invalid format"; exit 1; }
@@ -187,7 +187,7 @@ jobs:
         shell: bash
         env:
           SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.EC2_HOST }}
+          SSH_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
         run: |
           set -Eeuo pipefail
 
@@ -201,7 +201,7 @@ jobs:
       - name: Synchronize release files
         shell: bash
         env:
-          HOST: ${{ secrets.EC2_HOST }}
+          HOST: ${{ secrets.EC2_KNOWN_HOSTS }}
         run: |
           set -Eeuo pipefail
 
@@ -218,7 +218,7 @@ jobs:
       - name: Migrate and restart application
         shell: bash
         env:
-          HOST: ${{ secrets.EC2_HOST }}
+          HOST: ${{ secrets.EC2_KNOWN_HOSTS }}
         run: |
           set -Eeuo pipefail
 

@@ -10,18 +10,26 @@ import 'package:fpdart/fpdart.dart';
 /// Contract for authentication-related operations.
 abstract class AuthRepository {
   /// Registers a driver after OTP entry (OTP included in the request).
+  ///
+  /// Optional [fcmToken] + [platform] upsert the device for push; send together.
   Future<Either<Failure, RegisterResult>> register({
     required String name,
     required String email,
     required String phone,
     required String password,
     required String otp,
+    String? fcmToken,
+    String? platform,
   });
 
   /// Email/password login for a registered driver.
+  ///
+  /// Optional [fcmToken] + [platform] upsert the device for push; send together.
   Future<Either<Failure, LoginResult>> login({
     required String email,
     required String password,
+    String? fcmToken,
+    String? platform,
   });
 
   /// Invalidates the server session for [refreshToken].

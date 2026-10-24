@@ -26,6 +26,22 @@ void main() {
     expect(find.text(ConcernStrings.contactSupport), findsOneWidget);
   });
 
+  testWidgets('should render failure title and API message', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ConcernSuccessSheet(
+            kind: ConcernOutcomeKind.failure,
+            message: 'Network unavailable',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text(ConcernStrings.failureTitle), findsOneWidget);
+    expect(find.text('Network unavailable'), findsOneWidget);
+  });
+
   testWidgets('should pop when Done is pressed', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -53,7 +69,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(ConcernStrings.successTitle), findsOneWidget);
 
-    await tester.tap(find.text(ConcernStrings.done));
+    final done = find.text(ConcernStrings.done);
+    await tester.ensureVisible(done);
+    await tester.tap(done);
     await tester.pumpAndSettle();
     expect(find.text(ConcernStrings.successTitle), findsNothing);
   });

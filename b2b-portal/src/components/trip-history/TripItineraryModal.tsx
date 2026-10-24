@@ -43,50 +43,60 @@ export const TripItineraryModal: React.FC<Props> = ({
             Official travel manifests with dual GPS and OTP boarding verifications for corporate auditing.
           </p>
 
-          <div className="space-y-4">
-            {trips.map((trip) => (
-              <div key={trip.id} className="th-itinerary-card">
-                <div className="th-itin-header">
-                  <div>
-                    <span className="font-mono text-xs font-bold text-indigo-600">{trip.refCode}</span>
-                    <h4 className="text-sm font-bold text-slate-900">{trip.categoryDisplay}</h4>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-xs text-slate-500">{trip.dateLabel}</span>
-                    <div className="text-xs font-bold text-emerald-600 flex items-center gap-1 justify-end">
-                      <CheckCircle2 size={12} />
-                      <span>OTP [{trip.otpCode}] Verified</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="th-itin-route">
-                  <div className="flex items-start gap-2">
-                    <Navigation size={14} className="text-emerald-500 mt-0.5 shrink-0" />
+          {trips.length === 0 ? (
+            <div className="py-12 text-center text-xs text-slate-500 italic">
+              No closed journeys available to generate executive itinerary passes.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {trips.map((trip) => (
+                <div key={trip.id} className="th-itinerary-card">
+                  <div className="th-itin-header">
                     <div>
-                      <div className="text-xs font-bold text-slate-700">{trip.origin.label}</div>
-                      <div className="text-xs text-slate-500">{trip.origin.address}</div>
+                      <span className="font-mono text-xs font-bold text-indigo-600">{trip.refCode}</span>
+                      <h4 className="text-sm font-bold text-slate-900">{trip.categoryDisplay}</h4>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-xs text-slate-500">{trip.dateLabel}</span>
+                      <div className="text-xs font-bold text-emerald-600 flex items-center gap-1 justify-end">
+                        <CheckCircle2 size={12} />
+                        <span>
+                          {trip.otpCode && trip.otpCode !== '—'
+                            ? `OTP [${trip.otpCode}] Verified`
+                            : 'Status: Completed'}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                  <div className="th-itin-route-line" />
-                  <div className="flex items-start gap-2">
-                    <Navigation size={14} className="text-indigo-600 mt-0.5 shrink-0" />
-                    <div>
-                      <div className="text-xs font-bold text-slate-700">{trip.destination.label}</div>
-                      <div className="text-xs text-slate-500">{trip.destination.address}</div>
-                    </div>
-                  </div>
-                </div>
 
-                <div className="th-itin-footer">
-                  <div className="text-xs text-slate-600">
-                    Passenger: <strong>{trip.passenger.name}</strong> • Driver: {trip.driver.name} ({trip.vehicle.plate})
+                  <div className="th-itin-route">
+                    <div className="flex items-start gap-2">
+                      <Navigation size={14} className="text-emerald-500 mt-0.5 shrink-0" />
+                      <div>
+                        <div className="text-xs font-bold text-slate-700">{trip.origin.label}</div>
+                        <div className="text-xs text-slate-500">{trip.origin.address}</div>
+                      </div>
+                    </div>
+                    <div className="th-itin-route-line" />
+                    <div className="flex items-start gap-2">
+                      <Navigation size={14} className="text-indigo-600 mt-0.5 shrink-0" />
+                      <div>
+                        <div className="text-xs font-bold text-slate-700">{trip.destination.label}</div>
+                        <div className="text-xs text-slate-500">{trip.destination.address}</div>
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-xs font-bold text-slate-900">{trip.fareLabel}</div>
+
+                  <div className="th-itin-footer">
+                    <div className="text-xs text-slate-600">
+                      Passenger: <strong>{trip.passenger.name}</strong> • Driver: {trip.driver.name} ({trip.vehicle.plate})
+                    </div>
+                    <div className="text-xs font-bold text-slate-900">{trip.fareLabel}</div>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="th-modal-footer">

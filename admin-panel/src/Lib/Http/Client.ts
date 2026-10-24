@@ -101,7 +101,13 @@ export async function executeSilentRefresh(): Promise<string> {
 httpClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   if (config.url?.includes(AUTH_ENDPOINTS.REFRESH)) {
     if (config.headers) {
-      delete config.headers.Authorization
+      if (typeof config.headers.delete === 'function') {
+        config.headers.delete('Authorization')
+        config.headers.delete('authorization')
+      } else {
+        delete config.headers.Authorization
+        delete config.headers.authorization
+      }
     }
     return config
   }

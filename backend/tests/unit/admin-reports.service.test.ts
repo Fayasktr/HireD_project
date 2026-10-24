@@ -811,7 +811,7 @@ describe('AdminReportsService Unit Tests (EPIC-17)', () => {
       expect(phoneChannel?.completedOrders).toBe(0);
       expect(phoneChannel?.conversionRate).toBe(0);
 
-      expect(report.statusBreakdown).toHaveLength(5);
+      expect(report.statusBreakdown).toHaveLength(7);
     });
   });
 

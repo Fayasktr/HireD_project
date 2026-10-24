@@ -8,8 +8,11 @@ export enum OrderStatus {
   DRAFT = 'DRAFT',
   RECEIVED = 'RECEIVED',
   ACCEPTED = 'ACCEPTED',
+  DRIVER_ASSIGNED = 'DRIVER_ASSIGNED',
+  ONGOING = 'ONGOING',
   REJECTED = 'REJECTED',
   CANCELLED = 'CANCELLED',
+  COMPLETED = 'COMPLETED',
 }
 
 // order source enum
@@ -22,9 +25,11 @@ export enum OrderSource {
 export type CompanyTripRequestStatusCounts = {
   [OrderStatus.RECEIVED]: number;
   [OrderStatus.ACCEPTED]: number;
+  [OrderStatus.DRIVER_ASSIGNED]: number;
+  [OrderStatus.ONGOING]: number;
   [OrderStatus.REJECTED]: number;
   [OrderStatus.CANCELLED]: number;
-  COMPLETED?: number;
+  [OrderStatus.COMPLETED]: number;
 };
 
 // trip request entity properties
@@ -57,6 +62,10 @@ export interface CompanyTripRequestProps {
   distanceKm: number | null;
   etaMinutes: number | null;
   assignment: TripAssignment | null;
+  cancellationFee?: number | null;
+  cancellationReason?: string | null;
+  cancelledAt?: Date | null;
+  cancelledBy?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -107,6 +116,10 @@ export class CompanyTripRequestEntity {
   public get distanceKm(): number | null { return this.props.distanceKm; }
   public get etaMinutes(): number | null { return this.props.etaMinutes; }
   public get assignment(): TripAssignment | null { return this.props.assignment; }
+  public get cancellationFee(): number | null { return this.props.cancellationFee ?? null; }
+  public get cancellationReason(): string | null { return this.props.cancellationReason ?? null; }
+  public get cancelledAt(): Date | null { return this.props.cancelledAt ?? null; }
+  public get cancelledBy(): string | null { return this.props.cancelledBy ?? null; }
   public get createdAt(): Date { return this.props.createdAt; }
   public get updatedAt(): Date { return this.props.updatedAt; }
 
@@ -138,6 +151,10 @@ export class CompanyTripRequestEntity {
       distanceKm: this.props.distanceKm,
       etaMinutes: this.props.etaMinutes,
       assignment: this.props.assignment,
+      cancellationFee: this.props.cancellationFee ?? null,
+      cancellationReason: this.props.cancellationReason ?? null,
+      cancelledAt: this.props.cancelledAt ? this.props.cancelledAt.toISOString() : null,
+      cancelledBy: this.props.cancelledBy ?? null,
       createdAt: this.props.createdAt.toISOString(),
       updatedAt: this.props.updatedAt.toISOString(),
     };
@@ -207,6 +224,8 @@ export interface CreateOrderRepoInput {
   contactName?: string | null;
   contactPhone?: string | null;
   notes?: string | null;
+  distanceKm?: number | null;
+  etaMinutes?: number | null;
 }
 
 // query options for listing trip requests
@@ -217,6 +236,7 @@ export interface ListCompanyTripRequestsQuery {
   excludeDrafts?: boolean;
   vehicleId?: string;
   date?: string;
+  search?: string;
 }
 
 // dto for updating submitted trip request
@@ -238,4 +258,58 @@ export interface UpdateCompanyTripRequestDto {
   isElectric?: boolean;
   contactName?: string;
   contactPhone?: string;
+}
+
+export interface OrderTrackingStep {
+  name: 'ORDER_PLACED' | 'DRIVER_DISPATCHED' | 'IN_TRANSIT' | 'DELIVERED';
+  completed: boolean;
+  timestamp: string | null;
+}
+
+export interface OrderDriverInfo {
+  name: string;
+  phone: string;
+  vehicleModel: string | null;
+  vehicleNumber: string | null;
+}
+
+export interface OrderTelemetryInfo {
+  currentLatitude: number | null;
+  currentLongitude: number | null;
+  etaMinutesRemaining: number | null;
+  distanceRemainingKm: number | null;
+}
+
+export interface OrderTrackingDetails {
+  orderId: string;
+  orderCode: string;
+  orderStatus: string;
+  currentStep: string;
+  steps: OrderTrackingStep[];
+  driver: OrderDriverInfo | null;
+  telemetry: OrderTelemetryInfo | null;
+}
+
+export interface OrderDeliveryOtpDetails {
+  orderId: string;
+  orderCode: string;
+  deliveryOtp: string;
+  instructions: string;
+}
+
+export interface CancelOrderRepoInput {
+  status: OrderStatus;
+  cancellationFee: number;
+  cancellationReason: string;
+  cancelledAt: Date;
+  cancelledBy: string;
+}
+
+export interface OrderCancellationResult {
+  orderId: string;
+  orderCode: string;
+  status: string;
+  cancellationFee: number;
+  cancellationReason: string;
+  cancelledAt: string;
 }

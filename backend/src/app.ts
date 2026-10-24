@@ -16,6 +16,7 @@ import { createDriverOnboardingModule } from './modules/driver-onboarding/index.
 import { createAdminCompanyManagementModule, AdminCompanyManagementModule } from './modules/admin-company-management/index.js';
 import { createCompanyAuthModule, CompanyAuthModule } from './modules/company-auth/index.js';
 import { createDriverAvailabilityModule } from './modules/driver-availability/index.js';
+import { createDriverOnlineStatusModule } from './modules/driver-online-status/index.js';
 import { createDriverTripsModule } from './modules/driver-trips/index.js';
 import { createDriverWalletModule } from './modules/driver-wallet/index.js';
 import { createDriverDetailsModule } from './modules/driver-details/index.js';
@@ -25,6 +26,10 @@ import { createCompanyDashboardModule, CompanyDashboardModule } from './modules/
 import { createAdminTelemetryModule, AdminTelemetryModule } from './modules/admin-telemetry/index.js';
 import { createAdminStatementsModule, AdminStatementsModule } from './modules/admin-statements/index.js';
 import { createAdminReportsModule, AdminReportsModule } from './modules/admin-reports/index.js';
+import { createAdminOrdersModule, AdminOrdersModule } from './modules/admin-orders/index.js';
+import { createAdminDriversModule, AdminDriversModule } from './modules/admin-drivers/index.js';
+import { createAdminExpensesModule, AdminExpensesModule } from './modules/admin-expenses/index.js';
+import { createAdminRecoveryModule, AdminRecoveryModule } from './modules/admin-recovery/index.js';
 
 export interface AppCustomModules {
   customAuthModule?: AuthModule;
@@ -36,6 +41,10 @@ export interface AppCustomModules {
   customAdminTelemetryModule?: AdminTelemetryModule;
   customAdminStatementsModule?: AdminStatementsModule;
   customAdminReportsModule?: AdminReportsModule;
+  customAdminOrdersModule?: AdminOrdersModule;
+  customAdminDriversModule?: AdminDriversModule;
+  customAdminExpensesModule?: AdminExpensesModule;
+  customAdminRecoveryModule?: AdminRecoveryModule;
 }
 
 export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModules): express.Application {
@@ -79,14 +88,23 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     '/api/v1/companies',
     customModules.customAdminCompanyModule?.router ?? createAdminCompanyManagementModule().router
   );
+  const adminOrdersModule =
+    customModules.customAdminOrdersModule ?? createAdminOrdersModule();
+  app.use('/api/v1/admin/orders', adminOrdersModule.router);
+
+  const adminDriversModule =
+    customModules.customAdminDriversModule ?? createAdminDriversModule();
+  app.use('/api/v1/admin/drivers', adminDriversModule.router);
+
   app.use(
     '/api/v1/company/auth',
     customModules.customCompanyAuthModule?.router ?? createCompanyAuthModule().router
   );
-  app.use(
-    '/api/v1/company/trip-requests',
-    customModules.customCompanyTripRequestsModule?.router ?? createCompanyTripRequestsModule().router
-  );
+
+  const companyTripRequestsRouter =
+    customModules.customCompanyTripRequestsModule?.router ?? createCompanyTripRequestsModule().router;
+  app.use('/api/v1/company/trip-requests', companyTripRequestsRouter);
+  app.use('/api/v1/company/orders', companyTripRequestsRouter);
   app.use(
     '/api/v1/company/vehicles',
     customModules.customCompanyVehiclesModule?.router ?? createCompanyVehiclesModule().router
@@ -95,17 +113,27 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     '/api/v1/company/badge-counts',
     customModules.customCompanyDashboardModule?.router ?? createCompanyDashboardModule().router
   );
+
   app.use('/api/v1/driver', createDriverAvailabilityModule().router);
+  app.use('/api/v1/driver', createDriverOnlineStatusModule().router);
   const driverTripsModule = createDriverTripsModule();
   app.use('/api/v1/driver/trips', driverTripsModule.router);
   app.use('/api/v1/drivers/me/trips', driverTripsModule.historyRouter);
   app.use('/api/v1/driver', driverTripsModule.driverRouter);
   app.use('/api/v1/driver/wallet', createDriverWalletModule().router);
   app.use('/api/v1/driver', createDriverDetailsModule().router);
+
+  // Administrative Telemetry and Operations (Mount telemetry first so /live takes precedence over :id)
   app.use(
     '/api/v1/admin/trips',
     customModules.customAdminTelemetryModule?.router ?? createAdminTelemetryModule().router
   );
+  app.use('/api/v1/admin/trips', adminOrdersModule.tripsRouter);
+  app.use(
+    '/api/v1/admin/trips',
+    customModules.customAdminRecoveryModule?.router ?? createAdminRecoveryModule().router
+  );
+
   app.use(
     '/api/v1/admin/statements',
     customModules.customAdminStatementsModule?.router ?? createAdminStatementsModule().router
@@ -113,6 +141,10 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use(
     '/api/v1/admin/reports',
     customModules.customAdminReportsModule?.router ?? createAdminReportsModule().router
+  );
+  app.use(
+    '/api/v1/admin/expenses',
+    customModules.customAdminExpensesModule?.router ?? createAdminExpensesModule().router
   );
 
   // Scaffolding Health Check Endpoint (Verifies Database Liveness)

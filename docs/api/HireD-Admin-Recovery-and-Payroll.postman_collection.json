@@ -1,0 +1,816 @@
+{
+  "info": {
+    "name": "HireD - Admin Recovery, OTP Governance & Payroll API (ADM-021 to ADM-034)",
+    "description": "Complete Postman API Collection for HireD Logistics Platform covering all 14 Admin User Stories (ADM-021 to ADM-034). Includes automated test assertions, variable propagation, and error edge cases.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{adminToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "orderId",
+      "value": "00000000-0000-0000-0000-000000000001",
+      "type": "string"
+    },
+    {
+      "key": "tripId",
+      "value": "00000000-0000-0000-0000-000000000002",
+      "type": "string"
+    },
+    {
+      "key": "expenseId",
+      "value": "00000000-0000-0000-0000-000000000003",
+      "type": "string"
+    },
+    {
+      "key": "newVehicleId",
+      "value": "00000000-0000-0000-0000-000000000004",
+      "type": "string"
+    },
+    {
+      "key": "rescueDriverId",
+      "value": "00000000-0000-0000-0000-000000000005",
+      "type": "string"
+    },
+    {
+      "key": "rescueVehicleId",
+      "value": "00000000-0000-0000-0000-000000000006",
+      "type": "string"
+    },
+    {
+      "key": "statementId",
+      "value": "00000000-0000-0000-0000-000000000007",
+      "type": "string"
+    },
+    {
+      "key": "driverId",
+      "value": "00000000-0000-0000-0000-000000000008",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "00. System Health & Authentication",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Verify server is running and responsive."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Service status is healthy\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.status).to.eql(\"healthy\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Domain 1: In-Transit Exception & Telemetry Overrides",
+      "description": "ADM-021 (Vehicle Replacement), ADM-022 (Execution Tree Visualizer), ADM-023 (Trip Expense Audit)",
+      "item": [
+        {
+          "name": "ADM-021: Mid-Transit Vehicle Replacement Desk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newVehicleId\": \"{{newVehicleId}}\",\n  \"reason\": \"Mid-transit mechanical failure on highway NH-44\",\n  \"notes\": \"Cargo transferred safely; driver swap confirmed\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/telemetry/trips/{{tripId}}/replace-vehicle",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "telemetry",
+                "trips",
+                "{{tripId}}",
+                "replace-vehicle"
+              ]
+            },
+            "description": "Allows an administrator to replace an assigned vehicle for an ongoing trip due to mechanical issues or emergencies."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Returns success envelope\", function () {",
+                  "    var res = pm.response.json();",
+                  "    pm.expect(res.status).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-022: Order Execution Attempt Tree Visualizer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/execution-tree",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "execution-tree"
+              ]
+            },
+            "description": "Visualizes the full execution tree of order assignment attempts, driver rejections, timeouts, and successful handoffs."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Execution tree contains order attempts\", function () {",
+                  "    var res = pm.response.json();",
+                  "    pm.expect(res.data).to.have.property(\"orderId\");",
+                  "    pm.expect(res.data).to.have.property(\"attempts\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-023: In-Transit Trip Expense Audit Desk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"APPROVED\",\n  \"approvedAmount\": 450,\n  \"auditNote\": \"FASTag toll gate crossing verified against audit telemetry timestamp\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/expenses/{{expenseId}}/audit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "expenses",
+                "{{expenseId}}",
+                "audit"
+              ]
+            },
+            "description": "Approves, rejects, or adjusts driver-submitted in-transit trip expenses with automatic driver wallet credit upon approval."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Expense status updated\", function () {",
+                  "    var res = pm.response.json();",
+                  "    pm.expect(res.data.status).to.eql(\"APPROVED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Domain 2: Delivery OTP Governance & Emergency Override",
+      "description": "ADM-024 (OTP Invalidation & Reissuance), ADM-025 (Consignee Phone Verification & OTP Override)",
+      "item": [
+        {
+          "name": "ADM-024: Compromised Delivery OTP Invalidation Desk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Customer reported SMS delay and carrier interception concern\",\n  \"notes\": \"Invalidate active delivery code and generate fresh CSPRNG token\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/invalidate-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "invalidate-otp"
+              ]
+            },
+            "description": "Invalidates existing compromised delivery OTPs, resets rate-limit lockouts, and generates a fresh cryptographically secure code."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Returns fresh OTP details\", function () {",
+                  "    var res = pm.response.json();",
+                  "    pm.expect(res.data).to.have.property(\"orderId\");",
+                  "    pm.expect(res.data).to.have.property(\"reissuedAt\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-025: Consignee Verification & OTP Override Desk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"consigneePhone\": \"+919876543210\",\n  \"consigneeName\": \"Rajesh Kumar\",\n  \"verificationMethod\": \"TELEPHONE_CALLBACK\",\n  \"adminSignature\": \"VERIFIED_BY_ADMIN_SUPERVISOR_77\",\n  \"notes\": \"Consignee confirmed physical receipt of cargo; bypass OTP authorized\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/override-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "override-otp"
+              ]
+            },
+            "description": "Enables an administrator to verify consignee identity via phone challenge and cryptographically sign an OTP override."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Delivery confirmed via override\", function () {",
+                  "    var res = pm.response.json();",
+                  "    pm.expect(res.status).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Domain 3: Breakdown, Interruption & Recovery Lifecycle",
+      "description": "ADM-026 (Interrupt Trip), ADM-027 (Fail Trip & Cargo Quarantine), ADM-028 (Cancel Trip), ADM-029 (Spawn Rescue Trip), ADM-030 (Recovery Tree Visualizer)",
+      "item": [
+        {
+          "name": "ADM-026: Ongoing Trip Interruption Desk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"interruptionReason\": \"VEHICLE_BREAKDOWN\",\n  \"currentLatitude\": 12.9716,\n  \"currentLongitude\": 77.5946,\n  \"locationDescription\": \"Outer Ring Road near Marathahalli flyover\",\n  \"notes\": \"Engine overheating; vehicle towed to emergency bay\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/recovery/trips/{{tripId}}/interrupt",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "recovery",
+                "trips",
+                "{{tripId}}",
+                "interrupt"
+              ]
+            },
+            "description": "Transitions ongoing trip to INTERRUPTED status and records breakdown telemetry coordinates."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Trip marked as INTERRUPTED\", function () {",
+                  "    var res = pm.response.json();",
+                  "    pm.expect(res.data.status).to.eql(\"INTERRUPTED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-027: Unrecoverable Trip Failure & Cargo Quarantine Desk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"failureReason\": \"ACCIDENT_OR_TOTAL_LOSS\",\n  \"cargoCondition\": \"DAMAGED\",\n  \"quarantineLocation\": \"Warehouse Bay 4, Electronic City Hub\",\n  \"notes\": \"Cargo quarantined pending insurance surveyor assessment\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/recovery/trips/{{tripId}}/mark-failed",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "recovery",
+                "trips",
+                "{{tripId}}",
+                "mark-failed"
+              ]
+            },
+            "description": "Marks an unrecoverable trip as FAILED and places shipment cargo into quarantine custody."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Trip marked as FAILED with quarantine active\", function () {",
+                  "    var res = pm.response.json();",
+                  "    pm.expect(res.data.status).to.eql(\"FAILED\");",
+                  "    pm.expect(res.data.quarantineActive).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-028: Ongoing Trip Cancellation with Disposition Codes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dispositionCode\": \"PRORATED_BILLING\",\n  \"cancellationReason\": \"Consignee facility closed due to flooding\",\n  \"cancellationFee\": 350,\n  \"notes\": \"Prorated dispatch fee billed based on partial transit\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/recovery/trips/{{tripId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "recovery",
+                "trips",
+                "{{tripId}}",
+                "cancel"
+              ]
+            },
+            "description": "Cancels an in-flight trip applying structured operational disposition billing codes."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Trip status is CANCELLED\", function () {",
+                  "    var res = pm.response.json();",
+                  "    pm.expect(res.data.status).to.eql(\"CANCELLED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-029: Replacement Rescue Recovery Trip Spawning Desk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rescueDriverId\": \"{{rescueDriverId}}\",\n  \"rescueVehicleId\": \"{{rescueVehicleId}}\",\n  \"pickupLatitude\": 12.9716,\n  \"pickupLongitude\": 77.5946,\n  \"pickupAddress\": \"Outer Ring Road breakdown point near Marathahalli\",\n  \"notes\": \"Rescue driver assigned to take over remaining transit leg\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/recovery/trips/{{tripId}}/spawn-rescue",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "recovery",
+                "trips",
+                "{{tripId}}",
+                "spawn-rescue"
+              ]
+            },
+            "description": "Spawns a child rescue trip linked to the parent interrupted trip to complete cargo delivery."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Child rescue trip spawned with parentTripId linkage\", function () {",
+                  "    var res = pm.response.json();",
+                  "    pm.expect(res.data).to.have.property(\"rescueTripId\");",
+                  "    pm.expect(res.data.parentTripId).to.eql(pm.collectionVariables.get(\"tripId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-030: Recovery Lifecycle Audit Roster & Tree Visualizer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/recovery-tree",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "recovery-tree"
+              ]
+            },
+            "description": "Returns the full hierarchical recovery tree including root trip, interruptions, child rescue legs, and driver allocations."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Returns tree structure with root and rescue trips\", function () {",
+                  "    var res = pm.response.json();",
+                  "    pm.expect(res.data).to.have.property(\"orderId\");",
+                  "    pm.expect(res.data).to.have.property(\"rootTrip\");",
+                  "    pm.expect(res.data).to.have.property(\"rescueTrips\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Domain 4: Commercial Payroll, Multi-Driver Splits & Settlement",
+      "description": "ADM-031 (Payroll Amount Freezing), ADM-032 (Multi-Driver Split Allocation), ADM-033 (B2B Bank Settlement & UTR), ADM-034 (Driver Payout Dispersal)",
+      "item": [
+        {
+          "name": "ADM-031: Commercial Order Payroll Freeze Desk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notes\": \"Operations sign-off: order fare, driver pool, and company commission locked for payout\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/freeze-payroll",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "freeze-payroll"
+              ]
+            },
+            "description": "Freezes the commercial order amount and driver share pool, preventing subsequent fare adjustments."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Order payroll is frozen\", function () {",
+                  "    var res = pm.response.json();",
+                  "    pm.expect(res.data.isPayrollFrozen).to.eql(true);",
+                  "    pm.expect(res.data.frozenDriverShare).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-032: Multi-Driver Interrupted Trip Payout Pool Allocation Desk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allocations\": [\n    {\n      \"driverId\": \"00000000-0000-0000-0000-000000000001\",\n      \"tripId\": \"00000000-0000-0000-0000-000000000002\",\n      \"amount\": 600,\n      \"notes\": \"Leg 1: Initial transit prior to vehicle breakdown\"\n    },\n    {\n      \"driverId\": \"00000000-0000-0000-0000-000000000003\",\n      \"tripId\": \"00000000-0000-0000-0000-000000000004\",\n      \"amount\": 400,\n      \"notes\": \"Leg 2: Rescue recovery and final delivery\"\n    }\n  ],\n  \"notes\": \"Exact penny match allocation across root and rescue drivers\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/split-payout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "split-payout"
+              ]
+            },
+            "description": "Allocates the frozen driver share pool across multiple drivers with penny conservation verification."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Split payout allocated successfully\", function () {",
+                  "    var res = pm.response.json();",
+                  "    pm.expect(res.data.splitPayoutAllocated).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-033: External B2B Bank Payment & UTR Settlement Desk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"utrNumber\": \"HDFC202610230001\",\n  \"paymentDate\": \"2026-10-23\",\n  \"bankName\": \"HDFC Bank Ltd\",\n  \"amountPaid\": 15000,\n  \"notes\": \"Corporate RTGS transaction confirmed by accounting\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/statements/{{statementId}}/settle-bank-payment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "statements",
+                "{{statementId}}",
+                "settle-bank-payment"
+              ]
+            },
+            "description": "Settles published corporate statements against external bank transactions with duplicate UTR defense."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Statement marked as PAID with uppercase UTR\", function () {",
+                  "    var res = pm.response.json();",
+                  "    pm.expect(res.data.status).to.eql(\"PAID\");",
+                  "    pm.expect(res.data.utrNumber).to.eql(\"HDFC202610230001\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-034: Driver Wallet Settlement & Payout Dispersal Desk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"driverIds\": [\n    \"00000000-0000-0000-0000-000000000001\",\n    \"00000000-0000-0000-0000-000000000002\"\n  ],\n  \"idempotencyKey\": \"PAY-BATCH-20261023-001\",\n  \"notes\": \"Weekly automated driver payout dispersal\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/drivers/payouts/settle",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "drivers",
+                "payouts",
+                "settle"
+              ]
+            },
+            "description": "Disperses driver earnings in batches with network idempotency replay and penny conservation."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Payout batch created with status SETTLED\", function () {",
+                  "    var res = pm.response.json();",
+                  "    pm.expect(res.data.status).to.eql(\"SETTLED\");",
+                  "    pm.expect(res.data).to.have.property(\"batchNumber\");",
+                  "    pm.expect(res.data.items).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

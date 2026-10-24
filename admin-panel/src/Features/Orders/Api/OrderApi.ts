@@ -3,6 +3,7 @@ import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
 import { ORDER_ENDPOINTS } from '@/Features/Orders/Api/Endpoints'
 import { REFERENCE_ORDERS, REFERENCE_DRIVERS } from '@/Features/Orders/Api/ReferenceOrders'
+import { tripsApi } from '@/Features/Trips/Api/TripsApi'
 import type {
   Order,
   DriverSuggestion,
@@ -91,6 +92,10 @@ interface RawDriverDto {
 
 let localOrders: Order[] = [...REFERENCE_ORDERS]
 
+export function resetLocalOrders(): void {
+  localOrders = JSON.parse(JSON.stringify(REFERENCE_ORDERS))
+}
+
 function is404(err: unknown): boolean {
   if (axios.isAxiosError(err)) {
     return (
@@ -133,6 +138,8 @@ function queryLocalOrders(params?: OrderListParams): OrderListResponse {
     } else {
       filtered = filtered.filter((o) => o.status === status)
     }
+  } else {
+    filtered = filtered.filter((o) => o.status !== 'ASSIGNED')
   }
 
   if (companyId) {
@@ -528,12 +535,23 @@ export const orderApi = {
     try {
       const res = await httpClient.post(ORDER_ENDPOINTS.ACCEPT(id), {
         amount: payload.fare,
+        driverId: payload.driverId || undefined,
       })
       const data = res.data?.data || res.data
+      const assignedDriver = payload.driverId
+        ? REFERENCE_DRIVERS.find((d) => d.id === payload.driverId) || {
+            id: payload.driverId,
+            fullName: 'Assigned Driver',
+            phone: '9842308819',
+            vehiclePlate: 'KL-07-CC-8821',
+          }
+        : null
+      const targetStatus = payload.driverId ? 'ASSIGNED' : 'ACCEPTED'
+
       const result: AcceptedOrderResult = {
         id: String(data.id || id),
         code: String(data.code || ''),
-        status: 'ACCEPTED',
+        status: targetStatus,
         amount: Number(data.amount || payload.fare),
         deliveryOtp: String(data.deliveryOtp || '4821'),
         fareConfirmedAt: String(data.fareConfirmedAt || new Date().toISOString()),
@@ -543,34 +561,63 @@ export const orderApi = {
         o.id === id
           ? {
               ...o,
-              status: 'ACCEPTED',
+              status: targetStatus,
               fare: payload.fare,
               amount: payload.fare,
               deliveryOtp: result.deliveryOtp,
+              driverId: payload.driverId || null,
+              driverName: assignedDriver ? assignedDriver.fullName : null,
+              driverPhone: assignedDriver ? assignedDriver.phone : null,
             }
           : o
       )
+      const matched = localOrders.find((o) => o.id === id)
+      if (matched) {
+        tripsApi.createTripFromOrder(
+          { ...matched, fare: payload.fare },
+          assignedDriver
+        )
+      }
       return result
     } catch (err) {
       if (is404(err)) {
         const otp = Math.floor(1000 + Math.random() * 9000).toString()
         const confirmedAt = new Date().toISOString()
+        const matched = localOrders.find((o) => o.id === id)
+        const assignedDriver = payload.driverId
+          ? REFERENCE_DRIVERS.find((d) => d.id === payload.driverId) || {
+              id: payload.driverId,
+              fullName: 'Assigned Driver',
+              phone: '9842308819',
+              vehiclePlate: 'KL-07-CC-8821',
+            }
+          : null
+        const targetStatus = payload.driverId ? 'ASSIGNED' : 'ACCEPTED'
+
         localOrders = localOrders.map((o) =>
           o.id === id
             ? {
                 ...o,
-                status: 'ACCEPTED',
+                status: targetStatus,
                 fare: payload.fare,
                 amount: payload.fare,
                 deliveryOtp: otp,
+                driverId: payload.driverId || null,
+                driverName: assignedDriver ? assignedDriver.fullName : null,
+                driverPhone: assignedDriver ? assignedDriver.phone : null,
               }
             : o
         )
-        const matched = localOrders.find((o) => o.id === id)
+        if (matched) {
+          tripsApi.createTripFromOrder(
+            { ...matched, fare: payload.fare },
+            assignedDriver
+          )
+        }
         return {
           id,
           code: matched?.orderCode || `ORD-${id.slice(0, 8)}`,
-          status: 'ACCEPTED',
+          status: targetStatus,
           amount: payload.fare,
           deliveryOtp: otp,
           fareConfirmedAt: confirmedAt,

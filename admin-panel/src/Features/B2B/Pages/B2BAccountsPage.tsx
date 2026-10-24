@@ -94,7 +94,7 @@ export function B2BAccountsPage() {
           type="button"
           aria-label="Onboard Partner"
           onClick={() => setIsCreateModalOpen(true)}
-          className="bg-[#4F46E5] hover:bg-[#4338CA] active:scale-[0.98] text-white px-5 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 shadow-sm hover:shadow-md transition-all cursor-pointer self-start sm:self-auto"
+          className="bg-primary hover:bg-primary-hover active:bg-primary-dark active:scale-[0.98] text-white px-5 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 shadow-sm hover:shadow-md transition-all cursor-pointer self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>Add Company</span>
@@ -109,125 +109,122 @@ export function B2BAccountsPage() {
         isLoading={isLoading}
       />
 
-      {/* Main Table Card (Joined Filters, Table & Pagination) */}
-      <div className="bg-surface rounded-2xl border border-border shadow-2xs overflow-hidden">
-        {/* Search & Status Filter Row (Joined Header) */}
-        <div className="p-4 sm:p-5 border-b border-border flex flex-col sm:flex-row items-center justify-between gap-4">
-          {/* Search Input on the LEFT */}
-          <div className="relative w-full sm:w-80 shrink-0">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              aria-label="Search by legal name, GSTIN, SPOC email"
-              placeholder="Search by company, contact or email..."
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="w-full bg-surface border border-border rounded-xl pl-10 pr-4 py-2 text-xs text-text placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-colors shadow-2xs"
-            />
-          </div>
-
-          {/* Status Filter Tabs on the RIGHT */}
-          <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto justify-start sm:justify-end text-xs font-medium">
-            <button
-              type="button"
-              aria-label="All Partners"
-              onClick={() => {
-                setStatusFilter('ALL')
-                setPage(1)
-              }}
-              className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
-                statusFilter === 'ALL'
-                  ? 'bg-primary text-white font-semibold shadow-xs'
-                  : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
-              }`}
-            >
-              All ({metrics.totalCompanies})
-            </button>
-            <button
-              type="button"
-              aria-label="ACTIVE"
-              onClick={() => {
-                setStatusFilter('ACTIVE')
-                setPage(1)
-              }}
-              className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
-                statusFilter === 'ACTIVE'
-                  ? 'bg-primary text-white font-semibold shadow-xs'
-                  : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
-              }`}
-            >
-              Active ({metrics.activeCompanies})
-            </button>
-            <button
-              type="button"
-              aria-label="SUSPENDED"
-              onClick={() => {
-                setStatusFilter('SUSPENDED')
-                setPage(1)
-              }}
-              className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
-                statusFilter === 'SUSPENDED'
-                  ? 'bg-primary text-white font-semibold shadow-xs'
-                  : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
-              }`}
-            >
-              Inactive ({metrics.suspendedCompanies})
-            </button>
-          </div>
+      {/* Search & Filter Controls Card */}
+      <div className="bg-surface rounded-2xl border border-border p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xs">
+        {/* Search Input on the LEFT */}
+        <div className="relative w-full sm:w-80 shrink-0">
+          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            aria-label="Search by legal name, GSTIN, SPOC email"
+            placeholder="Search by company, contact or email..."
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            className="w-full bg-surface border border-border rounded-xl pl-10 pr-4 py-2 text-xs text-text placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors shadow-2xs"
+          />
         </div>
 
-        {/* Data Table */}
-        <B2BTable
-          companies={companiesList}
-          isLoading={isLoading}
-          onSelectCompany={handleSelectCompany}
-          onEditCompany={handleEditClick}
-          onConfigCommission={handleCommissionClick}
-          onToggleStatus={handleStatusClick}
-        />
+        {/* Status Filter Tabs on the RIGHT */}
+        <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto justify-start sm:justify-end text-xs font-medium">
+          <button
+            type="button"
+            aria-label="All Partners"
+            onClick={() => {
+              setStatusFilter('ALL')
+              setPage(1)
+            }}
+            className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+              statusFilter === 'ALL'
+                ? 'bg-primary text-white font-semibold shadow-xs'
+                : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
+            }`}
+          >
+            All ({metrics.totalCompanies})
+          </button>
+          <button
+            type="button"
+            aria-label="ACTIVE"
+            onClick={() => {
+              setStatusFilter('ACTIVE')
+              setPage(1)
+            }}
+            className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+              statusFilter === 'ACTIVE'
+                ? 'bg-primary text-white font-semibold shadow-xs'
+                : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
+            }`}
+          >
+            Active ({metrics.activeCompanies})
+          </button>
+          <button
+            type="button"
+            aria-label="SUSPENDED"
+            onClick={() => {
+              setStatusFilter('SUSPENDED')
+              setPage(1)
+            }}
+            className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+              statusFilter === 'SUSPENDED'
+                ? 'bg-primary text-white font-semibold shadow-xs'
+                : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
+            }`}
+          >
+            Inactive ({metrics.suspendedCompanies})
+          </button>
+        </div>
+      </div>
 
-        {/* Pagination Footer (Joined at Bottom of Card) */}
-        <div className="p-4 sm:px-6 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-text-muted bg-surface">
-          <p className="text-xs text-text-muted font-normal">
-            Showing <span className="font-semibold text-text">{startRecord}</span> to{' '}
-            <span className="font-semibold text-text">{endRecord}</span> of{' '}
-            <span className="font-semibold text-text">{total}</span> companies
-          </p>
+      {/* Corporate Partners Cards List */}
+      <B2BTable
+        companies={companiesList}
+        isLoading={isLoading}
+        onSelectCompany={handleSelectCompany}
+        onEditCompany={handleEditClick}
+        onConfigCommission={handleCommissionClick}
+        onToggleStatus={handleStatusClick}
+      />
 
-          <div className="flex items-center gap-2">
+      {/* Pagination Footer */}
+      <div className="p-4 sm:px-6 bg-surface rounded-2xl border border-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-text-muted shadow-2xs">
+        <p className="text-xs text-text-muted font-normal">
+          Showing <span className="font-semibold text-text">{startRecord}</span> to{' '}
+          <span className="font-semibold text-text">{endRecord}</span> of{' '}
+          <span className="font-semibold text-text">{total}</span> companies
+        </p>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={page === 1 || isLoading}
+            className="px-3 py-1.5 text-xs font-medium text-gray-500 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          >
+            Previous
+          </button>
+
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
             <button
+              key={p}
               type="button"
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page === 1 || isLoading}
-              className="px-3 py-1.5 text-xs font-medium text-gray-500 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              onClick={() => setPage(p)}
+              className={`w-8 h-8 rounded-xl text-xs font-semibold flex items-center justify-center transition-all cursor-pointer ${
+                p === page
+                  ? 'bg-primary text-white shadow-xs'
+                  : 'text-gray-600 hover:bg-gray-100'
+              }`}
             >
-              Previous
+              {p}
             </button>
+          ))}
 
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPage(p)}
-                className={`w-8 h-8 rounded-xl text-xs font-semibold flex items-center justify-center transition-all cursor-pointer ${
-                  p === page
-                    ? 'bg-primary text-white shadow-xs'
-                    : 'text-gray-600 hover:bg-gray-100'
-                }`}
-              >
-                {p}
-              </button>
-            ))}
-
-            <button
-              type="button"
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={page === totalPages || isLoading}
-              className="px-3 py-1.5 text-xs font-medium text-gray-500 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
-            >
-              Next
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            disabled={page === totalPages || isLoading}
+            className="px-3 py-1.5 text-xs font-medium text-gray-500 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          >
+            Next
+          </button>
         </div>
       </div>
 

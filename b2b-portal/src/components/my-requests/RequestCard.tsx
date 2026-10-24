@@ -8,7 +8,14 @@ import {
   Pencil,
 } from 'lucide-react';
 import type { TransportationRequestItem } from './myRequestsTypes';
-import { canEditRequest } from './requestPolicies';
+import { STATUS_DOT_CLASS } from './myRequestsData';
+import {
+  canShowDetails,
+  canEditRequest,
+  canCancelRequest,
+  canTrackTrip,
+  isAcceptedStatus,
+} from './requestPolicies';
 
 export interface RequestCardProps {
   request: TransportationRequestItem;
@@ -24,7 +31,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
   onSelect,
   onTrackInActiveTrips,
   onCancelRequest,
-  onRebookSlot,
+  onRebookSlot: _onRebookSlot,
   onEditRequest,
 }) => {
   const {
@@ -32,7 +39,6 @@ export const RequestCard: React.FC<RequestCardProps> = ({
     tripTypeDisplay,
     timingLabel,
     scheduledDateLabel,
-    timingBadge,
     origin,
     destination,
     vehicle,
@@ -45,7 +51,12 @@ export const RequestCard: React.FC<RequestCardProps> = ({
     rejectionNotice,
   } = request;
 
-  const isReceived = canEditRequest(request);
+  const isAccepted = isAcceptedStatus(status, request.rawApiData?.status);
+  const showDetailsAction = canShowDetails(status, request.rawApiData?.status);
+  const showEditAction = canEditRequest(request);
+  const showCancelAction = canCancelRequest(request);
+  const showTrackAction = canTrackTrip(status, request.rawApiData?.status);
+  const hasActions = showDetailsAction || showEditAction || showCancelAction || showTrackAction;
 
   return (
     <article className="request-card">
@@ -60,17 +71,6 @@ export const RequestCard: React.FC<RequestCardProps> = ({
           <span className="card-timing-label">{timingLabel}</span>
           <span className="card-timing-val">{scheduledDateLabel}</span>
         </div>
-
-        {timingBadge && (
-          <div>
-            <div className={`timing-pill-badge ${timingBadge.type}`}>
-              {timingBadge.text}
-            </div>
-            {timingBadge.subtext && (
-              <p className="timing-subtext">{timingBadge.subtext}</p>
-            )}
-          </div>
-        )}
       </div>
 
       {/* 2. Middle Journey & Passenger Details Column */}
@@ -124,26 +124,19 @@ export const RequestCard: React.FC<RequestCardProps> = ({
         <div className="card-status-header">
           <span className={`status-badge-pill ${statusColor}`}>
             <span
-              className={`w-1.5 h-1.5 rounded-full ${statusColor === 'blue'
-                  ? 'bg-blue-600'
-                  : statusColor === 'amber'
-                    ? 'bg-amber-500'
-                    : statusColor === 'rose'
-                      ? 'bg-rose-500'
-                      : 'bg-slate-400'
-                }`}
+              className={`w-1.5 h-1.5 rounded-full shrink-0 ${STATUS_DOT_CLASS[statusColor] || 'bg-slate-400'}`}
             />
             {statusDisplay}
           </span>
 
-          <div className="text-right">
+          <div className="text-right min-w-0">
             {billingCode && <p className="card-billing-code">{billingCode}</p>}
-            {metaText && <p className="text-[11px] text-slate-400 font-medium">{metaText}</p>}
+            {metaText && <p className="text-[11px] text-slate-400 font-medium whitespace-nowrap">{metaText}</p>}
           </div>
         </div>
 
         {/* Middle Chauffeur or Vehicle Box */}
-        {(status === 'IN_PROGRESS' || status === 'DRIVER_ASSIGNED') && assignedDriver ? (
+        {isAccepted && assignedDriver ? (
           <div className="card-driver-box">
             {assignedDriver.avatarUrl ? (
               <img
@@ -201,9 +194,9 @@ export const RequestCard: React.FC<RequestCardProps> = ({
         )}
 
         {/* Action Buttons Row */}
-        <div className="card-actions-row">
-          {status === 'IN_PROGRESS' || status === 'DRIVER_ASSIGNED' ? (
-            <>
+        {hasActions && (
+          <div className="card-actions-row">
+            {showTrackAction && (
               <button
                 type="button"
                 className="btn-card-primary flex items-center justify-center gap-1.5"
@@ -212,23 +205,19 @@ export const RequestCard: React.FC<RequestCardProps> = ({
                 <span>Track Trip</span>
                 <ArrowRight size={13} />
               </button>
+            )}
+
+            {showDetailsAction && (
               <button
                 type="button"
                 className="btn-card-outline"
                 onClick={() => onSelect(request)}
               >
-                View Details
+                Show Details
               </button>
-            </>
-          ) : isReceived ? (
-            <>
-              <button
-                type="button"
-                className="btn-card-outline"
-                onClick={() => onSelect(request)}
-              >
-                View Details
-              </button>
+            )}
+
+            {showEditAction && (
               <button
                 type="button"
                 className="btn-card-edit"
@@ -238,6 +227,9 @@ export const RequestCard: React.FC<RequestCardProps> = ({
                 <Pencil size={12} />
                 <span>Edit</span>
               </button>
+            )}
+
+            {showCancelAction && (
               <button
                 type="button"
                 className="btn-card-danger-ghost"
@@ -245,34 +237,9 @@ export const RequestCard: React.FC<RequestCardProps> = ({
               >
                 Cancel
               </button>
-            </>
-          ) : status === 'REJECTED' ? (
-            <>
-              <button
-                type="button"
-                className="btn-card-primary"
-                onClick={() => onRebookSlot?.(request)}
-              >
-                Rebook with New Slot
-              </button>
-              <button
-                type="button"
-                className="btn-card-outline"
-                onClick={() => onSelect(request)}
-              >
-                Ops Notes
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="btn-card-outline w-full"
-              onClick={() => onSelect(request)}
-            >
-              View Details
-            </button>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
     </article>
   );

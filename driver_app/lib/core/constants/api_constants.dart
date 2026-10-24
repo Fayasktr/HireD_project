@@ -80,4 +80,7 @@ class ApiConstants {
   /// `POST /driver/me/profile-picture/complete`
   static const String driverProfilePictureComplete =
       '$driverMe/profile-picture/complete';
+
+  /// `GET` / `PUT /driver/me/online-status` — Trips home Online/Offline toggle.
+  static const String driverOnlineStatus = '$driverMe/online-status';
 }

@@ -8,6 +8,7 @@ import { useCreateManualOrder } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { Phone, Building2, MapPin, Calendar, Clock, User, Car, IndianRupee } from 'lucide-react'
+import { MapLocationPicker } from '@/Features/Trips/Components/MapLocationPicker'
 import type { CreateManualOrderInput } from '@/Features/Orders/Types'
 import type { Company } from '@/Features/B2B/Types'
 
@@ -43,8 +44,10 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
 }) => {
   const createMutation = useCreateManualOrder()
 
-  const [selectedCompanyId, setSelectedCompanyId] = useState<string>('')
-  const companyId = selectedCompanyId || companies[0]?.id || ''
+  const companyId = companies[0]?.id || 'direct-client'
+  const [clientName, setClientName] = useState<string>('')
+  const [pickupCoord, setPickupCoord] = useState<{ latitude: number; longitude: number }>({ latitude: 9.9658, longitude: 76.2731 })
+  const [dropCoord, setDropCoord] = useState<{ latitude: number; longitude: number }>({ latitude: 10.1518, longitude: 76.4019 })
 
   const [pickupAddress, setPickupAddress] = useState<string>('')
   const [dropAddress, setDropAddress] = useState<string>('')
@@ -81,8 +84,8 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
     // Custom Client-Side Validation
     const errors: Record<string, string> = {}
 
-    if (!companyId) {
-      errors.companyId = 'Please select a client company.'
+    if (!clientName.trim() && !companyId) {
+      errors.companyId = 'Please enter a client or company name.'
     }
 
     if (!pickupAddress.trim() || pickupAddress.trim().length < 5) {
@@ -142,11 +145,11 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
         companyId,
         source: 'PHONE_WHATSAPP',
         pickupAddress: pickupAddress.trim(),
-        pickupLatitude: 10.0084,
-        pickupLongitude: 76.3639,
+        pickupLatitude: pickupCoord.latitude,
+        pickupLongitude: pickupCoord.longitude,
         dropAddress: dropAddress.trim(),
-        dropLatitude: 10.0538,
-        dropLongitude: 76.3218,
+        dropLatitude: dropCoord.latitude,
+        dropLongitude: dropCoord.longitude,
         vehicleNeeded,
         gearType,
         automatic: gearType === 'AUTOMATIC',
@@ -196,28 +199,21 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
 
         <div>
           <label htmlFor="companySelect" className="block text-xs font-semibold text-text mb-1.5">
-            Client Company <span className="text-rose-500">*</span>
+            Client Company / Customer Name <span className="text-rose-500">*</span>
           </label>
           <div className="relative">
             <Building2 className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <select
+            <Input
               id="companySelect"
-              value={companyId}
+              type="text"
+              placeholder="e.g. Kochi Seafood Exporters / Walk-in Customer"
+              value={clientName}
               onChange={(e) => {
-                setSelectedCompanyId(e.target.value)
+                setClientName(e.target.value)
                 clearFieldError('companyId')
               }}
-              className={`w-full bg-surface border rounded-xl pl-10 pr-4 py-2.5 text-sm text-text font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-colors cursor-pointer ${
-                fieldErrors.companyId ? 'border-rose-400 ring-1 ring-rose-400' : 'border-border'
-              }`}
-            >
-              <option value="" disabled>Select Client Company</option>
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} {c.status === 'SUSPENDED' ? '(SUSPENDED)' : ''}
-                </option>
-              ))}
-            </select>
+              className={`pl-10 ${fieldErrors.companyId ? 'border-rose-400 ring-1 ring-rose-400' : ''}`}
+            />
           </div>
           {fieldErrors.companyId && (
             <p className="text-xs text-rose-600 mt-1">{fieldErrors.companyId}</p>
@@ -274,51 +270,32 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
           Pickup & Drop Locations
         </h4>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label htmlFor="pickupAddr" className="block text-xs font-semibold text-text mb-1.5">
-              Pickup Address <span className="text-rose-500">*</span>
-            </label>
-            <div className="relative">
-              <MapPin className="w-4 h-4 text-indigo-500 absolute left-3.5 top-3.5 pointer-events-none" />
-              <Input
-                id="pickupAddr"
-                value={pickupAddress}
-                onChange={(e) => {
-                  setPickupAddress(e.target.value)
-                  clearFieldError('pickupAddress')
-                }}
-                placeholder="e.g. Infopark Cargo Gate 2, Kakkanad"
-                className={`pl-10 ${fieldErrors.pickupAddress ? 'border-rose-400 ring-1 ring-rose-400' : ''}`}
-              />
-            </div>
-            {fieldErrors.pickupAddress && (
-              <p className="text-xs text-rose-600 mt-1">{fieldErrors.pickupAddress}</p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="dropAddr" className="block text-xs font-semibold text-text mb-1.5">
-              Drop Destination <span className="text-rose-500">*</span>
-            </label>
-            <div className="relative">
-              <MapPin className="w-4 h-4 text-emerald-500 absolute left-3.5 top-3.5 pointer-events-none" />
-              <Input
-                id="dropAddr"
-                value={dropAddress}
-                onChange={(e) => {
-                  setDropAddress(e.target.value)
-                  clearFieldError('dropAddress')
-                }}
-                placeholder="e.g. Lulu Logistics Hub, Kalamassery"
-                className={`pl-10 ${fieldErrors.dropAddress ? 'border-rose-400 ring-1 ring-rose-400' : ''}`}
-              />
-            </div>
-            {fieldErrors.dropAddress && (
-              <p className="text-xs text-rose-600 mt-1">{fieldErrors.dropAddress}</p>
-            )}
-          </div>
-        </div>
+        <MapLocationPicker
+          pickup={{
+            address: pickupAddress,
+            latitude: pickupCoord.latitude,
+            longitude: pickupCoord.longitude,
+          }}
+          drop={{
+            address: dropAddress,
+            latitude: dropCoord.latitude,
+            longitude: dropCoord.longitude,
+          }}
+          onPickupChange={(loc) => {
+            setPickupAddress(loc.address)
+            setPickupCoord({ latitude: loc.latitude, longitude: loc.longitude })
+            clearFieldError('pickupAddress')
+          }}
+          onDropChange={(loc) => {
+            setDropAddress(loc.address)
+            setDropCoord({ latitude: loc.latitude, longitude: loc.longitude })
+            clearFieldError('dropAddress')
+          }}
+          pickupError={fieldErrors.pickupAddress}
+          dropError={fieldErrors.dropAddress}
+          pickupId="pickupAddr"
+          dropId="dropAddr"
+        />
       </div>
 
       {/* SECTION 3: VEHICLE DETAILS */}
@@ -529,7 +506,7 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
           {/* AGREED PRICE / AMOUNT FIELD */}
           <div>
             <label htmlFor="agreedFare" className="block text-xs font-semibold text-text mb-1.5">
-              Agreed Price (₹) <span className="text-[11px] font-normal text-text-muted lowercase">(optional)</span>
+              Agreed Price (â‚¹) <span className="text-[11px] font-normal text-text-muted lowercase">(optional)</span>
             </label>
             <div className="relative">
               <IndianRupee className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />

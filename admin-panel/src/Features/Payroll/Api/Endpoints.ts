@@ -1,0 +1,11 @@
+export const PAYROLL_ENDPOINTS = {
+  SETTINGS: '/api/v1/admin/payroll/settings',
+  METRICS: '/api/v1/admin/payroll/metrics',
+  PENDING_SETTLEMENTS: '/api/v1/admin/drivers/payouts/pending',
+  SETTLE_PAYOUTS: '/api/v1/admin/drivers/payouts/settle',
+  PAYOUT_BATCHES: '/api/v1/admin/drivers/payouts/batches',
+  PENDING_EXPENSES: '/api/v1/admin/payroll/expenses/pending',
+  REVIEW_EXPENSE: (id: string) => `/api/v1/admin/payroll/expenses/${encodeURIComponent(id)}/review`,
+  FREEZE_ORDER_PAYROLL: (orderId: string) => `/api/v1/admin/orders/${encodeURIComponent(orderId)}/freeze-payroll`,
+  SPLIT_ORDER_PAYOUT: (orderId: string) => `/api/v1/admin/orders/${encodeURIComponent(orderId)}/split-payout`,
+} as const

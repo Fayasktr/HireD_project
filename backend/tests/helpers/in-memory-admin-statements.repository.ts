@@ -16,6 +16,7 @@ import {
   CompanyBillingInfoEntity,
   CreateStatementDraftInput,
   UpdateStatementStatusInput,
+  SettleBankPaymentInput,
   ListStatementsQueryDto,
 } from '../../src/modules/admin-statements/types/admin-statements.types.js';
 
@@ -57,6 +58,16 @@ export class InMemoryAdminStatementsRepository implements IAdminStatementsReposi
     const record = this.statements.get(id);
     if (!record) return null;
     return JSON.parse(JSON.stringify(record));
+  }
+
+  public async findByUtrNumber(utrNumber: string): Promise<StatementEntity | null> {
+    const target = utrNumber.toLowerCase();
+    for (const stmt of this.statements.values()) {
+      if (stmt.utrNumber && stmt.utrNumber.toLowerCase() === target) {
+        return JSON.parse(JSON.stringify(stmt));
+      }
+    }
+    return null;
   }
 
   public async findCompanyById(companyId: string): Promise<CompanyBillingInfoEntity | null> {
@@ -137,6 +148,12 @@ export class InMemoryAdminStatementsRepository implements IAdminStatementsReposi
       verifierAdminId: null,
       secondVerifiedAt: null,
       publishedAt: null,
+      utrNumber: null,
+      paymentDate: null,
+      bankName: null,
+      amountPaid: null,
+      settledAt: null,
+      settledByAdminId: null,
       notes: input.notes ?? null,
       createdAt: now,
       updatedAt: now,
@@ -152,6 +169,7 @@ export class InMemoryAdminStatementsRepository implements IAdminStatementsReposi
         email: 'creator.admin@hired.com',
       },
       verifierAdmin: null,
+      settledByAdmin: null,
       lineItems,
     };
 
@@ -184,6 +202,36 @@ export class InMemoryAdminStatementsRepository implements IAdminStatementsReposi
       secondVerifiedAt:
         input.secondVerifiedAt !== undefined ? input.secondVerifiedAt : existing.secondVerifiedAt,
       publishedAt: input.publishedAt !== undefined ? input.publishedAt : existing.publishedAt,
+      notes: input.notes !== undefined ? (input.notes ?? null) : existing.notes,
+      updatedAt: new Date(),
+    };
+
+    this.statements.set(id, updated);
+    return JSON.parse(JSON.stringify(updated));
+  }
+
+  public async settleBankPayment(
+    id: string,
+    input: SettleBankPaymentInput
+  ): Promise<StatementDetailWithRelations> {
+    const existing = this.statements.get(id);
+    if (!existing) {
+      throw new Error(`Statement with ID '${id}' not found`);
+    }
+
+    const updated: StatementDetailWithRelations = {
+      ...existing,
+      status: 'PAID',
+      utrNumber: input.utrNumber,
+      paymentDate: input.paymentDate,
+      bankName: input.bankName,
+      amountPaid: input.amountPaid,
+      settledAt: input.settledAt,
+      settledByAdminId: input.settledByAdminId,
+      settledByAdmin: {
+        id: input.settledByAdminId,
+        email: 'settler.admin@hired.com',
+      },
       notes: input.notes !== undefined ? (input.notes ?? null) : existing.notes,
       updatedAt: new Date(),
     };

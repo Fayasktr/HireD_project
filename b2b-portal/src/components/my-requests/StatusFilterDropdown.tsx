@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, Check, Layers } from 'lucide-react';
 import type { RequestStatus } from './myRequestsTypes';
 import type { StatusCountsMap } from './StatusFilterTabs';
+export type { StatusCountsMap };
 import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 
 export interface StatusFilterDropdownProps {
@@ -15,37 +16,44 @@ interface StatusOption {
   id: RequestStatus;
   label: string;
   countKey: keyof StatusCountsMap;
-  dotColor?: 'amber' | 'blue' | 'emerald' | 'rose' | 'slate';
-  badgeTheme: 'all' | 'amber' | 'blue' | 'emerald' | 'rose' | 'slate';
+  dotColor?: 'amber' | 'blue' | 'purple' | 'teal' | 'emerald' | 'rose' | 'slate' | 'indigo';
+  badgeTheme: 'all' | 'amber' | 'blue' | 'purple' | 'teal' | 'emerald' | 'rose' | 'slate' | 'indigo';
 }
 
 const STATUS_OPTIONS: StatusOption[] = [
   {
     id: 'ALL',
-    label: 'All',
+    label: 'All Statuses',
     countKey: 'all',
     badgeTheme: 'all',
   },
   {
-    id: 'PENDING_REVIEW',
+    id: 'RECEIVED',
     label: 'Pending',
-    countKey: 'pendingReview',
+    countKey: 'received',
     dotColor: 'amber',
     badgeTheme: 'amber',
   },
   {
-    id: 'IN_PROGRESS',
-    label: 'In Progress',
-    countKey: 'inProgress',
+    id: 'ACCEPTED',
+    label: 'Accepted',
+    countKey: 'accepted',
     dotColor: 'blue',
     badgeTheme: 'blue',
   },
   {
-    id: 'COMPLETED',
-    label: 'Completed',
-    countKey: 'completed',
-    dotColor: 'emerald',
-    badgeTheme: 'emerald',
+    id: 'DRIVER_ASSIGNED',
+    label: 'Driver Assigned',
+    countKey: 'driverAssigned',
+    dotColor: 'purple',
+    badgeTheme: 'purple',
+  },
+  {
+    id: 'ONGOING',
+    label: 'Ongoing',
+    countKey: 'ongoing',
+    dotColor: 'teal',
+    badgeTheme: 'teal',
   },
   {
     id: 'REJECTED',
@@ -60,6 +68,13 @@ const STATUS_OPTIONS: StatusOption[] = [
     countKey: 'cancelled',
     dotColor: 'slate',
     badgeTheme: 'slate',
+  },
+  {
+    id: 'COMPLETED',
+    label: 'Completed',
+    countKey: 'completed',
+    dotColor: 'emerald',
+    badgeTheme: 'emerald',
   },
 ];
 
@@ -109,7 +124,14 @@ export const StatusFilterDropdown: React.FC<StatusFilterDropdownProps> = ({
     };
   }, [isOpen]);
 
-  const activeOption = STATUS_OPTIONS.find((opt) => opt.id === selectedStatus) || STATUS_OPTIONS[0];
+  const activeOption =
+    STATUS_OPTIONS.find((opt) => opt.id === selectedStatus) ||
+    (selectedStatus === 'PENDING_REVIEW'
+      ? STATUS_OPTIONS.find((opt) => opt.id === 'RECEIVED')
+      : selectedStatus === 'IN_PROGRESS'
+        ? STATUS_OPTIONS.find((opt) => opt.id === 'ACCEPTED')
+        : null) ||
+    STATUS_OPTIONS[0];
   const activeCount = counts[activeOption.countKey] ?? 0;
   const isFiltered = selectedStatus !== 'ALL';
 
@@ -122,11 +144,10 @@ export const StatusFilterDropdown: React.FC<StatusFilterDropdownProps> = ({
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        className={`btn-toolbar-control ${
-          isFiltered
+        className={`btn-toolbar-control ${isFiltered
             ? 'border-indigo-500 text-indigo-700 bg-indigo-50/60 font-semibold shadow-2xs'
             : ''
-        }`}
+          }`}
         title={`Filter by status (currently: ${activeOption.label})`}
       >
         {activeOption.dotColor ? (
@@ -144,18 +165,16 @@ export const StatusFilterDropdown: React.FC<StatusFilterDropdownProps> = ({
 
         {/* Count Badge */}
         <span
-          className={`tab-count-badge ${
-            isFiltered ? `badge-${activeOption.badgeTheme} active-badge` : 'badge-all'
-          } ${activeCount === 0 ? 'zero-count' : ''}`}
+          className={`tab-count-badge ${isFiltered ? `badge-${activeOption.badgeTheme} active-badge` : 'badge-all'
+            } ${activeCount === 0 ? 'zero-count' : ''}`}
         >
           {activeCount}
         </span>
 
         <ChevronDown
           size={13}
-          className={`text-slate-400 transition-transform duration-300 ease-in-out shrink-0 ${
-            isOpen ? 'rotate-180 text-indigo-600' : ''
-          }`}
+          className={`text-slate-400 transition-transform duration-300 ease-in-out shrink-0 ${isOpen ? 'rotate-180 text-indigo-600' : ''
+            }`}
         />
       </button>
 
@@ -164,9 +183,8 @@ export const StatusFilterDropdown: React.FC<StatusFilterDropdownProps> = ({
         <div
           role="listbox"
           aria-label="Filter requests by status"
-          className={`absolute left-0 sm:right-0 sm:left-auto mt-1.5 w-48 rounded-xl bg-white border border-slate-200 shadow-xl py-1 z-40 focus:outline-none ${
-            isClosingMenu ? 'status-dropdown-menu-closing' : 'status-dropdown-menu-open'
-          }`}
+          className={`absolute left-0 sm:right-0 sm:left-auto mt-1.5 w-48 rounded-xl bg-white border border-slate-200 shadow-xl py-1 z-40 focus:outline-none ${isClosingMenu ? 'status-dropdown-menu-closing' : 'status-dropdown-menu-open'
+            }`}
         >
           <div className="space-y-0.5 px-1">
             {STATUS_OPTIONS.map((opt) => {
@@ -183,11 +201,10 @@ export const StatusFilterDropdown: React.FC<StatusFilterDropdownProps> = ({
                     onChange(opt.id);
                     setIsOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-xs transition cursor-pointer text-left ${
-                    isSelected
+                  className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-xs transition cursor-pointer text-left ${isSelected
                       ? 'bg-indigo-50/80 text-indigo-900 font-semibold'
                       : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     {opt.dotColor ? (
@@ -203,9 +220,8 @@ export const StatusFilterDropdown: React.FC<StatusFilterDropdownProps> = ({
 
                   <div className="flex items-center gap-2 shrink-0">
                     <span
-                      className={`tab-count-badge badge-${opt.badgeTheme} ${
-                        isSelected ? 'active-badge' : ''
-                      } ${count === 0 ? 'zero-count' : ''}`}
+                      className={`tab-count-badge badge-${opt.badgeTheme} ${isSelected ? 'active-badge' : ''
+                        } ${count === 0 ? 'zero-count' : ''}`}
                     >
                       {count}
                     </span>

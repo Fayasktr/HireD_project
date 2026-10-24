@@ -36,7 +36,7 @@ export const listStatementsQuerySchema = z
       .trim()
       .regex(MONTH_REGEX, 'Month must be in YYYY-MM format (e.g. 2026-10)')
       .optional(),
-    status: z.enum(['DRAFT', 'PENDING_VERIFICATION', 'VERIFIED', 'PUBLISHED']).optional(),
+    status: z.enum(['DRAFT', 'PENDING_VERIFICATION', 'VERIFIED', 'PUBLISHED', 'PAID']).optional(),
     page: z.coerce.number().int().min(1, 'Page must be at least 1').default(1),
     limit: z.coerce.number().int().min(1).max(100, 'Limit cannot exceed 100').default(20),
   })
@@ -70,3 +70,36 @@ export const publishStatementSchema = z
     notes: z.string().trim().max(2000, 'Notes cannot exceed 2000 characters').optional(),
   })
   .strict();
+
+export const settleBankPaymentSchema = z
+  .object({
+    utrNumber: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9]{12,22}$/, 'UTR number must be alphanumeric and between 12 and 22 characters'),
+    paymentDate: z
+      .string()
+      .trim()
+      .refine(
+        (val) => {
+          const timestamp = new Date(val).getTime();
+          return !Number.isNaN(timestamp) && timestamp <= Date.now();
+        },
+        { message: 'Payment date must be a valid date and cannot be in the future' }
+      ),
+    bankName: z
+      .string()
+      .trim()
+      .min(2, 'Bank name must be at least 2 characters')
+      .max(100, 'Bank name cannot exceed 100 characters'),
+    amountPaid: z
+      .number({ invalid_type_error: 'Amount paid must be a number' })
+      .positive('Amount paid must be positive')
+      .refine((val) => Number(val.toFixed(2)) === val, {
+        message: 'Amount paid cannot have more than 2 decimal places',
+      }),
+    notes: z.string().trim().max(1000, 'Notes cannot exceed 1000 characters').optional(),
+  })
+  .strict();
+
+export type SettleBankPaymentInputDto = z.infer<typeof settleBankPaymentSchema>;

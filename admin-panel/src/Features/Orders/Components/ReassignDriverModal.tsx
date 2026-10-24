@@ -108,7 +108,7 @@ const ReassignDriverForm: React.FC<ReassignDriverFormProps> = ({ order, onClose,
                       </span>
                     </div>
                     <p className="text-xs text-text-muted mt-0.5">
-                      {drv.vehicleModel} • {drv.phone}
+                      {drv.vehiclePlate || drv.vehicleNumber || 'Standard'} • {drv.phone}
                     </p>
                   </div>
                 </div>

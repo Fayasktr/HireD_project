@@ -1,0 +1,340 @@
+{
+  "info": {
+    "_postman_id": "b2b-company-orders-v1",
+    "name": "HireD - B2B Company Orders API",
+    "description": "Postman Collection for testing B2B Company Authentication and Orders lifecycle (CMP-003 through CMP-008).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "orderIdOngoing",
+      "value": "6b9a6a19-c9e2-4523-9f04-59584d39ccec",
+      "type": "string"
+    },
+    {
+      "key": "orderIdAssigned",
+      "value": "9896fa79-56b4-4c89-b2b5-0d951389042d",
+      "type": "string"
+    },
+    {
+      "key": "orderIdReceived",
+      "value": "4d271bc7-37c2-4d5a-9c3c-57a8c440f726",
+      "type": "string"
+    },
+    {
+      "key": "orderIdForeign",
+      "value": "3c6e71d2-c429-4de9-8933-c8e04f011c79",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Authentication",
+      "item": [
+        {
+          "name": "Company Login (Saves Token Automatically)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var json = pm.response.json();",
+                  "    if (json.data && json.data.tokens && json.data.tokens.accessToken) {",
+                  "        pm.collectionVariables.set('accessToken', json.data.tokens.accessToken);",
+                  "        console.log('Saved accessToken to collection variables successfully.');",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"venkiteshns2001@gmail.com\",\n  \"password\": \"DummyCompany@2026\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/company/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "company", "auth", "login"]
+            },
+            "description": "Authenticates primary B2B partner and sets the {{accessToken}} collection variable automatically."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Orders Management (CMP-004, CMP-005)",
+      "item": [
+        {
+          "name": "List Orders (All / Paginated) - CMP-005",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/company/orders?page=1&limit=10&status=ALL",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "company", "orders"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" },
+                { "key": "status", "value": "ALL" }
+              ]
+            },
+            "description": "Retrieves the company's orders roster with pagination, status filtering, and search."
+          }
+        },
+        {
+          "name": "Filter Orders by Status (RECEIVED) - CMP-005",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/company/orders?status=RECEIVED",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "company", "orders"],
+              "query": [
+                { "key": "status", "value": "RECEIVED" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Self-Book Commercial Order - CMP-004",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scheduledAt\": \"2026-10-25T10:00:00.000Z\",\n  \"pickupAddress\": \"Kalamassery Industrial Belt, Kochi, Kerala\",\n  \"pickupLatitude\": 10.0543,\n  \"pickupLongitude\": 76.3262,\n  \"dropAddress\": \"Cochin Port Trust, Willingdon Island, Kochi, Kerala\",\n  \"dropLatitude\": 9.9654,\n  \"dropLongitude\": 76.2691,\n  \"vehicleNeeded\": \"Mini Truck\",\n  \"contactName\": \"Mr. Anand V\",\n  \"contactPhone\": \"+919876543210\",\n  \"notes\": \"Fragile components, handle with care.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/company/orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "company", "orders"]
+            },
+            "description": "Creates a self-booked commercial order with server-calculated ETA and distance."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Live Tracking Stepper (CMP-006)",
+      "item": [
+        {
+          "name": "Track In-Transit Order (Step 3: IN_TRANSIT with driver)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/company/orders/{{orderIdOngoing}}/track",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "company", "orders", "{{orderIdOngoing}}", "track"]
+            },
+            "description": "Returns currentStep = 3, vehicle, driver details, and live coordinates."
+          }
+        },
+        {
+          "name": "Track Assigned Order (Step 2: DRIVER_ASSIGNED)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/company/orders/{{orderIdAssigned}}/track",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "company", "orders", "{{orderIdAssigned}}", "track"]
+            },
+            "description": "Returns currentStep = 2 with assigned driver info."
+          }
+        },
+        {
+          "name": "Track Pre-Dispatch Order (Step 1: ORDER_PLACED)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/company/orders/{{orderIdReceived}}/track",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "company", "orders", "{{orderIdReceived}}", "track"]
+            },
+            "description": "Returns currentStep = 1 with driver: null."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Delivery OTP Retrieval (CMP-007)",
+      "item": [
+        {
+          "name": "Get Active Delivery OTP (Ongoing Trip)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/company/orders/{{orderIdOngoing}}/otp",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "company", "orders", "{{orderIdOngoing}}", "otp"]
+            },
+            "description": "Returns 6-digit delivery OTP (123456) for the ongoing order."
+          }
+        },
+        {
+          "name": "Get OTP for Pre-Dispatch Order (Expect 400 OTP_NOT_AVAILABLE)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/company/orders/{{orderIdReceived}}/otp",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "company", "orders", "{{orderIdReceived}}", "otp"]
+            },
+            "description": "Validates fail-closed behavior: rejects OTP request before dispatch."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Order Cancellation (CMP-008)",
+      "item": [
+        {
+          "name": "Cancel Pre-Dispatch Order (₹0 Fee)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Client requested pre-dispatch cancellation.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/company/orders/{{orderIdReceived}}/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "company", "orders", "{{orderIdReceived}}", "cancel"]
+            },
+            "description": "Cancels pre-dispatch order with zero penalty fee."
+          }
+        },
+        {
+          "name": "Cancel Dispatched Order (₹250 Fee)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Client inventory redirect after dispatch.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/company/orders/{{orderIdOngoing}}/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "company", "orders", "{{orderIdOngoing}}", "cancel"]
+            },
+            "description": "Cancels active dispatched order and charges ₹250 late fee."
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Tenant Isolation / IDOR Defense (CMP-003)",
+      "item": [
+        {
+          "name": "Access Foreign Company Order (Expect 404 NOT_FOUND)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/company/orders/{{orderIdForeign}}/track",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "company", "orders", "{{orderIdForeign}}", "track"]
+            },
+            "description": "Confirms zero-trust tenant isolation: accessing another company's order returns 404."
+          }
+        }
+      ]
+    }
+  ]
+}

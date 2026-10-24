@@ -32,7 +32,7 @@ export const TripHistoryView: React.FC = () => {
   });
 
   const [viewMode, setViewMode] = useState<TripHistoryViewMode>('ledger');
-  const [selectedTrip, setSelectedTrip] = useState<HistoryTrip | null>(TRIP_HISTORY_MOCK[0] || null);
+  const [selectedTrip, setSelectedTrip] = useState<HistoryTrip | null>(null);
   const [isItineraryOpen, setIsItineraryOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -253,21 +253,21 @@ export const TripHistoryView: React.FC = () => {
             </>
           )}
         </div>
-
-        {/* Right Column: Sticky Audit Dossier */}
-        <TripAuditDrawer
-          trip={selectedTrip}
-          onClose={() => setSelectedTrip(null)}
-          onPrint={() => window.print()}
-          onDownloadPdf={() => {
-            if (selectedTrip) {
-              toast.success(`Dossier PDF for ${selectedTrip.refCode} queued for secure download.`);
-            }
-          }}
-        />
       </div>
 
-      {/* 5. Executive Itinerary Pass Modal */}
+      {/* 5. Slide-over Details Drawer */}
+      <TripAuditDrawer
+        trip={selectedTrip}
+        onClose={() => setSelectedTrip(null)}
+        onPrint={() => window.print()}
+        onDownloadPdf={() => {
+          if (selectedTrip) {
+            toast.success(`Dossier PDF for ${selectedTrip.refCode} queued for secure download.`);
+          }
+        }}
+      />
+
+      {/* 6. Executive Itinerary Pass Modal */}
       <TripItineraryModal
         isOpen={isItineraryOpen}
         onClose={() => {

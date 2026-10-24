@@ -10,18 +10,29 @@ const now = new Date('2026-10-16T12:00:00.000Z');
 const from = new Date('2026-10-01T00:00:00.000Z');
 const to = new Date('2026-11-01T00:00:00.000Z');
 
+function makeRangeRepo(overrides: Record<string, unknown> = {}) {
+  return {
+    findCredits: vi.fn(),
+    findCreditsInRange: vi.fn().mockResolvedValue([]),
+    sumCredits: vi.fn().mockResolvedValue(0),
+    sumCreditsBefore: vi.fn().mockResolvedValue(0),
+    findLastCreditedAt: vi.fn().mockResolvedValue(null),
+    ...overrides,
+  };
+}
+
 describe('Driver wallet transactions', () => {
-  it('queries all closed positive credits for the authenticated driver', async () => {
+  it('queries closed positive credits in range for the authenticated driver', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const repository = new PrismaDriverWalletRepository({ trip: { findMany } } as any);
 
-    await repository.findCredits(driverId);
+    await repository.findCreditsInRange(driverId, { from, to });
 
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: {
         driverId,
         status: 'CLOSED',
-        completedAt: { not: null },
+        completedAt: { gte: from, lt: to },
         walletCreditAmount: { gt: 0 },
       },
       orderBy: [{ completedAt: 'asc' }, { code: 'asc' }],
@@ -29,15 +40,16 @@ describe('Driver wallet transactions', () => {
   });
 
   it('returns newest-first transactions with numeric amounts and running balances', async () => {
-    const repository = {
-      findCredits: vi.fn().mockResolvedValue([
-        { code: 'HD-1000', pickupAddress: 'A', dropAddress: 'B', routeShortLabel: null, completedAt: new Date('2026-09-30T18:29:00.000Z'), walletCreditAmount: '400' },
+    const repository = makeRangeRepo({
+      findCreditsInRange: vi.fn().mockResolvedValue([
         { code: 'HD-1001', pickupAddress: 'A', dropAddress: 'B', routeShortLabel: null, completedAt: new Date('2026-09-30T23:00:00.000Z'), walletCreditAmount: '500' },
         { code: 'HD-1018', pickupAddress: 'Edappally', dropAddress: 'Fort Kochi', routeShortLabel: null, completedAt: new Date('2026-10-01T08:45:00.000Z'), walletCreditAmount: '1020' },
         { code: 'HD-1024', pickupAddress: 'Marine Drive', dropAddress: 'Infopark', routeShortLabel: 'Marine Drive → Infopark', completedAt: new Date('2026-10-13T05:56:00.000Z'), walletCreditAmount: '855' },
-        { code: 'HD-1030', pickupAddress: 'Kochi', dropAddress: 'Aluva', routeShortLabel: null, completedAt: new Date('2026-11-02T05:00:00.000Z'), walletCreditAmount: '600' },
       ]),
-    };
+      sumCredits: vi.fn().mockResolvedValue(3375),
+      sumCreditsBefore: vi.fn().mockResolvedValue(400),
+      findLastCreditedAt: vi.fn().mockResolvedValue(new Date('2026-11-02T05:00:00.000Z')),
+    });
 
     await expect(new DriverWalletService(repository, () => now).getTransactions(driverId)).resolves.toEqual({
       totalEarned: 3375,
@@ -52,12 +64,15 @@ describe('Driver wallet transactions', () => {
   });
 
   it('returns lifetime earnings separately from the current IST month', async () => {
-    const repository = {
-      findCredits: vi.fn().mockResolvedValue([
+    const repository = makeRangeRepo({
+      findCreditsInRange: vi.fn().mockResolvedValue([
         { code: 'HD-1001', pickupAddress: 'A', dropAddress: 'B', routeShortLabel: null, completedAt: new Date('2026-09-30T23:00:00.000Z'), walletCreditAmount: '500' },
         { code: 'HD-1018', pickupAddress: 'Edappally', dropAddress: 'Fort Kochi', routeShortLabel: null, completedAt: new Date('2026-10-01T08:45:00.000Z'), walletCreditAmount: '1020' },
       ]),
-    };
+      sumCredits: vi.fn().mockResolvedValue(1520),
+      sumCreditsBefore: vi.fn().mockResolvedValue(0),
+      findLastCreditedAt: vi.fn().mockResolvedValue(new Date('2026-10-01T08:45:00.000Z')),
+    });
 
     await expect(new DriverWalletService(repository, () => now).getEarnings(driverId)).resolves.toEqual({
       totalEarned: 1520,
@@ -67,13 +82,14 @@ describe('Driver wallet transactions', () => {
   });
 
   it('filters transactions through the separate date-range operation', async () => {
-    const repository = {
-      findCredits: vi.fn().mockResolvedValue([
-        { code: 'HD-1001', pickupAddress: 'A', dropAddress: 'B', routeShortLabel: null, completedAt: new Date('2026-09-30T23:00:00.000Z'), walletCreditAmount: '500' },
+    const repository = makeRangeRepo({
+      findCreditsInRange: vi.fn().mockResolvedValue([
         { code: 'HD-1018', pickupAddress: 'Edappally', dropAddress: 'Fort Kochi', routeShortLabel: null, completedAt: new Date('2026-10-01T08:45:00.000Z'), walletCreditAmount: '1020' },
-        { code: 'HD-1030', pickupAddress: 'Kochi', dropAddress: 'Aluva', routeShortLabel: null, completedAt: new Date('2026-11-02T05:00:00.000Z'), walletCreditAmount: '600' },
       ]),
-    };
+      sumCredits: vi.fn().mockResolvedValue(2120),
+      sumCreditsBefore: vi.fn().mockResolvedValue(500),
+      findLastCreditedAt: vi.fn().mockResolvedValue(new Date('2026-11-02T05:00:00.000Z')),
+    });
 
     await expect(new DriverWalletService(repository).getTransactionsForRange(driverId, { from, to })).resolves.toMatchObject({
       totalEarned: 2120,

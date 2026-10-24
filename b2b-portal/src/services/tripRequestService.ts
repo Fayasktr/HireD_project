@@ -1207,3 +1207,89 @@ export async function deleteDraftTripRequestApi(id: string): Promise<boolean> {
     return true;
   }
 }
+
+export interface ActiveTripAssignment {
+  status: 'ASSIGNED' | 'ONGOING' | string;
+  driver?: {
+    fullName?: string;
+    phone?: string;
+    rating?: number;
+    avatarUrl?: string;
+  } | null;
+}
+
+export interface ActiveTripApiItem {
+  id: string;
+  code?: string;
+  status?: string;
+  tripStatus?: 'ASSIGNED' | 'ONGOING' | string;
+  assignment?: ActiveTripAssignment | null;
+  pickupAddress?: string;
+  dropAddress?: string;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  dropLatitude?: number;
+  dropLongitude?: number;
+  scheduledAt?: string;
+  vehicleId?: string;
+  vehicleType?: string;
+  transmission?: string;
+  fuelType?: string;
+  notes?: string;
+  distanceKm?: number | null;
+  etaMinutes?: number | null;
+  vehicle?: {
+    id?: string;
+    makeAndModel?: string;
+    model?: string;
+    registrationNumber?: string;
+    licensePlate?: string;
+    vehicleType?: string;
+    transmission?: string;
+    fuelType?: string;
+  } | null;
+  [key: string]: unknown;
+}
+
+export interface GetActiveTripsResponse {
+  success: boolean;
+  statusCode: number;
+  message: string;
+  data: {
+    activeTrips: ActiveTripApiItem[];
+  };
+}
+
+/**
+ * Fetch trip requests owned by the authenticated company when their linked trip is ASSIGNED or ONGOING.
+ * Uses the detail-safe assignment projection (includes trip status, assigned driver name and phone).
+ * GET /api/v1/company/trip-requests/active-trips
+ */
+export async function getActiveTripsApi(
+  token?: string | null,
+  signal?: AbortSignal
+): Promise<GetActiveTripsResponse> {
+  const activeToken = token || tokenStorage.getAccessToken();
+  if (!activeToken) {
+    throw new TripRequestApiError('Authentication required to fetch active trips.', 401, 'AUTH_REQUIRED');
+  }
+
+  const response = await fetch(API_ENDPOINTS.TRIP_REQUESTS.ACTIVE_TRIPS, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${activeToken}`,
+    },
+    signal,
+  });
+
+  const responseData = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    parseApiError(responseData, response.status, 'Failed to fetch active trips.');
+  }
+
+  return responseData as GetActiveTripsResponse;
+}
+

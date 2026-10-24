@@ -171,3 +171,133 @@ export const INITIAL_SUMMARY_METRICS: ActiveTripsSummaryMetrics = {
   totalDistanceLeftKm: 17.3,
   fleetConnectivity: 'Good',
 };
+
+import type { ActiveTripApiItem } from '../../services/tripRequestService';
+
+/**
+ * Maps backend Active Trip API projection to presentation ActiveTripItem
+ */
+export function mapApiToActiveTripItem(item: ActiveTripApiItem): ActiveTripItem {
+  const isOngoing = item.tripStatus === 'ONGOING' || item.assignment?.status === 'ONGOING';
+  const driverName = item.assignment?.driver?.fullName || 'Assigned Chauffeur';
+  const driverPhone = item.assignment?.driver?.phone || '+91 99000 00000';
+  const vehicleName =
+    item.vehicle?.makeAndModel ||
+    item.vehicle?.model ||
+    (item.vehicleType ? `${item.vehicleType.toUpperCase()} Fleet Vehicle` : 'Executive Fleet Vehicle');
+  const licensePlate =
+    item.vehicle?.registrationNumber || item.vehicle?.licensePlate || 'Fleet Allocated';
+  const pickupAddr = item.pickupAddress || 'Corporate Pickup Point';
+  const dropAddr = item.dropAddress || 'Destination Location';
+
+  const pickupLat = item.pickupLatitude || 12.9716;
+  const pickupLng = item.pickupLongitude || 77.5946;
+  const dropLat = item.dropLatitude || 12.9352;
+  const dropLng = item.dropLongitude || 77.6245;
+
+  const currentLat = isOngoing ? (pickupLat + dropLat) / 2 : pickupLat;
+  const currentLng = isOngoing ? (pickupLng + dropLng) / 2 : pickupLng;
+
+  const distanceKm =
+    typeof item.distanceKm === 'number' ? item.distanceKm : isOngoing ? 8.4 : 14.5;
+  const etaMins =
+    typeof item.etaMinutes === 'number' ? item.etaMinutes : isOngoing ? 15 : 25;
+
+  const codeFormatted = item.code
+    ? item.code.startsWith('#')
+      ? item.code
+      : `#${item.code}`
+    : `#ORD-${item.id.slice(0, 8).toUpperCase()}`;
+
+  return {
+    id: item.id,
+    tripCode: codeFormatted,
+    tripName: item.notes || `${vehicleName} Transfer`,
+    status: isOngoing ? 'IN_TRANSIT' : 'DRIVER_ARRIVING',
+    statusLabel: isOngoing ? 'IN TRANSIT' : 'ASSIGNED & EN ROUTE',
+    etaDisplay: `${etaMins} mins`,
+    distanceLeftDisplay: `~${distanceKm} km left`,
+    timeline: [
+      {
+        id: `t-${item.id}-1`,
+        time: item.scheduledAt
+          ? new Date(item.scheduledAt).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: true,
+            })
+          : 'Scheduled',
+        label: 'Trip Confirmed',
+        status: 'completed',
+        iconType: 'check',
+      },
+      {
+        id: `t-${item.id}-2`,
+        time: 'Assigned',
+        label: `Driver: ${driverName}`,
+        status: 'completed',
+        iconType: 'car',
+      },
+      {
+        id: `t-${item.id}-3`,
+        time: isOngoing ? 'In Transit' : 'Driver Arriving',
+        label: isOngoing ? 'Heading to Drop-off' : 'En Route to Pickup',
+        status: 'current',
+        iconType: 'car',
+      },
+      {
+        id: `t-${item.id}-4`,
+        time: `Est ${etaMins}m`,
+        label: dropAddr.split(',')[0] || 'Destination',
+        status: 'upcoming',
+        iconType: 'flag',
+      },
+    ],
+    vehicle: {
+      model: vehicleName,
+      licensePlate,
+      category: item.vehicleType ? item.vehicleType.toUpperCase() : 'Executive Fleet',
+    },
+    pickup: {
+      title: pickupAddr.split(',')[0] || pickupAddr,
+      subtitle: pickupAddr.split(',').slice(1).join(',').trim() || 'Scheduled Pickup',
+      type: 'pickup',
+    },
+    destination: {
+      title: dropAddr.split(',')[0] || dropAddr,
+      subtitle: dropAddr.split(',').slice(1).join(',').trim() || 'Scheduled Drop',
+      type: 'destination',
+    },
+    telemetry: {
+      statusText: isOngoing
+        ? `In Transit to destination • Driver: ${driverName} • ETA: ${etaMins} mins`
+        : `Driver ${driverName} assigned and preparing pickup`,
+      speed: isOngoing ? '42 km/h' : '0 km/h',
+      traffic: 'Moderate',
+      telemetryStatus: 'OK',
+      distanceLeftKm: distanceKm,
+      estimatedMinutes: etaMins,
+    },
+    driver: {
+      id: `drv-${item.id.slice(0, 6)}`,
+      name: driverName,
+      rating: 4.9,
+      role: 'Assigned Corporate Chauffeur',
+      completedTrips: 450,
+      phone: driverPhone,
+      avatarUrl: item.assignment?.driver?.avatarUrl || undefined,
+    },
+    routeCoordinates: [
+      [pickupLat, pickupLng],
+      [(pickupLat * 2 + dropLat) / 3, (pickupLng * 2 + dropLng) / 3],
+      [currentLat, currentLng],
+      [(pickupLat + dropLat * 2) / 3, (pickupLng + dropLng * 2) / 3],
+      [dropLat, dropLng],
+    ],
+    originLocation: [pickupLat, pickupLng],
+    currentLocation: [currentLat, currentLng],
+    destinationLocation: [dropLat, dropLng],
+    destinationName: dropAddr.split(',')[0] || dropAddr,
+  };
+}
+

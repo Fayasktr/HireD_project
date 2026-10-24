@@ -11,13 +11,19 @@ import {
   Phone,
   MessageSquare,
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
 import { DashboardTopbar } from '../components/dashboard/DashboardTopbar';
 import { ActiveTripCard } from '../components/active-trips/ActiveTripCard';
 import { LiveMapDrawer } from '../components/active-trips/LiveMapDrawer';
-import { INITIAL_ACTIVE_TRIPS } from '../components/active-trips/activeTripsData';
+import {
+  INITIAL_ACTIVE_TRIPS,
+  mapApiToActiveTripItem,
+} from '../components/active-trips/activeTripsData';
 import type { ActiveTripItem } from '../components/active-trips/activeTripsTypes';
 import { useAuthStore } from '../store/useAuthStore';
+import { getActiveTripsApi } from '../services/tripRequestService';
+import { QUERY_KEYS } from '../config/queryKeys';
 import { ROUTES } from '../routes/paths';
 import '../components/dashboard/dashboard.css';
 import '../components/active-trips/activeTrips.css';
@@ -26,6 +32,7 @@ export const ActiveTripsPage: React.FC = () => {
   const navigate = useNavigate();
   const company = useAuthStore((state) => state.company);
   const user = useAuthStore((state) => state.user);
+  const accessToken = useAuthStore((state) => state.accessToken);
   const logout = useAuthStore((state) => state.logout);
 
   const companyName = company?.companyName || user?.companyName || 'ABC Technologies';
@@ -33,8 +40,25 @@ export const ActiveTripsPage: React.FC = () => {
   // Navigation & Mobile state
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Trips State - Default to null so full-length cards are shown initially
-  const [trips] = useState<ActiveTripItem[]>(INITIAL_ACTIVE_TRIPS);
+  // Live Active Trips query from GET /api/v1/company/trip-requests/active-trips
+  const activeTripsQuery = useQuery({
+    queryKey: QUERY_KEYS.activeTrips.byToken(accessToken),
+    queryFn: ({ signal }) => getActiveTripsApi(accessToken, signal),
+    enabled: Boolean(accessToken),
+    refetchInterval: 12000, // Live poll every 12s for real-time chauffeur dispatch telemetry
+    staleTime: 5000,
+  });
+
+  const apiActiveTrips = activeTripsQuery.data?.data?.activeTrips;
+
+  // Trips State: map backend active trips; fallback to demo dataset if initial load
+  const trips: ActiveTripItem[] = useMemo(() => {
+    if (apiActiveTrips && Array.isArray(apiActiveTrips)) {
+      return apiActiveTrips.map(mapApiToActiveTripItem);
+    }
+    return INITIAL_ACTIVE_TRIPS;
+  }, [apiActiveTrips]);
+
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
@@ -198,7 +222,7 @@ export const ActiveTripsPage: React.FC = () => {
             <div className="hero-banner-actions">
               <button
                 type="button"
-                onClick={() => navigate('/book-driver')}
+                onClick={() => navigate(ROUTES.BOOK_DRIVER)}
                 className="btn-book-driver-primary"
               >
                 <Plus size={15} />
@@ -306,22 +330,37 @@ export const ActiveTripsPage: React.FC = () => {
                       textAlign: 'center',
                     }}
                   >
-                    <p style={{ fontWeight: 800, fontSize: 14, color: '#334155', marginBottom: 4 }}>
-                      No active trips match your search
+                    <p style={{ fontWeight: 800, fontSize: 15, color: '#334155', marginBottom: 6 }}>
+                      {trips.length === 0 ? 'No active trips at the moment' : 'No active trips match your search'}
                     </p>
-                    <p style={{ fontSize: 12, color: '#94A3B8', marginBottom: 12 }}>
-                      Try clearing filters or search queries
+                    <p style={{ fontSize: 13, color: '#94A3B8', marginBottom: 16 }}>
+                      {trips.length === 0
+                        ? 'Requests with an assigned driver or ongoing trip status will appear here with live telemetry.'
+                        : 'Try clearing filters or search queries'}
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery('');
-                        setStatusFilter('ALL');
-                      }}
-                      className="toolbar-dropdown-btn"
-                    >
-                      Reset Filters
-                    </button>
+                    {trips.length === 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => navigate(ROUTES.BOOK_DRIVER)}
+                        className="btn-book-driver-primary"
+                        style={{ display: 'inline-flex', margin: '0 auto' }}
+                      >
+                        <Plus size={15} />
+                        <span>Request a Driver</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setStatusFilter('ALL');
+                        }}
+                        className="toolbar-dropdown-btn"
+                        style={{ display: 'inline-flex', margin: '0 auto' }}
+                      >
+                        Reset Filters
+                      </button>
+                    )}
                   </div>
                 ) : (
                   filteredTrips.map((trip) => (

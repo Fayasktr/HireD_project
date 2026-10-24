@@ -29,6 +29,9 @@ class ConcernStrings {
 
   static const String successTitle = 'Concern Sent';
   static const String successSubtitle = 'HireD will review the concern.';
+  static const String failureTitle = 'Could not send concern';
+  static const String failureSubtitle =
+      'Something went wrong. Please try again or contact support.';
   static const String done = 'Done';
   static const String contactSupport = 'Contact Support';
 

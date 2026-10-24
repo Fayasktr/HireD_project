@@ -9,6 +9,13 @@ class TripsStrings {
   static const String online = 'Online';
   static const String offline = 'Offline';
 
+  static const String offlineOverlayTitle = 'Your status is Offline';
+  static const String offlineOverlayBody =
+      'This is your duty status, not your internet connection. '
+      'Go online to view and interact with your trips.';
+  static const String offlineOverlayHint =
+      'Tap the Online switch at the top right to mark yourself Online.';
+
   static const String filterAll = 'All';
   static const String filterToday = 'Today';
   static const String filterUpcoming = 'Upcoming';

@@ -1,0 +1,96 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { driverApi } from '../Api/DriverApi'
+import type { DriverListParams, RejectDocumentInput, SuspendDriverInput } from '../Types'
+
+export const DRIVER_QUERY_KEYS = {
+  all: ['drivers'] as const,
+  roster: (params?: DriverListParams) => [...DRIVER_QUERY_KEYS.all, 'roster', params] as const,
+  onboarding: (params?: DriverListParams) => [...DRIVER_QUERY_KEYS.all, 'onboarding', params] as const,
+  detail: (id: string) => [...DRIVER_QUERY_KEYS.all, 'detail', id] as const,
+}
+
+export function useDrivers(params?: DriverListParams, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: DRIVER_QUERY_KEYS.roster(params),
+    queryFn: () => driverApi.getDrivers(params),
+    enabled: options?.enabled ?? true,
+  })
+}
+
+export function useOnboardingApplications(params?: DriverListParams) {
+  return useQuery({
+    queryKey: DRIVER_QUERY_KEYS.onboarding(params),
+    queryFn: () => driverApi.getOnboardingApplications(params),
+  })
+}
+
+export function useDriverDetail(id: string) {
+  return useQuery({
+    queryKey: DRIVER_QUERY_KEYS.detail(id),
+    queryFn: () => driverApi.getDriverById(id),
+    enabled: Boolean(id),
+  })
+}
+
+export function useApproveDocument() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      driverId,
+      documentType,
+      side,
+    }: {
+      driverId: string
+      documentType: string
+      side: string
+    }) => driverApi.approveDocument(driverId, documentType, side),
+    onSuccess: (updatedDriver) => {
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
+      queryClient.setQueryData(DRIVER_QUERY_KEYS.detail(updatedDriver.id), updatedDriver)
+    },
+  })
+}
+
+export function useRejectDocument() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: RejectDocumentInput) => driverApi.rejectDocument(payload),
+    onSuccess: (updatedDriver) => {
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
+      queryClient.setQueryData(DRIVER_QUERY_KEYS.detail(updatedDriver.id), updatedDriver)
+    },
+  })
+}
+
+export function useActivateDriver() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (driverId: string) => driverApi.activateDriver(driverId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
+    },
+  })
+}
+
+export function useSuspendDriver() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ driverId, payload }: { driverId: string; payload: SuspendDriverInput }) =>
+      driverApi.suspendDriver(driverId, payload),
+    onSuccess: (updatedDriver) => {
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
+      queryClient.setQueryData(DRIVER_QUERY_KEYS.detail(updatedDriver.id), updatedDriver)
+    },
+  })
+}
+
+export function useReactivateDriver() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (driverId: string) => driverApi.reactivateDriver(driverId),
+    onSuccess: (updatedDriver) => {
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
+      queryClient.setQueryData(DRIVER_QUERY_KEYS.detail(updatedDriver.id), updatedDriver)
+    },
+  })
+}

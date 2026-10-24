@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -66,8 +66,8 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     expect(screen.getAllByText(/Assigned/i).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Declined/i).length).toBeGreaterThan(0)
 
-    // Verify Create Phone Order action button
-    expect(screen.getByRole('button', { name: /Create Phone Order/i })).toBeInTheDocument()
+    // Verify Create Phone Order is not present (direct intake belongs in Trips Management)
+    expect(screen.queryByRole('button', { name: /Create Phone Order/i })).not.toBeInTheDocument()
   })
 
   it('filters orders by clicking status tabs in triage queue', async () => {
@@ -102,38 +102,72 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     expect(screen.getByText(/Vehicle Details/i)).toBeInTheDocument()
   })
 
-  it('confirms agreed commercial fare and generates delivery OTP (ADM-015)', async () => {
+  it('approves an incoming trip request without manual fare or OTP entry (ADM-015)', async () => {
     const user = userEvent.setup()
     renderApp('/orders')
 
-    // Click "New" tab to see orders awaiting fare
+    // Click "New" tab to see orders awaiting triage
     const pendingTab = await screen.findByRole('button', {
       name: /^New$/i,
     })
     await user.click(pendingTab)
 
-    // Find "Confirm Fare" button
-    const confirmButtons = await screen.findAllByRole('button', { name: /Confirm Fare/i })
-    await user.click(confirmButtons[0])
+    // Find "Approve Request" button
+    const approveButtons = await screen.findAllByRole('button', { name: /Approve Request/i })
+    await user.click(approveButtons[0])
 
     // Modal should open
     expect(
-      await screen.findByRole('heading', { name: /Confirm Commercial Fare & Accept Order/i })
+      await screen.findByRole('heading', { name: /Approve Trip Request/i })
     ).toBeInTheDocument()
 
-    // Enter agreed fare amount
-    const fareInput = screen.getByLabelText(/Agreed Commercial Fare/i)
-    await user.clear(fareInput)
-    await user.type(fareInput, '14500')
-
     // Submit
-    const submitBtn = screen.getByRole('button', { name: /Confirm Fare & Issue OTP/i })
+    const dialog = screen.getByRole('dialog')
+    const submitBtn = within(dialog).getByRole('button', { name: /Approve Request/i })
     await user.click(submitBtn)
 
     // Modal should close
     await waitFor(() => {
       expect(
-        screen.queryByRole('heading', { name: /Confirm Commercial Fare & Accept Order/i })
+        screen.queryByRole('heading', { name: /Approve Trip Request/i })
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  it('approves an incoming order with optional driver selection during approval', async () => {
+    const user = userEvent.setup()
+    renderApp('/orders')
+
+    // Click "New" tab
+    const pendingTab = await screen.findByRole('button', {
+      name: /^New$/i,
+    })
+    await user.click(pendingTab)
+
+    // Find "Approve Request" button
+    const approveButtons = await screen.findAllByRole('button', { name: /Approve Request/i })
+    await user.click(approveButtons[0])
+
+    // Modal opens
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: /Approve Trip Request/i })).toBeInTheDocument()
+
+    // Optional driver dropdown exists and has unassigned as default
+    const driverSelect = within(dialog).getByLabelText(/Assign Driver \(Optional\)/i)
+    expect(driverSelect).toHaveValue('')
+
+    // Select a driver
+    await user.selectOptions(driverSelect, 'drv-101')
+    expect(driverSelect).toHaveValue('drv-101')
+
+    // Submit
+    const submitBtn = within(dialog).getByRole('button', { name: /Approve Request/i })
+    await user.click(submitBtn)
+
+    // Modal closes
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('heading', { name: /Approve Trip Request/i })
       ).not.toBeInTheDocument()
     })
   })
@@ -182,46 +216,14 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
         screen.queryByRole('heading', { name: /Decline Order Request/i })
       ).not.toBeInTheDocument()
     })
-  })
-
-  it('intakes a manual phone/WhatsApp order booking wizard (ADM-012)', async () => {
-    const user = userEvent.setup()
-    renderApp('/orders')
-
-    // Click "Create Phone Order"
-    const createBtn = await screen.findByRole('button', { name: /Create Phone Order/i })
-    await user.click(createBtn)
-
-    // Wizard modal should open
-    expect(
-      await screen.findByRole('heading', { name: /Create Phone Order/i })
-    ).toBeInTheDocument()
-
-    // Fill in required fields
-    const pickupInput = screen.getByLabelText(/Pickup Address/i)
-    await user.type(pickupInput, 'Kochi Port Cargo Hub')
-
-    const dropInput = screen.getByLabelText(/Drop Destination/i)
-    await user.type(dropInput, 'Kalamassery Logistics Hub')
-
-    const callerNameInput = screen.getByLabelText(/Contact Person Name/i)
-    await user.type(callerNameInput, 'Fayas Operations')
-
-    const callerPhoneInput = screen.getByLabelText(/Contact Mobile/i)
-    await user.type(callerPhoneInput, '9876543210')
-
-    // Submit booking
-    const submitBtn = screen.getByRole('button', { name: /^Create Order$/i })
-    await user.click(submitBtn)
-
-    // Modal should close upon successful intake
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('heading', { name: /Create Phone Order/i })
-      ).not.toBeInTheDocument()
-    })
   }, 15000)
-  it('allows operations admin to edit a manual phone/WhatsApp order, but does not allow editing portal orders', async () => {
+
+  it('confirms that direct manual order creation is removed from Orders page and handled in Trips dispatch', async () => {
+    renderApp('/orders')
+    await screen.findByRole('heading', { name: /Orders Inbox/i })
+    expect(screen.queryByRole('button', { name: /Create Phone Order/i })).not.toBeInTheDocument()
+  })
+  it('protects B2B portal orders from manual tampering (immutable client orders without edit button)', async () => {
     const user = userEvent.setup()
     renderApp('/orders')
 
@@ -243,32 +245,13 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
       expect(screen.queryByText(/Route Details/i)).not.toBeInTheDocument()
     })
 
-    // 2. Check manual order (ORD-261020-0014 is PHONE_WHATSAPP)
+    // 2. Check second portal order (ORD-261020-0014 is B2B_PORTAL)
     await screen.findByText('ORD-261020-0014')
-    const phoneArrowBtn = await screen.findByRole('button', { name: /view details for ORD-261020-0014/i })
-    await user.click(phoneArrowBtn)
+    const secondArrowBtn = await screen.findByRole('button', { name: /view details for ORD-261020-0014/i })
+    await user.click(secondArrowBtn)
 
-    // Drawer opens: Edit Order button MUST be present
+    // Drawer opens: Edit Order button MUST NOT be present for partner orders
     expect(await screen.findByText(/Route Details/i)).toBeInTheDocument()
-    const editBtn = await screen.findByRole('button', { name: /Edit Order/i })
-    expect(editBtn).toBeInTheDocument()
-
-    // Click Edit Order to open edit modal
-    await user.click(editBtn)
-    expect(await screen.findByRole('heading', { name: /Edit Phone \/ WhatsApp Order/i })).toBeInTheDocument()
-
-    // Modify pickup address
-    const pickupInput = screen.getByLabelText(/Pickup Address/i)
-    await user.clear(pickupInput)
-    await user.type(pickupInput, 'Updated Willingdon Port Cargo Gate 2')
-
-    // Submit changes
-    const saveBtn = screen.getByRole('button', { name: /Save Changes/i })
-    await user.click(saveBtn)
-
-    // Modal should close
-    await waitFor(() => {
-      expect(screen.queryByRole('heading', { name: /Edit Phone \/ WhatsApp Order/i })).not.toBeInTheDocument()
-    })
-  }, 15000)
+    expect(screen.queryByRole('button', { name: /Edit Order/i })).not.toBeInTheDocument()
+  })
 });

@@ -2,6 +2,11 @@ import { http, HttpResponse } from 'msw'
 import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
 import { ADMIN_ENDPOINTS } from '@/Features/AdminManagement/Api/Endpoints'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
+import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
+import { REFERENCE_ONBOARDING_DRIVERS, REFERENCE_ROSTER_DRIVERS } from '@/Features/Drivers/Api/ReferenceDrivers'
+import { isVehicleTypeMatching } from '@/Features/Trips/Utils/DriverEligibility'
+import { resetLocalOrders } from '@/Features/Orders/Api/OrderApi'
+import type { Driver } from '@/Features/Drivers/Types'
 import { GSTIN_REGEX } from '@/Features/B2B/Schemas/CompanySchemas'
 import type { Company, CreateCompanyPayload, UpdateCompanyPayload, UpdateCompanyStatusPayload, ScheduleCommissionPayload } from '@/Features/B2B/Types'
 
@@ -189,12 +194,17 @@ const INITIAL_COMPANIES: Company[] = [
 
 let inMemoryAdmins: MockAdminRecord[] = JSON.parse(JSON.stringify(INITIAL_ADMINS))
 let inMemoryCompanies: Company[] = JSON.parse(JSON.stringify(INITIAL_COMPANIES))
+let inMemoryOnboardingDrivers: Driver[] = JSON.parse(JSON.stringify(REFERENCE_ONBOARDING_DRIVERS))
+let inMemoryRosterDrivers: Driver[] = JSON.parse(JSON.stringify(REFERENCE_ROSTER_DRIVERS))
 let currentActiveAdmin: MockAdminRecord | null = null
 
 export function resetTestDatabase(): void {
   inMemoryAdmins = JSON.parse(JSON.stringify(INITIAL_ADMINS))
   inMemoryCompanies = JSON.parse(JSON.stringify(INITIAL_COMPANIES))
+  inMemoryOnboardingDrivers = JSON.parse(JSON.stringify(REFERENCE_ONBOARDING_DRIVERS))
+  inMemoryRosterDrivers = JSON.parse(JSON.stringify(REFERENCE_ROSTER_DRIVERS))
   currentActiveAdmin = null
+  resetLocalOrders()
 }
 
 export function setActiveTestAdmin(admin: MockAdminRecord | null): void {
@@ -221,6 +231,219 @@ export function isPasswordStrong(pw: string): boolean {
 }
 
 export const handlers = [
+  // --- ORDERS DESK FALLBACKS (Handled via local simulated order store in tests) ---
+  http.all('/api/v1/admin/orders*', () => {
+    return HttpResponse.json({ status: 'error', message: 'In-memory desk mock fallback' }, { status: 404 })
+  }),
+  http.all('/api/v1/admin/trips*', () => {
+    return HttpResponse.json({ status: 'error', message: 'In-memory desk mock fallback' }, { status: 404 })
+  }),
+
+  // --- DRIVER FLEET ROSTER ---
+  http.get(DRIVER_ENDPOINTS.ROSTER, ({ request }) => {
+    const url = new URL(request.url)
+    const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
+    const status = url.searchParams.get('status')?.toUpperCase().trim() || ''
+    const vehicleType = url.searchParams.get('vehicleType')?.toUpperCase().trim() || ''
+    const page = parseInt(url.searchParams.get('page') || '1', 10)
+    const limit = parseInt(url.searchParams.get('limit') || '10', 10)
+
+    let filtered = [...inMemoryRosterDrivers]
+    if (status && status !== 'ALL') {
+      filtered = filtered.filter((d) => d.status === status)
+    }
+    if (vehicleType && vehicleType !== 'ALL') {
+      filtered = filtered.filter((d) => isVehicleTypeMatching(d.vehicleType, vehicleType))
+    }
+    if (search) {
+      filtered = filtered.filter(
+        (d) =>
+          d.driverCode.toLowerCase().includes(search) ||
+          d.fullName.toLowerCase().includes(search) ||
+          d.phone.includes(search) ||
+          (d.vehicleNumber && d.vehicleNumber.toLowerCase().includes(search)) ||
+          (d.district && d.district.toLowerCase().includes(search))
+      )
+    }
+
+    const total = filtered.length
+    const totalPages = Math.max(1, Math.ceil(total / limit))
+    const items = filtered.slice((page - 1) * limit, page * limit)
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        items,
+        pagination: { page, limit, total, totalPages },
+        summary: {
+          totalDrivers: inMemoryRosterDrivers.length,
+          activeCount: inMemoryRosterDrivers.filter((d) => d.status === 'ACTIVE').length,
+          suspendedCount: inMemoryRosterDrivers.filter((d) => d.status === 'SUSPENDED').length,
+          inReviewCount: inMemoryOnboardingDrivers.filter((d) => d.status === 'PENDING_REVIEW').length,
+        },
+      },
+    })
+  }),
+
+  // --- DRIVER ONBOARDING QUEUE ---
+  http.get(DRIVER_ENDPOINTS.ONBOARDING, ({ request }) => {
+    const url = new URL(request.url)
+    const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
+    const status = url.searchParams.get('status')?.toUpperCase().trim() || ''
+    const page = parseInt(url.searchParams.get('page') || '1', 10)
+    const limit = parseInt(url.searchParams.get('limit') || '10', 10)
+
+    let filtered = [...inMemoryOnboardingDrivers]
+    if (status && status !== 'ALL') {
+      filtered = filtered.filter((d) => d.status === status)
+    }
+    if (search) {
+      filtered = filtered.filter(
+        (d) =>
+          d.driverCode.toLowerCase().includes(search) ||
+          d.fullName.toLowerCase().includes(search) ||
+          d.phone.includes(search) ||
+          (d.vehicleNumber && d.vehicleNumber.toLowerCase().includes(search)) ||
+          (d.district && d.district.toLowerCase().includes(search))
+      )
+    }
+
+    const total = filtered.length
+    const totalPages = Math.max(1, Math.ceil(total / limit))
+    const items = filtered.slice((page - 1) * limit, page * limit)
+
+    const pendingReview = inMemoryOnboardingDrivers.filter((d) => d.status === 'PENDING_REVIEW').length
+    const correctionsNeeded = inMemoryOnboardingDrivers.filter((d) =>
+      d.documents?.some((doc) => doc.status === 'REJECTED')
+    ).length
+    const pendingOnboarding = inMemoryOnboardingDrivers.filter((d) => d.status === 'PENDING_ONBOARDING').length
+    const activatedCount = inMemoryOnboardingDrivers.filter((d) => d.status === 'ACTIVE').length
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        items,
+        pagination: { page, limit, total, totalPages },
+        summary: {
+          pendingReview,
+          correctionsNeeded,
+          pendingOnboarding,
+          activatedCount,
+        },
+      },
+    })
+  }),
+
+  // --- DRIVER BY ID ---
+  http.get('/api/v1/admin/drivers/:id', ({ params }) => {
+    const { id } = params
+    const driver =
+      inMemoryRosterDrivers.find((d) => d.id === id) ||
+      inMemoryOnboardingDrivers.find((d) => d.id === id)
+    if (!driver) {
+      return HttpResponse.json({ status: 'error', message: 'Driver not found' }, { status: 404 })
+    }
+    return HttpResponse.json({ status: 'success', data: driver })
+  }),
+
+  // --- APPROVE DOCUMENT ---
+  http.post('/api/v1/admin/driver-onboarding/:driverId/documents/approve', async ({ params, request }) => {
+    const { driverId } = params
+    const body = (await request.json()) as { documentId?: string; documentType?: string; side?: string }
+    const driverIndex = inMemoryOnboardingDrivers.findIndex((d) => d.id === driverId)
+    if (driverIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Driver not found' }, { status: 404 })
+    }
+    const driver = inMemoryOnboardingDrivers[driverIndex]
+    const updatedDocs = (driver.documents || []).map((doc) =>
+      (body.documentId && doc.id === body.documentId) ||
+      (body.documentType && doc.documentType === body.documentType && (!body.side || doc.side === body.side))
+        ? { ...doc, status: 'APPROVED' as const, reviewedAt: new Date().toISOString(), rejectionReason: null }
+        : doc
+    )
+    const updatedDriver: Driver = { ...driver, documents: updatedDocs, updatedAt: new Date().toISOString() }
+    inMemoryOnboardingDrivers[driverIndex] = updatedDriver
+    return HttpResponse.json({ status: 'success', data: updatedDriver })
+  }),
+
+  // --- REJECT DOCUMENT ---
+  http.post('/api/v1/admin/driver-onboarding/:driverId/documents/reject', async ({ params, request }) => {
+    const { driverId } = params
+    const body = (await request.json()) as { documentId?: string; documentType?: string; side?: string; rejectionReason?: string }
+    const driverIndex = inMemoryOnboardingDrivers.findIndex((d) => d.id === driverId)
+    if (driverIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Driver not found' }, { status: 404 })
+    }
+    const driver = inMemoryOnboardingDrivers[driverIndex]
+    const updatedDocs = (driver.documents || []).map((doc) =>
+      (body.documentId && doc.id === body.documentId) ||
+      (body.documentType && doc.documentType === body.documentType && (!body.side || doc.side === body.side))
+        ? {
+            ...doc,
+            status: 'REJECTED' as const,
+            reviewedAt: new Date().toISOString(),
+            rejectionReason: body.rejectionReason || 'Document rejected',
+          }
+        : doc
+    )
+    const updatedDriver: Driver = { ...driver, documents: updatedDocs, updatedAt: new Date().toISOString() }
+    inMemoryOnboardingDrivers[driverIndex] = updatedDriver
+    return HttpResponse.json({ status: 'success', data: updatedDriver })
+  }),
+
+  // --- ACTIVATE DRIVER ---
+  http.post('/api/v1/admin/driver-onboarding/:driverId/activate', ({ params }) => {
+    const { driverId } = params
+    const driverIndex = inMemoryOnboardingDrivers.findIndex((d) => d.id === driverId)
+    if (driverIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Driver not found' }, { status: 404 })
+    }
+    const driver = inMemoryOnboardingDrivers[driverIndex]
+    const activatedDriver: Driver = {
+      ...driver,
+      status: 'ACTIVE',
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryOnboardingDrivers[driverIndex] = activatedDriver
+    return HttpResponse.json({ status: 'success', data: activatedDriver })
+  }),
+
+  // --- SUSPEND DRIVER ---
+  http.post('/api/v1/admin/drivers/:id/suspend', async ({ params, request }) => {
+    const { id } = params
+    const body = (await request.json()) as { reason?: string }
+    const driverIndex = inMemoryRosterDrivers.findIndex((d) => d.id === id)
+    if (driverIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Driver not found' }, { status: 404 })
+    }
+    const suspendedDriver: Driver = {
+      ...inMemoryRosterDrivers[driverIndex],
+      status: 'SUSPENDED',
+      suspensionReason: body.reason || 'Admin suspended',
+      suspendedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryRosterDrivers[driverIndex] = suspendedDriver
+    return HttpResponse.json({ status: 'success', data: suspendedDriver })
+  }),
+
+  // --- REACTIVATE DRIVER ---
+  http.post('/api/v1/admin/drivers/:id/reactivate', ({ params }) => {
+    const { id } = params
+    const driverIndex = inMemoryRosterDrivers.findIndex((d) => d.id === id)
+    if (driverIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Driver not found' }, { status: 404 })
+    }
+    const reactivatedDriver: Driver = {
+      ...inMemoryRosterDrivers[driverIndex],
+      status: 'ACTIVE',
+      suspensionReason: null,
+      suspendedAt: null,
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryRosterDrivers[driverIndex] = reactivatedDriver
+    return HttpResponse.json({ status: 'success', data: reactivatedDriver })
+  }),
   // --- AUTH ENDPOINTS ---
   http.post(AUTH_ENDPOINTS.LOGIN, async ({ request }) => {
     const body = (await request.clone().json()) as { email?: string; password?: string }
@@ -862,6 +1085,64 @@ export const handlers = [
     })
   }),
 
+  http.patch(`${COMPANY_ENDPOINTS.COMPANIES}/:id`, async ({ params, request }) => {
+    const { id } = params as { id: string }
+    const body = (await request.clone().json()) as UpdateCompanyPayload
+    const companyIndex = inMemoryCompanies.findIndex((c) => c.id === id)
+
+    if (companyIndex === -1) {
+      return HttpResponse.json(
+        {
+          status: 'error',
+          code: 'NOT_FOUND',
+          message: 'Company not found.',
+        },
+        { status: 404 }
+      )
+    }
+
+    const current = inMemoryCompanies[companyIndex]
+    const legalChanged =
+      (body.name !== undefined && body.name.trim() !== current.name) ||
+      (body.gstin !== undefined && body.gstin.trim().toUpperCase() !== current.gstin)
+
+    if (legalChanged && (!body.auditReason || body.auditReason.trim().length < 10)) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 400,
+          error: {
+            code: 'AUDIT_REASON_REQUIRED',
+            message: 'Audit reason is required when modifying corporate legal name or GSTIN',
+          },
+        },
+        { status: 400 }
+      )
+    }
+
+    const updated: Company = {
+      ...current,
+      name: body.name?.trim() || current.name,
+      gstin: body.gstin?.trim().toUpperCase() || current.gstin,
+      billingAddress: body.billingAddress?.trim() || current.billingAddress,
+      notes: body.notes !== undefined ? body.notes.trim() : current.notes,
+      spoc: {
+        ...current.spoc,
+        name: body.spocName?.trim() || current.spoc.name,
+        email: body.spocEmail?.trim().toLowerCase() || current.spoc.email,
+        phone: body.spocPhone?.trim() || current.spoc.phone,
+      },
+      updatedAt: new Date().toISOString(),
+    }
+
+    inMemoryCompanies[companyIndex] = updated
+
+    return HttpResponse.json({
+      status: 'success',
+      data: updated,
+    })
+  }),
+
   http.patch(`${COMPANY_ENDPOINTS.COMPANIES}/:id/status`, async ({ params, request }) => {
     const { id } = params as { id: string }
     const body = (await request.clone().json()) as UpdateCompanyStatusPayload
@@ -895,6 +1176,85 @@ export const handlers = [
     const updated: Company = {
       ...inMemoryCompanies[companyIndex],
       status: body.status,
+      updatedAt: new Date().toISOString(),
+    }
+
+    inMemoryCompanies[companyIndex] = updated
+
+    return HttpResponse.json({
+      status: 'success',
+      data: updated,
+    })
+  }),
+
+  http.patch(`${COMPANY_ENDPOINTS.COMPANIES}/:id/splits`, async ({ params, request }) => {
+    const { id } = params as { id: string }
+    const body = (await request.clone().json()) as ScheduleCommissionPayload & { driverSplitPercent?: number; companySplitPercent?: number }
+    const companyIndex = inMemoryCompanies.findIndex((c) => c.id === id)
+
+    if (companyIndex === -1) {
+      return HttpResponse.json(
+        {
+          status: 'error',
+          code: 'NOT_FOUND',
+          message: 'Company not found.',
+        },
+        { status: 404 }
+      )
+    }
+
+    const driverSharePct = body.driverSplitPercent ?? body.driverSharePct
+    const hiredSharePct = body.companySplitPercent ?? body.hiredSharePct
+
+    if (Math.abs(driverSharePct + hiredSharePct - 100) > 0.001) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 400,
+          error: {
+            code: 'INVALID_SPLIT',
+            message: 'Split percentages must sum to exactly 100.00%',
+          },
+        },
+        { status: 400 }
+      )
+    }
+
+    const effTime = body.effectiveFrom ? new Date(body.effectiveFrom).getTime() : NaN
+    if (!isNaN(effTime) && effTime <= Date.now()) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 400,
+          error: {
+            code: 'INVALID_EFFECTIVE_TIME',
+            message: 'Effective timestamp must be in the future',
+          },
+        },
+        { status: 400 }
+      )
+    }
+
+    const newConfig = {
+      id: `cfg_${Date.now()}`,
+      companyId: id,
+      driverSharePct,
+      hiredSharePct,
+      effectiveFrom: body.effectiveFrom || new Date().toISOString(),
+      status: 'SCHEDULED' as const,
+      rationale: body.rationale || 'Commission split update',
+      createdAt: new Date().toISOString(),
+    }
+
+    const history = inMemoryCompanies[companyIndex].commissionHistory || []
+    const updated: Company = {
+      ...inMemoryCompanies[companyIndex],
+      activeCommissionConfig: {
+        ...inMemoryCompanies[companyIndex].activeCommissionConfig,
+        driverSharePct,
+        hiredSharePct,
+      },
+      commissionHistory: [newConfig, ...history],
       updatedAt: new Date().toISOString(),
     }
 
@@ -976,5 +1336,6 @@ export const handlers = [
       data: updated,
     })
   }),
+  http.all('/api/v1/admin/statements*', () => { return HttpResponse.json({ status: 'error', message: 'Not implemented' }, { status: 404 }); }),
 ]
 

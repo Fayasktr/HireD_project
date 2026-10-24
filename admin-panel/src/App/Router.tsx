@@ -1,13 +1,30 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom'
-import { LOGIN, DASHBOARD, ORDERS, COMPANIES, B2B_ACCOUNTS, SET_PASSWORD, ADMINS, LANDING_ROUTE } from '@/Lib/Constants'
+import {
+  LOGIN,
+  DASHBOARD,
+  ORDERS,
+  TRIPS,
+  COMPANIES,
+  B2B_ACCOUNTS,
+  DRIVERS,
+  DRIVER_ONBOARDING,
+  INVOICES,
+  SET_PASSWORD,
+  ADMINS,
+  LANDING_ROUTE,
+} from '@/Lib/Constants'
 import { LoginPage } from '@/Features/Auth/Pages/LoginPage'
 import { SetPasswordPage } from '@/Features/Auth/Pages/SetPasswordPage'
 import { GuestOnly, RequireAuth, RequireSuperAdmin } from '@/Features/Auth/Guards'
 import { AppShell } from '@/Components/Layout/AppShell'
 import { DashboardPage } from '@/Components/Layout/DashboardPage'
 import { OrdersPage } from '@/Components/Layout/OrdersPage'
+import { TripsPage } from '@/Features/Trips/Pages/TripsPage'
 import { AdminManagementPage } from '@/Features/AdminManagement/Pages/AdminManagementPage'
 import { B2BAccountsPage } from '@/Features/B2B/Pages/B2BAccountsPage'
+import { DriverDirectoryPage } from '@/Features/Drivers/Pages/DriverDirectoryPage'
+import { DriverOnboardingPage } from '@/Features/Drivers/Pages/DriverOnboardingPage'
+import { InvoicesPage } from '@/Features/Invoices/Pages/InvoicesPage'
 import { NotFoundPage } from '@/Components/Layout/NotFoundPage'
 
 export const routes: RouteObject[] = [
@@ -43,12 +60,28 @@ export const routes: RouteObject[] = [
             element: <OrdersPage />,
           },
           {
+            path: TRIPS,
+            element: <TripsPage />,
+          },
+          {
             path: COMPANIES,
             element: <B2BAccountsPage />,
           },
           {
             path: B2B_ACCOUNTS,
             element: <B2BAccountsPage />,
+          },
+          {
+            path: DRIVERS,
+            element: <DriverDirectoryPage />,
+          },
+          {
+            path: DRIVER_ONBOARDING,
+            element: <DriverOnboardingPage />,
+          },
+          {
+            path: INVOICES,
+            element: <InvoicesPage />,
           },
           {
             element: <RequireSuperAdmin />,

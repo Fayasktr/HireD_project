@@ -46,7 +46,7 @@ export interface IDriverTripsRepository {
   closeOngoingTrip(input: CloseOngoingTripInput): Promise<TripRecord | null>;
   createExpenseReceiptUpload(tripId: string, driverId: string, objectKey: string, contentType: string): Promise<void>;
   createTripExpense(input: CreateTripExpenseInput): Promise<boolean>;
-  findById?(tripId: string): Promise<Pick<TripRecord, 'id' | 'driverId' | 'status'> | null>;
+  findById(tripId: string): Promise<Pick<TripRecord, 'id' | 'driverId' | 'status'> | null>;
   createDriverConcern(tripId: string, driverId: string, concern: CreateDriverConcernDto): Promise<DriverConcern>;
   hasPendingConcernOfType(tripId: string, driverId: string, type: DriverConcernType): Promise<boolean>;
   findDriverConcernById(concernId: string, driverId: string): Promise<DriverConcern | null>;
@@ -78,6 +78,10 @@ export interface CloseOngoingTripInput {
   selfiePath: string;
   completedAt: Date;
   location?: { latitude: number; longitude: number } | null;
+  /** Closure metadata decided by the service layer (not hardcoded in the repo). */
+  outcome: 'COMPLETED';
+  closedBy: 'DRIVER';
+  payoutStatus: 'NONE';
 }
 
 export class PrismaDriverTripsRepository implements IDriverTripsRepository {
@@ -280,9 +284,9 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           endLongitude: input.location?.longitude ?? null,
           completedAt: input.completedAt,
           endedAt: input.completedAt,
-          outcome: 'COMPLETED',
-          closedBy: 'DRIVER',
-          payoutStatus: 'NONE',
+          outcome: input.outcome,
+          closedBy: input.closedBy,
+          payoutStatus: input.payoutStatus,
         },
       });
       if (result.count !== 1) return null;

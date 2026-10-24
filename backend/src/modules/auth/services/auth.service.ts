@@ -1,15 +1,17 @@
 /**
  * ==============================================================================
  * Auth Service: Domain Business Logic & Security Invariants (S in MVCS)
- * Strict Dependency Inversion: Depends exclusively on IAuthRepository abstraction
+ * Depends on IAuthRepository, IPasswordHasher, IAccessTokenIssuer, ILoginLockoutStore
  * Implements US-001 Admin Secure Login with Argon2id, Lockout, and JWT
  * ==============================================================================
  */
 
 import { randomUUID, createHash } from 'node:crypto';
-import argon2 from 'argon2';
-import jwt from 'jsonwebtoken';
 import { IAuthRepository } from '../repositories/auth.repository.js';
+import { IPasswordHasher } from '../../../shared/security/password-hasher.js';
+import { Argon2PasswordHasher } from './argon2-password-hasher.js';
+import { IAccessTokenIssuer, JwtAccessTokenIssuer } from './access-token-issuer.js';
+import { ILoginLockoutStore, InMemoryLoginLockoutStore } from './login-lockout-store.js';
 import {
   UserEntity,
   UserRole,
@@ -34,15 +36,22 @@ export interface IAuthService {
 }
 
 export class AuthService implements IAuthService {
-  private readonly jwtSecret: string;
   private readonly jwtExpirySeconds: number = 900; // 15 minutes
   private readonly refreshExpiryDays: number = 7; // 7 days
+  private readonly passwordHasher: IPasswordHasher;
+  private readonly tokenIssuer: IAccessTokenIssuer;
+  private readonly lockoutStore: ILoginLockoutStore;
 
   constructor(
     public readonly authRepository: IAuthRepository,
-    jwtSecret?: string
+    jwtSecret?: string,
+    passwordHasher: IPasswordHasher = new Argon2PasswordHasher(),
+    tokenIssuer?: IAccessTokenIssuer,
+    lockoutStore: ILoginLockoutStore = new InMemoryLoginLockoutStore()
   ) {
-    this.jwtSecret = jwtSecret || process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'hired-default-dev-jwt-secret-2026';
+    this.passwordHasher = passwordHasher;
+    this.tokenIssuer = tokenIssuer ?? new JwtAccessTokenIssuer(jwtSecret, this.jwtExpirySeconds);
+    this.lockoutStore = lockoutStore;
   }
 
   /**
@@ -69,7 +78,7 @@ export class AuthService implements IAuthService {
     const normalizedEmail = input.email.toLowerCase().trim();
 
     // 1. Anti-Brute-Force Check
-    const lockoutStatus = await this.authRepository.isLocked(normalizedEmail);
+    const lockoutStatus = await this.lockoutStore.isLocked(normalizedEmail);
     if (lockoutStatus.locked) {
       throw new AccountLockedError(lockoutStatus.retryAfterSeconds);
     }
@@ -77,13 +86,13 @@ export class AuthService implements IAuthService {
     // 2. Retrieve User Entity
     const user = await this.authRepository.findByEmail(normalizedEmail);
     if (!user) {
-      await this.authRepository.recordFailedAttempt(normalizedEmail);
+      await this.lockoutStore.recordFailedAttempt(normalizedEmail);
       throw new InvalidCredentialsError();
     }
 
     // 3. Authorization Role Boundary & Status Check
     if (!user.isAdminRole()) {
-      await this.authRepository.recordFailedAttempt(normalizedEmail);
+      await this.lockoutStore.recordFailedAttempt(normalizedEmail);
       throw new InvalidCredentialsError();
     }
 
@@ -95,20 +104,14 @@ export class AuthService implements IAuthService {
     }
 
     // 4. Password Hash Verification
-    let isPasswordMatch = false;
-    try {
-      isPasswordMatch = await argon2.verify(user.passwordHash, input.password);
-    } catch {
-      // Legacy or malformed hashes are not valid Argon2id credentials.
-      isPasswordMatch = false;
-    }
+    const isPasswordMatch = await this.passwordHasher.verify(user.passwordHash, input.password);
     if (!isPasswordMatch) {
-      await this.authRepository.recordFailedAttempt(normalizedEmail);
+      await this.lockoutStore.recordFailedAttempt(normalizedEmail);
       throw new InvalidCredentialsError();
     }
 
     // 5. Reset Failed Attempt Counter
-    await this.authRepository.resetFailedAttempts(normalizedEmail);
+    await this.lockoutStore.resetFailedAttempts(normalizedEmail);
 
     // 6. JWT Access Token Generation (HS256)
     const tokenPayload: JwtTokenPayload = {
@@ -118,10 +121,7 @@ export class AuthService implements IAuthService {
       isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
     };
 
-    const accessToken = jwt.sign(tokenPayload, this.jwtSecret, {
-      expiresIn: this.jwtExpirySeconds,
-      algorithm: 'HS256',
-    });
+    const accessToken = this.tokenIssuer.issue(tokenPayload, this.jwtExpirySeconds);
 
     // 7. Refresh Token Generation & Storage
     const rawRefreshToken = randomUUID();
@@ -200,10 +200,7 @@ export class AuthService implements IAuthService {
       isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
     };
 
-    const newAccessToken = jwt.sign(tokenPayload, this.jwtSecret, {
-      expiresIn: this.jwtExpirySeconds,
-      algorithm: 'HS256',
-    });
+    const newAccessToken = this.tokenIssuer.issue(tokenPayload, this.jwtExpirySeconds);
 
     const newRawRefreshToken = randomUUID();
     const newTokenHash = this.hashToken(newRawRefreshToken);

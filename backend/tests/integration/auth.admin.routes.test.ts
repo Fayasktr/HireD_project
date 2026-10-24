@@ -24,7 +24,7 @@ import {
   createAuthRouter,
   AuthModule,
   CreateUserDto,
-  LockoutStatus,
+  InMemoryLoginLockoutStore,
 } from '../../src/modules/auth/index.js';
 
 /**
@@ -33,7 +33,6 @@ import {
 class InMemoryAuthTestRepository implements IAuthRepository {
   public users = new Map<string, UserEntity>();
   public refreshTokens = new Map<string, RefreshTokenEntity>();
-  public lockoutEntries = new Map<string, { attempts: number; lockedUntil: number | null; lastAttemptAt: number }>();
 
   public async findById(id: string): Promise<UserEntity | null> {
     return this.users.get(id) ?? null;
@@ -156,40 +155,11 @@ class InMemoryAuthTestRepository implements IAuthRepository {
     }
     return count;
   }
-
-  public async recordFailedAttempt(identifier: string): Promise<number> {
-    const key = identifier.toLowerCase().trim();
-    const entry = this.lockoutEntries.get(key) || { attempts: 0, lockedUntil: null, lastAttemptAt: Date.now() };
-    entry.attempts += 1;
-    entry.lastAttemptAt = Date.now();
-    if (entry.attempts >= 5) {
-      entry.lockedUntil = Date.now() + 15 * 60 * 1000;
-    }
-    this.lockoutEntries.set(key, entry);
-    return entry.attempts;
-  }
-
-  public async getFailedAttempts(identifier: string): Promise<number> {
-    return this.lockoutEntries.get(identifier.toLowerCase().trim())?.attempts || 0;
-  }
-
-  public async isLocked(identifier: string): Promise<LockoutStatus> {
-    const entry = this.lockoutEntries.get(identifier.toLowerCase().trim());
-    if (!entry || !entry.lockedUntil) return { locked: false, retryAfterSeconds: 0 };
-    if (Date.now() >= entry.lockedUntil) {
-      this.lockoutEntries.delete(identifier.toLowerCase().trim());
-      return { locked: false, retryAfterSeconds: 0 };
-    }
-    return { locked: true, retryAfterSeconds: Math.ceil((entry.lockedUntil - Date.now()) / 1000) };
-  }
-
-  public async resetFailedAttempts(identifier: string): Promise<void> {
-    this.lockoutEntries.delete(identifier.toLowerCase().trim());
-  }
 }
 
 describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
   let inMemoryRepo: InMemoryAuthTestRepository;
+  let lockoutStore: InMemoryLoginLockoutStore;
   let authModule: AuthModule;
   let app: any;
   const testPassword = 'SecurePassword123!';
@@ -202,7 +172,8 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
 
   beforeEach(async () => {
     inMemoryRepo = new InMemoryAuthTestRepository();
-    const authService = new AuthService(inMemoryRepo, jwtSecret);
+    lockoutStore = new InMemoryLoginLockoutStore();
+    const authService = new AuthService(inMemoryRepo, jwtSecret, undefined, undefined, lockoutStore);
     const authController = new AuthController(authService);
     const authRouter = createAuthRouter(authController);
 
@@ -275,7 +246,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
     expect(res.body.error.message).toBe('Invalid email or password.');
 
-    const failedAttempts = await inMemoryRepo.getFailedAttempts('ops@hired.com');
+    const failedAttempts = await lockoutStore.getFailedAttempts('ops@hired.com');
     expect(failedAttempts).toBe(1);
   });
 

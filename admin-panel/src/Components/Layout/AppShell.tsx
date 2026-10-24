@@ -18,7 +18,16 @@ import { useLogout } from '@/Features/Auth/Hooks/UseLogout'
 import { Modal, Button } from '@/Components/Ui'
 import { TopNavbar } from '@/Components/Layout/TopNavbar'
 import { ChangePasswordModal } from '@/Features/Auth/Components/ChangePasswordModal'
-import { DASHBOARD, ORDERS, TRIPS, ADMINS, COMPANIES, DRIVERS, DRIVER_ONBOARDING } from '@/Lib/Constants'
+import {
+  DASHBOARD,
+  ORDERS,
+  TRIPS,
+  ADMINS,
+  COMPANIES,
+  DRIVERS,
+  DRIVER_ONBOARDING,
+  INVOICES,
+} from '@/Lib/Constants'
 import { cn } from '@/Lib/Utils'
 
 interface NavItem {
@@ -49,7 +58,7 @@ const baseNavSections: NavSection[] = [
     items: [
       { label: 'Companies', icon: Building2, path: COMPANIES },
       { label: 'Payroll Settings', icon: CreditCard, disabled: true },
-      { label: 'Invoices & Statements', icon: FileText, disabled: true },
+      { label: 'Invoices & Statements', icon: FileText, path: INVOICES },
     ],
   },
   {
@@ -139,8 +148,7 @@ export function AppShell() {
             ))}
           </div>
         </div>
-
-        </aside>
+      </aside>
 
       {/* Main Content Area with Top Navbar */}
       <div className="ml-[260px] flex-1 min-h-screen flex flex-col bg-page">

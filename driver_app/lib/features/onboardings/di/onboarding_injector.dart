@@ -47,8 +47,8 @@ class OnboardingInjector {
   static OnboardingProfileRepositoryImpl createProfileRepository() {
     final local = createLocalDataSource();
     return OnboardingProfileRepositoryImpl(
-      remote: createRemoteDataSource(),
-      local: local,
+      createRemoteDataSource(),
+      local,
     );
   }
 
@@ -69,8 +69,8 @@ class OnboardingInjector {
       DocumentImagePickerDataSourceImpl(),
     );
     return BankDetailsController(
-      pickDocumentImage: PickDocumentImageUseCase(imageRepository),
-      saveBankDetails: createSaveBankDetailsUseCase(),
+      PickDocumentImageUseCase(imageRepository),
+      createSaveBankDetailsUseCase(),
     );
   }
 

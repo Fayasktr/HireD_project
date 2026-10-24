@@ -9,11 +9,10 @@ import 'package:fpdart/fpdart.dart';
 
 /// Maps remote availability calls to domain failures.
 class AvailabilityRepositoryImpl implements AvailabilityRepository {
-  const AvailabilityRepositoryImpl({
-    required AvailabilityRemoteDataSource remote,
-    required TokenManager tokens,
-  })  : _remote = remote,
-        _tokens = tokens;
+  const AvailabilityRepositoryImpl(
+    this._remote,
+    this._tokens,
+  );
 
   final AvailabilityRemoteDataSource _remote;
   final TokenManager _tokens;

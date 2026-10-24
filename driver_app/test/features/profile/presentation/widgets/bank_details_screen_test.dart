@@ -27,9 +27,9 @@ class _FakeImageRepository implements DocumentImageRepository {
 
 BankDetailsController _buildController(FakeDriverProfileRepository repository) {
   return BankDetailsController(
-    getBankDetails: GetDriverBankDetails(repository),
-    updateBankDetails: UpdateDriverBankDetails(repository),
-    pickDocumentImage: PickDocumentImageUseCase(_FakeImageRepository()),
+    GetDriverBankDetails(repository),
+    UpdateDriverBankDetails(repository),
+    PickDocumentImageUseCase(_FakeImageRepository()),
   );
 }
 

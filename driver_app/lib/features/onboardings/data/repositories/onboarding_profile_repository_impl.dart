@@ -12,13 +12,11 @@ import 'package:driver_app/features/onboardings/domain/repositories/onboarding_p
 import 'package:fpdart/fpdart.dart';
 
 class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
-  OnboardingProfileRepositoryImpl({
-    required OnboardingRemoteDataSource remote,
-    required OnboardingLocalDataSource local,
+  OnboardingProfileRepositoryImpl(
+    this._remote,
+    this._local, {
     DocumentImageCompressor? compressor,
-  })  : _remote = remote,
-        _local = local,
-        _compressor = compressor ?? DocumentImageCompressorImpl();
+  }) : _compressor = compressor ?? DocumentImageCompressorImpl();
 
   final OnboardingRemoteDataSource _remote;
   final OnboardingLocalDataSource _local;

@@ -9,11 +9,10 @@ import 'package:flutter/foundation.dart';
 
 /// Presentation state for the onboarding bank / passbook step.
 class BankDetailsController extends ChangeNotifier {
-  BankDetailsController({
-    required PickDocumentImageUseCase pickDocumentImage,
-    required SaveBankDetailsUseCase saveBankDetails,
-  })  : _pickDocumentImage = pickDocumentImage,
-        _saveBankDetails = saveBankDetails;
+  BankDetailsController(
+    this._pickDocumentImage,
+    this._saveBankDetails,
+  );
 
   final PickDocumentImageUseCase _pickDocumentImage;
   final SaveBankDetailsUseCase _saveBankDetails;

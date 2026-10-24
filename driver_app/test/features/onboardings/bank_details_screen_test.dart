@@ -79,8 +79,8 @@ BankDetailsController _controllerWith({
   final profile = _FakeProfileRepository()
     ..saveResult = saveResult ?? const Right(unit);
   return BankDetailsController(
-    pickDocumentImage: PickDocumentImageUseCase(images),
-    saveBankDetails: SaveBankDetailsUseCase(profile),
+    PickDocumentImageUseCase(images),
+    SaveBankDetailsUseCase(profile),
   );
 }
 

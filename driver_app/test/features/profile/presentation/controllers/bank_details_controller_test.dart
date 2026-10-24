@@ -35,9 +35,9 @@ void main() {
   setUp(() {
     repository = FakeDriverProfileRepository();
     controller = BankDetailsController(
-      getBankDetails: GetDriverBankDetails(repository),
-      updateBankDetails: UpdateDriverBankDetails(repository),
-      pickDocumentImage: PickDocumentImageUseCase(
+      GetDriverBankDetails(repository),
+      UpdateDriverBankDetails(repository),
+      PickDocumentImageUseCase(
         _FakeImageRepository(
           const Right(
             PickedDocumentImage(

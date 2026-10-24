@@ -82,9 +82,9 @@ class ProfileInjector {
 
   static BankDetailsController createBankDetailsController() =>
       BankDetailsController(
-        getBankDetails: createGetDriverBankDetails(),
-        updateBankDetails: createUpdateDriverBankDetails(),
-        pickDocumentImage: createPickDocumentImageUseCase(),
+        createGetDriverBankDetails(),
+        createUpdateDriverBankDetails(),
+        createPickDocumentImageUseCase(),
       );
 
   static ProfileDocumentsController createProfileDocumentsController() =>

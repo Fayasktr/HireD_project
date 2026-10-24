@@ -7,11 +7,10 @@ import 'package:driver_app/features/online_status/domain/repositories/online_sta
 import 'package:fpdart/fpdart.dart';
 
 class OnlineStatusRepositoryImpl implements OnlineStatusRepository {
-  const OnlineStatusRepositoryImpl({
-    required OnlineStatusRemoteDataSource remote,
-    required TokenManager tokens,
-  })  : _remote = remote,
-        _tokens = tokens;
+  const OnlineStatusRepositoryImpl(
+    this._remote,
+    this._tokens,
+  );
 
   final OnlineStatusRemoteDataSource _remote;
   final TokenManager _tokens;

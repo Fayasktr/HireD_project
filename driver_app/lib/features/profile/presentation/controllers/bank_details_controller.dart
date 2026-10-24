@@ -14,13 +14,11 @@ import 'package:flutter/foundation.dart';
 
 /// Screen state for Profile → Bank details (view + edit account fields).
 class BankDetailsController extends ChangeNotifier {
-  BankDetailsController({
-    required GetDriverBankDetails getBankDetails,
-    required UpdateDriverBankDetails updateBankDetails,
-    required PickDocumentImageUseCase pickDocumentImage,
-  })  : _getBankDetails = getBankDetails,
-        _updateBankDetails = updateBankDetails,
-        _pickDocumentImage = pickDocumentImage;
+  BankDetailsController(
+    this._getBankDetails,
+    this._updateBankDetails,
+    this._pickDocumentImage,
+  );
 
   final GetDriverBankDetails _getBankDetails;
   final UpdateDriverBankDetails _updateBankDetails;

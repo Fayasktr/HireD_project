@@ -85,8 +85,8 @@ void main() {
     imageRepository = _FakeImageRepository(const Right(_validPassbook));
     profileRepository = _FakeProfileRepository();
     controller = BankDetailsController(
-      pickDocumentImage: PickDocumentImageUseCase(imageRepository),
-      saveBankDetails: SaveBankDetailsUseCase(profileRepository),
+      PickDocumentImageUseCase(imageRepository),
+      SaveBankDetailsUseCase(profileRepository),
     );
   });
 

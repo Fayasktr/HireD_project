@@ -22,8 +22,8 @@ class AvailabilityInjector {
 
   static AvailabilityRepository repository() {
     return _repository ??= AvailabilityRepositoryImpl(
-      remote: remoteDataSource(),
-      tokens: OnboardingInjector.createTokenManager(),
+      remoteDataSource(),
+      OnboardingInjector.createTokenManager(),
     );
   }
 

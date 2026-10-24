@@ -1,5 +1,5 @@
 import dotenv from 'dotenv';
-import { Prisma, PrismaClient } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
 
 dotenv.config({ path: new URL('../.env', import.meta.url) });
 
@@ -19,29 +19,20 @@ async function main(): Promise<void> {
     throw new Error('Company vehicle seed requires NODE_ENV=development.');
   }
 
-  const companies = await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-    SELECT "id" FROM "companies" WHERE "contact_email" = ${companyEmail} LIMIT 1
-  `);
-  const company = companies[0];
+  const company = await prisma.company.findUnique({
+    where: { contactEmail: companyEmail },
+    select: { id: true },
+  });
   if (!company) {
     throw new Error(`Company ${companyEmail} was not found. Run npm run prisma:seed first.`);
   }
 
   for (const vehicle of vehicles) {
-    await prisma.$executeRaw(Prisma.sql`
-      INSERT INTO "company_vehicles" (
-        "company_id", "make_and_model", "registration_number", "transmission", "fuel_type", "vehicle_type", "is_available", "updated_at"
-      ) VALUES (
-        ${company.id}::uuid,
-        ${vehicle.makeAndModel},
-        ${vehicle.registrationNumber},
-        ${vehicle.transmission}::"VehicleTransmission",
-        ${vehicle.fuelType}::"VehicleFuelType",
-        ${vehicle.vehicleType}::"VehicleCategory",
-        ${vehicle.isAvailable},
-        CURRENT_TIMESTAMP
-      ) ON CONFLICT ("registration_number") DO NOTHING
-    `);
+    await prisma.companyVehicle.upsert({
+      where: { registrationNumber: vehicle.registrationNumber },
+      update: {},
+      create: { companyId: company.id, ...vehicle },
+    });
   }
 
   console.log(`Seeded company vehicles for ${companyEmail}.`);

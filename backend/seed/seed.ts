@@ -23,14 +23,17 @@ import {
   TripExpenseType,
 } from '@prisma/client';
 import argon2 from 'argon2';
+import dotenv from 'dotenv';
+
+dotenv.config({ path: new URL('../.env', import.meta.url) });
 
 const prisma = new PrismaClient();
 
 const demoDomain = 'seed.hired.local';
 const demoCompanyName = 'Apex Freight Logistics';
-const seedCompanyEmail = 'client.partner@seed.hired.local';
-const dummySeedPassword = 'Password@123';
-const dummyCompanyPassword = 'Company@123';
+const seedCompanyEmail = 'venkiteshns2001@gmail.com';
+const defaultSeedPassword = 'DummySeed@2026';
+const defaultCompanyPassword = 'DummyCompany@2026';
 
 function driverCode(n: number): string {
   return `DRV-${String(n).padStart(4, '0')}`;
@@ -39,15 +42,6 @@ function driverCode(n: number): string {
 function tripCode(n: number): string {
   return `TRP-${String(n).padStart(4, '0')}`;
 }
-
-const demoDrivers: DemoDriver[] = [
-  { number: 1, status: 'ACTIVE', vehicleType: 'CAR', vehicleNumber: 'KA01AB1234', vehicleModel: 'Toyota Etios' },
-  { number: 2, status: 'ACTIVE', vehicleType: 'CAR', vehicleNumber: 'KA02CD2345', vehicleModel: 'Mahindra XUV500' },
-  { number: 3, status: 'ACTIVE', vehicleType: 'PICKUP', vehicleNumber: 'KA03EF3456', vehicleModel: 'Tata Ace Gold' },
-  { number: 4, status: 'ACTIVE', vehicleType: 'CAR', vehicleNumber: 'KA04GH4567', vehicleModel: 'Maruti Swift' },
-  { number: 5, status: 'PENDING_ONBOARDING', vehicleType: 'TRAVELLER', vehicleNumber: 'KA05IJ5678', vehicleModel: 'Force Traveller' },
-  { number: 6, status: 'SUSPENDED', vehicleType: 'CAR', vehicleNumber: 'KA06KL6789', vehicleModel: 'Honda Amaze' },
-];
 
 function orderCode(n: number): string {
   return `ORD-${String(n).padStart(4, '0')}`;
@@ -62,7 +56,8 @@ async function ensureDriver(
 ) {
   return prisma.driver.upsert({
     where: { driverCode: input.driverCode },
-    update: { status: input.status, passwordHash },
+    // Re-runs retain a developer's local password while keeping fixture status usable.
+    update: { status: input.status },
     create: {
       driverCode: input.driverCode, fullName: input.name,
       email: `${input.driverCode.toLowerCase()}@${demoDomain}`,
@@ -140,19 +135,19 @@ async function main() {
   if (process.env.NODE_ENV !== 'development') {
     throw new Error('Demo seed requires NODE_ENV=development.');
   }
-  // Development-only fallback credentials. Set the environment variables to override them.
-  const password = process.env.SEED_DRIVER_PASSWORD ?? dummySeedPassword;
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? dummySeedPassword;
+  // Development-only fallback credentials. Set variables before the first run to override them.
+  const password = process.env.SEED_DRIVER_PASSWORD ?? defaultSeedPassword;
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? defaultSeedPassword;
+  const companyPassword = process.env.SEED_COMPANY_PASSWORD ?? defaultCompanyPassword;
 
   const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
   const adminPasswordHash = await argon2.hash(adminPassword, { type: argon2.argon2id });
-  const companyPasswordHash = await argon2.hash(dummyCompanyPassword, { type: argon2.argon2id });
+  const companyPasswordHash = await argon2.hash(companyPassword, { type: argon2.argon2id });
 
   // 1. Primary B2B Partner Company
   const company = await prisma.company.upsert({
     where: { contactEmail: seedCompanyEmail },
     update: {
-      passwordHash: companyPasswordHash,
       isActive: true,
       mustChangePassword: false,
     },
@@ -175,7 +170,6 @@ async function main() {
   const foreignCompany = await prisma.company.upsert({
     where: { contactEmail: 'foreign.partner@seed.hired.local' },
     update: {
-      passwordHash: companyPasswordHash,
       isActive: true,
       mustChangePassword: false,
     },
@@ -460,13 +454,14 @@ async function main() {
   console.log('Shared Development Seed Successfully Applied');
   console.log('========================================================================');
   console.table([
-    { entity: 'Primary Company', id: company.id, credentials: `${seedCompanyEmail} / ${dummyCompanyPassword}` },
-    { entity: 'Foreign Company', id: foreignCompany.id, credentials: `foreign.partner@seed.hired.local / ${dummyCompanyPassword}` },
-    { entity: 'Super Admin', id: 'admin@seed.hired.local', credentials: `admin@seed.hired.local / ${dummySeedPassword}` },
-    { entity: 'Driver 1', id: driver1.id, credentials: `driver1@seed.hired.local / ${dummySeedPassword}` },
-    { entity: 'Driver 2', id: driver2.id, credentials: `driver2@seed.hired.local / ${dummySeedPassword}` },
-    { entity: 'Driver 3', id: driver3.id, credentials: `driver3@seed.hired.local / ${dummySeedPassword}` },
+    { entity: 'Primary Company', id: company.id, login: seedCompanyEmail },
+    { entity: 'Foreign Company', id: foreignCompany.id, login: 'foreign.partner@seed.hired.local' },
+    { entity: 'Super Admin', id: 'admin@seed.hired.local', login: 'admin@seed.hired.local' },
+    { entity: 'Driver 1', id: driver1.id, login: 'driver1@seed.hired.local' },
+    { entity: 'Driver 2', id: driver2.id, login: 'driver2@seed.hired.local' },
+    { entity: 'Driver 3', id: driver3.id, login: 'driver3@seed.hired.local' },
   ]);
+  console.log('Existing seeded account passwords are preserved on re-runs.');
 
   console.log('\n--- B2B Seed Orders for Manual Testing ---');
   console.table([

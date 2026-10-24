@@ -1,6 +1,6 @@
 # Development Seed Reference
 
-This folder contains development-only database seed scripts. Both available scripts reject execution unless `NODE_ENV=development`.
+This folder contains development-only database seed scripts. Every available script rejects execution unless `NODE_ENV=development`.
 
 ## Run the standard demo seed
 
@@ -10,7 +10,7 @@ From `backend/`, after migrations have been applied:
 npm run prisma:seed
 ```
 
-The seed creates records only when their fixed identifiers do not already exist. Re-running it is safe for the seeded records, but it **does not reset existing data or change existing passwords**.
+The seed creates records only when their fixed identifiers do not already exist. Re-running it is safe for the seeded records: it does not delete existing data or change existing account passwords.
 
 ## Demo credentials
 
@@ -26,7 +26,7 @@ These credentials are for local/development data only. Never use them for produc
 | Driver 6 | `driver6@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Suspended; login should be refused |
 | Super admin | `admin@seed.hired.local` | `SEED_ADMIN_PASSWORD`, otherwise `DummySeed@2026` | `SUPER_ADMIN` role |
 | Operations admin | `operations.admin@seed.hired.local` | `SEED_ADMIN_PASSWORD`, otherwise `DummySeed@2026` | `DISPATCHER` role |
-| Company | `venkiteshns2001@gmail.com` | Fixed seed value: `DummyCompany@2026` | Active B2B company |
+| Company | `venkiteshns2001@gmail.com` | `SEED_COMPANY_PASSWORD`, otherwise `DummyCompany@2026` | Active B2B company |
 
 For local password-recovery testing, the seeded driver phone numbers are `+919900000001` through `+919900000006`. In development, the password-recovery SMS OTP is `123456`. This is separate from the trip-close OTP.
 
@@ -36,9 +36,10 @@ Set custom local passwords before the first seed run if needed:
 NODE_ENV=development
 SEED_DRIVER_PASSWORD=your-local-driver-password
 SEED_ADMIN_PASSWORD=your-local-admin-password
+SEED_COMPANY_PASSWORD=your-local-company-password
 ```
 
-The company password is currently not configurable through an environment variable. Because the scripts use create-only upserts, changing either variable later will not update accounts that were already seeded.
+Set these values before the first seed run. Re-running the seed preserves passwords for accounts that already exist.
 
 ## Seeded scenarios
 
@@ -67,9 +68,10 @@ It requires the seeded company `venkiteshns2001@gmail.com` and inserts five vehi
 | --- | --- | --- |
 | `seed.ts` | `npm run prisma:seed` | Main development demo data and accounts |
 | `company-vehicles.ts` | `npm run seed:company-vehicles` | Five sample fleet vehicles for the seeded company |
-| `assign-driver-ord-261023-0002.ts` | `npm run seed:assign-ord-261023-0002` | Assigns an available driver to local order `ORD-261023-0002` |
+| `assign-driver-ord-261023-0002.ts` | `npm run seed:assign-ord-261023-0002` | Creates or assigns an available driver to local order `ORD-261023-0002` |
+| `seed-admin-drivers.ts` | `npm run seed:admin-drivers` | Adds admin driver-governance test fixtures |
 
-`backend/package.json` also declares `seed:trips` and `seed:wallet:local`, but their referenced files (`seed/trips.ts` and `seed/local-wallet-dashboard.ts`) are not present in this folder as of this document's creation. Those commands will fail until the files are restored or the scripts are removed.
+All commands use Node's TypeScript loader rather than `tsx`'s IPC mode, which also works in restricted terminals where `tsx` cannot create its local IPC socket.
 
 ## Safety notes
 

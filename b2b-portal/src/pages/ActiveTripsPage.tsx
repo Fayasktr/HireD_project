@@ -10,7 +10,6 @@ import {
   X,
   Phone,
 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
 import { DashboardTopbar } from '../components/dashboard/DashboardTopbar';
 import { ActiveTripCard } from '../components/active-trips/ActiveTripCard';
@@ -24,8 +23,7 @@ import {
 } from '../components/active-trips/activeTripsData';
 import type { ActiveTripItem } from '../components/active-trips/activeTripsTypes';
 import { useAuthStore } from '../store/useAuthStore';
-import { getActiveTripsApi } from '../services/tripRequestService';
-import { QUERY_KEYS } from '../config/queryKeys';
+import { useActiveTrips } from '../hooks/useTripRequests';
 import { ROUTES } from '../routes/paths';
 import '../components/dashboard/dashboard.css';
 import '../components/active-trips/activeTrips.css';
@@ -35,7 +33,6 @@ export const ActiveTripsPage: React.FC = () => {
   const navigate = useNavigate();
   const company = useAuthStore((state) => state.company);
   const user = useAuthStore((state) => state.user);
-  const accessToken = useAuthStore((state) => state.accessToken);
   const logout = useAuthStore((state) => state.logout);
 
   const companyName = company?.companyName || user?.companyName || 'ABC Technologies';
@@ -43,14 +40,8 @@ export const ActiveTripsPage: React.FC = () => {
   // Navigation & Mobile state
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Live Active Trips query from GET /api/v1/company/trip-requests/active-trips
-  const activeTripsQuery = useQuery({
-    queryKey: QUERY_KEYS.activeTrips.byToken(accessToken),
-    queryFn: ({ signal }) => getActiveTripsApi(accessToken, signal),
-    enabled: Boolean(accessToken),
-    refetchInterval: 12000, // Live poll every 12s for real-time chauffeur dispatch telemetry
-    staleTime: 5000,
-  });
+  // Live Active Trips query via dedicated domain hook (SOLID SRP & DIP)
+  const activeTripsQuery = useActiveTrips({ refetchInterval: 12000 });
 
   const apiActiveTrips = activeTripsQuery.data?.data?.activeTrips;
 

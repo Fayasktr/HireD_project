@@ -1,6 +1,7 @@
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
 import { tokenStorage } from './tokenStorage';
 import { notifySessionExpired } from './authService';
+import { apiClient } from './api/apiClient';
 
 /**
  * Payload interface for submitting a corporate trip request.
@@ -208,22 +209,18 @@ export interface ListTripRequestsResponse {
   };
 }
 
-export class TripRequestApiError extends Error {
-  statusCode: number;
-  code: string;
-  details: ApiValidationErrorDetail[] | null;
+import { AppApiError } from './api/errors';
 
+export class TripRequestApiError extends AppApiError {
   constructor(
     message: string,
     statusCode: number = 400,
     code: string = 'TRIP_REQUEST_ERROR',
-    details: ApiValidationErrorDetail[] | null = null
+    details: ApiValidationErrorDetail[] | null = null,
+    fieldErrors: Record<string, string> = {}
   ) {
-    super(message);
+    super(message, statusCode, code, details, fieldErrors);
     this.name = 'TripRequestApiError';
-    this.statusCode = statusCode;
-    this.code = code;
-    this.details = details;
   }
 }
 
@@ -1274,22 +1271,10 @@ export async function getActiveTripsApi(
     throw new TripRequestApiError('Authentication required to fetch active trips.', 401, 'AUTH_REQUIRED');
   }
 
-  const response = await fetch(API_ENDPOINTS.TRIP_REQUESTS.ACTIVE_TRIPS, {
-    method: 'GET',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${activeToken}`,
-    },
+  return apiClient.get<GetActiveTripsResponse>(API_ENDPOINTS.TRIP_REQUESTS.ACTIVE_TRIPS, {
+    requiresAuth: true,
     signal,
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
-
-  const responseData = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    parseApiError(responseData, response.status, 'Failed to fetch active trips.');
-  }
-
-  return responseData as GetActiveTripsResponse;
 }
 

@@ -885,6 +885,21 @@ export const STATUS_TAB_TO_API_STATUS: Record<string, string | undefined> = {
 };
 
 /**
+ * Extensible status dot color map conforming to Open/Closed Principle (OCP).
+ * New colors and statuses can be registered without editing UI component branching logic.
+ */
+export const STATUS_DOT_CLASS: Record<string, string> = {
+  blue: 'bg-blue-600',
+  purple: 'bg-purple-600',
+  teal: 'bg-teal-600',
+  indigo: 'bg-indigo-600',
+  amber: 'bg-amber-500',
+  green: 'bg-emerald-500',
+  rose: 'bg-rose-500',
+  slate: 'bg-slate-400',
+};
+
+/**
  * Maps raw backend TripRequestData to our UI TransportationRequestItem
  */
 export function mapApiToRequestItem(item: TripRequestData): TransportationRequestItem {

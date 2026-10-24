@@ -10,4 +10,5 @@ export const INVOICES = '/invoices'
 export const REPORTS = '/reports'
 export const SET_PASSWORD = '/set-password'
 export const ADMINS = '/admin-management'
+export const PAYROLL = '/payroll'
 export const LANDING_ROUTE = DASHBOARD

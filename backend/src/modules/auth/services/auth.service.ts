@@ -2,12 +2,12 @@
  * ==============================================================================
  * Auth Service: Domain Business Logic & Security Invariants (S in MVCS)
  * Strict Dependency Inversion: Depends exclusively on IAuthRepository abstraction
- * Implements US-001 Admin Secure Login with Bcrypt Work Factor 12, Lockout, and JWT
+ * Implements US-001 Admin Secure Login with Argon2id, Lockout, and JWT
  * ==============================================================================
  */
 
 import { randomUUID, createHash } from 'node:crypto';
-import bcrypt from 'bcryptjs';
+import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
 import { IAuthRepository } from '../repositories/auth.repository.js';
 import {
@@ -57,7 +57,7 @@ export class AuthService implements IAuthService {
    * 1. Checks 15-minute sliding window brute-force lockout
    * 2. Retrieves admin user by email
    * 3. Verifies role eligibility and account status
-   * 4. Compares password hash via bcrypt
+   * 4. Compares password hash via Argon2id
    * 5. Resets failed attempts upon success
    * 6. Generates 15-minute JWT access token & 7-day single-use refresh token session
    */
@@ -95,7 +95,13 @@ export class AuthService implements IAuthService {
     }
 
     // 4. Password Hash Verification
-    const isPasswordMatch = await bcrypt.compare(input.password, user.passwordHash);
+    let isPasswordMatch = false;
+    try {
+      isPasswordMatch = await argon2.verify(user.passwordHash, input.password);
+    } catch {
+      // Legacy or malformed hashes are not valid Argon2id credentials.
+      isPasswordMatch = false;
+    }
     if (!isPasswordMatch) {
       await this.authRepository.recordFailedAttempt(normalizedEmail);
       throw new InvalidCredentialsError();

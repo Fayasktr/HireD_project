@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, Check, Layers } from 'lucide-react';
 import type { RequestStatus } from './myRequestsTypes';
 import type { StatusCountsMap } from './StatusFilterTabs';
+export type { StatusCountsMap };
 import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 
 export interface StatusFilterDropdownProps {
@@ -28,7 +29,7 @@ const STATUS_OPTIONS: StatusOption[] = [
   },
   {
     id: 'RECEIVED',
-    label: 'Received',
+    label: 'Pending',
     countKey: 'received',
     dotColor: 'amber',
     badgeTheme: 'amber',

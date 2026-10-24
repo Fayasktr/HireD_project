@@ -12,7 +12,8 @@ import 'package:driver_app/features/splash/domain/entities/startup_destination.d
 /// Resume rules:
 /// - Not logged in and no onboarding token → sign-in
 /// - Onboarding token present (register or pending login) → status API / flags
-/// - Logged in with completed onboarding → home
+/// - Docs submitted but [bankDetailsSaved] false → bank details
+/// - Logged in with completed onboarding + bank saved → home
 /// - Logged in with access token only → home
 class ResolveStartupDestinationUseCase {
   const ResolveStartupDestinationUseCase({
@@ -45,7 +46,7 @@ class ResolveStartupDestinationUseCase {
     // Logged-in driver with no onboarding token left (usually ACTIVE).
     if (loggedIn && hasAccessToken) {
       if (await local.isOnboardingCompleted()) {
-        return const GoToHome();
+        return _homeOrBank();
       }
       return _fromLocalFlags();
     }
@@ -70,11 +71,11 @@ class ResolveStartupDestinationUseCase {
     return _fromStatus(status);
   }
 
-  StartupDestination _fromStatus(OnboardingStatus status) {
-    // After submit: waiting / rejected / active — always home.
+  Future<StartupDestination> _fromStatus(OnboardingStatus status) async {
+    // After submit: waiting / rejected / active — home only once bank is saved.
     // Rejected docs are re-uploaded from Profile, not the onboarding flow.
     if (status.shouldShowHomeShell) {
-      return const GoToHome();
+      return _homeOrBank();
     }
 
     switch (status.status) {
@@ -82,7 +83,7 @@ class ResolveStartupDestinationUseCase {
       case OnboardingDriverStatus.pendingReview:
       case OnboardingDriverStatus.suspended:
       case OnboardingDriverStatus.rejected:
-        return const GoToHome();
+        return _homeOrBank();
       case OnboardingDriverStatus.pendingOnboarding:
       case OnboardingDriverStatus.unknown:
         break;
@@ -95,6 +96,11 @@ class ResolveStartupDestinationUseCase {
     }
     if (next.contains('LOCATION')) {
       return const GoToOperatingLocation();
+    }
+    if (next.contains('BANK') ||
+        next.contains('PAYOUT') ||
+        next.contains('PASSBOOK')) {
+      return const GoToBankDetails();
     }
     if (next.contains('SUBMIT') || next.contains('CONSENT')) {
       return const GoToDocumentOnboarding(openConsent: true);
@@ -111,13 +117,22 @@ class ResolveStartupDestinationUseCase {
       return const GoToOperatingLocation();
     }
 
-    return _documentDestinationFromStatus(status) ??
-        const GoToDocumentOnboarding();
+    final docsDest = _documentDestinationFromStatus(status);
+    if (docsDest != null) {
+      return docsDest;
+    }
+
+    // Docs complete on server — finish payout bank before home.
+    if (!await local.isBankDetailsSaved()) {
+      return const GoToBankDetails();
+    }
+
+    return const GoToDocumentOnboarding(openConsent: true);
   }
 
   Future<StartupDestination> _fromLocalFlags() async {
     if (await local.isOnboardingCompleted()) {
-      return const GoToHome();
+      return _homeOrBank();
     }
     if (!await local.isVehicleDetailsSaved()) {
       return const GoToVehicleDetails();
@@ -132,7 +147,17 @@ class ResolveStartupDestinationUseCase {
       }
     }
 
+    // All document images present — open consent/submit, then bank.
     return const GoToDocumentOnboarding(openConsent: true);
+  }
+
+  /// Docs may already be submitted ([onboardingCompleted]); bank is still
+  /// mandatory before the main shell.
+  Future<StartupDestination> _homeOrBank() async {
+    if (!await local.isBankDetailsSaved()) {
+      return const GoToBankDetails();
+    }
+    return const GoToHome();
   }
 
   /// Resume incomplete onboarding at the first document still missing sides.

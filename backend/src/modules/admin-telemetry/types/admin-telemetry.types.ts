@@ -190,7 +190,7 @@ export interface LiveTripRecord {
   code: string;
   orderId: string | null;
   driverId: string;
-  status: 'ASSIGNED' | 'ONGOING' | 'CLOSED' | 'RELEASED' | 'MISSED' | 'CANCELLED';
+  status: 'ASSIGNED' | 'ONGOING' | 'CLOSED' | 'REASSIGNED' | 'MISSED' | 'CANCELLED';
   scheduledAt: Date;
   pickupLatitude: DecimalLike;
   pickupLongitude: DecimalLike;

@@ -389,6 +389,32 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(receivedRes.body.data.pagination.total).toBe(cancelledRes.body.data.pagination.total);
   });
 
+  it('returns only accepted requests when filtering by ACCEPTED status', async () => {
+    const schedule = getFutureSchedule();
+    const createOrder = (code: string, status: OrderStatus) => repository.create({
+      code,
+      companyId,
+      status,
+      source: OrderSource.B2B_PORTAL,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Pickup',
+      dropAddress: 'Drop',
+      scheduledAt: new Date(`${schedule.date}T10:00:00`),
+    });
+
+    await createOrder('ORD-ACCEPTED-FILTER-001', OrderStatus.ACCEPTED);
+    await createOrder('ORD-ACCEPTED-FILTER-002', OrderStatus.DRIVER_ASSIGNED);
+
+    const response = await request(app)
+      .get('/api/v1/company/trip-requests?page=1&limit=5&status=ACCEPTED')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.tripRequests.map((request: { status: string }) => request.status))
+      .toEqual(['ACCEPTED']);
+    expect(response.body.data.pagination.totalPages).toBe(1);
+  });
+
   it('retrieves single trip request by id with 200', async () => {
     const schedule = getFutureSchedule();
     const createdRes = await request(app)
@@ -436,6 +462,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.data.tripRequest.dropAddress).toBe('Address B');
     expect(res.body.data.tripRequest.isElectric).toBe(true);
     expect(res.body.data.tripRequest.vehicleNumber).toBe('KL-07-CD-4321');
+    expect(res.body.data.tripRequest.tripStatus).toBe('ASSIGNED');
     expect(res.body.data.tripRequest).not.toHaveProperty('source');
     expect(res.body.data.tripRequest).not.toHaveProperty('companyId');
     expect(res.body.data.tripRequest).toHaveProperty('vehicleId');

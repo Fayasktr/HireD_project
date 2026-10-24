@@ -6,11 +6,15 @@ import type { RequestStatus } from './myRequestsTypes';
  */
 export interface StatusCountsMap {
   all: number;
-  pendingReview: number;
-  inProgress: number;
-  completed: number;
+  received: number;
+  accepted: number;
+  driverAssigned: number;
+  ongoing: number;
   rejected: number;
   cancelled: number;
+  completed: number;
+  pendingReview?: number;
+  inProgress?: number;
 }
 
 export interface StatusFilterTabsProps {
@@ -23,41 +27,48 @@ interface TabDefinition {
   id: RequestStatus;
   label: string;
   countKey: keyof StatusCountsMap;
-  dotColor?: 'amber' | 'blue' | 'emerald' | 'rose' | 'slate';
-  badgeTheme: 'all' | 'amber' | 'blue' | 'emerald' | 'rose' | 'slate';
+  dotColor?: 'amber' | 'blue' | 'purple' | 'teal' | 'emerald' | 'rose' | 'slate' | 'indigo';
+  badgeTheme: 'all' | 'amber' | 'blue' | 'purple' | 'teal' | 'emerald' | 'rose' | 'slate' | 'indigo';
 }
 
 /**
  * Standard lifecycle order for enterprise transportation requests:
- * All -> Pending Review -> In Progress -> Completed -> Rejected -> Cancelled
+ * All Statuses -> Received -> Accepted -> Driver Assigned -> Ongoing -> Rejected -> Cancelled -> Completed
  */
 const STATUS_TABS_CONFIG: TabDefinition[] = [
   {
     id: 'ALL',
-    label: 'All',
+    label: 'All Statuses',
     countKey: 'all',
     badgeTheme: 'all',
   },
   {
-    id: 'PENDING_REVIEW',
-    label: 'Pending',
-    countKey: 'pendingReview',
+    id: 'RECEIVED',
+    label: 'Received',
+    countKey: 'received',
     dotColor: 'amber',
     badgeTheme: 'amber',
   },
   {
-    id: 'IN_PROGRESS',
-    label: 'In Progress',
-    countKey: 'inProgress',
+    id: 'ACCEPTED',
+    label: 'Accepted',
+    countKey: 'accepted',
     dotColor: 'blue',
     badgeTheme: 'blue',
   },
   {
-    id: 'COMPLETED',
-    label: 'Completed',
-    countKey: 'completed',
-    dotColor: 'emerald',
-    badgeTheme: 'emerald',
+    id: 'DRIVER_ASSIGNED',
+    label: 'Driver Assigned',
+    countKey: 'driverAssigned',
+    dotColor: 'purple',
+    badgeTheme: 'purple',
+  },
+  {
+    id: 'ONGOING',
+    label: 'Ongoing',
+    countKey: 'ongoing',
+    dotColor: 'teal',
+    badgeTheme: 'teal',
   },
   {
     id: 'REJECTED',
@@ -72,6 +83,13 @@ const STATUS_TABS_CONFIG: TabDefinition[] = [
     countKey: 'cancelled',
     dotColor: 'slate',
     badgeTheme: 'slate',
+  },
+  {
+    id: 'COMPLETED',
+    label: 'Completed',
+    countKey: 'completed',
+    dotColor: 'emerald',
+    badgeTheme: 'emerald',
   },
 ];
 
@@ -109,17 +127,15 @@ export const StatusFilterTabs: React.FC<StatusFilterTabsProps> = ({
           >
             {tab.dotColor && (
               <span
-                className={`tab-status-dot dot-${tab.dotColor}${
-                  isActive && tab.dotColor === 'blue' ? ' pulse' : ''
-                }`}
+                className={`tab-status-dot dot-${tab.dotColor}${isActive && tab.dotColor === 'blue' ? ' pulse' : ''
+                  }`}
                 aria-hidden="true"
               />
             )}
             <span className="tab-label-text">{tab.label}</span>
             <span
-              className={`tab-count-badge badge-${tab.badgeTheme}${
-                isActive ? ' active-badge' : ''
-              }${count === 0 ? ' zero-count' : ''}`}
+              className={`tab-count-badge badge-${tab.badgeTheme}${isActive ? ' active-badge' : ''
+                }${count === 0 ? ' zero-count' : ''}`}
             >
               {count}
             </span>

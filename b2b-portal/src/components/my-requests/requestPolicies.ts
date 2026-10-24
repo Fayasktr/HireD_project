@@ -10,43 +10,93 @@ import type { TransportationRequestItem } from './myRequestsTypes';
  */
 
 /**
- * Checks if a given status string indicates a 'RECEIVED' / 'PENDING_REVIEW' state.
+ * Normalizes any status string (including legacy aliases or raw API values) to the canonical backend status.
+ */
+export function normalizeTripStatus(status?: string, rawApiStatus?: string): string {
+  const normRaw = (rawApiStatus || '').toUpperCase();
+  if (normRaw) {
+    if (normRaw === 'PENDING' || normRaw === 'PENDING_REVIEW') return 'RECEIVED';
+    return normRaw;
+  }
+  const normStatus = (status || '').toUpperCase();
+  if (normStatus === 'PENDING' || normStatus === 'PENDING_REVIEW') return 'RECEIVED';
+  return normStatus;
+}
+
+/**
+ * Checks if a given status string indicates a 'RECEIVED' state.
  */
 export function isReceivedStatus(status?: string, rawApiStatus?: string): boolean {
-  const normStatus = (status || '').toUpperCase();
-  const normRaw = (rawApiStatus || '').toUpperCase();
+  const norm = normalizeTripStatus(status, rawApiStatus);
+  return norm === 'RECEIVED';
+}
 
+/**
+ * Checks if a given status string indicates an accepted / driver assigned / ongoing order state.
+ */
+export function isAcceptedStatus(status?: string, rawApiStatus?: string): boolean {
+  const norm = normalizeTripStatus(status, rawApiStatus);
+  return norm === 'ACCEPTED' || norm === 'IN_PROGRESS' || norm === 'DRIVER_ASSIGNED' || norm === 'ONGOING';
+}
+
+/**
+ * Determines whether the "Show Details" action should be displayed.
+ * Permitted ONLY for:
+ * - RECEIVED
+ * - ACCEPTED
+ * - DRIVER_ASSIGNED
+ * - REJECTED
+ * - CANCELLED
+ * (NOT displayed for ONGOING or COMPLETED)
+ */
+export function canShowDetails(status?: string, rawApiStatus?: string): boolean {
+  const norm = normalizeTripStatus(status, rawApiStatus);
   return (
-    normStatus === 'RECEIVED' ||
-    normStatus === 'PENDING_REVIEW' ||
-    normRaw === 'RECEIVED'
+    norm === 'RECEIVED' ||
+    norm === 'ACCEPTED' ||
+    norm === 'DRIVER_ASSIGNED' ||
+    norm === 'REJECTED' ||
+    norm === 'CANCELLED'
   );
 }
 
 /**
  * Determines whether a transportation request is eligible for editing.
- * Rule: Only requests with status 'RECEIVED' (or mapped 'PENDING_REVIEW') can be edited.
+ * Permitted ONLY for:
+ * - RECEIVED
+ * - ACCEPTED
  */
 export function canEditRequest(request?: TransportationRequestItem | null): boolean {
   if (!request) return false;
-  return isReceivedStatus(request.status, request.rawApiData?.status);
+  const norm = normalizeTripStatus(request.status, request.rawApiData?.status);
+  return norm === 'RECEIVED' || norm === 'ACCEPTED';
 }
 
 /**
  * Determines whether a transportation request can be cancelled by the corporate user.
- * Rule: Requests in 'RECEIVED' state can be cancelled.
+ * Permitted ONLY for:
+ * - RECEIVED
+ * - ACCEPTED
  */
 export function canCancelRequest(request?: TransportationRequestItem | null): boolean {
   if (!request) return false;
-  return isReceivedStatus(request.status, request.rawApiData?.status);
+  const norm = normalizeTripStatus(request.status, request.rawApiData?.status);
+  return norm === 'RECEIVED' || norm === 'ACCEPTED';
+}
+
+/**
+ * Determines whether the "Track Trip" action should be displayed.
+ * Permitted ONLY when: trip.status === "ONGOING"
+ */
+export function canTrackTrip(status?: string, rawApiStatus?: string): boolean {
+  const norm = normalizeTripStatus(status, rawApiStatus);
+  return norm === 'ONGOING';
 }
 
 /**
  * Determines whether an unaccepted submitted trip request can be deleted.
- * Rule: Only submitted requests with status 'RECEIVED' can be deleted.
- * Cannot be deleted once accepted, assigned to an active trip, or in draft state.
+ * Alias for canCancelRequest.
  */
 export function canDeleteRequest(request?: TransportationRequestItem | null): boolean {
-  if (!request) return false;
-  return isReceivedStatus(request.status, request.rawApiData?.status);
+  return canCancelRequest(request);
 }

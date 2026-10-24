@@ -193,6 +193,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     const skip = (page - 1) * limit;
 
     const isDraftQuery = options.status === OrderStatus.DRAFT;
+    const isCompletedQuery = options.status === 'COMPLETED';
 
     const statusCountsWhere: Prisma.OrderWhereInput = {
       companyId,
@@ -209,10 +210,12 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
 
     const where: Prisma.OrderWhereInput = {
       ...statusCountsWhere,
-      ...(options.status && !isDraftQuery && { status: options.status as Prisma.OrderWhereInput['status'] }),
+      ...(isCompletedQuery
+        ? { trip: { is: { outcome: 'COMPLETED' } } }
+        : (options.status && !isDraftQuery && { status: options.status as Prisma.OrderWhereInput['status'] })),
     };
 
-    const [records, total, statusGroups] = await Promise.all([
+    const [records, total, statusGroups, completedCount] = await Promise.all([
       this.prisma.order.findMany({
         where,
         skip,
@@ -226,14 +229,22 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
         where: statusCountsWhere,
         _count: { _all: true },
       }),
+      this.prisma.order.count({
+        where: {
+          ...statusCountsWhere,
+          trip: { is: { outcome: 'COMPLETED' } },
+        },
+      }),
     ]);
 
     const statusCounts: CompanyTripRequestStatusCounts = {
       [OrderStatus.RECEIVED]: 0,
       [OrderStatus.ACCEPTED]: 0,
+      [OrderStatus.DRIVER_ASSIGNED]: 0,
+      [OrderStatus.ONGOING]: 0,
       [OrderStatus.REJECTED]: 0,
       [OrderStatus.CANCELLED]: 0,
-      COMPLETED: 0,
+      COMPLETED: completedCount,
     };
     for (const group of statusGroups) {
       if (group.status in statusCounts) {
@@ -259,7 +270,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
         companyId,
         vehicleId,
         scheduledAt,
-        status: { in: [OrderStatus.RECEIVED, OrderStatus.ACCEPTED] },
+        status: { in: [OrderStatus.RECEIVED, OrderStatus.ACCEPTED, OrderStatus.DRIVER_ASSIGNED, OrderStatus.ONGOING] },
         ...(excludeId ? { id: { not: excludeId } } : {}),
       },
       include: tripAssignmentInclude,

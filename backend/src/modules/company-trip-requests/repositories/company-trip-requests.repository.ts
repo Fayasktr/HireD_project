@@ -1,4 +1,4 @@
-import { Prisma, PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient, TripStatus } from '@prisma/client';
 import { prismaService } from '../../../shared/database/prisma.js';
 import { OrderCodeConflictError, VehicleAlreadyRequestedError } from '../../../shared/errors/app.error.js';
 import { getLocalDateRange } from '../../../shared/utils/schedule-date.util.js';
@@ -48,6 +48,7 @@ type OrderWithTripAssignment = Prisma.OrderGetPayload<{
 export interface ICompanyTripRequestsRepository {
   create(data: CreateOrderRepoInput): Promise<CompanyTripRequestEntity>;
   findById(id: string): Promise<CompanyTripRequestEntity | null>;
+  findActiveByCompanyId(companyId: string): Promise<CompanyTripRequestEntity[]>;
   findByCompanyId(
     companyId: string,
     options?: ListCompanyTripRequestsQuery
@@ -181,6 +182,24 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     }
 
     return this.toDomain(record);
+  }
+
+  // list active trips owned by a company
+  public async findActiveByCompanyId(companyId: string): Promise<CompanyTripRequestEntity[]> {
+    const records = await this.prisma.order.findMany({
+      where: {
+        companyId,
+        trip: {
+          is: {
+            status: { in: [TripStatus.ASSIGNED, TripStatus.ONGOING] },
+          },
+        },
+      },
+      orderBy: { scheduledAt: 'desc' },
+      include: tripAssignmentInclude,
+    });
+
+    return records.map((record) => this.toDomain(record));
   }
 
   // list orders for company

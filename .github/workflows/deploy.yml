@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ci-deploy-${{ github.workflow }}-${{ github.ref }}
@@ -17,8 +18,46 @@ env:
   NODE_VERSION: "24"
 
 jobs:
+  changes:
+    name: Detect changed areas
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      b2b: ${{ steps.filter.outputs.b2b }}
+      admin: ${{ steps.filter.outputs.admin }}
+      deploy: ${{ steps.filter.outputs.deploy }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect changed areas
+        id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - 'docker-compose.yml'
+              - '.github/workflows/deploy.yml'
+            b2b:
+              - 'b2b-portal/**'
+              - '.github/workflows/deploy.yml'
+            admin:
+              - 'admin-panel/**'
+              - '.github/workflows/deploy.yml'
+            deploy:
+              - 'backend/**'
+              - 'docker-compose.yml'
+              - '.github/workflows/deploy.yml'
+
   verify-backend:
     name: Verify backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 15
     services:
@@ -82,6 +121,8 @@ jobs:
 
   verify-b2b:
     name: Verify B2B portal
+    needs: changes
+    if: needs.changes.outputs.b2b == 'true'
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 10
     steps:
@@ -111,6 +152,8 @@ jobs:
 
   verify-admin:
     name: Verify admin panel
+    needs: changes
+    if: needs.changes.outputs.admin == 'true'
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 10
     steps:
@@ -144,8 +187,15 @@ jobs:
 
   deploy:
     name: Deploy to development EC2
-    needs: [verify-backend, verify-b2b, verify-admin]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/chore/ci-deploy-hardening')
+    needs: [changes, verify-backend, verify-b2b, verify-admin]
+    if: >-
+      always() &&
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/chore/ci-deploy-hardening') &&
+      needs.changes.outputs.deploy == 'true' &&
+      needs.verify-backend.result == 'success' &&
+      (needs.verify-b2b.result == 'success' || needs.verify-b2b.result == 'skipped') &&
+      (needs.verify-admin.result == 'success' || needs.verify-admin.result == 'skipped')
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 15
     environment: development
@@ -215,7 +265,7 @@ jobs:
             -e "ssh -i $SSH_DIR/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$SSH_DIR/known_hosts" \
             ./ "$DEPLOY_USER@$HOST:$DEPLOY_PATH/"
 
-      - name: Migrate and restart application
+      - name: Migrate, seed, and restart application
         shell: bash
         env:
           HOST: ${{ secrets.EC2_HOST }}
@@ -273,6 +323,7 @@ jobs:
           npm run prisma:generate
           npm run build
           npx prisma migrate deploy
+          NODE_ENV=development npm run prisma:seed
           sudo systemctl restart "$service_name"
 
           for attempt in 1 2 3 4 5 6; do

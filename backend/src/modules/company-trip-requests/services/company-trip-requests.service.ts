@@ -143,6 +143,11 @@ export class CompanyTripRequestsService {
     return request;
   }
 
+  // list active trips owned by the company
+  public async listActiveTrips(companyId: string): Promise<CompanyTripRequestEntity[]> {
+    return this.repository.findActiveByCompanyId(companyId);
+  }
+
   // get a draft owned by the company
   public async getDraftById(
     companyId: string,

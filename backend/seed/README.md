@@ -18,12 +18,12 @@ These credentials are for local/development data only. Never use them for produc
 
 | Account type | Login | Password source | Seeded state / purpose |
 | --- | --- | --- | --- |
-| Driver 1 | `driver1@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Active; ongoing trip; close-trip OTP `123456` |
-| Driver 2 | `driver2@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Active; assigned trip |
-| Driver 3 | `driver3@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Active; completed trip, wallet, expense, and resolved concern |
-| Driver 4 | `driver4@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Active; no trips |
-| Driver 5 | `driver5@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Pending onboarding; document checklist |
-| Driver 6 | `driver6@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Suspended; login should be refused |
+| Driver 1 | `drv-0001@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Active; ongoing trip; close-trip OTP `123456` |
+| Driver 2 | `drv-0002@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Active; assigned trip |
+| Driver 3 | `drv-0003@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Active; completed trip, wallet, expense, and resolved concern |
+| Driver 4 | `drv-0004@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Active; no trips |
+| Driver 5 | `drv-0005@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Pending onboarding; document checklist |
+| Driver 6 | `drv-0006@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Suspended; login should be refused |
 | Super admin | `admin@seed.hired.local` | `SEED_ADMIN_PASSWORD`, otherwise `DummySeed@2026` | `SUPER_ADMIN` role |
 | Operations admin | `operations.admin@seed.hired.local` | `SEED_ADMIN_PASSWORD`, otherwise `DummySeed@2026` | `DISPATCHER` role |
 | Company | `venkiteshns2001@gmail.com` | `SEED_COMPANY_PASSWORD`, otherwise `DummyCompany@2026` | Active B2B company |

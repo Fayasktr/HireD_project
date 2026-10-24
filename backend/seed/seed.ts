@@ -457,11 +457,24 @@ async function main() {
     { entity: 'Primary Company', id: company.id, login: seedCompanyEmail },
     { entity: 'Foreign Company', id: foreignCompany.id, login: 'foreign.partner@seed.hired.local' },
     { entity: 'Super Admin', id: 'admin@seed.hired.local', login: 'admin@seed.hired.local' },
-    { entity: 'Driver 1', id: driver1.id, login: 'driver1@seed.hired.local' },
-    { entity: 'Driver 2', id: driver2.id, login: 'driver2@seed.hired.local' },
-    { entity: 'Driver 3', id: driver3.id, login: 'driver3@seed.hired.local' },
+    { entity: 'Driver 1', id: driver1.id, login: driver1.email },
+    { entity: 'Driver 2', id: driver2.id, login: driver2.email },
+    { entity: 'Driver 3', id: driver3.id, login: driver3.email },
   ]);
-  console.log('Existing seeded account passwords are preserved on re-runs.');
+  console.log('\n--- Seeded Development Login Credentials ---');
+  console.table([
+    { account: 'Primary Company', login: seedCompanyEmail, password: companyPassword },
+    { account: 'Foreign Company', login: 'foreign.partner@seed.hired.local', password: companyPassword },
+    { account: 'Super Admin', login: 'admin@seed.hired.local', password: adminPassword },
+    { account: 'Operations Admin', login: 'operations.admin@seed.hired.local', password: adminPassword },
+    { account: 'Driver 1', login: driver1.email, password },
+    { account: 'Driver 2', login: driver2.email, password },
+    { account: 'Driver 3', login: driver3.email, password },
+    { account: 'Driver 4', login: `${driverCode(4).toLowerCase()}@${demoDomain}`, password },
+    { account: 'Driver 5', login: `${driverCode(5).toLowerCase()}@${demoDomain}`, password },
+    { account: 'Driver 6', login: `${driverCode(6).toLowerCase()}@${demoDomain}`, password },
+  ]);
+  console.log('These credentials are for the local development database only.');
 
   console.log('\n--- B2B Seed Orders for Manual Testing ---');
   console.table([

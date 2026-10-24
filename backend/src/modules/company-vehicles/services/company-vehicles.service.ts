@@ -43,7 +43,11 @@ export class CompanyVehiclesService implements ICompanyVehiclesService {
   }
 
   async delete(companyId: string, id: string): Promise<void> {
-    if (!await this.repository.softDelete(companyId, id)) throw new NotFoundError('Vehicle', id);
+    const result = await this.repository.softDelete(companyId, id);
+    if (result === 'active_trip') {
+      throw new ConflictError('Vehicle cannot be deleted while it has an assigned or ongoing trip');
+    }
+    if (result === 'not_found') throw new NotFoundError('Vehicle', id);
   }
 
   async list(companyId: string, query: ListCompanyVehiclesQuery): Promise<{

@@ -6,7 +6,6 @@ import {
   ChevronDown,
   Calendar,
   Filter,
-  CheckCircle,
   X,
   Phone,
 } from 'lucide-react';
@@ -24,6 +23,7 @@ import {
 import type { ActiveTripItem } from '../components/active-trips/activeTripsTypes';
 import { useAuthStore } from '../store/useAuthStore';
 import { useActiveTrips } from '../hooks/useTripRequests';
+import { toast } from '../store/useToastStore';
 import { ROUTES } from '../routes/paths';
 import '../components/dashboard/dashboard.css';
 import '../components/active-trips/activeTrips.css';
@@ -61,12 +61,6 @@ export const ActiveTripsPage: React.FC = () => {
   // Driver Call Modal State & Edit Target
   const [callingTrip, setCallingTrip] = useState<ActiveTripItem | null>(null);
   const [editTarget, setEditTarget] = useState<TransportationRequestItem | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
-  };
 
   const handleSignOut = () => {
     logout();
@@ -128,32 +122,6 @@ export const ActiveTripsPage: React.FC = () => {
 
   return (
     <div className="dashboard-shell">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 20,
-            right: 20,
-            zIndex: 9999,
-            backgroundColor: '#0F172A',
-            color: '#FFFFFF',
-            fontSize: 12,
-            fontWeight: 700,
-            padding: '10px 16px',
-            borderRadius: 12,
-            boxShadow: '0 10px 30px rgba(0,0,0,0.2)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            border: '1px solid #334155',
-          }}
-        >
-          <CheckCircle size={15} color="#10B981" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
       {/* Main Left Navigation Sidebar */}
       <DashboardSidebar
         activeTab="active-trips"
@@ -379,9 +347,9 @@ export const ActiveTripsPage: React.FC = () => {
           setSelectedTripId(null);
           setEditTarget(req);
         }}
-        onCallOps={() => showToast('Connecting to HireD Operations Desk: +91 80 4000 8899')}
+        onCallOps={() => toast.info('Connecting to HireD Operations Desk: +91 80 4000 8899', 'Operations Desk')}
         onDownloadVoucher={(r) =>
-          showToast(`Generating PDF travel voucher for ${r.refCode}...`)
+          toast.success(`Generating PDF travel voucher for ${r.refCode}...`, 'Voucher Ready')
         }
       />
 
@@ -393,7 +361,7 @@ export const ActiveTripsPage: React.FC = () => {
         onSuccess={() => {
           setEditTarget(null);
           activeTripsQuery.refetch();
-          showToast('Trip request updated successfully.');
+          toast.success('Trip request updated successfully.', 'Request Updated');
         }}
       />
 
@@ -503,7 +471,7 @@ export const ActiveTripsPage: React.FC = () => {
                 <a
                   href={`tel:${callingTrip.driver.phone}`}
                   onClick={() => {
-                    showToast(`Calling ${callingTrip.driver.name}...`);
+                    toast.info(`Calling ${callingTrip.driver.name}...`, 'Dialing Chauffeur');
                     setCallingTrip(null);
                   }}
                   style={{

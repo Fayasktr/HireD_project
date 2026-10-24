@@ -165,13 +165,13 @@ jobs:
         env:
           HOST: ${{ secrets.EC2_HOST }}
           SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+          SSH_KNOWN_HOSTS: ${{ secrets.EC2_HOST }}
         run: |
           set -Eeuo pipefail
 
           : "${HOST:?EC2_HOST secret is required}"
           : "${SSH_KEY:?EC2_SSH_KEY secret is required}"
-          : "${SSH_KNOWN_HOSTS:?EC2_KNOWN_HOSTS secret is required}"
+          : "${SSH_KNOWN_HOSTS:?EC2_HOST secret is required}"
 
           [[ "$HOST" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "EC2_HOST has an invalid format"; exit 1; }
           [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "EC2_USER has an invalid format"; exit 1; }
@@ -187,7 +187,7 @@ jobs:
         shell: bash
         env:
           SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+          SSH_KNOWN_HOSTS: ${{ secrets.EC2_HOST }}
         run: |
           set -Eeuo pipefail
 

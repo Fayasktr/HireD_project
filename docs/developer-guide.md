@@ -355,7 +355,7 @@ Configure the `development` GitHub environment with these secrets:
 | --- | --- |
 | `EC2_HOST` | DNS name or IPv4 address of the deployment host |
 | `EC2_SSH_KEY` | Private key used by the deployment runner |
-| `EC2_KNOWN_HOSTS` | Pinned SSH host-key entry for strict host verification |
+| `EC2_HOST` | Pinned SSH host-key entry for strict host verification |
 
 The following repository or environment variables are optional and retain the listed defaults:
 

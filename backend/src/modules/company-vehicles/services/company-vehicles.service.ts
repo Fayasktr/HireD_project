@@ -2,7 +2,20 @@ import { ConflictError, NotFoundError } from '../../../shared/errors/app.error.j
 import { ICompanyVehiclesRepository } from '../repositories/company-vehicles.repository.js';
 import { CompanyVehicleRecord, CreateCompanyVehicleDto, ListCompanyVehiclesQuery, UpdateCompanyVehicleDto } from '../types/company-vehicles.types.js';
 
-export class CompanyVehiclesService {
+export interface ICompanyVehiclesService {
+  create(companyId: string, vehicle: CreateCompanyVehicleDto): Promise<CompanyVehicleRecord>;
+  update(companyId: string, id: string, vehicle: UpdateCompanyVehicleDto): Promise<CompanyVehicleRecord>;
+  delete(companyId: string, id: string): Promise<void>;
+  list(companyId: string, query: ListCompanyVehiclesQuery): Promise<{
+    items: CompanyVehicleRecord[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }>;
+}
+
+export class CompanyVehiclesService implements ICompanyVehiclesService {
   constructor(private readonly repository: ICompanyVehiclesRepository) {}
 
   async create(companyId: string, vehicle: CreateCompanyVehicleDto): Promise<CompanyVehicleRecord> {

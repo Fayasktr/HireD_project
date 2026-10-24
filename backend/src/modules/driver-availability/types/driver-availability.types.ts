@@ -3,7 +3,10 @@ export const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export type AvailabilityDate = string;
 
 export interface DriverAvailabilityResponse {
+  /** Stable driver primary key (UUID). */
   driverId: string;
+  /** Human-readable driver code (e.g. DRV-…). */
+  driverCode: string;
   unavailableDates: AvailabilityDate[];
   tripAssignedDates: AvailabilityDate[];
 }

@@ -10,7 +10,13 @@
  */
 
 import crypto from 'node:crypto';
-import { PrismaClient, Order as PrismaOrderModel, Trip as PrismaTripModel, TripStatus } from '@prisma/client';
+import {
+  PrismaClient,
+  Order as PrismaOrderModel,
+  OrderStatus as PrismaOrderStatus,
+  Trip as PrismaTripModel,
+  TripStatus,
+} from '@prisma/client';
 import { prismaService } from '../../../shared/database/prisma.js';
 import {
   AdminCompanySummaryDto,
@@ -57,6 +63,18 @@ import {
  */
 export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
   constructor(private readonly prisma: PrismaClient = prismaService.client) {}
+
+  private toPrismaOrderStatus(status: OrderStatus): PrismaOrderStatus {
+    switch (status) {
+      case OrderStatus.ASSIGNED:
+        return PrismaOrderStatus.DRIVER_ASSIGNED;
+      case OrderStatus.DELIVERED:
+      case OrderStatus.CLOSED:
+        return PrismaOrderStatus.COMPLETED;
+      default:
+        return status as PrismaOrderStatus;
+    }
+  }
 
   /**
    * Transforms a raw Prisma Order record into a domain AdminOrderEntity
@@ -156,7 +174,7 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
     const created = await this.prisma.order.create({
       data: {
         code: data.code,
-        status: data.status,
+        status: this.toPrismaOrderStatus(data.status),
         source: data.source,
         companyId: data.companyId,
         tripType: data.tripType,
@@ -470,7 +488,7 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
     const updated = await this.prisma.order.update({
       where: { id: orderId },
       data: {
-        status: data.status,
+        status: this.toPrismaOrderStatus(data.status),
         amount: data.amount,
         deliveryOtp: data.deliveryOtp,
         fareConfirmedAt: data.fareConfirmedAt,
@@ -488,7 +506,7 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
     const updated = await this.prisma.order.update({
       where: { id: orderId },
       data: {
-        status: data.status,
+        status: this.toPrismaOrderStatus(data.status),
         rejectionReason: data.rejectionReason,
         rejectionNotedAt: data.rejectionNotedAt,
       },

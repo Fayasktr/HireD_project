@@ -555,54 +555,179 @@
   font-size: 12.5px;
   color: #1e293b;
   line-height: 1.4;
+  flex: 1;
+}
+
+.th-route-header-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+  flex-wrap: wrap;
 }
 
 .th-route-label {
-  font-weight: 600;
+  font-weight: 700;
   color: #475569;
-  margin-right: 4px;
+  font-size: 12px;
+}
+
+.th-time-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 6px;
+  letter-spacing: 0.02em;
+}
+
+.th-time-pill.start {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.th-time-pill.end {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
 }
 
 .th-route-address {
   font-weight: 500;
   color: #0f172a;
+  display: block;
 }
 
 .th-route-middle-bar {
   margin-left: 16px;
-  padding: 2px 0;
+  padding: 3px 0;
 }
 
-.th-route-pill {
-  display: inline-block;
-  font-size: 10.5px;
+.th-journey-metrics-ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 11px;
   font-weight: 600;
   color: #475569;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 2px 8px;
+}
+
+.th-metric-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.th-metric-pill.distance {
+  color: #2563eb;
+  font-weight: 700;
+}
+
+.th-metric-pill.duration {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.th-metric-pill.status {
+  color: #059669;
+  font-weight: 600;
+}
+
+.th-metric-divider {
+  color: #cbd5e1;
 }
 
 .th-trip-footer-meta {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 8px;
+  gap: 8px;
+  padding-top: 10px;
   border-top: 1px solid #f1f5f9;
 }
 
-.th-meta-row {
+.th-driver-vehicle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.th-driver-info {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11.5px;
-  color: #475569;
+  flex-wrap: wrap;
 }
 
-.th-meta-text {
-  font-size: 11.5px;
+.th-driver-badge-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #2563eb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.th-driver-name {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.th-driver-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #b45309;
+  background: #fffbeb;
+  border: 1px solid #fef3c7;
+  padding: 1px 5px;
+  border-radius: 6px;
+  margin-left: 4px;
+}
+
+.th-meta-sep {
+  color: #cbd5e1;
+  margin: 0 4px;
+}
+
+.th-vehicle-details {
+  color: #334155;
+  font-weight: 600;
+}
+
+.th-vehicle-plate {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #0284c7;
+  font-weight: 700;
+  background: #f0f9ff;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid #e0f2fe;
+  font-size: 10.5px;
+}
+
+.th-vehicle-category-pill {
+  font-size: 10px;
+  font-weight: 600;
   color: #475569;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  padding: 1px 6px;
+  border-radius: 6px;
+  margin-left: 4px;
 }
 
 .th-dl-badge {
@@ -614,37 +739,108 @@
   color: #059669;
   background: #ecfdf5;
   border: 1px solid #a7f3d0;
-  padding: 1px 6px;
+  padding: 2px 7px;
   border-radius: 6px;
 }
 
-.th-cost-code-badge {
-  font-size: 10px;
+/* Expenses Row */
+.th-expenses-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.th-expenses-label-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
   font-weight: 700;
-  color: #4338ca;
-  background: #eef2ff;
-  border: 1px solid #c7d2fe;
-  padding: 1px 6px;
+  color: #475569;
+  flex-shrink: 0;
+}
+
+.th-expenses-items {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.th-expense-item-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 6px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 2px 7px;
+  font-size: 10.5px;
+}
+
+.th-expense-item-name {
+  color: #475569;
+  font-weight: 500;
+}
+
+.th-expense-item-amt {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.th-scan-verified {
+  font-size: 9px;
+  font-weight: 700;
+  color: #059669;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 4px;
+  padding: 0 4px;
+  line-height: 1.4;
+}
+
+.th-expense-zero-pill {
+  font-size: 10.5px;
+  color: #64748b;
+  font-style: italic;
 }
 
 /* Right Financial & Actions Column */
 .th-trip-finance {
-  width: 220px;
+  width: 235px;
   flex-shrink: 0;
   padding: 16px 18px;
   border-left: 1px solid #e8edf5;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
 }
 
 .th-fare-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
+}
+
+.th-fare-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.th-fare-label {
+  font-size: 10px;
+  font-weight: 800;
+  color: #64748b;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .th-fare-main-row {
@@ -655,20 +851,53 @@
 }
 
 .th-fare-amount {
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 800;
   color: #0f172a;
   letter-spacing: -0.4px;
+  line-height: 1.1;
 }
 
 .th-extra-badge {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
   color: #0284c7;
   background: #f0f9ff;
   border: 1px solid #bae6fd;
   border-radius: 6px;
   padding: 2px 6px;
+}
+
+.th-fare-expenses-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 6px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.th-fare-split-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+}
+
+.th-fare-split-label {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.th-fare-split-val {
+  color: #1e293b;
+  font-weight: 700;
+}
+
+.th-fare-split-val.expenses {
+  color: #0284c7;
 }
 
 .th-billing-note {

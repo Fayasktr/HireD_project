@@ -29,6 +29,10 @@ abstract class OnboardingLocalDataSource implements OnboardingTokenRepository {
 
   Future<void> setOperatingLocationSaved({required bool value});
 
+  /// `true` after the mandatory onboarding profile selfie was uploaded.
+  Future<bool> isProfilePictureUploaded();
+
+  Future<void> setProfilePictureUploaded({required bool value});
   Future<bool> isBankDetailsSaved();
 
   Future<void> setBankDetailsSaved({required bool value});
@@ -117,6 +121,12 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
       _storage.writeBool(StorageKeys.operatingLocationSaved, value);
 
   @override
+  Future<bool> isProfilePictureUploaded() =>
+      _storage.readBool(_didProfileUpdatedKey);
+
+  @override
+  Future<void> setProfilePictureUploaded({required bool value}) =>
+      _storage.writeBool(_didProfileUpdatedKey, value);
   Future<bool> isBankDetailsSaved() =>
       _storage.readBool(StorageKeys.bankDetailsSaved);
 
@@ -197,8 +207,17 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
   Future<void> clearSession() async {
     await tokens.clearAllTokens();
     await setOnboardingCompleted(value: false);
+    await setVehicleDetailsSaved(value: false);
+    await setOperatingLocationSaved(value: false);
+    await setProfilePictureUploaded(value: false);
+    for (final type in DocumentType.values) {
+      await setDocumentUploaded(type, value: false);
+    }
     await clearOnboardingProgressFlags();
   }
+
+  /// Kept inside onboardings so this feature does not touch [StorageKeys].
+  static const String _didProfileUpdatedKey = 'didProfileUpdated';
 
   bool _isDocSideDone(DocumentChecklistItem item) {
     switch (item.status) {

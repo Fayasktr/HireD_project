@@ -54,6 +54,25 @@ class OnboardingStrings {
   static const String selectDistrictTitle = 'Select district';
   static const String searchDistrictHint = 'Search district';
 
+  // Profile picture
+  static const String profilePictureTitle = 'Add a profile photo';
+  static const String profilePictureSubtitle =
+      'Upload a clear passport-style selfie so HireD can verify your identity.';
+  static const String profilePictureTipsTitle = 'Photo tips';
+  static const List<String> profilePictureTips = [
+    'Face the camera straight on',
+    'Use clear, even lighting',
+    'Keep your face fully visible',
+    'Avoid hats, sunglasses, or filters',
+  ];
+  static const String profilePictureTapToAdd = 'Tap to add photo';
+  static const String profilePictureChange = 'Change photo';
+  static const String profilePictureRequired =
+      'Please upload a clear selfie before continuing.';
+  static const String profilePictureUploadFailed =
+      'Could not upload your profile photo. Please try again.';
+  static const String profilePictureDefaultInitial = 'D';
+
   // Image source sheet
   static const String chooseSourceTitle = 'Add photo';
   static const String takePhoto = 'Take a photo';

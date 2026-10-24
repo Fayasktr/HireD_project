@@ -12,6 +12,8 @@ import 'package:driver_app/features/splash/domain/entities/startup_destination.d
 /// Resume rules:
 /// - Not logged in and no onboarding token → sign-in
 /// - Onboarding token present (register or pending login) → status API / flags
+/// - Pending onboarding without [didProfileUpdated] → profile picture
+/// - Logged in with completed onboarding → home
 /// - Onboarding token + docs submitted but [bankDetailsSaved] false → bank
 /// - Logged in, [onboardingCompleted], no onboarding token → home
 /// - Logged in with access token only → home
@@ -72,6 +74,7 @@ class ResolveStartupDestinationUseCase {
   }
 
   Future<StartupDestination> _fromStatus(OnboardingStatus status) async {
+    // After submit: waiting / rejected / active — always home.
     // After submit: waiting / rejected / active — home only once bank is saved.
     // Rejected docs are re-uploaded from Profile, not the onboarding flow.
     if (status.shouldShowHomeShell) {
@@ -89,8 +92,18 @@ class ResolveStartupDestinationUseCase {
         break;
     }
 
+    // Profile selfie is app-local; block later steps until it succeeds.
+    if (!await local.isProfilePictureUploaded()) {
+      return const GoToProfilePicture();
+    }
+
     final next = (status.nextStep ?? '').toUpperCase();
 
+    if (next.contains('PROFILE') ||
+        next.contains('PHOTO') ||
+        next.contains('SELFIE')) {
+      return const GoToProfilePicture();
+    }
     if (next.contains('VEHICLE')) {
       return const GoToVehicleDetails();
     }
@@ -134,6 +147,9 @@ class ResolveStartupDestinationUseCase {
     if (await local.isOnboardingCompleted()) {
       // No onboarding bearer here — completed means go home (not bank).
       return const GoToHome();
+    }
+    if (!await local.isProfilePictureUploaded()) {
+      return const GoToProfilePicture();
     }
     if (!await local.isVehicleDetailsSaved()) {
       return const GoToVehicleDetails();

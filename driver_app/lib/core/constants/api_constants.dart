@@ -87,6 +87,14 @@ class ApiConstants {
   static String driverDocumentByType(String documentType) =>
       '$driverDocuments/$documentType';
 
+  /// `POST /driver/me/profile-picture/upload-url`
+  static const String driverProfilePictureUploadUrl =
+      '$driverMe/profile-picture/upload-url';
+
+  /// `POST /driver/me/profile-picture/complete`
+  static const String driverProfilePictureComplete =
+      '$driverMe/profile-picture/complete';
+
   /// `GET` / `PUT /driver/me/online-status` — Trips home Online/Offline toggle.
   static const String driverOnlineStatus = '$driverMe/online-status';
 }

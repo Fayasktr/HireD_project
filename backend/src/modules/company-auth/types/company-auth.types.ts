@@ -297,25 +297,47 @@ export interface ResetPasswordInput {
 }
 
 // ==============================================================================
-// Repository Interface (Dependency Inversion Principle)
+// Narrow Repository Ports (ISP) — PrismaCompanyAuthRepository implements all
 // ==============================================================================
 
-export interface ICompanyAuthRepository {
+export interface ICompanyAccountRepository {
   findCompanyByEmail(email: string): Promise<CompanyEntity | null>;
   findCompanyById(id: string): Promise<CompanyEntity | null>;
   updatePasswordAndActivate(companyId: string, newPasswordHash: string): Promise<CompanyEntity>;
   updateChallenge(companyId: string, challenge: string | null, expiresAt: Date | null): Promise<void>;
+}
+
+export interface ICompanyPasskeyRepository {
   findPasskeysByCompanyId(companyId: string): Promise<CompanyPasskeyEntity[]>;
   findPasskeyByCredentialId(credentialId: string): Promise<CompanyPasskeyEntity | null>;
   createPasskey(input: CreateCompanyPasskeyRepoInput): Promise<CompanyPasskeyEntity>;
   updatePasskeyCounter(passkeyId: string, counter: bigint): Promise<void>;
   deletePasskey(passkeyId: string, companyId: string): Promise<boolean>;
+}
+
+export interface ICompanyRefreshTokenRepository {
   saveRefreshToken(companyId: string, tokenHash: string, expiresAt: Date, ip?: string, ua?: string): Promise<void>;
   findRefreshToken(tokenHash: string): Promise<{ companyId: string; isRevoked: boolean; expiresAt: Date } | null>;
   revokeRefreshToken(tokenHash: string): Promise<void>;
   revokeAllCompanyRefreshTokens(companyId: string): Promise<void>;
+}
+
+export interface ICompanyLoginAuditRepository {
   createLoginLog(log: CreateCompanyLoginLogRepoInput): Promise<void>;
   getLastLogin(companyId: string): Promise<Date | null>;
+}
+
+/** Clear unit-of-work inputs; account activation policy is decided by the service. */
+export interface AtomicPasswordResetInput {
+  tokenHash: string;
+  newPasswordHash: string;
+  mustChangePassword: boolean;
+  isActive: boolean;
+  ip?: string;
+  ua?: string;
+}
+
+export interface ICompanyPasswordResetRepository {
   createPasswordResetToken(
     companyId: string,
     tokenHash: string,
@@ -325,17 +347,52 @@ export interface ICompanyAuthRepository {
   ): Promise<CompanyPasswordResetTokenEntity>;
   findResetTokenByHash(tokenHash: string): Promise<CompanyPasswordResetTokenEntity | null>;
   invalidatePendingResetTokens(companyId: string): Promise<void>;
-  executeAtomicPasswordReset(
-    tokenHash: string,
-    newPasswordHash: string,
-    ip?: string,
-    ua?: string
-  ): Promise<CompanyEntity>;
+  executeAtomicPasswordReset(input: AtomicPasswordResetInput): Promise<CompanyEntity>;
 }
+
+/** Composite for modules that still need the full surface. */
+export interface ICompanyAuthRepository
+  extends ICompanyAccountRepository,
+    ICompanyPasskeyRepository,
+    ICompanyRefreshTokenRepository,
+    ICompanyLoginAuditRepository,
+    ICompanyPasswordResetRepository {}
 
 // ==============================================================================
 // Service Interfaces
 // ==============================================================================
+
+export interface IssuedCompanyToken {
+  token: string;
+  expiresAt: Date;
+}
+
+export interface CompanyAccessTokenPayload {
+  companyId: string;
+  companyName: string;
+  role: string;
+}
+
+export interface CompanySetupTokenPayload {
+  companyId: string;
+  email: string;
+}
+
+export interface ICompanyTokenService {
+  issueAccessToken(companyId: string, companyName: string): Promise<string>;
+  issueSetupToken(companyId: string, email: string): Promise<string>;
+  issueRefreshToken(companyId: string): Promise<IssuedCompanyToken>;
+  verifyAccessToken(token: string): Promise<CompanyAccessTokenPayload>;
+  verifySetupToken(token: string): Promise<CompanySetupTokenPayload>;
+  verifyRefreshToken(token: string): Promise<string>;
+  hashRefreshToken(token: string): string;
+}
+
+export interface ICompanyPasswordResetService {
+  requestPasswordReset(input: ForgotPasswordInput, ip?: string, ua?: string): Promise<{ message: string }>;
+  verifyResetToken(rawToken: string): Promise<VerifyResetTokenResult>;
+  resetPassword(input: ResetPasswordInput, ip?: string, ua?: string): Promise<{ message: string }>;
+}
 
 export interface ICompanyAuthService {
   loginWithPassword(input: CompanyLoginInput, ip?: string, ua?: string): Promise<CompanyLoginResult>;

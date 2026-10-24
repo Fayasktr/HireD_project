@@ -32,21 +32,27 @@ import {
 import {
   CompanyAuthResult,
   CompanyLoginMethod,
-  ICompanyAuthRepository,
+  ICompanyAccountRepository,
+  ICompanyLoginAuditRepository,
+  ICompanyPasskeyRepository,
   ICompanyPasskeyService,
+  ICompanyRefreshTokenRepository,
+  ICompanyTokenService,
   PasskeyDto,
 } from '../types/company-auth.types.js';
-import { CompanyTokenService, companyTokenService } from './company-token.service.js';
+import { companyTokenService } from './company-token.service.js';
+
+type PasskeyServicePorts = ICompanyAccountRepository &
+  ICompanyPasskeyRepository &
+  ICompanyRefreshTokenRepository &
+  ICompanyLoginAuditRepository;
 
 export class CompanyPasskeyService implements ICompanyPasskeyService {
   constructor(
-    private readonly repository: ICompanyAuthRepository,
-    private readonly tokenService: CompanyTokenService = companyTokenService
+    private readonly repository: PasskeyServicePorts,
+    private readonly tokenService: ICompanyTokenService = companyTokenService
   ) {}
 
-  /**
-   * Generates WebAuthn registration options for a company device
-   */
   public async generateRegistrationOptions(
     companyId: string
   ): Promise<PublicKeyCredentialCreationOptionsJSON> {
@@ -77,16 +83,12 @@ export class CompanyPasskeyService implements ICompanyPasskeyService {
       },
     });
 
-    // Challenge valid for 5 minutes
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
     await this.repository.updateChallenge(companyId, options.challenge, expiresAt);
 
     return options;
   }
 
-  /**
-   * Verifies WebAuthn registration attestation and persists new device passkey
-   */
   public async verifyRegistration(
     companyId: string,
     response: RegistrationResponseJSON,
@@ -116,12 +118,10 @@ export class CompanyPasskeyService implements ICompanyPasskeyService {
         throw new BadRequestError('Biometric registration response verification failed');
       }
 
-      // Null out challenge upon verification to prevent replay
       await this.repository.updateChallenge(companyId, null, null);
 
       const { credential, credentialDeviceType, credentialBackedUp } = verification.registrationInfo;
 
-      // Check if credential ID was already registered
       const existing = await this.repository.findPasskeyByCredentialId(credential.id);
       if (existing) {
         throw new ConflictError('This biometric passkey device is already registered.');
@@ -147,9 +147,6 @@ export class CompanyPasskeyService implements ICompanyPasskeyService {
     }
   }
 
-  /**
-   * Generates WebAuthn login assertion options for passwordless login
-   */
   public async generateLoginOptions(
     email: string
   ): Promise<PublicKeyCredentialRequestOptionsJSON> {
@@ -184,9 +181,6 @@ export class CompanyPasskeyService implements ICompanyPasskeyService {
     return options;
   }
 
-  /**
-   * Verifies WebAuthn assertion signature, counter replay protection, and logs company in
-   */
   public async verifyLogin(
     email: string,
     response: AuthenticationResponseJSON,
@@ -235,24 +229,20 @@ export class CompanyPasskeyService implements ICompanyPasskeyService {
         throw new UnauthorizedError('WebAuthn biometric signature verification failed');
       }
 
-      // Anti-replay protection: verify counter hasn't rolled back
       const newCounter = BigInt(verification.authenticationInfo.newCounter);
       if (passkey.counter > 0n && newCounter <= passkey.counter) {
         throw new UnauthorizedError('Authenticator counter rollback detected. Potential cloned device.');
       }
 
-      // Update counter and clear challenge atomically
       await this.repository.updatePasskeyCounter(passkey.id, newCounter);
       await this.repository.updateChallenge(company.id, null, null);
 
-      // Issue full company tokens
       const accessToken = await this.tokenService.issueAccessToken(company.id, company.companyName);
       const { token: refreshToken, expiresAt } = await this.tokenService.issueRefreshToken(company.id);
 
       const tokenHash = this.tokenService.hashRefreshToken(refreshToken);
       await this.repository.saveRefreshToken(company.id, tokenHash, expiresAt, ip, ua);
 
-      // Audit telemetry log
       await this.repository.createLoginLog({
         companyId: company.id,
         loginMethod: CompanyLoginMethod.PASSKEY,
@@ -280,17 +270,11 @@ export class CompanyPasskeyService implements ICompanyPasskeyService {
     }
   }
 
-  /**
-   * Lists all registered passkey devices for the company
-   */
   public async listPasskeys(companyId: string): Promise<PasskeyDto[]> {
     const passkeys = await this.repository.findPasskeysByCompanyId(companyId);
     return passkeys.map((p) => p.toDTO());
   }
 
-  /**
-   * Revokes / deletes a registered passkey device
-   */
   public async revokePasskey(companyId: string, passkeyId: string): Promise<void> {
     const deleted = await this.repository.deletePasskey(passkeyId, companyId);
     if (!deleted) {

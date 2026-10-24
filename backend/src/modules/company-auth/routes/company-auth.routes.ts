@@ -26,11 +26,11 @@ import {
   validateParams,
 } from '../middlewares/company-auth.middleware.js';
 import { ICompanyAuthController } from '../types/company-auth.types.js';
-import { CompanyTokenService } from '../services/company-token.service.js';
+import type { ICompanyTokenService } from '../types/company-auth.types.js';
 
 export function createCompanyAuthRouter(
   controller: ICompanyAuthController,
-  tokenService?: CompanyTokenService
+  tokenService?: ICompanyTokenService
 ): Router {
   const router = Router();
   const requireCompanyAuth = createCompanyAuthMiddleware(tokenService);

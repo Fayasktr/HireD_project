@@ -8,4 +8,5 @@ export const DRIVERS = '/drivers'
 export const DRIVER_ONBOARDING = '/driver-onboarding'
 export const SET_PASSWORD = '/set-password'
 export const ADMINS = '/admin-management'
+export const PAYROLL = '/payroll'
 export const LANDING_ROUTE = DASHBOARD

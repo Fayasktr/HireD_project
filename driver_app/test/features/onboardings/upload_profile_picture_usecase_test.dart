@@ -85,11 +85,24 @@ void main() {
     expect(repository.lastImage, isNull);
   });
 
-  test('rejects images over the max size', () async {
+  test('accepts webp images', () async {
+    const image = PickedDocumentImage(
+      path: '/tmp/selfie.webp',
+      name: 'selfie.webp',
+      sizeInBytes: 2048,
+    );
+
+    final result = await useCase(image);
+
+    expect(result.isRight(), isTrue);
+    expect(repository.lastImage, image);
+  });
+
+  test('rejects images over the 5 MB profile limit', () async {
     const image = PickedDocumentImage(
       path: '/tmp/selfie.jpg',
       name: 'selfie.jpg',
-      sizeInBytes: 11 * 1024 * 1024,
+      sizeInBytes: 6 * 1024 * 1024,
     );
 
     final result = await useCase(image);

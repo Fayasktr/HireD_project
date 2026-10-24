@@ -18,7 +18,11 @@ const envSchema = z.object({
   ONBOARDING_JWT_SECRET: z.string().min(16, 'ONBOARDING_JWT_SECRET must be at least 16 characters').optional(),
   ONBOARDING_JWT_EXPIRES_IN: z.string().default('7d'),
   AWS_REGION: z.string().min(1).optional(),
+  AWS_ACCESS_KEY_ID: z.string().min(1).optional(),
+  AWS_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  AWS_SESSION_TOKEN: z.string().min(1).optional(),
   S3_DRIVER_DOCUMENTS_BUCKET: z.string().min(3).optional(),
+  S3_DRIVER_PROFILE_BUCKET: z.string().min(3).optional(),
   S3_SIGNED_URL_EXPIRES_IN: z.coerce.number().int().min(60).max(3600).default(900),
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
   SUPPORT_PHONE: z.string().regex(/^\+[1-9]\d{6,14}$/, 'SUPPORT_PHONE must be an E.164 phone number').default('+919847012345'),
@@ -35,7 +39,7 @@ const envSchema = z.object({
   FRONTEND_URL: z.string().default('http://localhost:5173'),
 }).superRefine((value, context) => {
   if (value.NODE_ENV !== 'production') return;
-  for (const field of ['ONBOARDING_JWT_SECRET', 'AWS_REGION', 'S3_DRIVER_DOCUMENTS_BUCKET'] as const) {
+  for (const field of ['ONBOARDING_JWT_SECRET', 'AWS_REGION', 'S3_DRIVER_DOCUMENTS_BUCKET', 'S3_DRIVER_PROFILE_BUCKET'] as const) {
     if (!value[field]) context.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `${field} is required in production` });
   }
   for (const field of ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_VERIFY_SERVICE_SID'] as const) {

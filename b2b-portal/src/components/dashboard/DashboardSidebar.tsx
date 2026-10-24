@@ -1,8 +1,8 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
-  Car,
+  CarFront,
+  CirclePlus,
   FileText,
   Navigation,
   RotateCcw,
@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { HeaderLogo } from '../HeaderLogo';
-import { ROUTES } from '../../routes/paths';
+import { useDashboardCounts } from '../../hooks/useDashboardCounts';
 
 export interface DashboardSidebarProps {
   activeTab: string;
@@ -32,22 +32,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   isOpenMobile,
   onCloseMobile,
 }) => {
-  const navigate = useNavigate();
+  /** Single, shared, cache-once API call for sidebar badge counts */
+  const { data: counts } = useDashboardCounts();
 
   const handleNavClick = (tabId: string) => {
-    if (tabId === 'active-trips') {
-      navigate(ROUTES.ACTIVE_TRIPS);
-    } else if (tabId === 'dashboard') {
-      navigate(ROUTES.DASHBOARD);
-    } else if (tabId === 'book-driver') {
-      if (onOpenBooking) {
-        onOpenBooking();
-      } else {
-        navigate(ROUTES.DASHBOARD);
-      }
-    }
-
-    if (onSelectTab) {
+    if (tabId === 'book-driver' && onOpenBooking) {
+      onOpenBooking();
+    } else if (onSelectTab) {
       onSelectTab(tabId);
     }
 
@@ -72,9 +63,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         <div className="sidebar-brand-row">
           <button
             type="button"
-            className="flex items-center gap-2 text-left cursor-pointer border-none bg-transparent p-0"
+            className="flex items-center gap-2 cursor-pointer border-none bg-transparent p-0 text-left"
             onClick={() => handleNavClick('dashboard')}
-            aria-label="Go to Dashboard"
+            title="Go to Dashboard"
           >
             <HeaderLogo />
             <span className="b2b-partner-badge">B2B Partner</span>
@@ -112,9 +103,23 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             onClick={() => handleNavClick('book-driver')}
           >
             <div className="sidebar-nav-left">
-              <Car size={17} />
-              <span>Book a Driver</span>
+              <CirclePlus size={17} />
+              <span>Request a Driver</span>
             </div>
+          </button>
+
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'fleet' ? 'active' : ''}`}
+            onClick={() => handleNavClick('fleet')}
+          >
+            <div className="sidebar-nav-left">
+              <CarFront size={17} />
+              <span>Fleet &amp; Vehicles</span>
+            </div>
+            {typeof counts?.fleetCount === 'number' && counts.fleetCount > 0 && (
+              <span className="sidebar-badge badge-blue">{counts.fleetCount}</span>
+            )}
           </button>
 
           <button
@@ -126,7 +131,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <FileText size={17} />
               <span>My Requests</span>
             </div>
-            <span className="sidebar-badge badge-amber">1</span>
+            {typeof counts?.pendingRequestsCount === 'number' && counts.pendingRequestsCount > 0 && (
+              <span className="sidebar-badge badge-amber">{counts.pendingRequestsCount}</span>
+            )}
           </button>
 
           <button
@@ -138,7 +145,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <Navigation size={17} />
               <span>Active Trips</span>
             </div>
-            <span className="sidebar-badge badge-green">2</span>
+            {typeof counts?.activeTripsCount === 'number' && counts.activeTripsCount > 0 && (
+              <span className="sidebar-badge badge-green">{counts.activeTripsCount}</span>
+            )}
           </button>
 
           <button
@@ -176,7 +185,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           >
             <div className="sidebar-nav-left">
               <Users size={17} />
-              <span>Team & Access</span>
+              <span>Team &amp; Access</span>
             </div>
           </button>
 
@@ -209,7 +218,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             className="w-full py-1.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 transition shadow-2xs"
           >
             <HelpCircle size={13} />
-            <span>Help & Support</span>
+            <span>Help &amp; Support</span>
           </button>
 
           <p className="text-[10px] text-slate-400 mt-3 font-mono">HireD Partner Portal v2.0.0</p>

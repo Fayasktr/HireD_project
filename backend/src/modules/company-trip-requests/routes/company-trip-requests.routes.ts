@@ -3,10 +3,13 @@ import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
 import {
   createCompanyAuthMiddleware,
   validateBody,
+  validateQuery,
 } from '../../company-auth/middlewares/company-auth.middleware.js';
 import { CompanyTripRequestsController } from '../controllers/company-trip-requests.controller.js';
 import {
   createCompanyTripRequestSchema,
+  listCompanyTripRequestsSchema,
+  updateCompanyTripRequestSchema,
   saveCompanyTripRequestDraftSchema,
 } from '../validations/company-trip-requests.validation.js';
 
@@ -46,6 +49,19 @@ export function createCompanyTripRequestsRouter(
     asyncHandler(controller.deleteDraft.bind(controller))
   );
 
+  // list drafts
+  router.get(
+    '/drafts',
+    validateQuery(listCompanyTripRequestsSchema),
+    asyncHandler(controller.listDrafts.bind(controller))
+  );
+
+  // get draft details
+  router.get(
+    '/drafts/:id',
+    asyncHandler(controller.getDraftById.bind(controller))
+  );
+
   // submit trip request
   router.post(
     '/',
@@ -56,6 +72,7 @@ export function createCompanyTripRequestsRouter(
   // list trip requests
   router.get(
     '/',
+    validateQuery(listCompanyTripRequestsSchema),
     asyncHandler(controller.listTripRequests.bind(controller))
   );
 
@@ -65,6 +82,18 @@ export function createCompanyTripRequestsRouter(
     asyncHandler(controller.getTripRequestById.bind(controller))
   );
 
+  // update trip request
+  router.put(
+    '/:id',
+    validateBody(updateCompanyTripRequestSchema),
+    asyncHandler(controller.updateTripRequest.bind(controller))
+  );
+
+  // delete trip request
+  router.delete(
+    '/:id',
+    asyncHandler(controller.deleteTripRequest.bind(controller))
+  );
+
   return router;
 }
-

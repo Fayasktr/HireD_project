@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import { getCompanyProfileApi } from '../services/authService';
+import { defaultStorageProvider } from '../services/storage/storageProvider';
 import { ROUTES } from '../routes/paths';
 
 // Modular Dashboard Components
@@ -19,31 +20,53 @@ import { BillingSummaryCard } from '../components/dashboard/BillingSummaryCard';
 import { LiveTrackingModal } from '../components/dashboard/LiveTrackingModal';
 import { DriverCallModal } from '../components/dashboard/DriverCallModal';
 import { RequestDetailsModal } from '../components/dashboard/RequestDetailsModal';
+import { FleetManagementSection } from '../components/dashboard/FleetManagementSection';
+import {
+  deleteCompanyVehicleApi,
+} from '../services/vehicleService';
+import { QUERY_KEYS } from '../config/queryKeys';
 
 // Dedicated Dashboard Styles
 import '../components/dashboard/dashboard.css';
 
 export const CompanyDashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const user = useAuthStore((state) => state.user);
   const company = useAuthStore((state) => state.company);
   const accessToken = useAuthStore((state) => state.accessToken);
   const logout = useAuthStore((state) => state.logout);
+  const queryClient = useQueryClient();
 
   // Profile Query for live company metadata
   const profileQuery = useQuery({
-    queryKey: ['companyProfile', accessToken],
+    queryKey: QUERY_KEYS.profile.byToken(accessToken),
     queryFn: () => getCompanyProfileApi(accessToken!),
     enabled: Boolean(accessToken),
-    retry: 1,
+    retry: false,
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: true,
   });
 
   const activeCompany = profileQuery.data?.data || company;
-  const companyName = activeCompany?.companyName || user?.companyName || 'ABC Technologies';
+  const companyName = activeCompany?.companyName || user?.companyName || user?.name || '';
   const userRole = user?.role || 'Transport Admin';
 
-  // Interactive UI State
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
+  // Clean up any legacy fallback data from storage provider
+  React.useEffect(() => {
+    try {
+      defaultStorageProvider.removeItem('hired_b2b_fleet');
+    } catch { }
+  }, []);
+
+  // Interactive UI State (Route-driven tab synchronization)
+  const isFleetRoute =
+    location.pathname.startsWith(ROUTES.VEHICLES) ||
+    location.pathname.startsWith('/vehicle') ||
+    location.pathname.startsWith('/fleet') ||
+    location.pathname.startsWith('/dashboard/fleet');
+  const activeTab = isFleetRoute ? 'fleet' : 'dashboard';
+
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [activeTrackingTripId, setActiveTrackingTripId] = useState<string | null>(null);
@@ -51,18 +74,53 @@ export const CompanyDashboardPage: React.FC = () => {
   const [selectedRequest, setSelectedRequest] = useState<TransportRequest | null>(null);
   const [helpNoticeModal, setHelpNoticeModal] = useState<boolean>(false);
 
-  const handleSignOut = () => {
-    logout();
-    navigate('/login');
+  const handleAddVehicle = () => {
+    // Cache invalidation and refetch is already handled by AddVehicleModal
   };
 
-  const scrollToBooking = () => {
-    const el = document.getElementById('booking-section');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      const firstInput = el.querySelector('input');
-      if (firstInput) (firstInput as HTMLInputElement).focus();
+  const handleEditVehicle = () => {
+    // Cache invalidation and refetch is already handled by AddVehicleModal
+  };
+
+  const handleDeleteVehicle = async (vehicleId: string) => {
+    try {
+      if (accessToken) {
+        await deleteCompanyVehicleApi(vehicleId, accessToken);
+      }
+    } finally {
+      await queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.vehicles.searchRoot,
+        exact: false,
+        refetchType: 'active',
+      });
     }
+  };
+
+  const handleSignOut = () => {
+    logout();
+    navigate(ROUTES.LOGIN);
+  };
+
+  const handleSelectTab = (tabId: string) => {
+    if (tabId === 'fleet' || tabId === 'vehicles') {
+      navigate(ROUTES.VEHICLES);
+    } else if (tabId === 'dashboard') {
+      navigate(ROUTES.DASHBOARD);
+    } else if (tabId === 'book-driver') {
+      navigate(ROUTES.BOOK_DRIVER);
+    } else if (tabId === 'requests') {
+      navigate(ROUTES.MY_REQUESTS);
+    } else if (tabId === 'active-trips') {
+      navigate(ROUTES.ACTIVE_TRIPS);
+    } else {
+      if (isFleetRoute) {
+        navigate(ROUTES.DASHBOARD);
+      }
+    }
+  };
+
+  const openBookDriverPage = () => {
+    navigate(ROUTES.BOOK_DRIVER);
   };
 
   return (
@@ -70,15 +128,8 @@ export const CompanyDashboardPage: React.FC = () => {
       {/* 1. Left Persistent Sidebar */}
       <DashboardSidebar
         activeTab={activeTab}
-        onSelectTab={(tab) => {
-          setActiveTab(tab);
-          if (tab === 'active-trips') {
-            navigate(ROUTES.ACTIVE_TRIPS);
-          } else if (tab === 'dashboard') {
-            navigate(ROUTES.DASHBOARD);
-          }
-        }}
-        onOpenBooking={scrollToBooking}
+        onSelectTab={handleSelectTab}
+        onOpenBooking={openBookDriverPage}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
@@ -98,51 +149,60 @@ export const CompanyDashboardPage: React.FC = () => {
 
         {/* Dashboard Body Content */}
         <main className="dashboard-content-container">
-          {/* Welcome Banner */}
-          <WelcomeBanner
-            companyName={companyName}
-            onBookDriverClick={scrollToBooking}
-          />
-
-          {/* 4 KPI Summary Cards */}
-          <KpiSummaryCards />
-
-          {/* Main 2-Column Content Layout (Left: Live Journeys + Requests, Right: Booking + Schedule + Ops + Billing) */}
-          <div className="dashboard-columns-grid">
-            {/* Left Column (Main Operational Feed) */}
-            <div className="dashboard-column-stack dashboard-column-stack--primary">
-              {/* Live Active Journeys */}
-              <ActiveJourneysSection
-                onOpenLiveTracking={(tripId) => setActiveTrackingTripId(tripId)}
-                onCallDriver={(name, phone) => setCallDriverData({ name, phone })}
+          {activeTab === 'fleet' ? (
+            <FleetManagementSection
+              onAddVehicle={handleAddVehicle}
+              onEditVehicle={handleEditVehicle}
+              onDeleteVehicle={handleDeleteVehicle}
+            />
+          ) : (
+            <>
+              {/* Welcome Banner */}
+              <WelcomeBanner
+                companyName={companyName}
+                onBookDriverClick={openBookDriverPage}
               />
 
-              {/* Recent Transportation Requests */}
-              <RequestsTable
-                searchQuery={searchQuery}
-                onViewDetails={(req) => setSelectedRequest(req)}
-                onViewAllRequests={() => {
-                  const el = document.getElementById('requests-section');
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
-                }}
-              />
-            </div>
+              {/* 4 KPI Summary Cards */}
+              <KpiSummaryCards />
 
-            {/* Right Column (Dispatch & Management Utilities) */}
-            <div className="dashboard-column-stack dashboard-column-stack--secondary">
-              {/* Book a Driver Panel */}
-              <DriverBookingCard />
+              {/* Main 2-Column Content Layout (Left: Live Journeys + Requests, Right: Booking + Schedule + Ops + Billing) */}
+              <div className="dashboard-columns-grid">
+                {/* Left Column (Main Operational Feed) */}
+                <div className="dashboard-column-stack dashboard-column-stack--primary">
+                  {/* Live Active Journeys */}
+                  <ActiveJourneysSection
+                    onOpenLiveTracking={(tripId) => setActiveTrackingTripId(tripId)}
+                    onCallDriver={(name, phone) => setCallDriverData({ name, phone })}
+                  />
 
-              {/* Today's Schedule */}
-              <ScheduleCard />
+                  {/* Recent Transportation Requests */}
+                  <RequestsTable
+                    searchQuery={searchQuery}
+                    onViewDetails={(req) => setSelectedRequest(req)}
+                    onViewAllRequests={() => {
+                      navigate(ROUTES.MY_REQUESTS);
+                    }}
+                  />
+                </div>
 
-              {/* Dedicated Ops Support Desk 24/7 */}
-              <OpsSupportCard />
+                {/* Right Column (Dispatch & Management Utilities) */}
+                <div className="dashboard-column-stack dashboard-column-stack--secondary">
+                  {/* Book a Driver Panel */}
+                  <DriverBookingCard />
 
-              {/* Billing & Statements */}
-              <BillingSummaryCard />
-            </div>
-          </div>
+                  {/* Today's Schedule */}
+                  <ScheduleCard />
+
+                  {/* Dedicated Ops Support Desk 24/7 */}
+                  <OpsSupportCard />
+
+                  {/* Billing & Statements */}
+                  <BillingSummaryCard />
+                </div>
+              </div>
+            </>
+          )}
         </main>
       </div>
 

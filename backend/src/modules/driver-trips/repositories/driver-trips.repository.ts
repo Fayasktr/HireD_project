@@ -122,7 +122,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
     const resolvedConcernStatuses = ['APPROVED', 'REJECTED', 'CLOSED_BY_ADMIN'];
     const where: any = {
       driverId,
-      status: { in: ['CLOSED', 'RELEASED', 'MISSED', 'CANCELLED'] },
+      status: { in: ['CLOSED', 'REASSIGNED', 'MISSED', 'CANCELLED'] },
       endedAt: { not: null, ...(query.from ? { gte: query.from } : {}), ...(query.to ? { lte: query.to } : {}) },
     };
     if (query.filter === 'completed') where.outcome = 'COMPLETED';
@@ -150,7 +150,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
   async findHistoryDetailsById(tripId: string, driverId: string): Promise<any | null> {
     const db = this.prisma as any;
     return db.trip.findFirst({
-      where: { id: tripId, driverId, status: { in: ['CLOSED', 'RELEASED', 'MISSED', 'CANCELLED'] }, endedAt: { not: null } },
+      where: { id: tripId, driverId, status: { in: ['CLOSED', 'REASSIGNED', 'MISSED', 'CANCELLED'] }, endedAt: { not: null } },
       include: {
         expenses: { orderBy: { createdAt: 'asc' } },
         concerns: { where: { status: { in: ['APPROVED', 'REJECTED', 'CLOSED_BY_ADMIN'] } }, orderBy: { createdAt: 'desc' }, take: 1 },

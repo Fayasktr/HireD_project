@@ -10,6 +10,9 @@ export const ROUTES = {
   RESET_PASSWORD: '/reset-password',
   DASHBOARD: '/dashboard',
   ACTIVE_TRIPS: '/active-trips',
+  BOOK_DRIVER: '/book-driver',
+  MY_REQUESTS: '/requests',
+  VEHICLES: '/vehicles',
   NOT_FOUND: '/404',
 } as const;
 

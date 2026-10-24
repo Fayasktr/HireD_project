@@ -26,7 +26,7 @@ describe('Company Trip Request Validation Tests', () => {
     date: schedule.date,
     time: schedule.time,
     note: 'Handle with care',
-    vehicleType: 'sedan',
+    vehicleType: 'car',
     automatic: true,
     isElectric: true,
   };
@@ -39,6 +39,16 @@ describe('Company Trip Request Validation Tests', () => {
   it('accepts valid payload without note (note is optional)', () => {
     const { note, ...payload } = validPayload;
     const result = createCompanyTripRequestSchema.safeParse(payload);
+    expect(result.success).toBe(true);
+  });
+
+  it('accepts a vehicle ID without legacy vehicle specification fields', () => {
+    const { vehicleType, automatic, isElectric, ...payload } = validPayload;
+    const result = createCompanyTripRequestSchema.safeParse({
+      ...payload,
+      vehicleId: 'd64a3888-87db-4b38-983c-ec4cca6f5461',
+    });
+
     expect(result.success).toBe(true);
   });
 
@@ -168,7 +178,7 @@ describe('Company Trip Request Draft Validation Tests', () => {
   it('accepts partial fields for draft', () => {
     const result = saveCompanyTripRequestDraftSchema.safeParse({
       pickupAddress: 'Infopark, Kakkanad',
-      vehicleType: 'sedan',
+      vehicleType: 'car',
     });
     expect(result.success).toBe(true);
   });
@@ -195,4 +205,3 @@ describe('Company Trip Request Draft Validation Tests', () => {
     expect(result.success).toBe(false);
   });
 });
-

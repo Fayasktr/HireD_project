@@ -1,0 +1,122 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuthStore } from '../store/useAuthStore';
+import { ROUTES } from '../routes/paths';
+import { deleteCompanyVehicleApi } from '../services/vehicleService';
+import { QUERY_KEYS } from '../config/queryKeys';
+
+// Layout shell
+import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
+import { DashboardTopbar } from '../components/dashboard/DashboardTopbar';
+
+// Fleet domain component (SRP — manages its own vehicle list, search, modals)
+import { FleetManagementSection } from '../components/dashboard/FleetManagementSection';
+import type { CompanyVehicle } from '../components/dashboard/fleetTypes';
+
+// Styles
+import '../components/dashboard/dashboard.css';
+
+/**
+ * FleetVehiclesPage
+ *
+ * Standalone page for the /vehicles route.
+ * Follows Dependency Inversion Principle — the page owns only the shell
+ * and vehicle lifecycle handlers; all fleet UI logic lives in FleetManagementSection.
+ */
+export const FleetVehiclesPage: React.FC = () => {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const user = useAuthStore((state) => state.user);
+  const company = useAuthStore((state) => state.company);
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const logout = useAuthStore((state) => state.logout);
+
+  const companyName =
+    company?.companyName || user?.companyName || user?.name || 'Company Partner';
+  const userRole = user?.role || 'Operations Lead';
+
+  // Mobile sidebar toggle
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Shell navigation handler — maps sidebar tab IDs to routes
+  const handleSidebarTabSelect = (tab: string) => {
+    switch (tab) {
+      case 'dashboard':
+        navigate(ROUTES.DASHBOARD);
+        break;
+      case 'requests':
+        navigate(ROUTES.MY_REQUESTS);
+        break;
+      case 'book-driver':
+        navigate(ROUTES.BOOK_DRIVER);
+        break;
+      case 'fleet':
+      case 'vehicles':
+        // Already here
+        break;
+      default:
+        navigate(ROUTES.DASHBOARD);
+    }
+  };
+
+  const handleSignOut = () => {
+    logout();
+    navigate(ROUTES.LOGIN);
+  };
+
+  // ── Vehicle Lifecycle Handlers ─────────────────────────────────────────────
+  // These live here (not in FleetManagementSection) per SRP: the page
+  // coordinates server-state invalidation; the section handles UI/modals.
+
+  const handleAddVehicle = (_vehicle: CompanyVehicle) => {
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.all });
+  };
+
+  const handleEditVehicle = (_vehicle: CompanyVehicle) => {
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.all });
+  };
+
+  const handleDeleteVehicle = async (vehicleId: string) => {
+    await deleteCompanyVehicleApi(vehicleId, accessToken ?? undefined);
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.all });
+  };
+
+  return (
+    <div className="dashboard-shell">
+      {/* ── Left Sidebar ────────────────────────────────────────────────── */}
+      <DashboardSidebar
+        activeTab="fleet"
+        onSelectTab={handleSidebarTabSelect}
+        onOpenBooking={() => navigate(ROUTES.BOOK_DRIVER)}
+        isOpenMobile={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+      />
+
+      {/* ── Main Area ───────────────────────────────────────────────────── */}
+      <div className="dashboard-main-area">
+        <DashboardTopbar
+          companyName={companyName}
+          userRole={userRole}
+          onSignOut={handleSignOut}
+          onToggleMobileMenu={() => setMobileMenuOpen((o) => !o)}
+          onOpenHelp={() =>
+            alert('HireD Fleet Operations Desk: 24/7 dedicated chauffeur dispatch support')
+          }
+        />
+
+        <main className="dashboard-content-container">
+          {/* Fleet Management Section owns its own search, filters, modals & pagination */}
+          <FleetManagementSection
+            onAddVehicle={handleAddVehicle}
+            onEditVehicle={handleEditVehicle}
+            onDeleteVehicle={handleDeleteVehicle}
+          />
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export default FleetVehiclesPage;

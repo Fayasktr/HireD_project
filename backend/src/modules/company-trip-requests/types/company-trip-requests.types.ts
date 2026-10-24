@@ -8,6 +8,8 @@ export enum OrderStatus {
   DRAFT = 'DRAFT',
   RECEIVED = 'RECEIVED',
   ACCEPTED = 'ACCEPTED',
+  DRIVER_ASSIGNED = 'DRIVER_ASSIGNED',
+  ONGOING = 'ONGOING',
   REJECTED = 'REJECTED',
   CANCELLED = 'CANCELLED',
 }
@@ -18,6 +20,17 @@ export enum OrderSource {
   PHONE_WHATSAPP = 'PHONE_WHATSAPP',
 }
 
+/** Status totals used by the company trip-request list pagination. */
+export type CompanyTripRequestStatusCounts = {
+  [OrderStatus.RECEIVED]: number;
+  [OrderStatus.ACCEPTED]: number;
+  [OrderStatus.DRIVER_ASSIGNED]: number;
+  [OrderStatus.ONGOING]: number;
+  [OrderStatus.REJECTED]: number;
+  [OrderStatus.CANCELLED]: number;
+  COMPLETED?: number;
+};
+
 // trip request entity properties
 export interface CompanyTripRequestProps {
   id: string;
@@ -25,6 +38,7 @@ export interface CompanyTripRequestProps {
   status: OrderStatus;
   source: OrderSource;
   companyId: string | null;
+  companyName: string | null;
   tripType: string;
   pickupAddress: string | null;
   pickupLatitude: number | null;
@@ -33,7 +47,12 @@ export interface CompanyTripRequestProps {
   dropLatitude: number | null;
   dropLongitude: number | null;
   scheduledAt: Date | null;
+  vehicleId: string | null;
+  vehicleMakeAndModel: string | null;
+  vehicleRegistrationNumber: string | null;
   vehicleNeeded: string | null;
+  transmission: string | null;
+  fuelType: string | null;
   automatic: boolean;
   isElectric: boolean;
   contactName: string | null;
@@ -41,8 +60,23 @@ export interface CompanyTripRequestProps {
   notes: string | null;
   distanceKm: number | null;
   etaMinutes: number | null;
+  assignment: TripAssignment | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** Read-only dispatch information available to the company that owns an order. */
+export interface TripAssignment {
+  tripId: string;
+  tripCode: string;
+  status: string;
+  driver: {
+    id: string;
+    fullName: string;
+    phone: string;
+    vehicleType: string | null;
+    vehicleNumber: string | null;
+  };
 }
 
 // domain entity for company trip request
@@ -54,6 +88,7 @@ export class CompanyTripRequestEntity {
   public get status(): OrderStatus { return this.props.status; }
   public get source(): OrderSource { return this.props.source; }
   public get companyId(): string | null { return this.props.companyId; }
+  public get companyName(): string | null { return this.props.companyName; }
   public get tripType(): string { return this.props.tripType; }
   public get pickupAddress(): string | null { return this.props.pickupAddress; }
   public get pickupLatitude(): number | null { return this.props.pickupLatitude; }
@@ -62,7 +97,12 @@ export class CompanyTripRequestEntity {
   public get dropLatitude(): number | null { return this.props.dropLatitude; }
   public get dropLongitude(): number | null { return this.props.dropLongitude; }
   public get scheduledAt(): Date | null { return this.props.scheduledAt; }
+  public get vehicleId(): string | null { return this.props.vehicleId; }
+  public get vehicleMakeAndModel(): string | null { return this.props.vehicleMakeAndModel; }
+  public get vehicleRegistrationNumber(): string | null { return this.props.vehicleRegistrationNumber; }
   public get vehicleNeeded(): string | null { return this.props.vehicleNeeded; }
+  public get transmission(): string | null { return this.props.transmission; }
+  public get fuelType(): string | null { return this.props.fuelType; }
   public get automatic(): boolean { return this.props.automatic; }
   public get isElectric(): boolean { return this.props.isElectric; }
   public get contactName(): string | null { return this.props.contactName; }
@@ -70,6 +110,7 @@ export class CompanyTripRequestEntity {
   public get notes(): string | null { return this.props.notes; }
   public get distanceKm(): number | null { return this.props.distanceKm; }
   public get etaMinutes(): number | null { return this.props.etaMinutes; }
+  public get assignment(): TripAssignment | null { return this.props.assignment; }
   public get createdAt(): Date { return this.props.createdAt; }
   public get updatedAt(): Date { return this.props.updatedAt; }
 
@@ -81,6 +122,7 @@ export class CompanyTripRequestEntity {
       status: this.props.status,
       source: this.props.source,
       companyId: this.props.companyId,
+      companyName: this.props.companyName,
       tripType: this.props.tripType,
       pickupAddress: this.props.pickupAddress,
       pickupLatitude: this.props.pickupLatitude,
@@ -89,14 +131,17 @@ export class CompanyTripRequestEntity {
       dropLatitude: this.props.dropLatitude,
       dropLongitude: this.props.dropLongitude,
       scheduledAt: this.props.scheduledAt ? this.props.scheduledAt.toISOString() : null,
+      vehicleId: this.props.vehicleId,
+      vehicleMakeAndModel: this.props.vehicleMakeAndModel,
       vehicleType: this.props.vehicleNeeded,
-      automatic: this.props.automatic,
-      isElectric: this.props.isElectric,
+      transmission: this.props.transmission,
+      fuelType: this.props.fuelType,
       contactName: this.props.contactName,
       contactPhone: this.props.contactPhone,
       notes: this.props.notes,
       distanceKm: this.props.distanceKm,
       etaMinutes: this.props.etaMinutes,
+      assignment: this.props.assignment,
       createdAt: this.props.createdAt.toISOString(),
       updatedAt: this.props.updatedAt.toISOString(),
     };
@@ -114,6 +159,7 @@ export interface CreateCompanyTripRequestDto {
   dropLongitude: number;
   date: string;
   time: string;
+  vehicleId?: string;
   note?: string;
   notes?: string;
   vehicleType: string;
@@ -134,6 +180,7 @@ export interface SaveCompanyTripRequestDraftDto {
   dropLongitude?: number;
   date?: string;
   time?: string;
+  vehicleId?: string;
   note?: string;
   notes?: string;
   vehicleType?: string;
@@ -157,6 +204,7 @@ export interface CreateOrderRepoInput {
   dropLatitude?: number | null;
   dropLongitude?: number | null;
   scheduledAt?: Date | null;
+  vehicleId?: string | null;
   vehicleNeeded?: string | null;
   automatic?: boolean;
   isElectric?: boolean;
@@ -169,5 +217,29 @@ export interface CreateOrderRepoInput {
 export interface ListCompanyTripRequestsQuery {
   page?: number;
   limit?: number;
-  status?: OrderStatus;
+  status?: OrderStatus | 'COMPLETED';
+  excludeDrafts?: boolean;
+  vehicleId?: string;
+  date?: string;
+}
+
+// dto for updating submitted trip request
+export interface UpdateCompanyTripRequestDto {
+  tripType?: string;
+  pickupAddress?: string;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  dropAddress?: string;
+  dropLatitude?: number;
+  dropLongitude?: number;
+  date?: string;
+  time?: string;
+  vehicleId?: string;
+  note?: string;
+  notes?: string;
+  vehicleType?: string;
+  automatic?: boolean;
+  isElectric?: boolean;
+  contactName?: string;
+  contactPhone?: string;
 }

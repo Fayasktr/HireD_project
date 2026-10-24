@@ -10,6 +10,11 @@ class GoToSignUp extends StartupDestination {
   const GoToSignUp();
 }
 
+/// Mandatory onboarding selfie — resume when [didProfileUpdated] is false.
+class GoToProfilePicture extends StartupDestination {
+  const GoToProfilePicture();
+}
+
 class GoToVehicleDetails extends StartupDestination {
   const GoToVehicleDetails();
 }

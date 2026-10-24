@@ -7,7 +7,7 @@ import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/authentication/domain/usecases/register_driver_usecase.dart';
 import 'package:driver_app/features/authentication/domain/usecases/send_otp_usecase.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
-import 'package:driver_app/features/onboardings/presentation/pages/vehicle_details_screen.dart';
+import 'package:driver_app/features/onboardings/presentation/pages/profile_picture_screen.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:driver_app/shared/widgets/step_progress_bar.dart';
@@ -158,7 +158,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute<void>(
-            builder: (_) => const VehicleDetailsScreen(),
+            builder: (_) => ProfilePictureScreen(driverName: widget.name),
           ),
           (route) => false,
         );

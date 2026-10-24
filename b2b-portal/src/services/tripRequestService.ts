@@ -1,6 +1,7 @@
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
 import { tokenStorage } from './tokenStorage';
 import { notifySessionExpired } from './authService';
+import { apiClient } from './api/apiClient';
 
 /**
  * Payload interface for submitting a corporate trip request.
@@ -57,6 +58,7 @@ export interface TripRequestData {
   notes?: string | null;
   distanceKm?: number | null;
   etaMinutes?: number | null;
+  tripStatus?: string;
   assignment?: {
     tripId?: string;
     tripCode?: string;
@@ -117,9 +119,13 @@ export interface GetTripRequestDetailsResponse {
 export interface StatusCounts {
   RECEIVED: number;
   ACCEPTED: number;
+  DRIVER_ASSIGNED?: number;
+  ONGOING?: number;
   REJECTED: number;
   CANCELLED: number;
   COMPLETED?: number;
+  PENDING_REVIEW?: number;
+  IN_PROGRESS?: number;
 }
 
 /**
@@ -185,19 +191,21 @@ export interface DeleteTripRequestResponse {
 
 }
 
+export interface TripRequestPagination {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  statusCounts?: StatusCounts;
+}
+
 export interface ListTripRequestsResponse {
   success: boolean;
   statusCode: number;
   message: string;
   data: {
     tripRequests: TripRequestData[];
-    pagination: {
-      total: number;
-      page: number;
-      limit: number;
-      totalPages: number;
-      statusCounts?: StatusCounts;
-    };
+    pagination: TripRequestPagination;
   };
   meta?: {
     timestamp: string;
@@ -205,22 +213,18 @@ export interface ListTripRequestsResponse {
   };
 }
 
-export class TripRequestApiError extends Error {
-  statusCode: number;
-  code: string;
-  details: ApiValidationErrorDetail[] | null;
+import { AppApiError } from './api/errors';
 
+export class TripRequestApiError extends AppApiError {
   constructor(
     message: string,
     statusCode: number = 400,
     code: string = 'TRIP_REQUEST_ERROR',
-    details: ApiValidationErrorDetail[] | null = null
+    details: ApiValidationErrorDetail[] | null = null,
+    fieldErrors: Record<string, string> = {}
   ) {
-    super(message);
+    super(message, statusCode, code, details, fieldErrors);
     this.name = 'TripRequestApiError';
-    this.statusCode = statusCode;
-    this.code = code;
-    this.details = details;
   }
 }
 
@@ -1204,3 +1208,77 @@ export async function deleteDraftTripRequestApi(id: string): Promise<boolean> {
     return true;
   }
 }
+
+export interface ActiveTripAssignment {
+  status: 'ASSIGNED' | 'ONGOING' | string;
+  driver?: {
+    fullName?: string;
+    phone?: string;
+    rating?: number;
+    avatarUrl?: string;
+  } | null;
+}
+
+export interface ActiveTripApiItem {
+  id: string;
+  code?: string;
+  status?: string;
+  tripStatus?: 'ASSIGNED' | 'ONGOING' | string;
+  assignment?: ActiveTripAssignment | null;
+  pickupAddress?: string;
+  dropAddress?: string;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  dropLatitude?: number;
+  dropLongitude?: number;
+  scheduledAt?: string;
+  vehicleId?: string;
+  vehicleType?: string;
+  transmission?: string;
+  fuelType?: string;
+  notes?: string;
+  distanceKm?: number | null;
+  etaMinutes?: number | null;
+  vehicle?: {
+    id?: string;
+    makeAndModel?: string;
+    model?: string;
+    registrationNumber?: string;
+    licensePlate?: string;
+    vehicleType?: string;
+    transmission?: string;
+    fuelType?: string;
+  } | null;
+  [key: string]: unknown;
+}
+
+export interface GetActiveTripsResponse {
+  success: boolean;
+  statusCode: number;
+  message: string;
+  data: {
+    activeTrips: ActiveTripApiItem[];
+  };
+}
+
+/**
+ * Fetch trip requests owned by the authenticated company when their linked trip is ASSIGNED or ONGOING.
+ * Uses the detail-safe assignment projection (includes trip status, assigned driver name and phone).
+ * GET /api/v1/company/trip-requests/active-trips
+ */
+export async function getActiveTripsApi(
+  token?: string | null,
+  signal?: AbortSignal
+): Promise<GetActiveTripsResponse> {
+  const activeToken = token || tokenStorage.getAccessToken();
+  if (!activeToken) {
+    throw new TripRequestApiError('Authentication required to fetch active trips.', 401, 'AUTH_REQUIRED');
+  }
+
+  return apiClient.get<GetActiveTripsResponse>(API_ENDPOINTS.TRIP_REQUESTS.ACTIVE_TRIPS, {
+    requiresAuth: true,
+    signal,
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
+}
+

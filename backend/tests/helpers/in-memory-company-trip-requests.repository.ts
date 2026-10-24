@@ -90,6 +90,21 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     return this.toDomain(record);
   }
 
+  public async findActiveByCompanyId(companyId: string): Promise<CompanyTripRequestEntity[]> {
+    return Array.from(this.store.values())
+      .filter((request) =>
+        request.companyId === companyId &&
+        request.assignment !== null &&
+        ['ASSIGNED', 'ONGOING'].includes(request.assignment.status)
+      )
+      .sort((a, b) => {
+        const timeA = a.scheduledAt ? a.scheduledAt.getTime() : 0;
+        const timeB = b.scheduledAt ? b.scheduledAt.getTime() : 0;
+        return timeB - timeA;
+      })
+      .map((request) => this.toDomain(request));
+  }
+
   // list orders for company
   public async findByCompanyId(
     companyId: string,
@@ -117,6 +132,8 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     const statusCounts: CompanyTripRequestStatusCounts = {
       [OrderStatus.RECEIVED]: 0,
       [OrderStatus.ACCEPTED]: 0,
+      [OrderStatus.DRIVER_ASSIGNED]: 0,
+      [OrderStatus.ONGOING]: 0,
       [OrderStatus.REJECTED]: 0,
       [OrderStatus.CANCELLED]: 0,
       [OrderStatus.COMPLETED]: 0,
@@ -172,7 +189,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       request.companyId === companyId &&
       request.vehicleId === vehicleId &&
       request.scheduledAt?.getTime() === scheduledAt.getTime() &&
-      [OrderStatus.RECEIVED, OrderStatus.ACCEPTED].includes(request.status) &&
+      [OrderStatus.RECEIVED, OrderStatus.ACCEPTED, OrderStatus.DRIVER_ASSIGNED, OrderStatus.ONGOING].includes(request.status) &&
       request.id !== excludeId
     );
 

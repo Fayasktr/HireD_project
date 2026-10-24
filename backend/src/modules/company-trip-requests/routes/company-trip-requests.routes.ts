@@ -3,6 +3,7 @@ import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
 import {
   createCompanyAuthMiddleware,
   validateBody,
+  validateParams,
   validateQuery,
 } from '../../company-auth/middlewares/company-auth.middleware.js';
 import { requireCompanyTenant } from '../middlewares/company-tenant.middleware.js';
@@ -13,6 +14,7 @@ import {
   updateCompanyTripRequestSchema,
   saveCompanyTripRequestDraftSchema,
   cancelCompanyOrderSchema,
+  tripRequestIdParamSchema,
 } from '../validations/company-trip-requests.validation.js';
 
 // create company trip request router
@@ -35,6 +37,7 @@ export function createCompanyTripRequestsRouter(
   // update draft
   router.put(
     '/drafts/:id',
+    validateParams(tripRequestIdParamSchema),
     validateBody(saveCompanyTripRequestDraftSchema),
     asyncHandler(controller.updateDraft.bind(controller))
   );
@@ -42,6 +45,7 @@ export function createCompanyTripRequestsRouter(
   // submit draft
   router.post(
     '/drafts/:id/submit',
+    validateParams(tripRequestIdParamSchema),
     validateBody(saveCompanyTripRequestDraftSchema.optional()),
     asyncHandler(controller.submitDraft.bind(controller))
   );
@@ -49,6 +53,7 @@ export function createCompanyTripRequestsRouter(
   // delete draft
   router.delete(
     '/drafts/:id',
+    validateParams(tripRequestIdParamSchema),
     asyncHandler(controller.deleteDraft.bind(controller))
   );
 
@@ -62,6 +67,7 @@ export function createCompanyTripRequestsRouter(
   // get draft details
   router.get(
     '/drafts/:id',
+    validateParams(tripRequestIdParamSchema),
     asyncHandler(controller.getDraftById.bind(controller))
   );
 
@@ -77,6 +83,12 @@ export function createCompanyTripRequestsRouter(
     '/',
     validateQuery(listCompanyTripRequestsSchema),
     asyncHandler(controller.listTripRequests.bind(controller))
+  );
+
+  // list active trips
+  router.get(
+    '/active-trips',
+    asyncHandler(controller.listActiveTrips.bind(controller))
   );
 
   // get order live tracking stepper & telemetry
@@ -101,12 +113,14 @@ export function createCompanyTripRequestsRouter(
   // get single trip request details
   router.get(
     '/:id',
+    validateParams(tripRequestIdParamSchema),
     asyncHandler(controller.getTripRequestById.bind(controller))
   );
 
   // update trip request
   router.put(
     '/:id',
+    validateParams(tripRequestIdParamSchema),
     validateBody(updateCompanyTripRequestSchema),
     asyncHandler(controller.updateTripRequest.bind(controller))
   );
@@ -114,6 +128,7 @@ export function createCompanyTripRequestsRouter(
   // delete trip request
   router.delete(
     '/:id',
+    validateParams(tripRequestIdParamSchema),
     asyncHandler(controller.deleteTripRequest.bind(controller))
   );
 

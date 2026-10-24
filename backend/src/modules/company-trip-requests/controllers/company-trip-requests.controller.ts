@@ -57,6 +57,7 @@ export class CompanyTripRequestsController {
       notes: item.notes,
       distanceKm: item.distanceKm,
       etaMinutes: item.etaMinutes,
+      tripStatus: item.assignment?.status ?? null,
       assignment: item.assignment
         ? {
             status: item.assignment.status,
@@ -131,6 +132,31 @@ export class CompanyTripRequestsController {
           },
         },
         'Your driver requests are ready.',
+        200
+      );
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, getUserFriendlyErrorMessage(error), error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side. Please try again shortly.', 500);
+      }
+    }
+  }
+
+  // list active trips for company
+  public async listActiveTrips(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const companyId = this.getCompanyId(req, res);
+      const activeTrips = await this.service.listActiveTrips(companyId);
+
+      sendSuccess(
+        res,
+        { activeTrips: activeTrips.map((item) => this.toDetailItem(item)) },
+        'Your active trips are ready.',
         200
       );
     } catch (error) {

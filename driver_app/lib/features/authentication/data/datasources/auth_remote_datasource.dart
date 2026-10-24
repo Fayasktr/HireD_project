@@ -13,18 +13,26 @@ import 'package:http/http.dart' as http;
 /// Remote data source for authentication APIs.
 abstract class AuthRemoteDataSource {
   /// POST `/driver-auth/register` with name, email, phone, password, otp.
+  ///
+  /// [fcmToken] and [platform] must both be set when push is enabled.
   Future<RegisterResultModel> register({
     required String name,
     required String email,
     required String phone,
     required String password,
     required String otp,
+    String? fcmToken,
+    String? platform,
   });
 
-  /// POST `/driver-auth/login` with `{ "email", "password" }`.
+  /// POST `/driver-auth/login` with email, password, optional FCM pair.
+  ///
+  /// [fcmToken] and [platform] must both be set when push is enabled.
   Future<LoginResultModel> login({
     required String email,
     required String password,
+    String? fcmToken,
+    String? platform,
   });
 
   /// POST `/driver-auth/logout` with `{ "refreshToken" }`.
@@ -72,16 +80,22 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String phone,
     required String password,
     required String otp,
+    String? fcmToken,
+    String? platform,
   }) async {
     final body = await _postJson(
       path: ApiConstants.register,
-      body: {
-        'name': name,
-        'email': email,
-        'phone': phone,
-        'password': password,
-        'otp': otp,
-      },
+      body: _withOptionalPushFields(
+        {
+          'name': name,
+          'email': email,
+          'phone': phone,
+          'password': password,
+          'otp': otp,
+        },
+        fcmToken: fcmToken,
+        platform: platform,
+      ),
       fallbackMessage: 'Failed to register driver',
     );
     return RegisterResultModel.fromJson(body);
@@ -91,10 +105,16 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   Future<LoginResultModel> login({
     required String email,
     required String password,
+    String? fcmToken,
+    String? platform,
   }) async {
     final body = await _postJson(
       path: ApiConstants.login,
-      body: {'email': email, 'password': password},
+      body: _withOptionalPushFields(
+        {'email': email, 'password': password},
+        fcmToken: fcmToken,
+        platform: platform,
+      ),
       fallbackMessage: 'Failed to log in',
     );
     return LoginResultModel.fromJson(body);
@@ -237,6 +257,23 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     } catch (_) {
       throw const NetworkException();
     }
+  }
+
+  /// Adds `fcmToken` + `platform` only when both are non-empty (API pair rule).
+  Map<String, dynamic> _withOptionalPushFields(
+    Map<String, dynamic> body, {
+    String? fcmToken,
+    String? platform,
+  }) {
+    final token = fcmToken?.trim();
+    final plat = platform?.trim();
+    if (token != null &&
+        token.isNotEmpty &&
+        plat != null &&
+        plat.isNotEmpty) {
+      return {...body, 'fcmToken': token, 'platform': plat};
+    }
+    return body;
   }
 
   /// Reads `error.message` from the standard API error envelope.

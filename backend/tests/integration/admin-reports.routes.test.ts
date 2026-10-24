@@ -266,7 +266,7 @@ describe('Admin Reports API Routes Integration Tests (EPIC-17: ADM-040 to ADM-04
         .set('Authorization', `Bearer ${adminToken}`);
       expect(res1.status).toBe(200);
       expect(res1.body.data.channels).toHaveLength(2);
-      expect(res1.body.data.statusBreakdown).toHaveLength(5);
+      expect(res1.body.data.statusBreakdown).toHaveLength(7);
 
       const res2 = await request(app)
         .get('/api/v1/admin/reports/order-channels')

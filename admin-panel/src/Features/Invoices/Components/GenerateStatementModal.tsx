@@ -1,0 +1,147 @@
+import { useState, type FormEvent } from 'react'
+import { AlertCircle } from 'lucide-react'
+import { Modal, Button, Alert } from '@/Components/Ui'
+import { useGenerateStatement } from '../Hooks/UseStatementQueries'
+
+interface GenerateStatementModalProps {
+  isOpen: boolean
+  onClose: () => void
+  companies?: { id: string; name: string }[]
+}
+
+const DEFAULT_COMPANIES = [
+  { id: 'comp-delta-001', name: 'Delta Freight Logistics' },
+  { id: 'comp-venkitesh-002', name: 'Venkitesh Logistics' },
+  { id: 'comp-apex-003', name: 'Apex Trans Cargo' },
+  { id: 'comp-zenith-004', name: 'Zenith Retail Services' },
+]
+
+export function GenerateStatementModal({
+  isOpen,
+  onClose,
+  companies = DEFAULT_COMPANIES,
+}: GenerateStatementModalProps) {
+  const currentMonthStr = new Date().toISOString().slice(0, 7) // YYYY-MM
+  const [companyId, setCompanyId] = useState(companies[0]?.id || '')
+  const [month, setMonth] = useState(currentMonthStr)
+  const [notes, setNotes] = useState('')
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const generateMutation = useGenerateStatement()
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    setErrorMessage(null)
+
+    if (!companyId) {
+      setErrorMessage('Please select a partner company.')
+      return
+    }
+
+    if (!month || !/^\d{4}-\d{2}$/.test(month)) {
+      setErrorMessage('Please select a valid target month (YYYY-MM).')
+      return
+    }
+
+    generateMutation.mutate(
+      { companyId, month, notes: notes.trim() || undefined },
+      {
+        onSuccess: () => {
+          onClose()
+        },
+        onError: (err: Error) => {
+          setErrorMessage(err.message || 'Failed to generate statement batch.')
+        },
+      }
+    )
+  }
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title="Generate Monthly Statement Draft">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {errorMessage && (
+          <Alert variant="danger">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+          </Alert>
+        )}
+
+        <div className="text-xs text-text-muted">
+          Aggregates all closed, unbilled operational trips completed within the target month. Invariant rules guarantee zero double-billing.
+        </div>
+
+        {/* Partner Company Selector */}
+        <div>
+          <label htmlFor="partner-company-select" className="block text-xs font-semibold uppercase tracking-wider text-text-muted mb-1.5">
+            Partner Company <span className="text-rose-500">*</span>
+          </label>
+          <div className="relative">
+            <select
+              id="partner-company-select"
+              value={companyId}
+              onChange={(e) => setCompanyId(e.target.value)}
+              className="w-full bg-page border border-border rounded-xl px-3 py-2 text-xs text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer"
+            >
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Target Billing Month */}
+        <div>
+          <label htmlFor="billing-month-input" className="block text-xs font-semibold uppercase tracking-wider text-text-muted mb-1.5">
+            Billing Month <span className="text-rose-500">*</span>
+          </label>
+          <div className="relative">
+            <input
+              id="billing-month-input"
+              type="month"
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
+              max={currentMonthStr}
+              className="w-full bg-page border border-border rounded-xl px-3 py-2 text-xs text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+            />
+          </div>
+          <span className="text-[11px] text-text-muted mt-1 block">
+            Exactly one statement is permitted per company and calendar month.
+          </span>
+        </div>
+
+        {/* Audit Notes */}
+        <div>
+          <label htmlFor="audit-notes-input" className="block text-xs font-semibold uppercase tracking-wider text-text-muted mb-1.5">
+            Internal Audit Notes (Optional)
+          </label>
+          <textarea
+            id="audit-notes-input"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={2}
+            placeholder="e.g. October corporate billing cycle verification batch"
+            className="w-full bg-page border border-border rounded-xl p-2.5 text-xs text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
+          />
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border">
+          <Button type="button" variant="ghost" onClick={onClose} disabled={generateMutation.isPending}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            className="bg-primary hover:bg-primary-hover text-white cursor-pointer"
+            disabled={generateMutation.isPending}
+          >
+            {generateMutation.isPending ? 'Generating Draft...' : 'Generate Statement'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}

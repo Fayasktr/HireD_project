@@ -140,6 +140,9 @@ export class CompanyTripRequestsService {
     const limit = query.limit ?? 5;
 
     const { items, total, statusCounts } = await this.repository.findByCompanyId(companyId, { ...query, page, limit });
+    const filteredTotal = query.status
+      ? (statusCounts[query.status as keyof CompanyTripRequestStatusCounts] ?? items.length)
+      : total;
 
     return {
       items,
@@ -147,9 +150,7 @@ export class CompanyTripRequestsService {
       page,
       limit,
       totalPages: Math.ceil(
-        (query.status
-          ? (statusCounts[query.status as keyof CompanyTripRequestStatusCounts] ?? items.length)
-          : total) / limit
+        filteredTotal / limit
       ) || 1,
       statusCounts,
     };
@@ -169,6 +170,10 @@ export class CompanyTripRequestsService {
     return request;
   }
 
+  // list active trips owned by the company
+  public async listActiveTrips(companyId: string): Promise<CompanyTripRequestEntity[]> {
+    return this.repository.findActiveByCompanyId(companyId);
+  }
   // create draft trip request
   public async createDraft(
     companyId: string,
@@ -507,6 +512,10 @@ export class CompanyTripRequestsService {
       throw new BadRequestError('Cannot modify a trip request that has already been assigned to a driver.');
     }
 
+    if (existing.status === OrderStatus.DRIVER_ASSIGNED || existing.status === OrderStatus.ONGOING) {
+      throw new BadRequestError('Cannot modify a trip request that is assigned to a driver or ongoing.');
+    }
+
     if (existing.status === OrderStatus.ACCEPTED) {
       throw new BadRequestError('Cannot modify a trip request that has already been accepted.');
     }
@@ -595,6 +604,10 @@ export class CompanyTripRequestsService {
 
     if (existing.assignment !== null) {
       throw new BadRequestError('Cannot cancel a trip request that has already been assigned to a driver.');
+    }
+
+    if (existing.status === OrderStatus.DRIVER_ASSIGNED || existing.status === OrderStatus.ONGOING) {
+      throw new BadRequestError('Cannot cancel a trip request that is assigned to a driver or ongoing.');
     }
 
     if (existing.status === OrderStatus.ACCEPTED) {

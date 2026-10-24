@@ -296,6 +296,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     expect(list.statusCounts).toEqual({
       RECEIVED: 1,
       ACCEPTED: 1,
+      DRIVER_ASSIGNED: 0,
+      ONGOING: 0,
       REJECTED: 0,
       CANCELLED: 0,
       COMPLETED: 0,

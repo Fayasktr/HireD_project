@@ -62,9 +62,12 @@ enum UserStatus {
 
 enum TripStatus {
   ASSIGNED
+  DRIVER_REACHED_PICKUP
   ONGOING
+  DRIVER_REACHED_DESTINATION
+  ISSUE_IN_BETWEEN_TRIP
   CLOSED
-  RELEASED
+  REASSIGNED
   MISSED
   CANCELLED
   INTERRUPTED
@@ -98,10 +101,8 @@ enum OrderStatus {
   DRAFT
   RECEIVED
   ACCEPTED
-  ASSIGNED
+  DRIVER_ASSIGNED
   ONGOING
-  DELIVERED
-  CLOSED
   REJECTED
   CANCELLED
   COMPLETED
@@ -221,6 +222,7 @@ model Driver {
   profileImageObjectKey String? @map("profile_image_object_key") @db.VarChar(512)
   profileImageUrl       String? @map("profile_image_url") @db.VarChar(2048)
   pendingProfileImageObjectKey String? @map("pending_profile_image_object_key") @db.VarChar(512)
+  isOnline      Boolean      @default(false) @map("is_online")
   status        DriverStatus @default(PENDING_ONBOARDING)
   createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)

@@ -9,9 +9,11 @@ export const ROUTES = {
   FORGOT_PASSWORD: '/forgot-password',
   RESET_PASSWORD: '/reset-password',
   DASHBOARD: '/dashboard',
+  ACTIVE_TRIPS: '/active-trips',
   BOOK_DRIVER: '/book-driver',
   MY_REQUESTS: '/requests',
   VEHICLES: '/vehicles',
+  TRIP_HISTORY: '/trip-history',
   NOT_FOUND: '/404',
 } as const;
 

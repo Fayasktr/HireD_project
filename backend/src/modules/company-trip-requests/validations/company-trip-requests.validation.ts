@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { OrderStatus } from '../types/company-trip-requests.types.js';
 
+export const tripRequestIdParamSchema = z.object({
+  id: z.string().uuid('Trip request ID must be a valid UUID'),
+});
+
 // validate note format
 function isValidNote(val: string | undefined): boolean {
   if (val === undefined || val === null) {

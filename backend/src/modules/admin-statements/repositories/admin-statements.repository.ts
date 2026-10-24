@@ -110,11 +110,6 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
       },
       include: {
         driver: true,
-        order: {
-          include: {
-            company: true,
-          },
-        },
       },
       orderBy: {
         completedAt: 'asc',
@@ -123,29 +118,6 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
 
     return trips.map((trip) => {
       const driver = trip.driver;
-      const order = trip.order;
-      const company = order?.company;
-
-      const driverSplitPercent =
-        trip.driverSplitPercent?.toString() ||
-        company?.driverSplitPercent?.toString() ||
-        '80.00';
-
-      const companySplitPercent =
-        trip.companySplitPercent?.toString() ||
-        company?.companySplitPercent?.toString() ||
-        '20.00';
-
-      let tripAmount = '0.00';
-      if (trip.tripAmount) {
-        tripAmount = Number(trip.tripAmount).toFixed(2);
-      } else if (trip.walletCreditAmount && trip.companyShareAmount) {
-        tripAmount = (Number(trip.walletCreditAmount) + Number(trip.companyShareAmount)).toFixed(2);
-      } else if (trip.walletCreditAmount) {
-        const splitRatio = Number(driverSplitPercent) / 100;
-        const computed = splitRatio > 0 ? Number(trip.walletCreditAmount) / splitRatio : Number(trip.walletCreditAmount);
-        tripAmount = computed.toFixed(2);
-      }
 
       return {
         id: trip.id,
@@ -153,11 +125,15 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
         driverId: driver?.id || trip.driverId || '',
         driverName: driver?.fullName || 'Unknown Driver',
         driverCode: driver?.driverCode || 'DRV-UNKNOWN',
-        tripAmount,
-        driverSplitPercent,
-        companySplitPercent,
-        companyShareAmount: trip.companyShareAmount?.toString() || '0.00',
-        walletCreditAmount: trip.walletCreditAmount?.toString() || '0.00',
+        tripAmount: trip.tripAmount != null ? trip.tripAmount.toString() : null,
+        driverSplitPercent:
+          trip.driverSplitPercent != null ? trip.driverSplitPercent.toString() : null,
+        companySplitPercent:
+          trip.companySplitPercent != null ? trip.companySplitPercent.toString() : null,
+        companyShareAmount:
+          trip.companyShareAmount != null ? trip.companyShareAmount.toString() : null,
+        walletCreditAmount:
+          trip.walletCreditAmount != null ? trip.walletCreditAmount.toString() : null,
         completedAt: trip.completedAt || new Date(),
       };
     });

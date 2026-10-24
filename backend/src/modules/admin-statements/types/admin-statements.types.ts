@@ -63,17 +63,26 @@ export interface StatementLineItemEntity {
   createdAt: Date;
 }
 
+/**
+ * Raw persisted trip fields eligible for billing.
+ * Amount/split resolution belongs to StatementBillingCalculator — not the repository.
+ */
 export interface EligibleTripEntity {
   id: string;
   code: string;
   driverId: string;
   driverName: string;
   driverCode: string;
-  tripAmount: string;
-  driverSplitPercent: string;
-  companySplitPercent: string;
-  companyShareAmount: string;
-  walletCreditAmount: string;
+  /** Raw trip.tripAmount from DB; null when unset */
+  tripAmount: string | null;
+  /** Raw trip.driverSplitPercent; null when unset */
+  driverSplitPercent: string | null;
+  /** Raw trip.companySplitPercent; null when unset */
+  companySplitPercent: string | null;
+  /** Raw trip.companyShareAmount; null when unset */
+  companyShareAmount: string | null;
+  /** Raw trip.walletCreditAmount; null when unset */
+  walletCreditAmount: string | null;
   completedAt: Date;
 }
 

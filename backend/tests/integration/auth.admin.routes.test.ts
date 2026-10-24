@@ -2,14 +2,14 @@
  * ==============================================================================
  * Integration Test: US-001 Admin Secure Login Routes
  * File: backend/tests/integration/auth.admin.routes.test.ts (Standardized Full Dot Notation per agent.md)
- * Validates Happy Path, Bcrypt Verification, JWT Issuance, HttpOnly Cookie,
+ * Validates Happy Path, Argon2id Verification, JWT Issuance, HttpOnly Cookie,
  * Brute-Force Lockout (5 attempts), Honeypot Trap (Tarpit Delay), and Zod Validation
  * ==============================================================================
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import request from 'supertest';
-import bcrypt from 'bcryptjs';
+import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../../src/app.js';
@@ -193,8 +193,12 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
   let authModule: AuthModule;
   let app: any;
   const testPassword = 'SecurePassword123!';
-  const hashedPassword = bcrypt.hashSync(testPassword, 10);
+  let hashedPassword: string;
   const jwtSecret = 'test-jwt-secret-key-12345';
+
+  beforeAll(async () => {
+    hashedPassword = await argon2.hash(testPassword, { type: argon2.argon2id });
+  });
 
   beforeEach(async () => {
     inMemoryRepo = new InMemoryAuthTestRepository();

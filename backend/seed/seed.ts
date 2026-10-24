@@ -22,7 +22,6 @@ import {
   ConcernStatus,
   TripExpenseType,
 } from '@prisma/client';
-import bcrypt from 'bcrypt';
 import argon2 from 'argon2';
 
 const prisma = new PrismaClient();
@@ -146,7 +145,7 @@ async function main() {
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? dummySeedPassword;
 
   const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
-  const adminPasswordHash = await bcrypt.hash(adminPassword, 12);
+  const adminPasswordHash = await argon2.hash(adminPassword, { type: argon2.argon2id });
   const companyPasswordHash = await argon2.hash(dummyCompanyPassword, { type: argon2.argon2id });
 
   // 1. Primary B2B Partner Company

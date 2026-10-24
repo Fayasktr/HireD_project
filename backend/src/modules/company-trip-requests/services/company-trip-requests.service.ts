@@ -9,8 +9,12 @@ import {
 import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
 import { ICompanyVehicleLookupRepository } from '../../company-vehicles/repositories/company-vehicles.repository.js';
 import { formatLocalDate } from '../../../shared/utils/schedule-date.util.js';
-import { OrderCodeService } from './order-code.service.js';
-import { TripRequestScheduleService } from './trip-request-schedule.service.js';
+import { IOrderCodeGenerator } from './order-code.service.js';
+import { ITripRequestSchedule } from './trip-request-schedule.service.js';
+import {
+  TripRequestMutationPolicy,
+  tripRequestMutationPolicy,
+} from './trip-request-mutation.policy.js';
 import {
   CompanyTripRequestEntity,
   CompanyTripRequestStatusCounts,
@@ -35,8 +39,9 @@ export class CompanyTripRequestsService {
   constructor(
     private readonly repository: ICompanyTripRequestsRepository,
     private readonly vehicleLookupRepository: ICompanyVehicleLookupRepository,
-    private readonly scheduleService: TripRequestScheduleService,
-    private readonly orderCodeService: OrderCodeService
+    private readonly scheduleService: ITripRequestSchedule,
+    private readonly orderCodeService: IOrderCodeGenerator,
+    private readonly mutationPolicy: TripRequestMutationPolicy = tripRequestMutationPolicy
   ) {}
 
   private async getCompanyVehicle(
@@ -227,9 +232,7 @@ export class CompanyTripRequestsService {
       throw new NotFoundError('Draft', id);
     }
 
-    if (draft.status !== OrderStatus.DRAFT) {
-      throw new BadRequestError('Requested item is not a draft');
-    }
+    this.mutationPolicy.assertIsDraft(draft, 'Requested item is not a draft');
 
     return draft;
   }
@@ -246,9 +249,7 @@ export class CompanyTripRequestsService {
       throw new NotFoundError('Draft', id);
     }
 
-    if (existing.status !== OrderStatus.DRAFT) {
-      throw new BadRequestError('Only draft trip requests can be updated');
-    }
+    this.mutationPolicy.assertIsDraft(existing, 'Only draft trip requests can be updated');
 
     const vehicle = dto.vehicleId
       ? await this.getCompanyVehicle(companyId, dto.vehicleId)
@@ -306,9 +307,7 @@ export class CompanyTripRequestsService {
       throw new NotFoundError('Draft', id);
     }
 
-    if (existing.status !== OrderStatus.DRAFT) {
-      throw new BadRequestError('Only draft trip requests can be submitted');
-    }
+    this.mutationPolicy.assertIsDraft(existing, 'Only draft trip requests can be submitted');
 
     let existingDate: string | undefined;
     let existingTime: string | undefined;
@@ -386,9 +385,7 @@ export class CompanyTripRequestsService {
       throw new NotFoundError('TripRequest', id);
     }
 
-    if (existing.status !== OrderStatus.DRAFT) {
-      throw new BadRequestError('Only draft trip requests can be deleted');
-    }
+    this.mutationPolicy.assertIsDraft(existing, 'Only draft trip requests can be deleted');
 
     return this.repository.delete(id, companyId);
   }
@@ -412,20 +409,7 @@ export class CompanyTripRequestsService {
       throw new NotFoundError('Order', id);
     }
 
-    if (
-      order.status === OrderStatus.DRAFT ||
-      order.status === OrderStatus.RECEIVED ||
-      order.status === OrderStatus.REJECTED
-    ) {
-      throw new BadRequestError('Delivery OTP is generated only after order acceptance');
-    }
-
-    if (
-      order.status === OrderStatus.CANCELLED ||
-      (order.trip && (order.trip.status === 'CLOSED' || order.trip.status === 'CANCELLED'))
-    ) {
-      throw new BadRequestError('Order is already concluded');
-    }
+    this.mutationPolicy.assertDeliveryOtpAvailable(order.status, order.trip);
 
     let deliveryOtp = order.trip?.dropOtp;
     if (!deliveryOtp) {
@@ -455,23 +439,10 @@ export class CompanyTripRequestsService {
       throw new NotFoundError('Order', id);
     }
 
-    // Business Invariant: If order is DELIVERED, CANCELLED, or REJECTED
-    if (
-      order.status === OrderStatus.CANCELLED ||
-      order.status === OrderStatus.REJECTED ||
-      (order.trip && (order.trip.status === 'CLOSED' || order.trip.status === 'CANCELLED'))
-    ) {
-      throw new BadRequestError('Order cannot be cancelled in its current state');
-    }
+    this.mutationPolicy.assertCanCancelOrder(order.status, order.trip);
 
-    // Tiered fee calculation:
-    // 1. RECEIVED or ACCEPTED without trip: fee = 0.00
-    // 2. ASSIGNED (driver dispatched, pre-departure / trip not started): fee = 0.00
-    // 3. ONGOING (in-transit / started): fee = 250.00
-    let cancellationFee = 0.0;
-    if (order.trip && order.trip.status === 'ONGOING') {
-      cancellationFee = 250.0;
-    }
+    // Tiered fee: RECEIVED/ACCEPTED/ASSIGNED = 0; ONGOING = 250
+    const cancellationFee = this.mutationPolicy.cancellationFeeForTrip(order.trip);
 
     const input: CancelOrderRepoInput = {
       status: OrderStatus.CANCELLED,
@@ -496,29 +467,7 @@ export class CompanyTripRequestsService {
       throw new NotFoundError('TripRequest', id);
     }
 
-    if (existing.status === OrderStatus.DRAFT) {
-      throw new BadRequestError('Draft trip requests must be updated via /drafts/:id');
-    }
-
-    if (existing.status === OrderStatus.CANCELLED) {
-      throw new BadRequestError('Cancelled trip requests cannot be modified.');
-    }
-
-    if (existing.status === OrderStatus.REJECTED) {
-      throw new BadRequestError('Rejected trip requests cannot be modified.');
-    }
-
-    if (existing.assignment !== null) {
-      throw new BadRequestError('Cannot modify a trip request that has already been assigned to a driver.');
-    }
-
-    if (existing.status === OrderStatus.DRIVER_ASSIGNED || existing.status === OrderStatus.ONGOING) {
-      throw new BadRequestError('Cannot modify a trip request that is assigned to a driver or ongoing.');
-    }
-
-    if (existing.status === OrderStatus.ACCEPTED) {
-      throw new BadRequestError('Cannot modify a trip request that has already been accepted.');
-    }
+    this.mutationPolicy.assertCanModifySubmitted(existing);
 
     let scheduledAt = existing.scheduledAt;
     if (dto.date && dto.time) {
@@ -590,29 +539,7 @@ export class CompanyTripRequestsService {
       throw new NotFoundError('TripRequest', id);
     }
 
-    if (existing.status === OrderStatus.DRAFT) {
-      throw new BadRequestError('Draft trip requests must be deleted via /drafts/:id');
-    }
-
-    if (existing.status === OrderStatus.CANCELLED) {
-      throw new BadRequestError('Trip request has already been cancelled.');
-    }
-
-    if (existing.status === OrderStatus.REJECTED) {
-      throw new BadRequestError('Cannot cancel a trip request that has been rejected.');
-    }
-
-    if (existing.assignment !== null) {
-      throw new BadRequestError('Cannot cancel a trip request that has already been assigned to a driver.');
-    }
-
-    if (existing.status === OrderStatus.DRIVER_ASSIGNED || existing.status === OrderStatus.ONGOING) {
-      throw new BadRequestError('Cannot cancel a trip request that is assigned to a driver or ongoing.');
-    }
-
-    if (existing.status === OrderStatus.ACCEPTED) {
-      throw new BadRequestError('Cannot cancel a trip request that has already been accepted.');
-    }
+    this.mutationPolicy.assertCanCancelSubmitted(existing);
 
     return this.repository.update(id, { status: OrderStatus.CANCELLED });
   }

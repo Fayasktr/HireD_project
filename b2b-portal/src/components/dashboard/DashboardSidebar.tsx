@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   CarFront,
@@ -15,12 +16,13 @@ import {
   X,
 } from 'lucide-react';
 import { HeaderLogo } from '../HeaderLogo';
+import { ROUTES } from '../../routes/paths';
 import { useDashboardCounts } from '../../hooks/useDashboardCounts';
 
 export interface DashboardSidebarProps {
   activeTab: string;
-  onSelectTab: (tab: string) => void;
-  onOpenBooking: () => void;
+  onSelectTab?: (tab: string) => void;
+  onOpenBooking?: () => void;
   isOpenMobile?: boolean;
   onCloseMobile?: () => void;
 }
@@ -32,15 +34,43 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   isOpenMobile,
   onCloseMobile,
 }) => {
+  const navigate = useNavigate();
+
   /** Single, shared, cache-once API call for sidebar badge counts */
   const { data: counts } = useDashboardCounts();
 
   const handleNavClick = (tabId: string) => {
-    if (tabId === 'book-driver' && onOpenBooking) {
-      onOpenBooking();
-    } else {
+    if (tabId === 'book-driver') {
+      if (onOpenBooking) {
+        onOpenBooking();
+      } else if (onSelectTab) {
+        onSelectTab('book-driver');
+      } else {
+        navigate(ROUTES.BOOK_DRIVER);
+      }
+    } else if (onSelectTab) {
       onSelectTab(tabId);
+    } else {
+      switch (tabId) {
+        case 'dashboard':
+          navigate(ROUTES.DASHBOARD);
+          break;
+        case 'fleet':
+        case 'vehicles':
+          navigate(ROUTES.VEHICLES);
+          break;
+        case 'requests':
+          navigate(ROUTES.MY_REQUESTS);
+          break;
+        case 'active-trips':
+          navigate(ROUTES.ACTIVE_TRIPS);
+          break;
+        default:
+          navigate(ROUTES.DASHBOARD);
+          break;
+      }
     }
+
     if (onCloseMobile) {
       onCloseMobile();
     }
@@ -60,14 +90,15 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       <aside className={`dashboard-sidebar ${isOpenMobile ? 'mobile-open' : ''}`}>
         {/* Brand Row with HireD logo and B2B Partner Pill */}
         <div className="sidebar-brand-row">
-          <div
-            className="flex items-center gap-2 cursor-pointer"
+          <button
+            type="button"
+            className="flex items-center gap-2 cursor-pointer border-none bg-transparent p-0 text-left"
             onClick={() => handleNavClick('dashboard')}
             title="Go to Dashboard"
           >
             <HeaderLogo />
             <span className="b2b-partner-badge">B2B Partner</span>
-          </div>
+          </button>
           {isOpenMobile && (
             <button
               type="button"

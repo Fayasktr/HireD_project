@@ -110,6 +110,8 @@ export const CompanyDashboardPage: React.FC = () => {
       navigate(ROUTES.BOOK_DRIVER);
     } else if (tabId === 'requests') {
       navigate(ROUTES.MY_REQUESTS);
+    } else if (tabId === 'active-trips') {
+      navigate(ROUTES.ACTIVE_TRIPS);
     } else {
       if (isFleetRoute) {
         navigate(ROUTES.DASHBOARD);
@@ -238,7 +240,6 @@ export const CompanyDashboardPage: React.FC = () => {
             <p className="text-xs text-slate-600 mb-4 leading-relaxed">
               Your company account is backed by Tier-1 Corporate SLA guarantees:
             </p>
-
             <ul className="space-y-2 text-xs text-slate-700 mb-4">
               <li className="flex items-start gap-2">
                 <span className="text-emerald-600 font-bold">&bull;</span>

@@ -12,6 +12,7 @@ import { CompanySetupPasswordPage } from '../pages/CompanySetupPasswordPage';
 import { CompanyForgotPasswordPage } from '../pages/CompanyForgotPasswordPage';
 import { CompanyResetPasswordPage } from '../pages/CompanyResetPasswordPage';
 import { CompanyDashboardPage } from '../pages/CompanyDashboardPage';
+import { ActiveTripsPage } from '../pages/ActiveTripsPage';
 import { BookDriverPage } from '../pages/BookDriverPage';
 import { TripHistoryPage } from '../pages/TripHistoryPage';
 import { MyRequestsPage } from '../pages/MyRequestsPage';
@@ -107,6 +108,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="/dashboard/history" element={<Navigate to={ROUTES.TRIP_HISTORY} replace />} />
         {/* Wildcard nested support for future dashboard sub-views */}
         <Route path={`${ROUTES.DASHBOARD}/*`} element={<CompanyDashboardPage />} />
+        <Route path={ROUTES.ACTIVE_TRIPS} element={<ActiveTripsPage />} />
       </Route>
 
       {/* ============================================================

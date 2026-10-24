@@ -1,0 +1,508 @@
+import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Plus,
+  Search,
+  ChevronDown,
+  Calendar,
+  Filter,
+  X,
+  Phone,
+} from 'lucide-react';
+import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
+import { DashboardTopbar } from '../components/dashboard/DashboardTopbar';
+import { ActiveTripCard } from '../components/active-trips/ActiveTripCard';
+import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDrawer';
+import { EditTripRequestModal } from '../components/my-requests/EditTripRequestModal';
+import type { TransportationRequestItem } from '../components/my-requests/myRequestsTypes';
+import {
+  INITIAL_ACTIVE_TRIPS,
+  mapApiToActiveTripItem,
+  mapActiveTripToRequestItem,
+} from '../components/active-trips/activeTripsData';
+import type { ActiveTripItem } from '../components/active-trips/activeTripsTypes';
+import { useAuthStore } from '../store/useAuthStore';
+import { useActiveTrips } from '../hooks/useTripRequests';
+import { toast } from '../store/useToastStore';
+import { ROUTES } from '../routes/paths';
+import '../components/dashboard/dashboard.css';
+import '../components/active-trips/activeTrips.css';
+import '../components/my-requests/myRequests.css';
+
+export const ActiveTripsPage: React.FC = () => {
+  const navigate = useNavigate();
+  const company = useAuthStore((state) => state.company);
+  const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
+
+  const companyName = company?.companyName || user?.companyName || 'ABC Technologies';
+
+  // Navigation & Mobile state
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Live Active Trips query via dedicated domain hook (SOLID SRP & DIP)
+  const activeTripsQuery = useActiveTrips({ refetchInterval: 12000 });
+
+  const apiActiveTrips = activeTripsQuery.data?.data?.activeTrips;
+
+  // Trips State: map backend active trips; fallback to demo dataset if initial load
+  const trips: ActiveTripItem[] = useMemo(() => {
+    if (apiActiveTrips && Array.isArray(apiActiveTrips)) {
+      return apiActiveTrips.map(mapApiToActiveTripItem);
+    }
+    return INITIAL_ACTIVE_TRIPS;
+  }, [apiActiveTrips]);
+
+  const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [sortBy, setSortBy] = useState<'latest' | 'eta' | 'distance'>('latest');
+
+  // Driver Call Modal State & Edit Target
+  const [callingTrip, setCallingTrip] = useState<ActiveTripItem | null>(null);
+  const [editTarget, setEditTarget] = useState<TransportationRequestItem | null>(null);
+
+  const handleSignOut = () => {
+    logout();
+    navigate(ROUTES.LOGIN);
+  };
+
+  const handleSidebarTabSelect = (tab: string) => {
+    switch (tab) {
+      case 'dashboard':
+        navigate(ROUTES.DASHBOARD);
+        break;
+      case 'book-driver':
+        navigate(ROUTES.BOOK_DRIVER);
+        break;
+      case 'fleet':
+      case 'vehicles':
+        navigate(ROUTES.VEHICLES);
+        break;
+      case 'requests':
+        navigate(ROUTES.MY_REQUESTS);
+        break;
+      case 'active-trips':
+        // Already on active-trips
+        break;
+      default:
+        navigate(ROUTES.DASHBOARD);
+        break;
+    }
+  };
+
+  // Filtered trips
+  const filteredTrips = useMemo(() => {
+    return trips.filter((trip) => {
+      const matchesSearch =
+        trip.tripCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        trip.tripName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        trip.driver.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        trip.vehicle.model.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        trip.vehicle.licensePlate.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        trip.destination.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        trip.pickup.title.toLowerCase().includes(searchQuery.toLowerCase());
+
+      const matchesStatus =
+        statusFilter === 'ALL' ||
+        (statusFilter === 'IN_TRANSIT' && trip.status === 'IN_TRANSIT') ||
+        (statusFilter === 'DRIVER_ARRIVING' && trip.status === 'DRIVER_ARRIVING');
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [trips, searchQuery, statusFilter]);
+
+  const selectedTrip = selectedTripId
+    ? trips.find((t) => t.id === selectedTripId) || null
+    : null;
+
+  const handleTripCardClick = (tripId: string) => {
+    setSelectedTripId(tripId);
+  };
+
+  return (
+    <div className="dashboard-shell">
+      {/* Main Left Navigation Sidebar */}
+      <DashboardSidebar
+        activeTab="active-trips"
+        onSelectTab={handleSidebarTabSelect}
+        onOpenBooking={() => navigate(ROUTES.BOOK_DRIVER)}
+        isOpenMobile={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+      />
+
+      {/* Center & Right Content Shell */}
+      <div className="dashboard-main-area">
+        {/* Top Navbar */}
+        <DashboardTopbar
+          companyName={companyName}
+          userRole="Transport Admin"
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onSignOut={handleSignOut}
+          onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
+          onOpenHelp={() => alert('Support Hotline: +91 80 4000 8899')}
+        />
+
+        {/* Scrollable Page Body */}
+        <main className="active-trips-content">
+          {/* Breadcrumb row */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#64748B', marginBottom: -4 }}>
+            <span>Dashboard</span>
+            <span>&gt;</span>
+            <span>Transportation</span>
+            <span>&gt;</span>
+            <span style={{ fontWeight: 700, color: '#0F172A' }}>Active Trips</span>
+          </div>
+
+          {/* Hero Header Banner */}
+          <div className="active-trips-hero-banner">
+            <div className="hero-banner-text">
+              <div className="hero-banner-title-row">
+                <h1 className="hero-banner-title">
+                  Active Trips &amp; Live Dispatch
+                </h1>
+                <span className="hero-banner-live-pill">
+                  <span className="hero-banner-live-dot" />
+                  {trips.length} Vehicles Moving Now
+                </span>
+              </div>
+              <p className="hero-banner-subtitle">
+                Real-time driver locations, ETAs, and trip progress for your organization's active requests.
+              </p>
+            </div>
+
+            {/* Banner Artwork: matching the Dashboard fleet car illustration */}
+            <div className="hero-banner-artwork banner-artwork" aria-hidden="true">
+              <img src="/mobile-hero-fleet.webp" alt="" className="banner-fleet-illustration" />
+            </div>
+
+            {/* Right Action: Only Book Another Driver button */}
+            <div className="hero-banner-actions">
+              <button
+                type="button"
+                onClick={() => navigate(ROUTES.BOOK_DRIVER)}
+                className="btn-book-driver-primary"
+              >
+                <Plus size={15} />
+                <span>Book Another Driver</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Filter & Control Toolbar */}
+          <div className="active-trips-toolbar">
+            <div className="toolbar-left-filters">
+              {/* Search */}
+              <div className="toolbar-search-box">
+                <Search size={14} className="toolbar-search-icon" />
+                <input
+                  type="text"
+                  placeholder="Search by Trip ID, Driver, Vehicle, Destination..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="toolbar-search-input"
+                />
+              </div>
+
+              {/* All Active Filter */}
+              <button
+                type="button"
+                onClick={() => setStatusFilter(statusFilter === 'ALL' ? 'IN_TRANSIT' : 'ALL')}
+                className="toolbar-dropdown-btn"
+              >
+                <span>All Active ({trips.length})</span>
+                <ChevronDown size={13} color="#94A3B8" />
+              </button>
+
+              {/* Status Filter */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (statusFilter === 'ALL') setStatusFilter('IN_TRANSIT');
+                  else if (statusFilter === 'IN_TRANSIT') setStatusFilter('DRIVER_ARRIVING');
+                  else setStatusFilter('ALL');
+                }}
+                className="toolbar-dropdown-btn"
+              >
+                <Filter size={13} color="#94A3B8" />
+                <span>
+                  {statusFilter === 'ALL'
+                    ? 'Trip Status'
+                    : statusFilter === 'IN_TRANSIT'
+                    ? 'In Transit'
+                    : 'Driver Arriving'}
+                </span>
+                <ChevronDown size={13} color="#94A3B8" />
+              </button>
+
+              {/* Date Filter */}
+              <button
+                type="button"
+                onClick={() => alert('Filtering date: Today')}
+                className="toolbar-dropdown-btn"
+              >
+                <Calendar size={13} color="#94A3B8" />
+                <span>Date</span>
+                <ChevronDown size={13} color="#94A3B8" />
+              </button>
+            </div>
+          </div>
+
+          {/* Main Content: Full-width Active Trips List */}
+          <div className="active-trips-grid full-width">
+            <div className="active-trips-list-column">
+              <div className="active-trips-list-header">
+                <div className="active-trips-list-count">
+                  {filteredTrips.length} Active {filteredTrips.length === 1 ? 'Trip' : 'Trips'}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (sortBy === 'latest') setSortBy('eta');
+                    else if (sortBy === 'eta') setSortBy('distance');
+                    else setSortBy('latest');
+                  }}
+                  className="active-trips-sort-btn"
+                >
+                  <span>Sort by:</span>
+                  <span style={{ fontWeight: 800, color: '#0F172A' }}>
+                    {sortBy === 'latest'
+                      ? 'Latest Update'
+                      : sortBy === 'eta'
+                      ? 'Estimated Time'
+                      : 'Distance'}
+                  </span>
+                  <ChevronDown size={13} color="#94A3B8" />
+                </button>
+              </div>
+
+              <div className="active-trips-card-stack">
+                {filteredTrips.length === 0 ? (
+                  <div
+                    style={{
+                      backgroundColor: '#FFFFFF',
+                      borderRadius: 16,
+                      border: '1px solid #E2E8F0',
+                      padding: 40,
+                      textAlign: 'center',
+                    }}
+                  >
+                    <p style={{ fontWeight: 800, fontSize: 15, color: '#334155', marginBottom: 6 }}>
+                      {trips.length === 0 ? 'No active trips at the moment' : 'No active trips match your search'}
+                    </p>
+                    <p style={{ fontSize: 13, color: '#94A3B8', marginBottom: 16 }}>
+                      {trips.length === 0
+                        ? 'Requests with an assigned driver or ongoing trip status will appear here with live telemetry.'
+                        : 'Try clearing filters or search queries'}
+                    </p>
+                    {trips.length === 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => navigate(ROUTES.BOOK_DRIVER)}
+                        className="btn-book-driver-primary"
+                        style={{ display: 'inline-flex', margin: '0 auto' }}
+                      >
+                        <Plus size={15} />
+                        <span>Request a Driver</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setStatusFilter('ALL');
+                        }}
+                        className="toolbar-dropdown-btn"
+                        style={{ display: 'inline-flex', margin: '0 auto' }}
+                      >
+                        Reset Filters
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  filteredTrips.map((trip) => (
+                    <ActiveTripCard
+                      key={trip.id}
+                      trip={trip}
+                      isSelected={selectedTripId === trip.id}
+                      onSelect={() => handleTripCardClick(trip.id)}
+                      onCallDriver={(t) => setCallingTrip(t)}
+                    />
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+
+      {/* Slide-over Request Details Drawer with Timeline (matching My Requests page) */}
+      <RequestDetailsDrawer
+        requestId={selectedTripId}
+        request={selectedTrip ? mapActiveTripToRequestItem(selectedTrip) : null}
+        onClose={() => setSelectedTripId(null)}
+        onEditRequest={(req) => {
+          setSelectedTripId(null);
+          setEditTarget(req);
+        }}
+        onCallOps={() => toast.info('Connecting to HireD Operations Desk: +91 80 4000 8899', 'Operations Desk')}
+        onDownloadVoucher={(r) =>
+          toast.success(`Generating PDF travel voucher for ${r.refCode}...`, 'Voucher Ready')
+        }
+      />
+
+      {/* Edit Trip Request Modal */}
+      <EditTripRequestModal
+        isOpen={editTarget !== null}
+        request={editTarget}
+        onClose={() => setEditTarget(null)}
+        onSuccess={() => {
+          setEditTarget(null);
+          activeTripsQuery.refetch();
+          toast.success('Trip request updated successfully.', 'Request Updated');
+        }}
+      />
+
+      {/* Driver Call Modal */}
+      {callingTrip && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+            backgroundColor: 'rgba(15, 23, 42, 0.45)',
+            backdropFilter: 'blur(4px)',
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              borderRadius: 16,
+              border: '1px solid #CBD5E1',
+              boxShadow: '0 20px 50px rgba(15, 23, 42, 0.2)',
+              maxWidth: 440,
+              width: '100%',
+              padding: 24,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingBottom: 12,
+                borderBottom: '1px solid #F1F5F9',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: '50%',
+                    backgroundColor: '#ECFDF5',
+                    color: '#10B981',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Phone size={16} />
+                </div>
+                <h3 style={{ fontSize: 14, fontWeight: 800, color: '#0F172A', margin: 0 }}>
+                  Call Driver: {callingTrip.driver.name}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCallingTrip(null)}
+                style={{
+                  width: 28,
+                  height: 28,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: 6,
+                  color: '#64748B',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <img
+                src={callingTrip.driver.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'}
+                alt={callingTrip.driver.name}
+                style={{
+                  width: 64,
+                  height: 64,
+                  borderRadius: '50%',
+                  margin: '0 auto',
+                  objectFit: 'cover',
+                  border: '2px solid #10B981',
+                }}
+              />
+              <div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: '#0F172A' }}>
+                  {callingTrip.driver.name}
+                </div>
+                <div style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>
+                  {callingTrip.vehicle.model} &bull; {callingTrip.vehicle.licensePlate}
+                </div>
+                <div style={{ fontSize: 14, fontWeight: 800, fontFamily: 'monospace', color: '#3B50F0', marginTop: 6 }}>
+                  {callingTrip.driver.phone}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+                <a
+                  href={`tel:${callingTrip.driver.phone}`}
+                  onClick={() => {
+                    toast.info(`Calling ${callingTrip.driver.name}...`, 'Dialing Chauffeur');
+                    setCallingTrip(null);
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: '10px 16px',
+                    backgroundColor: '#10B981',
+                    color: '#FFFFFF',
+                    borderRadius: 10,
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                    textAlign: 'center',
+                  }}
+                >
+                  Start Call
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setCallingTrip(null)}
+                  className="toolbar-dropdown-btn"
+                  style={{ padding: '10px 16px' }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default ActiveTripsPage;

@@ -441,9 +441,17 @@ export const BookDriverPage: React.FC = () => {
       }
     }
 
-    // 5. Select Vehicle mandatory
+    // 5. Select Vehicle mandatory & availability validation
     if (!vehicleId) {
       newErrors.vehicleId = 'Please select a vehicle from your company fleet.';
+    } else if (selectedVehicle) {
+      const todayStr = getTodayLocalDateStr();
+      const isAvailable = Boolean(selectedVehicle.isAvailable ?? (selectedVehicle.status === 'available'));
+      // Vehicle in use today cannot be scheduled today, but can be scheduled for future dates
+      if (pickupDate === todayStr && !isAvailable) {
+        newErrors.vehicleId =
+          'The selected vehicle is currently in use today. Please select another vehicle or schedule for a future date.';
+      }
     }
 
     // 6. Special Notes: optional, but if entered, must contain letters and more than 2 characters
@@ -464,7 +472,7 @@ export const BookDriverPage: React.FC = () => {
   };
 
   const handleSidebarTabSelect = (tab: string) => {
-    if (tab === 'fleet') {
+    if (tab === 'fleet' || tab === 'vehicles') {
       navigate(ROUTES.VEHICLES);
     } else if (tab === 'dashboard') {
       navigate(ROUTES.DASHBOARD);
@@ -472,6 +480,8 @@ export const BookDriverPage: React.FC = () => {
       // already on book-driver
     } else if (tab === 'requests') {
       navigate(ROUTES.MY_REQUESTS);
+    } else if (tab === 'active-trips') {
+      navigate(ROUTES.ACTIVE_TRIPS);
     } else {
       navigate(ROUTES.DASHBOARD);
     }
@@ -580,6 +590,10 @@ export const BookDriverPage: React.FC = () => {
 
       if (err instanceof TripRequestApiError) {
         errorMessage = err.message;
+
+        if (err.code === 'VEHICLE_UNAVAILABLE' || err.code === 'VEHICLE_NOT_FOUND') {
+          setErrors((prev) => ({ ...prev, vehicleId: err.message }));
+        }
 
         if (err.details && Array.isArray(err.details)) {
           const mappedErrors: typeof errors = {};

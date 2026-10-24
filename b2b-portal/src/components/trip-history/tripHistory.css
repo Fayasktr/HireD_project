@@ -512,7 +512,7 @@
   line-height: 1.3;
 }
 
-/* Center Details Section */
+/* Center Details Section (Extended) */
 .th-trip-details {
   flex: 1;
   padding: 16px 20px;
@@ -521,6 +521,45 @@
   justify-content: space-between;
   gap: 14px;
   min-width: 0;
+}
+
+.th-trip-details.extended {
+  padding: 18px 22px;
+  gap: 14px;
+}
+
+/* Card Top Header inside Extended Section */
+.th-card-top-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f1f5f9;
+  flex-wrap: wrap;
+}
+
+.th-card-top-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.th-card-meta-sep {
+  color: #cbd5e1;
+}
+
+.th-card-category-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.th-card-date {
+  font-size: 11.5px;
+  color: #64748b;
+  font-weight: 500;
 }
 
 .th-route-timeline {

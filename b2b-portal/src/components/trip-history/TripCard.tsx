@@ -1,20 +1,17 @@
 /**
  * TripCard — SRP: Renders a single trip ledger record.
- * Realigned per requirements: Driver with vehicle used, trip expenses,
- * destination and pickup point with start and end times, duration took,
- * approximate kilometers, trip ID, OTP verification, and total fare with expenses.
- * Passenger details excluded.
+ * Layout: Extended main section with Trip ID, status, route timeline, and driver/vehicle details;
+ * Financial & actions section on the right.
+ * Redundant OTP strip, DL badge, and bottom expenses row removed per user request.
  */
 import React from 'react';
 import {
   Car,
   FileText,
   RotateCcw,
-  ShieldCheck,
   CheckCircle2,
   Clock,
   MapPin,
-  Receipt,
   Star,
 } from 'lucide-react';
 import type { HistoryTrip } from './tripHistoryTypes';
@@ -86,35 +83,22 @@ export const TripCard: React.FC<Props> = ({
       onClick={() => onSelect(trip)}
     >
       <div className="th-trip-card-inner">
-        {/* Left Status & OTP Strip */}
-        <div className="th-trip-tag">
-          <div className="th-trip-tag-header">
-            <span className="th-trip-ref">{trip.refCode}</span>
-            <span className="th-trip-status-badge completed">
-              <span className="th-status-dot" />
-              <span>Completed</span>
-            </span>
-          </div>
-
-          <div className="th-trip-meta-group">
-            <span className="th-trip-date">{trip.dateLabel}</span>
-            <h4 className="th-trip-category-name">{trip.categoryDisplay}</h4>
-          </div>
-
-          {/* OTP Verification Box */}
-          <div className="th-otp-box">
-            <div className="th-otp-row">
-              <span className="th-otp-label">Closed via OTP:</span>
-              <span className="th-otp-code">[ {trip.otpCode} ]</span>
+        {/* Extended Main Section: Header (Trip ID & Status), Route Timeline & Driver/Vehicle */}
+        <div className="th-trip-details extended">
+          {/* Top Header: Trip ID, Status, Category & Date */}
+          <div className="th-card-top-header">
+            <div className="th-card-top-left">
+              <span className="th-trip-ref">{trip.refCode}</span>
+              <span className="th-trip-status-badge completed">
+                <span className="th-status-dot" />
+                <span>Completed</span>
+              </span>
+              <span className="th-card-meta-sep">•</span>
+              <span className="th-card-category-name">{trip.categoryDisplay}</span>
             </div>
-            {trip.otpSubtext && (
-              <span className="th-otp-subtext">{trip.otpSubtext}</span>
-            )}
+            <span className="th-card-date">{trip.dateLabel}</span>
           </div>
-        </div>
 
-        {/* Center Details Section: Route, Timings, Driver, Vehicle & Expenses */}
-        <div className="th-trip-details">
           {/* Route Timeline with Pickup, Destination, Times, Distance & Duration */}
           <div className="th-route-timeline">
             {/* Pickup Point / Origin */}
@@ -169,9 +153,8 @@ export const TripCard: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Footer Meta: Driver, Vehicle & Expenses (No passenger details) */}
-          <div className="th-trip-footer-meta">
-            {/* Driver & Vehicle Details */}
+          {/* Footer Meta: Driver & Vehicle Details (No DL badge, No middle expenses row) */}
+          <div className="th-trip-footer-meta clean">
             <div className="th-driver-vehicle-row">
               <div className="th-driver-info">
                 <div className="th-driver-badge-icon">
@@ -196,43 +179,6 @@ export const TripCard: React.FC<Props> = ({
                     </span>
                   )}
                 </span>
-              </div>
-
-              {trip.driver.dlBadge && (
-                <span className="th-dl-badge">
-                  <ShieldCheck size={11} />
-                  <span>{trip.driver.dlBadge}</span>
-                </span>
-              )}
-            </div>
-
-            {/* Expenses for that trip */}
-            <div className="th-expenses-row">
-              <div className="th-expenses-label-wrap">
-                <Receipt size={12} className="text-slate-500" />
-                <span className="th-expenses-title">Trip Expenses:</span>
-              </div>
-
-              <div className="th-expenses-items">
-                {incidentalExpenses.length > 0 ? (
-                  incidentalExpenses.map((expense, idx) => (
-                    <span key={idx} className="th-expense-item-pill">
-                      <span className="th-expense-item-name">{expense.label}</span>
-                      <span className="th-expense-item-amt">
-                        {formatINR(expense.amount)}
-                      </span>
-                      {expense.hasScan && (
-                        <span className="th-scan-verified" title="Receipt scan verified">
-                          Verified
-                        </span>
-                      )}
-                    </span>
-                  ))
-                ) : (
-                  <span className="th-expense-zero-pill">
-                    No incidental expenses billed (Base rate only)
-                  </span>
-                )}
               </div>
             </div>
           </div>

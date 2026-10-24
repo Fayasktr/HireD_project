@@ -10,15 +10,12 @@ import 'package:fpdart/fpdart.dart';
 ///
 /// Requests notification permission and attaches FCM credentials when available.
 class LoginDriverUseCase {
-  const LoginDriverUseCase({
-    required AuthRepository authRepository,
-    required OnboardingLocalDataSource local,
-    required GetOnboardingStatusUseCase getOnboardingStatus,
-    required PushDeviceCredentialsReader pushCredentials,
-  })  : _authRepository = authRepository,
-        _local = local,
-        _getOnboardingStatus = getOnboardingStatus,
-        _pushCredentials = pushCredentials;
+  const LoginDriverUseCase(
+    this._authRepository,
+    this._local,
+    this._getOnboardingStatus,
+    this._pushCredentials,
+  );
 
   final AuthRepository _authRepository;
   final OnboardingLocalDataSource _local;
@@ -56,6 +53,8 @@ class LoginDriverUseCase {
         await tokens.clearOnboardingToken();
         if (result.isActive) {
           await _local.setOnboardingCompleted(value: true);
+          // Stale step flags (e.g. uncleared bank) must not reopen onboarding.
+          await _local.clearOnboardingProgressFlags();
         }
       }
 

@@ -253,6 +253,81 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.data.tripRequests[0]).not.toHaveProperty('assignment');
   });
 
+  it('lists only active trips owned by the authenticated company', async () => {
+    const schedule = getFutureSchedule();
+    const createAssignedRequest = async (
+      code: string,
+      ownerCompanyId: string,
+      tripStatus: 'ASSIGNED' | 'ONGOING' | 'CLOSED'
+    ) => {
+      const request = await repository.create({
+        code,
+        companyId: ownerCompanyId,
+        status: tripStatus === 'ONGOING' ? OrderStatus.ONGOING : OrderStatus.DRIVER_ASSIGNED,
+        source: OrderSource.B2B_PORTAL,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Active trip pickup',
+        dropAddress: 'Active trip drop',
+        scheduledAt: new Date(`${schedule.date}T10:00:00`),
+      });
+      const storedRequest = repository.store.get(request.id)!;
+      storedRequest.assignment = {
+        tripId: `trip-${code}`,
+        tripCode: `TRIP-${code}`,
+        status: tripStatus,
+        driver: {
+          id: `driver-${code}`,
+          fullName: 'Alex Driver',
+          phone: '+919876543210',
+          vehicleType: 'car',
+          vehicleNumber: 'KL-01-AB-1234',
+        },
+      };
+      return request;
+    };
+
+    await createAssignedRequest('ORD-ACTIVE-ASSIGNED', companyId, 'ASSIGNED');
+    await createAssignedRequest('ORD-ACTIVE-ONGOING', companyId, 'ONGOING');
+    await createAssignedRequest('ORD-INACTIVE-CLOSED', companyId, 'CLOSED');
+    await createAssignedRequest(
+      'ORD-OTHER-COMPANY',
+      'c0000000-0000-0000-0000-000000000002',
+      'ONGOING'
+    );
+
+    const res = await request(app)
+      .get('/api/v1/company/trip-requests/active-trips')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.message).toBe('Your active trips are ready.');
+    expect(res.body.data.activeTrips).toHaveLength(2);
+    expect(res.body.data.activeTrips.map((trip: { code: string }) => trip.code).sort())
+      .toEqual(['ORD-ACTIVE-ASSIGNED', 'ORD-ACTIVE-ONGOING']);
+    expect(res.body.data.activeTrips.map((trip: { tripStatus: string }) => trip.tripStatus).sort())
+      .toEqual(['ASSIGNED', 'ONGOING']);
+    expect(res.body.data.activeTrips[0].assignment).toEqual({
+      status: expect.any(String),
+      driver: {
+        fullName: 'Alex Driver',
+        phone: '+919876543210',
+      },
+    });
+  });
+
+  it('rejects a non-UUID trip request id before querying Prisma', async () => {
+    const res = await request(app)
+      .get('/api/v1/company/trip-requests/not-a-uuid')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      message: 'Trip request ID must be a valid UUID',
+    });
+  });
+
   it('filters a vehicle’s requests by date and paginates them with a default page size of five', async () => {
     const schedule = getFutureSchedule();
     const vehicleId = 'd64a3888-87db-4b38-983c-ec4cca6f5461';
@@ -858,5 +933,28 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe('VEHICLE_NOT_FOUND');
     expect(res.body.error.message).toBe('The selected company vehicle was not found or has been removed.');
+  });
+
+  it('queries completed trip requests with status=COMPLETED and returns 200 OK', async () => {
+    await repository.create({
+      code: 'ORD-COMPLETED-001',
+      companyId,
+      status: OrderStatus.COMPLETED,
+      source: OrderSource.B2B_PORTAL,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Pickup Completed',
+      dropAddress: 'Drop Completed',
+      scheduledAt: new Date(),
+    });
+
+    const res = await request(app)
+      .get('/api/v1/company/trip-requests?status=COMPLETED')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.tripRequests.length).toBeGreaterThanOrEqual(1);
+    expect(res.body.data.tripRequests[0].status).toBe('COMPLETED');
+    expect(res.body.data.pagination.statusCounts.COMPLETED).toBeGreaterThanOrEqual(1);
   });
 });

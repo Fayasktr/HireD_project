@@ -12,7 +12,10 @@ import 'package:driver_app/features/splash/domain/entities/startup_destination.d
 /// Resume rules:
 /// - Not logged in and no onboarding token → sign-in
 /// - Onboarding token present (register or pending login) → status API / flags
+/// - Pending onboarding without [didProfileUpdated] → profile picture
 /// - Logged in with completed onboarding → home
+/// - Onboarding token + docs submitted but [bankDetailsSaved] false → bank
+/// - Logged in, [onboardingCompleted], no onboarding token → home
 /// - Logged in with access token only → home
 class ResolveStartupDestinationUseCase {
   const ResolveStartupDestinationUseCase({
@@ -70,11 +73,12 @@ class ResolveStartupDestinationUseCase {
     return _fromStatus(status);
   }
 
-  StartupDestination _fromStatus(OnboardingStatus status) {
+  Future<StartupDestination> _fromStatus(OnboardingStatus status) async {
     // After submit: waiting / rejected / active — always home.
+    // After submit: waiting / rejected / active — home only once bank is saved.
     // Rejected docs are re-uploaded from Profile, not the onboarding flow.
     if (status.shouldShowHomeShell) {
-      return const GoToHome();
+      return _homeOrBank();
     }
 
     switch (status.status) {
@@ -82,19 +86,34 @@ class ResolveStartupDestinationUseCase {
       case OnboardingDriverStatus.pendingReview:
       case OnboardingDriverStatus.suspended:
       case OnboardingDriverStatus.rejected:
-        return const GoToHome();
+        return _homeOrBank();
       case OnboardingDriverStatus.pendingOnboarding:
       case OnboardingDriverStatus.unknown:
         break;
     }
 
+    // Profile selfie is app-local; block later steps until it succeeds.
+    if (!await local.isProfilePictureUploaded()) {
+      return const GoToProfilePicture();
+    }
+
     final next = (status.nextStep ?? '').toUpperCase();
 
+    if (next.contains('PROFILE') ||
+        next.contains('PHOTO') ||
+        next.contains('SELFIE')) {
+      return const GoToProfilePicture();
+    }
     if (next.contains('VEHICLE')) {
       return const GoToVehicleDetails();
     }
     if (next.contains('LOCATION')) {
       return const GoToOperatingLocation();
+    }
+    if (next.contains('BANK') ||
+        next.contains('PAYOUT') ||
+        next.contains('PASSBOOK')) {
+      return const GoToBankDetails();
     }
     if (next.contains('SUBMIT') || next.contains('CONSENT')) {
       return const GoToDocumentOnboarding(openConsent: true);
@@ -111,13 +130,26 @@ class ResolveStartupDestinationUseCase {
       return const GoToOperatingLocation();
     }
 
-    return _documentDestinationFromStatus(status) ??
-        const GoToDocumentOnboarding();
+    final docsDest = _documentDestinationFromStatus(status);
+    if (docsDest != null) {
+      return docsDest;
+    }
+
+    // Docs complete on server — finish payout bank before home.
+    if (!await local.isBankDetailsSaved()) {
+      return const GoToBankDetails();
+    }
+
+    return const GoToDocumentOnboarding(openConsent: true);
   }
 
   Future<StartupDestination> _fromLocalFlags() async {
     if (await local.isOnboardingCompleted()) {
+      // No onboarding bearer here — completed means go home (not bank).
       return const GoToHome();
+    }
+    if (!await local.isProfilePictureUploaded()) {
+      return const GoToProfilePicture();
     }
     if (!await local.isVehicleDetailsSaved()) {
       return const GoToVehicleDetails();
@@ -132,7 +164,24 @@ class ResolveStartupDestinationUseCase {
       }
     }
 
+    // All document images present — open consent/submit, then bank.
     return const GoToDocumentOnboarding(openConsent: true);
+  }
+
+  /// After docs are submitted ([shouldShowHomeShell]), bank is still required
+  /// while an onboarding bearer remains. Once that bearer is cleared
+  /// (approval / active login), go straight home.
+  Future<StartupDestination> _homeOrBank() async {
+    final onboardingToken = await local.readOnBoardingToken();
+    final stillOnboarding =
+        onboardingToken != null && onboardingToken.isNotEmpty;
+    if (!stillOnboarding) {
+      return const GoToHome();
+    }
+    if (!await local.isBankDetailsSaved()) {
+      return const GoToBankDetails();
+    }
+    return const GoToHome();
   }
 
   /// Resume incomplete onboarding at the first document still missing sides.

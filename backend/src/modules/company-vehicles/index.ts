@@ -4,15 +4,16 @@ import { CompanyVehiclesController } from './controllers/company-vehicles.contro
 import { PrismaCompanyVehiclesRepository } from './repositories/company-vehicles.repository.js';
 import type { ICompanyVehiclesRepository } from './repositories/company-vehicles.repository.js';
 import { createCompanyVehiclesRouter } from './routes/company-vehicles.routes.js';
-import { CompanyVehiclesService } from './services/company-vehicles.service.js';
+import { CompanyVehiclesService, type ICompanyVehiclesService } from './services/company-vehicles.service.js';
 
 export type { ICompanyVehiclesRepository } from './repositories/company-vehicles.repository.js';
+export type { ICompanyVehiclesService } from './services/company-vehicles.service.js';
 export * from './types/company-vehicles.types.js';
 export { createCompanyVehicleSchema, listCompanyVehiclesSchema, updateCompanyVehicleSchema, vehicleIdParamSchema } from './validations/company-vehicles.validation.js';
 
 export interface CompanyVehiclesModule {
   repository: ICompanyVehiclesRepository;
-  service: CompanyVehiclesService;
+  service: ICompanyVehiclesService;
   controller: CompanyVehiclesController;
   router: ReturnType<typeof createCompanyVehiclesRouter>;
 }

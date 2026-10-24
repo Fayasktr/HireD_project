@@ -10,6 +10,11 @@ class GoToSignUp extends StartupDestination {
   const GoToSignUp();
 }
 
+/// Mandatory onboarding selfie — resume when [didProfileUpdated] is false.
+class GoToProfilePicture extends StartupDestination {
+  const GoToProfilePicture();
+}
+
 class GoToVehicleDetails extends StartupDestination {
   const GoToVehicleDetails();
 }
@@ -27,6 +32,11 @@ class GoToDocumentOnboarding extends StartupDestination {
 
   final DocumentType? initialType;
   final bool openConsent;
+}
+
+/// Final onboarding step — passbook + payout account.
+class GoToBankDetails extends StartupDestination {
+  const GoToBankDetails();
 }
 
 class GoToHome extends StartupDestination {

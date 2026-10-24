@@ -35,32 +35,34 @@ export class DriverWalletService implements IDriverWalletService {
   }
 
   private async walletForRange(driverId: string, range: { from: Date; to: Date }): Promise<WalletTransactionsResult> {
-    const credits = await this.repository.findCredits(driverId);
-    let balance = 0;
+    const [credits, totalEarned, openingBalance, lastCreditedAt] = await Promise.all([
+      this.repository.findCreditsInRange(driverId, range),
+      this.repository.sumCredits(driverId),
+      this.repository.sumCreditsBefore(driverId, range.from),
+      this.repository.findLastCreditedAt(driverId),
+    ]);
+
+    let balance = openingBalance;
     let monthEarnings = 0;
-    const lastCredit = credits.at(-1);
-    const lastCreditedAt = lastCredit?.completedAt.toISOString() ?? null;
     const transactions = [];
 
     for (const credit of credits) {
       const amount = Number(credit.walletCreditAmount);
       balance += amount;
-      if (credit.completedAt >= range.from && credit.completedAt < range.to) {
-        monthEarnings += amount;
-        transactions.push({
-          tripCode: credit.code,
-          route: credit.routeShortLabel ?? `${credit.pickupAddress} → ${credit.dropAddress}`,
-          creditedAt: credit.completedAt.toISOString(),
-          amount,
-          balanceAfter: balance,
-        });
-      }
+      monthEarnings += amount;
+      transactions.push({
+        tripCode: credit.code,
+        route: credit.routeShortLabel ?? `${credit.pickupAddress} → ${credit.dropAddress}`,
+        creditedAt: credit.completedAt.toISOString(),
+        amount,
+        balanceAfter: balance,
+      });
     }
 
     return {
-      totalEarned: balance,
+      totalEarned,
       monthEarnings,
-      lastCreditedAt,
+      lastCreditedAt: lastCreditedAt?.toISOString() ?? null,
       transactions: transactions.reverse(),
     };
   }

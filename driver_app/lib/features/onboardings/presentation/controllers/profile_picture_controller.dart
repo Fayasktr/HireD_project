@@ -1,0 +1,121 @@
+import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/onboardings/domain/entities/image_pick_source.dart';
+import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/pick_document_image_usecase.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/resolve_profile_driver_name_usecase.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/upload_profile_picture_usecase.dart';
+import 'package:flutter/foundation.dart';
+
+/// Presentation state for the mandatory onboarding profile-picture step.
+class ProfilePictureController extends ChangeNotifier {
+  ProfilePictureController({
+    required PickDocumentImageUseCase pickDocumentImage,
+    required UploadProfilePictureUseCase uploadProfilePicture,
+    required ResolveProfileDriverNameUseCase resolveDriverName,
+    String? initialDriverName,
+  })  : _pickDocumentImage = pickDocumentImage,
+        _uploadProfilePicture = uploadProfilePicture,
+        _resolveDriverName = resolveDriverName,
+        _driverName = initialDriverName?.trim() ?? '';
+
+  final PickDocumentImageUseCase _pickDocumentImage;
+  final UploadProfilePictureUseCase _uploadProfilePicture;
+  final ResolveProfileDriverNameUseCase _resolveDriverName;
+
+  String _driverName;
+  PickedDocumentImage? _image;
+  bool _isPicking = false;
+  bool _isUploading = false;
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  String get driverName => _driverName;
+
+  PickedDocumentImage? get image => _image;
+
+  String? get imagePath => _image?.path;
+
+  bool get hasImage => _image != null;
+
+  bool get isPicking => _isPicking;
+
+  bool get isUploading => _isUploading;
+
+  /// Continue is enabled only when a selfie is selected and not uploading.
+  bool get canContinue => hasImage && !_isUploading && !_isPicking;
+
+  /// Loads the driver's display name for the avatar initial fallback.
+  Future<void> loadDriverName() async {
+    final name = await _resolveDriverName();
+    if (name != null && name.trim().isNotEmpty) {
+      _driverName = name.trim();
+      notifyListeners();
+    }
+  }
+
+  /// Opens the picker for [source] and stores a valid image for preview.
+  Future<Failure?> pickImage(ImagePickSource source) async {
+    if (_isPicking || _isUploading) return null;
+
+    _isPicking = true;
+    notifyListeners();
+
+    final result = await _pickDocumentImage(source);
+
+    Failure? failure;
+    result.fold(
+      (error) => failure = error,
+      (picked) {
+        if (picked != null) {
+          _image = picked;
+        }
+      },
+    );
+
+    _isPicking = false;
+    notifyListeners();
+    return failure;
+  }
+
+  void clearImage() {
+    if (_isUploading) return;
+    _image = null;
+    notifyListeners();
+  }
+
+  /// Uploads the selected selfie. Requires [hasImage].
+  Future<Failure?> uploadSelected() async {
+    final selected = _image;
+    if (selected == null) {
+      return const ValidationFailure(
+        'Please upload a clear selfie before continuing.',
+      );
+    }
+    if (_isUploading) return null;
+
+    _isUploading = true;
+    notifyListeners();
+
+    final result = await _uploadProfilePicture(selected);
+
+    Failure? failure;
+    result.fold(
+      (error) => failure = error,
+      (_) {},
+    );
+
+    _isUploading = false;
+    notifyListeners();
+    return failure;
+  }
+}

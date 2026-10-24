@@ -27,6 +27,8 @@ import {
   DRIVERS,
   DRIVER_ONBOARDING,
   INVOICES,
+  PAYROLL,
+  REPORTS,
 } from '@/Lib/Constants'
 import { cn } from '@/Lib/Utils'
 
@@ -57,14 +59,14 @@ const baseNavSections: NavSection[] = [
     title: 'MANAGEMENT',
     items: [
       { label: 'Companies', icon: Building2, path: COMPANIES },
-      { label: 'Payroll Settings', icon: CreditCard, disabled: true },
+      { label: 'Payroll Settings', icon: CreditCard, path: PAYROLL },
       { label: 'Invoices & Statements', icon: FileText, path: INVOICES },
     ],
   },
   {
     title: 'REPORTS',
     items: [
-      { label: 'Reports', icon: BarChart3, disabled: true },
+      { label: 'Reports', icon: BarChart3, path: REPORTS },
     ],
   },
 ]
@@ -80,13 +82,13 @@ export function AppShell() {
     ...baseNavSections,
     ...(admin?.isSuperAdmin
       ? [
-          {
-            title: 'ADMINISTRATION',
-            items: [
-              { label: 'Admin Management', icon: ShieldCheck, path: ADMINS },
-            ],
-          },
-        ]
+        {
+          title: 'ADMINISTRATION',
+          items: [
+            { label: 'Admin Management', icon: ShieldCheck, path: ADMINS },
+          ],
+        },
+      ]
       : []),
   ]
 
@@ -108,60 +110,69 @@ export function AppShell() {
           <div className="flex-1 overflow-y-auto px-4 py-5 space-y-6">
             {navSections.map((section) => (
               <div key={section.title} className="space-y-1">
-                <h4 className="px-3 text-[11px] font-semibold uppercase tracking-wider text-text-muted mb-2">
+                <p className="px-3 text-[11px] font-bold text-foreground-muted tracking-wider uppercase">
                   {section.title}
-                </h4>
-                {section.items.map((item) => {
-                  const Icon = item.icon
-                  const isActive = item.path ? location.pathname === item.path : false
+                </p>
+                <div className="space-y-0.5 mt-2">
+                  {section.items.map((item) => {
+                    const Icon = item.icon
+                    const isActive = item.path ? location.pathname === item.path : false
 
-                  if (item.disabled || !item.path) {
+                    if (item.disabled || !item.path) {
+                      return (
+                        <div
+                          key={item.label}
+                          aria-disabled="true"
+                          className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-foreground-muted/50 cursor-not-allowed opacity-60"
+                        >
+                          <Icon className="h-4 w-4 shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </div>
+                      )
+                    }
+
                     return (
-                      <div
+                      <Link
                         key={item.label}
-                        aria-disabled="true"
-                        className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-text-muted/50 cursor-not-allowed opacity-60"
+                        to={item.path}
+                        className={cn(
+                          'flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all group relative',
+                          isActive
+                            ? 'bg-primary text-white font-semibold shadow-sm shadow-primary/20'
+                            : 'text-foreground hover:bg-surface-muted hover:text-foreground'
+                        )}
                       >
-                        <Icon className="h-4 w-4 shrink-0" />
+                        <Icon
+                          className={cn(
+                            'h-4 w-4 shrink-0 transition-transform group-hover:scale-105',
+                            isActive ? 'text-white' : 'text-foreground-muted group-hover:text-foreground'
+                          )}
+                        />
                         <span className="truncate">{item.label}</span>
-                      </div>
+                      </Link>
                     )
-                  }
-
-                  return (
-                    <Link
-                      key={item.label}
-                      to={item.path}
-                      className={cn(
-                        'flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors',
-                        isActive
-                          ? 'bg-primary text-white shadow-xs'
-                          : 'text-text-muted hover:bg-page hover:text-text'
-                      )}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </Link>
-                  )
-                })}
+                  })}
+                </div>
               </div>
             ))}
           </div>
         </div>
       </aside>
 
-      {/* Main Content Area with Top Navbar */}
-      <div className="ml-[260px] flex-1 min-h-screen flex flex-col bg-page">
+      {/* Main Content Area */}
+      <div className="flex-1 ml-[260px] flex flex-col min-w-0">
         <TopNavbar
           admin={admin}
           onOpenChangePassword={() => setIsChangePasswordOpen(true)}
           onOpenSignOut={() => setIsSignOutModalOpen(true)}
+          onSignOutClick={() => setIsSignOutModalOpen(true)}
         />
-        <main className="flex-1">
+        <main className="flex-1 min-w-0 p-6">
           <Outlet />
         </main>
       </div>
 
+      {/* Modals */}
       <ChangePasswordModal
         isOpen={isChangePasswordOpen}
         onClose={() => setIsChangePasswordOpen(false)}
@@ -169,39 +180,29 @@ export function AppShell() {
 
       <Modal
         isOpen={isSignOutModalOpen}
-        onClose={() => {
-          if (!logoutMutation.isPending) {
-            setIsSignOutModalOpen(false)
-          }
-        }}
+        onClose={() => setIsSignOutModalOpen(false)}
         title="Sign Out Confirmation"
-        description="Are you sure you want to sign out?"
       >
-        <div className="space-y-4 pt-2">
-          <p className="text-sm text-text-muted">
-            You will need to sign in again to access the operations dashboard.
+        <div className="space-y-4">
+          <p className="text-sm text-foreground-muted">
+            Are you sure you want to sign out of the HireD Operations Console?
           </p>
-
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
+          <div className="flex justify-end gap-3 pt-2">
             <Button
               type="button"
               variant="secondary"
               onClick={() => setIsSignOutModalOpen(false)}
-              disabled={logoutMutation.isPending}
             >
               Cancel
             </Button>
             <Button
               type="button"
-              variant="danger"
+              variant="primary"
               onClick={() => {
-                logoutMutation.mutate(undefined, {
-                  onSettled: () => {
-                    setIsSignOutModalOpen(false)
-                  },
-                })
+                setIsSignOutModalOpen(false)
+                logoutMutation.mutate()
               }}
-              loading={logoutMutation.isPending}
+              disabled={logoutMutation.isPending}
             >
               Confirm Sign Out
             </Button>

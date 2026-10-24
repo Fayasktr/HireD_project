@@ -1,0 +1,63 @@
+import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
+import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
+import 'package:driver_app/features/onboardings/domain/entities/vehicle_details.dart';
+import 'package:driver_app/features/onboardings/domain/repositories/onboarding_profile_repository.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/resolve_profile_driver_name_usecase.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart';
+
+class _FakeProfileRepository implements OnboardingProfileRepository {
+  String? name = 'Repo Name';
+
+  @override
+  Future<String?> readDriverName() async => name;
+
+  @override
+  Future<Either<Failure, Unit>> uploadProfilePicture(
+    PickedDocumentImage image,
+  ) =>
+      Future.value(const Right(unit));
+
+  @override
+  Future<bool> isProfilePictureUploaded() async => false;
+
+  @override
+  Future<void> setProfilePictureUploaded({required bool value}) async {}
+
+  @override
+  Future<Either<Failure, Unit>> saveVehicleDetails(VehicleDetails details) =>
+      Future.value(const Right(unit));
+
+  @override
+  Future<Either<Failure, Unit>> saveOperatingLocation(
+    OperatingLocation location,
+  ) =>
+      Future.value(const Right(unit));
+}
+
+void main() {
+  late _FakeProfileRepository repository;
+  late ResolveProfileDriverNameUseCase useCase;
+
+  setUp(() {
+    repository = _FakeProfileRepository();
+    useCase = ResolveProfileDriverNameUseCase(repository);
+  });
+
+  test('prefers a non-empty preferredName over repository', () async {
+    final name = await useCase(preferredName: '  Preferred  ');
+    expect(name, 'Preferred');
+  });
+
+  test('falls back to repository when preferredName is blank', () async {
+    final name = await useCase(preferredName: '   ');
+    expect(name, 'Repo Name');
+  });
+
+  test('returns null when neither preferred nor repository has a name', () async {
+    repository.name = null;
+    final name = await useCase();
+    expect(name, isNull);
+  });
+}

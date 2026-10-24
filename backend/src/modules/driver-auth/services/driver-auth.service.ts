@@ -1,13 +1,13 @@
-import argon2 from 'argon2';
 import { randomUUID } from 'node:crypto';
-import { twilioClient } from '../../../config/twilio.config.js';
-import { env } from '../../../config/env.config.js';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { IPasswordHasher, argon2PasswordHasher } from '../../../shared/security/index.js';
 import { DriverRecord, IDriverAuthRepository } from '../repositories/driver-auth.repository.js';
 import { DriverLoginDto, DriverProfile, DriverRegistrationResult, DriverSessionResult, RefreshDriverTokenDto, RegisterDriverDto, ResetDriverPasswordDto, VerifyDriverPasswordResetOtpDto, VerifyOtpDto } from '../types/driver-auth.types.js';
 import { OnboardingTokenIssuer, onboardingTokenService } from '../../driver-onboarding/services/onboarding-token.service.js';
 import { DriverTokenService, driverTokenService } from './driver-token.service.js';
-import { DriverPasswordResetTokenService, driverPasswordResetTokenService } from './driver-password-reset-token.service.js';
+import { DriverPasswordResetService, IDriverPasswordResetService } from './driver-password-reset.service.js';
+import { DriverSessionIssuer, DriverSessionService } from './driver-session.service.js';
+import { createPhoneOtpVerifier, IPhoneOtpVerifier } from './phone-otp.verifier.js';
 
 export interface IDriverAuthService {
   sendOtp(phone: string): Promise<void>;
@@ -21,78 +21,71 @@ export interface IDriverAuthService {
   logout(dto: RefreshDriverTokenDto): Promise<void>;
   getProfile(driverId: string): Promise<DriverProfile>;
 }
+
 export class DriverAuthService implements IDriverAuthService {
+  private readonly sessionIssuer: DriverSessionIssuer;
+  private readonly passwordResetService: IDriverPasswordResetService;
+
   constructor(
     private readonly repository: IDriverAuthRepository,
     private readonly tokenIssuer: OnboardingTokenIssuer = onboardingTokenService,
     private readonly tokenService: DriverTokenService = driverTokenService,
-    private readonly passwordResetTokenService: DriverPasswordResetTokenService = driverPasswordResetTokenService,
-  ) { }
+    private readonly otpVerifier: IPhoneOtpVerifier = createPhoneOtpVerifier(),
+    private readonly passwordHasher: IPasswordHasher = argon2PasswordHasher,
+    sessionIssuer?: DriverSessionIssuer,
+    passwordResetService?: IDriverPasswordResetService,
+  ) {
+    this.sessionIssuer = sessionIssuer ?? new DriverSessionService(repository, tokenService);
+    this.passwordResetService = passwordResetService ?? new DriverPasswordResetService(
+      repository,
+      this.otpVerifier,
+      passwordHasher,
+    );
+  }
+
   async sendOtp(phone: string): Promise<void> {
     const normalizedPhone = phone.trim();
     // Registration OTPs must not be sent to an already registered driver.
     if (await this.repository.findByPhone(normalizedPhone)) {
       throw new ConflictError('A driver with this phone already exists');
     }
-
-    // Local development uses the fixed OTP below and must never contact Twilio.
-    if (env.NODE_ENV === 'development') return;
-
-    await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verifications.create({ to: normalizedPhone, channel: 'sms' });
+    await this.otpVerifier.send(normalizedPhone);
   }
+
   async verifyOtp(dto: VerifyOtpDto): Promise<void> {
-    if (env.NODE_ENV === 'development') {
-      if (dto.otp !== '123456') throw new ConflictError('Invalid development phone OTP');
-      return;
-    }
+    await this.otpVerifier.check(dto.phone.trim(), dto.otp);
+  }
 
-    const check = await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verificationChecks.create({ to: dto.phone.trim(), code: dto.otp });
-    if (check.status !== 'approved') throw new ConflictError('Invalid or expired phone OTP');
-  }
   async sendPasswordResetOtp(phone: string): Promise<void> {
-    const normalizedPhone = phone.trim();
-    // Deliberately return success for unknown phones so this endpoint cannot
-    // be used to discover which phone numbers belong to drivers.
-    if (!await this.repository.findByPhone(normalizedPhone)) return;
-    if (env.NODE_ENV === 'development') return;
-    await twilioClient.verify.v2.services(env.TWILIO_VERIFY_SERVICE_SID).verifications.create({ to: normalizedPhone, channel: 'sms' });
+    return this.passwordResetService.sendOtp(phone);
   }
+
   async verifyPasswordResetOtp(dto: VerifyDriverPasswordResetOtpDto): Promise<{ resetToken: string }> {
-    const phone = dto.phone.trim();
-    const driver = await this.repository.findByPhone(phone);
-    if (!driver) throw new UnauthorizedError('Invalid or expired phone OTP');
-    if (driver.status === 'SUSPENDED') throw new ForbiddenError('Driver account is suspended');
-    await this.verifyOtp({ phone, otp: dto.otp });
-    return { resetToken: await this.passwordResetTokenService.issue(driver.id, driver.passwordHash) };
+    return this.passwordResetService.verifyOtp(dto);
   }
+
   async resetPassword(dto: ResetDriverPasswordDto): Promise<void> {
-    const verified = await this.passwordResetTokenService.verify(dto.resetToken);
-    const driver = await this.repository.findById(verified.driverId);
-    if (!driver || !this.passwordResetTokenService.matchesPasswordHash(verified.passwordHash, driver.passwordHash)) {
-      throw new UnauthorizedError('Invalid or expired password reset token');
-    }
-    if (driver.status === 'SUSPENDED') throw new ForbiddenError('Driver account is suspended');
-    const passwordHash = await argon2.hash(dto.newPassword, { type: argon2.argon2id });
-    await this.repository.updatePassword(driver.id, passwordHash);
-    // A password reset ends every pre-existing session, including a stolen one.
-    await this.repository.revokeAllRefreshTokens(driver.id);
+    return this.passwordResetService.resetPassword(dto);
   }
+
   async register(dto: RegisterDriverDto): Promise<DriverRegistrationResult> {
     await this.verifyOtp({ phone: dto.phone, otp: dto.otp });
     // Normalize contact details before checking for duplicates.
     const email = dto.email.toLowerCase().trim(); const phone = dto.phone.trim();
     if (await this.repository.findByEmailOrPhone(email, phone)) throw new ConflictError('A driver with this email or phone already exists');
     // Argon2id protects passwords against modern cracking hardware.
-    const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
+    const passwordHash = await this.passwordHasher.hash(dto.password);
     const driver = await this.repository.createDriver({ ...dto, email, phone, passwordHash, driverCode: `DRV-${randomUUID().slice(0, 8).toUpperCase()}` });
     return { driverId: driver.id, status: 'PENDING', nextStep: 'LOCATION', onboardingToken: await this.tokenIssuer.issue(driver.id) };
   }
+
   async login(dto: DriverLoginDto, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult> {
     const driver = await this.repository.findByEmail(dto.email.toLowerCase().trim());
-    if (!driver || !(await argon2.verify(driver.passwordHash, dto.password))) throw new UnauthorizedError('Invalid email or password');
+    if (!driver || !(await this.passwordHasher.verify(driver.passwordHash, dto.password))) throw new UnauthorizedError('Invalid email or password');
     if (driver.status === 'SUSPENDED') throw new ForbiddenError('Driver account is suspended');
-    return this.issueSession(driver, ipAddress, userAgent);
+    return this.buildSession(driver, ipAddress, userAgent);
   }
+
   async refresh(dto: RefreshDriverTokenDto, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult> {
     const driverId = await this.tokenService.verifyRefreshToken(dto.refreshToken);
     const tokenHash = this.tokenService.hashRefreshToken(dto.refreshToken);
@@ -102,26 +95,27 @@ export class DriverAuthService implements IDriverAuthService {
     }
     if (persistedToken.driver.status === 'SUSPENDED') throw new ForbiddenError('Driver account is suspended');
     if (!(await this.repository.revokeRefreshToken(tokenHash))) throw new UnauthorizedError('Invalid or expired refresh token');
-    return this.issueSession({ ...persistedToken.driver, passwordHash: '' }, ipAddress, userAgent);
+    return this.buildSession({ ...persistedToken.driver, passwordHash: '' }, ipAddress, userAgent);
   }
+
   async logout(dto: RefreshDriverTokenDto): Promise<void> {
     await this.repository.revokeRefreshToken(this.tokenService.hashRefreshToken(dto.refreshToken));
   }
+
   async getProfile(driverId: string): Promise<DriverProfile> {
     const driver = await this.repository.findProfileById(driverId);
     if (!driver) throw new NotFoundError('Driver', driverId);
     if (driver.status === 'SUSPENDED') throw new ForbiddenError('Driver account is suspended');
     return driver;
   }
-  private async issueSession(driver: DriverRecord, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult> {
-    const accessToken = await this.tokenService.issueAccessToken(driver.id, driver.status);
-    const refresh = await this.tokenService.issueRefreshToken(driver.id);
-    await this.repository.createRefreshToken(driver.id, this.tokenService.hashRefreshToken(refresh.token), refresh.expiresAt, ipAddress, userAgent);
+
+  private async buildSession(driver: DriverRecord, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult> {
+    const { accessToken, refreshToken } = await this.sessionIssuer.issue(driver.id, driver.status, ipAddress, userAgent);
     const pendingOnboarding = driver.status === 'PENDING_ONBOARDING' || driver.status === 'PENDING_REVIEW';
     return {
       driver: { id: driver.id, phone: driver.phone, status: driver.status },
       accessToken,
-      refreshToken: refresh.token,
+      refreshToken,
       ...(pendingOnboarding ? { onboardingToken: await this.tokenIssuer.issue(driver.id) } : {}),
     };
   }

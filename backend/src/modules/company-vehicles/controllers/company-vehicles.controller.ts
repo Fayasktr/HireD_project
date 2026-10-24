@@ -1,11 +1,11 @@
 import { Request, Response } from 'express';
 import { UnauthorizedError } from '../../../shared/errors/app.error.js';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
-import { CompanyVehiclesService } from '../services/company-vehicles.service.js';
+import { ICompanyVehiclesService } from '../services/company-vehicles.service.js';
 import { CreateCompanyVehicleDto, ListCompanyVehiclesQuery, UpdateCompanyVehicleDto } from '../types/company-vehicles.types.js';
 
 export class CompanyVehiclesController {
-  constructor(private readonly service: CompanyVehiclesService) {}
+  constructor(private readonly service: ICompanyVehiclesService) {}
 
   async create(req: Request, res: Response): Promise<void> {
     const companyId = res.locals.companyId as string | undefined;

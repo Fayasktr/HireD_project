@@ -1,6 +1,7 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
 import 'package:driver_app/features/profile/data/repositories/driver_profile_repository_impl.dart';
+import 'package:driver_app/features/profile/domain/entities/bank_account_update.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fakes.dart';
@@ -105,6 +106,66 @@ void main() {
       final result = await repository.getVehicleProfile();
 
       expect(result.fold((f) => f, (_) => null), isA<UnauthorizedFailure>());
+    });
+  });
+
+  group('getBankDetails', () {
+    test('should return masked bank details when remote succeeds', () async {
+      final result = await repository.getBankDetails();
+
+      expect(result.isRight(), isTrue);
+      expect(remote.bankCalls, 1);
+      result.fold(
+        (_) => fail('expected success'),
+        (bank) {
+          expect(bank.accountNumberMasked, 'XXXXXXXX9012');
+          expect(bank.ifscCode, 'SBIN0001234');
+          expect(bank.passbookImageUrl, isNotNull);
+        },
+      );
+    });
+
+    test('should map NotFoundException to NotFoundFailure', () async {
+      remote.error = notFoundError('Bank details missing');
+
+      final result = await repository.getBankDetails();
+
+      expect(result.fold((f) => f, (_) => null), isA<NotFoundFailure>());
+    });
+
+    test('should map NetworkException to NetworkFailure', () async {
+      remote.error = networkError();
+
+      final result = await repository.getBankDetails();
+
+      expect(result.fold((f) => f, (_) => null), isA<NetworkFailure>());
+    });
+  });
+
+  group('updateBankDetails', () {
+    const update = BankAccountUpdate(
+      accountHolderName: 'Ravi Kumar',
+      accountNumber: '123456789012',
+      ifscCode: 'SBIN0001234',
+    );
+
+    test('should PUT then re-GET masked bank details', () async {
+      final result = await repository.updateBankDetails(update);
+
+      expect(result.isRight(), isTrue);
+      expect(remote.updateBankCalls, 1);
+      expect(remote.bankCalls, 1);
+      expect(remote.lastUpdatedAccount, '123456789012');
+      expect(remote.lastUpdatedIfsc, 'SBIN0001234');
+      expect(remote.lastAccessToken, 'test-access-token');
+    });
+
+    test('should map ConflictException to ConflictFailure', () async {
+      remote.error = conflictError();
+
+      final result = await repository.updateBankDetails(update);
+
+      expect(result.fold((f) => f, (_) => null), isA<ConflictFailure>());
     });
   });
 

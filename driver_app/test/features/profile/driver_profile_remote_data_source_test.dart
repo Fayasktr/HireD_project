@@ -85,6 +85,104 @@ void main() {
     });
   });
 
+  group('DriverProfileRemoteDataSourceImpl getBankDetails', () {
+    test('should parse masked payout bank details', () async {
+      http.Request? captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'message': 'OK',
+            'data': {
+              'accountHolderName': 'Ravi Kumar',
+              'accountNumberMasked': 'XXXXXXXX9012',
+              'ifscCode': 'SBIN0001234',
+              'passbookImageUrl': 'https://signed-download-url.example/...',
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final bank = await DriverProfileRemoteDataSourceImpl(client: client)
+          .getBankDetails(accessToken: 'token-1');
+
+      expect(bank.accountHolderName, 'Ravi Kumar');
+      expect(bank.accountNumberMasked, 'XXXXXXXX9012');
+      expect(bank.ifscCode, 'SBIN0001234');
+      expect(
+        bank.passbookImageUrl,
+        'https://signed-download-url.example/...',
+      );
+      expect(captured!.url.path, endsWith('/driver/me/bank'));
+      expect(captured!.headers['Authorization'], 'Bearer token-1');
+    });
+  });
+
+  group('DriverProfileRemoteDataSourceImpl updateBankDetails', () {
+    test('should PUT account fields with bearer token', () async {
+      http.Request? captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'message': 'OK',
+            'data': {
+              'accountHolderName': 'Ravi Kumar',
+              'accountNumberMasked': 'XXXXXXXX9012',
+              'ifscCode': 'SBIN0001234',
+              'passbookImageUrl': null,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final bank = await DriverProfileRemoteDataSourceImpl(client: client)
+          .updateBankDetails(
+        accessToken: 'token-1',
+        accountHolderName: 'Ravi Kumar',
+        accountNumber: '123456789012',
+        ifscCode: 'SBIN0001234',
+      );
+
+      expect(bank.accountHolderName, 'Ravi Kumar');
+      expect(bank.ifscCode, 'SBIN0001234');
+      expect(captured!.method, 'PUT');
+      expect(captured!.url.path, endsWith('/driver/me/bank'));
+      expect(captured!.headers['Authorization'], 'Bearer token-1');
+      final body = jsonDecode(captured!.body) as Map<String, dynamic>;
+      expect(body['accountHolderName'], 'Ravi Kumar');
+      expect(body['accountNumber'], '123456789012');
+      expect(body['ifscCode'], 'SBIN0001234');
+    });
+
+    test('should throw ConflictException on 409', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({'message': 'Account already linked'}),
+          409,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      expect(
+        () => DriverProfileRemoteDataSourceImpl(client: client)
+            .updateBankDetails(
+          accessToken: 'token-1',
+          accountHolderName: 'Ravi Kumar',
+          accountNumber: '123456789012',
+          ifscCode: 'SBIN0001234',
+        ),
+        throwsA(isA<ConflictException>()),
+      );
+    });
+  });
+
   group('DriverProfileRemoteDataSourceImpl getVehicleProfile', () {
     test('should parse location and vehicle including null fields', () async {
       http.Request? captured;

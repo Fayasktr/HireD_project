@@ -3,11 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { prisma as defaultPrisma } from '../../../shared/database/prisma.js';
 import { CompanyVehicleRecord, CreateCompanyVehicleDto, ListCompanyVehiclesQuery, UpdateCompanyVehicleDto } from '../types/company-vehicles.types.js';
 
+export type CompanyVehicleDeletionResult = 'deleted' | 'not_found' | 'active_trip';
+
 export interface ICompanyVehiclesRepository {
   create(companyId: string, vehicle: CreateCompanyVehicleDto): Promise<CompanyVehicleRecord>;
   findByCompanyId(companyId: string, query: ListCompanyVehiclesQuery): Promise<{ items: CompanyVehicleRecord[]; total: number }>;
   update(companyId: string, id: string, vehicle: UpdateCompanyVehicleDto): Promise<CompanyVehicleRecord | null>;
-  softDelete(companyId: string, id: string): Promise<boolean>;
+  softDelete(companyId: string, id: string): Promise<CompanyVehicleDeletionResult>;
 }
 
 /** Narrow dependency used by other modules that only need vehicle lookup. */
@@ -125,13 +127,35 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
     return rows[0] ? this.toRecord(rows[0]) : null;
   }
 
-  async softDelete(companyId: string, id: string): Promise<boolean> {
-    const rows = await this.db.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-      UPDATE "company_vehicles"
-      SET "deleted_at" = CURRENT_TIMESTAMP, "updated_at" = CURRENT_TIMESTAMP
-      WHERE "id" = ${id}::uuid AND "company_id" = ${companyId}::uuid AND "deleted_at" IS NULL
-      RETURNING "id"
+  async softDelete(companyId: string, id: string): Promise<CompanyVehicleDeletionResult> {
+    const [result] = await this.db.$queryRaw<Array<{ exists: boolean; hasActiveTrip: boolean; deleted: boolean }>>(Prisma.sql`
+      WITH target AS (
+        SELECT
+          "id",
+          EXISTS (
+            SELECT 1
+            FROM "orders"
+            INNER JOIN "trips" ON "trips"."order_id" = "orders"."id"
+            WHERE "orders"."vehicle_id" = "company_vehicles"."id"
+              AND "trips"."status" IN ('ASSIGNED'::"TripStatus", 'ONGOING'::"TripStatus")
+          ) AS "hasActiveTrip"
+        FROM "company_vehicles"
+        WHERE "id" = ${id}::uuid AND "company_id" = ${companyId}::uuid AND "deleted_at" IS NULL
+      ), updated AS (
+        UPDATE "company_vehicles"
+        SET "deleted_at" = CURRENT_TIMESTAMP, "updated_at" = CURRENT_TIMESTAMP
+        FROM target
+        WHERE "company_vehicles"."id" = target."id" AND NOT target."hasActiveTrip"
+        RETURNING "company_vehicles"."id"
+      )
+      SELECT
+        EXISTS (SELECT 1 FROM target) AS "exists",
+        COALESCE((SELECT "hasActiveTrip" FROM target), false) AS "hasActiveTrip",
+        EXISTS (SELECT 1 FROM updated) AS "deleted"
     `);
-    return rows.length > 0;
+
+    if (!result?.exists) return 'not_found';
+    if (result.hasActiveTrip) return 'active_trip';
+    return result.deleted ? 'deleted' : 'not_found';
   }
 }

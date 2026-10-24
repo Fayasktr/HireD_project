@@ -37,8 +37,8 @@ void main() {
         getResult: const Right(DriverOnlineStatus(isOnline: true)),
       );
       final controller = OnlineStatusController(
-        getOnlineStatus: GetOnlineStatusUseCase(repo),
-        updateOnlineStatus: UpdateOnlineStatusUseCase(repo),
+        GetOnlineStatusUseCase(repo),
+        UpdateOnlineStatusUseCase(repo),
       );
 
       await controller.load();
@@ -58,8 +58,8 @@ void main() {
         ),
       );
       final controller = OnlineStatusController(
-        getOnlineStatus: GetOnlineStatusUseCase(repo),
-        updateOnlineStatus: UpdateOnlineStatusUseCase(repo),
+        GetOnlineStatusUseCase(repo),
+        UpdateOnlineStatusUseCase(repo),
       );
       await controller.load();
 
@@ -79,8 +79,8 @@ void main() {
         getResult: const Right(DriverOnlineStatus(isOnline: false)),
       );
       final controller = OnlineStatusController(
-        getOnlineStatus: GetOnlineStatusUseCase(repo),
-        updateOnlineStatus: UpdateOnlineStatusUseCase(repo),
+        GetOnlineStatusUseCase(repo),
+        UpdateOnlineStatusUseCase(repo),
       );
       await controller.load();
 

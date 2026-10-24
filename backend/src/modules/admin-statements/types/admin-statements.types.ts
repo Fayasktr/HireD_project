@@ -12,7 +12,7 @@ import { Request, Response, NextFunction } from 'express';
 // Enums & Literals
 // ------------------------------------------------------------------------------
 
-export type StatementStatus = 'DRAFT' | 'PENDING_VERIFICATION' | 'VERIFIED' | 'PUBLISHED';
+export type StatementStatus = 'DRAFT' | 'PENDING_VERIFICATION' | 'VERIFIED' | 'PUBLISHED' | 'PAID';
 
 export type VerificationAction = 'APPROVE' | 'REJECT';
 
@@ -35,6 +35,12 @@ export interface StatementEntity {
   verifierAdminId: string | null;
   secondVerifiedAt: Date | null;
   publishedAt: Date | null;
+  utrNumber?: string | null;
+  paymentDate?: Date | null;
+  bankName?: string | null;
+  amountPaid?: string | null;
+  settledAt?: Date | null;
+  settledByAdminId?: string | null;
   notes: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -57,17 +63,26 @@ export interface StatementLineItemEntity {
   createdAt: Date;
 }
 
+/**
+ * Raw persisted trip fields eligible for billing.
+ * Amount/split resolution belongs to StatementBillingCalculator — not the repository.
+ */
 export interface EligibleTripEntity {
   id: string;
   code: string;
   driverId: string;
   driverName: string;
   driverCode: string;
-  tripAmount: string;
-  driverSplitPercent: string;
-  companySplitPercent: string;
-  companyShareAmount: string;
-  walletCreditAmount: string;
+  /** Raw trip.tripAmount from DB; null when unset */
+  tripAmount: string | null;
+  /** Raw trip.driverSplitPercent; null when unset */
+  driverSplitPercent: string | null;
+  /** Raw trip.companySplitPercent; null when unset */
+  companySplitPercent: string | null;
+  /** Raw trip.companyShareAmount; null when unset */
+  companyShareAmount: string | null;
+  /** Raw trip.walletCreditAmount; null when unset */
+  walletCreditAmount: string | null;
   completedAt: Date;
 }
 
@@ -116,6 +131,14 @@ export interface PublishStatementDto {
   notes?: string;
 }
 
+export interface SettleBankPaymentDto {
+  utrNumber: string;
+  paymentDate: string;
+  bankName: string;
+  amountPaid: number;
+  notes?: string;
+}
+
 export interface ListLineItemsQueryDto {
   page?: number;
   limit?: number;
@@ -143,6 +166,13 @@ export interface StatementSummaryDto {
   firstVerifiedAt: string | null;
   secondVerifiedAt: string | null;
   publishedAt: string | null;
+  utrNumber: string | null;
+  paymentDate: string | null;
+  bankName: string | null;
+  amountPaid: number | null;
+  settledAt: string | null;
+  settledByAdminId: string | null;
+  settledByAdminEmail?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -231,6 +261,17 @@ export interface UpdateStatementStatusInput {
   notes?: string;
 }
 
+export interface SettleBankPaymentInput {
+  status: 'PAID';
+  utrNumber: string;
+  paymentDate: Date;
+  bankName: string;
+  amountPaid: string;
+  settledAt: Date;
+  settledByAdminId: string;
+  notes?: string;
+}
+
 export interface StatementDetailWithRelations extends StatementEntity {
   company: {
     id: string;
@@ -247,6 +288,10 @@ export interface StatementDetailWithRelations extends StatementEntity {
     id: string;
     email: string;
   } | null;
+  settledByAdmin?: {
+    id: string;
+    email: string;
+  } | null;
   lineItems: StatementLineItemEntity[];
 }
 
@@ -257,6 +302,7 @@ export interface StatementDetailWithRelations extends StatementEntity {
 export interface IAdminStatementsRepository {
   findByCompanyAndMonth(companyId: string, month: string): Promise<StatementEntity | null>;
   findById(id: string): Promise<StatementDetailWithRelations | null>;
+  findByUtrNumber(utrNumber: string): Promise<StatementEntity | null>;
   findCompanyById(companyId: string): Promise<CompanyBillingInfoEntity | null>;
   findEligibleTripsForBilling(
     companyId: string,
@@ -266,6 +312,7 @@ export interface IAdminStatementsRepository {
   ): Promise<EligibleTripEntity[]>;
   createDraftWithLineItems(input: CreateStatementDraftInput): Promise<StatementDetailWithRelations>;
   updateStatus(id: string, input: UpdateStatementStatusInput): Promise<StatementDetailWithRelations>;
+  settleBankPayment(id: string, input: SettleBankPaymentInput): Promise<StatementDetailWithRelations>;
   list(query: ListStatementsQueryDto): Promise<{
     statements: StatementDetailWithRelations[];
     total: number;
@@ -284,6 +331,7 @@ export interface IAdminStatementsService {
   signOffStatement(id: string, creatorAdminId: string, dto: SignOffStatementDto): Promise<StatementDetailDto>;
   verifyStatement(id: string, verifierAdminId: string, dto: VerifyStatementDto): Promise<StatementDetailDto>;
   publishStatement(id: string, adminId: string, dto: PublishStatementDto): Promise<PublishStatementResultDto>;
+  settleBankPayment(id: string, adminId: string, dto: SettleBankPaymentDto): Promise<StatementDetailDto>;
 }
 
 export interface IAdminStatementsController {
@@ -294,4 +342,5 @@ export interface IAdminStatementsController {
   signOffStatement(req: Request, res: Response, next: NextFunction): Promise<void>;
   verifyStatement(req: Request, res: Response, next: NextFunction): Promise<void>;
   publishStatement(req: Request, res: Response, next: NextFunction): Promise<void>;
+  settleBankPayment(req: Request, res: Response, next: NextFunction): Promise<void>;
 }

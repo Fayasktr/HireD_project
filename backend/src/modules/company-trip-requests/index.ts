@@ -15,7 +15,9 @@ export * from './repositories/company-trip-requests.repository.js';
 export * from './services/company-trip-requests.service.js';
 export * from './services/order-code.service.js';
 export * from './services/trip-request-schedule.service.js';
+export * from './services/trip-request-mutation.policy.js';
 export * from './controllers/company-trip-requests.controller.js';
+export * from './middlewares/company-tenant.middleware.js';
 export * from './routes/company-trip-requests.routes.js';
 
 export interface CompanyTripRequestsModule {

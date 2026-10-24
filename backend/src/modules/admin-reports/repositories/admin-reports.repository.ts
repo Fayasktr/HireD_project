@@ -3,6 +3,10 @@
  * Admin Reports Repository Implementation
  * File: src/modules/admin-reports/repositories/admin-reports.repository.ts
  * Architectural Blueprint: Section 4
+ *
+ * TODO (perf): Push report aggregations into SQL (GROUP BY / COUNT / SUM) instead
+ * of fetching full entity graphs for in-memory aggregation. Deferred to keep
+ * current report numbers and pagination stable while the service layer is split.
  * ==============================================================================
  */
 

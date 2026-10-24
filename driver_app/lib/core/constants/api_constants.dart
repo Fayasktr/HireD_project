@@ -36,6 +36,17 @@ class ApiConstants {
   /// `PUT /driver-onboarding/profile/location`
   static const String onboardingLocation = '$driverOnboarding/profile/location';
 
+  /// `PUT /driver-onboarding/profile/bank`
+  static const String onboardingBank = '$driverOnboarding/profile/bank';
+
+  /// `POST /driver-onboarding/profile/bank/passbook/upload-url`
+  static const String onboardingBankPassbookUploadUrl =
+      '$onboardingBank/passbook/upload-url';
+
+  /// `POST /driver-onboarding/profile/bank/passbook/complete`
+  static const String onboardingBankPassbookComplete =
+      '$onboardingBank/passbook/complete';
+
   /// `POST /driver-onboarding/documents/{type}/upload-url`
   static String documentUploadUrl(String documentType) =>
       '$driverOnboarding/documents/$documentType/upload-url';
@@ -66,12 +77,23 @@ class ApiConstants {
   /// `GET /driver/me/vehicle`
   static const String driverVehicle = '$driverMe/vehicle';
 
+  /// `GET /driver/me/bank` — payout account + passbook for the profile screen.
+  static const String driverBank = '$driverMe/bank';
+
   /// `GET /driver/me/documents`
   static const String driverDocuments = '$driverMe/documents';
 
   /// `GET /driver/me/documents/{type}` — `PCC` | `PAN` | `AADHAAR` | `DRIVING_LICENCE`
   static String driverDocumentByType(String documentType) =>
       '$driverDocuments/$documentType';
+
+  /// `POST /driver/me/profile-picture/upload-url`
+  static const String driverProfilePictureUploadUrl =
+      '$driverMe/profile-picture/upload-url';
+
+  /// `POST /driver/me/profile-picture/complete`
+  static const String driverProfilePictureComplete =
+      '$driverMe/profile-picture/complete';
 
   /// `GET` / `PUT /driver/me/online-status` — Trips home Online/Offline toggle.
   static const String driverOnlineStatus = '$driverMe/online-status';

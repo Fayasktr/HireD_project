@@ -9,6 +9,9 @@ import 'package:driver_app/shared/widgets/check_badge.dart';
 import 'package:flutter/material.dart';
 
 /// Lists every document with local / upload status for the consent screen.
+///
+/// Each row listens to the controller and only rebuilds when that document's
+/// phase or local-image readiness changes.
 class ConsentDocumentsCard extends StatelessWidget {
   const ConsentDocumentsCard({super.key, required this.controller});
 
@@ -37,11 +40,7 @@ class ConsentDocumentsCard extends StatelessWidget {
             for (final type in DocumentType.values) ...[
               if (type.index > 0)
                 const Divider(height: 1, color: AppColors.divider),
-              _DocumentRow(
-                name: OnboardingStrings.documentName(type),
-                phase: controller.phaseFor(type),
-                hasLocalImage: controller.isComplete(type),
-              ),
+              _DocumentRow(type: type, controller: controller),
             ],
           ],
         ),
@@ -50,47 +49,74 @@ class ConsentDocumentsCard extends StatelessWidget {
   }
 }
 
-class _DocumentRow extends StatelessWidget {
+class _DocumentRow extends StatefulWidget {
   const _DocumentRow({
-    required this.name,
-    required this.phase,
-    required this.hasLocalImage,
+    required this.type,
+    required this.controller,
   });
 
-  final String name;
-  final DocumentUploadPhase phase;
-  final bool hasLocalImage;
+  final DocumentType type;
+  final DocumentOnboardingController controller;
+
+  @override
+  State<_DocumentRow> createState() => _DocumentRowState();
+}
+
+class _DocumentRowState extends State<_DocumentRow> {
+  late DocumentUploadPhase _phase;
+  late bool _hasLocalImage;
+
+  @override
+  void initState() {
+    super.initState();
+    _readState();
+    widget.controller.addListener(_onControllerChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _DocumentRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      widget.controller.addListener(_onControllerChanged);
+      _syncIfChanged();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _readState() {
+    _phase = widget.controller.phaseFor(widget.type);
+    _hasLocalImage = widget.controller.hasAllSidesSelected(widget.type);
+  }
+
+  void _onControllerChanged() => _syncIfChanged();
+
+  void _syncIfChanged() {
+    final phase = widget.controller.phaseFor(widget.type);
+    final hasLocal = widget.controller.hasAllSidesSelected(widget.type);
+    if (phase == _phase && hasLocal == _hasLocalImage) return;
+    setState(() {
+      _phase = phase;
+      _hasLocalImage = hasLocal;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final isUploading = phase == DocumentUploadPhase.uploading;
-    final isUploaded = phase == DocumentUploadPhase.uploaded;
-    final isFailed = phase == DocumentUploadPhase.failed;
-
     return SizedBox(
       height: AppDimensions.documentRowHeight,
       child: Row(
         children: [
-          if (isUploading)
-            const SizedBox.square(
-              dimension: AppDimensions.checkBadgeSize,
-              child: Padding(
-                padding: EdgeInsets.all(2),
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            )
-          else
-            CheckBadge(
-              color: isUploaded
-                  ? AppColors.success
-                  : (hasLocalImage
-                      ? AppColors.success
-                      : AppColors.borderStrong),
-            ),
+          _DocumentStatusIcon(phase: _phase, hasLocalImage: _hasLocalImage),
           const SizedBox(width: AppDimensions.space12),
           Expanded(
             child: Text(
-              name,
+              OnboardingStrings.documentName(widget.type),
               style: AppTextStyles.bodyMedium(
                 color: AppColors.onSurface,
                 fontWeight: FontWeight.w500,
@@ -98,14 +124,11 @@ class _DocumentRow extends StatelessWidget {
             ),
           ),
           Text(
-            _statusLabel(
-              isUploading: isUploading,
-              isUploaded: isUploaded,
-              isFailed: isFailed,
-              hasLocalImage: hasLocalImage,
-            ),
+            _statusLabel(_phase, _hasLocalImage),
             style: AppTextStyles.caption(
-              color: isFailed ? AppColors.errorText : AppColors.textSecondary,
+              color: _phase == DocumentUploadPhase.failed
+                  ? AppColors.errorText
+                  : AppColors.textSecondary,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -114,16 +137,105 @@ class _DocumentRow extends StatelessWidget {
     );
   }
 
-  String _statusLabel({
-    required bool isUploading,
-    required bool isUploaded,
-    required bool isFailed,
-    required bool hasLocalImage,
-  }) {
-    if (isUploading) return OnboardingStrings.documentUploading;
-    if (isUploaded) return OnboardingStrings.documentUploaded;
-    if (isFailed) return OnboardingStrings.documentUploadFailed;
-    if (hasLocalImage) return OnboardingStrings.documentReady;
-    return OnboardingStrings.documentMissing;
+  static String _statusLabel(DocumentUploadPhase phase, bool hasLocalImage) {
+    switch (phase) {
+      case DocumentUploadPhase.uploading:
+        return OnboardingStrings.documentUploading;
+      case DocumentUploadPhase.uploaded:
+        return OnboardingStrings.documentUploaded;
+      case DocumentUploadPhase.failed:
+        return OnboardingStrings.documentUploadFailed;
+      case DocumentUploadPhase.idle:
+        return hasLocalImage
+            ? OnboardingStrings.documentReady
+            : OnboardingStrings.documentMissing;
+    }
+  }
+}
+
+/// Leading status glyph for one consent document row.
+class _DocumentStatusIcon extends StatelessWidget {
+  const _DocumentStatusIcon({
+    required this.phase,
+    required this.hasLocalImage,
+  });
+
+  final DocumentUploadPhase phase;
+  final bool hasLocalImage;
+
+  @override
+  Widget build(BuildContext context) {
+    switch (phase) {
+      case DocumentUploadPhase.uploading:
+        return const SizedBox.square(
+          dimension: AppDimensions.checkBadgeSize,
+          child: Padding(
+            padding: EdgeInsets.all(2),
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        );
+      case DocumentUploadPhase.uploaded:
+        return const CheckBadge(color: AppColors.success);
+      case DocumentUploadPhase.failed:
+        return const _StatusGlyph(
+          background: AppColors.error,
+          icon: Icons.close_rounded,
+          iconColor: AppColors.surfaceCard,
+        );
+      case DocumentUploadPhase.idle:
+        if (hasLocalImage) {
+          return const _StatusGlyph(
+            background: AppColors.brandLight,
+            borderColor: AppColors.primary,
+            icon: Icons.upload_outlined,
+            iconColor: AppColors.primary,
+          );
+        }
+        return const _StatusGlyph(
+          background: AppColors.surfaceCard,
+          borderColor: AppColors.borderStrong,
+        );
+    }
+  }
+}
+
+class _StatusGlyph extends StatelessWidget {
+  const _StatusGlyph({
+    required this.background,
+    this.borderColor,
+    this.icon,
+    this.iconColor,
+  });
+
+  final Color background;
+  final Color? borderColor;
+  final IconData? icon;
+  final Color? iconColor;
+
+  static const double _iconSize = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: background,
+        shape: BoxShape.circle,
+        border: borderColor == null
+            ? null
+            : Border.all(color: borderColor!, width: 1.5),
+      ),
+      child: SizedBox.square(
+        dimension: AppDimensions.checkBadgeSize,
+        child: icon == null
+            ? null
+            : Center(
+                child: Icon(
+                  icon,
+                  size: _iconSize,
+                  color: iconColor,
+                ),
+              ),
+      ),
+    );
   }
 }

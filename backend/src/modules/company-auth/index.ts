@@ -10,28 +10,49 @@
 import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
 import { IEmailService, emailUtil } from '../../shared/utils/email.util.js';
+import {
+  argon2PasswordHasher,
+  IPasswordHasher,
+} from '../../shared/security/password-hasher.js';
 import { PrismaCompanyAuthRepository } from './repositories/company-auth.repository.js';
 import { CompanyAuthService } from './services/company-auth.service.js';
 import { CompanyPasskeyService } from './services/company-passkey.service.js';
+import { CompanyPasswordResetService } from './services/company-password-reset.service.js';
 import { CompanyAuthController } from './controllers/company-auth.controller.js';
 import { createCompanyAuthRouter } from './routes/company-auth.routes.js';
 import { CompanyTokenService, companyTokenService } from './services/company-token.service.js';
-import type { CompanyAuthModule, ICompanyAuthRepository } from './types/company-auth.types.js';
+import type {
+  CompanyAuthModule,
+  ICompanyAuthRepository,
+  ICompanyTokenService,
+} from './types/company-auth.types.js';
 
 export function createCompanyAuthModule(
   dbClientOrRepository: PrismaClient | ICompanyAuthRepository = defaultPrisma,
-  tokenService: CompanyTokenService = companyTokenService,
-  emailService: IEmailService = emailUtil
+  tokenService: ICompanyTokenService = companyTokenService,
+  emailService: IEmailService = emailUtil,
+  passwordHasher: IPasswordHasher = argon2PasswordHasher
 ): CompanyAuthModule {
   const repository =
     typeof (dbClientOrRepository as ICompanyAuthRepository).findCompanyByEmail === 'function'
       ? (dbClientOrRepository as ICompanyAuthRepository)
       : new PrismaCompanyAuthRepository(dbClientOrRepository as PrismaClient);
-  const authService = new CompanyAuthService(repository, tokenService, emailService);
+
+  const passwordResetService = new CompanyPasswordResetService(
+    repository,
+    emailService,
+    passwordHasher
+  );
+  const authService = new CompanyAuthService(
+    repository,
+    tokenService,
+    emailService,
+    passwordHasher,
+    passwordResetService
+  );
   const passkeyService = new CompanyPasskeyService(repository, tokenService);
   const controller = new CompanyAuthController(authService, passkeyService);
   const router = createCompanyAuthRouter(controller, tokenService);
-
 
   return {
     repository,
@@ -47,6 +68,7 @@ export * from './validations/company-auth.validation.js';
 export * from './middlewares/company-auth.middleware.js';
 export { PrismaCompanyAuthRepository } from './repositories/company-auth.repository.js';
 export { CompanyAuthService } from './services/company-auth.service.js';
+export { CompanyPasswordResetService } from './services/company-password-reset.service.js';
 export { CompanyPasskeyService } from './services/company-passkey.service.js';
 export { CompanyAuthController } from './controllers/company-auth.controller.js';
 export { createCompanyAuthRouter } from './routes/company-auth.routes.js';

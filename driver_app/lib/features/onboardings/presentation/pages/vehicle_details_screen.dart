@@ -6,6 +6,7 @@ import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dar
 import 'package:driver_app/features/onboardings/domain/usecases/save_vehicle_details_usecase.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/operating_location_screen.dart';
+import 'package:driver_app/features/onboardings/presentation/pages/profile_picture_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_step_app_bar.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/vehicle_details_body.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
@@ -13,16 +14,21 @@ import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:driver_app/shared/widgets/step_progress_bar.dart';
 import 'package:flutter/material.dart';
 
-/// Vehicle types + plate/model form — Step 2 of driver onboarding.
+/// Vehicle types + plate/model form — after the profile selfie step.
 class VehicleDetailsScreen extends StatefulWidget {
   const VehicleDetailsScreen({
     super.key,
-    this.currentStep = 2,
+    this.currentStep = 3,
     this.totalSteps = AppDimensions.onboardingTotalSteps,
+    this.skipProfilePictureGate = false,
   });
 
   final int currentStep;
   final int totalSteps;
+
+  /// When false (default), redirects to [ProfilePictureScreen] if the selfie
+  /// flag is not set — keeps OTP → profile without editing authentication.
+  final bool skipProfilePictureGate;
 
   @override
   State<VehicleDetailsScreen> createState() => _VehicleDetailsScreenState();
@@ -34,6 +40,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
   final _numberController = TextEditingController();
   final _modelController = TextEditingController();
   bool _isSaving = false;
+  bool _checkingProfileGate = true;
 
   double get _progress =>
       widget.currentStep.clamp(1, widget.totalSteps) / widget.totalSteps;
@@ -49,6 +56,30 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
     _saveVehicleDetails = OnboardingInjector.createSaveVehicleDetailsUseCase();
     _numberController.addListener(_onFieldChanged);
     _modelController.addListener(_onFieldChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureProfilePicture());
+  }
+
+  Future<void> _ensureProfilePicture() async {
+    if (widget.skipProfilePictureGate) {
+      if (mounted) setState(() => _checkingProfileGate = false);
+      return;
+    }
+
+    final uploaded =
+        await OnboardingInjector.createLocalDataSource().isProfilePictureUploaded();
+    if (!mounted) return;
+
+    if (!uploaded) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => const ProfilePictureScreen(),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _checkingProfileGate = false);
   }
 
   @override
@@ -85,7 +116,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
         Navigator.push(
           context,
           MaterialPageRoute<void>(
-            builder: (_) => const OperatingLocationScreen(),
+            builder: (_) => const OperatingLocationScreen(currentStep: 4),
           ),
         );
       },
@@ -94,6 +125,13 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_checkingProfileGate) {
+      return const Scaffold(
+        backgroundColor: AppColors.scaffoldBackground,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
       appBar: OnboardingStepAppBar(

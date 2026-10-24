@@ -1,7 +1,8 @@
 import { HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { env } from '../../../config/env.config.js';
-import { StoredObjectMetadata } from '../../driver-onboarding/services/s3-document-storage.service.js';
+import { buildS3PublicObjectUrl } from '../../../infrastructure/storage/s3-public-url-builder.js';
+import { StoredObjectMetadata } from '../../../shared/storage/private-object-storage.js';
 
 export interface DriverProfileImageStorage {
   createUploadUrl(objectKey: string, contentType: string): Promise<{ uploadUrl: string; expiresAt: string }>;
@@ -35,7 +36,6 @@ export class S3DriverProfileImageStorage implements DriverProfileImageStorage {
   }
 
   getPublicUrl(objectKey: string): string {
-    const encodedKey = objectKey.split('/').map(encodeURIComponent).join('/');
-    return `https://${bucket()}.s3.${env.AWS_REGION}.amazonaws.com/${encodedKey}`;
+    return buildS3PublicObjectUrl(bucket(), objectKey);
   }
 }

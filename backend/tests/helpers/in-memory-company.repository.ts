@@ -419,13 +419,15 @@ export class InMemoryCompanyAuthRepository implements ICompanyAuthRepository {
     }
   }
 
-  public async executeAtomicPasswordReset(
-    tokenHash: string,
-    newPasswordHash: string,
-    _ip?: string,
-    _ua?: string
-  ): Promise<AuthCompanyEntity> {
-    const tokenRecord = this.resetTokens.get(tokenHash);
+  public async executeAtomicPasswordReset(input: {
+    tokenHash: string;
+    newPasswordHash: string;
+    mustChangePassword: boolean;
+    isActive: boolean;
+    ip?: string;
+    ua?: string;
+  }): Promise<AuthCompanyEntity> {
+    const tokenRecord = this.resetTokens.get(input.tokenHash);
     if (!tokenRecord || tokenRecord.isUsed || tokenRecord.expiresAt < new Date()) {
       throw new BadRequestError('Invalid or expired password reset link');
     }
@@ -436,7 +438,7 @@ export class InMemoryCompanyAuthRepository implements ICompanyAuthRepository {
     }
 
     this.resetTokens.set(
-      tokenHash,
+      input.tokenHash,
       new CompanyPasswordResetTokenEntity({
         id: tokenRecord.id,
         companyId: tokenRecord.companyId,
@@ -456,8 +458,9 @@ export class InMemoryCompanyAuthRepository implements ICompanyAuthRepository {
       }
     }
 
-    company.passwordHash = newPasswordHash;
-    company.mustChangePassword = false;
+    company.passwordHash = input.newPasswordHash;
+    company.mustChangePassword = input.mustChangePassword;
+    company.isActive = input.isActive;
     company.updatedAt = new Date();
 
     return this.toAuthCompany(company);

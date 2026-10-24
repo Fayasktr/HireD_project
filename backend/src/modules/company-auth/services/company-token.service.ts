@@ -11,6 +11,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { decodeJwt, jwtVerify, SignJWT } from 'jose';
 import { env } from '../../../config/env.config.js';
 import { UnauthorizedError } from '../../../shared/errors/app.error.js';
+import type {
+  CompanyAccessTokenPayload,
+  CompanySetupTokenPayload,
+  ICompanyTokenService,
+  IssuedCompanyToken,
+} from '../types/company-auth.types.js';
 
 const encoder = new TextEncoder();
 const ACCESS_AUDIENCE = 'company-api';
@@ -25,23 +31,13 @@ function refreshSecret(): Uint8Array {
   return encoder.encode(env.JWT_REFRESH_SECRET);
 }
 
-export interface IssuedCompanyToken {
-  token: string;
-  expiresAt: Date;
-}
+export type {
+  IssuedCompanyToken,
+  CompanyAccessTokenPayload,
+  CompanySetupTokenPayload,
+};
 
-export interface CompanyAccessTokenPayload {
-  companyId: string;
-  companyName: string;
-  role: string;
-}
-
-export interface CompanySetupTokenPayload {
-  companyId: string;
-  email: string;
-}
-
-export class CompanyTokenService {
+export class CompanyTokenService implements ICompanyTokenService {
   /**
    * Issues standard company access token (15 minutes TTL)
    */

@@ -10,7 +10,7 @@ import {
 import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-trips/services/driver-trips.service.js';
 import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseRaiseTripConcernRequest, parseStartTripRequest, parseTripHistoryQuery, parseVerifyCloseSelfieRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
 import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
-import { PrivateObjectStorage } from '../src/modules/driver-onboarding/services/s3-document-storage.service.js';
+import { PrivateObjectStorage } from '../src/shared/storage/private-object-storage.js';
 import { createDriverTripHistoryRouter, createDriverTripsRouter } from '../src/modules/driver-trips/routes/driver-trips.routes.js';
 
 const assignedTrip: TripRecord = {
@@ -48,6 +48,7 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
   return {
     findActiveByDriverId: vi.fn().mockResolvedValue([]),
     findByIdForDriver: vi.fn().mockResolvedValue(null),
+    findById: vi.fn().mockResolvedValue(null),
     markConcernPending: vi.fn().mockResolvedValue(true),
     setPendingStartSelfiePath: vi.fn().mockResolvedValue(true),
     setPendingCloseSelfiePath: vi.fn().mockResolvedValue(true),
@@ -56,6 +57,7 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
     closeOngoingTrip: vi.fn().mockResolvedValue(null),
     hasPendingConcernOfType: vi.fn().mockResolvedValue(false),
     findDriverConcernById: vi.fn().mockResolvedValue(null),
+    createDriverConcern: vi.fn().mockResolvedValue(null),
     createExpenseReceiptUpload: vi.fn().mockResolvedValue(undefined),
     createTripExpense: vi.fn().mockResolvedValue(true),
     findHistoryByDriverId: vi.fn().mockResolvedValue([]),
@@ -659,6 +661,9 @@ describe('Close trip', () => {
       selfiePath,
       completedAt: serverTime,
       location: otpDto.location,
+      outcome: 'COMPLETED',
+      closedBy: 'DRIVER',
+      payoutStatus: 'NONE',
     });
     expect(result).toMatchObject({ status: 'closed', completedAt: serverTime.toISOString() });
   });
@@ -693,6 +698,9 @@ describe('Close trip', () => {
       selfiePath,
       completedAt: serverTime,
       location: otpDto.location,
+      outcome: 'COMPLETED',
+      closedBy: 'DRIVER',
+      payoutStatus: 'NONE',
     });
 
     expect(updateMany).toHaveBeenCalledWith({
@@ -715,6 +723,38 @@ describe('Close trip', () => {
         closedBy: 'DRIVER',
         payoutStatus: 'NONE',
       },
+    });
+  });
+
+  it('synchronizes order status to COMPLETED when closing a trip with an orderId', async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const findFirst = vi.fn().mockResolvedValue({
+      ...ongoingTrip,
+      orderId: 'order-123-uuid',
+      status: 'CLOSED',
+      completedAt: serverTime,
+    });
+    const orderUpdate = vi.fn().mockResolvedValue({ id: 'order-123-uuid', status: 'COMPLETED' });
+    const transaction = vi.fn(async (operation) =>
+      operation({ trip: { updateMany, findFirst }, order: { update: orderUpdate } })
+    );
+    const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
+
+    await repository.closeOngoingTrip({
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      otp: otpDto.otp,
+      selfiePath,
+      completedAt: serverTime,
+      location: otpDto.location,
+      outcome: 'COMPLETED',
+      closedBy: 'DRIVER',
+      payoutStatus: 'NONE',
+    });
+
+    expect(orderUpdate).toHaveBeenCalledWith({
+      where: { id: 'order-123-uuid' },
+      data: { status: 'COMPLETED' },
     });
   });
 

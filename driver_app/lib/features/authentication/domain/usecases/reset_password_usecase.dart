@@ -9,11 +9,10 @@ import 'package:fpdart/fpdart.dart';
 /// On success, clears any locally stored access / refresh / onboarding tokens.
 /// Does not create a login session.
 class ResetPasswordUseCase {
-  const ResetPasswordUseCase({
-    required AuthRepository authRepository,
-    required OnboardingLocalDataSource local,
-  })  : _authRepository = authRepository,
-        _local = local;
+  const ResetPasswordUseCase(
+    this._authRepository,
+    this._local,
+  );
 
   final AuthRepository _authRepository;
   final OnboardingLocalDataSource _local;

@@ -8,9 +8,9 @@
 
 import {
   IAdminTelemetryRepository,
+  LiveTripDelayInput,
   LiveTripRecord,
   LiveTripsQueryDto,
-  LiveTripsSummaryDto,
 } from '../../src/modules/admin-telemetry/types/admin-telemetry.types.js';
 
 export class InMemoryAdminTelemetryRepository implements IAdminTelemetryRepository {
@@ -45,7 +45,8 @@ export class InMemoryAdminTelemetryRepository implements IAdminTelemetryReposito
   public async findLiveTrips(query: LiveTripsQueryDto): Promise<{
     records: LiveTripRecord[];
     total: number;
-    summary: LiveTripsSummaryDto;
+    summary: { totalOngoing: number; totalAssigned: number; totalWithConcerns: number };
+    delayInputs: LiveTripDelayInput[];
   }> {
     let allRecords = Array.from(this.store.values());
 
@@ -56,20 +57,14 @@ export class InMemoryAdminTelemetryRepository implements IAdminTelemetryReposito
       (r) => (r.status === 'ONGOING' || r.status === 'ASSIGNED') && r.concernPending === true
     ).length;
 
-    const now = Date.now();
-    let totalDelayed = 0;
-    for (const record of allRecords) {
-      if (record.status === 'ONGOING' && record.startedAt) {
-        const elapsedMinutes = Math.floor((now - new Date(record.startedAt).getTime()) / 60000);
-        if (elapsedMinutes > record.etaMinutes) {
-          totalDelayed++;
-        }
-      } else if (record.status === 'ASSIGNED' && record.scheduledAt) {
-        if (new Date(record.scheduledAt).getTime() < now) {
-          totalDelayed++;
-        }
-      }
-    }
+    const delayInputs: LiveTripDelayInput[] = allRecords
+      .filter((r) => r.status === 'ONGOING' || r.status === 'ASSIGNED')
+      .map((r) => ({
+        status: r.status,
+        startedAt: r.startedAt,
+        scheduledAt: r.scheduledAt,
+        etaMinutes: r.etaMinutes,
+      }));
 
     // Status filtering
     if (query.status === 'ASSIGNED') {
@@ -144,8 +139,8 @@ export class InMemoryAdminTelemetryRepository implements IAdminTelemetryReposito
         totalOngoing,
         totalAssigned,
         totalWithConcerns,
-        totalDelayed,
       },
+      delayInputs,
     };
   }
 

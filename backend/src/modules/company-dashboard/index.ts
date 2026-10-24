@@ -3,7 +3,7 @@ import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
 import { CompanyDashboardController } from './controllers/company-dashboard.controller.js';
 import { ICompanyDashboardRepository, PrismaCompanyDashboardRepository } from './repositories/company-dashboard.repository.js';
 import { createCompanyDashboardRouter } from './routes/company-dashboard.routes.js';
-import { CompanyDashboardService } from './services/company-dashboard.service.js';
+import { CompanyDashboardService, ICompanyDashboardService } from './services/company-dashboard.service.js';
 
 export * from './types/company-dashboard.types.js';
 export * from './repositories/company-dashboard.repository.js';
@@ -11,9 +11,11 @@ export * from './services/company-dashboard.service.js';
 export * from './controllers/company-dashboard.controller.js';
 export * from './routes/company-dashboard.routes.js';
 
+export type { ICompanyDashboardService } from './services/company-dashboard.service.js';
+
 export interface CompanyDashboardModule {
   repository: ICompanyDashboardRepository;
-  service: CompanyDashboardService;
+  service: ICompanyDashboardService;
   controller: CompanyDashboardController;
   router: ReturnType<typeof createCompanyDashboardRouter>;
 }

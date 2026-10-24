@@ -64,7 +64,7 @@ async function ensureDriver(
     where: { driverCode: input.driverCode },
     update: { status: input.status, passwordHash },
     create: {
-      driverCode: input.driverCode, name: input.name,
+      driverCode: input.driverCode, fullName: input.name,
       email: `${input.driverCode.toLowerCase()}@${demoDomain}`,
       phone: input.phone, passwordHash, district: input.district,
       vehicleType: input.vehicleType, vehicleNumber: input.vehicleNumber,

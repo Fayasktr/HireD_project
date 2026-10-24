@@ -24,7 +24,6 @@ interface OrderDetailDrawerProps {
   onClose: () => void
   onAcceptOrder: (order: Order) => void
   onRejectOrder: (order: Order) => void
-  onAdjustFare: (order: Order) => void
   onDispatchOrder: (order: Order, driver?: DriverSuggestion) => void
   onReassignDriver: (order: Order) => void
   onEditOrder?: (order: Order) => void
@@ -55,7 +54,6 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
   onClose,
   onAcceptOrder,
   onRejectOrder,
-  onAdjustFare,
   onDispatchOrder,
   onReassignDriver,
   onEditOrder,
@@ -264,16 +262,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
                   Pricing
                 </h4>
-                {activeOrder.fare && (isAccepted || isAssigned) && (
-                  <button
-                    type="button"
-                    onClick={() => onAdjustFare(activeOrder)}
-                    className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer transition-colors"
-                  >
-                    <Pencil className="w-3 h-3" />
-                    Update Fare
-                  </button>
-                )}
+                
               </div>
 
               {activeOrder.fare ? (
@@ -321,7 +310,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                     className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
                     onClick={() => onAcceptOrder(activeOrder)}
                   >
-                    Confirm Fare
+                    Approve Request
                   </Button>
                 </div>
               )}
@@ -373,7 +362,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                           </span>
                         </div>
                         <p className="text-xs text-text-muted mt-0.5">
-                          {driver.vehicleModel} • {driver.distanceKm} km away
+                          {driver.vehiclePlate || driver.vehicleNumber || 'Standard'} • {driver.distanceKm} km away
                         </p>
                       </div>
                       <Button
@@ -426,7 +415,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                   className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
                   onClick={() => onAcceptOrder(activeOrder)}
                 >
-                  Confirm Fare
+                  Approve Request
                 </Button>
               </>
             )}

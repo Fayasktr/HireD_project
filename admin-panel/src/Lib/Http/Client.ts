@@ -101,7 +101,13 @@ export async function executeSilentRefresh(): Promise<string> {
 httpClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   if (config.url?.includes(AUTH_ENDPOINTS.REFRESH)) {
     if (config.headers) {
-      delete config.headers.Authorization
+      if (typeof config.headers.delete === 'function') {
+        config.headers.delete('Authorization')
+        config.headers.delete('authorization')
+      } else {
+        delete config.headers.Authorization
+        delete config.headers.authorization
+      }
     }
     return config
   }
@@ -134,6 +140,21 @@ httpClient.interceptors.response.use(
       !originalRequest._retry
     ) {
       originalRequest._retry = true
+
+      const currentToken = useAuthStore.getState().accessToken
+      const authHeader = String(
+        originalRequest.headers?.Authorization || originalRequest.headers?.authorization || ''
+      )
+      const sentToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : authHeader
+
+      // If auth store already has a newer token from a sibling refresh, retry immediately without another refresh call
+      if (currentToken && currentToken !== sentToken) {
+        if (originalRequest.headers) {
+          originalRequest.headers.Authorization = `Bearer ${currentToken}`
+        }
+        return httpClient(originalRequest)
+      }
+
       try {
         const newAccessToken = await executeSilentRefresh()
         if (originalRequest.headers) {

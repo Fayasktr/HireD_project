@@ -61,6 +61,7 @@ export function useUpdateOrder() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.detail(variables.id) })
       queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.lists() })
+      queryClient.invalidateQueries({ queryKey: ['trips'] })
     },
   })
 }
@@ -73,6 +74,7 @@ export function useAcceptOrder() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.detail(variables.id) })
       queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.lists() })
+      queryClient.invalidateQueries({ queryKey: ['trips'] })
     },
   })
 }
@@ -85,6 +87,7 @@ export function useAdjustFare() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.detail(variables.id) })
       queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.lists() })
+      queryClient.invalidateQueries({ queryKey: ['trips'] })
     },
   })
 }
@@ -97,6 +100,7 @@ export function useRejectOrder() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.detail(variables.id) })
       queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.lists() })
+      queryClient.invalidateQueries({ queryKey: ['trips'] })
     },
   })
 }
@@ -109,6 +113,7 @@ export function useDispatchOrder() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.detail(variables.id) })
       queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.lists() })
+      queryClient.invalidateQueries({ queryKey: ['trips'] })
     },
   })
 }

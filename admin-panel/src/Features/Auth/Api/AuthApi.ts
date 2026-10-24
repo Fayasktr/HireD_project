@@ -137,7 +137,7 @@ export const authApi = {
   async logout(): Promise<void> {
     try {
       await httpClient.post(AUTH_ENDPOINTS.LOGOUT)
-    } catch (err) {
+    } catch {
       // ignore
     }
   },

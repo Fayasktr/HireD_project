@@ -1,11 +1,10 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Plus,
   Search,
   Calendar,
-  Download,
   Car,
   AlertCircle,
   RotateCw,
@@ -15,12 +14,11 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { getCompanyProfileApi } from '../services/authService';
-import { useTripRequests } from '../hooks/useTripRequests';
-import { useCompanyVehicles } from '../hooks/useVehicles';
-import { useDebounce } from '../hooks/useDebounce';
+import { useMyRequestsPageState } from '../hooks/useMyRequestsPageState';
 import { ROUTES } from '../routes/paths';
+import { QUERY_KEYS } from '../config/queryKeys';
+import { formatDateDMY, getTodayDateString } from '../utils/dateUtils';
 import { toast } from '../store/useToastStore';
-import type { GetTripRequestsQueryParams } from '../services/tripRequestService';
 
 // Layout shell components
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
@@ -30,21 +28,12 @@ import { DashboardTopbar } from '../components/dashboard/DashboardTopbar';
 import { Pagination } from '../components/ui/Pagination';
 
 // My Requests domain components
-import { ProtocolBanner } from '../components/my-requests/ProtocolBanner';
 import { RequestCard } from '../components/my-requests/RequestCard';
 import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDrawer';
-import {
-  RequestFiltersDrawer,
-  type FilterValues,
-} from '../components/my-requests/RequestFiltersDrawer';
-import {
-  mapApiToRequestItem,
-  STATUS_TAB_TO_API_STATUS,
-} from '../components/my-requests/myRequestsData';
-import type {
-  TransportationRequestItem,
-  RequestStatus,
-} from '../components/my-requests/myRequestsTypes';
+import { EditTripRequestModal } from '../components/my-requests/EditTripRequestModal';
+import { DeleteTripRequestModal } from '../components/my-requests/DeleteTripRequestModal';
+import { StatusFilterDropdown } from '../components/my-requests/StatusFilterDropdown';
+import { RequestFiltersDrawer } from '../components/my-requests/RequestFiltersDrawer';
 
 // Stylesheets
 import '../components/dashboard/dashboard.css';
@@ -64,8 +53,19 @@ import '../components/my-requests/myRequests.css';
  * - Interface Segregation: Modular parameter and response contracts.
  * - Dependency Inversion: Interacts with API and state through abstract React Query hooks.
  */
-// Pure helper for date filtering outside component render cycle
-const getTodayDateString = (): string => new Date().toISOString().slice(0, 10);
+
+const STATUS_DISPLAY_LABELS: Record<string, string> = {
+  ALL: 'All Statuses',
+  RECEIVED: 'Pending',
+  ACCEPTED: 'Accepted',
+  DRIVER_ASSIGNED: 'Driver Assigned',
+  ONGOING: 'Ongoing',
+  REJECTED: 'Rejected',
+  CANCELLED: 'Cancelled',
+  COMPLETED: 'Completed',
+  PENDING_REVIEW: 'Pending',
+  IN_PROGRESS: 'Accepted',
+};
 
 export const MyRequestsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -76,10 +76,12 @@ export const MyRequestsPage: React.FC = () => {
 
   // 1. Fetch live company profile
   const profileQuery = useQuery({
-    queryKey: ['companyProfile', accessToken],
+    queryKey: QUERY_KEYS.profile.byToken(accessToken),
     queryFn: () => getCompanyProfileApi(accessToken!),
     enabled: Boolean(accessToken),
-    retry: 1,
+    retry: false,
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: true,
   });
 
   const activeCompany = profileQuery.data?.data || company;
@@ -90,123 +92,49 @@ export const MyRequestsPage: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
 
-  // Selected Trip Request State for Details Drawer (GET /api/v1/company/trip-requests/:id)
-  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
-  const [selectedRequestSnapshot, setSelectedRequestSnapshot] = useState<TransportationRequestItem | null>(null);
-
-  // Query & Filters State
-  const [selectedStatusTab, setSelectedStatusTab] = useState<RequestStatus>('ALL');
-  const [cardSearchQuery, setCardSearchQuery] = useState('');
-  const debouncedSearch = useDebounce(cardSearchQuery, 400);
-  const isSearching = cardSearchQuery.trim() !== debouncedSearch.trim();
-  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
-
-  // Staged & Applied Filter Values:
-  // Changes in the side drawer are kept in local draft state, and only committed to appliedFilters
-  // when the user explicitly clicks "Apply & View".
-  const [appliedFilters, setAppliedFilters] = useState<FilterValues>({
-    vehicleId: '',
-    dateFilterMode: 'all',
-    customDate: '',
-    pageSize: 5,
-  });
-
-  // 2. Fetch company vehicles for vehicle filter dropdown
-  const { data: fleetVehicles = [] } = useCompanyVehicles();
-
-  // Selected vehicle object for display in active filter tags
-  const selectedVehicle = useMemo(() => {
-    return fleetVehicles.find((v) => v.id === appliedFilters.vehicleId) || null;
-  }, [fleetVehicles, appliedFilters.vehicleId]);
-
-  // Derived effective date parameter (YYYY-MM-DD)
-  const effectiveDate = useMemo(() => {
-    if (appliedFilters.dateFilterMode === 'today') return getTodayDateString();
-    if (appliedFilters.dateFilterMode === 'custom' && appliedFilters.customDate) return appliedFilters.customDate;
-    return null;
-  }, [appliedFilters.dateFilterMode, appliedFilters.customDate]);
-
-  // Active filters count for toolbar badge
-  const activeFilterCount =
-    (appliedFilters.vehicleId ? 1 : 0) +
-    (effectiveDate ? 1 : 0) +
-    (appliedFilters.pageSize !== 5 ? 1 : 0);
-
-  // 3. Construct API Query Parameters adhering strictly to APPLIED filters
-  // API request ONLY fires when appliedFilters, currentPage, or selectedStatusTab changes
-  const queryParams: GetTripRequestsQueryParams = useMemo(() => {
-    const params: GetTripRequestsQueryParams = {
-      page: currentPage,
-      limit: appliedFilters.pageSize,
-    };
-
-    const apiStatus = STATUS_TAB_TO_API_STATUS[selectedStatusTab];
-    if (apiStatus) {
-      params.status = apiStatus;
-    }
-
-    if (effectiveDate) {
-      params.date = effectiveDate;
-    }
-
-    if (appliedFilters.vehicleId && appliedFilters.vehicleId.trim().length > 0) {
-      params.vehicleId = appliedFilters.vehicleId.trim();
-    }
-
-    return params;
-  }, [currentPage, appliedFilters.pageSize, selectedStatusTab, effectiveDate, appliedFilters.vehicleId]);
-
-  // 4. Fetch Paginated Trip Requests via React Query Hook
-  // GET /api/v1/company/trip-requests
+  // Encapsulated MyRequests Page Domain State & Mutations (SOLID SRP & DIP)
   const {
-    data: requestsData,
-    isLoading: isLoadingRequests,
-    isError: isRequestsError,
-    error: requestsError,
-    refetch: refetchRequests,
-  } = useTripRequests(queryParams);
+    selectedRequestId,
+    setSelectedRequestId,
+    selectedRequestSnapshot,
+    setSelectedRequestSnapshot,
+    editTarget,
+    setEditTarget,
+    deleteTarget,
+    setDeleteTarget,
+    isDeleting,
+    selectedStatusTab,
+    setSelectedStatusTab,
+    cardSearchQuery,
+    setCardSearchQuery,
+    isSearching,
+    isFilterDrawerOpen,
+    setIsFilterDrawerOpen,
+    setCurrentPage,
+    appliedFilters,
+    setAppliedFilters,
+    fleetVehicles,
+    selectedVehicle,
+    effectiveDate,
+    activeFilterCount,
+    serverPagination,
+    tabCount,
+    displayedRequests,
+    isLoadingRequests,
+    isRequestsError,
+    requestsError,
+    refetchRequests,
+    handleSelectRequest,
+    handleCancelRequest,
+    handleConfirmDelete,
+    handleTrackInActiveTrips,
+    handleRebookSlot,
+    handleEditRequest,
+    handleApplyFilters,
+    handleResetAllFilters,
+  } = useMyRequestsPageState();
 
-  // Extract raw backend items and pagination metadata with stable references
-  const rawTripRequests = requestsData?.data?.tripRequests;
-
-  const serverPagination = useMemo(() => {
-    return requestsData?.data?.pagination || {
-      total: rawTripRequests?.length || 0,
-      page: currentPage,
-      limit: appliedFilters.pageSize,
-      totalPages: Math.max(1, Math.ceil((rawTripRequests?.length || 0) / appliedFilters.pageSize)),
-    };
-  }, [requestsData?.data?.pagination, rawTripRequests?.length, currentPage, appliedFilters.pageSize]);
-
-  // Extract status counts from pagination for live tab badges
-  const statusCounts = serverPagination.statusCounts;
-  const tabCount = {
-    all: serverPagination.total,
-    pendingReview: statusCounts?.RECEIVED ?? 0,
-    inProgress: statusCounts?.ACCEPTED ?? 0,
-    rejected: statusCounts?.REJECTED ?? 0,
-    cancelled: statusCounts?.CANCELLED ?? 0,
-  };
-
-  // Map API models to presentation models
-  const allRequests = useMemo<TransportationRequestItem[]>(() => {
-    if (!rawTripRequests) return [];
-    return rawTripRequests.map(mapApiToRequestItem);
-  }, [rawTripRequests]);
-
-  // Client-side search filtering over current loaded page based strictly on pickup point (origin) and destination
-  const displayedRequests = useMemo(() => {
-    const query = debouncedSearch.trim().toLowerCase();
-    if (!query) return allRequests;
-    return allRequests.filter(
-      (req) =>
-        req.origin.address.toLowerCase().includes(query) ||
-        req.destination.address.toLowerCase().includes(query)
-    );
-  }, [allRequests, debouncedSearch]);
-
-  // Handlers
+  // Navigation Handlers
   const handleSignOut = () => {
     logout();
     navigate(ROUTES.LOGIN);
@@ -217,79 +145,17 @@ export const MyRequestsPage: React.FC = () => {
       navigate(ROUTES.DASHBOARD);
     } else if (tab === 'book-driver') {
       navigate(ROUTES.BOOK_DRIVER);
-    } else if (tab === 'vehicles') {
+    } else if (tab === 'vehicles' || tab === 'fleet') {
       navigate(ROUTES.VEHICLES);
     } else if (tab === 'requests') {
       // Already on requests
+    } else if (tab === 'active-trips') {
+      navigate(ROUTES.ACTIVE_TRIPS);
+    } else if (tab === 'history' || tab === 'trip-history') {
+      navigate(ROUTES.TRIP_HISTORY);
     } else {
       navigate(ROUTES.DASHBOARD);
     }
-  };
-
-  const handleSelectRequest = (req: TransportationRequestItem) => {
-    setSelectedRequestId(req.id);
-    setSelectedRequestSnapshot(req);
-  };
-
-  const handleCancelRequest = (req: TransportationRequestItem) => {
-    toast.info(`Request ${req.refCode} cancellation initiated with Operations Desk.`);
-    setSelectedRequestId(null);
-    setSelectedRequestSnapshot(null);
-  };
-
-  const handleTrackInActiveTrips = (req: TransportationRequestItem) => {
-    toast.success(`Tracking live driver telemetry for ${req.refCode}`, 'Active Trip');
-  };
-
-  const handleRebookSlot = (_req: TransportationRequestItem) => {
-    navigate(ROUTES.BOOK_DRIVER);
-  };
-
-  const handleEditRequest = (req: TransportationRequestItem) => {
-    // Navigate to the book-driver form pre-populated with this request's data
-    navigate(`${ROUTES.BOOK_DRIVER}?editRequestId=${req.id}`);
-  };
-
-  const handleExportCSV = () => {
-    if (displayedRequests.length === 0) {
-      toast.error('No requests available to export.', 'Export Error');
-      return;
-    }
-
-    const headers = 'Request ID,Type,Status,Pickup Location,Destination,Scheduled Time,Vehicle\n';
-    const rows = displayedRequests
-      .map(
-        (r) =>
-          `"${r.refCode}","${r.tripTypeDisplay}","${r.statusDisplay}","${r.origin.address.replace(/"/g, '""')}","${r.destination.address.replace(/"/g, '""')}","${r.scheduledDateLabel}","${r.vehicle.name}"`
-      )
-      .join('\n');
-
-    const blob = new Blob([headers + rows], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `hired-requests-${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success('Transportation requests exported to CSV.', 'Export Complete');
-  };
-
-  // Called when user hits "Apply & View" inside the RequestFiltersDrawer
-  const handleApplyFilters = (newFilters: FilterValues) => {
-    setAppliedFilters(newFilters);
-    setCurrentPage(1);
-    setIsFilterDrawerOpen(false);
-  };
-
-  const handleResetAllFilters = () => {
-    setAppliedFilters({
-      vehicleId: '',
-      dateFilterMode: 'all',
-      customDate: '',
-      pageSize: 5,
-    });
-    setCurrentPage(1);
   };
 
   return (
@@ -301,12 +167,11 @@ export const MyRequestsPage: React.FC = () => {
         onOpenBooking={() => navigate(ROUTES.BOOK_DRIVER)}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
-        requestsCount={serverPagination.total}
       />
 
       {/* 2. Main Area */}
       <div className="dashboard-main-area">
-        {/* Topbar with exact Breadcrumbs */}
+        {/* Topbar */}
         <DashboardTopbar
           companyName={companyName}
           userRole={userRole}
@@ -315,44 +180,12 @@ export const MyRequestsPage: React.FC = () => {
           onSignOut={handleSignOut}
           onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
           onOpenHelp={() => alert('HireD Priority Corporate Desk: 24/7 dedicated support')}
-          breadcrumbs={[
-            { label: 'Dashboard' },
-            { label: 'Transportation' },
-            { label: 'My Requests', active: true },
-          ]}
         />
 
         {/* Content Container */}
         <main className="dashboard-content-container">
           <div className="requests-page-container">
-            {/* 1. Header Section */}
-            <div className="requests-header-row">
-              <div className="requests-title-group">
-                <div className="requests-title-with-badge">
-                  <h1 className="requests-main-title">My Transportation Requests</h1>
-                  <span className="live-feed-pill">
-                    <span className="pulse-dot" /> Live Feed
-                  </span>
-                </div>
-                <p className="requests-subtitle">
-                  Monitor booking approvals, executive driver assignments, and trip status in real time.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                className="btn-book-driver-cta"
-                onClick={() => navigate(ROUTES.BOOK_DRIVER)}
-              >
-                <Plus size={16} />
-                <span>Book a Driver</span>
-              </button>
-            </div>
-
-            {/* 2. Executive Protocol Banner */}
-            <ProtocolBanner />
-
-            {/* 3. Search and Action Filters Toolbar */}
+            {/* Search and Action Filters Toolbar */}
             <div className="requests-toolbar-card">
               <div className="requests-search-box">
                 {isSearching ? (
@@ -382,14 +215,23 @@ export const MyRequestsPage: React.FC = () => {
               </div>
 
               <div className="requests-toolbar-actions">
+                {/* Status Filter Dropdown Field */}
+                <StatusFilterDropdown
+                  selectedStatus={selectedStatusTab}
+                  onChange={(status) => {
+                    setSelectedStatusTab(status);
+                    setCurrentPage(1);
+                  }}
+                  counts={tabCount}
+                />
+
                 {/* Filter Side Section Trigger Button */}
                 <button
                   type="button"
-                  className={`btn-toolbar-control ${
-                    activeFilterCount > 0
-                      ? 'border-indigo-500 text-indigo-700 bg-indigo-50/60 font-semibold shadow-xs'
-                      : ''
-                  }`}
+                  className={`btn-toolbar-control ${activeFilterCount > 0
+                    ? 'border-indigo-500 text-indigo-700 bg-indigo-50/60 font-semibold shadow-xs'
+                    : ''
+                    }`}
                   onClick={() => setIsFilterDrawerOpen(true)}
                   aria-label="Open filter options"
                 >
@@ -405,14 +247,14 @@ export const MyRequestsPage: React.FC = () => {
                   )}
                 </button>
 
-                {/* Export CSV */}
+                {/* Book a Driver CTA */}
                 <button
                   type="button"
-                  className="btn-toolbar-control"
-                  onClick={handleExportCSV}
+                  className="btn-book-driver-cta"
+                  onClick={() => navigate(ROUTES.BOOK_DRIVER)}
                 >
-                  <Download size={14} className="text-slate-500" />
-                  <span>Export CSV</span>
+                  <Plus size={15} />
+                  <span>Book a Driver</span>
                 </button>
               </div>
             </div>
@@ -423,6 +265,24 @@ export const MyRequestsPage: React.FC = () => {
                 <span className="text-slate-500 font-semibold text-[11px] uppercase tracking-wider">
                   Active Filters:
                 </span>
+                {selectedStatusTab !== 'ALL' && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-indigo-700 border border-indigo-200 rounded-lg shadow-2xs font-medium">
+                    <span>
+                      Status: {STATUS_DISPLAY_LABELS[selectedStatusTab] || selectedStatusTab}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedStatusTab('ALL');
+                        setCurrentPage(1);
+                      }}
+                      className="hover:text-rose-600 cursor-pointer ml-0.5"
+                      title="Clear status filter"
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                )}
                 {selectedVehicle && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-indigo-700 border border-indigo-200 rounded-lg shadow-2xs font-medium">
                     <Car size={12} className="text-indigo-500" />
@@ -446,7 +306,7 @@ export const MyRequestsPage: React.FC = () => {
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-indigo-700 border border-indigo-200 rounded-lg shadow-2xs font-medium">
                     <Calendar size={12} className="text-indigo-500" />
                     <span>
-                      Date: {effectiveDate === getTodayDateString() ? `Today (${effectiveDate})` : effectiveDate}
+                      Date: {effectiveDate === getTodayDateString() ? `Today (${formatDateDMY(effectiveDate)})` : formatDateDMY(effectiveDate)}
                     </span>
                     <button
                       type="button"
@@ -491,84 +351,7 @@ export const MyRequestsPage: React.FC = () => {
               </div>
             )}
 
-            {/* 4. Status Filter Tabs Bar (Mapped to API query status) */}
-            <div className="requests-status-tabs-container">
-              <button
-                type="button"
-                className={`requests-status-tab-btn ${selectedStatusTab === 'ALL' ? 'active' : ''}`}
-                onClick={() => {
-                  setSelectedStatusTab('ALL');
-                  setCurrentPage(1);
-                }}
-              >
-                <span>All Requests</span>
-                <span className="tab-count-badge badge-blue">
-                  {tabCount.all}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className={`requests-status-tab-btn ${
-                  selectedStatusTab === 'PENDING_REVIEW' ? 'active' : ''
-                }`}
-                onClick={() => {
-                  setSelectedStatusTab('PENDING_REVIEW');
-                  setCurrentPage(1);
-                }}
-              >
-                <span>Pending Review</span>
-                <span className="tab-count-badge badge-amber">
-                  {tabCount.pendingReview}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className={`requests-status-tab-btn ${
-                  selectedStatusTab === 'IN_PROGRESS' ? 'active' : ''
-                }`}
-                onClick={() => {
-                  setSelectedStatusTab('IN_PROGRESS');
-                  setCurrentPage(1);
-                }}
-              >
-                <span>In Progress</span>
-                <span className="tab-count-badge badge-cyan">
-                  {tabCount.inProgress}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className={`requests-status-tab-btn ${selectedStatusTab === 'REJECTED' ? 'active' : ''}`}
-                onClick={() => {
-                  setSelectedStatusTab('REJECTED');
-                  setCurrentPage(1);
-                }}
-              >
-                <span>Rejected</span>
-                <span className="tab-count-badge badge-rose">
-                  {tabCount.rejected}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className={`requests-status-tab-btn ${selectedStatusTab === 'CANCELLED' ? 'active' : ''}`}
-                onClick={() => {
-                  setSelectedStatusTab('CANCELLED');
-                  setCurrentPage(1);
-                }}
-              >
-                <span>Cancelled</span>
-                <span className="tab-count-badge badge-slate">
-                  {tabCount.cancelled}
-                </span>
-              </button>
-            </div>
-
-            {/* 5. Request Cards List Stack / Loading / Error / Empty States */}
+            {/* Request Cards List Stack / Loading / Error / Empty States */}
             <div className="requests-cards-stack">
               {isLoadingRequests ? (
                 /* Loading Skeletons */
@@ -689,6 +472,7 @@ export const MyRequestsPage: React.FC = () => {
           setSelectedRequestId(null);
           setSelectedRequestSnapshot(null);
         }}
+        onEditRequest={handleEditRequest}
         onCancelRequest={handleCancelRequest}
         onCallOps={() => alert('Connecting to HireD Operations Desk: +91 80 4000 8899')}
         onDownloadVoucher={(r) =>
@@ -705,6 +489,26 @@ export const MyRequestsPage: React.FC = () => {
         onApplyFilters={handleApplyFilters}
         todayDateStr={getTodayDateString()}
         totalResults={serverPagination.total}
+      />
+
+      {/* 5. Edit Trip Request Modal */}
+      <EditTripRequestModal
+        isOpen={editTarget !== null}
+        request={editTarget}
+        onClose={() => setEditTarget(null)}
+        onSuccess={() => {
+          setEditTarget(null);
+          refetchRequests();
+        }}
+      />
+
+      {/* 6. Delete Trip Request Confirmation Modal (DELETE /api/v1/company/trip-requests/:id) */}
+      <DeleteTripRequestModal
+        isOpen={deleteTarget !== null}
+        request={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+        isDeleting={isDeleting}
       />
     </div>
   );

@@ -43,9 +43,9 @@ export const CompanyDashboardPage: React.FC = () => {
     queryKey: QUERY_KEYS.profile.byToken(accessToken),
     queryFn: () => getCompanyProfileApi(accessToken!),
     enabled: Boolean(accessToken),
-    retry: 1,
-    staleTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    retry: false,
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: true,
   });
 
   const activeCompany = profileQuery.data?.data || company;
@@ -56,7 +56,7 @@ export const CompanyDashboardPage: React.FC = () => {
   React.useEffect(() => {
     try {
       defaultStorageProvider.removeItem('hired_b2b_fleet');
-    } catch {}
+    } catch { }
   }, []);
 
   // Interactive UI State (Route-driven tab synchronization)
@@ -102,27 +102,21 @@ export const CompanyDashboardPage: React.FC = () => {
   };
 
   const handleSelectTab = (tabId: string) => {
-    if (tabId === 'fleet') {
+    if (tabId === 'fleet' || tabId === 'vehicles') {
       navigate(ROUTES.VEHICLES);
     } else if (tabId === 'dashboard') {
       navigate(ROUTES.DASHBOARD);
     } else if (tabId === 'book-driver') {
       navigate(ROUTES.BOOK_DRIVER);
+    } else if (tabId === 'requests') {
+      navigate(ROUTES.MY_REQUESTS);
+    } else if (tabId === 'active-trips') {
+      navigate(ROUTES.ACTIVE_TRIPS);
+    } else if (tabId === 'history' || tabId === 'trip-history') {
+      navigate(ROUTES.TRIP_HISTORY);
     } else {
-      // If navigating to other tabs (like requests), ensure we switch back to dashboard
       if (isFleetRoute) {
         navigate(ROUTES.DASHBOARD);
-      }
-      if (tabId === 'requests') {
-        setTimeout(() => {
-          const el = document.getElementById('requests-section');
-          if (el) el.scrollIntoView({ behavior: 'smooth' });
-        }, 100);
-      } else if (tabId === 'active-trips') {
-        setTimeout(() => {
-          const el = document.getElementById('active-journeys-section');
-          if (el) el.scrollIntoView({ behavior: 'smooth' });
-        }, 100);
       }
     }
   };
@@ -189,8 +183,7 @@ export const CompanyDashboardPage: React.FC = () => {
                     searchQuery={searchQuery}
                     onViewDetails={(req) => setSelectedRequest(req)}
                     onViewAllRequests={() => {
-                      const el = document.getElementById('requests-section');
-                      if (el) el.scrollIntoView({ behavior: 'smooth' });
+                      navigate(ROUTES.MY_REQUESTS);
                     }}
                   />
                 </div>
@@ -249,7 +242,6 @@ export const CompanyDashboardPage: React.FC = () => {
             <p className="text-xs text-slate-600 mb-4 leading-relaxed">
               Your company account is backed by Tier-1 Corporate SLA guarantees:
             </p>
-
             <ul className="space-y-2 text-xs text-slate-700 mb-4">
               <li className="flex items-start gap-2">
                 <span className="text-emerald-600 font-bold">&bull;</span>

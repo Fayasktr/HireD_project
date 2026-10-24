@@ -2,7 +2,6 @@ import React, { useMemo } from 'react';
 import {
   X,
   Phone,
-  MessageSquare,
   FileText,
   CheckCircle2,
   Clock,
@@ -14,15 +13,18 @@ import {
   MapPin,
   ExternalLink,
   XCircle,
+  Pencil,
 } from 'lucide-react';
 import type { TransportationRequestItem } from './myRequestsTypes';
 import { useTripRequestDetails } from '../../hooks/useTripRequests';
-import { mapApiToRequestItem } from './myRequestsData';
+import { mapApiToRequestItem, STATUS_DOT_CLASS } from './myRequestsData';
+import { canEditRequest, canCancelRequest } from './requestPolicies';
 
 export interface RequestDetailsDrawerProps {
   request?: TransportationRequestItem | null;
   requestId?: string | null;
   onClose: () => void;
+  onEditRequest?: (request: TransportationRequestItem) => void;
   onCancelRequest?: (request: TransportationRequestItem) => void;
   onCallOps?: () => void;
   onDownloadVoucher?: (request: TransportationRequestItem) => void;
@@ -32,6 +34,7 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
   request: initialRequest,
   requestId,
   onClose,
+  onEditRequest,
   onCancelRequest,
 }) => {
 
@@ -141,9 +144,7 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
     window.open(googleMapsUrl, '_blank', 'noopener,noreferrer');
   };
 
-  const isReceived =
-    request.status === 'PENDING_REVIEW' ||
-    String(request.rawApiData?.status).toUpperCase() === 'RECEIVED';
+  const canEditOrCancel = canEditRequest(request) || canCancelRequest(request);
 
   return (
     <>
@@ -163,14 +164,7 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
               <h2 className="drawer-title">{refCode} Details</h2>
               <span className={`status-badge-pill ${statusColor}`}>
                 <span
-                  className={`w-1.5 h-1.5 rounded-full ${statusColor === 'blue'
-                    ? 'bg-blue-600'
-                    : statusColor === 'amber'
-                      ? 'bg-amber-500'
-                      : statusColor === 'rose'
-                        ? 'bg-rose-500'
-                        : 'bg-slate-400'
-                    }`}
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${STATUS_DOT_CLASS[statusColor] || 'bg-slate-400'}`}
                 />
                 {statusDisplay}
               </span>
@@ -336,14 +330,6 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
                       >
                         <Phone size={13} />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => alert(`Starting in-portal chat with driver ${assignedDriver.name}`)}
-                        className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center hover:bg-slate-50 transition cursor-pointer text-slate-600"
-                        title="Message Driver"
-                      >
-                        <MessageSquare size={13} />
-                      </button>
                     </div>
                   </div>
 
@@ -388,21 +374,41 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
             </div>
             <div className="lifecycle-stepper">
               {lifecycleTimeline.map((step, idx) => (
-                <div key={idx} className="stepper-item">
+                <div key={idx} className={`stepper-item ${step.status}`}>
                   <div className={`stepper-icon-box ${step.status}`}>
                     {step.status === 'completed' ? (
                       <CheckCircle2 size={13} />
                     ) : step.status === 'in_progress' ? (
-                      <span className="w-2 h-2 rounded-full bg-white" />
+                      <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                    ) : step.status === 'cancelled' || step.status === 'rejected' ? (
+                      <XCircle size={13} />
                     ) : (
                       <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
                     )}
                   </div>
                   <div className="stepper-content">
                     <div className="stepper-header-row">
-                      <span className="stepper-title">{step.title}</span>
+                      <span
+                        className={`stepper-title ${step.status === 'cancelled' || step.status === 'rejected'
+                          ? 'text-rose-700 font-bold'
+                          : ''
+                          }`}
+                      >
+                        {step.title}
+                      </span>
                       {step.timestamp && (
-                        <span className="stepper-time font-mono">{step.timestamp}</span>
+                        <span
+                          className={`stepper-time font-mono ${step.status === 'completed'
+                            ? 'stepper-time-completed'
+                            : step.status === 'in_progress'
+                              ? 'stepper-time-active'
+                              : step.status === 'cancelled' || step.status === 'rejected'
+                                ? 'stepper-time-cancelled'
+                                : 'stepper-time-pending'
+                            }`}
+                        >
+                          {step.timestamp}
+                        </span>
                       )}
                     </div>
                     {step.description && (
@@ -415,17 +421,27 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
           </div>
         </div>
 
-        {/* Sticky Drawer Footer - only shown if status is RECEIVED */}
-        {isReceived && (
+        {/* Sticky Drawer Footer - only shown if status is editable/cancellable (RECEIVED or ACCEPTED) */}
+        {canEditOrCancel && (
           <div className="drawer-footer">
-            <button
-              type="button"
-              className="w-full py-2.5 px-4 bg-rose-50 hover:bg-rose-100 text-rose-700 hover:text-rose-800 border border-rose-200 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
-              onClick={() => onCancelRequest?.(request)}
-            >
-              <XCircle size={15} />
-              <span>Cancel Request</span>
-            </button>
+            <div className="drawer-footer-actions">
+              <button
+                type="button"
+                className="btn-drawer-primary flex-1"
+                onClick={() => onEditRequest?.(request)}
+              >
+                <Pencil size={14} />
+                <span>Edit Request</span>
+              </button>
+              <button
+                type="button"
+                className="py-2.5 px-4 bg-rose-50 hover:bg-rose-100 text-rose-700 hover:text-rose-800 border border-rose-200 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                onClick={() => onCancelRequest?.(request)}
+              >
+                <XCircle size={15} />
+                <span>Cancel Request</span>
+              </button>
+            </div>
           </div>
         )}
       </aside>

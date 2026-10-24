@@ -16,6 +16,8 @@ export const API_ENDPOINTS = {
     VERIFY_RESET_TOKEN: `${API_BASE_URL}/api/v1/company/auth/verify-reset-token`,
     RESET_PASSWORD: `${API_BASE_URL}/api/v1/company/auth/reset-password`,
     VERIFY_TOKEN: `${API_BASE_URL}/api/v1/company/auth/verify`,
+    REFRESH: `${API_BASE_URL}/api/v1/company/auth/refresh`,
+    LOGOUT: `${API_BASE_URL}/api/v1/company/auth/logout`,
   },
   COMPANY: {
     PROFILE: `${API_BASE_URL}/api/v1/company/profile`,
@@ -23,8 +25,12 @@ export const API_ENDPOINTS = {
     FLEET_STATUS: `${API_BASE_URL}/api/v1/company/fleet`,
     VEHICLES: `${API_BASE_URL}/api/v1/company/vehicles`,
   },
+  DASHBOARD: {
+    COUNTS: `${API_BASE_URL}/api/v1/company/badge-counts`,
+  },
   TRIP_REQUESTS: {
     BASE: `${API_BASE_URL}/api/v1/company/trip-requests`,
+    ACTIVE_TRIPS: `${API_BASE_URL}/api/v1/company/trip-requests/active-trips`,
     BY_ID: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/${id}`,
     DRAFTS: `${API_BASE_URL}/api/v1/company/trip-requests/drafts`,
     DRAFT_BY_ID: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/drafts/${id}`,

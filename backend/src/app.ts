@@ -16,6 +16,7 @@ import { createDriverOnboardingModule } from './modules/driver-onboarding/index.
 import { createAdminCompanyManagementModule, AdminCompanyManagementModule } from './modules/admin-company-management/index.js';
 import { createCompanyAuthModule, CompanyAuthModule } from './modules/company-auth/index.js';
 import { createDriverAvailabilityModule } from './modules/driver-availability/index.js';
+import { createDriverOnlineStatusModule } from './modules/driver-online-status/index.js';
 import { createDriverTripsModule } from './modules/driver-trips/index.js';
 import { createDriverWalletModule } from './modules/driver-wallet/index.js';
 import { createDriverDetailsModule } from './modules/driver-details/index.js';
@@ -96,6 +97,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     customModules.customCompanyDashboardModule?.router ?? createCompanyDashboardModule().router
   );
   app.use('/api/v1/driver', createDriverAvailabilityModule().router);
+  app.use('/api/v1/driver', createDriverOnlineStatusModule().router);
   const driverTripsModule = createDriverTripsModule();
   app.use('/api/v1/driver/trips', driverTripsModule.router);
   app.use('/api/v1/drivers/me/trips', driverTripsModule.historyRouter);

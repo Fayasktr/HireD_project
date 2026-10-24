@@ -8,6 +8,8 @@ export enum OrderStatus {
   DRAFT = 'DRAFT',
   RECEIVED = 'RECEIVED',
   ACCEPTED = 'ACCEPTED',
+  DRIVER_ASSIGNED = 'DRIVER_ASSIGNED',
+  ONGOING = 'ONGOING',
   REJECTED = 'REJECTED',
   CANCELLED = 'CANCELLED',
 }
@@ -22,8 +24,11 @@ export enum OrderSource {
 export type CompanyTripRequestStatusCounts = {
   [OrderStatus.RECEIVED]: number;
   [OrderStatus.ACCEPTED]: number;
+  [OrderStatus.DRIVER_ASSIGNED]: number;
+  [OrderStatus.ONGOING]: number;
   [OrderStatus.REJECTED]: number;
   [OrderStatus.CANCELLED]: number;
+  COMPLETED?: number;
 };
 
 // trip request entity properties
@@ -212,7 +217,7 @@ export interface CreateOrderRepoInput {
 export interface ListCompanyTripRequestsQuery {
   page?: number;
   limit?: number;
-  status?: OrderStatus;
+  status?: OrderStatus | 'COMPLETED';
   excludeDrafts?: boolean;
   vehicleId?: string;
   date?: string;

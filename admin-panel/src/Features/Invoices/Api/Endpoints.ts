@@ -1,0 +1,10 @@
+export const STATEMENT_ENDPOINTS = {
+  STATEMENTS: '/api/v1/admin/statements',
+  GENERATE: '/api/v1/admin/statements/generate',
+  BY_ID: (id: string) => `/api/v1/admin/statements/${id}`,
+  LINE_ITEMS: (id: string) => `/api/v1/admin/statements/${id}/line-items`,
+  SIGN_OFF: (id: string) => `/api/v1/admin/statements/${id}/sign-off`,
+  VERIFY: (id: string) => `/api/v1/admin/statements/${id}/verify`,
+  PUBLISH: (id: string) => `/api/v1/admin/statements/${id}/publish`,
+  COMPANIES: '/api/v1/companies',
+} as const

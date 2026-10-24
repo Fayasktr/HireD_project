@@ -71,6 +71,21 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     return this.toDomain(record);
   }
 
+  public async findActiveByCompanyId(companyId: string): Promise<CompanyTripRequestEntity[]> {
+    return Array.from(this.store.values())
+      .filter((request) =>
+        request.companyId === companyId &&
+        request.assignment !== null &&
+        ['ASSIGNED', 'ONGOING'].includes(request.assignment.status)
+      )
+      .sort((a, b) => {
+        const timeA = a.scheduledAt ? a.scheduledAt.getTime() : 0;
+        const timeB = b.scheduledAt ? b.scheduledAt.getTime() : 0;
+        return timeB - timeA;
+      })
+      .map((request) => this.toDomain(request));
+  }
+
   // list orders for company
   public async findByCompanyId(
     companyId: string,
@@ -79,30 +94,42 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     const page = options.page ?? 1;
     const limit = options.limit ?? 20;
 
-    let items = Array.from(this.store.values()).filter((r) => r.companyId === companyId);
-    if (options.excludeDrafts) {
-      items = items.filter((r) => r.status !== OrderStatus.DRAFT);
-    }
+    const isDraftQuery = options.status === OrderStatus.DRAFT;
+
+    let baseItems = Array.from(this.store.values()).filter((r) => {
+      if (r.companyId !== companyId) return false;
+      return isDraftQuery ? r.status === OrderStatus.DRAFT : r.status !== OrderStatus.DRAFT;
+    });
+
     if (options.vehicleId) {
-      items = items.filter((r) => r.vehicleId === options.vehicleId);
+      baseItems = baseItems.filter((r) => r.vehicleId === options.vehicleId);
     }
     if (options.date) {
-      items = items.filter((r) => r.scheduledAt && formatLocalDate(r.scheduledAt) === options.date);
+      baseItems = baseItems.filter((r) => r.scheduledAt && formatLocalDate(r.scheduledAt) === options.date);
     }
+
+    const total = baseItems.length;
 
     const statusCounts: CompanyTripRequestStatusCounts = {
       [OrderStatus.RECEIVED]: 0,
       [OrderStatus.ACCEPTED]: 0,
+      [OrderStatus.DRIVER_ASSIGNED]: 0,
+      [OrderStatus.ONGOING]: 0,
       [OrderStatus.REJECTED]: 0,
       [OrderStatus.CANCELLED]: 0,
+      COMPLETED: 0,
     };
-    for (const item of items) {
+    for (const item of baseItems) {
       if (item.status in statusCounts) {
         statusCounts[item.status as keyof CompanyTripRequestStatusCounts] += 1;
       }
+      if ((item.status as string) === 'COMPLETED') {
+        statusCounts.COMPLETED = (statusCounts.COMPLETED ?? 0) + 1;
+      }
     }
 
-    if (options.status) {
+    let items = [...baseItems];
+    if (options.status && !isDraftQuery) {
       items = items.filter((r) => r.status === options.status);
     }
 
@@ -112,7 +139,6 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       return timeB - timeA;
     });
 
-    const total = items.length;
     const startIndex = (page - 1) * limit;
     const paginated = items.slice(startIndex, startIndex + limit);
 
@@ -133,7 +159,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       request.companyId === companyId &&
       request.vehicleId === vehicleId &&
       request.scheduledAt?.getTime() === scheduledAt.getTime() &&
-      [OrderStatus.RECEIVED, OrderStatus.ACCEPTED].includes(request.status) &&
+      [OrderStatus.RECEIVED, OrderStatus.ACCEPTED, OrderStatus.DRIVER_ASSIGNED, OrderStatus.ONGOING].includes(request.status) &&
       request.id !== excludeId
     );
 

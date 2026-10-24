@@ -1,5 +1,6 @@
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
-import type { CompanyUser } from '../store/useAuthStore';
+import { useAuthStore, type CompanyUser } from '../store/useAuthStore';
+import { toast } from '../store/useToastStore';
 import { tokenStorage } from './tokenStorage';
 
 export interface LoginCredentials {
@@ -79,22 +80,17 @@ export interface CompanyProfileResponse {
   error?: ApiErrorPayload;
 }
 
-export class AuthApiError extends Error {
-  statusCode?: number;
-  code?: string;
-  fieldErrors?: Record<string, string>;
+import { AppApiError } from './api/errors';
 
+export class AuthApiError extends AppApiError {
   constructor(
     message: string,
-    statusCode?: number,
-    code?: string,
-    fieldErrors?: Record<string, string>
+    statusCode: number = 400,
+    code: string = 'AUTH_ERROR',
+    fieldErrors: Record<string, string> = {}
   ) {
-    super(message);
+    super(message, statusCode, code, null, fieldErrors);
     this.name = 'AuthApiError';
-    this.statusCode = statusCode;
-    this.code = code;
-    this.fieldErrors = fieldErrors;
   }
 }
 
@@ -154,6 +150,7 @@ export async function loginCompanyApi(
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
+      credentials: 'include',
       body: JSON.stringify({
         email: credentials.email.trim(),
         password: credentials.password,
@@ -223,6 +220,7 @@ export async function setupPasswordApi(
         Accept: 'application/json',
         Authorization: `Bearer ${setupToken.trim()}`,
       },
+      credentials: 'include',
       body: JSON.stringify({
         currentPassword: payload.currentPassword,
         newPassword: payload.newPassword,
@@ -265,25 +263,184 @@ export async function setupPasswordApi(
   }
 }
 
+let lastSessionExpiredWarning = 0;
+
+export const DEFAULT_SESSION_EXPIRED_MESSAGE = 'Session expired. Please log in again.';
+
+/**
+ * Warns the user when an active session has expired or failed,
+ * clears local auth credentials, and prompts the user to log in again.
+ */
+export function notifySessionExpired(message: string = DEFAULT_SESSION_EXPIRED_MESSAGE): void {
+  const isAuth = useAuthStore.getState().isAuthenticated || Boolean(tokenStorage.getAccessToken());
+  if (!isAuth) {
+    return;
+  }
+
+  const now = Date.now();
+  // Throttle warning toasts to at most once every 3.5 seconds to prevent spam
+  if (now - lastSessionExpiredWarning < 3500) {
+    return;
+  }
+  lastSessionExpiredWarning = now;
+
+  toast.warning(message, 'Session Expired', 6000);
+
+  try {
+    useAuthStore.getState().logout();
+  } catch (err) {
+    console.error('[AuthService] Error clearing auth session:', err);
+  }
+}
+
+export interface RefreshTokenApiResponse {
+  success: boolean;
+  statusCode: number;
+  message: string;
+  data: {
+    accessToken: string;
+    expiresIn: number;
+  };
+  error?: ApiErrorPayload;
+}
+
+let activeRefreshTokenPromise: Promise<string> | null = null;
+
+/**
+ * Rotates the company session access token via POST /api/v1/company/auth/refresh.
+ *
+ * Backend reads the 'hired_company_refresh' HttpOnly cookie.
+ * On success, backend sets a rotated refresh cookie and returns { accessToken, expiresIn: 900 }.
+ *
+ * Replay protection:
+ * If a prior refresh cookie is replayed, the backend revokes active sessions.
+ * To avoid race conditions and replay rejections from multiple concurrent requests,
+ * all concurrent refresh calls share a single in-flight promise (mutex lock).
+ */
+export async function refreshAccessTokenApi(): Promise<string> {
+  if (activeRefreshTokenPromise) {
+    return activeRefreshTokenPromise;
+  }
+
+  activeRefreshTokenPromise = (async () => {
+    try {
+      console.log('[API Service] POST request to refresh endpoint:', API_ENDPOINTS.AUTH.REFRESH);
+
+      const response = await fetch(API_ENDPOINTS.AUTH.REFRESH, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        credentials: 'include',
+      });
+
+      const contentType = response.headers.get('content-type') || '';
+      const isJson = contentType.includes('application/json');
+      const data: RefreshTokenApiResponse = isJson
+        ? await response.json().catch(() => ({}))
+        : await response.text().then((text) => ({ message: text } as RefreshTokenApiResponse));
+
+      if (!response.ok || data.success === false) {
+        console.warn('[API Service] Refresh token failed (HTTP ' + response.status + '):', data);
+        notifySessionExpired();
+        throw new AuthApiError(
+          data?.error?.message || data?.message || 'Session expired. Please log in again.',
+          response.status,
+          data?.error?.code || 'UNAUTHORIZED'
+        );
+      }
+
+      const newAccessToken = data.data?.accessToken;
+      if (!newAccessToken || typeof newAccessToken !== 'string') {
+        throw new AuthApiError('Malformed refresh response: missing accessToken', 500);
+      }
+
+      tokenStorage.setAccessToken(newAccessToken);
+      useAuthStore.getState().setAccessToken(newAccessToken);
+
+      return newAccessToken;
+    } finally {
+      activeRefreshTokenPromise = null;
+    }
+  })();
+
+  return activeRefreshTokenPromise;
+}
+
+/**
+ * Company Logout API
+ * Method: POST /api/v1/company/auth/logout
+ *
+ * Instructs backend to revoke refresh token and clear the hired_company_refresh cookie,
+ * then purges local client state.
+ */
+export async function logoutCompanyApi(): Promise<void> {
+  try {
+    await fetch(API_ENDPOINTS.AUTH.LOGOUT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      credentials: 'include',
+    }).catch(() => {});
+  } finally {
+    useAuthStore.getState().logout();
+  }
+}
+
 /**
  * Step 3: Get Logged-In Company Profile
  * Method: GET
  * URL: /api/v1/company/auth/me
  * Header: Authorization: Bearer <accessToken>
+ *
+ * If this endpoint returns 401 or token is expired, attempts refreshAccessTokenApi()
+ * before failing. If refresh fails, warns user ("Session expired. Please log in again.")
+ * and resets the session.
  */
 export async function getCompanyProfileApi(
   accessToken: string
 ): Promise<CompanyProfileResponse> {
   console.log('[API Service] GET request to profile endpoint:', API_ENDPOINTS.AUTH.ME);
 
+  let activeToken = accessToken;
+  if (!activeToken || !activeToken.trim() || tokenStorage.isAccessTokenExpired()) {
+    try {
+      activeToken = await refreshAccessTokenApi();
+    } catch {
+      notifySessionExpired();
+      throw new AuthApiError(DEFAULT_SESSION_EXPIRED_MESSAGE, 401, 'UNAUTHORIZED');
+    }
+  }
+
   try {
-    const response = await fetch(API_ENDPOINTS.AUTH.ME, {
+    let response = await fetch(API_ENDPOINTS.AUTH.ME, {
       method: 'GET',
       headers: {
         Accept: 'application/json',
-        Authorization: `Bearer ${accessToken.trim()}`,
+        Authorization: `Bearer ${activeToken.trim()}`,
       },
+      credentials: 'include',
     });
+
+    if (response.status === 401) {
+      try {
+        const refreshedToken = await refreshAccessTokenApi();
+        activeToken = refreshedToken;
+        response = await fetch(API_ENDPOINTS.AUTH.ME, {
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${activeToken.trim()}`,
+          },
+          credentials: 'include',
+        });
+      } catch {
+        // Fall through to error handler
+      }
+    }
 
     const contentType = response.headers.get('content-type') || '';
     const isJson = contentType.includes('application/json');
@@ -292,17 +449,19 @@ export async function getCompanyProfileApi(
       : await response.text().then((text) => ({ message: text }));
 
     if (!response.ok || data.success === false) {
-      handleApiError(data, response.status, 'Failed to fetch company profile.');
+      notifySessionExpired();
+      handleApiError(data, response.status, DEFAULT_SESSION_EXPIRED_MESSAGE);
     }
 
     return data;
   } catch (error) {
+    notifySessionExpired();
     if (error instanceof AuthApiError) {
       throw error;
     }
 
     throw new AuthApiError(
-      (error as Error).message || 'Unable to retrieve company profile.'
+      (error as Error).message || DEFAULT_SESSION_EXPIRED_MESSAGE
     );
   }
 }

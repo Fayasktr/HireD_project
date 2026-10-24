@@ -811,7 +811,7 @@ describe('AdminReportsService Unit Tests (EPIC-17)', () => {
       expect(phoneChannel?.completedOrders).toBe(0);
       expect(phoneChannel?.conversionRate).toBe(0);
 
-      expect(report.statusBreakdown).toHaveLength(5);
+      expect(report.statusBreakdown).toHaveLength(7);
     });
   });
 
@@ -826,7 +826,7 @@ describe('AdminReportsService Unit Tests (EPIC-17)', () => {
         fullName: 'Binoy Thomas',
         phone: '+919876543299',
         status: DriverStatus.ACTIVE,
-        vehicleType: 'SUV',
+        vehicleType: 'CAR',
         vehicleNumber: 'KL-07-DD-9988',
         createdAt: new Date('2026-01-01'),
         trips: [
@@ -860,7 +860,7 @@ describe('AdminReportsService Unit Tests (EPIC-17)', () => {
               driverCode: 'DRV-W1',
               fullName: 'Binoy Thomas',
               phone: '+919876543299',
-              vehicleType: 'SUV',
+              vehicleType: 'CAR',
               vehicleNumber: 'KL-07-DD-9988',
               status: DriverStatus.ACTIVE,
             },
@@ -898,7 +898,7 @@ describe('AdminReportsService Unit Tests (EPIC-17)', () => {
               driverCode: 'DRV-W1',
               fullName: 'Binoy Thomas',
               phone: '+919876543299',
-              vehicleType: 'SUV',
+              vehicleType: 'CAR',
               vehicleNumber: 'KL-07-DD-9988',
               status: DriverStatus.ACTIVE,
             },

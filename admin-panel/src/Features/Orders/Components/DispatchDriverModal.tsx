@@ -1,7 +1,6 @@
 import React, { useState } from 'react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
-import { Input } from '@/Components/Ui/Input'
 import { Alert } from '@/Components/Ui/Alert'
 import { useDispatchOrder, useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
@@ -29,11 +28,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const initialDate = order.scheduledDate || new Date().toISOString().split('T')[0]
-  const initialTime = order.scheduledTime || '09:00'
-
   const [driverId, setDriverId] = useState<string>(preselectedDriver?.id || '')
-  const [scheduledAt, setScheduledAt] = useState<string>(`${initialDate}T${initialTime}`)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const dispatchMutation = useDispatchOrder()
   const { data: drivers = [] } = useSuggestedDrivers()
@@ -47,9 +42,11 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
 
     setErrorMessage(null)
     try {
-      const scheduledIso = scheduledAt
-        ? new Date(scheduledAt).toISOString()
-        : `${order.scheduledDate}T${order.scheduledTime}:00.000Z`
+      const scheduledIso =
+        order.scheduledAt ||
+        (order.scheduledDate
+          ? new Date(`${order.scheduledDate}T${order.scheduledTime || '09:00'}:00.000Z`).toISOString()
+          : new Date().toISOString())
 
       await dispatchMutation.mutateAsync({
         id: order.id,
@@ -123,7 +120,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
                       </span>
                     </div>
                     <p className="text-xs text-text-muted mt-0.5">
-                      {drv.vehicleModel} • {drv.phone}
+                      {drv.vehiclePlate || drv.vehicleNumber || 'Standard'} • {drv.phone}
                     </p>
                   </div>
                 </div>
@@ -140,20 +137,16 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
         </div>
       </div>
 
-      {/* Departure Timestamp */}
-      <div>
-        <label htmlFor="scheduledAt" className="block text-xs font-semibold uppercase tracking-wider text-text-muted mb-1">
-          Scheduled Departure Timestamp <span className="text-rose-500">*</span>
-        </label>
-        <Input
-          id="scheduledAt"
-          type="datetime-local"
-          value={scheduledAt}
-          onChange={(e) => setScheduledAt(e.target.value)}
-          required
-        />
+      {/* Client Scheduled Departure Time (Locked - Decided by Client) */}
+      <div className="p-3 bg-gray-50 rounded-xl border border-border">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted block">
+          Client Scheduled Departure Time
+        </span>
+        <p className="text-sm font-semibold text-text mt-0.5">
+          {order.scheduledDate ? `${order.scheduledDate} at ${order.scheduledTime || '09:00'}` : 'As requested by client'}
+        </p>
         <p className="text-[11px] text-text-muted mt-1">
-          Initializes an atomic Trip record with 3-hour collision verification.
+          Departure time is set by the client. Assigning a driver converts this request into an operational trip.
         </p>
       </div>
 

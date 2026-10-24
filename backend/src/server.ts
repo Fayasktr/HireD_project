@@ -6,9 +6,17 @@
 import { createApp } from './app.js';
 import { env } from './config/env.config.js';
 import { prismaService } from './shared/database/prisma.js';
-import { logger } from './shared/utils/logger.util.js';
+import {
+  logger,
+  registerGlobalExceptionHandlers,
+  flushLogs,
+  closeLogger,
+} from './shared/utils/logger.util.js';
 
 async function bootstrap(): Promise<void> {
+  // Register global crash and rejection handlers immediately at startup
+  registerGlobalExceptionHandlers(logger);
+
   const app = createApp();
 
   // Establish database connection (non-fatal if database is offline during build/CI)
@@ -35,6 +43,7 @@ async function bootstrap(): Promise<void> {
     server.close(async () => {
       logger.info('HTTP server closed');
       await prismaService.disconnect();
+      await closeLogger();
       process.exit(0);
     });
 
@@ -48,7 +57,8 @@ async function bootstrap(): Promise<void> {
   process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
-bootstrap().catch((error) => {
+bootstrap().catch(async (error) => {
   logger.fatal({ error }, 'Fatal error during backend service bootstrap');
+  await flushLogs();
   process.exit(1);
 });

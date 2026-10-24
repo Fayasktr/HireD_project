@@ -6,10 +6,10 @@ import {
   SlidersHorizontal,
   Fuel,
   Zap,
-  CarFront,
   Car,
-  Sparkles,
-  Users,
+  Truck,
+  Van,
+  Bus,
   CheckCircle2,
   Clock,
 } from 'lucide-react';
@@ -209,11 +209,10 @@ export const VehicleFilterDrawer: React.FC<VehicleFilterDrawerProps> = ({
             <div className="fleet-filter-options-grid grid-cols-2">
               {[
                 { value: 'all', label: 'All Categories' },
-                { value: 'sedan', label: 'Executive Sedan', icon: CarFront },
-                { value: 'suv', label: 'SUV / MUV', icon: Car },
-                { value: 'luxury', label: 'Luxury / Premium', icon: Sparkles },
-                { value: 'hatchback', label: 'Hatchback / Compact', icon: CarFront },
-                { value: 'van', label: 'Commercial Van', icon: Users },
+                { value: 'car', label: 'Car', icon: Car },
+                { value: 'pickup', label: 'Pickup', icon: Truck },
+                { value: 'van', label: 'Van', icon: Van },
+                { value: 'traveller', label: 'Traveller', icon: Bus },
               ].map((opt) => {
                 const isSelected = draftFilters.category === opt.value;
                 const IconComp = opt.icon;

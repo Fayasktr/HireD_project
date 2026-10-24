@@ -1,5 +1,613 @@
-import type { TransportationRequestItem, DriverInfo } from './myRequestsTypes';
+import type { TransportationRequestItem, DriverInfo, TimelineEvent, RequestStatus } from './myRequestsTypes';
 import type { TripRequestData } from '../../services/tripRequestService';
+
+export interface BuildTimelineParams {
+  status: RequestStatus | string;
+  rawStatus?: string;
+  tripStatus?: string;
+  code?: string;
+  createdAt?: string;
+  scheduledAt?: string;
+  notes?: string | null;
+  driverName?: string;
+  vehicleText?: string;
+  assignmentStatus?: string;
+}
+
+/**
+ * Formats user-friendly driver arrival expectation based on scheduled pickup time.
+ */
+export function formatDriverScheduledReach(scheduledAt?: string): string {
+  if (!scheduledAt) {
+    return 'Driver will reach the pickup location on the scheduled date.';
+  }
+  const date = new Date(scheduledAt);
+  if (isNaN(date.getTime())) {
+    return 'Driver will reach the pickup location on the scheduled date.';
+  }
+
+  const now = new Date();
+  const isToday =
+    date.getDate() === now.getDate() &&
+    date.getMonth() === now.getMonth() &&
+    date.getFullYear() === now.getFullYear();
+
+  const timeStr = new Intl.DateTimeFormat('en-IN', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(date);
+
+  if (isToday) {
+    return `Driver will reach the pickup location on time today at ${timeStr}.`;
+  }
+
+  const dateStr = new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
+  }).format(date);
+
+  return `Driver will reach the pickup location on ${dateStr} at ${timeStr}.`;
+}
+
+/**
+ * Builds the enterprise lifecycle timeline for a trip request.
+ * Supports granular driver/trip updates via `tripStatus`:
+ * - 'ASSIGNED'
+ * - 'DRIVER_REACHED_PICKUP'
+ * - 'ONGOING'
+ * - 'DRIVER_REACHED_DESTINATION'
+ * - 'ISSUE_IN_BETWEEN_TRIP'
+ * - 'CLOSED'
+ * - 'REASSIGNED'
+ * - 'MISSED'
+ * - 'CANCELLED'
+ */
+export function buildLifecycleTimeline(params: BuildTimelineParams): TimelineEvent[] {
+  const normStatus = String(params.rawStatus || params.status || '').toUpperCase();
+  const rawTripStatus = String(params.tripStatus || params.assignmentStatus || '').toUpperCase();
+  const code = params.code || 'Trip Request';
+  const createdDate = params.createdAt
+    ? new Intl.DateTimeFormat('en-IN', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }).format(new Date(params.createdAt))
+    : 'Created';
+
+  // 1. REJECTED: Show Submitted -> Rejected
+  if (normStatus === 'REJECTED') {
+    return [
+      {
+        title: 'Submitted',
+        timestamp: createdDate,
+        status: 'completed',
+        description: `Order Code: ${code}`,
+      },
+      {
+        title: 'Rejected',
+        timestamp: 'Declined',
+        status: 'rejected',
+        description: params.notes || 'Capacity unavailable / Request declined by operations',
+      },
+    ];
+  }
+
+  // 2. CANCELLED: Show Submitted -> (Accepted if previously accepted) -> Cancelled
+  if (normStatus === 'CANCELLED' || rawTripStatus === 'CANCELLED') {
+    const wasAssignedOrAccepted = Boolean(params.driverName || params.assignmentStatus);
+    const timeline: TimelineEvent[] = [
+      {
+        title: 'Submitted',
+        timestamp: createdDate,
+        status: 'completed',
+        description: `Order Code: ${code}`,
+      },
+    ];
+
+    if (wasAssignedOrAccepted) {
+      timeline.push({
+        title: 'Accepted',
+        timestamp: 'Accepted',
+        status: 'completed',
+        description: 'Order was accepted before cancellation',
+      });
+    }
+
+    timeline.push({
+      title: 'Cancelled',
+      timestamp: 'Cancelled',
+      status: 'cancelled',
+      description: params.notes || 'Trip request was cancelled',
+    });
+
+    return timeline;
+  }
+
+  const driverLabel = params.driverName
+    ? `Assigned: ${params.driverName}${params.vehicleText ? ` • ${params.vehicleText}` : ''}`
+    : params.vehicleText
+      ? `Allocated Vehicle: ${params.vehicleText}`
+      : 'Executive driver allocated & scheduled';
+
+  const driverVehicleLabel = driverLabel;
+  const scheduledReachText = formatDriverScheduledReach(params.scheduledAt);
+  const driverAssignedDesc = `${driverVehicleLabel}. ${scheduledReachText}`;
+
+  // 3. Granular Driver & Trip Live Lifecycle Tracking via tripStatus
+  if (rawTripStatus) {
+    switch (rawTripStatus) {
+      case 'CLOSED':
+        return [
+          {
+            title: 'Submitted',
+            timestamp: createdDate,
+            status: 'completed',
+            description: `Order Code: ${code}`,
+          },
+          {
+            title: 'Accepted',
+            timestamp: 'Accepted',
+            status: 'completed',
+            description: 'Request accepted by operations team',
+          },
+          {
+            title: 'Driver Assigned',
+            timestamp: 'Assigned',
+            status: 'completed',
+            description: driverLabel,
+          },
+          {
+            title: 'Started',
+            timestamp: 'Started',
+            status: 'completed',
+            description: 'Driver commenced journey with passenger',
+          },
+          {
+            title: 'Ongoing',
+            timestamp: 'Transit',
+            status: 'completed',
+            description: 'Transit successfully completed',
+          },
+          {
+            title: 'Reached Destination',
+            timestamp: 'Arrived',
+            status: 'completed',
+            description: 'Vehicle arrived at destination drop point',
+          },
+          {
+            title: 'Completed',
+            timestamp: 'Closed',
+            status: 'completed',
+            description: 'Trip successfully finished and closed',
+          },
+        ];
+
+      case 'DRIVER_REACHED_DESTINATION':
+        return [
+          {
+            title: 'Submitted',
+            timestamp: createdDate,
+            status: 'completed',
+            description: `Order Code: ${code}`,
+          },
+          {
+            title: 'Accepted',
+            timestamp: 'Accepted',
+            status: 'completed',
+            description: 'Request accepted by operations team',
+          },
+          {
+            title: 'Driver Assigned',
+            timestamp: 'Assigned',
+            status: 'completed',
+            description: driverLabel,
+          },
+          {
+            title: 'Started',
+            timestamp: 'Started',
+            status: 'completed',
+            description: 'Driver commenced journey from pickup',
+          },
+          {
+            title: 'Ongoing',
+            timestamp: 'Arrived',
+            status: 'completed',
+            description: 'Transit to destination completed',
+          },
+          {
+            title: 'Reached Destination',
+            timestamp: 'Arrived',
+            status: 'in_progress',
+            description: 'Driver reached drop-off destination point',
+          },
+          {
+            title: 'Completed',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Awaiting final trip closure & billing',
+          },
+        ];
+
+      case 'ONGOING':
+        return [
+          {
+            title: 'Submitted',
+            timestamp: createdDate,
+            status: 'completed',
+            description: `Order Code: ${code}`,
+          },
+          {
+            title: 'Accepted',
+            timestamp: 'Accepted',
+            status: 'completed',
+            description: 'Request accepted by operations team',
+          },
+          {
+            title: 'Driver Assigned',
+            timestamp: 'Assigned',
+            status: 'completed',
+            description: driverLabel,
+          },
+          {
+            title: 'Started',
+            timestamp: 'Started',
+            status: 'completed',
+            description: 'Driver commenced trip from pickup location',
+          },
+          {
+            title: 'Ongoing',
+            timestamp: 'In Transit',
+            status: 'in_progress',
+            description: 'Passenger on board, in transit to destination',
+          },
+          {
+            title: 'Reached Destination',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Arrival at destination drop point',
+          },
+          {
+            title: 'Completed',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Trip finished & invoice reconciled',
+          },
+        ];
+
+      case 'DRIVER_REACHED_PICKUP':
+        return [
+          {
+            title: 'Submitted',
+            timestamp: createdDate,
+            status: 'completed',
+            description: `Order Code: ${code}`,
+          },
+          {
+            title: 'Accepted',
+            timestamp: 'Accepted',
+            status: 'completed',
+            description: 'Request accepted by operations team',
+          },
+          {
+            title: 'Driver Assigned',
+            timestamp: 'Assigned',
+            status: 'completed',
+            description: driverAssignedDesc,
+          },
+          {
+            title: 'Driver Reached Pickup',
+            timestamp: 'At Pickup',
+            status: 'in_progress',
+            description: 'Driver reached pickup location, awaiting passenger boarding',
+          },
+          {
+            title: 'Ongoing',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Transit to destination',
+          },
+          {
+            title: 'Reached Destination',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Arrival at destination drop point',
+          },
+          {
+            title: 'Completed',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Trip finished & invoice reconciled',
+          },
+        ];
+
+      case 'ASSIGNED':
+        return [
+          {
+            title: 'Submitted',
+            timestamp: createdDate,
+            status: 'completed',
+            description: `Order Code: ${code}`,
+          },
+          {
+            title: 'Accepted',
+            timestamp: 'Accepted',
+            status: 'completed',
+            description: 'Request accepted by operations team',
+          },
+          {
+            title: 'Driver Assigned',
+            timestamp: 'Assigned',
+            status: 'completed',
+            description: driverAssignedDesc,
+          },
+          {
+            title: 'Started',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Driver trip commencement on scheduled pickup',
+          },
+          {
+            title: 'Ongoing',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Transit to destination',
+          },
+          {
+            title: 'Reached Destination',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Arrival at destination drop point',
+          },
+          {
+            title: 'Completed',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Trip finished & invoice reconciled',
+          },
+        ];
+
+      case 'ISSUE_IN_BETWEEN_TRIP':
+        return [
+          {
+            title: 'Submitted',
+            timestamp: createdDate,
+            status: 'completed',
+            description: `Order Code: ${code}`,
+          },
+          {
+            title: 'Accepted',
+            timestamp: 'Accepted',
+            status: 'completed',
+            description: 'Request accepted by operations team',
+          },
+          {
+            title: 'Driver Assigned',
+            timestamp: 'Assigned',
+            status: 'completed',
+            description: driverLabel,
+          },
+          {
+            title: 'Started',
+            timestamp: 'Started',
+            status: 'completed',
+            description: 'Driver commenced journey from pickup',
+          },
+          {
+            title: 'Ongoing (Issue in Transit)',
+            timestamp: 'Issue Reported',
+            status: 'rejected',
+            description: 'Issue reported during transit (e.g., breakdown/puncture). Operations in touch.',
+          },
+          {
+            title: 'Reached Destination',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Arrival at destination drop point',
+          },
+          {
+            title: 'Completed',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Trip completion and final billing',
+          },
+        ];
+
+      case 'MISSED':
+        return [
+          {
+            title: 'Submitted',
+            timestamp: createdDate,
+            status: 'completed',
+            description: `Order Code: ${code}`,
+          },
+          {
+            title: 'Accepted',
+            timestamp: 'Accepted',
+            status: 'completed',
+            description: 'Request accepted by operations team',
+          },
+          {
+            title: 'Driver Assigned',
+            timestamp: 'Assigned',
+            status: 'completed',
+            description: driverLabel,
+          },
+          {
+            title: 'Missed Pickup',
+            timestamp: 'Missed',
+            status: 'rejected',
+            description: 'Driver failed to reach pickup location. Operations re-allocating fleet.',
+          },
+          {
+            title: 'Ongoing',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Transit to destination',
+          },
+          {
+            title: 'Reached Destination',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Arrival at destination drop point',
+          },
+          {
+            title: 'Completed',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Trip completion',
+          },
+        ];
+
+      case 'REASSIGNED':
+        return [
+          {
+            title: 'Submitted',
+            timestamp: createdDate,
+            status: 'completed',
+            description: `Order Code: ${code}`,
+          },
+          {
+            title: 'Accepted',
+            timestamp: 'Accepted',
+            status: 'completed',
+            description: 'Request accepted by operations team',
+          },
+          {
+            title: 'Driver Reassigned',
+            timestamp: 'Reassigning',
+            status: 'in_progress',
+            description: 'Trip reassigned to new driver. Operations dispatching replacement chauffeur.',
+          },
+          {
+            title: 'Started',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Driver trip commencement',
+          },
+          {
+            title: 'Ongoing',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Transit to destination',
+          },
+          {
+            title: 'Reached Destination',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Arrival at destination drop point',
+          },
+          {
+            title: 'Completed',
+            timestamp: 'Pending',
+            status: 'pending',
+            description: 'Trip completion',
+          },
+        ];
+
+      default:
+        break;
+    }
+  }
+
+  // 4. Fallback status-based lifecycle when tripStatus is absent:
+  const isReceived =
+    normStatus === 'RECEIVED' ||
+    normStatus === 'PENDING' ||
+    normStatus === 'PENDING_REVIEW' ||
+    normStatus === 'DRAFT';
+  const isAccepted = normStatus === 'ACCEPTED' || normStatus === 'IN_PROGRESS';
+  const isDriverAssigned = normStatus === 'DRIVER_ASSIGNED';
+  const isOngoing = normStatus === 'ONGOING';
+  const isCompleted = normStatus === 'COMPLETED';
+
+  return [
+    {
+      title: 'Submitted',
+      timestamp: createdDate,
+      status: 'completed',
+      description: `Order Code: ${code}`,
+    },
+    {
+      title: isReceived ? 'Under Review' : 'Accepted',
+      timestamp: isReceived ? 'Reviewing' : 'Accepted',
+      status: isReceived ? 'in_progress' : 'completed',
+      description: isReceived
+        ? 'Operations desk reviewing request. Order will be accepted soon.'
+        : 'Request accepted by operations team',
+    },
+    {
+      title: isReceived || isAccepted ? 'Driver Assignment' : 'Driver Assigned',
+      timestamp: isReceived
+        ? 'Pending'
+        : isAccepted
+          ? 'Assigning'
+          : 'Assigned',
+      status: isReceived
+        ? 'pending'
+        : isAccepted
+          ? 'in_progress'
+          : 'completed',
+      description: isReceived
+        ? 'Awaiting order acceptance & driver allocation'
+        : isAccepted
+          ? 'Driver will be assigned soon. Operations is allocating an executive chauffeur.'
+          : driverAssignedDesc,
+    },
+    {
+      title: 'Started',
+      timestamp: isReceived || isAccepted || isDriverAssigned
+        ? 'Pending'
+        : 'Started',
+      status: isReceived || isAccepted || isDriverAssigned
+        ? 'pending'
+        : 'completed',
+      description: isReceived || isAccepted
+        ? 'Driver trip commencement'
+        : isDriverAssigned
+          ? 'Driver trip commencement on scheduled pickup'
+          : 'Driver commenced trip from pickup location',
+    },
+    {
+      title: 'Ongoing',
+      timestamp: isCompleted
+        ? 'Finished'
+        : isOngoing
+          ? 'In Transit'
+          : 'Pending',
+      status: isCompleted
+        ? 'completed'
+        : isOngoing
+          ? 'in_progress'
+          : 'pending',
+      description: isCompleted
+        ? 'Transit successfully completed'
+        : isOngoing
+          ? 'Passenger on board, in transit to destination'
+          : 'Live route tracking when trip begins',
+    },
+    {
+      title: 'Reached Destination',
+      timestamp: isCompleted
+        ? 'Arrived'
+        : 'Pending',
+      status: isCompleted
+        ? 'completed'
+        : 'pending',
+      description: isCompleted
+        ? 'Vehicle arrived at destination drop point'
+        : 'Arrival at destination drop point',
+    },
+    {
+      title: 'Completed',
+      timestamp: isCompleted ? 'Completed' : 'Pending',
+      status: isCompleted ? 'completed' : 'pending',
+      description: isCompleted
+        ? 'Trip completed & receipt generated'
+        : 'Pending trip completion',
+    },
+  ];
+}
 
 export const INITIAL_REQUESTS_MOCK: TransportationRequestItem[] = [
   {
@@ -63,38 +671,12 @@ export const INITIAL_REQUESTS_MOCK: TransportationRequestItem[] = [
       routeStats: '28.4 km • ~50 mins (Est.)',
       etaBadge: '7.4 km / ETA 18 mins',
     },
-    lifecycleTimeline: [
-      {
-        title: 'Submitted by Travel Desk',
-        timestamp: '14:10',
-        status: 'completed',
-        description: 'Initiated via Corporate Portal (Ref: PRD-781)',
-      },
-      {
-        title: 'Ops Desk Approved & Scheduled',
-        timestamp: '14:18',
-        status: 'completed',
-        description: 'Priority executive queue SLA cleared',
-      },
-      {
-        title: 'Chauffeur Assigned: Rajesh Kumar',
-        timestamp: '14:22',
-        status: 'completed',
-        description: 'Toyota Innova Crysta • KA 01 MJ 4920',
-      },
-      {
-        title: 'Transit to Origin (Scheduled 16:30)',
-        timestamp: 'In 2h',
-        status: 'in_progress',
-        description: 'Driver on standby 15 mins prior to pickup',
-      },
-      {
-        title: 'Drop-off & Auto-Reconciled Invoice',
-        timestamp: 'Pending',
-        status: 'pending',
-        description: 'Billed to ABC Technologies corporate account',
-      },
-    ],
+    lifecycleTimeline: buildLifecycleTimeline({
+      status: 'DRIVER_ASSIGNED',
+      code: '#REQ-302',
+      driverName: 'Rajesh Kumar',
+      vehicleText: 'Toyota Innova Crysta',
+    }),
   },
   {
     id: 'req-305',
@@ -151,26 +733,10 @@ export const INITIAL_REQUESTS_MOCK: TransportationRequestItem[] = [
       routeStats: '45.0 km • 8.5 Hours Full Day Shift',
       etaBadge: 'Full Day Charter',
     },
-    lifecycleTimeline: [
-      {
-        title: 'Submitted by Executive Coordination Team',
-        timestamp: '15:40',
-        status: 'completed',
-        description: 'Full-day charter schedule confirmed',
-      },
-      {
-        title: 'Operations Desk Pairing Chauffeur',
-        timestamp: '15:42',
-        status: 'in_progress',
-        description: 'Evaluating premium multilingual drivers with Camry fleet',
-      },
-      {
-        title: 'Driver Allocation & Dispatch',
-        timestamp: 'Pending',
-        status: 'pending',
-        description: 'Will be confirmed 6 hours prior to start',
-      },
-    ],
+    lifecycleTimeline: buildLifecycleTimeline({
+      status: 'RECEIVED',
+      code: '#REQ-305',
+    }),
   },
   {
     id: 'req-399',
@@ -225,20 +791,11 @@ export const INITIAL_REQUESTS_MOCK: TransportationRequestItem[] = [
       routeStats: '18.2 km • ~45 mins transit',
       etaBadge: 'Peak Traffic Route',
     },
-    lifecycleTimeline: [
-      {
-        title: 'Submitted by Engineering Admin',
-        timestamp: '17:15',
-        status: 'completed',
-        description: 'Request submitted for 12-seater shuttle',
-      },
-      {
-        title: 'Ops Review: Fleet Unavailable',
-        timestamp: '17:40',
-        status: 'completed',
-        description: 'Shuttle capacity fully allocated for evening peak shift',
-      },
-    ],
+    lifecycleTimeline: buildLifecycleTimeline({
+      status: 'REJECTED',
+      code: '#REQ-399',
+      notes: 'Shuttle capacity fully allocated for evening peak shift',
+    }),
   },
   {
     id: 'req-298',
@@ -299,20 +856,12 @@ export const INITIAL_REQUESTS_MOCK: TransportationRequestItem[] = [
       routeStats: '36.1 km • ~70 mins transit',
       etaBadge: 'Early Morning Transit',
     },
-    lifecycleTimeline: [
-      {
-        title: 'Submitted by Executive Assistant',
-        timestamp: '11:20',
-        status: 'completed',
-        description: 'Airport departure booking initiated',
-      },
-      {
-        title: 'Driver Confirmed: Amit Sharma',
-        timestamp: '12:00',
-        status: 'completed',
-        description: 'Chauffeur and Innova Crysta secured',
-      },
-    ],
+    lifecycleTimeline: buildLifecycleTimeline({
+      status: 'DRIVER_ASSIGNED',
+      code: '#REQ-298',
+      driverName: 'Amit Sharma',
+      vehicleText: 'Innova Crysta',
+    }),
   },
 ];
 
@@ -322,37 +871,79 @@ export const INITIAL_REQUESTS_MOCK: TransportationRequestItem[] = [
  */
 export const STATUS_TAB_TO_API_STATUS: Record<string, string | undefined> = {
   ALL: undefined,
-  PENDING_REVIEW: 'RECEIVED',
-  IN_PROGRESS: 'ACCEPTED',
+  RECEIVED: 'RECEIVED',
+  ACCEPTED: 'ACCEPTED',
+  DRIVER_ASSIGNED: 'DRIVER_ASSIGNED',
+  ONGOING: 'ONGOING',
   REJECTED: 'REJECTED',
   CANCELLED: 'CANCELLED',
-  DRIVER_ASSIGNED: 'ACCEPTED', // alias for backward compatibility
-  COMPLETED: undefined,
+  COMPLETED: 'COMPLETED',
+  // Backward compatibility aliases:
+  PENDING_REVIEW: 'RECEIVED',
+  IN_PROGRESS: 'ACCEPTED',
   DRAFT: undefined,
+};
+
+/**
+ * Extensible status dot color map conforming to Open/Closed Principle (OCP).
+ * New colors and statuses can be registered without editing UI component branching logic.
+ */
+export const STATUS_DOT_CLASS: Record<string, string> = {
+  blue: 'bg-blue-600',
+  purple: 'bg-purple-600',
+  teal: 'bg-teal-600',
+  indigo: 'bg-indigo-600',
+  amber: 'bg-amber-500',
+  green: 'bg-emerald-500',
+  rose: 'bg-rose-500',
+  slate: 'bg-slate-400',
 };
 
 /**
  * Maps raw backend TripRequestData to our UI TransportationRequestItem
  */
 export function mapApiToRequestItem(item: TripRequestData): TransportationRequestItem {
-  let mappedStatus: TransportationRequestItem['status'] = 'PENDING_REVIEW';
-  let statusDisplay = 'Pending Review';
+  let mappedStatus: TransportationRequestItem['status'] = 'RECEIVED';
+  let statusDisplay = 'Received';
   let statusColor: TransportationRequestItem['statusColor'] = 'amber';
 
+  const rawTripStatus = String(item.tripStatus || item.assignment?.status || '').toUpperCase();
   const s = String(item.status || '').toUpperCase();
-  if (s === 'ACCEPTED') {
-    mappedStatus = 'IN_PROGRESS';
-    statusDisplay = 'In Progress';
+
+  // If tripStatus is CLOSED, make sure order status is also COMPLETED
+  if (rawTripStatus === 'CLOSED' || s === 'COMPLETED') {
+    mappedStatus = 'COMPLETED';
+    statusDisplay = 'Completed';
+    statusColor = 'green';
+  } else if (rawTripStatus === 'ONGOING' || s === 'ONGOING') {
+    mappedStatus = 'ONGOING';
+    statusDisplay = 'Ongoing';
+    statusColor = 'teal';
+  } else if (
+    rawTripStatus === 'DRIVER_REACHED_PICKUP' ||
+    rawTripStatus === 'ASSIGNED' ||
+    rawTripStatus === 'DRIVER_REACHED_DESTINATION' ||
+    rawTripStatus === 'ISSUE_IN_BETWEEN_TRIP' ||
+    rawTripStatus === 'REASSIGNED' ||
+    rawTripStatus === 'MISSED' ||
+    s === 'DRIVER_ASSIGNED'
+  ) {
+    mappedStatus = 'DRIVER_ASSIGNED';
+    statusDisplay = 'Driver Assigned';
+    statusColor = 'purple';
+  } else if (s === 'ACCEPTED' || s === 'IN_PROGRESS') {
+    mappedStatus = 'ACCEPTED';
+    statusDisplay = 'Accepted';
     statusColor = 'blue';
-  } else if (s === 'RECEIVED') {
-    mappedStatus = 'PENDING_REVIEW';
-    statusDisplay = 'Pending Review';
+  } else if (s === 'RECEIVED' || s === 'PENDING' || s === 'PENDING_REVIEW') {
+    mappedStatus = 'RECEIVED';
+    statusDisplay = 'Received';
     statusColor = 'amber';
   } else if (s === 'REJECTED') {
     mappedStatus = 'REJECTED';
     statusDisplay = 'Rejected';
     statusColor = 'rose';
-  } else if (s === 'CANCELLED') {
+  } else if (s === 'CANCELLED' || rawTripStatus === 'CANCELLED') {
     mappedStatus = 'CANCELLED';
     statusDisplay = 'Cancelled';
     statusColor = 'slate';
@@ -360,10 +951,6 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
     mappedStatus = 'DRAFT';
     statusDisplay = 'Draft';
     statusColor = 'slate';
-  } else if (s === 'COMPLETED') {
-    mappedStatus = 'COMPLETED';
-    statusDisplay = 'Completed';
-    statusColor = 'green';
   }
 
   const scheduledDate = item.scheduledAt ? new Date(item.scheduledAt) : new Date(item.createdAt);
@@ -376,30 +963,27 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
   const formattedScheduled = isToday
     ? `Today, ${new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false }).format(scheduledDate)}`
     : new Intl.DateTimeFormat('en-IN', {
-        day: 'numeric',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      }).format(scheduledDate);
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(scheduledDate);
 
   const formattedScheduledFull = isNaN(scheduledDate.getTime())
     ? 'Flexible Timing'
     : new Intl.DateTimeFormat('en-IN', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }).format(scheduledDate);
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(scheduledDate);
 
   const pickup = item.pickupAddress || 'Corporate Pickup Location';
   const drop = item.dropAddress || 'Corporate Drop-off Location';
   const vehicleName = item.vehicleMakeAndModel
     ? item.vehicleMakeAndModel
     : item.vehicleType
-    ? item.vehicleType.charAt(0).toUpperCase() + item.vehicleType.slice(1)
-    : 'Executive Vehicle';
-
-  const isInProgress = mappedStatus === 'IN_PROGRESS';
-  const isCompleted = mappedStatus === 'COMPLETED';
+      ? item.vehicleType.charAt(0).toUpperCase() + item.vehicleType.slice(1)
+      : 'Executive Vehicle';
 
   // Resolve distance and ETA (use API values, fallback to coordinates calculation if distance is missing)
   let distanceKm = item.distanceKm;
@@ -410,9 +994,9 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
     const a =
       Math.sin(dLat / 2) * Math.sin(dLat / 2) +
       Math.cos((item.pickupLatitude * Math.PI) / 180) *
-        Math.cos((item.dropLatitude * Math.PI) / 180) *
-        Math.sin(dLon / 2) *
-        Math.sin(dLon / 2);
+      Math.cos((item.dropLatitude * Math.PI) / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     distanceKm = Math.max(1, Math.round(R * c * 1.25 * 10) / 10);
   }
@@ -427,24 +1011,24 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
   const routeTag = distanceKm && formattedEta
     ? `${distanceKm} km • ETA: ${formattedEta}`
     : distanceKm
-    ? `${distanceKm} km route`
-    : formattedEta
-    ? `ETA: ${formattedEta}`
-    : undefined;
+      ? `${distanceKm} km route`
+      : formattedEta
+        ? `ETA: ${formattedEta}`
+        : undefined;
 
   // Check driver assignment from response
   const driverData = item.assignment?.driver;
   const assignedDriver: DriverInfo | undefined =
     driverData && (driverData.fullName || driverData.phone)
       ? {
-          name: driverData.fullName || 'Assigned Driver',
-          phone: driverData.phone || '',
-          vehicleText: (item.vehicleNumber || driverData.vehicleNumber)
-            ? `${item.vehicleNumber || driverData.vehicleNumber} • ${driverData.vehicleType || vehicleName}`
-            : driverData.vehicleType || vehicleName,
-          avatarUrl: driverData.avatarUrl,
-          languages: 'English / Hindi',
-        }
+        name: driverData.fullName || 'Assigned Driver',
+        phone: driverData.phone || '',
+        vehicleText: (item.vehicleNumber || driverData.vehicleNumber)
+          ? `${item.vehicleNumber || driverData.vehicleNumber} • ${driverData.vehicleType || vehicleName}`
+          : driverData.vehicleType || vehicleName,
+        avatarUrl: driverData.avatarUrl,
+        languages: 'English / Hindi',
+      }
       : undefined;
 
   return {
@@ -456,8 +1040,10 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
     scheduledTripDate: formattedScheduledFull,
     timingLabel: 'SCHEDULED PICKUP',
     timingBadge: {
-      type: isInProgress ? 'pickup_soon' : 'upcoming',
-      text: isInProgress ? 'In Progress' : mappedStatus === 'REJECTED' ? 'Rejected' : mappedStatus === 'CANCELLED' ? 'Cancelled' : 'Scheduled',
+      type: mappedStatus === 'ACCEPTED' || mappedStatus === 'DRIVER_ASSIGNED' || mappedStatus === 'ONGOING'
+        ? 'pickup_soon'
+        : 'upcoming',
+      text: statusDisplay,
     },
     origin: {
       label: 'ORIGIN',
@@ -510,48 +1096,18 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
       routeStats: distanceKm ? `${distanceKm} km` : 'Route plotted',
       etaBadge: formattedEta ? `ETA ~${formattedEta}` : 'Live route',
     },
-    lifecycleTimeline: [
-      {
-        title: 'Submitted',
-        timestamp: 'Created',
-        status: 'completed',
-        description: `Order Code: ${item.code}`,
-      },
-      {
-        title: isInProgress
-          ? 'Approved & In Progress'
-          : mappedStatus === 'REJECTED'
-          ? 'Request Declined'
-          : mappedStatus === 'CANCELLED'
-          ? 'Request Cancelled'
-          : isCompleted
-          ? 'Approved & Completed'
-          : 'Operations Desk Review',
-        timestamp: 'Current',
-        status: isInProgress || isCompleted || mappedStatus === 'REJECTED' || mappedStatus === 'CANCELLED' ? 'completed' : 'in_progress',
-        description: mappedStatus === 'REJECTED'
-          ? (item.notes || 'Capacity unavailable')
-          : mappedStatus === 'CANCELLED'
-          ? 'Cancelled by operations'
-          : 'Central operations monitoring request lifecycle',
-      },
-      {
-        title: isInProgress || isCompleted
-          ? 'Driver reached the pickup location'
-          : 'Driver Assignment & Dispatch',
-        timestamp: isInProgress ? 'Active' : isCompleted ? 'Completed' : 'Pending',
-        status: isCompleted ? 'completed' : isInProgress ? 'in_progress' : 'pending',
-        description: isInProgress || isCompleted
-          ? 'Driver arrived at scheduled pickup location'
-          : 'Awaiting driver confirmation',
-      },
-      {
-        title: 'Trip has been completed',
-        timestamp: isCompleted ? 'Completed' : 'Pending',
-        status: isCompleted ? 'completed' : 'pending',
-        description: isCompleted ? 'Trip completed successfully' : 'Pending trip completion',
-      },
-    ],
+    lifecycleTimeline: buildLifecycleTimeline({
+      status: mappedStatus,
+      rawStatus: item.status,
+      tripStatus: item.tripStatus,
+      code: item.code,
+      createdAt: item.createdAt,
+      scheduledAt: item.scheduledAt,
+      notes: item.notes,
+      driverName: item.assignment?.driver?.fullName || undefined,
+      vehicleText: item.assignment?.driver?.vehicleNumber || item.vehicleMakeAndModel || undefined,
+      assignmentStatus: item.assignment?.status,
+    }),
     rawApiData: item,
   };
 }

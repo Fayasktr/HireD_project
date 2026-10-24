@@ -12,6 +12,9 @@ dotenv.config({ path: new URL('../.env', import.meta.url) });
 const prisma = new PrismaClient();
 const demoDomain = 'seed.hired.local';
 const demoCompanyName = 'Seed Active Logistics';
+const seedCompanyEmail = 'venkiteshns2001@gmail.com';
+const dummySeedPassword = 'DummySeed@2026';
+const dummyCompanyPassword = 'DummyCompany@2026';
 const driverCode = (number: number) => `DRV-DRIVER${number}-001`;
 const driverEmail = (number: number) => `driver${number}@${demoDomain}`;
 const driverPhone = (number: number) => `+9199000000${String(number).padStart(2, '0')}`;
@@ -57,25 +60,46 @@ async function ensureOrder(input: {
   distanceKm: number; etaMinutes: number;
 }) {
   const { number, ...order } = input;
-  return prisma.order.upsert({
+  const savedOrder = await prisma.order.upsert({
     where: { code: orderCode(number) },
     update: {},
     create: { code: orderCode(number), status: OrderStatus.ACCEPTED, source: OrderSource.B2B_PORTAL, ...order },
   });
+
+  // Seed inputs always include these fields, even though persisted orders may be nullable.
+  return { ...savedOrder, ...order };
 }
 
 async function main() {
   if (process.env.NODE_ENV !== 'development') {
     throw new Error('Demo seed requires NODE_ENV=development.');
   }
-  const password = process.env.SEED_DRIVER_PASSWORD;
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
-  if (!password || !adminPassword) {
-    throw new Error('SEED_DRIVER_PASSWORD and SEED_ADMIN_PASSWORD are required for the development seed.');
-  }
+  // Development-only fallback credentials. Set the environment variables to override them.
+  const password = process.env.SEED_DRIVER_PASSWORD ?? dummySeedPassword;
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? dummySeedPassword;
 
   const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
   const adminPasswordHash = await bcrypt.hash(adminPassword, 12);
+  const companyPasswordHash = await argon2.hash(dummyCompanyPassword, { type: argon2.argon2id });
+
+  await prisma.company.upsert({
+    where: { contactEmail: seedCompanyEmail },
+    // Do not overwrite data changed through the shared development URL.
+    update: {},
+    create: {
+      companyName: 'Venkitesh Logistics',
+      contactPerson: 'Venkitesh N S',
+      contactEmail: seedCompanyEmail,
+      contactPhone: '+919900000090',
+      address: 'Koramangala, Bengaluru, Karnataka 560034',
+      notes: 'Development seed company account.',
+      passwordHash: companyPasswordHash,
+      driverSplitPercent: 80,
+      companySplitPercent: 20,
+      isActive: true,
+      mustChangePassword: false,
+    },
+  });
 
   await Promise.all([
     { email: `admin@${demoDomain}`, role: Role.SUPER_ADMIN },
@@ -217,8 +241,10 @@ async function main() {
     { driver: 'Driver 5', scenario: 'Pending onboarding' },
     { driver: 'Driver 6', scenario: 'Suspended login' },
     { driver: 'Admin users', scenario: 'Super admin and normal admin (DISPATCHER role)' },
+    { driver: 'Company', scenario: `Active company account: ${seedCompanyEmail}` },
   ]);
   console.log(`All demo-driver emails use @${demoDomain}.`);
+  console.log(`Company seed password (dummy): ${dummyCompanyPassword}`);
   console.log(`Driver 1 trip ID: ${driver1Trip.id}; Driver 2 trip ID: ${driver2Trip.id}.`);
 }
 

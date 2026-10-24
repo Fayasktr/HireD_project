@@ -122,7 +122,7 @@ jobs:
               npm ci --prefer-offline --no-audit --fund=false &&
               sha256sum package-lock.json > node_modules/.codecrew-package-lock.sha256
             fi &&
-            npm run prisma:migrate:deploy &&
+            npx prisma db push &&
             if [ "${{ github.ref }}" = "refs/heads/develop" ]; then
               npm run prisma:seed
             fi &&

@@ -60,7 +60,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   void initState() {
     super.initState();
     final repository = AuthInjector.createAuthRepository();
-    _registerDriverUseCase = RegisterDriverUseCase(repository);
+    _registerDriverUseCase = AuthInjector.createRegisterDriverUseCase();
     _sendOtpUseCase = SendOtpUseCase(repository);
     _resendSecondsRemaining = widget.resendCooldownSeconds;
     _otpController.addListener(() => setState(() {}));

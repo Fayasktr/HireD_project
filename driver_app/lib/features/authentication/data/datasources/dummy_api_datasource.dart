@@ -2,7 +2,9 @@ import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/features/authentication/data/datasources/auth_remote_datasource.dart';
 import 'package:driver_app/features/authentication/data/models/login_result_model.dart';
 import 'package:driver_app/features/authentication/data/models/otp_result_model.dart';
+import 'package:driver_app/features/authentication/data/models/password_reset_otp_result_model.dart';
 import 'package:driver_app/features/authentication/data/models/register_result_model.dart';
+import 'package:driver_app/features/authentication/data/models/reset_password_result_model.dart';
 import 'package:driver_app/features/authentication/data/models/verify_otp_result_model.dart';
 
 /// Mock [AuthRemoteDataSource] for local testing.
@@ -25,6 +27,8 @@ class DummyApiDatasource implements AuthRemoteDataSource {
     required String phone,
     required String password,
     required String otp,
+    String? fcmToken,
+    String? platform,
   }) async {
     await Future<void>.delayed(const Duration(seconds: 2));
 
@@ -51,6 +55,8 @@ class DummyApiDatasource implements AuthRemoteDataSource {
   Future<LoginResultModel> login({
     required String email,
     required String password,
+    String? fcmToken,
+    String? platform,
   }) async {
     await Future<void>.delayed(const Duration(seconds: 1));
 
@@ -112,6 +118,73 @@ class DummyApiDatasource implements AuthRemoteDataSource {
       success: false,
       message: _invalidOtpMessage,
       verified: false,
+    );
+  }
+
+  static const _dummyResetToken = 'eyJ.dummy.password.reset.token';
+
+  @override
+  Future<OtpResultModel> sendForgotPasswordOtp(String phone) async {
+    await Future<void>.delayed(const Duration(seconds: 1));
+
+    if (phone.trim().length < 7) {
+      throw const ServerException('Enter a valid phone number');
+    }
+
+    // Same confirmation whether or not the phone is registered.
+    return OtpResultModel(
+      success: true,
+      message: 'If this phone number is registered, an OTP has been sent',
+      timestamp: DateTime.now().toUtc(),
+    );
+  }
+
+  @override
+  Future<PasswordResetOtpResultModel> verifyForgotPasswordOtp({
+    required String phone,
+    required String otp,
+  }) async {
+    await Future<void>.delayed(const Duration(seconds: 1));
+
+    if (phone.trim().length < 7) {
+      throw const ServerException('Enter a valid phone number');
+    }
+
+    if (!RegExp(r'^\d{6}$').hasMatch(otp)) {
+      throw const ServerException('OTP must be exactly 6 digits');
+    }
+
+    if (otp != _validOtp) {
+      throw const UnauthorizedException(_invalidOtpMessage);
+    }
+
+    return const PasswordResetOtpResultModel(
+      success: true,
+      message: 'Password reset OTP verified',
+      resetToken: _dummyResetToken,
+    );
+  }
+
+  @override
+  Future<ResetPasswordResultModel> resetPassword({
+    required String resetToken,
+    required String newPassword,
+  }) async {
+    await Future<void>.delayed(const Duration(seconds: 1));
+
+    if (resetToken.trim().isEmpty || resetToken != _dummyResetToken) {
+      throw const UnauthorizedException(
+        'Invalid or expired password reset token',
+      );
+    }
+
+    if (newPassword.length < 8) {
+      throw const ServerException('Password must be at least 8 characters');
+    }
+
+    return const ResetPasswordResultModel(
+      success: true,
+      message: 'Password reset successfully. Please log in.',
     );
   }
 }

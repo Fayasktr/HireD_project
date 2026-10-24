@@ -13,6 +13,8 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(16, 'JWT_REFRESH_SECRET must be at least 16 characters'),
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
+  JWT_PASSWORD_RESET_SECRET: z.string().min(16, 'JWT_PASSWORD_RESET_SECRET must be at least 16 characters').default('development-password-reset-secret-change-me'),
+  JWT_PASSWORD_RESET_EXPIRES_IN: z.string().default('10m'),
   ONBOARDING_JWT_SECRET: z.string().min(16, 'ONBOARDING_JWT_SECRET must be at least 16 characters').optional(),
   ONBOARDING_JWT_EXPIRES_IN: z.string().default('7d'),
   AWS_REGION: z.string().min(1).optional(),
@@ -29,7 +31,8 @@ const envSchema = z.object({
   BREVO_SENDER_NAME: z.string().default('HireD Operations Desk'),
   WEBAUTHN_RP_ID: z.string().default('localhost'),
   WEBAUTHN_RP_NAME: z.string().default('HireD B2B Portal'),
-  WEBAUTHN_ORIGIN: z.string().default('http://localhost:3000'),
+  WEBAUTHN_ORIGIN: z.string().default('http://localhost:5173'),
+  FRONTEND_URL: z.string().default('http://localhost:5173'),
 }).superRefine((value, context) => {
   if (value.NODE_ENV !== 'production') return;
   for (const field of ['ONBOARDING_JWT_SECRET', 'AWS_REGION', 'S3_DRIVER_DOCUMENTS_BUCKET'] as const) {
@@ -39,6 +42,9 @@ const envSchema = z.object({
     if (!value[field] || value[field].startsWith('ACmock') || value[field].startsWith('mock_') || value[field].startsWith('VA0000')) {
       context.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `${field} is required in production` });
     }
+  }
+  if (value.JWT_PASSWORD_RESET_SECRET.startsWith('development-')) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['JWT_PASSWORD_RESET_SECRET'], message: 'JWT_PASSWORD_RESET_SECRET is required in production' });
   }
   if (!value.BREVO_API_KEY || value.BREVO_API_KEY.startsWith('mock_')) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ['BREVO_API_KEY'], message: 'BREVO_API_KEY is required in production' });

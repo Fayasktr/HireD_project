@@ -12,8 +12,8 @@ import 'package:driver_app/features/splash/domain/entities/startup_destination.d
 /// Resume rules:
 /// - Not logged in and no onboarding token → sign-in
 /// - Onboarding token present (register or pending login) → status API / flags
-/// - Docs submitted but [bankDetailsSaved] false → bank details
-/// - Logged in with completed onboarding + bank saved → home
+/// - Onboarding token + docs submitted but [bankDetailsSaved] false → bank
+/// - Logged in, [onboardingCompleted], no onboarding token → home
 /// - Logged in with access token only → home
 class ResolveStartupDestinationUseCase {
   const ResolveStartupDestinationUseCase({
@@ -46,7 +46,7 @@ class ResolveStartupDestinationUseCase {
     // Logged-in driver with no onboarding token left (usually ACTIVE).
     if (loggedIn && hasAccessToken) {
       if (await local.isOnboardingCompleted()) {
-        return _homeOrBank();
+        return const GoToHome();
       }
       return _fromLocalFlags();
     }
@@ -132,7 +132,8 @@ class ResolveStartupDestinationUseCase {
 
   Future<StartupDestination> _fromLocalFlags() async {
     if (await local.isOnboardingCompleted()) {
-      return _homeOrBank();
+      // No onboarding bearer here — completed means go home (not bank).
+      return const GoToHome();
     }
     if (!await local.isVehicleDetailsSaved()) {
       return const GoToVehicleDetails();
@@ -151,9 +152,16 @@ class ResolveStartupDestinationUseCase {
     return const GoToDocumentOnboarding(openConsent: true);
   }
 
-  /// Docs may already be submitted ([onboardingCompleted]); bank is still
-  /// mandatory before the main shell.
+  /// After docs are submitted ([shouldShowHomeShell]), bank is still required
+  /// while an onboarding bearer remains. Once that bearer is cleared
+  /// (approval / active login), go straight home.
   Future<StartupDestination> _homeOrBank() async {
+    final onboardingToken = await local.readOnBoardingToken();
+    final stillOnboarding =
+        onboardingToken != null && onboardingToken.isNotEmpty;
+    if (!stillOnboarding) {
+      return const GoToHome();
+    }
     if (!await local.isBankDetailsSaved()) {
       return const GoToBankDetails();
     }

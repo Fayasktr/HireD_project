@@ -44,6 +44,12 @@ abstract class OnboardingLocalDataSource implements OnboardingTokenRepository {
   /// Mirrors [status] into local flags used for offline splash resume.
   Future<void> syncFromOnboardingStatus(OnboardingStatus status);
 
+  /// Drops vehicle / location / document / bank step flags.
+  ///
+  /// Keeps [isOnboardingCompleted] and auth tokens. Used after approval so
+  /// splash resumes from the completed flag instead of stale step gates.
+  Future<void> clearOnboardingProgressFlags();
+
   Future<void> saveDriverSession({
     required String accessToken,
     required String refreshToken,
@@ -133,6 +139,21 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
 
   @override
   Future<void> syncFromOnboardingStatus(OnboardingStatus status) async {
+    if (status.hasSessionTokens) {
+      await tokens.saveDriverSession(
+        accessToken: status.accessToken!,
+        refreshToken: status.refreshToken!,
+      );
+    }
+
+    // Approved / active: keep only the completed flag + session tokens.
+    if (status.isApproved) {
+      await setOnboardingCompleted(value: true);
+      await clearOnboardingProgressFlags();
+      await tokens.clearOnboardingToken();
+      return;
+    }
+
     await setVehicleDetailsSaved(value: status.vehicle != null);
     await setOperatingLocationSaved(value: status.location != null);
 
@@ -144,19 +165,22 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
       await setDocumentUploaded(type, value: uploaded);
     }
 
-    // Once docs are submitted (pending review / rejected / active), stay on
-    // the home shell — do not reopen the document onboarding flow offline.
+    // Docs submitted (pending review / rejected) — home shell offline, but
+    // keep step flags so bank / resume gates still work while onboarding.
     await setOnboardingCompleted(value: status.shouldShowHomeShell);
-
-    if (status.hasSessionTokens) {
-      await tokens.saveDriverSession(
-        accessToken: status.accessToken!,
-        refreshToken: status.refreshToken!,
-      );
-    }
 
     // Onboarding bearer is only for the pending flow — drop after approval.
     await tokens.discardOnboardingTokenIfApproved(status);
+  }
+
+  @override
+  Future<void> clearOnboardingProgressFlags() async {
+    await setVehicleDetailsSaved(value: false);
+    await setOperatingLocationSaved(value: false);
+    await setBankDetailsSaved(value: false);
+    for (final type in DocumentType.values) {
+      await setDocumentUploaded(type, value: false);
+    }
   }
 
   @override
@@ -173,12 +197,7 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
   Future<void> clearSession() async {
     await tokens.clearAllTokens();
     await setOnboardingCompleted(value: false);
-    await setVehicleDetailsSaved(value: false);
-    await setOperatingLocationSaved(value: false);
-    await setBankDetailsSaved(value: false);
-    for (final type in DocumentType.values) {
-      await setDocumentUploaded(type, value: false);
-    }
+    await clearOnboardingProgressFlags();
   }
 
   bool _isDocSideDone(DocumentChecklistItem item) {

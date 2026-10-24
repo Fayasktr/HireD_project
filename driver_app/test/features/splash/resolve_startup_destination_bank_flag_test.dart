@@ -20,8 +20,6 @@ class _FakeLocal implements OnboardingLocalDataSource {
     this.accessToken,
     this.onboardingCompleted = false,
     this.bankDetailsSaved = false,
-    this.vehicleSaved = false,
-    this.locationSaved = false,
   });
 
   bool loggedIn;
@@ -29,8 +27,8 @@ class _FakeLocal implements OnboardingLocalDataSource {
   String? accessToken;
   bool onboardingCompleted;
   bool bankDetailsSaved;
-  bool vehicleSaved;
-  bool locationSaved;
+  bool vehicleSaved = false;
+  bool locationSaved = false;
   final Map<DocumentType, bool> documents = {
     for (final type in DocumentType.values) type: false,
   };
@@ -100,7 +98,25 @@ class _FakeLocal implements OnboardingLocalDataSource {
       documents[type] = value;
 
   @override
-  Future<void> syncFromOnboardingStatus(OnboardingStatus status) async {}
+  Future<void> syncFromOnboardingStatus(OnboardingStatus status) async {
+    if (status.isApproved) {
+      onboardingCompleted = true;
+      await clearOnboardingProgressFlags();
+      onboardingToken = null;
+    } else if (status.shouldShowHomeShell) {
+      onboardingCompleted = true;
+    }
+  }
+
+  @override
+  Future<void> clearOnboardingProgressFlags() async {
+    bankDetailsSaved = false;
+    vehicleSaved = false;
+    locationSaved = false;
+    for (final type in DocumentType.values) {
+      documents[type] = false;
+    }
+  }
 
   @override
   Future<void> saveDriverSession({
@@ -116,9 +132,7 @@ class _FakeLocal implements OnboardingLocalDataSource {
     onboardingToken = null;
     accessToken = null;
     onboardingCompleted = false;
-    bankDetailsSaved = false;
-    vehicleSaved = false;
-    locationSaved = false;
+    await clearOnboardingProgressFlags();
   }
 }
 
@@ -144,7 +158,8 @@ ResolveStartupDestinationUseCase _useCase({
 }
 
 void main() {
-  test('docs submitted without bank routes to bank details', () async {
+  test('completed session without onboarding token goes home even if bank flag false',
+      () async {
     final local = _FakeLocal(
       loggedIn: true,
       accessToken: 'access',
@@ -157,7 +172,7 @@ void main() {
       statusResult: const Left(NetworkFailure()),
     )();
 
-    expect(destination, isA<GoToBankDetails>());
+    expect(destination, isA<GoToHome>());
   });
 
   test('docs submitted with bank saved routes to home', () async {
@@ -196,5 +211,30 @@ void main() {
     )();
 
     expect(destination, isA<GoToBankDetails>());
+  });
+
+  test('remote approved clears onboarding token and routes to home', () async {
+    final local = _FakeLocal(
+      onboardingToken: 'onboard',
+      bankDetailsSaved: false,
+    );
+
+    final destination = await _useCase(
+      local: local,
+      statusResult: Right(
+        OnboardingStatus(
+          driverId: 'd1',
+          summaryStatus: OnboardingSummaryStatus.approved,
+          status: OnboardingDriverStatus.approved,
+          nextStep: 'COMPLETE',
+          documents: const [],
+        ),
+      ),
+    )();
+
+    expect(destination, isA<GoToHome>());
+    expect(local.onboardingToken, isNull);
+    expect(local.onboardingCompleted, isTrue);
+    expect(local.bankDetailsSaved, isFalse);
   });
 }

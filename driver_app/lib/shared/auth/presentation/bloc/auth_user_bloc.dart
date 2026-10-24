@@ -67,7 +67,15 @@ class AuthUserBloc extends Bloc<AuthUserEvent, AuthUserState> {
           emit(AuthUserFailure(failure.message));
         }
       },
-      (driver) => emit(AuthUserLoaded(driver)),
+      (driver) {
+        // Onboarding status can report APPROVED before `/me` flips to
+        // ACTIVE. Do not downgrade an already-active shell snapshot.
+        if (fallback != null && fallback.isActive && !driver.isActive) {
+          emit(AuthUserLoaded(driver.copyWith(status: fallback.status)));
+          return;
+        }
+        emit(AuthUserLoaded(driver));
+      },
     );
   }
 

@@ -482,6 +482,8 @@ export const BookDriverPage: React.FC = () => {
       navigate(ROUTES.MY_REQUESTS);
     } else if (tab === 'active-trips') {
       navigate(ROUTES.ACTIVE_TRIPS);
+    } else if (tab === 'history' || tab === 'trip-history') {
+      navigate(ROUTES.TRIP_HISTORY);
     } else {
       navigate(ROUTES.DASHBOARD);
     }
@@ -544,7 +546,7 @@ export const BookDriverPage: React.FC = () => {
           const response = await createTripRequestApi(payload);
           tripRequest = response.data?.tripRequest;
           status = tripRequest?.status || 'RECEIVED';
-          deleteDraftTripRequestApi(activeDraftId).catch(() => {});
+          deleteDraftTripRequestApi(activeDraftId).catch(() => { });
         }
         await queryClient.invalidateQueries({ queryKey: ['draftTripRequests'] });
         await draftsQuery.refetch();
@@ -625,7 +627,7 @@ export const BookDriverPage: React.FC = () => {
       <DashboardSidebar
         activeTab="book-driver"
         onSelectTab={handleSidebarTabSelect}
-        onOpenBooking={() => {}}
+        onOpenBooking={() => { }}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />

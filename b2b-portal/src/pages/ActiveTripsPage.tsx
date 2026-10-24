@@ -85,6 +85,10 @@ export const ActiveTripsPage: React.FC = () => {
       case 'active-trips':
         // Already on active-trips
         break;
+      case 'history':
+      case 'trip-history':
+        navigate(ROUTES.TRIP_HISTORY);
+        break;
       default:
         navigate(ROUTES.DASHBOARD);
         break;

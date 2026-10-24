@@ -151,6 +151,8 @@ export const MyRequestsPage: React.FC = () => {
       // Already on requests
     } else if (tab === 'active-trips') {
       navigate(ROUTES.ACTIVE_TRIPS);
+    } else if (tab === 'history' || tab === 'trip-history') {
+      navigate(ROUTES.TRIP_HISTORY);
     } else {
       navigate(ROUTES.DASHBOARD);
     }
@@ -227,8 +229,8 @@ export const MyRequestsPage: React.FC = () => {
                 <button
                   type="button"
                   className={`btn-toolbar-control ${activeFilterCount > 0
-                      ? 'border-indigo-500 text-indigo-700 bg-indigo-50/60 font-semibold shadow-xs'
-                      : ''
+                    ? 'border-indigo-500 text-indigo-700 bg-indigo-50/60 font-semibold shadow-xs'
+                    : ''
                     }`}
                   onClick={() => setIsFilterDrawerOpen(true)}
                   aria-label="Open filter options"

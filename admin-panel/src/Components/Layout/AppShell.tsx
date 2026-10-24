@@ -18,7 +18,17 @@ import { useLogout } from '@/Features/Auth/Hooks/UseLogout'
 import { Modal, Button } from '@/Components/Ui'
 import { TopNavbar } from '@/Components/Layout/TopNavbar'
 import { ChangePasswordModal } from '@/Features/Auth/Components/ChangePasswordModal'
-import { DASHBOARD, ORDERS, TRIPS, ADMINS, COMPANIES, DRIVERS, DRIVER_ONBOARDING, PAYROLL } from '@/Lib/Constants'
+import {
+  DASHBOARD,
+  ORDERS,
+  TRIPS,
+  ADMINS,
+  COMPANIES,
+  DRIVERS,
+  DRIVER_ONBOARDING,
+  INVOICES,
+  PAYROLL,
+} from '@/Lib/Constants'
 import { cn } from '@/Lib/Utils'
 
 interface NavItem {
@@ -49,7 +59,7 @@ const baseNavSections: NavSection[] = [
     items: [
       { label: 'Companies', icon: Building2, path: COMPANIES },
       { label: 'Payroll Settings', icon: CreditCard, path: PAYROLL },
-      { label: 'Invoices & Statements', icon: FileText, disabled: true },
+      { label: 'Invoices & Statements', icon: FileText, path: INVOICES },
     ],
   },
   {

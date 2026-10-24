@@ -286,7 +286,14 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         },
       });
       if (result.count !== 1) return null;
-      return tx.trip.findFirst({ where: { id: input.tripId, driverId: input.driverId } });
+      const closedTrip = await tx.trip.findFirst({ where: { id: input.tripId, driverId: input.driverId } });
+      if (closedTrip?.orderId) {
+        await tx.order.update({
+          where: { id: closedTrip.orderId },
+          data: { status: 'COMPLETED' },
+        });
+      }
+      return closedTrip;
     });
   }
 

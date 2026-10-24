@@ -1336,5 +1336,6 @@ export const handlers = [
       data: updated,
     })
   }),
+  http.all('/api/v1/admin/statements*', () => { return HttpResponse.json({ status: 'error', message: 'Not implemented' }, { status: 404 }); }),
 ]
 

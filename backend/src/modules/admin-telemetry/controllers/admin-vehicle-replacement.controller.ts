@@ -1,0 +1,50 @@
+/**
+ * ==============================================================================
+ * Admin Vehicle Replacement Controller: HTTP Transport Layer (ADM-021 / US-051)
+ * File: admin-vehicle-replacement.controller.ts (Full Dot Notation per agent.md)
+ * Pure HTTP transport: parses params/payload, delegates to service, formats JSON envelopes
+ * ==============================================================================
+ */
+
+import { Request, Response, NextFunction } from 'express';
+import {
+  IAdminVehicleReplacementController,
+  IAdminVehicleReplacementService,
+  ReplaceVehicleRequestDto,
+} from '../types/admin-vehicle-replacement.types.js';
+import { sendSuccess } from '../../../shared/utils/response.util.js';
+
+export class AdminVehicleReplacementController implements IAdminVehicleReplacementController {
+  constructor(private readonly service: IAdminVehicleReplacementService) {}
+
+  /**
+   * PATCH /api/v1/admin/trips/:id/replace-vehicle
+   * Mid-Transit Vehicle Replacement Desk: Emergency Vehicle Swapping & Audit Trail
+   */
+  public async replaceVehicle(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const tripId = req.params.id;
+      const dto = req.body as ReplaceVehicleRequestDto;
+
+      const result = await this.service.replaceVehicle(tripId, dto);
+
+      sendSuccess(
+        res,
+        result,
+        'Mid-transit vehicle replaced successfully.',
+        200,
+        'success'
+      );
+    } catch (error) {
+      if (next) {
+        next(error);
+      } else {
+        res.status(500).json({
+          success: false,
+          error: 'InternalServerError',
+          message: error instanceof Error ? error.message : 'Unexpected error',
+        });
+      }
+    }
+  }
+}

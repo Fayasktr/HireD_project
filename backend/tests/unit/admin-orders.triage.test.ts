@@ -1,0 +1,345 @@
+/**
+ * ==============================================================================
+ * Unit Tests: Admin Orders Triage Inbox Domain & Validation (ADM-013 / US-033)
+ * File: tests/unit/admin-orders.triage.test.ts
+ *
+ * Validates listTriageOrdersQuerySchema, strict boundary rules,
+ * SLA urgency badge computation, and TriageOrderEntity serialization.
+ * Strictly adheres to GEMINI.md Commandment 3 & 4.
+ * ==============================================================================
+ */
+
+import { describe, it, expect } from 'vitest';
+import { listTriageOrdersQuerySchema } from '../../src/modules/admin-orders/validations/admin-orders.validation.js';
+import {
+  OrderStatus,
+  OrderSource,
+  TriageOrderEntity,
+  TriageCompanySummaryDto,
+} from '../../src/modules/admin-orders/types/admin-orders.types.js';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+
+describe('Admin Orders Triage Query Validation Unit Tests (ADM-013 / US-033)', () => {
+  it('applies default parameters when query is empty', () => {
+    const parsed = listTriageOrdersQuerySchema.parse({});
+
+    expect(parsed.page).toBe(1);
+    expect(parsed.limit).toBe(20);
+    expect(parsed.status).toBe('ALL_TRIAGE');
+    expect(parsed.sort).toBe('asc');
+    expect(parsed.companyId).toBeUndefined();
+    expect(parsed.vehicleNeeded).toBeUndefined();
+    expect(parsed.date).toBeUndefined();
+    expect(parsed.search).toBeUndefined();
+  });
+
+  it('successfully validates full valid query parameters', () => {
+    const raw = {
+      page: '3',
+      limit: '15',
+      status: 'RECEIVED',
+      companyId: 'b8720ec7-b998-479c-99d3-25c2c2426e9d',
+      vehicleNeeded: 'Eicher Pro 2049',
+      date: '2026-10-25',
+      search: 'Kalamassery',
+      sort: 'desc',
+    };
+
+    const parsed = listTriageOrdersQuerySchema.parse(raw);
+    expect(parsed.page).toBe(3);
+    expect(parsed.limit).toBe(15);
+    expect(parsed.status).toBe(OrderStatus.RECEIVED);
+    expect(parsed.companyId).toBe('b8720ec7-b998-479c-99d3-25c2c2426e9d');
+    expect(parsed.vehicleNeeded).toBe('Eicher Pro 2049');
+    expect(parsed.date).toBe('2026-10-25');
+    expect(parsed.search).toBe('Kalamassery');
+    expect(parsed.sort).toBe('desc');
+  });
+
+  it('rejects unrecognized extra query parameters due to .strict()', () => {
+    const raw = {
+      page: '1',
+      limit: '20',
+      unrecognizedParam: 'malicious_input',
+    };
+
+    const result = listTriageOrdersQuerySchema.safeParse(raw);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.errors[0].message).toContain('Unrecognized key');
+    }
+  });
+
+  it('rejects invalid page values (min: 1, integer)', () => {
+    expect(listTriageOrdersQuerySchema.safeParse({ page: 0 }).success).toBe(false);
+    expect(listTriageOrdersQuerySchema.safeParse({ page: -1 }).success).toBe(false);
+    expect(listTriageOrdersQuerySchema.safeParse({ page: 'not-a-number' }).success).toBe(false);
+    expect(listTriageOrdersQuerySchema.safeParse({ page: 1.5 }).success).toBe(false);
+    expect(listTriageOrdersQuerySchema.safeParse({ page: 1 }).success).toBe(true);
+  });
+
+  it('rejects invalid limit values (min: 1, max: 100, integer)', () => {
+    expect(listTriageOrdersQuerySchema.safeParse({ limit: 0 }).success).toBe(false);
+    expect(listTriageOrdersQuerySchema.safeParse({ limit: 101 }).success).toBe(false);
+    expect(listTriageOrdersQuerySchema.safeParse({ limit: 'not-a-number' }).success).toBe(false);
+    expect(listTriageOrdersQuerySchema.safeParse({ limit: 20.5 }).success).toBe(false);
+    expect(listTriageOrdersQuerySchema.safeParse({ limit: 1 }).success).toBe(true);
+    expect(listTriageOrdersQuerySchema.safeParse({ limit: 100 }).success).toBe(true);
+  });
+
+  it('rejects invalid companyId (non-UUID)', () => {
+    expect(listTriageOrdersQuerySchema.safeParse({ companyId: 'not-a-uuid' }).success).toBe(false);
+    expect(
+      listTriageOrdersQuerySchema.safeParse({
+        companyId: 'b8720ec7-b998-479c-99d3-25c2c2426e9d',
+      }).success
+    ).toBe(true);
+  });
+
+  it('rejects invalid date format (must be YYYY-MM-DD)', () => {
+    expect(listTriageOrdersQuerySchema.safeParse({ date: '2026/10/25' }).success).toBe(false);
+    expect(listTriageOrdersQuerySchema.safeParse({ date: '25-10-2026' }).success).toBe(false);
+    expect(listTriageOrdersQuerySchema.safeParse({ date: '2026-1-5' }).success).toBe(false);
+    expect(listTriageOrdersQuerySchema.safeParse({ date: 'invalid-date' }).success).toBe(false);
+    expect(listTriageOrdersQuerySchema.safeParse({ date: '2026-10-25' }).success).toBe(true);
+  });
+
+  it('rejects invalid sort order', () => {
+    expect(listTriageOrdersQuerySchema.safeParse({ sort: 'invalid' }).success).toBe(false);
+    expect(listTriageOrdersQuerySchema.safeParse({ sort: 'asc' }).success).toBe(true);
+    expect(listTriageOrdersQuerySchema.safeParse({ sort: 'desc' }).success).toBe(true);
+  });
+});
+
+describe('TriageOrderEntity SLA Urgency Computation Unit Tests (ADM-013 / US-033)', () => {
+  const referenceNow = new Date('2026-10-21T10:00:00.000Z');
+
+  const createEntityWithSchedule = (scheduledAt: Date): TriageOrderEntity => {
+    const companySummary: TriageCompanySummaryDto = {
+      id: 'b8720ec7-b998-479c-99d3-25c2c2426e9d',
+      companyName: 'Acme Fleet Solutions',
+      contactPerson: 'Jane Doe',
+      contactPhone: '+919876543210',
+    };
+
+    return new TriageOrderEntity({
+      id: 'e1000000-0000-0000-0000-000000000001',
+      code: 'ORD-20261021-1234',
+      status: OrderStatus.RECEIVED,
+      source: OrderSource.PHONE_WHATSAPP,
+      companyId: companySummary.id,
+      company: companySummary,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Cochin Port Trust',
+      pickupLatitude: 9.96,
+      pickupLongitude: 76.26,
+      dropAddress: 'Industrial Estate Kalamassery',
+      dropLatitude: 10.04,
+      dropLongitude: 76.32,
+      scheduledAt,
+      vehicleNeeded: 'Tata Ace (1.5T)',
+      automatic: false,
+      isElectric: false,
+      contactName: 'Suresh Babu',
+      contactPhone: '+919447123456',
+      notes: null,
+      distanceKm: 18.5,
+      etaMinutes: 45,
+      amount: null,
+      fareConfirmedAt: null,
+      fareConfirmedBy: null,
+      fareAdjustmentNote: null,
+      deliveryOtp: null,
+      createdAt: new Date('2026-10-20T10:00:00.000Z'),
+      updatedAt: new Date('2026-10-20T10:00:00.000Z'),
+    });
+  };
+
+  it('assigns URGENT when scheduled within 2 hours or in the past', () => {
+    // 1. In the past (overdue by 1 hour)
+    const overdue = createEntityWithSchedule(new Date('2026-10-21T09:00:00.000Z'));
+    expect(overdue.computeSla(referenceNow)).toBe('URGENT');
+
+    // 2. Exactly now (0 hours)
+    const exactlyNow = createEntityWithSchedule(new Date('2026-10-21T10:00:00.000Z'));
+    expect(exactlyNow.computeSla(referenceNow)).toBe('URGENT');
+
+    // 3. 30 minutes in future (0.5 hours)
+    const halfHour = createEntityWithSchedule(new Date('2026-10-21T10:30:00.000Z'));
+    expect(halfHour.computeSla(referenceNow)).toBe('URGENT');
+
+    // 4. Exactly 2 hours in future (2.0 hours)
+    const twoHours = createEntityWithSchedule(new Date('2026-10-21T12:00:00.000Z'));
+    expect(twoHours.computeSla(referenceNow)).toBe('URGENT');
+  });
+
+  it('assigns NORMAL when scheduled between 2h and 24h in the future', () => {
+    // 1. 2 hours and 1 minute in the future
+    const justOverTwoHours = createEntityWithSchedule(new Date('2026-10-21T12:01:00.000Z'));
+    expect(justOverTwoHours.computeSla(referenceNow)).toBe('NORMAL');
+
+    // 2. 12 hours in the future
+    const twelveHours = createEntityWithSchedule(new Date('2026-10-21T22:00:00.000Z'));
+    expect(twelveHours.computeSla(referenceNow)).toBe('NORMAL');
+
+    // 3. Exactly 24 hours in the future
+    const twentyFourHours = createEntityWithSchedule(new Date('2026-10-22T10:00:00.000Z'));
+    expect(twentyFourHours.computeSla(referenceNow)).toBe('NORMAL');
+  });
+
+  it('assigns ADVANCE when scheduled > 24h in the future', () => {
+    // 1. 24 hours and 1 minute in the future
+    const justOverOneDay = createEntityWithSchedule(new Date('2026-10-22T10:01:00.000Z'));
+    expect(justOverOneDay.computeSla(referenceNow)).toBe('ADVANCE');
+
+    // 2. 48 hours in the future
+    const twoDays = createEntityWithSchedule(new Date('2026-10-23T10:00:00.000Z'));
+    expect(twoDays.computeSla(referenceNow)).toBe('ADVANCE');
+  });
+
+  it('serializes to clean TriageOrderItemDto via toTriageJSON(now)', () => {
+    const entity = createEntityWithSchedule(new Date('2026-10-21T11:00:00.000Z'));
+    const json = entity.toTriageJSON(referenceNow);
+
+    expect(json.id).toBe('e1000000-0000-0000-0000-000000000001');
+    expect(json.code).toBe('ORD-20261021-1234');
+    expect(json.status).toBe(OrderStatus.RECEIVED);
+    expect(json.company?.companyName).toBe('Acme Fleet Solutions');
+    expect(json.slaBadge).toBe('URGENT');
+    expect(typeof json.scheduledAt).toBe('string');
+    expect(typeof json.createdAt).toBe('string');
+  });
+});
+
+describe('AdminOrdersService getTriageOrders Unit Tests (ADM-013 / US-033)', () => {
+  it('correctly coordinates repository find and count and returns paginated response', async () => {
+    const repo = new InMemoryAdminOrdersRepository();
+    const service = new AdminOrdersService(repo);
+
+    const company: TriageCompanySummaryDto = {
+      id: 'b8720ec7-b998-479c-99d3-25c2c2426e9d',
+      companyName: 'Acme Fleet Solutions',
+      contactPerson: 'Jane Doe',
+      contactPhone: '+919876543210',
+    };
+    repo.seedCompany({ ...company, contactEmail: 'jane@acme.com', isActive: true });
+
+    const refNow = new Date('2026-10-21T10:00:00.000Z');
+
+    // Seed 3 triage orders with different schedules
+    repo.seedOrder(
+      new TriageOrderEntity({
+        id: 'ord-1',
+        code: 'ORD-20261021-0001',
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId: company.id,
+        company,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Port',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.26,
+        dropAddress: 'Yard',
+        dropLatitude: 10.04,
+        dropLongitude: 76.32,
+        scheduledAt: new Date('2026-10-21T11:00:00.000Z'), // 1h -> URGENT
+        vehicleNeeded: 'Tata Ace',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Contact 1',
+        contactPhone: '+919447111111',
+        notes: null,
+        distanceKm: 15,
+        etaMinutes: 30,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date('2026-10-20T10:00:00.000Z'),
+        updatedAt: new Date('2026-10-20T10:00:00.000Z'),
+      })
+    );
+
+    repo.seedOrder(
+      new TriageOrderEntity({
+        id: 'ord-2',
+        code: 'ORD-20261021-0002',
+        status: OrderStatus.ACCEPTED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId: company.id,
+        company,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Airport',
+        pickupLatitude: 10.15,
+        pickupLongitude: 76.40,
+        dropAddress: 'Hotel',
+        dropLatitude: 9.98,
+        dropLongitude: 76.28,
+        scheduledAt: new Date('2026-10-21T16:00:00.000Z'), // 6h -> NORMAL
+        vehicleNeeded: 'Eicher 2T',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Contact 2',
+        contactPhone: '+919447222222',
+        notes: null,
+        distanceKm: 25,
+        etaMinutes: 50,
+        amount: 2500,
+        fareConfirmedAt: new Date('2026-10-20T11:00:00.000Z'),
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: '4567',
+        createdAt: new Date('2026-10-20T11:00:00.000Z'),
+        updatedAt: new Date('2026-10-20T11:00:00.000Z'),
+      })
+    );
+
+    repo.seedOrder(
+      new TriageOrderEntity({
+        id: 'ord-3',
+        code: 'ORD-20261021-0003',
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.PHONE_WHATSAPP,
+        companyId: company.id,
+        company,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Warehouse',
+        pickupLatitude: 9.99,
+        pickupLongitude: 76.30,
+        dropAddress: 'Store',
+        dropLatitude: 10.02,
+        dropLongitude: 76.35,
+        scheduledAt: new Date('2026-10-23T10:00:00.000Z'), // 48h -> ADVANCE
+        vehicleNeeded: 'Tata Ace',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Contact 3',
+        contactPhone: '+919447333333',
+        notes: null,
+        distanceKm: 10,
+        etaMinutes: 20,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date('2026-10-20T12:00:00.000Z'),
+        updatedAt: new Date('2026-10-20T12:00:00.000Z'),
+      })
+    );
+
+    const result = await service.getTriageOrders({ page: 1, limit: 10 }, refNow);
+
+    expect(result.pagination.total).toBe(3);
+    expect(result.pagination.page).toBe(1);
+    expect(result.pagination.limit).toBe(10);
+    expect(result.pagination.totalPages).toBe(1);
+    expect(result.items.length).toBe(3);
+
+    expect(result.items[0].slaBadge).toBe('URGENT');
+    expect(result.items[1].slaBadge).toBe('NORMAL');
+    expect(result.items[2].slaBadge).toBe('ADVANCE');
+  });
+});

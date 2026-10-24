@@ -71,3 +71,19 @@ export class VehicleApiError extends AppApiError {
     this.name = 'VehicleApiError';
   }
 }
+
+/**
+ * AuthApiError extending AppApiError for backward compatibility and polymorphic handling
+ */
+export class AuthApiError extends AppApiError {
+  constructor(
+    message: string,
+    statusCode: number = 400,
+    code: string = 'AUTH_ERROR',
+    details: ApiValidationErrorDetail[] | null = null,
+    fieldErrors: Record<string, string> = {}
+  ) {
+    super(message, statusCode, code, details, fieldErrors);
+    this.name = 'AuthApiError';
+  }
+}

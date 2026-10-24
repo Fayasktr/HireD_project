@@ -8,6 +8,7 @@ import {
   B2B_ACCOUNTS,
   DRIVERS,
   DRIVER_ONBOARDING,
+  INVOICES,
   SET_PASSWORD,
   ADMINS,
   PAYROLL,
@@ -24,6 +25,7 @@ import { AdminManagementPage } from '@/Features/AdminManagement/Pages/AdminManag
 import { B2BAccountsPage } from '@/Features/B2B/Pages/B2BAccountsPage'
 import { DriverDirectoryPage } from '@/Features/Drivers/Pages/DriverDirectoryPage'
 import { DriverOnboardingPage } from '@/Features/Drivers/Pages/DriverOnboardingPage'
+import { InvoicesPage } from '@/Features/Invoices/Pages/InvoicesPage'
 import { PayrollPage } from '@/Features/Payroll/Pages/PayrollPage'
 import { NotFoundPage } from '@/Components/Layout/NotFoundPage'
 
@@ -82,6 +84,10 @@ export const routes: RouteObject[] = [
           {
             path: PAYROLL,
             element: <PayrollPage />,
+          },
+          {
+            path: INVOICES,
+            element: <InvoicesPage />,
           },
           {
             element: <RequireSuperAdmin />,

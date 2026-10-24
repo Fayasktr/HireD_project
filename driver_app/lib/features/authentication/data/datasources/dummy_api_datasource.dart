@@ -27,6 +27,8 @@ class DummyApiDatasource implements AuthRemoteDataSource {
     required String phone,
     required String password,
     required String otp,
+    String? fcmToken,
+    String? platform,
   }) async {
     await Future<void>.delayed(const Duration(seconds: 2));
 
@@ -53,6 +55,8 @@ class DummyApiDatasource implements AuthRemoteDataSource {
   Future<LoginResultModel> login({
     required String email,
     required String password,
+    String? fcmToken,
+    String? platform,
   }) async {
     await Future<void>.delayed(const Duration(seconds: 1));
 

@@ -70,6 +70,8 @@ enum TripStatus {
   REASSIGNED
   MISSED
   CANCELLED
+  INTERRUPTED
+  FAILED
 }
 
 enum TripOutcome {
@@ -78,6 +80,8 @@ enum TripOutcome {
   RELEASED
   MISSED
   CANCELLED
+  INTERRUPTED
+  FAILED
 }
 
 enum TripClosedBy {
@@ -90,6 +94,7 @@ enum TripPayoutStatus {
   CREDITED
   NONE
   DECIDED_BY_ADMIN
+  SETTLED
 }
 
 enum OrderStatus {
@@ -100,6 +105,7 @@ enum OrderStatus {
   ONGOING
   REJECTED
   CANCELLED
+  COMPLETED
 }
 
 enum OrderSource {
@@ -112,6 +118,7 @@ enum StatementStatus {
   PENDING_VERIFICATION
   VERIFIED
   PUBLISHED
+  PAID
 }
 
 enum TripExpenseType {
@@ -121,6 +128,12 @@ enum TripExpenseType {
   FOOD
   ACCOMMODATION
   OTHER
+}
+
+enum TripExpenseStatus {
+  SUBMITTED
+  APPROVED
+  REJECTED
 }
 
 enum ConcernType {
@@ -158,9 +171,12 @@ model User {
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  refreshTokens RefreshToken[]
-  createdStatements  Statement[] @relation("StatementCreator")
-  verifiedStatements Statement[] @relation("StatementVerifier")
+  refreshTokens        RefreshToken[]
+  createdStatements    Statement[]         @relation("StatementCreator")
+  verifiedStatements   Statement[]         @relation("StatementVerifier")
+  settledStatements    Statement[]         @relation("StatementSettler")
+  reviewedExpenses     TripExpense[]       @relation("ExpenseReviewer")
+  settledPayoutBatches DriverPayoutBatch[] @relation("AdminPayoutSettler")
 
   @@index([email])
   @@index([role])
@@ -206,6 +222,7 @@ model Driver {
   profileImageObjectKey String? @map("profile_image_object_key") @db.VarChar(512)
   profileImageUrl       String? @map("profile_image_url") @db.VarChar(2048)
   pendingProfileImageObjectKey String? @map("pending_profile_image_object_key") @db.VarChar(512)
+  isOnline      Boolean      @default(false) @map("is_online")
   status        DriverStatus @default(PENDING_ONBOARDING)
   createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -218,6 +235,7 @@ model Driver {
   expenseReceiptUploads TripExpenseReceiptUpload[]
   concerns              Concern[]
   statementLineItems    StatementLineItem[]
+  payoutBatchItems      DriverPayoutBatchItem[]
 
   @@map("drivers")
 }
@@ -236,61 +254,74 @@ model DriverAvailability {
 }
 
 model Trip {
-  id                     String     @id @default(uuid()) @db.Uuid
-  code                   String     @unique @db.VarChar(30)
-  orderId                String?    @unique @map("order_id") @db.Uuid
-  driverId               String     @map("driver_id") @db.Uuid
-  status                 TripStatus @default(ASSIGNED)
-  scheduledAt            DateTime   @map("scheduled_at") @db.Timestamptz(6)
-  pickupLatitude         Decimal    @map("pickup_latitude") @db.Decimal(9, 6)
-  pickupLongitude        Decimal    @map("pickup_longitude") @db.Decimal(9, 6)
-  destinationLatitude    Decimal    @map("destination_latitude") @db.Decimal(9, 6)
-  destinationLongitude   Decimal    @map("destination_longitude") @db.Decimal(9, 6)
-  pickupAddress          String     @map("pickup_address") @db.VarChar(500)
-  dropAddress            String     @map("drop_address") @db.VarChar(500)
-  routeShortLabel        String?    @map("route_short_label") @db.VarChar(300)
-  company                String     @db.VarChar(200)
-  vehicleNeeded          String     @map("vehicle_needed") @db.VarChar(100)
-  distanceKm             Decimal    @map("distance_km") @db.Decimal(10, 2)
-  etaMinutes             Int        @map("eta_minutes")
-  contactName            String     @map("contact_name") @db.VarChar(150)
-  contactPhone           String     @map("contact_phone") @db.VarChar(30)
-  contactCompanyLabel    String     @map("contact_company_label") @db.VarChar(250)
-  notes                  String?    @db.VarChar(2000)
-  concernPending         Boolean    @default(false) @map("concern_pending")
-  concernReason          String?    @map("concern_reason") @db.VarChar(50)
-  concernDescription     String?    @map("concern_description") @db.VarChar(2000)
-  concernRaisedAt        DateTime?  @map("concern_raised_at") @db.Timestamptz(6)
-  pendingStartSelfiePath String?    @map("pending_start_selfie_path") @db.VarChar(512)
-  startSelfiePath        String?    @map("start_selfie_path") @db.VarChar(512)
-  pendingCloseSelfiePath String?    @map("pending_close_selfie_path") @db.VarChar(512)
-  verifiedCloseSelfiePath String?  @map("verified_close_selfie_path") @db.VarChar(512)
-  closeSelfiePath        String?    @map("close_selfie_path") @db.VarChar(512)
-  dropOtp                String?    @map("drop_otp") @db.VarChar(6)
-  startClientTimestamp   DateTime?  @map("start_client_timestamp") @db.Timestamptz(6)
-  startLatitude          Decimal?   @map("start_latitude") @db.Decimal(9, 6)
-  startLongitude         Decimal?   @map("start_longitude") @db.Decimal(9, 6)
-  endLatitude            Decimal?   @map("end_latitude") @db.Decimal(9, 6)
-  endLongitude           Decimal?   @map("end_longitude") @db.Decimal(9, 6)
-  startedAt              DateTime?  @map("started_at") @db.Timestamptz(6)
-  completedAt            DateTime?  @map("completed_at") @db.Timestamptz(6)
-  endedAt                DateTime?  @map("ended_at") @db.Timestamptz(6)
-  outcome                TripOutcome?
-  closedBy               TripClosedBy? @map("closed_by")
-  payoutStatus           TripPayoutStatus? @map("payout_status")
-  payoutCreditedAt       DateTime?  @map("payout_credited_at") @db.Timestamptz(6)
-  closureNote            String?    @map("closure_note") @db.VarChar(2000)
-  closureNotedAt         DateTime?  @map("closure_noted_at") @db.Timestamptz(6)
-  walletCreditAmount     Decimal?   @map("wallet_credit_amount") @db.Decimal(12, 2)
-  tripAmount             Decimal?   @map("trip_amount") @db.Decimal(12, 2)
-  driverSplitPercent     Decimal?   @map("driver_split_percent") @db.Decimal(5, 2)
-  companySplitPercent    Decimal?   @map("company_split_percent") @db.Decimal(5, 2)
-  companyShareAmount     Decimal?   @map("company_share_amount") @db.Decimal(12, 2)
-  createdAt              DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                      String            @id @default(uuid()) @db.Uuid
+  code                    String            @unique @db.VarChar(30)
+  orderId                 String?           @unique @map("order_id") @db.Uuid
+  driverId                String            @map("driver_id") @db.Uuid
+  status                  TripStatus        @default(ASSIGNED)
+  scheduledAt             DateTime          @map("scheduled_at") @db.Timestamptz(6)
+  pickupLatitude          Decimal           @map("pickup_latitude") @db.Decimal(9, 6)
+  pickupLongitude         Decimal           @map("pickup_longitude") @db.Decimal(9, 6)
+  destinationLatitude     Decimal           @map("destination_latitude") @db.Decimal(9, 6)
+  destinationLongitude    Decimal           @map("destination_longitude") @db.Decimal(9, 6)
+  pickupAddress           String            @map("pickup_address") @db.VarChar(500)
+  dropAddress             String            @map("drop_address") @db.VarChar(500)
+  routeShortLabel         String?           @map("route_short_label") @db.VarChar(300)
+  company                 String            @db.VarChar(200)
+  vehicleNeeded           String            @map("vehicle_needed") @db.VarChar(100)
+  distanceKm              Decimal           @map("distance_km") @db.Decimal(10, 2)
+  etaMinutes              Int               @map("eta_minutes")
+  contactName             String            @map("contact_name") @db.VarChar(150)
+  contactPhone            String            @map("contact_phone") @db.VarChar(30)
+  contactCompanyLabel     String            @map("contact_company_label") @db.VarChar(250)
+  notes                   String?           @db.VarChar(2000)
+  concernPending          Boolean           @default(false) @map("concern_pending")
+  concernReason           String?           @map("concern_reason") @db.VarChar(50)
+  concernDescription      String?           @map("concern_description") @db.VarChar(2000)
+  concernRaisedAt         DateTime?         @map("concern_raised_at") @db.Timestamptz(6)
+  pendingStartSelfiePath  String?           @map("pending_start_selfie_path") @db.VarChar(512)
+  startSelfiePath         String?           @map("start_selfie_path") @db.VarChar(512)
+  pendingCloseSelfiePath  String?           @map("pending_close_selfie_path") @db.VarChar(512)
+  verifiedCloseSelfiePath String?           @map("verified_close_selfie_path") @db.VarChar(512)
+  closeSelfiePath         String?           @map("close_selfie_path") @db.VarChar(512)
+  dropOtp                 String?           @map("drop_otp") @db.VarChar(6)
+  startClientTimestamp    DateTime?         @map("start_client_timestamp") @db.Timestamptz(6)
+  startLatitude           Decimal?          @map("start_latitude") @db.Decimal(9, 6)
+  startLongitude          Decimal?          @map("start_longitude") @db.Decimal(9, 6)
+  endLatitude             Decimal?          @map("end_latitude") @db.Decimal(9, 6)
+  endLongitude            Decimal?          @map("end_longitude") @db.Decimal(9, 6)
+  startedAt               DateTime?         @map("started_at") @db.Timestamptz(6)
+  completedAt             DateTime?         @map("completed_at") @db.Timestamptz(6)
+  endedAt                 DateTime?         @map("ended_at") @db.Timestamptz(6)
+  outcome                 TripOutcome?
+  closedBy                TripClosedBy?     @map("closed_by")
+  payoutStatus            TripPayoutStatus? @map("payout_status")
+  payoutCreditedAt        DateTime?         @map("payout_credited_at") @db.Timestamptz(6)
+  settledPayoutAt         DateTime?         @map("settled_payout_at") @db.Timestamptz(6)
+  payoutBatchId           String?           @map("payout_batch_id") @db.Uuid
+  closureNote             String?           @map("closure_note") @db.VarChar(2000)
+  closureNotedAt          DateTime?         @map("closure_noted_at") @db.Timestamptz(6)
+  walletCreditAmount      Decimal?          @map("wallet_credit_amount") @db.Decimal(12, 2)
+  tripAmount              Decimal?          @map("trip_amount") @db.Decimal(12, 2)
+  driverSplitPercent      Decimal?          @map("driver_split_percent") @db.Decimal(5, 2)
+  companySplitPercent     Decimal?          @map("company_split_percent") @db.Decimal(5, 2)
+  companyShareAmount      Decimal?          @map("company_share_amount") @db.Decimal(12, 2)
+  createdAt               DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  parentTripId            String?           @map("parent_trip_id") @db.Uuid
+  strandedLatitude        Decimal?          @map("stranded_latitude") @db.Decimal(9, 6)
+  strandedLongitude       Decimal?          @map("stranded_longitude") @db.Decimal(9, 6)
+  requiresRescueDriver    Boolean           @default(false) @map("requires_rescue_driver")
+  interruptionReason      String?           @map("interruption_reason") @db.VarChar(500)
+  interruptedAt           DateTime?         @map("interrupted_at") @db.Timestamptz(6)
+  dispositionCode         String?           @map("disposition_code") @db.VarChar(50)
+  cargoStatus             String?           @map("cargo_status") @db.VarChar(50)
 
+  parentTrip            Trip?                      @relation("TripRecoveryTree", fields: [parentTripId], references: [id], onDelete: SetNull)
+  rescueTrips           Trip[]                     @relation("TripRecoveryTree")
   driver                Driver                     @relation(fields: [driverId], references: [id], onDelete: Restrict)
   order                 Order?                     @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  payoutBatch           DriverPayoutBatch?         @relation(fields: [payoutBatchId], references: [id], onDelete: SetNull)
   expenses              TripExpense[]
   expenseReceiptUploads TripExpenseReceiptUpload[]
   concerns              Concern[]
@@ -298,21 +329,23 @@ model Trip {
 
   @@index([driverId, status, scheduledAt])
   @@index([driverId, endedAt, id])
+  @@index([parentTripId])
+  @@index([payoutBatchId])
   @@map("trips")
 }
 
 model Concern {
-  id          String         @id @default(uuid()) @db.Uuid
-  tripId      String         @map("trip_id") @db.Uuid
-  driverId    String         @map("driver_id") @db.Uuid
+  id          String        @id @default(uuid()) @db.Uuid
+  tripId      String        @map("trip_id") @db.Uuid
+  driverId    String        @map("driver_id") @db.Uuid
   type        ConcernType
   reason      ConcernReason
-  description String         @db.VarChar(300)
-  status      ConcernStatus  @default(PENDING_REVIEW)
-  remark      String?        @db.VarChar(2000)
-  latitude    Decimal?       @db.Decimal(9, 6)
-  longitude   Decimal?       @db.Decimal(9, 6)
-  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  description String        @db.VarChar(300)
+  status      ConcernStatus @default(PENDING_REVIEW)
+  remark      String?       @db.VarChar(2000)
+  latitude    Decimal?      @db.Decimal(9, 6)
+  longitude   Decimal?      @db.Decimal(9, 6)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
   trip   Trip   @relation(fields: [tripId], references: [id], onDelete: Restrict)
   driver Driver @relation(fields: [driverId], references: [id], onDelete: Restrict)
@@ -323,32 +356,49 @@ model Concern {
 }
 
 model Order {
-  id              String      @id @default(uuid()) @db.Uuid
-  code            String      @unique @db.VarChar(30)
-  status          OrderStatus @default(RECEIVED)
-  source          OrderSource @default(B2B_PORTAL)
-  companyId       String?     @map("company_id") @db.Uuid
-  tripType        String      @default("POINT_TO_POINT") @map("trip_type") @db.VarChar(50)
-  pickupAddress   String?     @map("pickup_address") @db.VarChar(500)
-  pickupLatitude  Decimal?    @map("pickup_latitude") @db.Decimal(9, 6)
-  pickupLongitude Decimal?    @map("pickup_longitude") @db.Decimal(9, 6)
-  dropAddress     String?     @map("drop_address") @db.VarChar(500)
-  dropLatitude    Decimal?    @map("drop_latitude") @db.Decimal(9, 6)
-  dropLongitude   Decimal?    @map("drop_longitude") @db.Decimal(9, 6)
-  scheduledAt     DateTime?   @map("scheduled_at") @db.Timestamptz(6)
-  vehicleId       String?     @map("vehicle_id") @db.Uuid
-  vehicleNeeded   String?     @map("vehicle_needed") @db.VarChar(100)
-  automatic       Boolean     @default(false)
-  isElectric      Boolean     @default(false) @map("is_electric")
-  contactName     String?     @map("contact_name") @db.VarChar(150)
-  contactPhone    String?     @map("contact_phone") @db.VarChar(30)
-  notes           String?     @db.VarChar(2000)
-  distanceKm      Decimal?    @map("distance_km") @db.Decimal(10, 2)
-  etaMinutes      Int?        @map("eta_minutes")
-  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                   String      @id @default(uuid()) @db.Uuid
+  code                 String      @unique @db.VarChar(30)
+  status               OrderStatus @default(RECEIVED)
+  source               OrderSource @default(B2B_PORTAL)
+  companyId            String?     @map("company_id") @db.Uuid
+  tripType             String      @default("POINT_TO_POINT") @map("trip_type") @db.VarChar(50)
+  pickupAddress        String?     @map("pickup_address") @db.VarChar(500)
+  pickupLatitude       Decimal?    @map("pickup_latitude") @db.Decimal(9, 6)
+  pickupLongitude      Decimal?    @map("pickup_longitude") @db.Decimal(9, 6)
+  dropAddress          String?     @map("drop_address") @db.VarChar(500)
+  dropLatitude         Decimal?    @map("drop_latitude") @db.Decimal(9, 6)
+  dropLongitude        Decimal?    @map("drop_longitude") @db.Decimal(9, 6)
+  scheduledAt          DateTime?   @map("scheduled_at") @db.Timestamptz(6)
+  vehicleId            String?     @map("vehicle_id") @db.Uuid
+  vehicleNeeded        String?     @map("vehicle_needed") @db.VarChar(100)
+  automatic            Boolean     @default(false)
+  isElectric           Boolean     @default(false) @map("is_electric")
+  contactName          String?     @map("contact_name") @db.VarChar(150)
+  contactPhone         String?     @map("contact_phone") @db.VarChar(30)
+  notes                String?     @db.VarChar(2000)
+  distanceKm           Decimal?    @map("distance_km") @db.Decimal(10, 2)
+  etaMinutes           Int?        @map("eta_minutes")
+  cancellationFee      Decimal?    @map("cancellation_fee") @db.Decimal(12, 2)
+  cancellationReason   String?     @map("cancellation_reason") @db.VarChar(500)
+  cancelledAt          DateTime?   @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy          String?     @map("cancelled_by") @db.VarChar(50)
+  amount               Decimal?    @db.Decimal(12, 2)
+  fareConfirmedAt      DateTime?   @map("fare_confirmed_at") @db.Timestamptz(6)
+  fareConfirmedBy      String?     @map("fare_confirmed_by") @db.Uuid
+  fareAdjustmentNote   String?     @map("fare_adjustment_note") @db.VarChar(1000)
+  deliveryOtp          String?     @map("delivery_otp") @db.VarChar(6)
+  rejectionReason      String?     @map("rejection_reason") @db.VarChar(1000)
+  rejectionNotedAt     DateTime?   @map("rejection_noted_at") @db.Timestamptz(6)
+  isPayrollFrozen      Boolean     @default(false) @map("is_payroll_frozen")
+  payrollFrozenAt      DateTime?   @map("payroll_frozen_at") @db.Timestamptz(6)
+  payrollFrozenBy      String?     @map("payroll_frozen_by") @db.Uuid
+  frozenDriverShare    Decimal?    @map("frozen_driver_share") @db.Decimal(12, 2)
+  frozenCompanyShare   Decimal?    @map("frozen_company_share") @db.Decimal(12, 2)
+  splitPayoutAllocated Boolean     @default(false) @map("split_payout_allocated")
+  createdAt            DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  company Company?        @relation(fields: [companyId], references: [id], onDelete: SetNull)
   vehicle CompanyVehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
   trip    Trip?
 
@@ -356,24 +406,37 @@ model Order {
   @@index([vehicleId])
   @@index([companyId, vehicleId, scheduledAt, status])
   @@index([status, scheduledAt])
+  @@index([deliveryOtp])
+  @@index([isPayrollFrozen])
+  @@index([companyId, isPayrollFrozen])
   @@map("orders")
 }
 
 model TripExpense {
-  id          String          @id @default(uuid()) @db.Uuid
-  tripId      String          @map("trip_id") @db.Uuid
-  driverId    String          @map("driver_id") @db.Uuid
-  type        TripExpenseType
-  amount      Decimal         @db.Decimal(12, 2)
-  description String?         @db.VarChar(1000)
-  receiptPath String?         @map("receipt_path") @db.VarChar(512)
-  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  id              String            @id @default(uuid()) @db.Uuid
+  tripId          String            @map("trip_id") @db.Uuid
+  driverId        String            @map("driver_id") @db.Uuid
+  type            TripExpenseType
+  amount          Decimal           @db.Decimal(12, 2)
+  description     String?           @db.VarChar(1000)
+  receiptPath     String?           @map("receipt_path") @db.VarChar(512)
+  status          TripExpenseStatus @default(SUBMITTED)
+  approvedAmount  Decimal?          @map("approved_amount") @db.Decimal(12, 2)
+  rejectionReason String?           @map("rejection_reason") @db.VarChar(1000)
+  reviewedBy      String?           @map("reviewed_by") @db.Uuid
+  reviewedAt      DateTime?         @map("reviewed_at") @db.Timestamptz(6)
+  auditNotes      String?           @map("audit_notes") @db.VarChar(2000)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  trip   Trip   @relation(fields: [tripId], references: [id], onDelete: Restrict)
-  driver Driver @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  trip     Trip   @relation(fields: [tripId], references: [id], onDelete: Restrict)
+  driver   Driver @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  reviewer User?  @relation("ExpenseReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
 
   @@index([tripId, createdAt])
   @@index([driverId, createdAt])
+  @@index([status])
+  @@index([status, createdAt])
   @@map("trip_expenses")
 }
 
@@ -563,7 +626,7 @@ model CompanyPasswordResetToken {
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
 
-  company   Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@index([companyId])
   @@index([tokenHash])
@@ -581,7 +644,7 @@ model CompanyLoginLog {
   userAgent       String?            @map("user_agent") @db.VarChar(512)
   passkeyId       String?            @map("passkey_id") @db.Uuid
 
-  company         Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@index([companyId, serverTimestamp])
   @@index([loginMethod])
@@ -589,60 +652,108 @@ model CompanyLoginLog {
 }
 
 model Statement {
-  id                 String           @id @default(uuid()) @db.Uuid
-  statementNumber    String           @unique @map("statement_number") @db.VarChar(50)
-  companyId          String           @map("company_id") @db.Uuid
-  month              String           @db.VarChar(7)
-  status             StatementStatus  @default(DRAFT)
-  totalTripAmount    Decimal          @map("total_trip_amount") @db.Decimal(12, 2)
-  totalDriverShare   Decimal          @map("total_driver_share") @db.Decimal(12, 2)
-  totalCompanyShare  Decimal          @map("total_company_share") @db.Decimal(12, 2)
-  tripsCount         Int              @default(0) @map("trips_count")
+  id                String          @id @default(uuid()) @db.Uuid
+  statementNumber   String          @unique @map("statement_number") @db.VarChar(50)
+  companyId         String          @map("company_id") @db.Uuid
+  month             String          @db.VarChar(7)
+  status            StatementStatus @default(DRAFT)
+  totalTripAmount   Decimal         @map("total_trip_amount") @db.Decimal(12, 2)
+  totalDriverShare  Decimal         @map("total_driver_share") @db.Decimal(12, 2)
+  totalCompanyShare Decimal         @map("total_company_share") @db.Decimal(12, 2)
+  tripsCount        Int             @default(0) @map("trips_count")
 
-  creatorAdminId     String           @map("creator_admin_id") @db.Uuid
-  firstVerifiedAt    DateTime?        @map("first_verified_at") @db.Timestamptz(6)
-  verifierAdminId    String?          @map("verifier_admin_id") @db.Uuid
-  secondVerifiedAt   DateTime?        @map("second_verified_at") @db.Timestamptz(6)
-  publishedAt        DateTime?        @map("published_at") @db.Timestamptz(6)
+  creatorAdminId   String    @map("creator_admin_id") @db.Uuid
+  firstVerifiedAt  DateTime? @map("first_verified_at") @db.Timestamptz(6)
+  verifierAdminId  String?   @map("verifier_admin_id") @db.Uuid
+  secondVerifiedAt DateTime? @map("second_verified_at") @db.Timestamptz(6)
+  publishedAt      DateTime? @map("published_at") @db.Timestamptz(6)
+  utrNumber        String?   @unique @map("utr_number") @db.VarChar(50)
+  paymentDate      DateTime? @map("payment_date") @db.Timestamptz(6)
+  bankName         String?   @map("bank_name") @db.VarChar(100)
+  amountPaid       Decimal?  @map("amount_paid") @db.Decimal(12, 2)
+  settledAt        DateTime? @map("settled_at") @db.Timestamptz(6)
+  settledByAdminId String?   @map("settled_by_admin_id") @db.Uuid
 
-  notes              String?          @db.VarChar(2000)
-  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  notes     String?  @db.VarChar(2000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  company            Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  creatorAdmin       User             @relation("StatementCreator", fields: [creatorAdminId], references: [id], onDelete: Restrict)
-  verifierAdmin      User?            @relation("StatementVerifier", fields: [verifierAdminId], references: [id], onDelete: Restrict)
-  lineItems          StatementLineItem[]
+  company        Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  creatorAdmin   User                @relation("StatementCreator", fields: [creatorAdminId], references: [id], onDelete: Restrict)
+  verifierAdmin  User?               @relation("StatementVerifier", fields: [verifierAdminId], references: [id], onDelete: Restrict)
+  settledByAdmin User?               @relation("StatementSettler", fields: [settledByAdminId], references: [id], onDelete: Restrict)
+  lineItems      StatementLineItem[]
 
   @@unique([companyId, month])
   @@index([companyId, status])
   @@index([month])
+  @@index([utrNumber])
   @@map("statements")
 }
 
 model StatementLineItem {
-  id                  String    @id @default(uuid()) @db.Uuid
-  statementId         String    @map("statement_id") @db.Uuid
-  tripId              String    @map("trip_id") @db.Uuid
-  tripCode            String    @map("trip_code") @db.VarChar(30)
-  driverId            String    @map("driver_id") @db.Uuid
-  driverName          String    @map("driver_name") @db.VarChar(150)
-  driverCode          String    @map("driver_code") @db.VarChar(30)
-  tripAmount          Decimal   @map("trip_amount") @db.Decimal(12, 2)
-  driverSplitPercent  Decimal   @map("driver_split_percent") @db.Decimal(5, 2)
-  companySplitPercent Decimal   @map("company_split_percent") @db.Decimal(5, 2)
-  driverShare         Decimal   @map("driver_share") @db.Decimal(12, 2)
-  companyShare        Decimal   @map("company_share") @db.Decimal(12, 2)
-  completedAt         DateTime  @map("completed_at") @db.Timestamptz(6)
-  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                  String   @id @default(uuid()) @db.Uuid
+  statementId         String   @map("statement_id") @db.Uuid
+  tripId              String   @map("trip_id") @db.Uuid
+  tripCode            String   @map("trip_code") @db.VarChar(30)
+  driverId            String   @map("driver_id") @db.Uuid
+  driverName          String   @map("driver_name") @db.VarChar(150)
+  driverCode          String   @map("driver_code") @db.VarChar(30)
+  tripAmount          Decimal  @map("trip_amount") @db.Decimal(12, 2)
+  driverSplitPercent  Decimal  @map("driver_split_percent") @db.Decimal(5, 2)
+  companySplitPercent Decimal  @map("company_split_percent") @db.Decimal(5, 2)
+  driverShare         Decimal  @map("driver_share") @db.Decimal(12, 2)
+  companyShare        Decimal  @map("company_share") @db.Decimal(12, 2)
+  completedAt         DateTime @map("completed_at") @db.Timestamptz(6)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  statement           Statement @relation(fields: [statementId], references: [id], onDelete: Cascade)
-  trip                Trip      @relation(fields: [tripId], references: [id], onDelete: Restrict)
-  driver              Driver    @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  statement Statement @relation(fields: [statementId], references: [id], onDelete: Cascade)
+  trip      Trip      @relation(fields: [tripId], references: [id], onDelete: Restrict)
+  driver    Driver    @relation(fields: [driverId], references: [id], onDelete: Restrict)
 
   @@unique([statementId, tripId])
   @@index([statementId])
   @@index([tripId])
   @@index([driverId])
   @@map("statement_line_items")
+}
+
+model DriverPayoutBatch {
+  id               String   @id @default(uuid()) @db.Uuid
+  batchNumber      String   @unique @map("batch_number") @db.VarChar(50)
+  settledByAdminId String   @map("settled_by_admin_id") @db.Uuid
+  totalAmount      Decimal  @map("total_amount") @db.Decimal(12, 2)
+  tripsCount       Int      @map("trips_count")
+  driversCount     Int      @map("drivers_count")
+  idempotencyKey   String   @unique @map("idempotency_key") @db.VarChar(100)
+  notes            String?  @db.VarChar(1000)
+  settledAt        DateTime @default(now()) @map("settled_at") @db.Timestamptz(6)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  settledByAdmin User                    @relation("AdminPayoutSettler", fields: [settledByAdminId], references: [id], onDelete: Restrict)
+  trips          Trip[]
+  items          DriverPayoutBatchItem[]
+
+  @@index([idempotencyKey])
+  @@index([settledAt])
+  @@index([settledByAdminId])
+  @@map("driver_payout_batches")
+}
+
+model DriverPayoutBatchItem {
+  id            String   @id @default(uuid()) @db.Uuid
+  payoutBatchId String   @map("payout_batch_id") @db.Uuid
+  driverId      String   @map("driver_id") @db.Uuid
+  amount        Decimal  @db.Decimal(12, 2)
+  tripsCount    Int      @map("trips_count")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  payoutBatch DriverPayoutBatch @relation(fields: [payoutBatchId], references: [id], onDelete: Cascade)
+  driver      Driver            @relation(fields: [driverId], references: [id], onDelete: Restrict)
+
+  @@unique([payoutBatchId, driverId])
+  @@index([payoutBatchId])
+  @@index([driverId])
+  @@map("driver_payout_batch_items")
 }

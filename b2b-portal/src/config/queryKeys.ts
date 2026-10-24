@@ -26,4 +26,8 @@ export const QUERY_KEYS = {
     all: ['draftTripRequests'] as const,
     byToken: (token?: string | null) => ['draftTripRequests', token] as const,
   },
+  activeTrips: {
+    all: ['activeTrips'] as const,
+    byToken: (token?: string | null) => ['activeTrips', token] as const,
+  },
 } as const;

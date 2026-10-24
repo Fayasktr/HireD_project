@@ -14,6 +14,8 @@ import {
   type UpdateTripRequestResponse,
   type DeleteTripRequestResponse,
   type TripRequestData,
+  getActiveTripsApi,
+  type GetActiveTripsResponse,
 } from '../services/tripRequestService';
 
 /**
@@ -27,7 +29,30 @@ export const TRIP_REQUESTS_QUERY_KEYS = {
   details: () => [...TRIP_REQUESTS_QUERY_KEYS.all, 'detail'] as const,
   detail: (id: string, token?: string | null) =>
     [...TRIP_REQUESTS_QUERY_KEYS.details(), id, token] as const,
+  activeTrips: (token?: string | null) =>
+    [...TRIP_REQUESTS_QUERY_KEYS.all, 'activeTrips', token] as const,
 };
+
+/**
+ * Hook to retrieve active trip requests (ASSIGNED or ONGOING linked trips with chauffeur telemetry).
+ * GET /api/v1/company/trip-requests/active-trips
+ *
+ * Adheres to SOLID:
+ * - Single Responsibility: Encapsulates active trip polling lifecycle & cache management.
+ * - Dependency Inversion: Injects auth token & delegates transport to tripRequestService.
+ */
+export function useActiveTrips(options?: { refetchInterval?: number; enabled?: boolean }) {
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const { refetchInterval = 12000, enabled = true } = options || {};
+
+  return useQuery<GetActiveTripsResponse>({
+    queryKey: TRIP_REQUESTS_QUERY_KEYS.activeTrips(accessToken),
+    queryFn: ({ signal }) => getActiveTripsApi(accessToken, signal),
+    enabled: Boolean(accessToken && enabled),
+    refetchInterval,
+    staleTime: 5000,
+  });
+}
 
 /**
  * Hook to retrieve a paginated, filtered list of trip requests for the authenticated company.

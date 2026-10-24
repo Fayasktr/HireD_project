@@ -489,18 +489,47 @@ export interface IAdminReportsRepository {
 }
 
 // ==============================================================================
-// 10. Service Layer Interface
+// 10. Service Layer Interfaces (composite + narrow per-report ISP)
 // ==============================================================================
 
-export interface IAdminReportsService {
+export interface IBillingIssuesReportService {
   getBillingIssuesReport(dto: BillingIssuesQueryDto): Promise<BillingIssuesReportDto>;
+}
+
+export interface IDriverDelaysReportService {
   getDriverDelaysReport(dto: DriverDelaysQueryDto): Promise<DriverDelaysReportDto>;
+}
+
+export interface IClientPerformanceReportService {
   getClientPerformanceReport(dto: ClientPerformanceQueryDto): Promise<ClientPerformanceReportDto>;
+}
+
+export interface IDriverPayoutsReportService {
   getDriverPayoutsReport(dto: DriverPayoutsQueryDto): Promise<DriverPayoutsReportDto>;
+}
+
+export interface ITripsSummaryReportService {
   getTripsSummaryReport(dto: TripsSummaryQueryDto): Promise<TripsSummaryDashboardDto>;
+}
+
+export interface IOrdersSummaryReportService {
   getOrdersSummaryReport(dto: OrdersSummaryQueryDto): Promise<OrdersSummaryReportDto>;
+}
+
+export interface IDriverWorkActivityReportService {
   getDriverWorkActivityReport(dto: DriverWorkActivityQueryDto): Promise<DriverWorkActivityReportDto>;
 }
+
+/** Composite facade contract — controllers depend on this only. */
+export interface IAdminReportsService
+  extends IBillingIssuesReportService,
+    IDriverDelaysReportService,
+    IClientPerformanceReportService,
+    IDriverPayoutsReportService,
+    ITripsSummaryReportService,
+    IOrdersSummaryReportService,
+    IDriverWorkActivityReportService {}
+
 
 // ==============================================================================
 // 11. Controller Layer Interface

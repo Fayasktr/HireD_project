@@ -24,8 +24,10 @@ export * from './validations/admin-reports.validation.js';
 export * from './middlewares/admin-reports.middleware.js';
 export * from './repositories/admin-reports.repository.js';
 export * from './services/admin-reports.service.js';
+export * from './services/reports/index.js';
 export * from './controllers/admin-reports.controller.js';
 export * from './routes/admin-reports.routes.js';
+
 
 export interface AdminReportsModule {
   repository: IAdminReportsRepository;

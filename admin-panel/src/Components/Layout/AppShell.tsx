@@ -28,6 +28,7 @@ import {
   DRIVER_ONBOARDING,
   INVOICES,
   PAYROLL,
+  REPORTS,
 } from '@/Lib/Constants'
 import { cn } from '@/Lib/Utils'
 
@@ -65,7 +66,7 @@ const baseNavSections: NavSection[] = [
   {
     title: 'REPORTS',
     items: [
-      { label: 'Reports', icon: BarChart3, disabled: true },
+      { label: 'Reports', icon: BarChart3, path: REPORTS },
     ],
   },
 ]
@@ -81,13 +82,13 @@ export function AppShell() {
     ...baseNavSections,
     ...(admin?.isSuperAdmin
       ? [
-          {
-            title: 'ADMINISTRATION',
-            items: [
-              { label: 'Admin Management', icon: ShieldCheck, path: ADMINS },
-            ],
-          },
-        ]
+        {
+          title: 'ADMINISTRATION',
+          items: [
+            { label: 'Admin Management', icon: ShieldCheck, path: ADMINS },
+          ],
+        },
+      ]
       : []),
   ]
 

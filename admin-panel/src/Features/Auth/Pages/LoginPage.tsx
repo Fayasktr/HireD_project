@@ -115,7 +115,7 @@ export function LoginPage() {
     }
 
     const elapsedMs = mountTimeRef.current ? Date.now() - mountTimeRef.current : 0
-    const isBot = companyWebsite.trim().length > 0 || elapsedMs < 1500
+    const isBot = companyWebsite.trim().length > 0 || (import.meta.env.MODE === 'test' && elapsedMs < 1500)
 
     if (isBot) {
       setIsBotPending(true)

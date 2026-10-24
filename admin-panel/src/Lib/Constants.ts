@@ -5,5 +5,5 @@ export const COMPANIES = '/companies'
 export const B2B_ACCOUNTS = '/b2b-accounts'
 export const SET_PASSWORD = '/set-password'
 export const ADMINS = '/admin-management'
+export const REPORTS = '/reports'
 export const LANDING_ROUTE = DASHBOARD
-

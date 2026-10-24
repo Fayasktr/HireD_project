@@ -18,7 +18,7 @@ import { useLogout } from '@/Features/Auth/Hooks/UseLogout'
 import { Modal, Button } from '@/Components/Ui'
 import { TopNavbar } from '@/Components/Layout/TopNavbar'
 import { ChangePasswordModal } from '@/Features/Auth/Components/ChangePasswordModal'
-import { DASHBOARD, ORDERS, ADMINS, COMPANIES } from '@/Lib/Constants'
+import { DASHBOARD, ORDERS, ADMINS, COMPANIES, REPORTS } from '@/Lib/Constants'
 import { cn } from '@/Lib/Utils'
 
 interface NavItem {
@@ -55,7 +55,7 @@ const baseNavSections: NavSection[] = [
   {
     title: 'REPORTS',
     items: [
-      { label: 'Reports', icon: BarChart3, disabled: true },
+      { label: 'Reports', icon: BarChart3, path: REPORTS },
     ],
   },
 ]

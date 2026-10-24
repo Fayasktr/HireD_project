@@ -7,7 +7,7 @@ import { decodeJwtAdmin } from '@/Features/Auth/Utils/Jwt'
 import type { AuthAdmin } from '@/Features/Auth/Types'
 
 export const httpClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '',
+  baseURL: import.meta.env.MODE === 'test' ? '' : (import.meta.env.VITE_API_BASE_URL || ''),
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',

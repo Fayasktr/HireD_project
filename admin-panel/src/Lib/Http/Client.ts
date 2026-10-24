@@ -134,6 +134,21 @@ httpClient.interceptors.response.use(
       !originalRequest._retry
     ) {
       originalRequest._retry = true
+
+      const currentToken = useAuthStore.getState().accessToken
+      const authHeader = String(
+        originalRequest.headers?.Authorization || originalRequest.headers?.authorization || ''
+      )
+      const sentToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : authHeader
+
+      // If auth store already has a newer token from a sibling refresh, retry immediately without another refresh call
+      if (currentToken && currentToken !== sentToken) {
+        if (originalRequest.headers) {
+          originalRequest.headers.Authorization = `Bearer ${currentToken}`
+        }
+        return httpClient(originalRequest)
+      }
+
       try {
         const newAccessToken = await executeSilentRefresh()
         if (originalRequest.headers) {

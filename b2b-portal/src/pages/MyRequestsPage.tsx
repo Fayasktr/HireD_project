@@ -23,6 +23,7 @@ import { toast } from '../store/useToastStore';
 import {
   TripRequestApiError,
   type GetTripRequestsQueryParams,
+  type TripRequestPagination,
 } from '../services/tripRequestService';
 import { formatDateDMY, getTodayDateString } from '../utils/dateUtils';
 
@@ -39,6 +40,7 @@ import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDr
 import { EditTripRequestModal } from '../components/my-requests/EditTripRequestModal';
 import { DeleteTripRequestModal } from '../components/my-requests/DeleteTripRequestModal';
 import { StatusFilterDropdown } from '../components/my-requests/StatusFilterDropdown';
+import type { StatusCountsMap } from '../components/my-requests/StatusFilterTabs';
 import {
   RequestFiltersDrawer,
   type FilterValues,
@@ -197,7 +199,7 @@ export const MyRequestsPage: React.FC = () => {
   // Extract raw backend items and pagination metadata with stable references
   const rawTripRequests = requestsData?.data?.tripRequests;
 
-  const serverPagination = useMemo(() => {
+  const serverPagination: TripRequestPagination = useMemo(() => {
     return requestsData?.data?.pagination || {
       total: rawTripRequests?.length || 0,
       page: currentPage,
@@ -207,8 +209,8 @@ export const MyRequestsPage: React.FC = () => {
   }, [requestsData?.data?.pagination, rawTripRequests?.length, currentPage, appliedFilters.pageSize]);
 
   // Extract status counts from pagination for live tab badges
-  const statusCounts = serverPagination.statusCounts as Record<string, number> | undefined;
-  const tabCount = {
+  const statusCounts = serverPagination.statusCounts;
+  const tabCount: StatusCountsMap = {
     all: serverPagination.total,
     received: statusCounts?.RECEIVED ?? 0,
     accepted: statusCounts?.ACCEPTED ?? 0,

@@ -118,9 +118,13 @@ export interface GetTripRequestDetailsResponse {
 export interface StatusCounts {
   RECEIVED: number;
   ACCEPTED: number;
+  DRIVER_ASSIGNED?: number;
+  ONGOING?: number;
   REJECTED: number;
   CANCELLED: number;
   COMPLETED?: number;
+  PENDING_REVIEW?: number;
+  IN_PROGRESS?: number;
 }
 
 /**
@@ -185,19 +189,21 @@ export interface DeleteTripRequestResponse {
   };
 }
 
+export interface TripRequestPagination {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  statusCounts?: StatusCounts;
+}
+
 export interface ListTripRequestsResponse {
   success: boolean;
   statusCode: number;
   message: string;
   data: {
     tripRequests: TripRequestData[];
-    pagination: {
-      total: number;
-      page: number;
-      limit: number;
-      totalPages: number;
-      statusCounts?: StatusCounts;
-    };
+    pagination: TripRequestPagination;
   };
   meta?: {
     timestamp: string;

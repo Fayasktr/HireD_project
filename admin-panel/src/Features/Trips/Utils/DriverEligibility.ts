@@ -3,11 +3,21 @@ import type { Driver } from '@/Features/Drivers/Types'
 export function normalizeVehicleCategory(v?: string | null): string {
   if (!v) return ''
   const lower = v.toLowerCase().trim()
-  if (lower.includes('sedan')) return 'Executive Sedan'
-  if (lower.includes('suv') || lower.includes('muv')) return 'SUV/MUV'
-  if (lower.includes('lux') || lower.includes('premium')) return 'Luxury/Premium'
-  if (lower.includes('hatch') || lower.includes('compact')) return 'Hatchback/Compact'
-  if (lower.includes('van') || lower.includes('shuttle')) return 'Commercial Van/Shuttle'
+  if (lower.includes('traveller')) return 'Traveller'
+  if (lower.includes('pickup')) return 'Pickup'
+  if (lower.includes('van') || lower.includes('shuttle')) return 'Van'
+  if (
+    lower.includes('car') ||
+    lower.includes('sedan') ||
+    lower.includes('suv') ||
+    lower.includes('muv') ||
+    lower.includes('hatch') ||
+    lower.includes('compact') ||
+    lower.includes('lux') ||
+    lower.includes('premium')
+  ) {
+    return 'Car'
+  }
   return v.trim()
 }
 
@@ -16,6 +26,31 @@ export function isVehicleTypeMatching(
   tripVehicleType?: string | null
 ): boolean {
   if (!driverVehicleType || !tripVehicleType) return false
+  const d = driverVehicleType.toLowerCase().trim()
+  const t = tripVehicleType.toLowerCase().trim()
+
+  if (d === t) return true
+
+  // Specific fleet type filters in Directory/Roster
+  if (t === 'sedan') return d.includes('sedan')
+  if (t === 'suv' || t === 'suv_xl') return d.includes('suv') || d.includes('muv')
+  if (t === 'van' || t === 'commercial van/shuttle') return d.includes('van') || d.includes('shuttle')
+  if (t === 'pickup') return d.includes('pickup')
+  if (t === 'traveller') return d.includes('traveller')
+
+  // Broad Trip categories (Car, Pickup, Van, Traveller)
+  if (t === 'car') {
+    return (
+      d.includes('car') ||
+      d.includes('sedan') ||
+      d.includes('suv') ||
+      d.includes('muv') ||
+      d.includes('hatch') ||
+      d.includes('compact') ||
+      d.includes('lux')
+    )
+  }
+
   const normDriver = normalizeVehicleCategory(driverVehicleType)
   const normTrip = normalizeVehicleCategory(tripVehicleType)
   return normDriver.toLowerCase() === normTrip.toLowerCase()

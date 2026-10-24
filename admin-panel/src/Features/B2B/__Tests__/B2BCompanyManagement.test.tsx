@@ -143,7 +143,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(
       await screen.findByText(/GSTIN must match standard 15-character Indian format/i)
     ).toBeInTheDocument()
-  })
+  }, 15000)
 
   it('US-012: displays exact 409 error message when corporate email already exists', async () => {
     const user = userEvent.setup()

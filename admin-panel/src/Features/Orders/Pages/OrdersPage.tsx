@@ -39,7 +39,7 @@ export const OrdersPage: React.FC = () => {
     search: search.trim() || undefined,
   })
 
-  const orders = data?.items || []
+  const orders = (data?.items || []).filter((o) => o.status !== 'ASSIGNED')
   const pagination = data?.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 }
   const summary = data?.summary || {
     totalOrders: 0,
@@ -103,7 +103,6 @@ export const OrdersPage: React.FC = () => {
             { id: undefined, label: 'All' },
             { id: 'RECEIVED' as OrderStatus, label: 'New' },
             { id: 'ACCEPTED' as OrderStatus, label: 'Confirmed' },
-            { id: 'ASSIGNED' as OrderStatus, label: 'Assigned' },
             { id: 'REJECTED' as OrderStatus, label: 'Declined' },
           ].map((tab) => {
             const isActive = statusFilter === tab.id

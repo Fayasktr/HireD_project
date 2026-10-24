@@ -42,7 +42,6 @@ export const DriverOnboardingPage: React.FC = () => {
     { id: 'ALL', label: 'All Applications' },
     { id: 'PENDING_REVIEW', label: 'Awaiting Verification' },
     { id: 'CORRECTIONS', label: 'Requires Re-upload' },
-    { id: 'ACTIVE', label: 'Activated' },
   ]
 
   return (

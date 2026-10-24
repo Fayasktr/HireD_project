@@ -23,7 +23,7 @@ interface DriverDetailDrawerProps {
   driver: Driver | null
   isOpen: boolean
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (driver?: Driver) => void
 }
 
 export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
@@ -386,9 +386,9 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
         driver={driver}
         isOpen={isSuspendModalOpen}
         onClose={() => setIsSuspendModalOpen(false)}
-        onSuccess={() => {
+        onSuccess={(updated) => {
           setIsSuspendModalOpen(false)
-          onSuccess?.()
+          onSuccess?.(updated)
         }}
       />
 
@@ -397,9 +397,9 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
         driver={driver}
         isOpen={isReactivateModalOpen}
         onClose={() => setIsReactivateModalOpen(false)}
-        onSuccess={() => {
+        onSuccess={(updated) => {
           setIsReactivateModalOpen(false)
-          onSuccess?.()
+          onSuccess?.(updated)
         }}
       />
 

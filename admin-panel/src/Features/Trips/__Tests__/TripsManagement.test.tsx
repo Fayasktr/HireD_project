@@ -97,7 +97,7 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     })
   })
 
-  it('opens Trip details drawer and inspects OTP, route coordinates, and commercials', async () => {
+  it('opens Trip details drawer and inspects route coordinates, driver assignment, and commercials (OTP hidden from Admin)', async () => {
     const user = userEvent.setup()
     renderApp('/trips')
 
@@ -105,12 +105,13 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
 
     // Find card for TRP-1001 and click View Details
     const card = screen.getByText('TRP-1001').closest('[data-testid^="trip-card"]') as HTMLElement
-    const detailsBtn = within(card).getByRole('button', { name: /View Details/i })
+    const detailsBtn = within(card).getByRole('button', { name: /View details for trip/i })
     await user.click(detailsBtn)
 
-    // Drawer opens
-    expect(await screen.findByText('Customer Delivery OTP')).toBeInTheDocument()
-    expect(screen.getByText('492817')).toBeInTheDocument()
+    // Drawer opens: OTP must NOT be visible to Admin (PRD 5.3 D-09 & Security Boundary)
+    expect(await screen.findByText('Route & Geographic Coordinates')).toBeInTheDocument()
+    expect(screen.queryByText('Customer Delivery OTP')).not.toBeInTheDocument()
+    expect(screen.queryByText('492817')).not.toBeInTheDocument()
     expect(screen.getAllByText('Willingdon Island Wharf 4, Kochi Port, Kochi').length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Sunil Kulkarni/i).length).toBeGreaterThan(0)
 
@@ -118,7 +119,7 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     const closeBtn = screen.getByTitle('Close Drawer')
     await user.click(closeBtn)
     await waitFor(() => {
-      expect(screen.queryByText('Customer Delivery OTP')).not.toBeInTheDocument()
+      expect(screen.queryByText('Route & Geographic Coordinates')).not.toBeInTheDocument()
     })
   })
 

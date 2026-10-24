@@ -7,6 +7,10 @@ export type TripStatus =
   | 'CANCELLED'
 
 export type VehicleRequirementType =
+  | 'Car'
+  | 'Pickup'
+  | 'Van'
+  | 'Traveller'
   | 'Executive Sedan'
   | 'SUV/MUV'
   | 'Luxury/Premium'

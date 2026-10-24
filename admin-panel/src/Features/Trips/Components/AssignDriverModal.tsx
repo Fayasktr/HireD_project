@@ -38,7 +38,10 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
   const [showIneligible, setShowIneligible] = useState(false)
 
   const assignMutation = useAssignTripDriver()
-  const { data: driversData, isLoading: isLoadingDrivers } = useDrivers({ status: 'ACTIVE' })
+  const { data: driversData, isLoading: isLoadingDrivers } = useDrivers(
+    { status: 'ACTIVE' },
+    { enabled: isOpen && Boolean(trip) }
+  )
   const activeDrivers = useMemo(() => driversData?.items || [], [driversData?.items])
 
   const tripDate = trip?.scheduledDatetime ? trip.scheduledDatetime.slice(0, 10) : ''

@@ -9,10 +9,11 @@ export const DRIVER_QUERY_KEYS = {
   detail: (id: string) => [...DRIVER_QUERY_KEYS.all, 'detail', id] as const,
 }
 
-export function useDrivers(params?: DriverListParams) {
+export function useDrivers(params?: DriverListParams, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: DRIVER_QUERY_KEYS.roster(params),
     queryFn: () => driverApi.getDrivers(params),
+    enabled: options?.enabled ?? true,
   })
 }
 

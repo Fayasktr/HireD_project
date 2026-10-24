@@ -2,9 +2,9 @@ import React, { useState } from 'react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Alert } from '@/Components/Ui/Alert'
-import { useAcceptOrder } from '@/Features/Orders/Hooks/UseOrderQueries'
+import { useAcceptOrder, useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
-import { CheckCircle2, ShieldCheck } from 'lucide-react'
+import { CheckCircle2, ShieldCheck, UserCheck } from 'lucide-react'
 import type { Order } from '@/Features/Orders/Types'
 
 interface AcceptOrderModalProps {
@@ -21,8 +21,10 @@ interface AcceptOrderFormProps {
 }
 
 const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuccess }) => {
+  const [selectedDriverId, setSelectedDriverId] = useState<string>('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const acceptMutation = useAcceptOrder()
+  const { data: suggestedDrivers = [] } = useSuggestedDrivers()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -30,7 +32,10 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
     try {
       await acceptMutation.mutateAsync({
         id: order.id,
-        payload: { fare: order.fare || 0 },
+        payload: {
+          fare: order.fare || 0,
+          driverId: selectedDriverId || undefined,
+        },
       })
       onClose()
       onSuccess?.()
@@ -65,6 +70,38 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
             {order.scheduledDate} at {order.scheduledTime}
           </span>
         </div>
+      </div>
+
+      {/* Optional Driver Allocation */}
+      <div>
+        <label
+          htmlFor="accept-order-driver"
+          className="text-xs font-semibold text-text block mb-1 flex items-center justify-between"
+        >
+          <span className="flex items-center gap-1.5">
+            <UserCheck className="w-3.5 h-3.5 text-primary" />
+            Assign Driver (Optional)
+          </span>
+          <span className="text-[11px] text-text-muted font-normal">Can be assigned later in Trips</span>
+        </label>
+        <select
+          id="accept-order-driver"
+          value={selectedDriverId}
+          onChange={(e) => setSelectedDriverId(e.target.value)}
+          className="w-full h-10 px-3 text-xs bg-surface border border-border rounded-xl text-text font-medium focus:outline-hidden focus:border-primary"
+        >
+          <option value="">Leave Unassigned (Assign Later in Trips)</option>
+          {suggestedDrivers.map((drv) => (
+            <option key={drv.id} value={drv.id}>
+              {drv.fullName} ({drv.vehiclePlate || drv.vehicleNumber || 'Standard'} • ★ {drv.rating?.toFixed(1) || '4.8'})
+            </option>
+          ))}
+        </select>
+        <p className="text-[11px] text-text-muted mt-1">
+          {selectedDriverId
+            ? 'Order will be approved and immediately allocated to this driver.'
+            : 'Order will be approved as an unassigned trip in Trips Management.'}
+        </p>
       </div>
 
       <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl flex items-start gap-2.5">

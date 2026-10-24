@@ -362,7 +362,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                           </span>
                         </div>
                         <p className="text-xs text-text-muted mt-0.5">
-                          {driver.vehicleModel} • {driver.distanceKm} km away
+                          {driver.vehiclePlate || driver.vehicleNumber || 'Standard'} • {driver.distanceKm} km away
                         </p>
                       </div>
                       <Button

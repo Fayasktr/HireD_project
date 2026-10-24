@@ -128,7 +128,10 @@ export const DriverDirectoryPage: React.FC = () => {
         driver={activeDriver}
         isOpen={isDrawerOpen}
         onClose={handleCloseDrawer}
-        onSuccess={() => refetch()}
+        onSuccess={(updated) => {
+          if (updated) setSelectedDriver(updated)
+          refetch()
+        }}
       />
     </div>
   )

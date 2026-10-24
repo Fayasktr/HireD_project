@@ -40,7 +40,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
     longitude: 76.4019,
   })
 
-  const [vehicleType, setVehicleType] = useState<VehicleRequirementType>('Executive Sedan')
+  const [vehicleType, setVehicleType] = useState<VehicleRequirementType>('Car')
   const [scheduledDatetime, setScheduledDatetime] = useState(() => {
     const d = new Date(Date.now() + 2 * 60 * 60 * 1000)
     return d.toISOString().slice(0, 16)
@@ -52,7 +52,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const createTripMutation = useCreateTrip()
-  const { data: driversData } = useDrivers({ status: 'ACTIVE' })
+  const { data: driversData } = useDrivers({ status: 'ACTIVE' }, { enabled: isOpen })
   const activeDrivers = useMemo(() => driversData?.items || [], [driversData?.items])
 
   // Filter drivers matching required vehicle and schedule window
@@ -235,11 +235,10 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 value={vehicleType}
                 onChange={(e) => setVehicleType(e.target.value as VehicleRequirementType)}
               >
-                <option value="Executive Sedan">Executive Sedan</option>
-                <option value="SUV/MUV">SUV/MUV</option>
-                <option value="Luxury/Premium">Luxury/Premium</option>
-                <option value="Hatchback/Compact">Hatchback/Compact</option>
-                <option value="Commercial Van/Shuttle">Commercial Van/Shuttle</option>
+                <option value="Car">Car</option>
+                <option value="Pickup">Pickup</option>
+                <option value="Van">Van</option>
+                <option value="Traveller">Traveller</option>
               </select>
             </div>
 

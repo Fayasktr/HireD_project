@@ -25,9 +25,11 @@ function is404OrNetwork(err: unknown): boolean {
   if (axios.isAxiosError(err)) {
     return (
       err.response?.status === 404 ||
+      err.response?.status === 500 ||
       err.response?.status === 502 ||
       err.response?.status === 503 ||
       err.code === 'ERR_NETWORK' ||
+      err.code === 'ECONNREFUSED' ||
       !err.response
     )
   }

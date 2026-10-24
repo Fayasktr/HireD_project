@@ -144,6 +144,82 @@ class TripsApiStore {
     this.trips[tripIndex] = updated
     return updated
   }
+
+  createTripFromOrder(
+    order: {
+      id: string
+      orderCode: string
+      companyName: string
+      contactName?: string | null
+      contactPhone?: string | null
+      pickupAddress: string
+      pickupLatitude?: number
+      pickupLongitude?: number
+      dropAddress: string
+      dropLatitude?: number
+      dropLongitude?: number
+      scheduledDate?: string
+      scheduledTime?: string
+      vehicleNeeded?: string
+      fare?: number | null
+    },
+    driver?: {
+      id: string
+      fullName: string
+      phone?: string
+      vehiclePlate?: string | null
+    } | null
+  ): Trip {
+    const existingIndex = this.trips.findIndex((t) => t.orderCode === order.orderCode)
+    const tripCode = `TRP-${1000 + this.trips.length + 1}`
+    const otpCode = Math.floor(100000 + Math.random() * 900000).toString()
+    const tripAmount = order.fare || 2400
+    const driverSplitPercent = 70
+    const driverShareAmount = Number(((tripAmount * driverSplitPercent) / 100).toFixed(2))
+    const companyShareAmount = Number((tripAmount - driverShareAmount).toFixed(2))
+    const now = new Date().toISOString()
+    const scheduledDatetime = order.scheduledDate
+      ? `${order.scheduledDate}T${order.scheduledTime || '09:00'}:00.000Z`
+      : now
+
+    const trip: Trip = {
+      id: `trip-from-${order.id}`,
+      tripCode,
+      orderCode: order.orderCode,
+      clientName: order.companyName,
+      contactPersonName: order.contactName || 'Corporate Contact',
+      contactPersonPhone: order.contactPhone || '9876543210',
+      billingReference: null,
+      pickupAddress: order.pickupAddress,
+      pickupLatitude: order.pickupLatitude || 9.9658,
+      pickupLongitude: order.pickupLongitude || 76.2731,
+      dropAddress: order.dropAddress,
+      dropLatitude: order.dropLatitude || 10.1518,
+      dropLongitude: order.dropLongitude || 76.4019,
+      scheduledDatetime,
+      vehicleType: 'Car',
+      tripAmount,
+      driverSplitPercent,
+      driverShareAmount,
+      companyShareAmount,
+      status: driver ? 'ASSIGNED' : 'UNASSIGNED',
+      otpCode,
+      driverId: driver ? driver.id : null,
+      driverName: driver ? driver.fullName : null,
+      driverPhone: driver ? driver.phone : null,
+      driverVehicleNumber: driver ? (driver.vehiclePlate || 'KL-07-CC-8821') : null,
+      assignedAt: driver ? now : null,
+      createdAt: now,
+      updatedAt: now,
+    }
+
+    if (existingIndex !== -1) {
+      this.trips[existingIndex] = trip
+    } else {
+      this.trips.unshift(trip)
+    }
+    return trip
+  }
 }
 
 export const tripsApi = new TripsApiStore()

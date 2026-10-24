@@ -12,13 +12,13 @@ interface SuspendDriverModalProps {
   driver: Driver | null
   isOpen: boolean
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (driver?: Driver) => void
 }
 
 interface SuspendDriverFormProps {
   driver: Driver
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (driver?: Driver) => void
 }
 
 const SuspendDriverForm: React.FC<SuspendDriverFormProps> = ({
@@ -40,11 +40,11 @@ const SuspendDriverForm: React.FC<SuspendDriverFormProps> = ({
 
     setErrorMessage(null)
     try {
-      await suspendMutation.mutateAsync({
+      const updated = await suspendMutation.mutateAsync({
         driverId: driver.id,
         payload: { reason: reason.trim() },
       })
-      onSuccess?.()
+      onSuccess?.(updated)
       onClose()
     } catch (err) {
       setErrorMessage(getApiErrorMessage(err, 'Failed to suspend driver account.'))

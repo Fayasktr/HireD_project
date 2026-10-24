@@ -101,11 +101,13 @@ export const TripsPage: React.FC = () => {
       />
 
       {/* Create Trip Modal with Map Location Picker */}
-      <CreateTripModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSuccess={() => refetch()}
-      />
+      {isCreateModalOpen && (
+        <CreateTripModal
+          isOpen={isCreateModalOpen}
+          onClose={() => setIsCreateModalOpen(false)}
+          onSuccess={() => refetch()}
+        />
+      )}
 
       {/* Trip Detail Drawer */}
       <TripDetailDrawer
@@ -119,12 +121,14 @@ export const TripsPage: React.FC = () => {
       />
 
       {/* Assign Driver Modal */}
-      <AssignDriverModal
-        trip={assigningTrip}
-        isOpen={Boolean(assigningTrip)}
-        onClose={() => setAssigningTrip(null)}
-        onSuccess={() => refetch()}
-      />
+      {Boolean(assigningTrip) && (
+        <AssignDriverModal
+          trip={assigningTrip}
+          isOpen={Boolean(assigningTrip)}
+          onClose={() => setAssigningTrip(null)}
+          onSuccess={() => refetch()}
+        />
+      )}
     </div>
   )
 }

@@ -11,13 +11,13 @@ interface ReactivateDriverModalProps {
   driver: Driver | null
   isOpen: boolean
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (driver?: Driver) => void
 }
 
 interface ReactivateDriverFormProps {
   driver: Driver
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (driver?: Driver) => void
 }
 
 const ReactivateDriverForm: React.FC<ReactivateDriverFormProps> = ({
@@ -31,8 +31,8 @@ const ReactivateDriverForm: React.FC<ReactivateDriverFormProps> = ({
   const handleConfirm = async () => {
     setErrorMessage(null)
     try {
-      await reactivateMutation.mutateAsync(driver.id)
-      onSuccess?.()
+      const updated = await reactivateMutation.mutateAsync(driver.id)
+      onSuccess?.(updated)
       onClose()
     } catch (err) {
       setErrorMessage(getApiErrorMessage(err, 'Failed to reactivate driver.'))

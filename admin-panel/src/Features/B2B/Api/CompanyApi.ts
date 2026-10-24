@@ -16,14 +16,22 @@ import type {
 // Local in-memory store initialized with reference companies
 let localCompanies: Company[] = [...REFERENCE_COMPANIES]
 
-function is404(err: unknown): boolean {
+function is404OrNetwork(err: unknown): boolean {
   if (axios.isAxiosError(err)) {
-    return err.response?.status === 404
+    return (
+      err.response?.status === 404 ||
+      err.response?.status === 500 ||
+      err.response?.status === 502 ||
+      err.response?.status === 503 ||
+      err.code === 'ERR_NETWORK' ||
+      err.code === 'ECONNREFUSED' ||
+      !err.response
+    )
   }
   const status =
     (err as { status?: number; statusCode?: number })?.status ||
     (err as { status?: number; statusCode?: number })?.statusCode
-  return status === 404
+  return status === 404 || status === 500 || status === 502 || status === 503
 }
 
 /**
@@ -175,7 +183,7 @@ export const companyApi = {
         },
       }
     } catch (err) {
-      if (is404(err)) {
+      if (is404OrNetwork(err)) {
         return queryLocalCompanies(params)
       }
       throw toApiError(err)
@@ -188,7 +196,7 @@ export const companyApi = {
       const rawData = res.data?.data?.company || res.data?.data || res.data
       return normalizeCompany(rawData)
     } catch (err) {
-      if (is404(err)) {
+      if (is404OrNetwork(err)) {
         const found = localCompanies.find((c) => c.id === id)
         if (found) return found
       }
@@ -213,7 +221,7 @@ export const companyApi = {
       const rawData = res.data?.data?.company || res.data?.data || res.data
       return normalizeCompany(rawData)
     } catch (err) {
-      if (is404(err)) {
+      if (is404OrNetwork(err)) {
         const newCompany: Company = {
           id: `cmp_${Date.now()}`,
           name: payload.name,
@@ -264,7 +272,7 @@ export const companyApi = {
       try {
         res = await httpClient.patch(COMPANY_ENDPOINTS.COMPANY(id), backendPayload)
       } catch (patchErr) {
-        if (is404(patchErr)) {
+        if (is404OrNetwork(patchErr)) {
           res = await httpClient.put(COMPANY_ENDPOINTS.COMPANY(id), backendPayload)
         } else {
           throw patchErr
@@ -273,7 +281,7 @@ export const companyApi = {
       const rawData = res.data?.data?.company || res.data?.data || res.data
       return normalizeCompany(rawData)
     } catch (err) {
-      if (is404(err)) {
+      if (is404OrNetwork(err)) {
         const index = localCompanies.findIndex((c) => c.id === id)
         if (index !== -1) {
           const current = localCompanies[index]
@@ -310,7 +318,7 @@ export const companyApi = {
       const rawData = res.data?.data?.company || res.data?.data || res.data
       return normalizeCompany(rawData)
     } catch (err) {
-      if (is404(err)) {
+      if (is404OrNetwork(err)) {
         const index = localCompanies.findIndex((c) => c.id === id)
         if (index !== -1) {
           const updated: Company = {
@@ -340,7 +348,7 @@ export const companyApi = {
       try {
         res = await httpClient.patch(COMPANY_ENDPOINTS.SPLITS(id), backendPayload)
       } catch (splitsErr) {
-        if (is404(splitsErr)) {
+        if (is404OrNetwork(splitsErr)) {
           res = await httpClient.post(COMPANY_ENDPOINTS.COMMISSION_UPDATE(id), payload)
         } else {
           throw splitsErr
@@ -349,7 +357,7 @@ export const companyApi = {
       const rawData = res.data?.data?.company || res.data?.data || res.data
       return normalizeCompany(rawData)
     } catch (err) {
-      if (is404(err)) {
+      if (is404OrNetwork(err)) {
         const index = localCompanies.findIndex((c) => c.id === id)
         if (index !== -1) {
           const current = localCompanies[index]

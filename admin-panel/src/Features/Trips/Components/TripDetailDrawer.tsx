@@ -3,7 +3,6 @@ import {
   X,
   MapPin,
   Car,
-  KeyRound,
   IndianRupee,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
@@ -78,26 +77,6 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
 
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* OTP Verification Code Highlight */}
-          <div className="p-4 bg-purple-50/70 border border-purple-200 rounded-2xl flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center font-bold">
-                <KeyRound className="w-5 h-5" />
-              </div>
-              <div>
-                <span className="text-[10px] uppercase font-bold text-primary tracking-wider">
-                  Customer Delivery OTP
-                </span>
-                <p className="font-mono font-bold text-2xl text-text tracking-widest mt-0.5">
-                  {trip.otpCode}
-                </p>
-              </div>
-            </div>
-            <span className="text-xs text-text-muted text-right">
-              Verified by driver at trip end
-            </span>
-          </div>
-
           {/* Route & Coordinate Details */}
           <div className="p-4 bg-surface border border-border rounded-2xl space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">

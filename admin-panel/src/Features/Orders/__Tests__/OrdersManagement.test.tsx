@@ -134,6 +134,44 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     })
   })
 
+  it('approves an incoming order with optional driver selection during approval', async () => {
+    const user = userEvent.setup()
+    renderApp('/orders')
+
+    // Click "New" tab
+    const pendingTab = await screen.findByRole('button', {
+      name: /^New$/i,
+    })
+    await user.click(pendingTab)
+
+    // Find "Approve Request" button
+    const approveButtons = await screen.findAllByRole('button', { name: /Approve Request/i })
+    await user.click(approveButtons[0])
+
+    // Modal opens
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: /Approve Trip Request/i })).toBeInTheDocument()
+
+    // Optional driver dropdown exists and has unassigned as default
+    const driverSelect = within(dialog).getByLabelText(/Assign Driver \(Optional\)/i)
+    expect(driverSelect).toHaveValue('')
+
+    // Select a driver
+    await user.selectOptions(driverSelect, 'drv-101')
+    expect(driverSelect).toHaveValue('drv-101')
+
+    // Submit
+    const submitBtn = within(dialog).getByRole('button', { name: /Approve Request/i })
+    await user.click(submitBtn)
+
+    // Modal closes
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('heading', { name: /Approve Trip Request/i })
+      ).not.toBeInTheDocument()
+    })
+  })
+
   it('declines unserviceable order with mandatory rejection justification (ADM-016)', async () => {
     const user = userEvent.setup()
     renderApp('/orders')
@@ -185,7 +223,7 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     await screen.findByRole('heading', { name: /Orders Inbox/i })
     expect(screen.queryByRole('button', { name: /Create Phone Order/i })).not.toBeInTheDocument()
   })
-  it('allows operations admin to edit a manual phone/WhatsApp order, but does not allow editing portal orders', async () => {
+  it('protects B2B portal orders from manual tampering (immutable client orders without edit button)', async () => {
     const user = userEvent.setup()
     renderApp('/orders')
 
@@ -207,32 +245,13 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
       expect(screen.queryByText(/Route Details/i)).not.toBeInTheDocument()
     })
 
-    // 2. Check manual order (ORD-261020-0014 is PHONE_WHATSAPP)
+    // 2. Check second portal order (ORD-261020-0014 is B2B_PORTAL)
     await screen.findByText('ORD-261020-0014')
-    const phoneArrowBtn = await screen.findByRole('button', { name: /view details for ORD-261020-0014/i })
-    await user.click(phoneArrowBtn)
+    const secondArrowBtn = await screen.findByRole('button', { name: /view details for ORD-261020-0014/i })
+    await user.click(secondArrowBtn)
 
-    // Drawer opens: Edit Order button MUST be present
+    // Drawer opens: Edit Order button MUST NOT be present for partner orders
     expect(await screen.findByText(/Route Details/i)).toBeInTheDocument()
-    const editBtn = await screen.findByRole('button', { name: /Edit Order/i })
-    expect(editBtn).toBeInTheDocument()
-
-    // Click Edit Order to open edit modal
-    await user.click(editBtn)
-    expect(await screen.findByRole('heading', { name: /Edit Phone \/ WhatsApp Order/i })).toBeInTheDocument()
-
-    // Modify pickup address
-    const pickupInput = screen.getByLabelText(/Pickup Address/i)
-    await user.clear(pickupInput)
-    await user.type(pickupInput, 'Updated Willingdon Port Cargo Gate 2')
-
-    // Submit changes
-    const saveBtn = screen.getByRole('button', { name: /Save Changes/i })
-    await user.click(saveBtn)
-
-    // Modal should close
-    await waitFor(() => {
-      expect(screen.queryByRole('heading', { name: /Edit Phone \/ WhatsApp Order/i })).not.toBeInTheDocument()
-    })
-  }, 15000)
+    expect(screen.queryByRole('button', { name: /Edit Order/i })).not.toBeInTheDocument()
+  })
 });

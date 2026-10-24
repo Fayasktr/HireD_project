@@ -1,0 +1,14 @@
+import { Router } from 'express';
+import { createDriverAccessTokenMiddleware } from '../../driver-auth/middlewares/driver-auth.middleware.js';
+import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
+import { DriverDetailsController } from '../controllers/driver-details.controller.js';
+
+export function createDriverDetailsRouter(controller: DriverDetailsController): Router {
+  const router = Router();
+  router.use(createDriverAccessTokenMiddleware());
+  router.get('/me/personal-info', asyncHandler(controller.getPersonalInfo.bind(controller)));
+  router.get('/me/vehicle', asyncHandler(controller.getVehicleInfo.bind(controller)));
+  router.get('/me/documents', asyncHandler(controller.getDocuments.bind(controller)));
+  router.get('/me/documents/:type', asyncHandler(controller.getDocument.bind(controller)));
+  return router;
+}

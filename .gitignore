@@ -5,3 +5,5 @@ dist
 *.d.ts.map
 secrets/
 AGENTS.md
+
+graphify-out

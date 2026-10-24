@@ -1,0 +1,835 @@
+import { describe, expect, it, vi } from 'vitest';
+import { Request, Response } from 'express';
+import { BadRequestError, ConflictError, NotFoundError } from '../src/shared/errors/app.error.js';
+import { DriverTripsController } from '../src/modules/driver-trips/controllers/driver-trips.controller.js';
+import {
+  IDriverTripsRepository,
+  PrismaDriverTripsRepository,
+  TripRecord,
+} from '../src/modules/driver-trips/repositories/driver-trips.repository.js';
+import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-trips/services/driver-trips.service.js';
+import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseRaiseTripConcernRequest, parseStartTripRequest, parseTripHistoryQuery, parseVerifyCloseSelfieRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
+import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
+import { PrivateObjectStorage } from '../src/modules/driver-onboarding/services/s3-document-storage.service.js';
+import { createDriverTripHistoryRouter, createDriverTripsRouter } from '../src/modules/driver-trips/routes/driver-trips.routes.js';
+
+const assignedTrip: TripRecord = {
+  id: '1d52b7b5-4595-47b2-a31d-4b53f2503e89',
+  code: 'HD-1024',
+  driverId: '3a15a7da-3dc1-4772-b218-150e6376fc88',
+  status: 'ASSIGNED',
+  scheduledAt: new Date('2026-10-12T05:00:00.000Z'),
+  pickupLatitude: '9.977200',
+  pickupLongitude: '76.275600',
+  destinationLatitude: '10.006700',
+  destinationLongitude: '76.362600',
+  pickupAddress: 'Marine Drive, Ernakulam',
+  dropAddress: 'Infopark, Kakkanad',
+  routeShortLabel: 'Marine Drive → Infopark',
+  company: 'Sharma Travels',
+  vehicleNeeded: 'Sedan (AC)',
+  distanceKm: '14.00',
+  etaMinutes: 35,
+  contactName: 'Nikhil Menon',
+  contactPhone: '+919847012345',
+  contactCompanyLabel: 'On-site contact · Sharma Travels',
+  notes: 'Pickup from main lobby.',
+  concernPending: false,
+  latestConcern: null,
+  pendingStartSelfiePath: null,
+  pendingCloseSelfiePath: null,
+  verifiedCloseSelfiePath: null,
+  startedAt: null,
+  completedAt: null,
+  walletCreditAmount: null,
+};
+
+function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDriverTripsRepository {
+  return {
+    findActiveByDriverId: vi.fn().mockResolvedValue([]),
+    findByIdForDriver: vi.fn().mockResolvedValue(null),
+    markConcernPending: vi.fn().mockResolvedValue(true),
+    setPendingStartSelfiePath: vi.fn().mockResolvedValue(true),
+    setPendingCloseSelfiePath: vi.fn().mockResolvedValue(true),
+    verifyPendingCloseSelfie: vi.fn().mockResolvedValue(true),
+    startAssignedTrip: vi.fn().mockResolvedValue(null),
+    closeOngoingTrip: vi.fn().mockResolvedValue(null),
+    hasPendingConcernOfType: vi.fn().mockResolvedValue(false),
+    findDriverConcernById: vi.fn().mockResolvedValue(null),
+    createExpenseReceiptUpload: vi.fn().mockResolvedValue(undefined),
+    createTripExpense: vi.fn().mockResolvedValue(true),
+    findHistoryByDriverId: vi.fn().mockResolvedValue([]),
+    findHistoryDetailsById: vi.fn().mockResolvedValue(null),
+    ...overrides,
+  };
+}
+
+function makeStorage(overrides: Partial<PrivateObjectStorage> = {}): PrivateObjectStorage {
+  return {
+    createUploadUrl: vi.fn().mockResolvedValue({ uploadUrl: 'https://s3.example.test/upload', expiresAt: '2026-10-12T05:15:00.000Z' }),
+    getObjectMetadata: vi.fn().mockResolvedValue({ contentType: 'image/jpeg', sizeBytes: 1024 }),
+    ...overrides,
+  };
+}
+
+describe('Driver trip routes', () => {
+  it('supports the close-selfie paths used by existing clients', () => {
+    const router = createDriverTripsRouter(new DriverTripsController({} as IDriverTripsService));
+    const routePaths = (router as any).stack
+      .filter((layer: any) => layer.route?.methods.post)
+      .map((layer: any) => layer.route.path);
+
+    expect(routePaths).toEqual(expect.arrayContaining([
+      '/:tripId/close-selfie/upload-url',
+      '/:tripId/close-selfie/verify',
+    ]));
+  });
+
+  it('exposes the history contract routes separately from trip management', () => {
+    const router = createDriverTripHistoryRouter(new DriverTripsController({} as IDriverTripsService));
+    const routePaths = (router as any).stack
+      .filter((layer: any) => layer.route?.methods.get)
+      .map((layer: any) => layer.route.path);
+
+    expect(routePaths).toEqual(['/history', '/:tripId/history-details']);
+  });
+
+  it('accepts bounded date filters and rejects an inverted history period', () => {
+    expect(parseTripHistoryQuery({ filter: 'all', from: '2026-10-01', to: '2026-10-31', limit: '20' }))
+      .toMatchObject({ filter: 'all', limit: 20, cursor: null });
+    expect(() => parseTripHistoryQuery({ from: '2026-11-01', to: '2026-10-31' })).toThrow(BadRequestError);
+  });
+});
+
+describe('Get a concern', () => {
+  const concern = {
+    id: '7e8ebf3f-5d7a-4da1-848d-3cda7f1f783b',
+    tripId: assignedTrip.id,
+    type: 'PRE_TRIP' as const,
+    reason: 'VEHICLE_ISSUE' as const,
+    description: 'Brake warning light needs inspection.',
+    status: 'APPROVED' as const,
+    remark: 'Reviewed and approved by operations.',
+    createdAt: '2026-10-12T04:05:00.000Z',
+    location: null,
+  };
+
+  it('retrieves a concern only for its owning driver', async () => {
+    const findDriverConcernById = vi.fn().mockResolvedValue(concern);
+    const service = new DriverTripsService(makeRepository({ findDriverConcernById }), makeStorage());
+
+    await expect(service.getConcern(assignedTrip.driverId, concern.id)).resolves.toEqual(concern);
+    expect(findDriverConcernById).toHaveBeenCalledWith(concern.id, assignedTrip.driverId);
+  });
+
+  it('does not expose a concern owned by another driver', async () => {
+    const service = new DriverTripsService(makeRepository(), makeStorage());
+
+    await expect(service.getConcern('other-driver', concern.id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('uses a driver-scoped repository query and returns the review remark', async () => {
+    const record = {
+      ...concern,
+      driverId: assignedTrip.driverId,
+      latitude: null,
+      longitude: null,
+      createdAt: new Date(concern.createdAt),
+    };
+    const findFirst = vi.fn().mockResolvedValue(record);
+    const repository = new PrismaDriverTripsRepository({ concern: { findFirst } } as any);
+
+    await expect(repository.findDriverConcernById(concern.id, assignedTrip.driverId)).resolves.toEqual(concern);
+    expect(findFirst).toHaveBeenCalledWith({ where: { id: concern.id, driverId: assignedTrip.driverId } });
+  });
+
+  it('validates the concern ID', () => {
+    expect(() => parseConcernId('not-a-uuid')).toThrowError(BadRequestError);
+    expect(parseConcernId(concern.id)).toBe(concern.id);
+  });
+});
+
+describe('Create a concern', () => {
+  const preTripConcern = {
+    type: 'PRE_TRIP' as const,
+    reason: 'VEHICLE_ISSUE' as const,
+    description: 'Brake warning light needs inspection.',
+  };
+
+  it('rejects another pending concern of the same type for a trip', async () => {
+    const createDriverConcern = vi.fn();
+    const hasPendingConcernOfType = vi.fn().mockResolvedValue(true);
+    const repository = makeRepository({
+      findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip),
+      hasPendingConcernOfType,
+      createDriverConcern,
+    });
+
+    await expect(new DriverTripsService(repository, makeStorage()).createConcern(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      preTripConcern,
+    )).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'A pre-trip concern is already pending review',
+    });
+
+    expect(hasPendingConcernOfType).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, 'PRE_TRIP');
+    expect(createDriverConcern).not.toHaveBeenCalled();
+  });
+
+  it('checks pending concerns by trip, driver, type, and review status', async () => {
+    const findFirst = vi.fn().mockResolvedValue({ id: '7e8ebf3f-5d7a-4da1-848d-3cda7f1f783b' });
+    const repository = new PrismaDriverTripsRepository({ concern: { findFirst } } as any);
+
+    await expect(repository.hasPendingConcernOfType(assignedTrip.id, assignedTrip.driverId, 'PRE_TRIP')).resolves.toBe(true);
+    expect(findFirst).toHaveBeenCalledWith({
+      where: {
+        tripId: assignedTrip.id,
+        driverId: assignedTrip.driverId,
+        type: 'PRE_TRIP',
+        status: 'PENDING_REVIEW',
+      },
+      select: { id: true },
+    });
+  });
+});
+
+describe('Get my trips', () => {
+  it('requests active trips for only the authenticated driver', async () => {
+    const findMany = vi.fn().mockResolvedValue([{ ...assignedTrip, concerns: [] }]);
+    const repository = new PrismaDriverTripsRepository({ trip: { findMany } } as any);
+
+    await expect(repository.findActiveByDriverId(assignedTrip.driverId)).resolves.toEqual([assignedTrip]);
+
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        driverId: assignedTrip.driverId,
+        status: { in: ['ASSIGNED', 'ONGOING'] },
+      },
+      orderBy: [{ status: 'desc' }, { scheduledAt: 'asc' }],
+      include: {
+        concerns: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+      },
+    });
+  });
+
+  it('includes the latest concern details for each active trip', async () => {
+    const latestConcern = {
+      id: '7e8ebf3f-5d7a-4da1-848d-3cda7f1f783b',
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      type: 'PRE_TRIP',
+      reason: 'VEHICLE_ISSUE',
+      description: 'Brake warning light needs inspection.',
+      status: 'PENDING_REVIEW',
+      remark: 'Reviewed and approved by operations.',
+      latitude: null,
+      longitude: null,
+      createdAt: new Date('2026-10-12T04:05:00.000Z'),
+    };
+    const findMany = vi.fn().mockResolvedValue([{ ...assignedTrip, concerns: [latestConcern] }]);
+    const repository = new PrismaDriverTripsRepository({ trip: { findMany } } as any);
+
+    await expect(repository.findActiveByDriverId(assignedTrip.driverId)).resolves.toEqual([{
+      ...assignedTrip,
+      latestConcern: {
+        id: latestConcern.id,
+        tripId: assignedTrip.id,
+        type: 'PRE_TRIP',
+        reason: 'VEHICLE_ISSUE',
+        description: 'Brake warning light needs inspection.',
+        status: 'PENDING_REVIEW',
+        remark: 'Reviewed and approved by operations.',
+        createdAt: '2026-10-12T04:05:00.000Z',
+        location: null,
+      },
+    }]);
+  });
+
+  it('returns the complete app payload with computed display fields', async () => {
+    const repository = makeRepository({
+      findActiveByDriverId: vi.fn().mockResolvedValue([assignedTrip]),
+    });
+    const service = new DriverTripsService(
+      repository,
+      makeStorage(),
+      () => new Date('2026-10-12T04:00:00.000Z'),
+    );
+
+    const result = await service.getMyTrips(assignedTrip.driverId);
+
+    expect(repository.findActiveByDriverId).toHaveBeenCalledWith(assignedTrip.driverId);
+    expect(result.trips).toEqual([
+      {
+        id: assignedTrip.id,
+        code: 'HD-1024',
+        driverId: assignedTrip.driverId,
+        status: 'assigned',
+        scheduledAt: '2026-10-12T05:00:00.000Z',
+        scheduledLabel: 'Today · 10:30 AM',
+        isToday: true,
+        startLocked: true,
+        latestConcern: null,
+        pickup: { latitude: 9.9772, longitude: 76.2756 },
+        destination: { latitude: 10.0067, longitude: 76.3626 },
+        pickupAddress: 'Marine Drive, Ernakulam',
+        dropAddress: 'Infopark, Kakkanad',
+        routeShortLabel: 'Marine Drive → Infopark',
+        company: 'Sharma Travels',
+        vehicleNeeded: 'Sedan (AC)',
+        distanceKm: 14,
+        etaMinutes: 35,
+        contactName: 'Nikhil Menon',
+        contactPhone: '+919847012345',
+        contactCompanyLabel: 'On-site contact · Sharma Travels',
+        notes: 'Pickup from main lobby.',
+        startedAt: null,
+        completedAt: null,
+        walletCreditAmount: null,
+      },
+    ]);
+  });
+
+  it('returns an empty list when the driver has no active trips', async () => {
+    const repository = makeRepository();
+
+    await expect(new DriverTripsService(repository, makeStorage()).getMyTrips('driver-with-no-trips'))
+      .resolves.toEqual({ trips: [] });
+  });
+
+  it('uses the authenticated driver and standard response envelope', async () => {
+    const service = {
+      getMyTrips: vi.fn().mockResolvedValue({ trips: [] }),
+      requestStartSelfieUpload: vi.fn(),
+      startTrip: vi.fn(),
+    } as IDriverTripsService;
+    const response = {
+      locals: { driverId: assignedTrip.driverId },
+      status: vi.fn().mockReturnThis(),
+      json: vi.fn(),
+    } as unknown as Response;
+
+    await new DriverTripsController(service).getMyTrips({} as Request, response);
+
+    expect(service.getMyTrips).toHaveBeenCalledWith(assignedTrip.driverId);
+    expect(response.status).toHaveBeenCalledWith(200);
+    expect(response.json).toHaveBeenCalledWith(expect.objectContaining({
+      success: true,
+      statusCode: 200,
+      message: 'Trips retrieved successfully',
+      data: { trips: [] },
+    }));
+  });
+});
+
+describe('Raise trip concern', () => {
+  const dto = { reason: 'vehicleIssue' as const, description: null };
+
+  it('marks an owned assigned trip as pending review without changing its status', async () => {
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip) });
+
+    await new DriverTripsService(repository, makeStorage()).raiseConcern(assignedTrip.driverId, assignedTrip.id, dto);
+
+    expect(repository.markConcernPending).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, dto);
+  });
+
+  it('uses an atomic assigned-trip update', async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const repository = new PrismaDriverTripsRepository({ trip: { updateMany } } as any);
+
+    await repository.markConcernPending(assignedTrip.id, assignedTrip.driverId, dto);
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: assignedTrip.id, driverId: assignedTrip.driverId, status: 'ASSIGNED' },
+      data: expect.objectContaining({
+        concernPending: true,
+        concernReason: dto.reason,
+        concernDescription: dto.description,
+        concernRaisedAt: expect.any(Date),
+      }),
+    });
+  });
+
+  it('rejects concerns for non-assigned trips and other drivers', async () => {
+    await expect(new DriverTripsService(makeRepository(), makeStorage()).raiseConcern('other-driver', assignedTrip.id, dto))
+      .rejects.toBeInstanceOf(NotFoundError);
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue({ ...assignedTrip, status: 'ONGOING' }) });
+    await expect(new DriverTripsService(repository, makeStorage()).raiseConcern(assignedTrip.driverId, assignedTrip.id, dto))
+      .rejects.toMatchObject({ statusCode: 409, message: 'Concerns can only be raised while a trip is assigned' });
+  });
+
+  it('validates concern reasons and requires a description for other', () => {
+    expect(() => parseRaiseTripConcernRequest(assignedTrip.id, { reason: 'other', description: null })).toThrowError();
+    expect(() => parseRaiseTripConcernRequest(assignedTrip.id, { reason: 'vehicleIssue', description: null })).not.toThrowError();
+    expect(() => parseRaiseTripConcernRequest(assignedTrip.id, { reason: 'unrecognized', description: null })).toThrowError();
+  });
+
+  it('returns the success response expected by the client', async () => {
+    const service = { raiseConcern: vi.fn().mockResolvedValue(undefined) } as unknown as IDriverTripsService;
+    const response = { locals: { driverId: assignedTrip.driverId }, status: vi.fn().mockReturnThis(), json: vi.fn() } as unknown as Response;
+    const request = { params: { tripId: assignedTrip.id }, body: dto } as unknown as Request;
+
+    await new DriverTripsController(service).raiseConcern(request, response);
+
+    expect(service.raiseConcern).toHaveBeenCalledWith(assignedTrip.driverId, assignedTrip.id, dto);
+    expect(response.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: { ok: true } }));
+  });
+});
+
+describe('Start trip', () => {
+  const serverTime = new Date('2026-10-12T05:05:00.000Z');
+  const dto = {
+    selfiePath: 'uploads/selfies/hd-1024.jpg',
+    location: { latitude: 9.9772, longitude: 76.2756 },
+  };
+
+  it('atomically changes an owned assigned trip to ongoing', async () => {
+    const pendingTrip: TripRecord = { ...assignedTrip, pendingStartSelfiePath: dto.selfiePath };
+    const ongoingTrip: TripRecord = { ...pendingTrip, status: 'ONGOING', pendingStartSelfiePath: null, startedAt: serverTime };
+    const repository = makeRepository({
+      findByIdForDriver: vi.fn().mockResolvedValue(pendingTrip),
+      startAssignedTrip: vi.fn().mockResolvedValue(ongoingTrip),
+    });
+    const storage = makeStorage();
+    const service = new DriverTripsService(repository, storage, () => serverTime);
+
+    const result = await service.startTrip(assignedTrip.driverId, assignedTrip.id, dto);
+
+    expect(repository.findByIdForDriver).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId);
+    expect(repository.startAssignedTrip).toHaveBeenCalledWith({
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      selfiePath: dto.selfiePath,
+      startedAt: serverTime,
+      location: dto.location,
+    });
+    expect(result).toMatchObject({
+      id: assignedTrip.id,
+      status: 'ongoing',
+      startedAt: serverTime.toISOString(),
+      startLocked: false,
+    });
+    expect(storage.getObjectMetadata).toHaveBeenCalledWith(dto.selfiePath);
+  });
+
+  it('uses a conditional update and stores null coordinates when GPS is unavailable', async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const findFirst = vi.fn().mockResolvedValue({ ...assignedTrip, status: 'ONGOING', startedAt: serverTime });
+    const transaction = vi.fn(async (operation) => operation({ trip: { updateMany, findFirst } }));
+    const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
+
+    await repository.startAssignedTrip({
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      selfiePath: dto.selfiePath,
+      startedAt: serverTime,
+      location: null,
+    });
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        id: assignedTrip.id,
+        driverId: assignedTrip.driverId,
+        status: 'ASSIGNED',
+        pendingStartSelfiePath: dto.selfiePath,
+        scheduledAt: { lte: serverTime },
+      },
+      data: {
+        status: 'ONGOING',
+        pendingStartSelfiePath: null,
+        startSelfiePath: dto.selfiePath,
+        startLatitude: null,
+        startLongitude: null,
+        startedAt: serverTime,
+      },
+    });
+  });
+
+  it('does not expose a trip owned by another driver', async () => {
+    const service = new DriverTripsService(makeRepository(), makeStorage(), () => serverTime);
+
+    await expect(service.startTrip('other-driver', assignedTrip.id, dto))
+      .rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('rejects a trip that is not assigned', async () => {
+    const repository = makeRepository({
+      findByIdForDriver: vi.fn().mockResolvedValue({ ...assignedTrip, status: 'ONGOING' }),
+    });
+
+    await expect(new DriverTripsService(repository, makeStorage(), () => serverTime)
+      .startTrip(assignedTrip.driverId, assignedTrip.id, dto))
+      .rejects.toBeInstanceOf(ConflictError);
+    expect(repository.startAssignedTrip).not.toHaveBeenCalled();
+  });
+
+  it('rejects a trip scheduled in the future', async () => {
+    const repository = makeRepository({
+      findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip),
+    });
+    const beforeSchedule = new Date('2026-10-12T04:59:59.999Z');
+
+    await expect(new DriverTripsService(repository, makeStorage(), () => beforeSchedule)
+      .startTrip(assignedTrip.driverId, assignedTrip.id, dto))
+      .rejects.toMatchObject({ statusCode: 409, message: 'Trip cannot be started before its scheduled time' });
+    expect(repository.startAssignedTrip).not.toHaveBeenCalled();
+  });
+
+  it('validates the trip ID, selfie, coordinates, and unknown fields', () => {
+    expect(() => parseStartTripRequest('not-a-uuid', {})).toThrowError();
+    expect(() => parseStartTripRequest(assignedTrip.id, {
+      selfiePath: '',
+      location: { latitude: 91, longitude: 76.2 },
+      driverId: 'untrusted-client-driver',
+    })).toThrowError();
+  });
+
+  it('issues a server-owned S3 upload key for an assigned trip', async () => {
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip) });
+    const storage = makeStorage();
+    const result = await new DriverTripsService(repository, storage).requestStartSelfieUpload(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      { contentType: 'image/jpeg' },
+    );
+
+    expect(result).toMatchObject({ uploadUrl: 'https://s3.example.test/upload', expiresAt: '2026-10-12T05:15:00.000Z' });
+    expect(result.objectKey).toMatch(new RegExp(`^trip-start-selfies/${assignedTrip.driverId}/${assignedTrip.id}/`));
+    expect(storage.createUploadUrl).toHaveBeenCalledWith(result.objectKey, 'image/jpeg');
+    expect(repository.setPendingStartSelfiePath).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, result.objectKey);
+  });
+
+  it('rejects a selfie key that was not issued for this trip', async () => {
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip) });
+
+    await expect(new DriverTripsService(repository, makeStorage(), () => serverTime).startTrip(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      dto,
+    )).rejects.toMatchObject({ statusCode: 400, message: 'Selfie upload does not match the pending trip upload' });
+  });
+
+  it('rejects a pending selfie that cannot be verified in S3', async () => {
+    const pendingTrip = { ...assignedTrip, pendingStartSelfiePath: dto.selfiePath };
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(pendingTrip) });
+    const storage = makeStorage({ getObjectMetadata: vi.fn().mockRejectedValue(new Error('NotFound')) });
+
+    await expect(new DriverTripsService(repository, storage, () => serverTime).startTrip(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      dto,
+    )).rejects.toMatchObject({ statusCode: 400, message: 'Selfie upload could not be verified' });
+  });
+
+  it('validates the selfie upload content type', () => {
+    expect(() => parseStartSelfieUploadRequest(assignedTrip.id, { contentType: 'application/pdf' })).toThrowError();
+  });
+
+  it('returns the updated trip through the standard response envelope', async () => {
+    const startedTrip = { status: 'ongoing', startedAt: serverTime.toISOString() };
+    const service = {
+      getMyTrips: vi.fn(),
+      requestStartSelfieUpload: vi.fn(),
+      startTrip: vi.fn().mockResolvedValue(startedTrip),
+    } as unknown as IDriverTripsService;
+    const response = {
+      locals: { driverId: assignedTrip.driverId },
+      status: vi.fn().mockReturnThis(),
+      json: vi.fn(),
+    } as unknown as Response;
+    const request = {
+      params: { tripId: assignedTrip.id },
+      body: dto,
+    } as unknown as Request;
+
+    await new DriverTripsController(service).startTrip(request, response);
+
+    expect(service.startTrip).toHaveBeenCalledWith(assignedTrip.driverId, assignedTrip.id, dto);
+    expect(response.status).toHaveBeenCalledWith(200);
+    expect(response.json).toHaveBeenCalledWith(expect.objectContaining({
+      success: true,
+      message: 'Trip started successfully',
+      data: startedTrip,
+    }));
+  });
+});
+
+describe('Trip expenses', () => {
+  const ongoingTrip: TripRecord = { ...assignedTrip, status: 'ONGOING' };
+
+  it('issues a private S3 receipt upload key for an ongoing trip', async () => {
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip) });
+    const storage = makeStorage();
+    const result = await new DriverTripsService(repository, storage).requestExpenseReceiptUpload(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      { contentType: 'image/png' },
+    );
+
+    expect(result.objectKey).toMatch(new RegExp(`^trip-expense-receipts/${assignedTrip.driverId}/${assignedTrip.id}/`));
+    expect(storage.createUploadUrl).toHaveBeenCalledWith(result.objectKey, 'image/png');
+    expect(repository.createExpenseReceiptUpload).toHaveBeenCalledWith(
+      assignedTrip.id,
+      assignedTrip.driverId,
+      result.objectKey,
+      'image/png',
+    );
+  });
+
+  it('records an expense without requiring a receipt', async () => {
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip) });
+    const storage = makeStorage();
+
+    await new DriverTripsService(repository, storage).addExpense(assignedTrip.driverId, assignedTrip.id, {
+      type: 'fuel', amount: 1250.5, description: 'Diesel refill', receiptPath: null,
+    });
+
+    expect(repository.createTripExpense).toHaveBeenCalledWith({
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      type: 'FUEL',
+      amount: 1250.5,
+      description: 'Diesel refill',
+      receiptPath: null,
+    });
+    expect(storage.getObjectMetadata).not.toHaveBeenCalled();
+  });
+
+  it('verifies an S3 receipt and rejects reused or unissued receipt keys', async () => {
+    const repository = makeRepository({
+      findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip),
+      createTripExpense: vi.fn().mockResolvedValue(false),
+    });
+
+    await expect(new DriverTripsService(repository, makeStorage()).addExpense(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      { type: 'toll', amount: 45.5, receiptPath: 'trip-expense-receipts/key' },
+    )).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it('rejects expenses on a trip that is not ongoing', async () => {
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip) });
+
+    await expect(new DriverTripsService(repository, makeStorage()).addExpense(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      { type: 'parking', amount: 20 },
+    )).rejects.toMatchObject({ statusCode: 409, message: 'Expenses can only be added while a trip is ongoing' });
+    expect(repository.createTripExpense).not.toHaveBeenCalled();
+  });
+
+  it('validates expense amounts and receipt upload types', () => {
+    expect(() => parseAddTripExpenseRequest(assignedTrip.id, { type: 'fuel', amount: 10.123 })).toThrowError();
+    expect(() => parseAddTripExpenseRequest(assignedTrip.id, { type: 'other', amount: 10 })).toThrowError();
+  });
+});
+
+describe('Close trip', () => {
+  const serverTime = new Date('2026-10-16T00:55:00.000Z');
+  const selfiePath = 'trip-end-selfies/hd-1024.jpg';
+  const selfieDto = { selfiePath };
+  const otpDto = { otp: '482193', location: { latitude: 10.0067, longitude: 76.3626 } };
+  const ongoingTrip: TripRecord = {
+    ...assignedTrip,
+    status: 'ONGOING',
+    dropOtp: otpDto.otp,
+    verifiedCloseSelfiePath: selfiePath,
+    startedAt: serverTime,
+  };
+
+  it('closes an owned ongoing trip when the six-digit OTP matches', async () => {
+    const closedTrip: TripRecord = { ...ongoingTrip, status: 'CLOSED', completedAt: serverTime };
+    const repository = makeRepository({
+      findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip),
+      closeOngoingTrip: vi.fn().mockResolvedValue(closedTrip),
+    });
+
+    const result = await new DriverTripsService(repository, makeStorage(), () => serverTime)
+      .closeTrip(assignedTrip.driverId, assignedTrip.id, otpDto);
+
+    expect(repository.closeOngoingTrip).toHaveBeenCalledWith({
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      otp: otpDto.otp,
+      selfiePath,
+      completedAt: serverTime,
+      location: otpDto.location,
+    });
+    expect(result).toMatchObject({ status: 'closed', completedAt: serverTime.toISOString() });
+  });
+
+  it('rejects invalid OTPs and non-ongoing trips', async () => {
+    const wrongOtpRepository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip) });
+    await expect(new DriverTripsService(wrongOtpRepository, makeStorage()).closeTrip(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      { otp: '000000' },
+    )).rejects.toBeInstanceOf(BadRequestError);
+    expect(wrongOtpRepository.closeOngoingTrip).not.toHaveBeenCalled();
+
+    const assignedRepository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip) });
+    await expect(new DriverTripsService(assignedRepository, makeStorage()).closeTrip(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      otpDto,
+    )).rejects.toMatchObject({ statusCode: 409, message: 'Only an ongoing trip can be closed' });
+  });
+
+  it('uses an atomic ongoing-trip update with the supplied OTP', async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const findFirst = vi.fn().mockResolvedValue({ ...ongoingTrip, status: 'CLOSED', completedAt: serverTime });
+    const transaction = vi.fn(async (operation) => operation({ trip: { updateMany, findFirst } }));
+    const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
+
+    await repository.closeOngoingTrip({
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      otp: otpDto.otp,
+      selfiePath,
+      completedAt: serverTime,
+      location: otpDto.location,
+    });
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        id: assignedTrip.id,
+        driverId: assignedTrip.driverId,
+        status: 'ONGOING',
+        dropOtp: otpDto.otp,
+        verifiedCloseSelfiePath: selfiePath,
+      },
+      data: {
+        status: 'CLOSED',
+        verifiedCloseSelfiePath: null,
+        closeSelfiePath: selfiePath,
+        endLatitude: otpDto.location.latitude,
+        endLongitude: otpDto.location.longitude,
+        completedAt: serverTime,
+        endedAt: serverTime,
+        outcome: 'COMPLETED',
+        closedBy: 'DRIVER',
+        payoutStatus: 'NONE',
+      },
+    });
+  });
+
+  it('returns only contract-safe terminal-history fields and a stable next cursor', async () => {
+    const first = {
+      ...assignedTrip,
+      status: 'CLOSED',
+      endedAt: new Date('2026-10-13T07:00:00.000Z'),
+      outcome: 'COMPLETED',
+      closedBy: 'DRIVER',
+      payoutStatus: 'CREDITED',
+      payoutCreditedAt: new Date('2026-10-13T07:00:00.000Z'),
+      walletCreditAmount: '855',
+      concerns: [],
+    };
+    const second = { ...first, id: '8a0a0d0e-90e3-43cc-9cdb-a3d943b9fdb7', code: 'HD-1023' };
+    const repository = makeRepository({ findHistoryByDriverId: vi.fn().mockResolvedValue([first, second]) });
+    const result = await new DriverTripsService(repository, makeStorage()).getHistory(assignedTrip.driverId, {
+      filter: 'all', from: null, to: null, cursor: null, limit: 1,
+    });
+
+    expect(result).toEqual({
+      items: [expect.objectContaining({
+        id: assignedTrip.id, trip_code: 'HD-1024', outcome: 'completed',
+        payout: { amount: 855, status: 'credited', credited_at: '2026-10-13T07:00:00.000Z' },
+      })],
+      next_cursor: assignedTrip.id,
+    });
+    expect(result.items[0]).not.toHaveProperty('contactPhone');
+    expect(result.items[0]).not.toHaveProperty('driverId');
+  });
+
+  it('does not expose an active trip through history details', async () => {
+    const service = new DriverTripsService(makeRepository(), makeStorage());
+    await expect(service.getHistoryDetails(assignedTrip.driverId, assignedTrip.id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('issues a server-owned S3 upload key for an ongoing trip', async () => {
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip) });
+    const storage = makeStorage();
+    const result = await new DriverTripsService(repository, storage).requestCloseSelfieUpload(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      { contentType: 'image/jpeg' },
+    );
+
+    expect(result.objectKey).toMatch(new RegExp(`^trip-end-selfies/${assignedTrip.driverId}/${assignedTrip.id}/`));
+    expect(storage.createUploadUrl).toHaveBeenCalledWith(result.objectKey, 'image/jpeg');
+    expect(repository.setPendingCloseSelfiePath).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, result.objectKey);
+  });
+
+  it('verifies an issued close selfie before the OTP step', async () => {
+    const pendingTrip = { ...ongoingTrip, verifiedCloseSelfiePath: null, pendingCloseSelfiePath: selfiePath };
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(pendingTrip) });
+    const storage = makeStorage();
+
+    await new DriverTripsService(repository, storage).verifyCloseSelfie(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      selfieDto,
+    );
+
+    expect(storage.getObjectMetadata).toHaveBeenCalledWith(selfiePath);
+    expect(repository.verifyPendingCloseSelfie).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, selfiePath);
+  });
+
+  it('rejects an unissued or unverifiable close selfie', async () => {
+    const unissuedRepository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue({ ...ongoingTrip, verifiedCloseSelfiePath: null, pendingCloseSelfiePath: null }) });
+    await expect(new DriverTripsService(unissuedRepository, makeStorage()).verifyCloseSelfie(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      selfieDto,
+    )).rejects.toMatchObject({ statusCode: 400, message: 'Selfie upload does not match the pending trip upload' });
+
+    const pendingTrip = { ...ongoingTrip, verifiedCloseSelfiePath: null, pendingCloseSelfiePath: selfiePath };
+    const storage = makeStorage({ getObjectMetadata: vi.fn().mockRejectedValue(new Error('NotFound')) });
+    await expect(new DriverTripsService(makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(pendingTrip) }), storage).verifyCloseSelfie(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      selfieDto,
+    )).rejects.toMatchObject({ statusCode: 400, message: 'Selfie upload could not be verified' });
+  });
+
+  it('rejects an OTP before a close selfie has been verified', async () => {
+    const pendingTrip = { ...ongoingTrip, verifiedCloseSelfiePath: null, pendingCloseSelfiePath: selfiePath };
+    await expect(new DriverTripsService(makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(pendingTrip) }), makeStorage()).closeTrip(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      otpDto,
+    )).rejects.toMatchObject({ statusCode: 400, message: 'Close selfie must be verified before closing the trip' });
+  });
+
+  it('validates the separate end-selfie and OTP requests, then returns the closed trip response', async () => {
+    expect(() => parseCloseTripRequest(assignedTrip.id, { otp: '48219' })).toThrowError();
+    expect(() => parseCloseTripRequest(assignedTrip.id, { selfiePath, otp: '482193' })).toThrowError();
+    expect(() => parseCloseTripRequest(assignedTrip.id, {
+      otp: '482193',
+      location: { latitude: 9.9772, longitude: 76.2756 },
+    })).not.toThrowError();
+    expect(() => parseCloseTripRequest(assignedTrip.id, otpDto)).not.toThrowError();
+    expect(() => parseCloseSelfieUploadRequest(assignedTrip.id, { contentType: 'application/pdf' })).toThrowError();
+    expect(() => parseVerifyCloseSelfieRequest(assignedTrip.id, selfieDto)).not.toThrowError();
+
+    const closedTrip = { id: assignedTrip.id, status: 'closed' };
+    const service = { closeTrip: vi.fn().mockResolvedValue(closedTrip) } as unknown as IDriverTripsService;
+    const response = { locals: { driverId: assignedTrip.driverId }, status: vi.fn().mockReturnThis(), json: vi.fn() } as unknown as Response;
+    const request = { params: { tripId: assignedTrip.id }, body: otpDto } as unknown as Request;
+
+    await new DriverTripsController(service).closeTrip(request, response);
+
+    expect(service.closeTrip).toHaveBeenCalledWith(assignedTrip.driverId, assignedTrip.id, otpDto);
+    expect(response.json).toHaveBeenCalledWith(expect.objectContaining({
+      success: true,
+      message: 'Trip closed successfully',
+      data: closedTrip,
+    }));
+  });
+});

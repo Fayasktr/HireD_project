@@ -1,0 +1,132 @@
+/**
+ * ==============================================================================
+ * Company Auth Routes
+ * File: company-auth.routes.ts
+ * Express router mapping for B2B authentication, first-time activation, and WebAuthn passkeys.
+ * ==============================================================================
+ */
+
+import { Router } from 'express';
+import {
+  companyLoginSchema,
+  companySetupPasswordSchema,
+  forgotPasswordSchema,
+  passkeyIdParamSchema,
+  passkeyLoginOptionsSchema,
+  passkeyLoginVerifySchema,
+  passkeyRegisterVerifySchema,
+  resetPasswordSchema,
+  verifyResetTokenSchema,
+} from '../validations/company-auth.validation.js';
+import {
+  createCompanyAuthMiddleware,
+  createSetupTokenMiddleware,
+  honeypotTrap,
+  validateBody,
+  validateParams,
+} from '../middlewares/company-auth.middleware.js';
+import { ICompanyAuthController } from '../types/company-auth.types.js';
+import { CompanyTokenService } from '../services/company-token.service.js';
+
+export function createCompanyAuthRouter(
+  controller: ICompanyAuthController,
+  tokenService?: CompanyTokenService
+): Router {
+  const router = Router();
+  const requireCompanyAuth = createCompanyAuthMiddleware(tokenService);
+  const requireSetupToken = createSetupTokenMiddleware(tokenService);
+
+  // 1. Password Login
+  router.post(
+    '/login',
+    honeypotTrap,
+    validateBody(companyLoginSchema),
+    (req, res, next) => controller.login(req, res, next)
+  );
+
+  // 2. Initial Setup Password Activation (Requires Setup Token)
+  router.post(
+    '/setup-password',
+    requireSetupToken,
+    validateBody(companySetupPasswordSchema),
+    (req, res, next) => controller.setupPassword(req, res, next)
+  );
+
+  // 3. Refresh Token Rotation
+  router.post('/refresh', (req, res, next) => controller.refresh(req, res, next));
+
+  // 4. Logout
+  router.post('/logout', (req, res, next) => controller.logout(req, res, next));
+
+  // 5. Authenticated Company Profile
+  router.get('/me', requireCompanyAuth, (req, res, next) =>
+    controller.getProfile(req, res, next)
+  );
+
+  // 6. WebAuthn: Passkey Registration Options
+  router.post(
+    '/passkeys/register-options',
+    requireCompanyAuth,
+    (req, res, next) => controller.getPasskeyRegisterOptions(req, res, next)
+  );
+
+  // 7. WebAuthn: Verify Passkey Registration
+  router.post(
+    '/passkeys/verify-register',
+    requireCompanyAuth,
+    validateBody(passkeyRegisterVerifySchema),
+    (req, res, next) => controller.verifyPasskeyRegistration(req, res, next)
+  );
+
+  // 8. WebAuthn: Passkey Login Assertion Options
+  router.post(
+    '/passkeys/login-options',
+    validateBody(passkeyLoginOptionsSchema),
+    (req, res, next) => controller.getPasskeyLoginOptions(req, res, next)
+  );
+
+  // 9. WebAuthn: Verify Passkey Login Assertion
+  router.post(
+    '/passkeys/verify-login',
+    validateBody(passkeyLoginVerifySchema),
+    (req, res, next) => controller.verifyPasskeyLogin(req, res, next)
+  );
+
+  // 10. Passkey Device Management: List Registered Passkeys
+  router.get('/passkeys', requireCompanyAuth, (req, res, next) =>
+    controller.listPasskeys(req, res, next)
+  );
+
+  // 11. Passkey Device Management: Revoke a Passkey
+  router.delete(
+    '/passkeys/:id',
+    requireCompanyAuth,
+    validateParams(passkeyIdParamSchema),
+    (req, res, next) => controller.revokePasskey(req, res, next)
+  );
+
+  // 12. Password Reset: Request Reset Link (Blind/Zero-Enumeration)
+  router.post(
+    '/forgot-password',
+    honeypotTrap,
+    validateBody(forgotPasswordSchema),
+    (req, res, next) => controller.forgotPassword(req, res, next)
+  );
+
+  // 13. Password Reset: Verify Reset Token
+  router.post(
+    '/verify-reset-token',
+    validateBody(verifyResetTokenSchema),
+    (req, res, next) => controller.verifyResetToken(req, res, next)
+  );
+
+  // 14. Password Reset: Execute Password Reset
+  router.post(
+    '/reset-password',
+    validateBody(resetPasswordSchema),
+    (req, res, next) => controller.resetPassword(req, res, next)
+  );
+
+  return router;
+}
+

@@ -2,7 +2,7 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/availability/presentation/pages/availability_screen.dart';
 import 'package:driver_app/features/earnings/presentation/pages/earnings_screen.dart';
-import 'package:driver_app/features/history/presentation/pages/history_screen.dart';
+import 'package:driver_app/features/history/presentation/pages/pages/history_screen.dart';
 import 'package:driver_app/features/home/presentation/content/home_strings.dart';
 import 'package:driver_app/features/home/presentation/pages/home_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/driver_profile_screen.dart';

@@ -19,13 +19,29 @@ const envSchema = z.object({
   S3_DRIVER_DOCUMENTS_BUCKET: z.string().min(3).optional(),
   S3_SIGNED_URL_EXPIRES_IN: z.coerce.number().int().min(60).max(3600).default(900),
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
+  SUPPORT_PHONE: z.string().regex(/^\+[1-9]\d{6,14}$/, 'SUPPORT_PHONE must be an E.164 phone number').default('+919847012345'),
+  SUPPORT_EMAIL: z.string().email().optional(),
   TWILIO_ACCOUNT_SID: z.string().min(1, 'TWILIO_ACCOUNT_SID is required'),
   TWILIO_AUTH_TOKEN: z.string().min(1, 'TWILIO_AUTH_TOKEN is required'),
   TWILIO_VERIFY_SERVICE_SID: z.string().min(1, 'TWILIO_VERIFY_SERVICE_SID is required'),
+  BREVO_API_KEY: z.string().default('mock_brevo_api_key_for_testing'),
+  BREVO_SENDER_EMAIL: z.string().email().default('software.venkitesh.in@gmail.com'),
+  BREVO_SENDER_NAME: z.string().default('HireD Operations Desk'),
+  WEBAUTHN_RP_ID: z.string().default('localhost'),
+  WEBAUTHN_RP_NAME: z.string().default('HireD B2B Portal'),
+  WEBAUTHN_ORIGIN: z.string().default('http://localhost:3000'),
 }).superRefine((value, context) => {
   if (value.NODE_ENV !== 'production') return;
   for (const field of ['ONBOARDING_JWT_SECRET', 'AWS_REGION', 'S3_DRIVER_DOCUMENTS_BUCKET'] as const) {
     if (!value[field]) context.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `${field} is required in production` });
+  }
+  for (const field of ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_VERIFY_SERVICE_SID'] as const) {
+    if (!value[field] || value[field].startsWith('ACmock') || value[field].startsWith('mock_') || value[field].startsWith('VA0000')) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `${field} is required in production` });
+    }
+  }
+  if (!value.BREVO_API_KEY || value.BREVO_API_KEY.startsWith('mock_')) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['BREVO_API_KEY'], message: 'BREVO_API_KEY is required in production' });
   }
 });
 

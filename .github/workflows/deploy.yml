@@ -215,7 +215,7 @@ jobs:
             -e "ssh -i $SSH_DIR/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$SSH_DIR/known_hosts" \
             ./ "$DEPLOY_USER@$HOST:$DEPLOY_PATH/"
 
-      - name: Migrate and restart application
+      - name: Migrate, seed, and restart application
         shell: bash
         env:
           HOST: ${{ secrets.EC2_HOST }}
@@ -273,6 +273,7 @@ jobs:
           npm run prisma:generate
           npm run build
           npx prisma migrate deploy
+          NODE_ENV=development npm run prisma:seed
           sudo systemctl restart "$service_name"
 
           for attempt in 1 2 3 4 5 6; do

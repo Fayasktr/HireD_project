@@ -40,12 +40,12 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
   const [pickupAddress, setPickupAddress] = useState<string>(order.pickupAddress || '')
   const [dropAddress, setDropAddress] = useState<string>(order.dropAddress || '')
   const [pickupCoord, setPickupCoord] = useState<{ latitude: number; longitude: number }>({
-    latitude: order.pickupLatitude || 9.9658,
-    longitude: order.pickupLongitude || 76.2731,
+    latitude: order.pickupLatitude || 0,
+    longitude: order.pickupLongitude || 0,
   })
   const [dropCoord, setDropCoord] = useState<{ latitude: number; longitude: number }>({
-    latitude: order.dropLatitude || 10.1518,
-    longitude: order.dropLongitude || 76.4019,
+    latitude: order.dropLatitude || 0,
+    longitude: order.dropLongitude || 0,
   })
   const [vehicleNeeded, setVehicleNeeded] = useState<string>(order.vehicleNeeded || 'SUV_MUV')
   const [gearType, setGearType] = useState<'AUTOMATIC' | 'MANUAL'>(
@@ -55,8 +55,8 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
     Boolean(order.fuelType === 'ELECTRIC' || order.isElectric)
   )
   const [vehicleNumber, setVehicleNumber] = useState<string>(order.vehicleNumber || '')
-  const [distanceKm] = useState<number | string>(order.distanceKm || 18.5)
-  const [etaMinutes] = useState<number | string>(order.etaMinutes || 45)
+  const [distanceKm] = useState<number | string>(order.distanceKm || 0)
+  const [etaMinutes] = useState<number | string>(order.etaMinutes || 0)
   const [scheduledDate, setScheduledDate] = useState<string>(order.scheduledDate || '')
   const [scheduledTime, setScheduledTime] = useState<string>(order.scheduledTime || '10:00')
   const [fare, setFare] = useState<string>(order.fare != null ? String(order.fare) : '')

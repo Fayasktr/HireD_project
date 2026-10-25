@@ -189,7 +189,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                 <div>
                   <span className="text-[11px] text-text-muted">Contact Person</span>
                   <p className="text-sm font-semibold text-text mt-0.5">
-                    {activeOrder.contactName || 'Corporate SPOC'}
+                    {activeOrder.contactName || '—'}
                   </p>
                   {activeOrder.contactPhone && (
                     <p className="text-xs text-text-muted flex items-center gap-1 mt-0.5">
@@ -227,7 +227,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                 <div className="p-2.5 rounded-lg bg-page/60 border border-border">
                   <span className="text-[10px] font-medium text-text-muted uppercase">Vehicle Number</span>
                   <p className="text-xs font-bold font-mono text-text mt-1">
-                    {activeOrder.vehicleNumber || 'To be assigned'}
+                    {activeOrder.vehicleNumber || '—'}
                   </p>
                 </div>
                 <div className="p-2.5 rounded-lg bg-page/60 border border-border">
@@ -325,8 +325,8 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                 </h4>
                 <div className="flex items-center justify-between mt-2">
                   <div>
-                    <p className="text-sm font-bold text-text">{activeOrder.driverName || 'Assigned Driver'}</p>
-                    <p className="text-xs text-text-muted mt-0.5">{activeOrder.driverPhone || 'Phone unavailable'}</p>
+                    <p className="text-sm font-bold text-text">{activeOrder.driverName || '—'}</p>
+                    <p className="text-xs text-text-muted mt-0.5">{activeOrder.driverPhone || '—'}</p>
                   </div>
                   <Button
                     size="sm"
@@ -357,12 +357,14 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-bold text-text">{driver.fullName}</span>
-                          <span className="text-[10px] px-1.5 py-0.2 bg-amber-100 text-amber-800 rounded font-bold">
-                            ★ {driver.rating?.toFixed(1) || '4.8'}
-                          </span>
+                          {driver.rating != null ? (
+                            <span className="text-[10px] px-1.5 py-0.2 bg-amber-100 text-amber-800 rounded font-bold">
+                              ★ {driver.rating.toFixed(1)}
+                            </span>
+                          ) : null}
                         </div>
                         <p className="text-xs text-text-muted mt-0.5">
-                          {driver.vehiclePlate || driver.vehicleNumber || 'Standard'} • {driver.distanceKm} km away
+                          {driver.vehiclePlate || driver.vehicleNumber || '—'} • {driver.distanceKm} km away
                         </p>
                       </div>
                       <Button

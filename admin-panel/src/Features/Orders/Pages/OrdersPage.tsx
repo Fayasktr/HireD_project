@@ -15,6 +15,7 @@ import { DispatchDriverModal } from '@/Features/Orders/Components/DispatchDriver
 import { ReassignDriverModal } from '@/Features/Orders/Components/ReassignDriverModal'
 import { EditManualOrderModal } from '@/Features/Orders/Components/EditManualOrderModal'
 import { useOrders } from '@/Features/Orders/Hooks/UseOrderQueries'
+import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import type { Order, OrderStatus, DriverSuggestion } from '@/Features/Orders/Types'
 
 export const OrdersPage: React.FC = () => {
@@ -32,7 +33,7 @@ export const OrdersPage: React.FC = () => {
   const [reassigningOrder, setReassigningOrder] = useState<Order | null>(null)
   const [editingOrder, setEditingOrder] = useState<Order | null>(null)
 
-  const { data, isLoading, refetch } = useOrders({
+  const { data, isLoading, isError, error, refetch } = useOrders({
     page,
     limit: 10,
     status: statusFilter,
@@ -126,6 +127,22 @@ export const OrdersPage: React.FC = () => {
           })}
         </div>
       </div>
+
+      {isError && (
+        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center">
+          <p className="text-sm font-medium text-rose-800">
+            {getApiErrorMessage(error, 'Failed to fetch orders from backend service.')}
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => refetch()}
+            className="mt-3 cursor-pointer"
+          >
+            Retry Connection
+          </Button>
+        </div>
+      )}
 
       {/* Orders Cards List */}
       <OrdersTable

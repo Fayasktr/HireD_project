@@ -156,7 +156,9 @@ export interface UpdateManualOrderInput {
 }
 
 export interface AcceptOrderInput {
-  fare: number
+  amount: number
+  fare?: number
+  note?: string
   driverId?: string | null
 }
 

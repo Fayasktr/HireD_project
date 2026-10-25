@@ -77,7 +77,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
         </div>
         <div>
           <span className="text-text-muted">Vehicle Number:</span>
-          <p className="font-semibold text-text mt-0.5 font-mono">{order.vehicleNumber || 'Unassigned'}</p>
+          <p className="font-semibold text-text mt-0.5 font-mono">{order.vehicleNumber || '—'}</p>
         </div>
       </div>
 
@@ -115,12 +115,14 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-bold text-text">{drv.fullName}</span>
-                      <span className="text-[10px] px-1.5 py-0.2 bg-amber-100 text-amber-800 rounded font-bold">
-                        ★ {drv.rating?.toFixed(1) || '4.8'}
-                      </span>
+                      {drv.rating != null ? (
+                        <span className="text-[10px] px-1.5 py-0.2 bg-amber-100 text-amber-800 rounded font-bold">
+                          ★ {drv.rating.toFixed(1)}
+                        </span>
+                      ) : null}
                     </div>
                     <p className="text-xs text-text-muted mt-0.5">
-                      {drv.vehiclePlate || drv.vehicleNumber || 'Standard'} • {drv.phone}
+                      {drv.vehiclePlate || drv.vehicleNumber || '—'} • {drv.phone}
                     </p>
                   </div>
                 </div>

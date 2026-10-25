@@ -29,7 +29,9 @@ export const createManualOrderSchema = z.object({
 })
 
 export const acceptOrderSchema = z.object({
-  fare: z.number().min(1, 'Agreed commercial fare must be greater than zero'),
+  amount: z.number().positive('Amount must be greater than 0'),
+  fare: z.number().optional(),
+  driverId: z.string().optional().nullable(),
 })
 
 export const adjustFareSchema = z.object({

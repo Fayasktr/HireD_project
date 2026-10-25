@@ -1,4 +1,4 @@
-import type { Order, DriverSuggestion } from '../Types'
+import type { Order, DriverSuggestion } from '@/Features/Orders/Types'
 
 export const REFERENCE_DRIVERS: DriverSuggestion[] = [
   {

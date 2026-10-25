@@ -102,7 +102,7 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     expect(screen.getByText(/Vehicle Details/i)).toBeInTheDocument()
   })
 
-  it('approves an incoming trip request without manual fare or OTP entry (ADM-015)', async () => {
+  it('approves an incoming trip request with valid commercial amount (ADM-015)', async () => {
     const user = userEvent.setup()
     renderApp('/orders')
 
@@ -121,8 +121,13 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
       await screen.findByRole('heading', { name: /Approve Trip Request/i })
     ).toBeInTheDocument()
 
-    // Submit
+    // Enter approved amount
     const dialog = screen.getByRole('dialog')
+    const amountInput = within(dialog).getByLabelText(/Approved Fare Amount/i)
+    await user.clear(amountInput)
+    await user.type(amountInput, '1200')
+
+    // Submit
     const submitBtn = within(dialog).getByRole('button', { name: /Approve Request/i })
     await user.click(submitBtn)
 
@@ -134,7 +139,7 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     })
   })
 
-  it('approves an incoming order with optional driver selection during approval', async () => {
+  it('validates amount field (must be greater than 0) and supports driver selection from directory', async () => {
     const user = userEvent.setup()
     renderApp('/orders')
 
@@ -152,16 +157,27 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('heading', { name: /Approve Trip Request/i })).toBeInTheDocument()
 
-    // Optional driver dropdown exists and has unassigned as default
+    // Driver dropdown exists and defaults to unassigned
     const driverSelect = within(dialog).getByLabelText(/Assign Driver \(Optional\)/i)
     expect(driverSelect).toHaveValue('')
 
-    // Select a driver
-    await user.selectOptions(driverSelect, 'drv-101')
-    expect(driverSelect).toHaveValue('drv-101')
+    // Find amount input by label
+    const amountInput = within(dialog).getByLabelText(/Approved Fare Amount/i)
+    expect(amountInput).toHaveAttribute('name', 'amount')
 
-    // Submit
     const submitBtn = within(dialog).getByRole('button', { name: /Approve Request/i })
+
+    // Test validation: input 0 (must be greater than 0)
+    await user.clear(amountInput)
+    await user.type(amountInput, '0')
+    await user.click(submitBtn)
+
+    // Validation error should show
+    expect(await within(dialog).findByText(/Amount must be greater than 0/i)).toBeInTheDocument()
+
+    // Provide valid amount > 0 (e.g. 250)
+    await user.clear(amountInput)
+    await user.type(amountInput, '250')
     await user.click(submitBtn)
 
     // Modal closes

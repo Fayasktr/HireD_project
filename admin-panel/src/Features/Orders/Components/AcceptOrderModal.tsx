@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
+import { Input } from '@/Components/Ui/Input'
 import { Alert } from '@/Components/Ui/Alert'
 import { useAcceptOrder, useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
@@ -21,19 +22,45 @@ interface AcceptOrderFormProps {
 }
 
 const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuccess }) => {
+  const initialAmount = (order.amount ?? order.fare) ? String(order.amount ?? order.fare) : ''
+  const [amount, setAmount] = useState<string>(initialAmount)
   const [selectedDriverId, setSelectedDriverId] = useState<string>('')
+  const [amountError, setAmountError] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const acceptMutation = useAcceptOrder()
-  const { data: suggestedDrivers = [] } = useSuggestedDrivers()
+  const { data: drivers = [], isLoading: isLoadingDrivers } = useSuggestedDrivers()
+
+  const validateAmount = (value: string): string | null => {
+    const trimmed = value.trim()
+    if (!trimmed) {
+      return 'Amount is required'
+    }
+    const parsed = Number(trimmed)
+    if (isNaN(parsed) || parsed <= 0) {
+      return 'Amount must be greater than 0'
+    }
+    return null
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
+
+    const validationError = validateAmount(amount)
+    if (validationError) {
+      setAmountError(validationError)
+      return
+    }
+
+    setAmountError(null)
+    const numericAmount = Number(amount.trim())
+
     try {
       await acceptMutation.mutateAsync({
         id: order.id,
         payload: {
-          fare: order.fare || 0,
+          amount: numericAmount,
+          fare: numericAmount,
           driverId: selectedDriverId || undefined,
         },
       })
@@ -45,7 +72,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} noValidate className="space-y-4">
       {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
       {/* Trip Request Summary */}
@@ -72,35 +99,66 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
         </div>
       </div>
 
-      {/* Optional Driver Allocation */}
+      {/* Approved Fare Amount */}
+      <div>
+        <Input
+          id="amount"
+          name="amount"
+          label="Approved Fare Amount (₹) *"
+          type="number"
+          min="0.01"
+          step="any"
+          value={amount}
+          onChange={(e) => {
+            setAmount(e.target.value)
+            if (amountError) setAmountError(null)
+          }}
+          leftIcon={<span className="text-gray-500 font-bold text-sm">₹</span>}
+          placeholder="Enter trip amount"
+          error={amountError || undefined}
+          required
+          autoFocus
+        />
+      </div>
+
+      {/* Driver Allocation Dropdown (Real Drivers from api/v1/admin/drivers) */}
       <div>
         <label
           htmlFor="accept-order-driver"
-          className="text-xs font-semibold text-text block mb-1 flex items-center justify-between"
+          className="text-xs font-semibold uppercase tracking-wider text-text-muted block mb-1.5 flex items-center justify-between"
         >
           <span className="flex items-center gap-1.5">
             <UserCheck className="w-3.5 h-3.5 text-primary" />
             Assign Driver (Optional)
           </span>
-          <span className="text-[11px] text-text-muted font-normal">Can be assigned later in Trips</span>
+          <span className="text-[11px] text-text-muted font-normal normal-case">
+            Can be assigned later in Trips
+          </span>
         </label>
         <select
           id="accept-order-driver"
+          name="driverId"
           value={selectedDriverId}
           onChange={(e) => setSelectedDriverId(e.target.value)}
-          className="w-full h-10 px-3 text-xs bg-surface border border-border rounded-xl text-text font-medium focus:outline-hidden focus:border-primary"
+          disabled={isLoadingDrivers || acceptMutation.isPending}
+          className="w-full h-10 px-3 text-xs bg-surface border border-border rounded-xl text-text font-medium focus:outline-hidden focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <option value="">Leave Unassigned (Assign Later in Trips)</option>
-          {suggestedDrivers.map((drv) => (
-            <option key={drv.id} value={drv.id}>
-              {drv.fullName} ({drv.vehiclePlate || drv.vehicleNumber || 'Standard'} • ★ {drv.rating?.toFixed(1) || '4.8'})
-            </option>
-          ))}
+          {drivers.map((drv) => {
+            const vehicle = drv.vehiclePlate || drv.vehicleNumber || drv.vehicleModel
+            return (
+              <option key={drv.id} value={drv.id}>
+                {drv.fullName}{vehicle ? ` (${vehicle})` : ''}
+              </option>
+            )
+          })}
         </select>
         <p className="text-[11px] text-text-muted mt-1">
-          {selectedDriverId
-            ? 'Order will be approved and immediately allocated to this driver.'
-            : 'Order will be approved as an unassigned trip in Trips Management.'}
+          {isLoadingDrivers
+            ? 'Loading available drivers from directory...'
+            : selectedDriverId
+              ? 'Order will be approved and allocated to this driver.'
+              : 'Order will be approved as an unassigned trip in Trips Management.'}
         </p>
       </div>
 
@@ -109,7 +167,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
         <div className="text-xs text-emerald-950">
           <span className="font-semibold">Approval Confirmation:</span>
           <p className="text-[11px] text-emerald-800 mt-0.5 leading-snug">
-            Approving this request confirms the booking for transit. The platform will automatically issue drop-off verification credentials to the client once a driver is assigned.
+            Approving this request confirms the booking for transit with the agreed commercial fare. The order will move to Accepted status and can be dispatched to an available driver in Trips Management.
           </p>
         </div>
       </div>
@@ -144,7 +202,7 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={`Approve Trip Request ${order.orderCode}`}
-      description="Review order specifications and approve for driver assignment"
+      description="Review order specifications, confirm commercial fare, and approve for transit"
       className="max-w-md"
     >
       <AcceptOrderForm order={order} onClose={onClose} onSuccess={onSuccess} />

@@ -115,7 +115,7 @@ function mapRawOrder(raw: RawOrderDto): Order {
     dropAddress: raw.dropAddress || '',
     dropLatitude: Number(raw.dropLatitude || 0),
     dropLongitude: Number(raw.dropLongitude || 0),
-    vehicleNeeded: raw.vehicleNeeded || 'Car',
+    vehicleNeeded: raw.vehicleNeeded || '—',
     vehicleNumber: raw.vehicleNumber ?? null,
     gearType: raw.gearType as Order['gearType'],
     fuelType: raw.fuelType as Order['fuelType'],
@@ -185,12 +185,12 @@ export const orderApi = {
       const suggestedDrivers: DriverSuggestion[] = (data?.suggestedDrivers || []).map(
         (drv: RawDriverDto) => ({
           id: String(drv.id),
-          fullName: String(drv.fullName || drv.name || 'Driver'),
+          fullName: String(drv.fullName || drv.name || '—'),
           phone: String(drv.phone || ''),
           vehicleModel: drv.vehicleModel || drv.vehicleType || null,
           vehiclePlate: drv.vehiclePlate || drv.vehicleNumber || null,
           vehicleNumber: drv.vehicleNumber || drv.vehiclePlate || null,
-          rating: typeof drv.rating === 'number' ? drv.rating : 5.0,
+          rating: typeof drv.rating === 'number' ? drv.rating : undefined,
           distanceKm: typeof drv.distanceKm === 'number' ? drv.distanceKm : 0,
           isActive: drv.isActive ?? true,
         })
@@ -261,17 +261,19 @@ export const orderApi = {
 
   acceptOrder: async (id: string, payload: AcceptOrderInput): Promise<AcceptedOrderResult> => {
     try {
+      const amount = payload.amount !== undefined ? payload.amount : (payload.fare ?? 0)
       const res = await httpClient.post(ORDER_ENDPOINTS.ACCEPT(id), {
-        amount: payload.fare,
-        driverId: payload.driverId || undefined,
+        amount,
+        note: payload.note || undefined,
+        ...(payload.driverId ? { driverId: payload.driverId } : {}),
       })
       const data = res.data?.data || res.data
 
       const result: AcceptedOrderResult = {
         id: String(data.id || id),
         code: String(data.code || ''),
-        status: payload.driverId ? 'ASSIGNED' : 'ACCEPTED',
-        amount: Number(data.amount || payload.fare),
+        status: data.status || (payload.driverId ? 'ASSIGNED' : 'ACCEPTED'),
+        amount: Number(data.amount || amount),
         deliveryOtp: data.deliveryOtp ? String(data.deliveryOtp) : '',
         fareConfirmedAt: String(data.fareConfirmedAt || new Date().toISOString()),
         fareAdjustmentNote: data.fareAdjustmentNote || null,
@@ -386,17 +388,17 @@ export const orderApi = {
 
   getSuggestedDrivers: async (): Promise<DriverSuggestion[]> => {
     try {
-      const res = await httpClient.get('/api/v1/admin/drivers', { params: { status: 'ACTIVE' } })
+      const res = await httpClient.get('/api/v1/admin/drivers', { params: { status: 'ACTIVE', limit: 100 } })
       const data = res.data?.data || res.data
       const rawDrivers = data?.drivers || data?.items || (Array.isArray(data) ? data : [])
       return rawDrivers.map((drv: RawDriverDto) => ({
         id: String(drv.id),
-        fullName: String(drv.fullName || drv.name || 'Driver'),
+        fullName: String(drv.fullName || drv.name || '—'),
         phone: String(drv.phone || ''),
         vehicleModel: drv.vehicleModel || drv.vehicleType || null,
         vehiclePlate: drv.vehiclePlate || drv.vehicleNumber || null,
         vehicleNumber: drv.vehicleNumber || drv.vehiclePlate || null,
-        rating: typeof drv.rating === 'number' ? drv.rating : 5.0,
+        rating: typeof drv.rating === 'number' ? drv.rating : undefined,
         distanceKm: typeof drv.distanceKm === 'number' ? drv.distanceKm : 0,
         isActive: drv.isActive ?? true,
       }))

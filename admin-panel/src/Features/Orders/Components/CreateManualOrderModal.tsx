@@ -44,10 +44,10 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
 }) => {
   const createMutation = useCreateManualOrder()
 
-  const companyId = companies[0]?.id || 'direct-client'
+  const companyId = companies[0]?.id || ''
   const [clientName, setClientName] = useState<string>('')
-  const [pickupCoord, setPickupCoord] = useState<{ latitude: number; longitude: number }>({ latitude: 9.9658, longitude: 76.2731 })
-  const [dropCoord, setDropCoord] = useState<{ latitude: number; longitude: number }>({ latitude: 10.1518, longitude: 76.4019 })
+  const [pickupCoord, setPickupCoord] = useState<{ latitude: number; longitude: number }>({ latitude: 0, longitude: 0 })
+  const [dropCoord, setDropCoord] = useState<{ latitude: number; longitude: number }>({ latitude: 0, longitude: 0 })
 
   const [pickupAddress, setPickupAddress] = useState<string>('')
   const [dropAddress, setDropAddress] = useState<string>('')
@@ -55,8 +55,8 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
   const [gearType, setGearType] = useState<'AUTOMATIC' | 'MANUAL'>('AUTOMATIC')
   const [isElectric, setIsElectric] = useState<boolean>(false)
   const [vehicleNumber, setVehicleNumber] = useState<string>('')
-  const [distanceKm, setDistanceKm] = useState<number | string>(18.5)
-  const [etaMinutes, setEtaMinutes] = useState<number | string>(45)
+  const [distanceKm, setDistanceKm] = useState<number | string>(0)
+  const [etaMinutes, setEtaMinutes] = useState<number | string>(0)
   const [scheduledDate, setScheduledDate] = useState<string>(getTomorrowString)
   const [scheduledTime, setScheduledTime] = useState<string>('10:00')
   const [fare, setFare] = useState<string>('')

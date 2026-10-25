@@ -32,6 +32,7 @@ export interface MockAdminRecord {
   role: string
   isSuperAdmin: boolean
   isActive: boolean
+  status?: string
   createdAt: string
   lastLoginAt?: string
 }
@@ -392,14 +393,21 @@ export const handlers = [
   }),
 
   http.post('/api/v1/admin/orders/:id/accept', async ({ params, request }) => {
-    const body = (await request.json().catch(() => ({}))) as { deliveryOtp?: string }
+    const body = (await request.json().catch(() => ({}))) as {
+      deliveryOtp?: string
+      amount?: number
+      fare?: number
+    }
     const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
     if (orderIndex === -1) {
       return HttpResponse.json({ status: 'error', message: 'Order not found' }, { status: 404 })
     }
+    const finalAmount = body.amount ?? body.fare ?? inMemoryOrders[orderIndex].fare ?? inMemoryOrders[orderIndex].amount
     inMemoryOrders[orderIndex] = {
       ...inMemoryOrders[orderIndex],
       status: 'ACCEPTED',
+      amount: finalAmount,
+      fare: finalAmount,
       deliveryOtp: body.deliveryOtp || '4821',
       updatedAt: new Date().toISOString(),
     }
@@ -409,6 +417,7 @@ export const handlers = [
         orderId: inMemoryOrders[orderIndex].id,
         orderCode: inMemoryOrders[orderIndex].orderCode,
         status: 'ACCEPTED',
+        amount: finalAmount,
         deliveryOtp: inMemoryOrders[orderIndex].deliveryOtp,
         acceptedAt: new Date().toISOString(),
       },
@@ -1141,10 +1150,11 @@ export const handlers = [
   }),
 
   http.post(ADMIN_ENDPOINTS.ADMINS, async ({ request }) => {
-    const body = (await request.clone().json()) as { fullName?: string; email?: string; phone?: string }
+    const body = (await request.clone().json()) as { fullName?: string; email?: string; phone?: string; role?: string }
     const fullName = body?.fullName?.trim() || ''
     const email = body?.email?.toLowerCase().trim() || ''
-    const phone = body?.phone?.trim()
+    const phone = body?.phone ? body.phone.trim() : null
+    const role = body?.role || 'ADMIN'
 
     const exists = inMemoryAdmins.some((a) => a.email.toLowerCase() === email)
     if (exists) {
@@ -1161,12 +1171,13 @@ export const handlers = [
     const newAdmin: MockAdminRecord = {
       id: `adm_${Date.now()}`,
       email,
-      name: fullName,
-      fullName,
-      phone,
-      role: 'admin',
+      name: fullName || email.split('@')[0],
+      fullName: fullName || email.split('@')[0],
+      phone: phone || undefined,
+      role,
       isSuperAdmin: false,
       isActive: true,
+      status: 'ACTIVE',
       createdAt: new Date().toISOString(),
     }
 
@@ -1175,7 +1186,10 @@ export const handlers = [
     return HttpResponse.json(
       {
         status: 'success',
-        data: newAdmin,
+        data: {
+          admin: newAdmin,
+          emailDispatched: true,
+        },
       },
       { status: 201 }
     )

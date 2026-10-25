@@ -38,11 +38,14 @@ if (typeof window !== 'undefined') {
   }
 }
 
+import { resetSessionExpirationState } from '@/Features/Auth/Services/SessionExpirationManager'
+
 export const server = setupServer(...handlers)
 
 beforeAll(() => server.listen())
 afterEach(() => {
   cleanup()
+  resetSessionExpirationState()
   server.resetHandlers()
   resetTestDatabase()
   try {

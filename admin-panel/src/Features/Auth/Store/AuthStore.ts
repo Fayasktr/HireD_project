@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { AuthAdmin, AuthStatus, Session } from '@/Features/Auth/Types'
-import { getJwtExpiry } from '@/Features/Auth/Utils/Jwt'
+import { getJwtExpiry, decodeJwtAdmin } from '@/Features/Auth/Utils/Jwt'
 
 export const ADMIN_STORAGE_KEY = 'hired_admin_user'
 export const SESSION_ACTIVE_KEY = 'hired_session_active'
@@ -58,14 +58,17 @@ export function setSessionActive(active: boolean): void {
   }
 }
 
-function getPersistedAdmin(): AuthAdmin | null {
+export function getPersistedAdmin(): AuthAdmin | null {
   if (typeof window === 'undefined' || !window.localStorage) return null
   try {
     if (isExplicitlyLoggedOut()) return null
-    const raw = window.localStorage.getItem(ADMIN_STORAGE_KEY)
+    const raw =
+      window.localStorage.getItem(ADMIN_STORAGE_KEY) ||
+      window.localStorage.getItem('admin') ||
+      window.localStorage.getItem('user')
     if (!raw) return null
     const parsed = JSON.parse(raw) as AuthAdmin
-    if (parsed && parsed.id && parsed.email) {
+    if (parsed && (parsed.id || parsed.email)) {
       return parsed
     }
     return null
@@ -119,9 +122,16 @@ export function getPersistedToken(): { token: string; expiresAt?: number } | nul
   if (typeof window === 'undefined' || !window.localStorage) return null
   try {
     if (isExplicitlyLoggedOut()) return null
-    const token = window.localStorage.getItem(ACCESS_TOKEN_KEY)
+    const token =
+      window.localStorage.getItem(ACCESS_TOKEN_KEY) ||
+      window.localStorage.getItem('accessToken') ||
+      window.localStorage.getItem('access_token') ||
+      window.localStorage.getItem('token')
     if (!token) return null
-    const rawExpiry = window.localStorage.getItem(TOKEN_EXPIRY_KEY)
+    const rawExpiry =
+      window.localStorage.getItem(TOKEN_EXPIRY_KEY) ||
+      window.localStorage.getItem('token_expiry') ||
+      window.localStorage.getItem('expiresAt')
     const expiresAt = rawExpiry ? Number(rawExpiry) : undefined
     return { token, expiresAt }
   } catch {
@@ -131,17 +141,27 @@ export function getPersistedToken(): { token: string; expiresAt?: number } | nul
 
 export function isTokenExpired(token: string, expiresAt?: number): boolean {
   if (!token) return true
-  if (typeof expiresAt === 'number' && !isNaN(expiresAt)) {
-    if (Date.now() >= expiresAt - 5000) {
-      return true
+
+  // When a computed expiresAt (from the backend's `expiresIn` response) is available
+  if (typeof expiresAt === 'number' && !isNaN(expiresAt) && expiresAt > 0) {
+    if (Date.now() < expiresAt) {
+      return false
     }
+    // If expiresAt has elapsed according to client clock, also check the JWT's exp claim
+    // to protect against client/server clock skew
+    const jwtExp = getJwtExpiry(token)
+    if (typeof jwtExp === 'number' && jwtExp > 0) {
+      return Date.now() >= jwtExp * 1000
+    }
+    return true
   }
+
+  // Fallback: no stored expiresAt — inspect the JWT directly.
   const jwtExp = getJwtExpiry(token)
-  if (typeof jwtExp === 'number') {
-    if (Date.now() >= jwtExp * 1000 - 5000) {
-      return true
-    }
+  if (typeof jwtExp === 'number' && jwtExp > 0) {
+    return Date.now() >= jwtExp * 1000
   }
+
   return false
 }
 
@@ -150,11 +170,14 @@ export interface AuthState {
   admin: AuthAdmin | null
   status: AuthStatus
   sessionExpired: boolean
+  sessionExpiredWarning: boolean
+  expirationWarningMessage: string | null
   setSession: (session: Session) => void
   setAdmin: (admin: AuthAdmin | null) => void
   clearSession: () => void
   setStatus: (status: AuthStatus) => void
   setSessionExpired: (expired: boolean) => void
+  setSessionExpiredWarning: (warning: boolean, message?: string | null) => void
 }
 
 let authEpoch = 0
@@ -181,7 +204,8 @@ export function getInitialAuthStatus(): AuthStatus {
     return 'unauthenticated'
   }
   const persisted = getPersistedToken()
-  const persistedAdmin = getPersistedAdmin()
+  const persistedAdmin =
+    getPersistedAdmin() || (persisted?.token ? decodeJwtAdmin(persisted.token) : null)
   if (persisted?.token && persistedAdmin && !isTokenExpired(persisted.token, persisted.expiresAt)) {
     return 'authenticated'
   }
@@ -200,53 +224,73 @@ export function getInitialAccessToken(): string | null {
 }
 
 export function rehydrateAuthStore(): void {
+  const token = getInitialAccessToken()
+  const admin = getPersistedAdmin() || (token ? decodeJwtAdmin(token) ?? null : null)
   useAuthStore.setState({
-    accessToken: getInitialAccessToken(),
-    admin: getPersistedAdmin(),
+    accessToken: token,
+    admin,
     status: getInitialAuthStatus(),
   })
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
-  accessToken: getInitialAccessToken(),
-  admin: getPersistedAdmin(),
-  status: getInitialAuthStatus(),
-  sessionExpired: false,
-  setSession: (session: Session) => {
-    setSessionActive(true)
-    persistAdmin(session.admin ?? null)
-    persistToken(session.accessToken, session.expiresIn)
-    set({
-      accessToken: session.accessToken,
-      admin: session.admin ?? null,
-      status: 'authenticated',
-      sessionExpired: false,
-    })
-  },
-  setAdmin: (admin: AuthAdmin | null) => {
-    persistAdmin(admin)
-    set({ admin })
-  },
-  clearSession: () => {
-    invalidateAuthEpoch()
-    setSessionActive(false)
-    persistAdmin(null)
-    persistToken(null)
-    set({
-      accessToken: null,
-      admin: null,
-      status: 'unauthenticated',
-    })
-  },
-  setStatus: (status: AuthStatus) =>
-    set({
-      status,
-    }),
-  setSessionExpired: (sessionExpired: boolean) =>
-    set({
-      sessionExpired,
-    }),
-}))
+export const useAuthStore = create<AuthState>((set) => {
+  const initialToken = getInitialAccessToken()
+  const initialAdmin =
+    getPersistedAdmin() || (initialToken ? decodeJwtAdmin(initialToken) ?? null : null)
+  const initialStatus = getInitialAuthStatus()
+
+  return {
+    accessToken: initialToken,
+    admin: initialAdmin,
+    status: initialStatus,
+    sessionExpired: false,
+    sessionExpiredWarning: false,
+    expirationWarningMessage: null,
+    setSession: (session: Session) => {
+      setSessionActive(true)
+      persistAdmin(session.admin ?? null)
+      persistToken(session.accessToken, session.expiresIn)
+      set({
+        accessToken: session.accessToken,
+        admin: session.admin ?? null,
+        status: 'authenticated',
+        sessionExpired: false,
+        sessionExpiredWarning: false,
+        expirationWarningMessage: null,
+      })
+    },
+    setAdmin: (admin: AuthAdmin | null) => {
+      persistAdmin(admin)
+      set({ admin })
+    },
+    clearSession: () => {
+      invalidateAuthEpoch()
+      setSessionActive(false)
+      persistAdmin(null)
+      persistToken(null)
+      set({
+        accessToken: null,
+        admin: null,
+        status: 'unauthenticated',
+        sessionExpiredWarning: false,
+        expirationWarningMessage: null,
+      })
+    },
+    setStatus: (status: AuthStatus) =>
+      set({
+        status,
+      }),
+    setSessionExpired: (sessionExpired: boolean) =>
+      set({
+        sessionExpired,
+      }),
+    setSessionExpiredWarning: (sessionExpiredWarning: boolean, message?: string | null) =>
+      set({
+        sessionExpiredWarning,
+        expirationWarningMessage: sessionExpiredWarning ? message ?? null : null,
+      }),
+  }
+})
 
 export const selectAccessToken = (state: AuthState) => state.accessToken
 export const selectAdmin = (state: AuthState) => state.admin
@@ -254,6 +298,8 @@ export const selectAuthStatus = (state: AuthState) => state.status
 export const selectIsAuthenticated = (state: AuthState) =>
   state.status === 'authenticated' && Boolean(state.accessToken) && Boolean(state.admin)
 export const selectSessionExpired = (state: AuthState) => state.sessionExpired
+export const selectSessionExpiredWarning = (state: AuthState) => state.sessionExpiredWarning
+export const selectExpirationWarningMessage = (state: AuthState) => state.expirationWarningMessage
 
 export function useIsSuperAdmin(): boolean {
   return useAuthStore((state) => Boolean(state.admin?.isSuperAdmin))

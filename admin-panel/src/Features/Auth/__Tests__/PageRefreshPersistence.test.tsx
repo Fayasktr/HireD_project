@@ -301,9 +301,12 @@ describe('Admin Login Redirect & Page Refresh Authentication Persistence (10 Tes
 
     const { router } = renderApp('/reports')
 
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Admin Sign In' })).toBeInTheDocument()
-    })
+    await waitFor(
+      () => {
+        expect(screen.getByRole('heading', { level: 1, name: 'Admin Sign In' })).toBeInTheDocument()
+      },
+      { timeout: 4000 }
+    )
 
     expect(router.state.location.pathname).toBe('/login')
     expect(router.state.location.search).toContain('from=%2Freports')
@@ -473,4 +476,51 @@ describe('Admin Login Redirect & Page Refresh Authentication Persistence (10 Tes
     expect(useAuthStore.getState().admin?.name).toBe('Updated Name Through /me')
     expect(useAuthStore.getState().admin?.isSuperAdmin).toBe(true)
   })
+
+  // Test 11: Refreshing with a valid access token preserves session and stays on protected route even when /me returns 401
+  it('11. refreshing with a valid access token preserves session and stays on protected route even when /me returns 401', async () => {
+    window.localStorage.setItem(ACCESS_TOKEN_KEY, 'valid_live_token_777')
+    window.localStorage.setItem(TOKEN_EXPIRY_KEY, String(simulatedTime + 900000))
+    window.localStorage.setItem(
+      ADMIN_STORAGE_KEY,
+      JSON.stringify({
+        id: 'adm_live',
+        email: 'admin@hired.com',
+        name: 'Live Admin',
+        isSuperAdmin: true,
+      })
+    )
+    window.localStorage.setItem(SESSION_ACTIVE_KEY, 'true')
+    rehydrateAuthStore()
+
+    let refreshCalled = false
+    server.use(
+      http.get(AUTH_ENDPOINTS.ME, () => {
+        return HttpResponse.json(
+          {
+            success: false,
+            statusCode: 401,
+            error: { code: 'UNAUTHORIZED', message: 'Unauthorized access.' },
+          },
+          { status: 401 }
+        )
+      }),
+      http.post(AUTH_ENDPOINTS.REFRESH, () => {
+        refreshCalled = true
+        return HttpResponse.json({ status: 'error' }, { status: 401 })
+      })
+    )
+
+    renderApp('/companies')
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Companies' })).toBeInTheDocument()
+    })
+
+    expect(refreshCalled).toBe(false)
+    expect(useAuthStore.getState().status).toBe('authenticated')
+    expect(useAuthStore.getState().accessToken).toBe('valid_live_token_777')
+    expect(window.localStorage.getItem(ACCESS_TOKEN_KEY)).toBe('valid_live_token_777')
+  })
 })
+

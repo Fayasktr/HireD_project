@@ -6,10 +6,9 @@ import {
   isExplicitlyLoggedOut,
   getActiveRestorePromise,
 } from '@/Features/Auth/Store/AuthStore'
-import { queryClient } from '@/App/QueryClient'
-import { LOGIN } from '@/Lib/Constants'
 import { decodeJwtAdmin } from '@/Features/Auth/Utils/Jwt'
 import type { AuthAdmin } from '@/Features/Auth/Types'
+import { triggerSessionExpiration } from '@/Features/Auth/Services/SessionExpirationManager'
 
 export const httpClient = axios.create({
   baseURL:
@@ -112,15 +111,16 @@ export async function executeSilentRefresh(): Promise<string> {
       return await performRefreshWithLock()
     } catch (err) {
       const status = axios.isAxiosError(err) ? err.response?.status : undefined
-      const isDefinitiveAuthFailure = status === 401 || status === 403
+      const errorCode = axios.isAxiosError(err)
+        ? err.response?.data?.error?.code || err.response?.data?.code
+        : undefined
+      const isDefinitiveAuthFailure =
+        status === 401 ||
+        status === 403 ||
+        Boolean(errorCode && NON_REFRESHABLE_CODES.has(String(errorCode)))
 
       if (isDefinitiveAuthFailure) {
-        useAuthStore.getState().clearSession()
-        useAuthStore.getState().setSessionExpired(true)
-        queryClient.clear()
-        if (typeof window !== 'undefined' && window.location.pathname !== LOGIN) {
-          window.location.href = LOGIN
-        }
+        triggerSessionExpiration()
       }
       throw err
     } finally {
@@ -208,12 +208,30 @@ httpClient.interceptors.response.use(
     const originalRequest = error.config as RetryConfig | undefined
     const url = originalRequest?.url || ''
     const isAuth = isAuthEndpoint(url)
+    const isMe = Boolean(
+      url.includes(AUTH_ENDPOINTS.ME) ||
+      url.includes('/admin/auth/me') ||
+      url.includes('/admin/me') ||
+      url.includes('/auth/me')
+    )
     const errorCode = error.response?.data?.error?.code || error.response?.data?.code
     const isNonRefreshable = Boolean(errorCode && NON_REFRESHABLE_CODES.has(String(errorCode)))
 
     if (
       error.response?.status === 401 &&
       !isAuth &&
+      !isMe &&
+      isNonRefreshable &&
+      !isExplicitlyLoggedOut()
+    ) {
+      triggerSessionExpiration()
+      return Promise.reject(error)
+    }
+
+    if (
+      error.response?.status === 401 &&
+      !isAuth &&
+      !isMe &&
       !isNonRefreshable &&
       !isExplicitlyLoggedOut() &&
       originalRequest &&

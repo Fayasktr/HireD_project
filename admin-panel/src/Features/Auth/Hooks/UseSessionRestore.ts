@@ -6,10 +6,13 @@ import {
   isExplicitlyLoggedOut,
   hasActiveSessionIndicator,
   getPersistedToken,
+  getPersistedAdmin,
   isTokenExpired,
   setActiveRestorePromise,
 } from '@/Features/Auth/Store/AuthStore'
 import { decodeJwtAdmin } from '@/Features/Auth/Utils/Jwt'
+import { toApiError } from '@/Lib/Http/Errors'
+import { triggerSessionExpiration } from '@/Features/Auth/Services/SessionExpirationManager'
 import { LOGIN } from '@/Lib/Constants'
 
 let restorePromise: Promise<void> | null = null
@@ -54,6 +57,10 @@ export function restoreSessionOnce(options?: { force?: boolean }): Promise<void>
     const currentToken = useAuthStore.getState().accessToken
     const persisted = getPersistedToken()
     const candidateToken = currentToken || persisted?.token
+    const persistedAdmin =
+      useAuthStore.getState().admin ||
+      getPersistedAdmin() ||
+      (candidateToken ? decodeJwtAdmin(candidateToken) : null)
 
     // If access token is still valid and renewal is not forced, reuse it without calling refresh!
     if (!options?.force && candidateToken && !isTokenExpired(candidateToken, persisted?.expiresAt)) {
@@ -67,21 +74,27 @@ export function restoreSessionOnce(options?: { force?: boolean }): Promise<void>
           expiresIn: persisted?.expiresAt
             ? Math.max(0, Math.floor((persisted.expiresAt - Date.now()) / 1000))
             : 900,
-          admin: useAuthStore.getState().admin || undefined,
+          admin: persistedAdmin || undefined,
         })
       } else {
         useAuthStore.getState().setStatus('authenticated')
+        if (!useAuthStore.getState().admin && persistedAdmin) {
+          useAuthStore.getState().setAdmin(persistedAdmin)
+        }
       }
 
-      // Synchronize / verify admin identity via /api/v1/admin/auth/me
+      // Synchronize / verify admin identity via /api/v1/admin/auth/me (optional profile sync)
       try {
         const syncedAdmin = await authApi.getMe(candidateToken)
         if (getAuthEpoch() === startEpoch && !isExplicitlyLoggedOut() && syncedAdmin) {
           useAuthStore.getState().setAdmin(syncedAdmin)
         }
       } catch {
-        // Fallback gracefully on transient network errors
+        // Fallback gracefully: a failure in /me (e.g. backend missing route middleware
+        // or transient network error) must NEVER invalidate a cryptographically valid,
+        // unexpired session. The token will authenticate protected domain endpoints.
       }
+
       return
     }
 
@@ -113,9 +126,28 @@ export function restoreSessionOnce(options?: { force?: boolean }): Promise<void>
         expiresIn: session.expiresIn,
         admin,
       })
-    } catch {
-      if (getAuthEpoch() === startEpoch) {
-        useAuthStore.getState().clearSession()
+    } catch (err) {
+      if (getAuthEpoch() === startEpoch && !isExplicitlyLoggedOut()) {
+        // If candidate token is unexpired, keep the session authenticated
+        if (candidateToken && !isTokenExpired(candidateToken, persisted?.expiresAt)) {
+          useAuthStore.getState().setStatus('authenticated')
+          return
+        }
+
+        const apiErr = toApiError(err)
+        const isDefinitiveFailure =
+          apiErr.status === 401 ||
+          apiErr.status === 403 ||
+          apiErr.code === 'INVALID_REFRESH_TOKEN' ||
+          apiErr.code === 'REFRESH_TOKEN_REQUIRED'
+
+        if (isDefinitiveFailure && hasActiveSessionIndicator()) {
+          triggerSessionExpiration()
+        } else {
+          // Only transition to unauthenticated if token was missing or expired and refresh failed
+          useAuthStore.getState().setStatus('unauthenticated')
+          useAuthStore.setState({ accessToken: null })
+        }
       }
     } finally {
       restorePromise = null

@@ -184,7 +184,7 @@ export function LoginPage() {
             </div>
 
             {sessionExpired && !activeError && (
-              <Alert variant="info" className="py-3">
+              <Alert variant="warning" className="py-3">
                 Your session expired. Please sign in again.
               </Alert>
             )}

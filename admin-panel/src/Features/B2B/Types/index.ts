@@ -39,7 +39,6 @@ export interface Company {
 
 export interface CreateCompanyPayload {
   name: string
-  gstin: string
   billingAddress: string
   spocName: string
   spocEmail: string

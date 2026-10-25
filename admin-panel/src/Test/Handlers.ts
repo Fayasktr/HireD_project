@@ -7,8 +7,7 @@ import { REFERENCE_ONBOARDING_DRIVERS, REFERENCE_ROSTER_DRIVERS } from '@/Featur
 import { isVehicleTypeMatching } from '@/Features/Trips/Utils/DriverEligibility'
 import { resetLocalOrders } from '@/Features/Orders/Api/OrderApi'
 import type { Driver } from '@/Features/Drivers/Types'
-import { GSTIN_REGEX } from '@/Features/B2B/Schemas/CompanySchemas'
-import type { Company, CreateCompanyPayload, UpdateCompanyPayload, UpdateCompanyStatusPayload, ScheduleCommissionPayload } from '@/Features/B2B/Types'
+import type { Company, UpdateCompanyPayload, UpdateCompanyStatusPayload, ScheduleCommissionPayload } from '@/Features/B2B/Types'
 
 export interface MockAdminRecord {
   id: string
@@ -918,27 +917,34 @@ export const handlers = [
     })
   }),
 
-  http.post(COMPANY_ENDPOINTS.COMPANIES, async ({ request }) => {
-    const body = (await request.clone().json()) as CreateCompanyPayload
-
-    // GSTIN check
-    if (!body.gstin || !GSTIN_REGEX.test(body.gstin.trim().toUpperCase())) {
-      return HttpResponse.json(
-        {
-          success: false,
-          statusCode: 422,
-          error: {
-            code: 'VALIDATION_ERROR',
-            message: 'GSTIN must match standard 15-character Indian format',
-          },
-        },
-        { status: 422 }
-      )
+  http.post(COMPANY_ENDPOINTS.ADMIN_COMPANIES, async ({ request }) => {
+    const body = (await request.clone().json()) as {
+      companyName?: string
+      name?: string
+      contactPerson?: string
+      spocName?: string
+      contactEmail?: string
+      spocEmail?: string
+      contactPhone?: string
+      spocPhone?: string
+      address?: string
+      billingAddress?: string
+      driverSplitPercent?: number
+      driverSharePct?: number
+      companySplitPercent?: number
+      hiredSharePct?: number
+      notes?: string
+      gstin?: string
+      gstn?: string
     }
+
+    const email = (body.contactEmail || body.spocEmail || '').toLowerCase().trim()
+    const driverSplit = Number(body.driverSplitPercent ?? body.driverSharePct ?? 0)
+    const companySplit = Number(body.companySplitPercent ?? body.hiredSharePct ?? 0)
 
     // Duplicate email check
     const emailExists = inMemoryCompanies.some(
-      (c) => c.spoc?.email.toLowerCase() === body.spocEmail?.toLowerCase().trim()
+      (c) => c.spoc?.email.toLowerCase() === email
     )
     if (emailExists) {
       return HttpResponse.json(
@@ -955,7 +961,7 @@ export const handlers = [
     }
 
     // Split check
-    if (Math.abs(body.driverSharePct + body.hiredSharePct - 100) > 0.001) {
+    if (Math.abs(driverSplit + companySplit - 100) > 0.001) {
       return HttpResponse.json(
         {
           success: false,
@@ -973,27 +979,32 @@ export const handlers = [
     const userId = `usr_${Date.now()}`
     const configId = `cfg_${Date.now()}`
 
+    const companyName = (body.companyName || body.name || '').trim()
+    const address = (body.address || body.billingAddress || '').trim()
+    const spocName = (body.contactPerson || body.spocName || '').trim()
+    const phone = (body.contactPhone || body.spocPhone || '').trim()
+
     const newCompany: Company = {
       id: companyId,
-      name: body.name.trim(),
-      gstin: body.gstin.trim().toUpperCase(),
-      billingAddress: body.billingAddress.trim(),
+      name: companyName,
+      gstin: body.gstin || '',
+      billingAddress: address,
       status: 'ACTIVE',
       notes: body.notes?.trim() || undefined,
       createdAt: new Date().toISOString(),
       spoc: {
         id: userId,
-        name: body.spocName.trim(),
-        email: body.spocEmail.toLowerCase().trim(),
-        phone: body.spocPhone.trim(),
+        name: spocName,
+        email,
+        phone,
         role: 'COMPANY_USER',
         isActive: true,
       },
       activeCommissionConfig: {
         id: configId,
         companyId,
-        driverSharePct: body.driverSharePct,
-        hiredSharePct: body.hiredSharePct,
+        driverSharePct: driverSplit,
+        hiredSharePct: companySplit,
         effectiveFrom: new Date().toISOString(),
         status: 'ACTIVE',
         rationale: 'Initial contract onboarding',
@@ -1002,8 +1013,8 @@ export const handlers = [
         {
           id: configId,
           companyId,
-          driverSharePct: body.driverSharePct,
-          hiredSharePct: body.hiredSharePct,
+          driverSharePct: driverSplit,
+          hiredSharePct: companySplit,
           effectiveFrom: new Date().toISOString(),
           status: 'ACTIVE',
           rationale: 'Initial contract onboarding',

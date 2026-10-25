@@ -2,6 +2,8 @@ import { API_PREFIX } from '@/Features/Auth/Api/Endpoints'
 
 export const COMPANY_ENDPOINTS = {
   COMPANIES: `${API_PREFIX}/companies`,
+  ADMIN_COMPANIES: `${API_PREFIX}/admin/companies`,
+  CREATE_COMPANY: `${API_PREFIX}/admin/companies`,
   COMPANY: (id: string) => `${API_PREFIX}/companies/${id}`,
   STATUS: (id: string) => `${API_PREFIX}/companies/${id}/status`,
   SPLITS: (id: string) => `${API_PREFIX}/companies/${id}/splits`,

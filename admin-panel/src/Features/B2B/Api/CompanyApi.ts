@@ -206,18 +206,30 @@ export const companyApi = {
 
   createCompany: async (payload: CreateCompanyPayload): Promise<Company> => {
     try {
-      const backendPayload = {
+      const backendPayload: {
+        companyName: string
+        contactPerson: string
+        contactEmail: string
+        contactPhone: string
+        address: string
+        driverSplitPercent: number
+        companySplitPercent: number
+        notes?: string
+      } = {
         companyName: payload.name,
         contactPerson: payload.spocName,
         contactEmail: payload.spocEmail,
         contactPhone: payload.spocPhone,
         address: payload.billingAddress,
-        notes: payload.notes || undefined,
-        driverSplitPercent: payload.driverSharePct,
-        companySplitPercent: payload.hiredSharePct,
-        ...payload,
+        driverSplitPercent: Number(payload.driverSharePct),
+        companySplitPercent: Number(payload.hiredSharePct),
       }
-      const res = await httpClient.post(COMPANY_ENDPOINTS.COMPANIES, backendPayload)
+
+      if (payload.notes && payload.notes.trim()) {
+        backendPayload.notes = payload.notes.trim()
+      }
+
+      const res = await httpClient.post(COMPANY_ENDPOINTS.ADMIN_COMPANIES, backendPayload)
       const rawData = res.data?.data?.company || res.data?.data || res.data
       return normalizeCompany(rawData)
     } catch (err) {
@@ -225,7 +237,7 @@ export const companyApi = {
         const newCompany: Company = {
           id: `cmp_${Date.now()}`,
           name: payload.name,
-          gstin: payload.gstin,
+          gstin: '',
           billingAddress: payload.billingAddress,
           status: 'ACTIVE',
           notes: payload.notes,

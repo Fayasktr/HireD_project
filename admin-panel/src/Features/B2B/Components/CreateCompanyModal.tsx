@@ -24,7 +24,6 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
   const [simulationAmount, setSimulationAmount] = useState<number>(10000)
   const [formData, setFormData] = useState<CreateCompanyFormValues>({
     name: '',
-    gstin: '',
     billingAddress: '',
     spocName: '',
     spocEmail: '',
@@ -43,7 +42,6 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
     setSimulationAmount(10000)
     setFormData({
       name: '',
-      gstin: '',
       billingAddress: '',
       spocName: '',
       spocEmail: '',
@@ -74,7 +72,6 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
   const validateStep1 = (): boolean => {
     const partialData = {
       name: formData.name,
-      gstin: formData.gstin.toUpperCase(),
       billingAddress: formData.billingAddress,
       spocName: formData.spocName,
       spocEmail: formData.spocEmail,
@@ -110,10 +107,7 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
     e.preventDefault()
     setApiError(null)
 
-    const result = createCompanySchema.safeParse({
-      ...formData,
-      gstin: formData.gstin.toUpperCase(),
-    })
+    const result = createCompanySchema.safeParse(formData)
 
     if (!result.success) {
       const fieldErrors: Record<string, string> = {}
@@ -124,7 +118,6 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
       setErrors(fieldErrors)
       if (
         fieldErrors.name ||
-        fieldErrors.gstin ||
         fieldErrors.billingAddress ||
         fieldErrors.spocName ||
         fieldErrors.spocEmail ||
@@ -138,7 +131,7 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
     try {
       await createCompanyMutation.mutateAsync({
         ...formData,
-        gstin: formData.gstin.toUpperCase(),
+        notes: formData.notes?.trim() || undefined,
       })
       handleClose()
       onSuccess?.()
@@ -153,7 +146,7 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
       isOpen={isOpen}
       onClose={handleClose}
       title="Onboard Corporate Partner"
-      description="Register a new commercial fleet partner with GSTIN billing credentials and baseline contract rates."
+      description="Register a new commercial fleet partner with baseline contract rates."
       className="max-w-3xl"
     >
       {/* Wizard Step Stepper */}
@@ -202,28 +195,14 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
       <form onSubmit={handleSubmit} noValidate className="space-y-6">
         {step === 1 && (
           <div className="space-y-6">
-            {/* Corporate Profile Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <Input
-                label="Corporate Legal Name"
-                placeholder="e.g. Metro Retail Pvt Ltd"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                error={errors.name}
-                required
-              />
-
-              <Input
-                label="GSTIN (15 Characters)"
-                placeholder="e.g. 29ABCDE1234F1Z5"
-                value={formData.gstin}
-                onChange={(e) => setFormData({ ...formData, gstin: e.target.value.toUpperCase() })}
-                error={errors.gstin}
-                required
-                className="font-mono uppercase tracking-wide"
-                maxLength={15}
-              />
-            </div>
+            <Input
+              label="Corporate Legal Name"
+              placeholder="e.g. Metro Retail Pvt Ltd"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              error={errors.name}
+              required
+            />
 
             <Textarea
               label="Billing Address"

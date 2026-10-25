@@ -6,11 +6,6 @@ export const PHONE_REGEX = /^(\+91[\s-]?)?[6789]\d{9}$/
 export const createCompanySchema = z
   .object({
     name: z.string().trim().min(2, 'Company name must be at least 2 characters').max(200, 'Company name cannot exceed 200 characters'),
-    gstin: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(GSTIN_REGEX, 'GSTIN must match standard 15-character Indian format (e.g. 29ABCDE1234F1Z5)'),
     billingAddress: z.string().trim().min(5, 'Billing address must be at least 5 characters'),
     spocName: z.string().trim().min(2, 'SPOC name must be at least 2 characters').max(150, 'SPOC name cannot exceed 150 characters'),
     spocEmail: z.string().trim().email('Please enter a valid corporate email address'),

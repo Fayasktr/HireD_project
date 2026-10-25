@@ -112,7 +112,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     })
   })
 
-  it('US-012: validates 15-character Indian GSTIN and blocks invalid formats during onboarding', async () => {
+  it('renders onboarding form without GSTN input and validates remaining required fields', async () => {
     const user = userEvent.setup()
     renderApp('/companies')
 
@@ -121,28 +121,19 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
 
     expect(await screen.findByText('Onboard Corporate Partner')).toBeInTheDocument()
 
-    // Fill invalid GSTIN
-    const nameInput = screen.getByLabelText(/Corporate Legal Name/i)
-    const gstinInput = screen.getByLabelText(/GSTIN \(15 Characters\)/i)
-    const addressInput = screen.getByLabelText(/Billing Address/i)
-    const spocNameInput = screen.getByLabelText(/SPOC Full Name/i)
-    const spocEmailInput = screen.getByLabelText(/SPOC Work Email/i)
-    const spocPhoneInput = screen.getByLabelText(/Phone Number/i)
+    // Assert GSTN / GSTIN input is NOT present in the modal
+    const modal = screen.getByRole('dialog')
+    expect(within(modal).queryByLabelText(/GSTIN|GSTN/i)).not.toBeInTheDocument()
+    expect(within(modal).queryByText(/GSTIN|GSTN/i)).not.toBeInTheDocument()
 
-    await user.type(nameInput, 'Acme Retail Ltd')
-    await user.type(gstinInput, 'INVALID_GST_123')
-    await user.type(addressInput, 'Indiranagar 100ft road, Bangalore')
-    await user.type(spocNameInput, 'John Doe')
-    await user.type(spocEmailInput, 'john@acme.com')
-    await user.type(spocPhoneInput, '9876543210')
-
+    // Try clicking next with empty fields
     const nextBtn = screen.getByRole('button', { name: /Next: Configure Split/i })
     await user.click(nextBtn)
 
-    // Should stay on Step 1 and show GSTIN validation error
-    expect(
-      await screen.findByText(/GSTIN must match standard 15-character Indian format/i)
-    ).toBeInTheDocument()
+    // Should stay on Step 1 and show field validation errors
+    expect(await screen.findByText('Company name must be at least 2 characters')).toBeInTheDocument()
+    expect(screen.getByText('Billing address must be at least 5 characters')).toBeInTheDocument()
+    expect(screen.getByText('SPOC name must be at least 2 characters')).toBeInTheDocument()
   }, 15000)
 
   it('US-012: displays exact 409 error message when corporate email already exists', async () => {
@@ -154,7 +145,6 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
 
     // Fill valid details with duplicate email
     await user.type(screen.getByLabelText(/Corporate Legal Name/i), 'Duplicate Partner Ltd')
-    await user.type(screen.getByLabelText(/GSTIN \(15 Characters\)/i), '29ABCDE1234F1Z5')
     await user.type(screen.getByLabelText(/Billing Address/i), 'MG Road, Bangalore 560001')
     await user.type(screen.getByLabelText(/SPOC Full Name/i), 'Vikram Malhotra')
     await user.type(screen.getByLabelText(/SPOC Work Email/i), 'ops@metroretail.com') // already in mock DB
@@ -183,7 +173,6 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     await user.click(onboardBtn)
 
     await user.type(screen.getByLabelText(/Corporate Legal Name/i), 'BigBasket Retail Corp')
-    await user.type(screen.getByLabelText(/GSTIN \(15 Characters\)/i), '29AABCB2222A1Z3')
     await user.type(screen.getByLabelText(/Billing Address/i), 'Whitefield Tech Park, Bangalore 560066')
     await user.type(screen.getByLabelText(/SPOC Full Name/i), 'Sameer Verma')
     await user.type(screen.getByLabelText(/SPOC Work Email/i), 'sameer@bigbasket.com')
@@ -202,7 +191,6 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
 
     // Modal closes and new company appears in list
     expect(await screen.findByText('BigBasket Retail Corp')).toBeInTheDocument()
-    expect(screen.getByText('29AABCB2222A1Z3')).toBeInTheDocument()
   }, 15000)
 
   it('US-013: requires mandatory audit reason (min 10 chars) when modifying legal name or GSTIN', async () => {
@@ -384,14 +372,14 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     const user = userEvent.setup()
 
     server.use(
-      http.post(COMPANY_ENDPOINTS.COMPANIES, () => {
+      http.post(COMPANY_ENDPOINTS.ADMIN_COMPANIES, () => {
         return HttpResponse.json(
           {
             success: false,
             statusCode: 400,
             error: {
-              code: 'GSTIN_STATE_MISMATCH',
-              message: 'GSTIN state code 29 does not match billing address state Karnataka (KA)',
+              code: 'DOMAIN_REJECTED',
+              message: 'Corporate email domain is blocked by security policy',
             },
           },
           { status: 400 }
@@ -404,11 +392,10 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     const onboardBtn = await screen.findByRole('button', { name: /Onboard Partner/i })
     await user.click(onboardBtn)
 
-    await user.type(screen.getByLabelText(/Corporate Legal Name/i), 'State Mismatch Ltd')
-    await user.type(screen.getByLabelText(/GSTIN \(15 Characters\)/i), '29ABCDE1234F1Z5')
+    await user.type(screen.getByLabelText(/Corporate Legal Name/i), 'Domain Blocked Ltd')
     await user.type(screen.getByLabelText(/Billing Address/i), 'MG Road, Bangalore')
     await user.type(screen.getByLabelText(/SPOC Full Name/i), 'Rajiv Kumar')
-    await user.type(screen.getByLabelText(/SPOC Work Email/i), 'rajiv@statemismatch.com')
+    await user.type(screen.getByLabelText(/SPOC Work Email/i), 'rajiv@blockeddomain.com')
     await user.type(screen.getByLabelText(/Phone Number/i), '9876543210')
 
     const nextBtn = screen.getByRole('button', { name: /Next: Configure Split/i })
@@ -419,7 +406,136 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
 
     // Asserts exact backend 400 error message appears
     expect(
-      await screen.findByText('GSTIN state code 29 does not match billing address state Karnataka (KA)')
+      await screen.findByText('Corporate email domain is blocked by security policy')
     ).toBeInTheDocument()
+  }, 15000)
+
+  it('submits company creation to POST /api/v1/admin/companies with updated payload structure and without GSTN', async () => {
+    const user = userEvent.setup()
+    let capturedRequest: Request | null = null
+    let capturedBody: Record<string, unknown> | null = null
+
+    server.use(
+      http.post(COMPANY_ENDPOINTS.ADMIN_COMPANIES, async ({ request }) => {
+        capturedRequest = request.clone()
+        capturedBody = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json({
+          status: 'success',
+          data: {
+            id: 'cmp_test_123',
+            companyName: capturedBody.companyName,
+            address: capturedBody.address,
+            contactPerson: capturedBody.contactPerson,
+            contactEmail: capturedBody.contactEmail,
+            contactPhone: capturedBody.contactPhone,
+            driverSplitPercent: capturedBody.driverSplitPercent,
+            companySplitPercent: capturedBody.companySplitPercent,
+            notes: capturedBody.notes,
+          },
+        }, { status: 201 })
+      })
+    )
+
+    renderApp('/companies')
+
+    const onboardBtn = await screen.findByRole('button', { name: /Onboard Partner/i })
+    await user.click(onboardBtn)
+
+    // Verify form renders without GSTN input
+    const modal = screen.getByRole('dialog')
+    expect(within(modal).queryByLabelText(/GSTIN|GSTN/i)).not.toBeInTheDocument()
+
+    // Fill form with test data including notes
+    await user.type(screen.getByLabelText(/Corporate Legal Name/i), 'Apex Logistics')
+    await user.type(screen.getByLabelText(/Billing Address/i), '12 MG Road, Bengaluru, Karnataka')
+    await user.type(screen.getByLabelText(/SPOC Full Name/i), 'Ravi Kumar')
+    await user.type(screen.getByLabelText(/SPOC Work Email/i), 'ravi@apexlogistics.com')
+    await user.type(screen.getByLabelText(/Phone Number/i), '9876543210')
+    await user.type(screen.getByLabelText(/Operational \/ SLA Notes/i), 'Optional internal note')
+
+    const nextBtn = screen.getByRole('button', { name: /Next: Configure Split/i })
+    await user.click(nextBtn)
+
+    // In step 2, click 20 / 80 preset
+    const presetBtn = screen.getByRole('button', { name: '20 / 80' })
+    await user.click(presetBtn)
+
+    const submitBtn = screen.getByRole('button', { name: /Complete Onboarding/i })
+    await user.click(submitBtn)
+
+    await waitFor(() => {
+      expect(capturedRequest).not.toBeNull()
+    })
+
+    // 1. Verify endpoint is POST /api/v1/admin/companies
+    expect(capturedRequest!.method).toBe('POST')
+    const url = new URL(capturedRequest!.url)
+    expect(url.pathname).toBe('/api/v1/admin/companies')
+
+    // 2. Verify payload structure
+    expect(capturedBody).toEqual({
+      companyName: 'Apex Logistics',
+      contactPerson: 'Ravi Kumar',
+      contactEmail: 'ravi@apexlogistics.com',
+      contactPhone: '9876543210',
+      address: '12 MG Road, Bengaluru, Karnataka',
+      notes: 'Optional internal note',
+      driverSplitPercent: 20,
+      companySplitPercent: 80,
+    })
+
+    // 3. Verify driverSplitPercent and companySplitPercent are numbers
+    expect(typeof capturedBody!.driverSplitPercent).toBe('number')
+    expect(typeof capturedBody!.companySplitPercent).toBe('number')
+
+    // 4. Verify no GSTN / gstin property
+    expect('gstn' in capturedBody!).toBe(false)
+    expect('gstin' in capturedBody!).toBe(false)
+    expect('GSTN' in capturedBody!).toBe(false)
+  }, 15000)
+
+  it('omits notes field when left empty during company onboarding', async () => {
+    const user = userEvent.setup()
+    let capturedBody: Record<string, unknown> | null = null
+
+    server.use(
+      http.post(COMPANY_ENDPOINTS.ADMIN_COMPANIES, async ({ request }) => {
+        capturedBody = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json({
+          status: 'success',
+          data: {
+            id: 'cmp_no_notes',
+            companyName: capturedBody.companyName,
+          },
+        }, { status: 201 })
+      })
+    )
+
+    renderApp('/companies')
+
+    const onboardBtn = await screen.findByRole('button', { name: /Onboard Partner/i })
+    await user.click(onboardBtn)
+
+    await user.type(screen.getByLabelText(/Corporate Legal Name/i), 'Simple Fleet Pvt Ltd')
+    await user.type(screen.getByLabelText(/Billing Address/i), 'Outer Ring Road, Bellandur, Bangalore')
+    await user.type(screen.getByLabelText(/SPOC Full Name/i), 'Anita Rao')
+    await user.type(screen.getByLabelText(/SPOC Work Email/i), 'anita@simplefleet.com')
+    await user.type(screen.getByLabelText(/Phone Number/i), '9876543211')
+    // Leave notes field completely empty
+
+    const nextBtn = screen.getByRole('button', { name: /Next: Configure Split/i })
+    await user.click(nextBtn)
+
+    const submitBtn = screen.getByRole('button', { name: /Complete Onboarding/i })
+    await user.click(submitBtn)
+
+    await waitFor(() => {
+      expect(capturedBody).not.toBeNull()
+    })
+
+    // Notes must not be included when left empty
+    expect('notes' in capturedBody!).toBe(false)
+    expect(capturedBody!.companyName).toBe('Simple Fleet Pvt Ltd')
+    expect('gstn' in capturedBody!).toBe(false)
   }, 15000)
 })

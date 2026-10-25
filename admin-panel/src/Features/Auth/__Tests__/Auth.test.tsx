@@ -482,6 +482,7 @@ describe('Admin Authentication System - Automated Test Suite', () => {
     expect(useAuthStore.getState().accessToken).toBe('restored_token_xyz')
 
     resetRestorePromise()
+    useAuthStore.getState().clearSession()
     server.use(
       http.post(AUTH_ENDPOINTS.REFRESH, () => {
         return HttpResponse.json({ status: 'error', code: 'UNAUTHORIZED' }, { status: 401 })

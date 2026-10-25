@@ -47,3 +47,35 @@ export function decodeJwtAdmin(token: string): AuthAdmin | undefined {
     return undefined
   }
 }
+
+export function getJwtExpiry(token: string): number | null {
+  if (!token || typeof token !== 'string') return null
+  try {
+    const parts = token.split('.')
+    if (parts.length < 2) return null
+    const base64Url = parts[1]
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
+    let jsonStr = ''
+    if (typeof atob === 'function') {
+      try {
+        jsonStr = decodeURIComponent(
+          atob(base64)
+            .split('')
+            .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+            .join('')
+        )
+      } catch {
+        jsonStr = atob(base64)
+      }
+    } else if (typeof globalThis !== 'undefined' && 'Buffer' in globalThis) {
+      const bufferObj = (globalThis as unknown as { Buffer: { from: (b: string, enc: string) => { toString: (e: string) => string } } }).Buffer
+      jsonStr = bufferObj.from(base64, 'base64').toString('utf-8')
+    }
+    if (!jsonStr) return null
+    const parsed = JSON.parse(jsonStr)
+    return typeof parsed?.exp === 'number' ? parsed.exp : null
+  } catch {
+    return null
+  }
+}
+

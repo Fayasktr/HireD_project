@@ -5,6 +5,9 @@ import {
   getAuthEpoch,
   isExplicitlyLoggedOut,
   hasActiveSessionIndicator,
+  getPersistedToken,
+  isTokenExpired,
+  setActiveRestorePromise,
 } from '@/Features/Auth/Store/AuthStore'
 import { decodeJwtAdmin } from '@/Features/Auth/Utils/Jwt'
 import { LOGIN } from '@/Lib/Constants'
@@ -48,6 +51,40 @@ export function restoreSessionOnce(options?: { force?: boolean }): Promise<void>
 
   restorePromise = (async () => {
     const startEpoch = getAuthEpoch()
+    const currentToken = useAuthStore.getState().accessToken
+    const persisted = getPersistedToken()
+    const candidateToken = currentToken || persisted?.token
+
+    // If access token is still valid and renewal is not forced, reuse it without calling refresh!
+    if (!options?.force && candidateToken && !isTokenExpired(candidateToken, persisted?.expiresAt)) {
+      if (getAuthEpoch() !== startEpoch || isExplicitlyLoggedOut()) {
+        return
+      }
+
+      if (!currentToken) {
+        useAuthStore.getState().setSession({
+          accessToken: candidateToken,
+          expiresIn: persisted?.expiresAt
+            ? Math.max(0, Math.floor((persisted.expiresAt - Date.now()) / 1000))
+            : 900,
+          admin: useAuthStore.getState().admin || undefined,
+        })
+      } else {
+        useAuthStore.getState().setStatus('authenticated')
+      }
+
+      // Synchronize / verify admin identity via /api/v1/admin/auth/me
+      try {
+        const syncedAdmin = await authApi.getMe(candidateToken)
+        if (getAuthEpoch() === startEpoch && !isExplicitlyLoggedOut() && syncedAdmin) {
+          useAuthStore.getState().setAdmin(syncedAdmin)
+        }
+      } catch {
+        // Fallback gracefully on transient network errors
+      }
+      return
+    }
+
     try {
       const session = await authApi.refresh()
       if (getAuthEpoch() !== startEpoch || isExplicitlyLoggedOut()) {
@@ -80,14 +117,19 @@ export function restoreSessionOnce(options?: { force?: boolean }): Promise<void>
       if (getAuthEpoch() === startEpoch) {
         useAuthStore.getState().clearSession()
       }
+    } finally {
+      restorePromise = null
+      setActiveRestorePromise(null)
     }
   })()
 
+  setActiveRestorePromise(restorePromise)
   return restorePromise
 }
 
 export function resetRestorePromise(): void {
   restorePromise = null
+  setActiveRestorePromise(null)
 }
 
 export function useSessionRestore(): void {

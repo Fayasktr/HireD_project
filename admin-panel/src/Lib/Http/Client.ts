@@ -1,6 +1,11 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios'
 import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
-import { useAuthStore, getAuthEpoch, isExplicitlyLoggedOut } from '@/Features/Auth/Store/AuthStore'
+import {
+  useAuthStore,
+  getAuthEpoch,
+  isExplicitlyLoggedOut,
+  getActiveRestorePromise,
+} from '@/Features/Auth/Store/AuthStore'
 import { queryClient } from '@/App/QueryClient'
 import { LOGIN } from '@/Lib/Constants'
 import { decodeJwtAdmin } from '@/Features/Auth/Utils/Jwt'
@@ -126,9 +131,10 @@ export async function executeSilentRefresh(): Promise<string> {
   return refreshPromise
 }
 
-httpClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  if (config.url?.includes(AUTH_ENDPOINTS.REFRESH)) {
-    if (config.headers) {
+httpClient.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
+  const url = config.url || ''
+  if (isAuthEndpoint(url)) {
+    if (url.includes(AUTH_ENDPOINTS.REFRESH) && config.headers) {
       if (typeof config.headers.delete === 'function') {
         config.headers.delete('Authorization')
         config.headers.delete('authorization')
@@ -138,6 +144,24 @@ httpClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
       }
     }
     return config
+  }
+
+  // Prevent protected requests from being sent with a missing or stale token during initialization
+  const authStatus = useAuthStore.getState().status
+  const hasAuthHeader = Boolean(
+    config.headers?.Authorization || config.headers?.authorization
+  )
+  const isMeEndpoint = Boolean(url.includes(AUTH_ENDPOINTS.ME) || url.includes('/admin/auth/me'))
+
+  if (authStatus === 'checking' && !isExplicitlyLoggedOut() && !hasAuthHeader && !isMeEndpoint) {
+    const activeRestore = getActiveRestorePromise()
+    if (activeRestore) {
+      try {
+        await activeRestore
+      } catch {
+        // Handled downstream by caller / response interceptor
+      }
+    }
   }
 
   const token = useAuthStore.getState().accessToken

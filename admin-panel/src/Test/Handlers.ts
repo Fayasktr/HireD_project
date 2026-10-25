@@ -4,7 +4,7 @@ import { ADMIN_ENDPOINTS } from '@/Features/AdminManagement/Api/Endpoints'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
 import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
 import { REFERENCE_ONBOARDING_DRIVERS, REFERENCE_ROSTER_DRIVERS } from '@/Features/Drivers/Api/ReferenceDrivers'
-import { REFERENCE_ORDERS, REFERENCE_DRIVERS as ORDER_REFERENCE_DRIVERS } from '@/Features/Orders/Api/ReferenceOrders'
+import { REFERENCE_ORDERS, REFERENCE_DRIVERS as ORDER_REFERENCE_DRIVERS } from '@/Test/Fixtures/ReferenceOrders'
 import { REFERENCE_TRIPS } from '@/Features/Trips/Api/ReferenceTrips'
 import { REFERENCE_STATEMENTS } from '@/Features/Invoices/Api/ReferenceStatements'
 import {
@@ -998,8 +998,9 @@ export const handlers = [
     })
   }),
 
-  http.get(AUTH_ENDPOINTS.ME, async () => {
-    if (!currentActiveAdmin) {
+  http.get(AUTH_ENDPOINTS.ME, async ({ request }) => {
+    const authHeader = request.headers.get('Authorization')
+    if (!currentActiveAdmin && !authHeader) {
       return HttpResponse.json(
         {
           status: 'error',
@@ -1010,10 +1011,11 @@ export const handlers = [
       )
     }
 
+    const admin = currentActiveAdmin || inMemoryAdmins[0] || INITIAL_ADMINS[0]
     return HttpResponse.json({
       status: 'success',
       data: {
-        user: currentActiveAdmin,
+        user: admin,
       },
     })
   }),

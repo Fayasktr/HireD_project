@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { AuthAdmin, AuthStatus, Session } from '@/Features/Auth/Types'
+import { getJwtExpiry } from '@/Features/Auth/Utils/Jwt'
 
 export const ADMIN_STORAGE_KEY = 'hired_admin_user'
 export const SESSION_ACTIVE_KEY = 'hired_session_active'
@@ -36,7 +37,8 @@ export function hasActiveSessionIndicator(): boolean {
     }
     const hasActiveFlag = window.localStorage.getItem(SESSION_ACTIVE_KEY) === 'true'
     const hasAdmin = Boolean(window.localStorage.getItem(ADMIN_STORAGE_KEY))
-    return hasActiveFlag || hasAdmin
+    const hasToken = Boolean(window.localStorage.getItem(ACCESS_TOKEN_KEY))
+    return hasActiveFlag || hasAdmin || hasToken
   } catch {
     return false
   }
@@ -85,18 +87,78 @@ function persistAdmin(admin: AuthAdmin | null) {
   }
 }
 
+export const ACCESS_TOKEN_KEY = 'hired_access_token'
+export const TOKEN_EXPIRY_KEY = 'hired_token_expiry'
+
+export function persistToken(token: string | null, expiresIn?: number): void {
+  if (typeof window === 'undefined' || !window.localStorage) return
+  try {
+    if (token) {
+      window.localStorage.setItem(ACCESS_TOKEN_KEY, token)
+      if (typeof expiresIn === 'number' && expiresIn > 0) {
+        const expiresAt = Date.now() + expiresIn * 1000
+        window.localStorage.setItem(TOKEN_EXPIRY_KEY, String(expiresAt))
+      } else {
+        const jwtExp = getJwtExpiry(token)
+        if (jwtExp) {
+          window.localStorage.setItem(TOKEN_EXPIRY_KEY, String(jwtExp * 1000))
+        } else {
+          window.localStorage.removeItem(TOKEN_EXPIRY_KEY)
+        }
+      }
+    } else {
+      window.localStorage.removeItem(ACCESS_TOKEN_KEY)
+      window.localStorage.removeItem(TOKEN_EXPIRY_KEY)
+    }
+  } catch {
+    // Ignore quota errors or restricted contexts
+  }
+}
+
+export function getPersistedToken(): { token: string; expiresAt?: number } | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null
+  try {
+    if (isExplicitlyLoggedOut()) return null
+    const token = window.localStorage.getItem(ACCESS_TOKEN_KEY)
+    if (!token) return null
+    const rawExpiry = window.localStorage.getItem(TOKEN_EXPIRY_KEY)
+    const expiresAt = rawExpiry ? Number(rawExpiry) : undefined
+    return { token, expiresAt }
+  } catch {
+    return null
+  }
+}
+
+export function isTokenExpired(token: string, expiresAt?: number): boolean {
+  if (!token) return true
+  if (typeof expiresAt === 'number' && !isNaN(expiresAt)) {
+    if (Date.now() >= expiresAt - 5000) {
+      return true
+    }
+  }
+  const jwtExp = getJwtExpiry(token)
+  if (typeof jwtExp === 'number') {
+    if (Date.now() >= jwtExp * 1000 - 5000) {
+      return true
+    }
+  }
+  return false
+}
+
 export interface AuthState {
   accessToken: string | null
   admin: AuthAdmin | null
   status: AuthStatus
   sessionExpired: boolean
   setSession: (session: Session) => void
+  setAdmin: (admin: AuthAdmin | null) => void
   clearSession: () => void
   setStatus: (status: AuthStatus) => void
   setSessionExpired: (expired: boolean) => void
 }
 
 let authEpoch = 0
+let activeRestorePromise: Promise<void> | null = null
 
 export function getAuthEpoch(): number {
   return authEpoch
@@ -106,21 +168,54 @@ export function invalidateAuthEpoch(): void {
   authEpoch++
 }
 
+export function setActiveRestorePromise(promise: Promise<void> | null): void {
+  activeRestorePromise = promise
+}
+
+export function getActiveRestorePromise(): Promise<void> | null {
+  return activeRestorePromise
+}
+
 export function getInitialAuthStatus(): AuthStatus {
   if (isExplicitlyLoggedOut() || !hasActiveSessionIndicator()) {
     return 'unauthenticated'
   }
+  const persisted = getPersistedToken()
+  const persistedAdmin = getPersistedAdmin()
+  if (persisted?.token && persistedAdmin && !isTokenExpired(persisted.token, persisted.expiresAt)) {
+    return 'authenticated'
+  }
   return 'checking'
 }
 
+export function getInitialAccessToken(): string | null {
+  if (isExplicitlyLoggedOut() || !hasActiveSessionIndicator()) {
+    return null
+  }
+  const persisted = getPersistedToken()
+  if (persisted?.token && !isTokenExpired(persisted.token, persisted.expiresAt)) {
+    return persisted.token
+  }
+  return null
+}
+
+export function rehydrateAuthStore(): void {
+  useAuthStore.setState({
+    accessToken: getInitialAccessToken(),
+    admin: getPersistedAdmin(),
+    status: getInitialAuthStatus(),
+  })
+}
+
 export const useAuthStore = create<AuthState>((set) => ({
-  accessToken: null,
+  accessToken: getInitialAccessToken(),
   admin: getPersistedAdmin(),
   status: getInitialAuthStatus(),
   sessionExpired: false,
   setSession: (session: Session) => {
     setSessionActive(true)
     persistAdmin(session.admin ?? null)
+    persistToken(session.accessToken, session.expiresIn)
     set({
       accessToken: session.accessToken,
       admin: session.admin ?? null,
@@ -128,10 +223,15 @@ export const useAuthStore = create<AuthState>((set) => ({
       sessionExpired: false,
     })
   },
+  setAdmin: (admin: AuthAdmin | null) => {
+    persistAdmin(admin)
+    set({ admin })
+  },
   clearSession: () => {
     invalidateAuthEpoch()
     setSessionActive(false)
     persistAdmin(null)
+    persistToken(null)
     set({
       accessToken: null,
       admin: null,

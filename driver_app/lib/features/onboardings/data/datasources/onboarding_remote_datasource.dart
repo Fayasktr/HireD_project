@@ -51,22 +51,11 @@ abstract class OnboardingRemoteDataSource {
     String? locality,
   });
 
-  /// Starts a direct S3 upload for the driver profile picture.
-  ///
-  /// `POST /driver/me/profile-picture/upload-url` — requires access token.
-  Future<UploadUrlResultModel> requestProfilePhotoUploadUrl({
   Future<UploadUrlResultModel> requestBankPassbookUploadUrl({
     required String token,
     required String contentType,
   });
 
-  /// Confirms the profile picture object after a successful S3 PUT.
-  ///
-  /// `POST /driver/me/profile-picture/complete` with `{ objectKey }` only.
-  /// Returns the public `profileImageUrl` from the success payload.
-  Future<String?> completeProfilePhotoUpload({
-    required String token,
-    required String objectKey,
   Future<void> completeBankPassbookUpload({
     required String token,
     required String objectKey,
@@ -85,6 +74,23 @@ abstract class OnboardingRemoteDataSource {
 
   Future<Map<String, dynamic>> getBankDetails({
     required String accessToken,
+  });
+
+  /// Starts a direct S3 upload for the driver profile picture.
+  ///
+  /// `POST /driver/me/profile-picture/upload-url` ? requires access token.
+  Future<UploadUrlResultModel> requestProfilePhotoUploadUrl({
+    required String token,
+    required String contentType,
+  });
+
+  /// Confirms the profile picture object after a successful S3 PUT.
+  ///
+  /// `POST /driver/me/profile-picture/complete` with `{ objectKey }` only.
+  /// Returns the public `profileImageUrl` from the success payload.
+  Future<String?> completeProfilePhotoUpload({
+    required String token,
+    required String objectKey,
   });
 
   Future<OnboardingStatusModel> getOnboardingStatus({required String token});
@@ -240,21 +246,12 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
   }
 
   @override
-  Future<UploadUrlResultModel> requestProfilePhotoUploadUrl({
   Future<UploadUrlResultModel> requestBankPassbookUploadUrl({
     required String token,
     required String contentType,
   }) async {
     final decoded = await _sendJson(
       method: 'POST',
-      path: ApiConstants.driverProfilePictureUploadUrl,
-      token: token,
-      body: {'contentType': contentType},
-      fallbackMessage: 'Failed to create profile picture upload URL',
-    );
-    final model = UploadUrlResultModel.fromJson(decoded);
-    if (model.objectKey.isEmpty || model.uploadUrl.isEmpty) {
-      throw const ServerException('Invalid upload URL response');
       path: ApiConstants.onboardingBankPassbookUploadUrl,
       token: token,
       body: {'contentType': contentType},
@@ -271,22 +268,6 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
   }
 
   @override
-  Future<String?> completeProfilePhotoUpload({
-    required String token,
-    required String objectKey,
-  }) async {
-    final decoded = await _sendJson(
-      method: 'POST',
-      path: ApiConstants.driverProfilePictureComplete,
-      token: token,
-      body: {'objectKey': objectKey},
-      fallbackMessage: 'Failed to confirm profile picture upload',
-    );
-    final data = decoded['data'];
-    if (data is Map<String, dynamic>) {
-      return data['profileImageUrl'] as String?;
-    }
-    return null;
   Future<void> completeBankPassbookUpload({
     required String token,
     required String objectKey,
@@ -344,6 +325,44 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
       fallbackMessage:
           'Could not load your bank details. Please try again.',
     );
+  }
+
+  @override
+  Future<UploadUrlResultModel> requestProfilePhotoUploadUrl({
+    required String token,
+    required String contentType,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverProfilePictureUploadUrl,
+      token: token,
+      body: {'contentType': contentType},
+      fallbackMessage: 'Failed to create profile picture upload URL',
+    );
+    final model = UploadUrlResultModel.fromJson(decoded);
+    if (model.objectKey.isEmpty || model.uploadUrl.isEmpty) {
+      throw const ServerException('Invalid upload URL response');
+    }
+    return model;
+  }
+
+  @override
+  Future<String?> completeProfilePhotoUpload({
+    required String token,
+    required String objectKey,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverProfilePictureComplete,
+      token: token,
+      body: {'objectKey': objectKey},
+      fallbackMessage: 'Failed to confirm profile picture upload',
+    );
+    final data = decoded['data'];
+    if (data is Map<String, dynamic>) {
+      return data['profileImageUrl'] as String?;
+    }
+    return null;
   }
 
   @override

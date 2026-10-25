@@ -22,6 +22,7 @@ class _FakeLocal implements OnboardingLocalDataSource {
     this.profilePictureUploaded = false,
     this.vehicleSaved = false,
     this.locationSaved = false,
+    this.bankSaved = false,
   });
 
   bool loggedIn;
@@ -31,6 +32,7 @@ class _FakeLocal implements OnboardingLocalDataSource {
   bool profilePictureUploaded;
   bool vehicleSaved;
   bool locationSaved;
+  bool bankSaved;
   final Map<DocumentType, bool> documents = {
     for (final type in DocumentType.values) type: false,
   };
@@ -89,6 +91,24 @@ class _FakeLocal implements OnboardingLocalDataSource {
       locationSaved = value;
 
   @override
+  Future<bool> isBankDetailsSaved() async => bankSaved;
+
+  @override
+  Future<void> setBankDetailsSaved({required bool value}) async =>
+      bankSaved = value;
+
+  @override
+  Future<void> clearOnboardingProgressFlags() async {
+    vehicleSaved = false;
+    locationSaved = false;
+    bankSaved = false;
+    profilePictureUploaded = false;
+    for (final type in DocumentType.values) {
+      documents[type] = false;
+    }
+  }
+
+  @override
   Future<bool> isDocumentUploaded(DocumentType type) async =>
       documents[type] ?? false;
 
@@ -119,6 +139,7 @@ class _FakeLocal implements OnboardingLocalDataSource {
     profilePictureUploaded = false;
     vehicleSaved = false;
     locationSaved = false;
+    bankSaved = false;
   }
 }
 

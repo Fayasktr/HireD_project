@@ -29,13 +29,14 @@ abstract class OnboardingLocalDataSource implements OnboardingTokenRepository {
 
   Future<void> setOperatingLocationSaved({required bool value});
 
+  Future<bool> isBankDetailsSaved();
+
+  Future<void> setBankDetailsSaved({required bool value});
+
   /// `true` after the mandatory onboarding profile selfie was uploaded.
   Future<bool> isProfilePictureUploaded();
 
   Future<void> setProfilePictureUploaded({required bool value});
-  Future<bool> isBankDetailsSaved();
-
-  Future<void> setBankDetailsSaved({required bool value});
 
   Future<bool> isLogged();
 
@@ -121,18 +122,20 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
       _storage.writeBool(StorageKeys.operatingLocationSaved, value);
 
   @override
-  Future<bool> isProfilePictureUploaded() =>
-      _storage.readBool(_didProfileUpdatedKey);
-
-  @override
-  Future<void> setProfilePictureUploaded({required bool value}) =>
-      _storage.writeBool(_didProfileUpdatedKey, value);
   Future<bool> isBankDetailsSaved() =>
       _storage.readBool(StorageKeys.bankDetailsSaved);
 
   @override
   Future<void> setBankDetailsSaved({required bool value}) =>
       _storage.writeBool(StorageKeys.bankDetailsSaved, value);
+
+  @override
+  Future<bool> isProfilePictureUploaded() =>
+      _storage.readBool(_didProfileUpdatedKey);
+
+  @override
+  Future<void> setProfilePictureUploaded({required bool value}) =>
+      _storage.writeBool(_didProfileUpdatedKey, value);
 
   @override
   Future<bool> isLogged() => tokens.isLogged();
@@ -188,6 +191,7 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
     await setVehicleDetailsSaved(value: false);
     await setOperatingLocationSaved(value: false);
     await setBankDetailsSaved(value: false);
+    await setProfilePictureUploaded(value: false);
     for (final type in DocumentType.values) {
       await setDocumentUploaded(type, value: false);
     }
@@ -207,12 +211,6 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
   Future<void> clearSession() async {
     await tokens.clearAllTokens();
     await setOnboardingCompleted(value: false);
-    await setVehicleDetailsSaved(value: false);
-    await setOperatingLocationSaved(value: false);
-    await setProfilePictureUploaded(value: false);
-    for (final type in DocumentType.values) {
-      await setDocumentUploaded(type, value: false);
-    }
     await clearOnboardingProgressFlags();
   }
 

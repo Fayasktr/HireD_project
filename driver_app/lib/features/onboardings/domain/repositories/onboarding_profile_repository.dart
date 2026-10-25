@@ -5,8 +5,7 @@ import 'package:driver_app/features/onboardings/domain/entities/picked_document_
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_details.dart';
 import 'package:fpdart/fpdart.dart';
 
-/// Saves early onboarding profile steps (photo, vehicle, then preferred location).
-/// Saves early onboarding profile steps (vehicle, location, then bank).
+/// Saves early onboarding profile steps (photo, vehicle, location, then bank).
 abstract class OnboardingProfileRepository {
   /// Uploads the driver selfie and marks [didProfileUpdated] locally on success.
   Future<Either<Failure, Unit>> uploadProfilePicture(PickedDocumentImage image);

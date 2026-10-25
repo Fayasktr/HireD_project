@@ -15,6 +15,7 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
   OperatingLocation? lastLocation;
   Either<Failure, Unit> vehicleResult = const Right(unit);
   Either<Failure, Unit> locationResult = const Right(unit);
+  bool bankSaved = false;
   bool profileUploaded = false;
 
   @override
@@ -33,7 +34,6 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
 
   @override
   Future<String?> readDriverName() async => null;
-  bool bankSaved = false;
 
   @override
   Future<Either<Failure, Unit>> saveVehicleDetails(

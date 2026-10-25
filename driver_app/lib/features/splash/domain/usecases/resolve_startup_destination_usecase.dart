@@ -13,7 +13,6 @@ import 'package:driver_app/features/splash/domain/entities/startup_destination.d
 /// - Not logged in and no onboarding token → sign-in
 /// - Onboarding token present (register or pending login) → status API / flags
 /// - Pending onboarding without [didProfileUpdated] → profile picture
-/// - Logged in with completed onboarding → home
 /// - Onboarding token + docs submitted but [bankDetailsSaved] false → bank
 /// - Logged in, [onboardingCompleted], no onboarding token → home
 /// - Logged in with access token only → home
@@ -74,7 +73,6 @@ class ResolveStartupDestinationUseCase {
   }
 
   Future<StartupDestination> _fromStatus(OnboardingStatus status) async {
-    // After submit: waiting / rejected / active — always home.
     // After submit: waiting / rejected / active — home only once bank is saved.
     // Rejected docs are re-uploaded from Profile, not the onboarding flow.
     if (status.shouldShowHomeShell) {

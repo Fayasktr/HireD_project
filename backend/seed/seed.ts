@@ -54,16 +54,39 @@ async function ensureDriver(
   },
   passwordHash: string
 ) {
-  return prisma.driver.upsert({
-    where: { driverCode: input.driverCode },
-    // Re-runs retain a developer's local password while keeping fixture status usable.
-    update: { status: input.status },
-    create: {
-      driverCode: input.driverCode, fullName: input.name,
+  // find existing driver by code or phone
+  const existing = await prisma.driver.findFirst({
+    where: {
+      OR: [
+        { driverCode: input.driverCode },
+        { phone: input.phone },
+      ],
+    },
+  });
+
+  if (existing) {
+    return prisma.driver.update({
+      where: { id: existing.id },
+      data: {
+        driverCode: input.driverCode,
+        fullName: input.name,
+        status: input.status,
+      },
+    });
+  }
+
+  return prisma.driver.create({
+    data: {
+      driverCode: input.driverCode,
+      fullName: input.name,
       email: `${input.driverCode.toLowerCase()}@${demoDomain}`,
-      phone: input.phone, passwordHash, district: input.district,
-      vehicleType: input.vehicleType, vehicleNumber: input.vehicleNumber,
-      vehicleModel: input.vehicleModel, status: input.status,
+      phone: input.phone,
+      passwordHash,
+      district: input.district,
+      vehicleType: input.vehicleType,
+      vehicleNumber: input.vehicleNumber,
+      vehicleModel: input.vehicleModel,
+      status: input.status,
     },
   });
 }

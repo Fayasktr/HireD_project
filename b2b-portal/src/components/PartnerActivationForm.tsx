@@ -228,13 +228,9 @@ export const PartnerActivationForm: React.FC = () => {
               <div className="mobile-brand-logo">
                 <HeaderLogo />
               </div>
-              <h2 className="card-title">
-                <span className="title-desktop">Welcome, HireD Partner</span>
-                <span className="title-mobile">Welcome back</span>
-              </h2>
+              <h2 className="card-title">Welcome, HireD Partner</h2>
               <p className="card-subtitle">
-                <span className="subtitle-desktop">Enter your credentials to access your B2B partner portal operations.</span>
-                <span className="subtitle-mobile">Sign in to your HireD Partner account</span>
+                Enter your credentials to access your B2B partner portal operations.
               </p>
             </header>
 
@@ -300,17 +296,9 @@ export const PartnerActivationForm: React.FC = () => {
               </Button>
             </form>
 
-            <div className="card-divider-wrap">
-              <div className="card-divider-or" role="separator">
-                <span className="card-divider-line" />
-                <span className="card-divider-text">OR</span>
-                <span className="card-divider-line" />
-              </div>
-            </div>
-
             {/* Info Notice */}
             <InfoNotice
-              icon={<ShieldCheck size={15} />}
+              icon={<ShieldCheck size={16} className="text-[#6F2794] shrink-0" />}
               className="partner-security-notice"
             >
               Secure B2B Portal access. Authorized partner personnel only.

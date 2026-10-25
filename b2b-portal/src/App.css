@@ -11,14 +11,14 @@
   justify-content: center;
   align-items: center;
   background-color: #F8FAFC;
-  background-image: url('/desktop-hero-bg.jpg');
+  background-image: linear-gradient(110deg, rgba(255, 255, 255, 0.70) 0%, rgba(248, 250, 252, 0.40) 38%, rgba(255, 255, 255, 0.08) 65%), url('/chauffeur-pickup.webp');
   background-size: cover;
-  background-position: center bottom;
+  background-position: left 22% bottom;
   background-repeat: no-repeat;
   position: relative;
   overflow: hidden;
   /* Screen-height fit: strictly non-scrollable on desktop */
-  padding: 24px clamp(28px, 4.5vw, 64px);
+  padding: 32px clamp(32px, 5vw, 84px);
   box-sizing: border-box;
 }
 
@@ -28,13 +28,13 @@
 
 .portal-grid-container {
   width: 100%;
-  max-width: 1240px;
+  max-width: 1320px;
   min-height: 620px;
   height: auto;
   max-height: 94vh;
   display: grid;
-  grid-template-columns: minmax(460px, 1.18fr) minmax(380px, 440px);
-  gap: clamp(28px, 4vw, 56px);
+  grid-template-columns: minmax(480px, 1.25fr) minmax(380px, 440px);
+  gap: clamp(32px, 5vw, 68px);
   align-items: center;
   justify-content: space-between;
   margin: 0 auto;
@@ -46,14 +46,12 @@
   position: relative;
   overflow: visible;
   box-sizing: border-box;
-  z-index: 1;
+  z-index: 2;
 }
 
-/* Hide mobile-only layout on desktop/tablet */
-.mobile-layout {
+.portal-mobile-footer {
   display: none !important;
 }
-
 
 /* ==========================================================================
    LEFT COLUMN - HERO & FEATURES
@@ -62,14 +60,15 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
+  align-items: flex-start;
   height: auto;
   max-height: none;
   padding: 0;
   box-sizing: border-box;
   width: 100%;
-  max-width: 480px;
+  max-width: 520px;
   position: relative;
-  min-height: 520px;
+  z-index: 2;
 }
 
 .hero-content {
@@ -81,41 +80,64 @@
   z-index: 2;
 }
 
+.hero-header {
+  width: 100%;
+}
+
+.hero-header-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+}
+
 /* Brand Logo */
 .brand-logo-card {
   display: inline-flex;
   align-items: center;
-  background: var(--color-bg-surface);
-  padding: 6px 16px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-  box-shadow: 0 4px 12px -3px rgba(15, 23, 42, 0.04);
-  margin-bottom: 20px;
+  justify-content: center;
+  background: #FFFFFF;
+  padding: 8px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  box-shadow: 0 4px 14px -3px rgba(15, 23, 42, 0.06);
+  margin-bottom: 24px;
+  width: fit-content;
   transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .brand-logo-card:hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 6px 18px -4px rgba(15, 23, 42, 0.1);
 }
 
-.brand-logo-img {
-  height: 32px;
-  width: auto;
-  max-width: 125px;
-  object-fit: contain;
-  display: block;
+.brand-logo-text {
+  font-family: var(--font-heading);
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.logo-text-hire {
+  color: #0F172A;
+}
+
+.logo-text-d {
+  color: #6F2794;
 }
 
 /* Headings */
 .hero-heading {
   font-family: var(--font-heading);
-  font-size: clamp(32px, 3.2vw, 44px);
+  font-size: clamp(34px, 3.4vw, 48px);
   font-weight: 800;
   line-height: 1.14;
   letter-spacing: -0.03em;
-  color: var(--color-text-dark);
-  margin-bottom: 12px;
+  color: #0F172A;
+  margin-bottom: 14px;
 }
 
 .hero-br-desktop {
@@ -123,7 +145,8 @@
 }
 
 .hero-heading-highlight {
-  background: linear-gradient(135deg, #3B50F0 0%, #6366F1 50%, #4F46E5 100%);
+  color: #6F2794;
+  background: linear-gradient(135deg, #6F2794 0%, #9D4EDD 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -131,69 +154,51 @@
 }
 
 .hero-subheading {
-  font-size: 14.5px;
+  font-size: 15px;
   line-height: 1.5;
-  color: var(--color-text-muted);
+  color: #475569;
   max-width: 440px;
-  margin-bottom: 12px;
+  margin-bottom: 24px;
 }
 
 /* ==========================================================================
-   FEATURE BADGES (Desktop 3-pills matching media_1792243114884.jpg)
+   FEATURE HIGHLIGHT BADGES
    ========================================================================== */
 .hero-feature-badges {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 18px;
+  gap: 16px;
+  margin-top: 8px;
   width: 100%;
-  max-width: 320px;
+  max-width: 420px;
   position: relative;
   z-index: 2;
 }
 
-.feature-badge-item {
+.feature-badge-row {
   display: flex;
   align-items: center;
   gap: 14px;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  border-radius: 16px;
-  padding: 10px 16px;
-  box-shadow: 0 4px 18px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.02);
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+  background: transparent;
 }
 
-.feature-badge-item:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 22px -4px rgba(15, 23, 42, 0.08);
-}
-
-.badge-icon-box {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
+.badge-icon-circle {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: 50%;
+  background: #F3E8FA;
+  color: #6F2794;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: transform var(--transition-fast), background-color var(--transition-fast);
 }
 
-.badge-icon-blue {
-  background: rgba(59, 80, 240, 0.1);
-  color: #3B50F0;
-}
-
-.badge-icon-indigo {
-  background: rgba(99, 102, 241, 0.1);
-  color: #6366F1;
-}
-
-.badge-icon-green {
-  background: rgba(16, 185, 129, 0.1);
-  color: #10B981;
+.feature-badge-row:hover .badge-icon-circle {
+  transform: scale(1.06);
+  background: #EBD6F5;
 }
 
 .badge-text-box {
@@ -204,7 +209,7 @@
 
 .badge-title {
   font-family: var(--font-heading);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
   color: #0F172A;
   margin: 0 0 2px;
@@ -212,195 +217,11 @@
 }
 
 .badge-subtitle {
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: #64748B;
   margin: 0;
   line-height: 1.35;
 }
-
-/* Responsive Card Title & Subtitle Switching */
-.title-desktop,
-.subtitle-desktop {
-  display: inline;
-}
-
-.title-mobile,
-.subtitle-mobile {
-  display: none !important;
-}
-
-/* Default Desktop: Hide divider, show security notice */
-.card-divider-wrap {
-  display: none !important;
-}
-
-.partner-security-notice {
-  display: flex !important;
-  align-items: center;
-  gap: 10px;
-  background: #F1F5F9;
-  border: 1px solid #E2E8F0;
-  border-radius: 12px;
-  padding: 12px 14px;
-  font-size: 12px;
-  color: #475569;
-  line-height: 1.4;
-  margin-top: 14px;
-  text-align: left;
-}
-
-/* ==========================================================================
-   CURVY SNAKE DRIVER ROADMAP (Downward flow for all screens)
-   ========================================================================== */
-.snake-roadmap-container {
-  position: relative;
-  width: 340px;
-  max-width: 100%;
-  height: 216px;
-  margin-bottom: 24px;
-  /* Standard 24px gap under 8pt spatial theory directly above car illustration */
-}
-
-.snake-road-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 0;
-}
-
-/* Floating Milestone Cards along the curve */
-.snake-milestone {
-  position: absolute;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(226, 232, 240, 0.85);
-  border-radius: var(--radius-md);
-  box-shadow: 0 4px 14px -3px rgba(15, 23, 42, 0.05);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  z-index: 1;
-  transition: all var(--transition-fast);
-  cursor: default;
-}
-
-.snake-milestone:hover {
-  transform: translateY(-2px);
-  border-color: rgba(59, 80, 240, 0.35);
-  box-shadow: 0 6px 20px -3px rgba(59, 80, 240, 0.18);
-  background: #FFFFFF;
-}
-
-/* Positions anchored along the downward curve */
-.snake-milestone-1 {
-  top: 5px;
-  left: 3px;
-}
-
-.snake-milestone-2 {
-  top: 83px;
-  left: 154px;
-}
-
-.snake-milestone-3 {
-  top: 161px;
-  left: 13px;
-}
-
-/* Milestone Nodes */
-.milestone-node {
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform var(--transition-fast);
-}
-
-.snake-milestone:hover .milestone-node {
-  transform: scale(1.12);
-}
-
-.milestone-node-start {
-  background: linear-gradient(135deg, #EEF2FF 0%, #E0E7FF 100%);
-  border: 1.5px solid #3B50F0;
-  color: #3B50F0;
-  box-shadow: 0 0 0 2px rgba(59, 80, 240, 0.15);
-}
-
-.milestone-node-mid {
-  background: linear-gradient(135deg, #EEF2FF 0%, #E0E7FF 100%);
-  border: 1.5px solid #6366F1;
-  color: #4F46E5;
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
-}
-
-.milestone-node-dest {
-  background: linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%);
-  border: 1.5px solid #10B981;
-  color: #059669;
-  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.15);
-}
-
-/* Milestone Typography */
-.milestone-text {
-  display: flex;
-  flex-direction: column;
-}
-
-.milestone-title {
-  font-family: var(--font-heading);
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--color-text-dark);
-  line-height: 1.2;
-  margin-bottom: 1px;
-  white-space: nowrap;
-  transition: color var(--transition-fast);
-}
-
-.snake-milestone:hover .milestone-title {
-  color: var(--color-primary);
-}
-
-.milestone-desc {
-  font-size: 10px;
-  color: var(--color-text-muted);
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-
-
-
-
-/* Ambient Blended Desktop Hero Background Artwork */
-.desktop-hero-bg-art {
-  position: absolute;
-  right: -55px;
-  bottom: -20px;
-  width: 540px;
-  max-width: 130%;
-  pointer-events: none;
-  z-index: 1;
-  overflow: visible;
-  opacity: 0.96;
-}
-
-.desktop-hero-bg-img {
-  width: 100%;
-  height: auto;
-  display: block;
-  object-fit: contain;
-  filter: drop-shadow(0 15px 35px rgba(59, 80, 240, 0.05));
-}
-
 
 /* ==========================================================================
    RIGHT COLUMN - LOGIN FORM CARD
@@ -416,12 +237,14 @@
   width: 100%;
   max-width: 440px;
   background: #FFFFFF;
-  border-radius: 24px;
-  border: 1px solid rgba(226, 232, 240, 0.85);
-  box-shadow: 0 20px 48px -8px rgba(15, 23, 42, 0.08), 0 4px 16px -2px rgba(15, 23, 42, 0.03);
-  padding: clamp(30px, 3.2vw, 38px) clamp(28px, 2.8vw, 34px);
+  border-radius: 20px;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 20px 48px -10px rgba(15, 23, 42, 0.08), 0 4px 16px -2px rgba(15, 23, 42, 0.03);
+  padding: 34px 34px 28px;
   box-sizing: border-box;
   transition: box-shadow var(--transition-smooth);
+  position: relative;
+  z-index: 3;
 }
 
 .activation-card:hover {
@@ -510,8 +333,8 @@
 }
 
 .input-wrapper:hover:not(.input-has-error):not(:focus-within) {
-  border-color: rgba(59, 80, 240, 0.6);
-  box-shadow: 0 0 0 2px rgba(59, 80, 240, 0.08);
+  border-color: rgba(111, 39, 148, 0.45);
+  box-shadow: 0 0 0 2px rgba(111, 39, 148, 0.08);
 }
 
 .input-wrapper:focus-within {
@@ -751,16 +574,22 @@
   display: none !important;
 }
 
-/* Reusable Info Notice - Soft Trust Badge */
+/* Reusable Info Notice & Security Notice - Soft Trust Badge */
+.partner-security-notice,
 .ui-info-notice {
-  display: flex;
+  display: flex !important;
   align-items: center;
   gap: 10px;
-  background: #F8FAFC;
-  border: 1px solid #E2E8F0;
-  border-radius: var(--radius-md);
-  padding: 10px 14px;
-  margin-bottom: 16px;
+  background: #FBF8FD !important;
+  border: 1px solid #E9D5F5 !important;
+  border-radius: 12px !important;
+  padding: 10px 14px !important;
+  font-size: 12px !important;
+  color: #475569 !important;
+  line-height: 1.4 !important;
+  margin-top: 16px !important;
+  margin-bottom: 16px !important;
+  text-align: left;
 }
 
 .ui-info-notice-icon {
@@ -768,16 +597,16 @@
   height: 24px;
   min-width: 24px;
   border-radius: var(--radius-sm);
-  background: rgba(59, 80, 240, 0.08);
+  background: rgba(111, 39, 148, 0.08);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-primary);
+  color: #6F2794;
 }
 
 .ui-info-notice-content {
   font-size: 12px;
-  color: var(--color-text-muted);
+  color: #475569;
   line-height: 1.4;
 }
 
@@ -836,45 +665,50 @@
 /* ==========================================================================
    RESPONSIVE MEDIA QUERIES (Redesigned for 1024px & Below)
    ========================================================================== */
-@media (min-width: 769px) and (max-width: 1024px) {
+/* ==========================================================================
+   TABLET ADAPTIVE LAYOUT (768px - 1024px)
+   Supports: 1024×768 (Landscape), 900×800 (Mid-Tablet), 768×1024 (Portrait)
+   ========================================================================== */
+@media (min-width: 768px) and (max-width: 1024px) {
 
-  /* 2 words in a row for screens < 1025px */
+  /* Fluid line breaks for tablet */
   .hero-br-desktop {
     display: none !important;
   }
 
-  /* Maintain Desktop/Tablet Viewport Fit with Natural Fallback */
+  /* Tablet Viewport Container */
   .portal-app-wrapper {
     min-height: 100vh;
     height: auto;
+    max-height: none;
     overflow-y: auto;
-    padding: 24px 20px;
+    overflow-x: hidden;
+    padding: clamp(20px, 3vh, 32px) clamp(18px, 2.8vw, 32px);
     display: flex;
     justify-content: center;
     align-items: center;
+    box-sizing: border-box;
+    background-image: linear-gradient(110deg, rgba(255, 255, 255, 0.74) 0%, rgba(248, 250, 252, 0.44) 40%, rgba(255, 255, 255, 0.10) 68%), url('/chauffeur-pickup.webp');
+    background-size: cover;
+    background-position: left 20% bottom;
+    background-repeat: no-repeat;
   }
 
-  /* Two-column side-by-side: Hero on Left, Form on Right */
+  /* Two-column responsive grid */
   .portal-grid-container {
     width: 100%;
-    max-width: 960px;
+    max-width: 980px;
     height: auto;
     max-height: none;
-    grid-template-columns: 1.05fr 0.95fr;
-    gap: 28px;
+    grid-template-columns: minmax(0, 1.08fr) minmax(320px, 390px);
+    gap: clamp(16px, 2.5vw, 32px);
     align-items: center;
+    justify-content: space-between;
     margin: 0 auto;
+    padding: 0;
   }
 
-  /* Flow divider kept subtle behind the form */
-  .portal-flow-divider {
-    display: block;
-    left: 42%;
-    width: 58%;
-    opacity: 0.45;
-  }
-
-  /* Left Column: Hero Features strictly left-aligned with natural vertical flow */
+  /* Left Column: Hero Features */
   .hero-section {
     height: auto;
     max-height: none;
@@ -884,7 +718,8 @@
     align-items: flex-start;
     text-align: left;
     padding: 0;
-    gap: 0;
+    width: 100%;
+    max-width: 480px;
   }
 
   .hero-content {
@@ -895,131 +730,137 @@
     flex-direction: column;
   }
 
-  .brand-logo-card {
-    padding: 5px 14px;
-    margin-bottom: 12px;
+  .hero-header {
+    width: 100%;
   }
 
-  .brand-logo-img {
-    height: 28px;
-    max-width: 115px;
+  .hero-header-text {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .brand-logo-card {
+    padding: 6px 14px;
+    margin-bottom: clamp(10px, 1.8vh, 16px);
+    border-radius: 10px;
+  }
+
+  .brand-logo-text {
+    font-size: 19px;
   }
 
   .hero-heading {
-    font-size: clamp(23px, 2.7vw, 29px);
-    line-height: 1.15;
+    font-size: clamp(23px, 2.8vw, 30px);
+    line-height: 1.18;
+    letter-spacing: -0.025em;
     text-align: left;
-    margin-bottom: 8px;
+    margin-bottom: clamp(6px, 1.2vh, 10px);
   }
 
   .hero-subheading {
-    font-size: 13px;
+    font-size: clamp(12.5px, 1.4vw, 13.5px);
     line-height: 1.45;
     text-align: left;
-    max-width: 360px;
-    margin-bottom: 16px;
+    max-width: 380px;
+    margin-bottom: clamp(14px, 2vh, 20px);
+    color: var(--color-text-body);
   }
 
-  .snake-roadmap-container {
-    width: 340px;
-    max-width: 100%;
-    height: 216px;
-    margin-bottom: 24px;
-    /* Standard 24px gap under 8pt spatial theory directly above car illustration */
-    position: relative;
+  /* Feature highlights adapted for tablet */
+  .hero-feature-badges {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(10px, 1.5vh, 14px);
+    margin-top: 4px;
+    width: 100%;
+    max-width: 380px;
   }
 
-  .snake-milestone {
-    padding: 4px 8px;
-    gap: 6px;
-    position: absolute;
+  .feature-badge-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
   }
 
-  /* Milestone 1: Top-Left (Real-Time Visibility) */
-  .snake-milestone-1 {
-    top: 5px;
-    left: 3px;
-    bottom: auto;
-    right: auto;
+  .badge-icon-circle {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    border-radius: 50%;
+    background: #F3E8FA;
+    color: #6F2794;
   }
 
-  /* Milestone 2: Middle-Right (Faster Coordination) */
-  .snake-milestone-2 {
-    top: 83px;
-    left: 154px;
-    bottom: auto;
-    right: auto;
+  .badge-title {
+    font-size: 13px;
+    margin-bottom: 1px;
+    line-height: 1.2;
   }
 
-  /* Milestone 3: Bottom-Left (Secure & Reliable) */
-  .snake-milestone-3 {
-    top: 161px;
-    left: 13px;
-    bottom: auto;
-    right: auto;
+  .badge-subtitle {
+    font-size: 11.5px;
+    line-height: 1.3;
   }
 
-  .milestone-node {
-    width: 22px;
-    height: 22px;
-    min-width: 22px;
-  }
-
-  .milestone-title {
-    font-size: 10.5px;
-  }
-
-  .milestone-desc {
-    font-size: 9px;
-  }
-
-  /* Ambient Hero Background on tablet */
-  .desktop-hero-bg-art {
-    right: -30px;
-    bottom: -15px;
-    width: 440px;
-  }
-
-  /* Right Column: Login Form Card on the right side */
+  /* Right Column: Login Card */
   .activation-card-container {
     width: 100%;
     display: flex;
-    justify-content: center;
+    justify-content: flex-end;
+    align-items: center;
   }
 
   .activation-card {
+    width: 100%;
     max-width: 390px;
-    padding: 24px 22px 20px;
-    border-radius: var(--radius-lg);
+    padding: clamp(22px, 2.8vw, 28px) clamp(20px, 2.5vw, 26px) clamp(18px, 2.2vw, 24px);
+    border-radius: 18px;
+    box-shadow: 0 16px 40px -8px rgba(15, 23, 42, 0.08);
   }
 
   .card-header {
-    margin-bottom: 14px;
+    margin-bottom: 16px;
   }
 
   .card-title {
-    font-size: 21px;
+    font-size: 22px;
+    letter-spacing: -0.02em;
     margin-bottom: 4px;
+    line-height: 1.2;
   }
 
   .card-subtitle {
     font-size: 12.5px;
     line-height: 1.4;
+    margin-bottom: 0;
   }
 
   .activation-form {
-    gap: 12px;
+    gap: 14px;
+  }
+
+  .form-label-row {
+    margin-bottom: 5px;
   }
 
   .form-label {
+    font-size: 12.5px;
+  }
+
+  .forgot-password-link {
     font-size: 12px;
-    margin-bottom: 4px;
+  }
+
+  .input-wrapper {
+    border-radius: 10px;
   }
 
   .form-input {
-    height: 38px;
-    padding: 8px 34px 8px 36px;
-    font-size: 13px;
+    height: 42px;
+    padding: 8px 36px 8px 38px;
+    font-size: 13.5px;
   }
 
   .input-prefix-icon {
@@ -1027,736 +868,421 @@
   }
 
   .btn {
-    height: 40px;
+    height: 44px;
     font-size: 14px;
+    border-radius: 10px;
   }
 
-  .card-divider-line {
-    margin: 12px auto 10px;
+  .btn-primary {
+    margin-top: 2px;
   }
 
+  .partner-security-notice,
   .ui-info-notice {
-    padding: 8px 10px;
-    margin-bottom: 12px;
-    gap: 8px;
+    padding: 8px 12px !important;
+    font-size: 11.5px !important;
+    margin-top: 12px !important;
+    margin-bottom: 12px !important;
+    border-radius: 10px !important;
+    gap: 8px !important;
   }
 
-  .ui-info-notice-icon {
-    width: 20px;
-    height: 20px;
-    min-width: 20px;
-  }
-
-  .ui-info-notice-content {
-    font-size: 11.5px;
+  .card-footer {
+    margin-top: 2px;
   }
 
   .legal-disclaimer {
-    font-size: 10.5px;
-  }
-}
-
-/* ==========================================================================
-   MOBILE PHONES (< 440px)
-   ========================================================================== */
-@media (max-width: 439px) {
-  .portal-app-wrapper {
-    height: auto;
-    min-height: 100vh;
-    min-height: 100dvh;
-    max-height: none;
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding: 12px 16px 20px;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: center;
-    box-sizing: border-box;
-    background: linear-gradient(180deg, #F0F7FF 0%, #F8FAFC 45%, #EFF6FF 100%);
-  }
-
-  .portal-flow-divider {
-    display: none;
-  }
-
-  /* Desktop Grid completely hidden on mobile (< 769px) */
-  .desktop-layout {
-    display: none !important;
-  }
-
-  /* Mobile text switches */
-  .mobile-only-text {
-    display: inline !important;
-  }
-
-  .desktop-only-text {
-    display: none !important;
-  }
-
-  /* Dedicated Mobile Flow - Consistent spacing on all screen heights */
-  .mobile-layout {
-    display: flex !important;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: flex-start;
-    width: 100%;
-    max-width: 410px;
-    margin: 0 auto;
-    gap: 12px;
-    flex-shrink: 0;
-    position: relative;
-  }
-
-  /* 1. TOP BLOCK: HeroHeader with Top-Right Illustration */
-  .mobile-layout .hero-header {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    text-align: left;
-    width: 100%;
-    padding: 0 4px;
-    position: relative;
-  }
-
-  /* Top-Right Vehicle Fleet Hero Graphic (WebP) */
-  .mobile-hero-illustration {
-    display: block !important;
-    position: absolute;
-    top: -12px;
-    right: -16px;
-    width: 230px;
-    height: 210px;
-    pointer-events: none;
-    z-index: 1;
-  }
-
-  .mobile-hero-fleet-img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    object-position: right top;
-  }
-
-  .mobile-layout .hero-header-text {
-    position: relative;
-    z-index: 2;
-    max-width: 62%;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    text-align: left;
-  }
-
-  .mobile-layout .hero-header .brand-logo-card {
-    display: inline-flex;
-    padding: 6px 16px;
-    margin-bottom: 12px;
-    border-radius: 12px;
-    background: #FFFFFF;
-    border: 1px solid rgba(226, 232, 240, 0.9);
-    box-shadow: 0 4px 14px -2px rgba(15, 23, 42, 0.05);
-  }
-
-  .mobile-layout .hero-header .brand-logo-img {
-    height: 26px;
-    width: auto;
-    display: block;
-  }
-
-  /* Hero Headline matching mockup */
-  .mobile-layout .hero-heading {
-    font-size: 26px;
-    line-height: 1.15;
-    text-align: left;
-    margin-bottom: 6px;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    color: #0F172A;
-  }
-
-  .mobile-layout .hero-heading .hero-heading-highlight {
-    color: #3B50F0;
-    font-weight: 800;
-  }
-
-  .mobile-layout .hero-subheading {
-    font-size: 12.5px;
-    line-height: 1.45;
-    text-align: left;
-    max-width: 210px;
-    margin-bottom: 0;
-    color: #64748B;
-  }
-
-  /* Hide road elements and desktop badges on mobile */
-  .snake-roadmap-container,
-  .hero-feature-badges,
-  .mobile-snake-wrap {
-    display: none !important;
-  }
-
-  .title-desktop,
-  .subtitle-desktop {
-    display: none !important;
-  }
-
-  .title-mobile,
-  .subtitle-mobile {
-    display: inline !important;
-  }
-
-  /* 2. MIDDLE BLOCK: Login Form Card matching mockup */
-  .mobile-form-container {
-    width: 100%;
-    display: flex;
-    justify-content: center;
-    margin: 0;
-    position: relative;
-    z-index: 3;
-  }
-
-  .mobile-form-container .activation-card-container {
-    width: 100%;
-    margin: 0;
-    display: flex;
-    justify-content: center;
-  }
-
-  .mobile-form-container .activation-card {
-    width: 100%;
-    max-width: 100%;
-    padding: 22px 20px 18px;
-    border-radius: 24px;
-    background: #FFFFFF;
-    border: 1px solid rgba(226, 232, 240, 0.9);
-    box-shadow: 0 10px 30px -4px rgba(15, 23, 42, 0.07), 0 4px 12px -2px rgba(15, 23, 42, 0.04);
-  }
-
-  /* Prevent duplicate brand logo inside form card on mobile */
-  .mobile-form-container .mobile-brand-logo {
-    display: none !important;
-  }
-
-  .mobile-form-container .card-header {
-    margin-bottom: 14px;
-    text-align: left;
-  }
-
-  /* Welcome back title matching mockup */
-  .mobile-form-container .card-title {
-    font-family: var(--font-heading);
-    font-size: 23px;
-    font-weight: 800;
-    color: #0F172A;
-    letter-spacing: -0.025em;
-    margin-bottom: 3px;
-    line-height: 1.2;
-  }
-
-  /* Sign in to your HireD Partner account */
-  .mobile-form-container .card-subtitle,
-  .card-subtitle {
-    font-size: 13px;
-    font-weight: 400;
-    color: #64748B;
+    font-size: 11px;
     line-height: 1.4;
-    margin-bottom: 0;
-    display: block !important;
-  }
-
-  .mobile-form-container .activation-form {
-    gap: 11px;
-  }
-
-  .mobile-form-container .form-group {
-    margin-bottom: 0;
-  }
-
-  .mobile-form-container .form-label {
-    font-size: 13px;
-    font-weight: 600;
-    color: #0F172A;
-    margin-bottom: 4px;
-    display: block;
-  }
-
-  .mobile-form-container .forgot-password-link {
-    font-size: 12.5px;
-    font-weight: 500;
-    color: #3B50F0;
-    text-decoration: none;
-  }
-
-  .mobile-form-container .form-input {
-    height: 42px;
-    border: 1.5px solid #E2E8F0;
-    border-radius: 10px;
-    font-size: 13.5px;
-    padding: 8px 34px 8px 36px;
-    background: #FFFFFF;
-    color: #0F172A;
-  }
-
-  .mobile-form-container .form-input:focus {
-    border-color: #3B50F0;
-    box-shadow: 0 0 0 3px rgba(59, 80, 240, 0.12);
-    outline: none;
-  }
-
-  .mobile-form-container .input-prefix-icon {
-    left: 11px;
-    color: #94A3B8;
-  }
-
-  .mobile-form-container .input-suffix-icon {
-    right: 11px;
-  }
-
-  .mobile-form-container .btn-toggle-password {
-    color: #94A3B8;
-  }
-
-  .mobile-form-container .btn {
-    height: 44px;
-    background: #3B50F0;
-    border-radius: 10px;
-    font-size: 14.5px;
-    font-weight: 600;
-    color: #FFFFFF;
-    margin-top: 3px;
-    box-shadow: 0 4px 14px -2px rgba(59, 80, 240, 0.35);
-  }
-
-  /* Hide security notice section on mobile screens (< 769px) */
-  .partner-security-notice,
-  .mobile-form-container .ui-info-notice,
-  .ui-info-notice {
-    display: none !important;
-  }
-
-  /* OR Divider matching mockup */
-  .mobile-form-container .card-divider-wrap {
-    width: 100%;
-    margin: 14px 0 12px;
-  }
-
-  .mobile-form-container .card-divider-or {
-    display: flex;
-    align-items: center;
-    width: 100%;
-  }
-
-  .mobile-form-container .card-divider-or .card-divider-line {
-    flex: 1;
-    height: 1px;
-    background: #E2E8F0;
-    border: none;
-    margin: 0;
-  }
-
-  .mobile-form-container .card-divider-or .card-divider-text {
-    display: inline-block !important;
-    padding: 0 12px;
-    font-size: 11px;
-    font-weight: 600;
-    color: #94A3B8;
-    letter-spacing: 0.05em;
-  }
-
-  .mobile-form-container .card-footer {
-    text-align: center;
-  }
-
-  .mobile-form-container .legal-disclaimer {
-    font-size: 11px;
-    line-height: 1.45;
-    color: #64748B;
-  }
-
-  .mobile-form-container .legal-link {
-    color: #3B50F0;
-    font-weight: 600;
-    text-decoration: none;
-  }
-
-  /* 3. Hide bottom illustration completely on mobile */
-  .mobile-illustration-wrap {
-    display: none !important;
-  }
-
-  /* 4. Bottom Brand Tag in the mobile empty space */
-  .mobile-bottom-tag {
-    width: 100%;
-    text-align: center;
-    font-size: 12px;
-    font-weight: 500;
-    color: #94A3B8;
-    letter-spacing: 0.02em;
-    padding: 8px 0 2px;
-    margin-top: 2px;
   }
 }
 
-/* Extra optimization for ultra-compact mobile viewports (< 670px height) */
-@media (max-width: 439px) and (max-height: 670px) {
-  .portal-app-wrapper {
-    padding: 10px 12px 10px;
-  }
-
-  .mobile-hero-illustration {
-    width: 180px;
-    height: 170px;
-    top: -8px;
-    right: -12px;
-  }
-
-  .mobile-layout .hero-header {
-    min-height: 150px;
-  }
-
-  .mobile-layout .hero-heading {
-    font-size: 22px;
-    margin-bottom: 3px;
-  }
-
-  .mobile-layout .hero-header .brand-logo-card {
-    margin-bottom: 8px;
-    padding: 4px 12px;
-  }
-
-  .mobile-layout .hero-header .brand-logo-img {
-    height: 22px;
-  }
-
-  .mobile-layout {
-    gap: 6px;
-  }
-
-  .mobile-form-container .activation-card {
-    padding: 16px 16px 14px;
-    border-radius: 20px;
-  }
-
-  .mobile-form-container .card-header {
-    margin-bottom: 10px;
-  }
-
-  .mobile-form-container .card-title {
-    font-size: 20px;
-  }
-
-  .mobile-form-container .form-input {
-    height: 38px;
-  }
-
-  .mobile-form-container .btn {
-    height: 40px;
-  }
-
-  .mobile-form-container .card-divider-wrap {
-    margin: 10px 0 8px;
-  }
-
-  .mobile-bottom-tag {
-    padding: 2px 0;
-    font-size: 11px;
-    margin-top: 0;
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
 /* ==========================================================================
-   SINGLE-COLUMN RESPONSIVE LAYOUT (440px to 768px)
-   Matches the 4-panel responsive design reference:
-   440px (Small Mobile), 540px (Medium Mobile), 640px (Large Mobile), 768px (Small Tablet)
+   MOBILE PHONES & SMALL SCREENS (< 768px)
+   Phase 3 Implementation: Single-column, mobile-first composition
+   Order:
+   1. HireD logo pill badge
+   2. Headline: “Powering smarter operations together.” (Royal Violet highlight)
+   3. Supporting description
+   4. Chauffeur and business traveller pickup illustration banner
+   5. Three compact feature highlights
+   6. Login card (Welcome, HireD Partner / Email / Password / Sign In)
+   7. Secure-access notice within card
+   8. Terms of Service & Privacy Policy legal links
    ========================================================================== */
-@media (min-width: 440px) and (max-width: 768px) {
-  /* 1. Page Wrapper */
-  .portal-app-wrapper {
-    height: auto;
-    min-height: 100vh;
-    min-height: 100dvh;
-    max-height: none;
-    overflow-y: auto;
-    overflow-x: hidden;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: center;
-    box-sizing: border-box;
-    background-color: #F8FAFC;
-    background-image: linear-gradient(180deg, #F0F7FF 0%, #F8FAFC 45%, #EFF6FF 100%);
-  }
-
-  .portal-flow-divider {
-    display: none !important;
-  }
-
-  /* Desktop Grid completely hidden on mobile & small tablet */
-  .desktop-layout {
-    display: none !important;
-  }
-
-  /* Single-column main container: max-width 680px, centered */
-  .mobile-layout {
-    display: flex !important;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    width: 100%;
-    max-width: 680px;
-    margin: 0 auto;
-    gap: 0;
-    position: relative;
-    box-sizing: border-box;
-  }
-
-  /* 2. Hero Section */
-  .mobile-layout .hero-header {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    text-align: left;
-    width: 100%;
-    padding: 0;
-    position: relative;
-    box-sizing: border-box;
-  }
-
-  .mobile-layout .hero-header-text {
-    width: 100%;
-    max-width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    text-align: left;
-    position: static;
-    z-index: 2;
-  }
-
-  /* Brand Logo Badge */
-  .mobile-layout .brand-logo-card {
-    display: inline-flex;
-    align-items: center;
-    padding: 6px 16px;
-    margin-bottom: clamp(16px, 2.8vw, 22px);
-    border-radius: 12px;
-    background: #FFFFFF;
-    border: 1px solid rgba(226, 232, 240, 0.9);
-    box-shadow: 0 4px 14px -2px rgba(15, 23, 42, 0.05);
-  }
-
-  .mobile-layout .brand-logo-img {
-    height: 28px;
-    width: auto;
-    max-width: 120px;
-    object-fit: contain;
-    display: block;
-  }
-
-  /* Hero Headline */
-  .mobile-layout .hero-heading {
-    font-family: var(--font-heading);
-    line-height: 1.14;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    color: #0F172A;
-    text-align: left;
-    margin: 0 0 10px 0;
-    max-width: 100%;
-  }
-
+@media (max-width: 767px) {
+  /* Hide desktop-only elements and line breaks */
   .hero-br-desktop {
     display: none !important;
   }
 
-  .mobile-layout .hero-heading-highlight {
-    color: #4149F5;
-    background: none;
-    -webkit-text-fill-color: #4149F5;
+  .portal-flow-divider {
+    display: none !important;
+  }
+
+  /* Page Wrapper: Fluid mobile canvas with comfortable gutters */
+  .portal-app-wrapper {
+    min-height: 100vh;
+    min-height: 100dvh;
+    height: auto;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: clamp(16px, 4vw, 24px) clamp(14px, 4vw, 20px) clamp(24px, 5vw, 36px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    box-sizing: border-box;
+    background-color: #F8FAFC;
+    background-image: none;
+  }
+
+  /* Single-column main container: max-width 440px, centered */
+  .portal-grid-container {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto;
+    gap: clamp(14px, 3.5vw, 20px);
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  /* 1. Hero Column: Logo, Heading, Description, Illustration, Highlights */
+  .hero-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    width: 100%;
+    max-width: 100%;
+    padding: 0;
+    height: auto;
+    max-height: none;
+  }
+
+  .hero-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    width: 100%;
+  }
+
+  .hero-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
+
+  .hero-header-text {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    width: 100%;
+  }
+
+  /* 1. HireD Brand Logo Pill Badge */
+  .brand-logo-card {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 16px;
+    margin: 0 auto clamp(10px, 2.4vw, 14px) auto;
+    background: #FFFFFF;
+    border-radius: 9999px;
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  }
+
+  .brand-logo-text {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .logo-text-hire {
+    color: #0F172A;
+  }
+
+  .logo-text-d {
+    color: #6F2794;
+  }
+
+  /* 2. Hero Headline */
+  .hero-heading {
+    font-family: var(--font-heading);
+    font-size: clamp(23px, 6.8vw, 30px);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    color: #0F172A;
+    text-align: center;
+    margin: 0 0 clamp(6px, 1.8vw, 10px) 0;
+    max-width: 100%;
+  }
+
+  .hero-heading-highlight {
+    color: #6F2794;
     font-weight: 800;
     display: inline;
   }
 
-  /* Supporting Paragraph */
-  .mobile-layout .hero-subheading {
-    line-height: 1.5;
+  /* 3. Supporting Description */
+  .hero-subheading {
+    font-size: clamp(12.5px, 3.4vw, 13.5px);
+    line-height: 1.45;
+    text-align: center;
     color: #64748B;
-    text-align: left;
-    max-width: 500px;
-    margin: 0 0 clamp(12px, 2.2vw, 18px) 0;
+    max-width: 360px;
+    margin: 0 auto clamp(10px, 2.5vw, 14px) auto;
   }
 
-  /* Transport Illustration: Below supporting copy, above login card */
+  /* 4. Chauffeur and Business Traveller Pickup Illustration Banner */
   .mobile-hero-illustration {
     display: flex !important;
-    position: static !important;
-    width: 100%;
     justify-content: center;
     align-items: center;
-    margin: 0 auto clamp(14px, 2.5vw, 22px) auto;
+    width: 100%;
+    margin: 0 auto clamp(10px, 2.5vw, 16px) auto;
+    position: static !important;
     pointer-events: none;
-    z-index: 1;
   }
 
   .mobile-hero-fleet-img {
     width: 100%;
-    object-fit: contain;
+    max-width: 380px;
+    height: auto;
+    aspect-ratio: 12 / 7;
+    object-fit: cover;
     object-position: center;
+    border-radius: 16px;
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    box-shadow: 0 6px 20px -4px rgba(111, 39, 148, 0.08);
     display: block;
   }
 
-  /* Hide desktop-only badges, roadmap, background art */
-  .snake-roadmap-container,
-  .hero-feature-badges,
-  .desktop-hero-bg-art,
-  .mobile-snake-wrap {
-    display: none !important;
-  }
-
-  .title-desktop,
-  .subtitle-desktop {
-    display: none !important;
-  }
-
-  .title-mobile,
-  .subtitle-mobile {
-    display: inline !important;
-  }
-
-  /* 3. Login Form Card Container */
-  .mobile-form-container {
+  /* 5. Three Compact Feature Highlights */
+  .hero-feature-badges {
+    display: flex !important;
+    flex-direction: column;
     width: 100%;
+    max-width: 380px;
+    margin: 0 auto clamp(4px, 1.5vw, 8px) auto;
+    gap: clamp(8px, 2vw, 11px);
+  }
+
+  .feature-badge-row {
     display: flex;
-    justify-content: center;
-    margin: 0 auto;
-    position: relative;
-    z-index: 2;
-  }
-
-  .mobile-form-container .activation-card-container {
-    width: 100%;
-    margin: 0;
-    display: flex;
-    justify-content: center;
-  }
-
-  .mobile-form-container .activation-card {
-    width: 100%;
-    background: #FFFFFF;
-    border: 1px solid rgba(226, 232, 240, 0.9);
-    box-shadow: 0 16px 40px -8px rgba(15, 23, 42, 0.07), 0 4px 14px -2px rgba(15, 23, 42, 0.03);
-    box-sizing: border-box;
-    margin: 0 auto;
-  }
-
-  .mobile-form-container .mobile-brand-logo {
-    display: none !important;
-  }
-
-  .mobile-form-container .card-header {
+    align-items: center;
     text-align: left;
+    gap: 12px;
   }
 
-  .mobile-form-container .card-title {
-    font-family: var(--font-heading);
-    font-weight: 800;
+  .badge-icon-circle {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    border-radius: 50%;
+    background: #F3E8FA;
+    color: #6F2794;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .badge-text-box {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .badge-title {
+    font-size: 13px;
+    font-weight: 700;
     color: #0F172A;
-    letter-spacing: -0.025em;
-    margin: 0 0 6px 0;
+    margin: 0 0 1px 0;
     line-height: 1.2;
   }
 
-  .mobile-form-container .card-subtitle {
+  .badge-subtitle {
+    font-size: 11.5px;
+    color: #64748B;
+    margin: 0;
+    line-height: 1.3;
+  }
+
+  /* 6. Login Card Container & Card */
+  .activation-card-container {
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .activation-card {
+    width: 100%;
+    max-width: 100%;
+    background: #FFFFFF;
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    border-radius: 20px;
+    box-shadow: 0 10px 30px -4px rgba(15, 23, 42, 0.07), 0 4px 12px -2px rgba(15, 23, 42, 0.04);
+    padding: clamp(20px, 5.2vw, 26px) clamp(16px, 4.5vw, 22px) clamp(18px, 4.8vw, 24px);
+    box-sizing: border-box;
+  }
+
+  /* Prevent duplicated logo inside the card on mobile */
+  .mobile-brand-logo {
+    display: none !important;
+  }
+
+  .card-header {
+    text-align: left;
+    margin-bottom: clamp(14px, 3.5vw, 18px);
+  }
+
+  .card-title {
+    font-family: var(--font-heading);
+    font-size: clamp(20px, 5.5vw, 23px);
+    font-weight: 800;
+    color: #0F172A;
+    letter-spacing: -0.025em;
+    margin: 0 0 4px 0;
+    line-height: 1.2;
+  }
+
+  .card-subtitle {
+    font-size: clamp(12px, 3.2vw, 13px);
     color: #64748B;
     line-height: 1.45;
     margin: 0;
     display: block !important;
   }
 
-  /* Form Fields & Controls */
-  .mobile-form-container .activation-form {
+  /* Login Form Controls */
+  .activation-form {
     display: flex;
     flex-direction: column;
+    gap: clamp(12px, 3vw, 15px);
+    width: 100%;
   }
 
-  .mobile-form-container .form-group {
+  .form-group {
     display: flex;
     flex-direction: column;
     margin: 0;
+    width: 100%;
   }
 
-  .mobile-form-container .form-label-row {
+  .form-label-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 8px;
+    margin-bottom: 5px;
+    width: 100%;
   }
 
-  .mobile-form-container .form-label {
-    font-size: 13.5px;
+  .form-label {
+    font-size: 13px;
     font-weight: 600;
     color: #0F172A;
     margin: 0;
   }
 
-  .mobile-form-container .forgot-password-link {
-    font-size: 13px;
-    font-weight: 500;
-    color: #4149F5;
+  .forgot-password-link {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #6F2794;
     text-decoration: none;
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
     white-space: nowrap;
     line-height: 1;
     transition: color 0.15s ease;
   }
 
-  .mobile-form-container .forgot-password-link:hover {
+  .forgot-password-link:hover {
+    color: #4A1566;
     text-decoration: underline;
   }
 
-  .mobile-form-container .input-wrapper {
+  .input-wrapper {
     position: relative;
     display: flex;
     align-items: center;
     background: #FFFFFF;
     border: 1.5px solid #E2E8F0;
-    border-radius: 12px;
-    overflow: hidden;
+    border-radius: 10px;
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
     box-sizing: border-box;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
 
-  .mobile-form-container .input-wrapper:focus-within {
-    border-color: #4149F5;
-    box-shadow: 0 0 0 3px rgba(65, 73, 245, 0.14);
+  .input-wrapper:focus-within {
+    border-color: #6F2794;
+    box-shadow: 0 0 0 3px rgba(111, 39, 148, 0.14);
   }
 
-  .mobile-form-container .input-prefix-icon {
+  .input-prefix-icon {
     position: absolute;
-    left: 14px;
+    left: 12px;
     top: 50%;
     transform: translateY(-50%);
+    color: #94A3B8;
     display: flex;
     align-items: center;
-    justify-content: center;
-    color: #94A3B8;
     pointer-events: none;
   }
 
-  .mobile-form-container .input-suffix-action {
+  .form-input {
+    width: 100%;
+    height: 100%;
+    padding: 0 38px 0 38px;
+    font-size: 15px;
+    color: #0F172A;
+    background: transparent;
+    border: none !important;
+    outline: none !important;
+    box-sizing: border-box;
+    touch-action: manipulation;
+  }
+
+  .input-suffix-action {
     position: absolute;
-    right: 10px;
+    right: 8px;
     top: 50%;
     transform: translateY(-50%);
     display: flex;
     align-items: center;
-    justify-content: center;
   }
 
-  .mobile-form-container .btn-toggle-password {
+  .btn-toggle-password {
     background: transparent;
     border: none;
-    padding: 6px;
+    padding: 8px;
+    min-width: 36px;
+    min-height: 36px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1766,388 +1292,182 @@
     transition: color 0.15s ease;
   }
 
-  .mobile-form-container .btn-toggle-password:hover {
+  .btn-toggle-password:hover {
     color: #0F172A;
   }
 
-  .mobile-form-container .form-input {
+  /* Full-width Sign In Button */
+  .btn,
+  .btn-primary {
     width: 100%;
-    height: 100%;
-    padding: 0 42px 0 44px;
-    font-size: 14.5px;
-    color: #0F172A;
-    background: transparent;
-    border: none !important;
-    outline: none !important;
-    box-sizing: border-box;
-  }
-
-  /* Primary Sign In Button: #4149F5 */
-  .mobile-form-container .btn-primary {
-    background: #4149F5;
-    border-radius: 12px;
+    height: 46px;
+    min-height: 46px;
+    background: #6F2794;
+    border-radius: 10px;
     font-size: 15px;
     font-weight: 600;
     color: #FFFFFF;
-    box-shadow: 0 4px 14px -2px rgba(65, 73, 245, 0.35);
-    cursor: pointer;
     border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 4px;
+    box-shadow: 0 4px 14px -2px rgba(111, 39, 148, 0.35);
     transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
   }
 
-  .mobile-form-container .btn-primary:hover:not(:disabled) {
-    background: #333BE3;
-    box-shadow: 0 6px 18px -2px rgba(65, 73, 245, 0.45);
+  .btn-primary:hover:not(:disabled) {
+    background: #5B1E7A;
+    box-shadow: 0 6px 18px -2px rgba(111, 39, 148, 0.45);
     transform: translateY(-1px);
   }
 
-  .mobile-form-container .btn-primary:active:not(:disabled) {
+  .btn-primary:active:not(:disabled) {
     transform: translateY(0);
   }
 
-  /* OR Divider */
-  .mobile-form-container .card-divider-wrap {
-    width: 100%;
-  }
-
-  .mobile-form-container .card-divider-or {
-    display: flex;
-    align-items: center;
-    width: 100%;
-  }
-
-  .mobile-form-container .card-divider-or .card-divider-line {
-    flex: 1;
-    height: 1px;
-    background: #E2E8F0;
-    border: none;
-    margin: 0;
-  }
-
-  .mobile-form-container .card-divider-or .card-divider-text {
-    display: inline-block !important;
-    padding: 0 14px;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: #94A3B8;
-    letter-spacing: 0.05em;
-  }
-
-  /* Info Notice hidden in mobile/tablet flow */
+  /* 7. Secure Access Notice within the Card */
   .partner-security-notice,
-  .mobile-form-container .ui-info-notice,
   .ui-info-notice {
-    display: none !important;
-  }
-
-  /* Card footer legal */
-  .mobile-form-container .card-footer {
-    text-align: center;
-    margin: 0;
-  }
-
-  .mobile-form-container .legal-disclaimer {
+    display: flex !important;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 12px;
+    margin: 12px 0 10px;
+    border-radius: 10px;
+    background: #FBF8FD;
+    border: 1px solid #E9D5F5;
+    color: #4A1566;
     font-size: 11.5px;
-    line-height: 1.5;
+    line-height: 1.4;
+    box-sizing: border-box;
+    text-align: left;
+  }
+
+  /* 8. Terms of Service & Privacy Policy Links */
+  .card-footer {
+    margin-top: 2px;
+    text-align: center;
+    width: 100%;
+  }
+
+  .legal-disclaimer {
+    font-size: 11px;
+    line-height: 1.45;
     color: #64748B;
     margin: 0;
+    text-align: center;
   }
 
-  .mobile-form-container .legal-link {
-    color: #4149F5;
+  .legal-link {
+    color: #6F2794;
     font-weight: 600;
     text-decoration: none;
+    transition: color 0.15s ease;
   }
 
-  .mobile-form-container .legal-link:hover {
+  .legal-link:hover {
+    color: #4A1566;
     text-decoration: underline;
   }
 
-  /* 4. Footer: centered beneath login card */
-  .mobile-bottom-tag {
-    width: 100%;
+  /* Mobile Bottom Footer Copyright */
+  .portal-mobile-footer {
+    display: block !important;
     text-align: center;
-    font-size: 13.5px;
+    font-size: 11.5px;
     font-weight: 500;
     color: #94A3B8;
+    margin-top: clamp(14px, 3vw, 20px);
     letter-spacing: 0.02em;
-    padding-bottom: 12px;
+    width: 100%;
   }
 }
 
 /* ==========================================================================
-   VIEWPORT TIERS: A (440px), B (540px), C (640px), D (768px)
+   EXTRA NARROW MOBILE DEVICES (<= 360px: iPhone SE, Galaxy Fold, etc.)
    ========================================================================== */
-
-/* Tier A: Small Mobile (440px - 479px) */
-@media (min-width: 440px) and (max-width: 479px) {
+@media (max-width: 360px) {
   .portal-app-wrapper {
-    padding: 24px 16px 28px;
+    padding: 12px 10px 20px;
   }
 
-  .mobile-layout {
-    max-width: 440px;
+  .portal-grid-container {
+    gap: 12px;
   }
 
-  .mobile-layout .hero-header {
-    max-width: 440px;
+  .hero-heading {
+    font-size: 21px;
+    line-height: 1.15;
   }
 
-  .mobile-layout .hero-heading {
-    font-size: 29px;
-  }
-
-  .mobile-layout .hero-subheading {
-    font-size: 16px;
+  .hero-subheading {
+    font-size: 12px;
   }
 
   .mobile-hero-fleet-img {
-    height: 150px;
-    max-width: 380px;
+    border-radius: 12px;
   }
 
-  .mobile-form-container .activation-card {
-    max-width: 100%;
-    padding: 20px;
-    border-radius: 22px;
+  .hero-feature-badges {
+    gap: 7px;
   }
 
-  .mobile-form-container .card-header {
-    margin-bottom: 20px;
+  .badge-icon-circle {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
   }
 
-  .mobile-form-container .card-title {
-    font-size: 24px;
+  .badge-title {
+    font-size: 12px;
   }
 
-  .mobile-form-container .card-subtitle {
-    font-size: 13.5px;
+  .badge-subtitle {
+    font-size: 10.5px;
   }
 
-  .mobile-form-container .activation-form {
-    gap: 18px;
+  .activation-card {
+    padding: 16px 12px 14px;
+    border-radius: 16px;
   }
 
-  .mobile-form-container .input-wrapper {
-    height: 48px;
+  .card-title {
+    font-size: 19px;
   }
 
-  .mobile-form-container .btn-primary {
-    height: 48px;
-    margin-top: 18px;
+  .card-subtitle {
+    font-size: 11.5px;
   }
 
-  .mobile-form-container .card-divider-wrap {
-    margin: 18px 0 16px;
+  .form-input {
+    font-size: 14px;
+    padding: 0 32px 0 34px;
   }
 
-  .mobile-bottom-tag {
-    margin-top: 24px;
-    font-size: 13px;
-  }
-}
-
-/* Tier B: Medium Mobile (480px - 599px, centered at 540px) */
-@media (min-width: 480px) and (max-width: 599px) {
-  .portal-app-wrapper {
-    padding: 24px 20px 30px;
+  .input-wrapper {
+    height: 42px;
+    min-height: 42px;
   }
 
-  .mobile-layout {
-    max-width: 540px;
-  }
-
-  .mobile-layout .hero-header {
-    max-width: 540px;
-  }
-
-  .mobile-layout .hero-heading {
-    font-size: 31px;
-  }
-
-  .mobile-layout .hero-subheading {
-    font-size: 16.5px;
-  }
-
-  .mobile-hero-fleet-img {
-    height: 170px;
-    max-width: 440px;
-  }
-
-  .mobile-form-container .activation-card {
-    max-width: 540px;
-    padding: 24px;
-    border-radius: 24px;
-  }
-
-  .mobile-form-container .card-header {
-    margin-bottom: 22px;
-  }
-
-  .mobile-form-container .card-title {
-    font-size: 25px;
-  }
-
-  .mobile-form-container .card-subtitle {
+  .btn,
+  .btn-primary {
+    height: 44px;
+    min-height: 44px;
     font-size: 14px;
   }
 
-  .mobile-form-container .activation-form {
-    gap: 20px;
+  .partner-security-notice,
+  .ui-info-notice {
+    padding: 6px 10px;
+    font-size: 10.5px;
   }
 
-  .mobile-form-container .input-wrapper {
-    height: 49px;
-  }
-
-  .mobile-form-container .btn-primary {
-    height: 49px;
-    margin-top: 20px;
-  }
-
-  .mobile-form-container .card-divider-wrap {
-    margin: 20px 0 16px;
-  }
-
-  .mobile-bottom-tag {
-    margin-top: 24px;
-    font-size: 13.5px;
-  }
-}
-
-/* Tier C: Large Mobile (600px - 699px, centered at 640px) */
-@media (min-width: 600px) and (max-width: 699px) {
-  .portal-app-wrapper {
-    padding: 26px 24px 32px;
-  }
-
-  .mobile-layout {
-    max-width: 560px;
-  }
-
-  .mobile-layout .hero-header {
-    max-width: 560px;
-  }
-
-  .mobile-layout .hero-heading {
-    font-size: 32px;
-  }
-
-  .mobile-layout .hero-subheading {
-    font-size: 17px;
-  }
-
-  .mobile-hero-fleet-img {
-    height: 190px;
-    max-width: 480px;
-  }
-
-  .mobile-form-container .activation-card {
-    max-width: 560px;
-    padding: 28px 26px;
-    border-radius: 26px;
-  }
-
-  .mobile-form-container .card-header {
-    margin-bottom: 22px;
-  }
-
-  .mobile-form-container .card-title {
-    font-size: 26px;
-  }
-
-  .mobile-form-container .card-subtitle {
-    font-size: 14.5px;
-  }
-
-  .mobile-form-container .activation-form {
-    gap: 22px;
-  }
-
-  .mobile-form-container .input-wrapper {
-    height: 50px;
-  }
-
-  .mobile-form-container .btn-primary {
-    height: 50px;
-    margin-top: 22px;
-  }
-
-  .mobile-form-container .card-divider-wrap {
-    margin: 20px 0 18px;
-  }
-
-  .mobile-bottom-tag {
-    margin-top: 26px;
-    font-size: 14px;
-  }
-}
-
-/* Tier D: Small Tablet (700px - 768px, centered at 768px) */
-@media (min-width: 700px) and (max-width: 768px) {
-  .portal-app-wrapper {
-    padding: 28px 32px 36px;
-  }
-
-  .mobile-layout {
-    max-width: 560px;
-  }
-
-  .mobile-layout .hero-header {
-    max-width: 560px;
-  }
-
-  .mobile-layout .hero-heading {
-    font-size: 33px;
-  }
-
-  .mobile-layout .hero-subheading {
-    font-size: 17.5px;
-  }
-
-  .mobile-hero-fleet-img {
-    height: 205px;
-    max-width: 520px;
-  }
-
-  .mobile-form-container .activation-card {
-    max-width: 560px;
-    padding: 32px;
-    border-radius: 28px;
-  }
-
-  .mobile-form-container .card-header {
-    margin-bottom: 24px;
-  }
-
-  .mobile-form-container .card-title {
-    font-size: 26px;
-  }
-
-  .mobile-form-container .card-subtitle {
-    font-size: 14.5px;
-  }
-
-  .mobile-form-container .activation-form {
-    gap: 22px;
-  }
-
-  .mobile-form-container .input-wrapper {
-    height: 51px;
-  }
-
-  .mobile-form-container .btn-primary {
-    height: 51px;
-    margin-top: 22px;
-  }
-
-  .mobile-form-container .card-divider-wrap {
-    margin: 22px 0 18px;
-  }
-
-  .mobile-bottom-tag {
-    margin-top: 28px;
-    font-size: 14px;
+  .legal-disclaimer {
+    font-size: 10px;
   }
 }
 

@@ -11,12 +11,10 @@ export const HeaderLogo: React.FC<HeaderLogoProps> = ({
 }) => {
   return (
     <div className={`brand-logo-card ${className}`.trim()} aria-label="HireD Logo">
-      <img
-        src="/logo.svg"
-        alt="HireD"
-        className={`brand-logo-img ${imgClassName}`.trim()}
-        height={32}
-      />
+      <span className={`brand-logo-text ${imgClassName}`.trim()}>
+        <span className="logo-text-hire">Hire</span>
+        <span className="logo-text-d">D</span>
+      </span>
     </div>
   );
 };

@@ -17,7 +17,8 @@ import {
 } from '@/Lib/Constants'
 import { LoginPage } from '@/Features/Auth/Pages/LoginPage'
 import { SetPasswordPage } from '@/Features/Auth/Pages/SetPasswordPage'
-import { GuestOnly, RequireAuth, RequireSuperAdmin } from '@/Features/Auth/Guards'
+import { PublicRoute, PrivateRoute, RequireSuperAdmin } from '@/Features/Auth/Guards'
+import { ErrorFallback } from '@/Components/Error'
 import { AppShell } from '@/Components/Layout/AppShell'
 import { DashboardPage } from '@/Components/Layout/DashboardPage'
 import { OrdersPage } from '@/Components/Layout/OrdersPage'
@@ -35,9 +36,11 @@ export const routes: RouteObject[] = [
   {
     path: '/',
     element: <Navigate to={LANDING_ROUTE} replace />,
+    errorElement: <ErrorFallback />,
   },
   {
-    element: <GuestOnly />,
+    element: <PublicRoute />,
+    errorElement: <ErrorFallback />,
     children: [
       {
         path: LOGIN,
@@ -50,7 +53,8 @@ export const routes: RouteObject[] = [
     ],
   },
   {
-    element: <RequireAuth />,
+    element: <PrivateRoute />,
+    errorElement: <ErrorFallback />,
     children: [
       {
         element: <AppShell />,

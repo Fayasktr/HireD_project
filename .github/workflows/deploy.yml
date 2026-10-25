@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [develop]
   push:
-    branches: [develop, chore/ci-deploy-hardening]
+    branches: [develop, chore/ci-deploy-hardening, fix/seed-driver-phone-upsert]
 
 permissions:
   contents: read
@@ -191,7 +191,7 @@ jobs:
     if: >-
       always() &&
       github.event_name == 'push' &&
-      (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/chore/ci-deploy-hardening') &&
+      (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/chore/ci-deploy-hardening' || github.ref == 'refs/heads/fix/seed-driver-phone-upsert') &&
       needs.changes.outputs.deploy == 'true' &&
       needs.verify-backend.result == 'success' &&
       (needs.verify-b2b.result == 'success' || needs.verify-b2b.result == 'skipped') &&

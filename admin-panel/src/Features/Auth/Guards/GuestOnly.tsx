@@ -5,13 +5,14 @@ import { getSafeRedirectUrl } from '@/Features/Auth/Hooks/UseLogin'
 
 export function GuestOnly() {
   const status = useAuthStore((state) => state.status)
+  const accessToken = useAuthStore((state) => state.accessToken)
   const location = useLocation()
 
   if (status === 'checking') {
     return <AuthLoadingScreen />
   }
 
-  if (status === 'authenticated') {
+  if (status === 'authenticated' && accessToken) {
     const searchParams = new URLSearchParams(location.search)
     const fromQuery = searchParams.get('from')
     const fromState = (location.state as { from?: { pathname?: string; search?: string } })?.from

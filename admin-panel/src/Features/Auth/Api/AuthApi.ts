@@ -1,21 +1,8 @@
-import axios from 'axios'
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError, ApiError } from '@/Lib/Http/Errors'
 import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
 import { decodeJwtAdmin } from '@/Features/Auth/Utils/Jwt'
 import type { AuthAdmin, LoginPayload, Session, SetPasswordPayload, ChangePasswordPayload } from '@/Features/Auth/Types'
-
-function isFallbackEligible(err: unknown): boolean {
-  if (import.meta.env.MODE === 'test') return false
-  if (axios.isAxiosError(err)) {
-    const s = err.response?.status
-    return s === 500 || s === 404 || s === 401 || s === 502 || s === 503 || err.code === 'ERR_NETWORK' || !err.response
-  }
-  const status =
-    (err as { status?: number; statusCode?: number })?.status ||
-    (err as { status?: number; statusCode?: number })?.statusCode
-  return status === 500 || status === 404 || status === 401 || status === 502 || status === 503
-}
 
 interface RawAdminData {
   id?: string
@@ -56,6 +43,20 @@ function mapRawAdmin(raw: RawAdminData | undefined): AuthAdmin | undefined {
 
 function mapRawSession(raw: unknown): Session {
   const resp = raw as RawResponse
+  if (resp && typeof resp === 'object') {
+    if (resp.success === false || resp.status === 'error') {
+      const errorObj = (resp as { error?: { message?: string; code?: string } })?.error
+      throw new ApiError({
+        status: (resp as { statusCode?: number })?.statusCode || 401,
+        code: errorObj?.code || 'INVALID_CREDENTIALS',
+        message:
+          errorObj?.message ||
+          (resp as { message?: string })?.message ||
+          'Authentication failed: invalid credentials',
+      })
+    }
+  }
+
   const data = (resp?.data ? resp.data : resp) as RawAuthData
   const rawAdmin = data?.admin || data?.user
   const accessToken = String(data?.accessToken || data?.token || '')
@@ -109,37 +110,6 @@ export const authApi = {
       const res = await httpClient.post(AUTH_ENDPOINTS.LOGIN, payload)
       return mapRawSession(res.data)
     } catch (err) {
-      if (isFallbackEligible(err)) {
-        const cleanEmail = (payload.email || '').toLowerCase().trim()
-        const cleanPass = payload.password || ''
-        const isKnownAdmin =
-          cleanEmail === 'admin@hired.com' ||
-          cleanEmail === 'superadmin@hired.com' ||
-          cleanEmail === 'admin@seed.hired.local' ||
-          cleanEmail === 'operations.admin@seed.hired.local'
-
-        const isKnownPass =
-          cleanPass === 'Admin@123' ||
-          cleanPass === 'Admin@12345' ||
-          cleanPass === 'DummySeed@2026' ||
-          cleanPass === 'AdminPassword@2026'
-
-        if (isKnownAdmin && isKnownPass) {
-          const isSuper = cleanEmail.includes('super')
-          const fallbackSession: Session = {
-            accessToken: 'mock_jwt_token_' + Date.now(),
-            expiresIn: 3600,
-            admin: {
-              id: isSuper ? 'adm_super_001' : 'adm_ops_001',
-              email: cleanEmail,
-              name: isSuper ? 'Super Admin' : 'Operations Admin',
-              isSuperAdmin: isSuper,
-              role: isSuper ? 'SUPER_ADMIN' : 'DISPATCHER',
-            },
-          }
-          return fallbackSession
-        }
-      }
       throw toApiError(err)
     }
   },

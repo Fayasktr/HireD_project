@@ -77,7 +77,8 @@ export const useAuthStore = create<AuthState>((set) => ({
 export const selectAccessToken = (state: AuthState) => state.accessToken
 export const selectAdmin = (state: AuthState) => state.admin
 export const selectAuthStatus = (state: AuthState) => state.status
-export const selectIsAuthenticated = (state: AuthState) => state.status === 'authenticated'
+export const selectIsAuthenticated = (state: AuthState) =>
+  state.status === 'authenticated' && Boolean(state.accessToken) && Boolean(state.admin)
 export const selectSessionExpired = (state: AuthState) => state.sessionExpired
 
 export function useIsSuperAdmin(): boolean {

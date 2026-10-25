@@ -17,6 +17,7 @@ export function useLogin() {
   const navigate = useNavigate()
   const location = useLocation()
   const setSession = useAuthStore((state) => state.setSession)
+  const clearSession = useAuthStore((state) => state.clearSession)
 
   return useMutation<Session, ApiError, LoginPayload>({
     mutationFn: (payload: LoginPayload) => authApi.login(payload),
@@ -28,6 +29,9 @@ export function useLogin() {
       const statePath = fromState ? `${fromState.pathname || ''}${fromState.search || ''}` : undefined
       const targetUrl = getSafeRedirectUrl(fromQuery || statePath)
       navigate(targetUrl, { replace: true })
+    },
+    onError: () => {
+      clearSession()
     },
   })
 }

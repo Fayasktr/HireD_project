@@ -47,7 +47,7 @@ export function LoginPage() {
 
     switch (error.code) {
       case 'INVALID_CREDENTIALS':
-        return 'Incorrect email or password.'
+        return error.message || 'Invalid email or password.'
       case 'RATE_LIMITED': {
         if (error.retryAfterSeconds && error.retryAfterSeconds > 0) {
           const minutes = Math.ceil(error.retryAfterSeconds / 60)

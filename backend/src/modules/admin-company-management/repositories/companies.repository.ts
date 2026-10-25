@@ -8,6 +8,7 @@
 
 import { PrismaClient, Prisma, Company as PrismaCompany } from '@prisma/client';
 import { BasePrismaRepository } from '../../../shared/database/base.repository.js';
+import { DuplicateError } from '../../../shared/errors/app.error.js';
 import {
   CompanyEntity,
   CompanyProps,
@@ -61,6 +62,17 @@ export class PrismaCompaniesRepository
       return record ? this.toDomain(record) : null;
     } catch (error) {
       this.handleError(error, email);
+    }
+  }
+
+  public async findByPhone(phone: string): Promise<CompanyEntity | null> {
+    try {
+      const record = await this.prisma.company.findFirst({
+        where: { contactPhone: phone.trim() },
+      });
+      return record ? this.toDomain(record) : null;
+    } catch (error) {
+      this.handleError(error, phone);
     }
   }
 
@@ -153,6 +165,7 @@ export class PrismaCompaniesRepository
       });
       return this.toDomain(record);
     } catch (error) {
+      this.throwContactDuplicateError(error);
       this.handleError(error, data.contactEmail);
     }
   }
@@ -178,7 +191,33 @@ export class PrismaCompaniesRepository
       });
       return this.toDomain(record);
     } catch (error) {
+      this.throwContactDuplicateError(error);
       this.handleError(error, id);
+    }
+  }
+
+  private throwContactDuplicateError(error: unknown): void {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+      return;
+    }
+
+    const target = String(error.meta?.target);
+    if (target.includes('contact_phone')) {
+      throw new DuplicateError(
+        'Company',
+        'contactPhone',
+        'unique constraint violated',
+        'A company with this phone number already exists.'
+      );
+    }
+
+    if (target.includes('contact_email')) {
+      throw new DuplicateError(
+        'Company',
+        'contactEmail',
+        'unique constraint violated',
+        'A company with this email address already exists.'
+      );
     }
   }
 

@@ -3,7 +3,7 @@
 > **Service:** Admin Live Operations Oversight & Telemetry (Epic 09)  
 > **Base URL:** `http://localhost:3000/api/v1/admin/trips`  
 > **Authentication:** Bearer JWT required (`Authorization: Bearer <token>`)  
-> **Permitted Roles:** `SUPER_ADMIN`, `DISPATCHER`, `FINANCE_ADMIN` (or `isSuperAdmin: true`)  
+> **Permitted Roles:** `SUPER_ADMIN`, `ADMIN`  
 > **Status:** Production Ready  
 
 ---

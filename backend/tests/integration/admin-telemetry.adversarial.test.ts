@@ -565,8 +565,8 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       }
     });
 
-    it('permits authorized administrative roles (SUPER_ADMIN, DISPATCHER, FINANCE_ADMIN) with 200 OK', async () => {
-      for (const role of ['SUPER_ADMIN', 'DISPATCHER', 'FINANCE_ADMIN']) {
+    it('permits ADMIN and SUPER_ADMIN roles with 200 OK', async () => {
+      for (const role of ['SUPER_ADMIN', 'ADMIN']) {
         const adminToken = generateToken({ role, isSuperAdmin: false });
 
         const res = await request(app)
@@ -578,15 +578,16 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       }
     });
 
-    it('permits tokens with isSuperAdmin=true regardless of custom role assignment with 200 OK', async () => {
+    it('rejects custom roles even when isSuperAdmin=true', async () => {
       const superAdminToken = generateToken({ role: 'AUDITOR', isSuperAdmin: true });
 
       const res = await request(app)
         .get('/api/v1/admin/trips/live')
         .set('Authorization', `Bearer ${superAdminToken}`);
 
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('FORBIDDEN');
     });
   });
 

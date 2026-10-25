@@ -83,15 +83,6 @@ export interface LiveTripTimingDto {
 }
 
 /**
- * On-site contact information for dispatchers
- */
-export interface LiveTripContactDto {
-  name: string;
-  phone: string;
-  companyLabel: string;
-}
-
-/**
  * In-transit concern alert details
  */
 export interface LiveTripConcernDto {
@@ -127,7 +118,6 @@ export interface LiveTripDto {
   route: LiveTripRouteDto;
   telemetry: LiveTripTelemetryDto;
   timing: LiveTripTimingDto;
-  contact: LiveTripContactDto;
   concern: LiveTripConcernDto;
   startSelfieVerified: boolean;
   dropOtp: string | null;

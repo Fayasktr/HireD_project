@@ -49,12 +49,12 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
 
   const dispatcherToken = generateToken({
     id: 'a2222222-2222-2222-2222-222222222222',
-    role: 'DISPATCHER',
+    role: 'ADMIN',
   });
 
   const financeToken = generateToken({
     id: 'a3333333-3333-3333-3333-333333333333',
-    role: 'FINANCE_ADMIN',
+    role: 'ADMIN',
   });
 
   const driverToken = generateToken({
@@ -172,7 +172,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
       expect(response.body.success).toBe(false);
     });
 
-    it('should allow DISPATCHER to recover trip and spawn rescue trip', async () => {
+    it('should allow ADMIN to recover trip and spawn a rescue trip', async () => {
       const response = await request(app)
         .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${dispatcherToken}`)
@@ -184,7 +184,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
       expect(response.body.data.parentTripId).toBe(validParentTripId);
     });
 
-    it('should allow FINANCE_ADMIN to recover trip and spawn rescue trip', async () => {
+    it('should allow ADMIN to recover a trip using a distinct session', async () => {
       const response = await request(app)
         .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${financeToken}`)

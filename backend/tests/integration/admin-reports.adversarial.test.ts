@@ -480,12 +480,10 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
       }
     });
 
-    it('authorizes all legitimate administrative roles (SUPER_ADMIN, DISPATCHER, FINANCE_ADMIN, isSuperAdmin) with 200 OK across all 7 endpoints', async () => {
+    it('authorizes ADMIN and SUPER_ADMIN roles with 200 OK across all 7 endpoints', async () => {
       const authorizedConfigs = [
         { role: 'SUPER_ADMIN', isSuperAdmin: true },
-        { role: 'DISPATCHER', isSuperAdmin: false },
-        { role: 'FINANCE_ADMIN', isSuperAdmin: false },
-        { role: 'CUSTOM_AUDITOR', isSuperAdmin: true }, // isSuperAdmin bypass
+        { role: 'ADMIN', isSuperAdmin: false },
       ];
 
       for (const cfg of authorizedConfigs) {

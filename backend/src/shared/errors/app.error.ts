@@ -99,8 +99,8 @@ export class DuplicateError extends AppError {
   public readonly statusCode = 409;
   public readonly errorCode = 'DUPLICATE_ENTITY';
 
-  constructor(entityName: string, field: string, value: string) {
-    super(`${entityName} with ${field} '${value}' already exists`);
+  constructor(entityName: string, field: string, value: string, message?: string) {
+    super(message ?? `${entityName} with ${field} '${value}' already exists`);
   }
 }
 

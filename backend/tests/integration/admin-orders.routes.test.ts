@@ -741,7 +741,7 @@ describe('Order Detail Inspection & Driver Match Suggestions API Integration Tes
       contactPhone: '+919876543210',
       contactEmail: 'jane@acmefleet.com',
     });
-    expect(order.vehicleNeeded).toBe('Tata Ace (1.5T)');
+    expect(order.vehicleNeeded).toBeUndefined();
     expect(suggestedDrivers).toHaveLength(1);
     expect(suggestedDrivers[0].driverCode).toBe('DRV-101');
     expect(suggestedDrivers[0].fullName).toBe('Biju Varghese');
@@ -1383,6 +1383,30 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
     const res = await request(app)
       .post(`/api/v1/admin/orders/${receivedOrderId}/reject`)
       .send({ reason: 'Too short' })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('POST /api/v1/admin/orders/:id/reject - accepts letters, numbers, and single spaces in the reason', async () => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${receivedOrderId}/reject`)
+      .send({ reason: 'Vehicle 24 unavailable in Zone 7' })
+      .expect(200);
+
+    expect(res.body.data.rejectionReason).toBe('Vehicle 24 unavailable in Zone 7');
+  });
+
+  it.each([
+    'Vehicle@24 unavailable',
+    'Vehicle  24 unavailable',
+    ' Vehicle 24 unavailable',
+    'Vehicle 24 unavailable ',
+  ])('POST /api/v1/admin/orders/:id/reject - rejects invalid reason format: %s', async (reason) => {
+    const res = await request(app)
+      .post(`/api/v1/admin/orders/${receivedOrderId}/reject`)
+      .send({ reason })
       .expect(400);
 
     expect(res.body.success).toBe(false);
@@ -2147,7 +2171,5 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     expect(res.body.error.message).toContain('Order not found');
   });
 });
-
-
 
 

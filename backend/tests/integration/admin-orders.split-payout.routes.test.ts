@@ -53,14 +53,9 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
     isSuperAdmin: true,
   });
 
-  const dispatcherToken = generateToken({
-    sub: 'usr-dispatcher-1',
-    role: 'DISPATCHER',
-  });
-
-  const financeAdminToken = generateToken({
-    sub: 'usr-finance-1',
-    role: 'FINANCE_ADMIN',
+  const adminToken = generateToken({
+    sub: 'usr-admin-2',
+    role: 'ADMIN',
   });
 
   const driverToken = generateToken({
@@ -195,10 +190,10 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
       expect(response.body.data.splitPayoutAllocated).toBe(true);
     });
 
-    it('allows DISPATCHER to allocate split payout', async () => {
+    it('allows ADMIN to allocate split payout', async () => {
       const response = await request(app)
         .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
-        .set('Authorization', `Bearer ${dispatcherToken}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
             { driverId: driver1Id, tripId: trip1Id, amount: 1050.0 },
@@ -211,21 +206,6 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
       expect(response.body.data.splitPayoutAllocated).toBe(true);
     });
 
-    it('allows FINANCE_ADMIN to allocate split payout', async () => {
-      const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
-        .set('Authorization', `Bearer ${financeAdminToken}`)
-        .send({
-          allocations: [
-            { driverId: driver1Id, tripId: trip1Id, amount: 1050.0 },
-            { driverId: driver2Id, tripId: trip2Id, amount: 1050.0 },
-          ],
-        });
-
-      expect(response.status).toBe(200);
-      expect(response.body.success).toBe(true);
-      expect(response.body.data.splitPayoutAllocated).toBe(true);
-    });
   });
 
   describe('2. Path Parameter Validation', () => {

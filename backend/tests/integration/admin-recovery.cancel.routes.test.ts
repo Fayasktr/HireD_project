@@ -46,12 +46,12 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/cancel Routes (ADM-028
 
   const dispatcherToken = generateToken({
     id: 'a2222222-2222-2222-2222-222222222222',
-    role: 'DISPATCHER',
+    role: 'ADMIN',
   });
 
   const financeToken = generateToken({
     id: 'a3333333-3333-3333-3333-333333333333',
-    role: 'FINANCE_ADMIN',
+    role: 'ADMIN',
   });
 
   const driverToken = generateToken({
@@ -147,7 +147,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/cancel Routes (ADM-028
       expect(res.body.success).toBe(false);
     });
 
-    it('allows DISPATCHER to cancel a trip with disposition code', async () => {
+    it('allows ADMIN to cancel a trip with disposition code', async () => {
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)
@@ -161,7 +161,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/cancel Routes (ADM-028
       expect(res.body.data.dispositionCode).toBe('ACCIDENT');
     });
 
-    it('allows FINANCE_ADMIN to cancel a trip with disposition code', async () => {
+    it('allows ADMIN to cancel a trip with a distinct session', async () => {
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)

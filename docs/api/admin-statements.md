@@ -3,7 +3,7 @@
 > **Service:** Admin Statements & Billing Invoices (PRD Requirement A-12 / Epic 16)  
 > **Base URL:** `http://localhost:3000/api/v1/admin/statements`  
 > **Authentication:** Bearer JWT required (`Authorization: Bearer <admin_jwt_token>`)  
-> **Permitted Roles:** `SUPER_ADMIN`, `DISPATCHER`, `FINANCE_ADMIN` (or `isSuperAdmin: true`)  
+> **Permitted Roles:** `SUPER_ADMIN`, `ADMIN`  
 > **Status:** Production Ready  
 
 ---

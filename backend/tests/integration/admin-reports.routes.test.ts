@@ -115,8 +115,8 @@ describe('Admin Reports API Routes Integration Tests (EPIC-17: ADM-040 to ADM-04
       expect(res.body.success).toBe(true);
     });
 
-    it('allows DISPATCHER role with 200 OK', async () => {
-      const token = generateAdminToken('DISPATCHER', false);
+    it('allows ADMIN role with 200 OK', async () => {
+      const token = generateAdminToken('ADMIN', false);
       const res = await request(app)
         .get('/api/v1/admin/reports/trips-summary')
         .set('Authorization', `Bearer ${token}`);
@@ -124,8 +124,8 @@ describe('Admin Reports API Routes Integration Tests (EPIC-17: ADM-040 to ADM-04
       expect(res.body.success).toBe(true);
     });
 
-    it('allows FINANCE_ADMIN role with 200 OK', async () => {
-      const token = generateAdminToken('FINANCE_ADMIN', false);
+    it('allows ADMIN role with a distinct session', async () => {
+      const token = generateAdminToken('ADMIN', false);
       const res = await request(app)
         .get('/api/v1/admin/reports/driver-payouts')
         .set('Authorization', `Bearer ${token}`);

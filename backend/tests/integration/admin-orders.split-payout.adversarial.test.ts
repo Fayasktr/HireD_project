@@ -513,9 +513,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
 
     it.each([
       ['SUPER_ADMIN', { role: 'SUPER_ADMIN' }],
-      ['DISPATCHER', { role: 'DISPATCHER' }],
-      ['FINANCE_ADMIN', { role: 'FINANCE_ADMIN' }],
-      ['isSuperAdmin flag bypass on arbitrary role', { role: 'AUDITOR', isSuperAdmin: true }],
+      ['ADMIN', { role: 'ADMIN' }],
     ])('permits authorized administrative identity %s with 200 OK', async (_desc, tokenPayload) => {
       const orderId = `d1111111-1111-4111-a111-${Math.floor(100000000000 + Math.random() * 900000000000)}`;
       repository.seedOrderSplitPayout(createSeededRecord({ id: orderId, code: `ORD-${orderId.slice(-6)}` }));

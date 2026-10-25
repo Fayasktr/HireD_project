@@ -3,7 +3,7 @@
 > **Service:** Admin Recovery, Telemetry Overrides, Delivery OTP Governance & Commercial Payroll Lifecycle (Epics 07, 08, 09, 10, 11 / ADM-021 to ADM-034)  
 > **Base URL:** `http://localhost:3000/api/v1/admin`  
 > **Authentication:** Bearer JWT required (`Authorization: Bearer <admin_jwt_token>`)  
-> **Permitted Administrative Roles:** `SUPER_ADMIN`, `DISPATCHER`, `FINANCE_ADMIN` (or `isSuperAdmin: true`)  
+> **Permitted Administrative Roles:** `SUPER_ADMIN`, `ADMIN`  
 > **Status:** Production Ready (100% Test Pass Rate, 2,253 Tests Passing)  
 > **Postman Collection:** [`HireD-Admin-Recovery-and-Payroll.postman_collection.json`](./HireD-Admin-Recovery-and-Payroll.postman_collection.json)  
 > **Postman Environment:** [`HireD-Local-Environment.postman_environment.json`](./HireD-Local-Environment.postman_environment.json)

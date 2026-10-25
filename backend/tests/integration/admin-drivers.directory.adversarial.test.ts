@@ -514,7 +514,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
         expect.arrayContaining([
           expect.objectContaining({
             field: 'status',
-            message: 'Invalid status filter. Must be one of PENDING_ONBOARDING, PENDING_REVIEW, ACTIVE, SUSPENDED',
+            message: 'Invalid status filter. Must be one of ALL, PENDING_ONBOARDING, PENDING_REVIEW, ACTIVE, SUSPENDED',
           }),
         ])
       );

@@ -679,12 +679,10 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       }
     });
 
-    it('grants settlement authorization to legitimate administrative roles (SUPER_ADMIN, DISPATCHER, FINANCE_ADMIN, isSuperAdmin: true)', async () => {
+    it('grants settlement authorization to ADMIN and SUPER_ADMIN roles', async () => {
       const legitimateRoles = [
         { role: 'SUPER_ADMIN', isSuperAdmin: false },
-        { role: 'DISPATCHER', isSuperAdmin: false },
-        { role: 'FINANCE_ADMIN', isSuperAdmin: false },
-        { role: 'FLEET_AUDITOR', isSuperAdmin: true },
+        { role: 'ADMIN', isSuperAdmin: false },
       ];
 
       let monthCounter = 8;

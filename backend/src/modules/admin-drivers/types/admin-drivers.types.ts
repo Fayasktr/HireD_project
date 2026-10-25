@@ -882,6 +882,7 @@ export interface IAdminDriversService {
   // ADM-010: Driver Suspension, Activation, and Profile Inspector
   suspendDriver(driverId: string, dto: SuspendDriverDto): Promise<SuspendDriverResponseDto>;
   activateDriver(driverId: string): Promise<ActivateDriverResponseDto>;
+  reactivateDriver(driverId: string): Promise<ActivateDriverResponseDto>;
   getDriverProfile(driverId: string): Promise<AdminDriverProfileDetailDto>;
 
   // ADM-011: Driver Directory Search & Multi-Filter Desk
@@ -907,6 +908,7 @@ export interface IAdminDriversController {
   updateDriverStatus(req: Request, res: Response, next?: NextFunction): Promise<void>;
   suspendDriver(req: Request, res: Response, next?: NextFunction): Promise<void>;
   activateDriver(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  reactivateDriver(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getDriverProfile(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getDriversDirectory(req: Request, res: Response, next?: NextFunction): Promise<void>;
   settleDriverPayouts(req: Request, res: Response, next?: NextFunction): Promise<void>;

@@ -223,6 +223,12 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         contactPerson: string;
         contactPhone: string;
       } | null;
+      vehicle: {
+        vehicleType: string;
+        fuelType: string;
+        registrationNumber: string;
+        makeAndModel: string;
+      } | null;
     }
   ): TriageOrderEntity {
     return new TriageOrderEntity({
@@ -237,6 +243,14 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
             companyName: record.company.companyName,
             contactPerson: record.company.contactPerson,
             contactPhone: record.company.contactPhone,
+          }
+        : null,
+      vehicle: record.vehicle
+        ? {
+            vehicleType: record.vehicle.vehicleType,
+            fuelType: record.vehicle.fuelType,
+            vehicleNumber: record.vehicle.registrationNumber,
+            makeAndModel: record.vehicle.makeAndModel,
           }
         : null,
       tripType: record.tripType,
@@ -352,6 +366,14 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
             contactPhone: true,
           },
         },
+        vehicle: {
+          select: {
+            vehicleType: true,
+            fuelType: true,
+            registrationNumber: true,
+            makeAndModel: true,
+          },
+        },
       },
     });
 
@@ -380,6 +402,14 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
             contactPerson: true,
             contactPhone: true,
             contactEmail: true,
+          },
+        },
+        vehicle: {
+          select: {
+            vehicleType: true,
+            fuelType: true,
+            registrationNumber: true,
+            makeAndModel: true,
           },
         },
         trip: {
@@ -456,6 +486,14 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
       company: companyDto,
+      vehicle: record.vehicle
+        ? {
+            vehicleType: record.vehicle.vehicleType,
+            fuelType: record.vehicle.fuelType,
+            vehicleNumber: record.vehicle.registrationNumber,
+            makeAndModel: record.vehicle.makeAndModel,
+          }
+        : null,
       trip: tripDto,
       cancellationFee: record.cancellationFee !== null ? Number(record.cancellationFee) : null,
       cancellationReason: record.cancellationReason,

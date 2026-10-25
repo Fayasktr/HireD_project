@@ -9,7 +9,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { IAuthService } from '../services/auth.service.js';
-import { DomainError, AccountLockedError } from '../types/auth.types.js';
+import { AccountSuspendedError, DomainError } from '../types/auth.types.js';
 import { sendSuccess, sendError } from '../../../shared/utils/response.util.js';
 
 export interface IAuthController {
@@ -24,16 +24,48 @@ export interface IAuthController {
 export class AuthController implements IAuthController {
   constructor(public readonly authService: IAuthService) {}
 
+  private getRefreshCookieName(path: string): 'admin_refresh' | 'hired_refresh' {
+    return path === '/api/v1/admin/auth' ? 'admin_refresh' : 'hired_refresh';
+  }
+
+  private getAdminRefreshCookieSecurity(req?: Request): { sameSite: 'strict' | 'none'; secure: boolean } {
+    if (!req) return { sameSite: 'strict', secure: process.env.NODE_ENV === 'production' };
+
+    const forwardedProtocol = req.get('x-forwarded-proto')?.split(',')[0]?.trim();
+    const isHttps = req.secure || forwardedProtocol === 'https';
+    const origin = req.get('origin');
+    let isCrossSite = false;
+
+    if (origin) {
+      try {
+        isCrossSite = new URL(origin).hostname !== req.hostname;
+      } catch {
+        // An invalid Origin is not trusted as a reason to relax the cookie policy.
+      }
+    }
+
+    return isCrossSite && isHttps
+      ? { sameSite: 'none', secure: true }
+      : { sameSite: 'strict', secure: process.env.NODE_ENV === 'production' };
+  }
+
   /**
    * Helper to set the standard 7-day HttpOnly refresh cookie
    */
-  private setRefreshCookie(res: Response, token: string): void {
-    const isProd = process.env.NODE_ENV === 'production';
-    res.cookie('hired_refresh', token, {
+  private setRefreshCookie(
+    res: Response,
+    token: string,
+    path = '/api/v1/auth',
+    cookieName = this.getRefreshCookieName(path),
+    req?: Request
+  ): void {
+    const cookieSecurity = path === '/api/v1/admin/auth'
+      ? this.getAdminRefreshCookieSecurity(req)
+      : { sameSite: 'strict' as const, secure: process.env.NODE_ENV === 'production' };
+    res.cookie(cookieName, token, {
       httpOnly: true,
-      secure: isProd,
-      sameSite: 'strict',
-      path: '/api/v1/auth',
+      ...cookieSecurity,
+      path,
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in ms
     });
   }
@@ -41,17 +73,25 @@ export class AuthController implements IAuthController {
   /**
    * Helper to clear the refresh cookie
    */
-  private clearRefreshCookie(res: Response): void {
-    res.clearCookie('hired_refresh', {
+  private clearRefreshCookie(
+    res: Response,
+    path = '/api/v1/auth',
+    cookieName = this.getRefreshCookieName(path),
+    req?: Request
+  ): void {
+    const cookieSecurity = path === '/api/v1/admin/auth'
+      ? this.getAdminRefreshCookieSecurity(req)
+      : { sameSite: 'strict' as const, secure: process.env.NODE_ENV === 'production' };
+    res.clearCookie(cookieName, {
       httpOnly: true,
-      sameSite: 'strict',
-      path: '/api/v1/auth',
+      ...cookieSecurity,
+      path,
     });
   }
 
   /**
    * US-001: Admin Secure Login Handler
-   * POST /api/v1/auth/admin/login
+   * POST /api/v1/admin/auth/login
    */
   public async loginAdmin(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
@@ -60,12 +100,13 @@ export class AuthController implements IAuthController {
 
       const result = await this.authService.loginAdmin(req.body, clientIp, userAgent);
 
-      this.setRefreshCookie(res, result.refreshToken);
+      this.setRefreshCookie(res, result.refreshToken, '/api/v1/admin/auth', 'admin_refresh', req);
 
       sendSuccess(
         res,
         {
           accessToken: result.accessToken,
+          refreshToken: result.refreshToken,
           expiresIn: result.expiresIn,
           user: result.user,
         },
@@ -73,14 +114,13 @@ export class AuthController implements IAuthController {
         200
       );
     } catch (error) {
-      if (error instanceof AccountLockedError) {
-        res.setHeader('Retry-After', error.retryAfterSeconds.toString());
+      if (error instanceof AccountSuspendedError) {
         sendError(res, error.code, error.message, error.statusCode);
         return;
       }
 
       if (error instanceof DomainError) {
-        sendError(res, error.code, error.message, error.statusCode);
+        sendError(res, 'INVALID_CREDENTIALS', 'Invalid email or password.', 401);
         return;
       }
 
@@ -108,7 +148,7 @@ export class AuthController implements IAuthController {
       const userAgent = req.get('user-agent');
       const { user, tokens } = await this.authService.login(req.body, clientIp, userAgent);
 
-      this.setRefreshCookie(res, tokens.refreshToken);
+      this.setRefreshCookie(res, tokens.refreshToken, req.baseUrl);
 
       sendSuccess(
         res,
@@ -131,16 +171,20 @@ export class AuthController implements IAuthController {
 
   public async refreshToken(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
-      const rawToken = req.cookies?.hired_refresh || req.body?.refreshToken;
+      const cookieName = this.getRefreshCookieName(req.baseUrl);
+      const rawToken = req.cookies?.[cookieName] || req.body?.refreshToken;
       if (!rawToken) {
         sendError(res, 'REFRESH_TOKEN_REQUIRED', 'Refresh token cookie or payload is required.', 401);
         return;
       }
 
       const tokens = await this.authService.refreshToken(rawToken);
-      this.setRefreshCookie(res, tokens.refreshToken);
+      this.setRefreshCookie(res, tokens.refreshToken, req.baseUrl, cookieName, req);
 
-      sendSuccess(res, { accessToken: tokens.accessToken }, 'Token refreshed successfully.', 200);
+      const responseData = req.baseUrl === '/api/v1/admin/auth'
+        ? { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken }
+        : { accessToken: tokens.accessToken };
+      sendSuccess(res, responseData, 'Token refreshed successfully.', 200);
     } catch (error) {
       if (error instanceof DomainError) {
         sendError(res, error.code, error.message, error.statusCode);
@@ -153,11 +197,12 @@ export class AuthController implements IAuthController {
 
   public async logout(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
-      const rawToken = req.cookies?.hired_refresh || req.body?.refreshToken;
+      const cookieName = this.getRefreshCookieName(req.baseUrl);
+      const rawToken = req.cookies?.[cookieName] || req.body?.refreshToken;
       if (rawToken) {
         await this.authService.logout(rawToken);
       }
-      this.clearRefreshCookie(res);
+      this.clearRefreshCookie(res, req.baseUrl, cookieName, req);
 
       sendSuccess(res, null, 'Session invalidated successfully.', 200);
     } catch (error) {
@@ -168,7 +213,7 @@ export class AuthController implements IAuthController {
 
   public async getProfile(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
-      const userId = (req as any).user?.id || req.params.id;
+      const userId = (req as any).user?.id || (req as any).user?.sub || req.params.id;
       if (!userId) {
         sendError(res, 'UNAUTHORIZED', 'Unauthorized access.', 401);
         return;

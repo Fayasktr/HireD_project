@@ -19,7 +19,10 @@ import {
 import { PrismaAdminDriversRepository } from './repositories/admin-drivers.repository.js';
 import { AdminDriversService } from './services/admin-drivers.service.js';
 import { AdminDriversController } from './controllers/admin-drivers.controller.js';
-import { createAdminDriversRouter } from './routes/admin-drivers.routes.js';
+import {
+  createAdminDriversRouter,
+  createAdminDriverOnboardingRouter,
+} from './routes/admin-drivers.routes.js';
 
 export * from './types/admin-drivers.types.js';
 export * from './validations/admin-drivers.validation.js';
@@ -34,6 +37,7 @@ export interface AdminDriversModule {
   service: IAdminDriversService;
   controller: IAdminDriversController;
   router: Router;
+  onboardingRouter: Router;
 }
 
 export function createAdminDriversModule(
@@ -48,11 +52,13 @@ export function createAdminDriversModule(
   const service = new AdminDriversService(repository);
   const controller = new AdminDriversController(service);
   const router = createAdminDriversRouter(controller, authMiddleware);
+  const onboardingRouter = createAdminDriverOnboardingRouter(controller, authMiddleware);
 
   return {
     repository,
     service,
     controller,
     router,
+    onboardingRouter,
   };
 }

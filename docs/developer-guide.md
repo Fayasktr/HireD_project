@@ -145,7 +145,7 @@ errors, `shared/middleware` handles logging/errors, `shared/database` owns Prism
 | --- | --- | --- |
 | `/api/v1/driver-auth` | `driver-auth` | OTP registration, password login, token refresh/logout, current driver profile |
 | `/api/v1/driver-onboarding` | `driver-onboarding` | Vehicle/location, document upload, submission, review status |
-| `/api/v1/companies` | `companies` | B2B Company onboarding, revenue split config, Brevo welcome email |
+| `/api/v1/admin/companies` | `companies` | B2B Company onboarding, revenue split config, Brevo welcome email |
 | `/api/v1/company/vehicles` | `company-vehicles` | B2B company fleet vehicle registration |
 | `/health` | Application | Database liveness and process health |
 
@@ -292,8 +292,9 @@ active driver flow uses these tables:
 | `driver_refresh_tokens` | Hashed, revocable, single-use refresh tokens per driver session |
 | `driver_documents` | Private S3 object keys and document-review metadata |
 
-The schema also contains `users` and `refresh_tokens` for the future generic auth module. Those are
-not used by the mounted driver authentication flow.
+The schema contains the `admins` table and `refresh_tokens` for administrator authentication. Prisma
+retains the internal `User` model name for compatibility, but it maps to `admins`; these are not used
+by the mounted driver authentication flow.
 
 Driver lifecycle values are `PENDING_ONBOARDING`, `PENDING_REVIEW`, `ACTIVE`, and `SUSPENDED`.
 See [database documentation](./db/database_documentation.md) and the [ER diagram](./db/er_diagram.md)

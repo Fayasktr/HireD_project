@@ -231,11 +231,11 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
       expect(res.body.error.message).toBe('You do not have permission to do that.');
     });
 
-    it('permits authorized DISPATCHER admin tokens', async () => {
-      const dispatcherToken = generateAdminToken('DISPATCHER', false);
+    it('permits authorized ADMIN tokens', async () => {
+      const adminToken = generateAdminToken('ADMIN', false);
       const res = await request(app)
         .patch(`/api/v1/admin/trips/${ongoingTripId}/replace-vehicle`)
-        .set('Authorization', `Bearer ${dispatcherToken}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: replacementVehicleId,
           reason: 'Engine coolant leaking rapidly on state highway',

@@ -43,12 +43,12 @@ describe('Admin Orders Attempt Tree Routes Integration Tests (ADM-022 / US-052)'
 
   const dispatcherToken = generateToken({
     sub: 'usr-dispatcher-1',
-    role: 'DISPATCHER',
+    role: 'ADMIN',
   });
 
   const financeAdminToken = generateToken({
     sub: 'usr-finance-1',
-    role: 'FINANCE_ADMIN',
+    role: 'ADMIN',
   });
 
   const driverToken = generateToken({
@@ -191,7 +191,7 @@ describe('Admin Orders Attempt Tree Routes Integration Tests (ADM-022 / US-052)'
       expect(res.body.success).toBe(true);
     });
 
-    it('allows access for DISPATCHER', async () => {
+    it('allows access for ADMIN', async () => {
       const res = await request(app)
         .get(`/api/v1/admin/orders/${validOrderId}/attempts`)
         .set('Authorization', `Bearer ${dispatcherToken}`);
@@ -200,7 +200,7 @@ describe('Admin Orders Attempt Tree Routes Integration Tests (ADM-022 / US-052)'
       expect(res.body.success).toBe(true);
     });
 
-    it('allows access for FINANCE_ADMIN', async () => {
+    it('allows access for ADMIN using a distinct session', async () => {
       const res = await request(app)
         .get(`/api/v1/admin/orders/${validOrderId}/attempts`)
         .set('Authorization', `Bearer ${financeAdminToken}`);

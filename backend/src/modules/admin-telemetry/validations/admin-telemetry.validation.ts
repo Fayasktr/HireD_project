@@ -14,9 +14,10 @@ import { z } from 'zod';
 export const liveTripsQuerySchema = z
   .object({
     status: z
+      .preprocess((value) => (value === 'ALL' ? 'ALL_ACTIVE' : value), z
       .enum(['ONGOING', 'ASSIGNED', 'ALL_ACTIVE'], {
         errorMap: () => ({ message: "Status must be 'ONGOING', 'ASSIGNED', or 'ALL_ACTIVE'" }),
-      })
+      }))
       .optional()
       .default('ONGOING'),
     companyId: z

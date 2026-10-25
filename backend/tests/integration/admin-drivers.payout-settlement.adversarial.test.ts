@@ -674,13 +674,13 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
         expect(res.body.data.settledByAdminId).toBe(superAdminId);
       });
 
-      it('allows FINANCE_ADMIN to disperse settlements (200 OK)', async () => {
-        const token = generateToken(financeAdminId, 'FINANCE_ADMIN', false);
+      it('allows ADMIN to disperse settlements (200 OK)', async () => {
+        const token = generateToken(financeAdminId, 'ADMIN', false);
         const res = await request(app)
           .post('/api/v1/admin/drivers/payouts/settle')
           .set('Authorization', `Bearer ${token}`)
           .send({
-            idempotencyKey: 'IDEMP-FINANCE-ADMIN-01',
+            idempotencyKey: 'IDEMP-ADMIN-01',
           });
 
         expect(res.status).toBe(200);
@@ -688,34 +688,6 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
         expect(res.body.data.settledByAdminId).toBe(financeAdminId);
       });
 
-      it('allows DISPATCHER to disperse settlements (200 OK)', async () => {
-        const token = generateToken(dispatcherId, 'DISPATCHER', false);
-        const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
-          .set('Authorization', `Bearer ${token}`)
-          .send({
-            idempotencyKey: 'IDEMP-DISPATCHER-01',
-          });
-
-        expect(res.status).toBe(200);
-        expect(res.body.success).toBe(true);
-        expect(res.body.data.settledByAdminId).toBe(dispatcherId);
-      });
-
-      it('allows arbitrary role with isSuperAdmin: true flag to disperse settlements (200 OK)', async () => {
-        const customSuperAdminId = 'a4444444-4444-4444-a444-444444444444';
-        const token = generateToken(customSuperAdminId, 'SYSTEM_ARCHITECT', true);
-        const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
-          .set('Authorization', `Bearer ${token}`)
-          .send({
-            idempotencyKey: 'IDEMP-CUSTOM-SUPER-01',
-          });
-
-        expect(res.status).toBe(200);
-        expect(res.body.success).toBe(true);
-        expect(res.body.data.settledByAdminId).toBe(customSuperAdminId);
-      });
     });
   });
 

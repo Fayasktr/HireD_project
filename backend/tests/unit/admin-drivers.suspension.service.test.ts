@@ -318,6 +318,28 @@ describe('AdminDriversService - Suspension, Activation & Profile Inspector (ADM-
     });
   });
 
+  describe('reactivateDriver', () => {
+    it('reactivates a suspended driver with complete approved KYC', async () => {
+      const driver = createTestDriver(DriverStatus.SUSPENDED);
+      seedAllSixDocuments(driver.id, DriverDocumentStatus.APPROVED);
+
+      const result = await service.reactivateDriver(driver.id);
+
+      expect(result.previousStatus).toBe(DriverStatus.SUSPENDED);
+      expect(result.newStatus).toBe(DriverStatus.ACTIVE);
+      expect((await repository.findById(driver.id))?.status).toBe(DriverStatus.ACTIVE);
+    });
+
+    it('rejects a driver that is not suspended', async () => {
+      const driver = createTestDriver(DriverStatus.PENDING_REVIEW);
+      seedAllSixDocuments(driver.id, DriverDocumentStatus.APPROVED);
+
+      await expect(service.reactivateDriver(driver.id)).rejects.toThrow(
+        'Only suspended drivers can be reactivated.'
+      );
+    });
+  });
+
   // ============================================================================
   // Suite 3: Driver Profile & Fleet Audit Inspector (GET /api/v1/admin/drivers/:id)
   // ============================================================================

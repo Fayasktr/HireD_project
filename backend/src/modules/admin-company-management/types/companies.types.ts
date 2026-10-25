@@ -239,6 +239,7 @@ export interface PaginatedResult<T> {
 export interface ICompaniesRepository {
   findById(id: string): Promise<CompanyEntity | null>;
   findByEmail(email: string): Promise<CompanyEntity | null>;
+  findByPhone(phone: string): Promise<CompanyEntity | null>;
   findByName(companyName: string): Promise<CompanyEntity | null>;
   findAll(filter?: Record<string, unknown>): Promise<CompanyEntity[]>;
   findAndCountAll(options: FindCompaniesQueryOptions): Promise<{ items: CompanyEntity[]; total: number }>;

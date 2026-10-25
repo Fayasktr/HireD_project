@@ -47,10 +47,26 @@ export class CompaniesService implements ICompaniesService {
    * creates account in inactive status (isActive: false), and dispatches welcome email via Brevo.
    */
   public async createCompany(dto: CreateCompanyDto): Promise<CreateCompanyResult> {
-    // 1. Guard against duplicate contact email
-    const existing = await this.companiesRepository.findByEmail(dto.contactEmail);
-    if (existing) {
-      throw new DuplicateError('Company', 'contactEmail', dto.contactEmail);
+    // 1. Guard against duplicate contact details before generating credentials.
+    const [existingByEmail, existingByPhone] = await Promise.all([
+      this.companiesRepository.findByEmail(dto.contactEmail),
+      this.companiesRepository.findByPhone(dto.contactPhone),
+    ]);
+    if (existingByEmail) {
+      throw new DuplicateError(
+        'Company',
+        'contactEmail',
+        dto.contactEmail,
+        'A company with this email address already exists.'
+      );
+    }
+    if (existingByPhone) {
+      throw new DuplicateError(
+        'Company',
+        'contactPhone',
+        dto.contactPhone.trim(),
+        'A company with this phone number already exists.'
+      );
     }
 
     // 2. Generate temporary password and hash via injected IPasswordHasher
@@ -168,6 +184,18 @@ export class CompaniesService implements ICompaniesService {
       const existing = await this.companiesRepository.findByName(dto.companyName.trim());
       if (existing && existing.id !== id) {
         throw new DuplicateError('Company', 'companyName', dto.companyName.trim());
+      }
+    }
+
+    if (dto.contactPhone && dto.contactPhone.trim() !== company.contactPhone) {
+      const existing = await this.companiesRepository.findByPhone(dto.contactPhone);
+      if (existing && existing.id !== id) {
+        throw new DuplicateError(
+          'Company',
+          'contactPhone',
+          dto.contactPhone.trim(),
+          'A company with this phone number already exists.'
+        );
       }
     }
 

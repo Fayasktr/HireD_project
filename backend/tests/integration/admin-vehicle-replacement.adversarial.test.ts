@@ -435,12 +435,10 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
       }
     });
 
-    it('authorizes all legitimate administrative roles (SUPER_ADMIN, DISPATCHER, FINANCE_ADMIN, isSuperAdmin: true) with 200 OK', async () => {
+    it('authorizes ADMIN and SUPER_ADMIN roles with 200 OK', async () => {
       const authorizedRoles = [
         { role: 'SUPER_ADMIN', isSuperAdmin: true },
-        { role: 'DISPATCHER', isSuperAdmin: false },
-        { role: 'FINANCE_ADMIN', isSuperAdmin: false },
-        { role: 'CUSTOM_AUDITOR', isSuperAdmin: true }, // isSuperAdmin bypass
+        { role: 'ADMIN', isSuperAdmin: false },
       ];
 
       for (let i = 0; i < authorizedRoles.length; i++) {

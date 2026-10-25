@@ -8,4 +8,3 @@ export const AUTH_ENDPOINTS = {
   SET_PASSWORD: `${API_PREFIX}/auth/set-password`,
   CHANGE_PASSWORD: `${API_PREFIX}/auth/admin/change-password`,
 } as const
-

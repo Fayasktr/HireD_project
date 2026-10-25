@@ -14,6 +14,7 @@ import { listTriageOrdersQuerySchema } from '../../src/modules/admin-orders/vali
 import {
   OrderStatus,
   OrderSource,
+  AdminOrderDetailEntity,
   TriageOrderEntity,
   TriageCompanySummaryDto,
 } from '../../src/modules/admin-orders/types/admin-orders.types.js';
@@ -112,6 +113,63 @@ describe('Admin Orders Triage Query Validation Unit Tests (ADM-013 / US-033)', (
   });
 });
 
+describe('Admin Order Detail Serialization', () => {
+  it('includes selected vehicle details and omits deprecated order fields', () => {
+    const entity = new AdminOrderDetailEntity({
+      id: 'e1000000-0000-0000-0000-000000000002',
+      code: 'ORD-20261021-5678',
+      status: OrderStatus.RECEIVED,
+      source: OrderSource.PHONE_WHATSAPP,
+      companyId: 'b8720ec7-b998-479c-99d3-25c2c2426e9d',
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Cochin Port Trust',
+      pickupLatitude: 9.96,
+      pickupLongitude: 76.26,
+      dropAddress: 'Industrial Estate Kalamassery',
+      dropLatitude: 10.04,
+      dropLongitude: 76.32,
+      scheduledAt: new Date('2026-10-21T11:00:00.000Z'),
+      vehicleNeeded: 'Tata Ace (1.5T)',
+      automatic: false,
+      isElectric: false,
+      contactName: 'Suresh Babu',
+      contactPhone: '+919447123456',
+      notes: null,
+      distanceKm: 18.5,
+      etaMinutes: 45,
+      amount: null,
+      fareConfirmedAt: null,
+      fareConfirmedBy: null,
+      fareAdjustmentNote: null,
+      deliveryOtp: null,
+      createdAt: new Date('2026-10-20T10:00:00.000Z'),
+      updatedAt: new Date('2026-10-20T10:00:00.000Z'),
+      company: null,
+      vehicle: {
+        vehicleType: 'PICKUP',
+        fuelType: 'DIESEL',
+        vehicleNumber: 'KL-07-AB-1234',
+        makeAndModel: 'Tata Ace Gold',
+      },
+      trip: null,
+    });
+
+    const json = entity.toDetailJSON();
+
+    expect(json.vehicle).toEqual({
+      vehicleType: 'PICKUP',
+      fuelType: 'DIESEL',
+      vehicleNumber: 'KL-07-AB-1234',
+      makeAndModel: 'Tata Ace Gold',
+    });
+    expect(json).not.toHaveProperty('vehicleNeeded');
+    expect(json).not.toHaveProperty('automatic');
+    expect(json).not.toHaveProperty('isElectric');
+    expect(json).not.toHaveProperty('contactName');
+    expect(json).not.toHaveProperty('contactPhone');
+  });
+});
+
 describe('TriageOrderEntity SLA Urgency Computation Unit Tests (ADM-013 / US-033)', () => {
   const referenceNow = new Date('2026-10-21T10:00:00.000Z');
 
@@ -130,6 +188,12 @@ describe('TriageOrderEntity SLA Urgency Computation Unit Tests (ADM-013 / US-033
       source: OrderSource.PHONE_WHATSAPP,
       companyId: companySummary.id,
       company: companySummary,
+      vehicle: {
+        vehicleType: 'PICKUP',
+        fuelType: 'DIESEL',
+        vehicleNumber: 'KL-07-AB-1234',
+        makeAndModel: 'Tata Ace Gold',
+      },
       tripType: 'POINT_TO_POINT',
       pickupAddress: 'Cochin Port Trust',
       pickupLatitude: 9.96,
@@ -206,6 +270,12 @@ describe('TriageOrderEntity SLA Urgency Computation Unit Tests (ADM-013 / US-033
     expect(json.code).toBe('ORD-20261021-1234');
     expect(json.status).toBe(OrderStatus.RECEIVED);
     expect(json.company?.companyName).toBe('Acme Fleet Solutions');
+    expect(json.vehicle).toEqual({
+      vehicleType: 'PICKUP',
+      fuelType: 'DIESEL',
+      vehicleNumber: 'KL-07-AB-1234',
+      makeAndModel: 'Tata Ace Gold',
+    });
     expect(json.slaBadge).toBe('URGENT');
     expect(typeof json.scheduledAt).toBe('string');
     expect(typeof json.createdAt).toBe('string');

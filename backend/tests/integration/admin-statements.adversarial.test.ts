@@ -376,11 +376,10 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
       }
     });
 
-    it('permits authorized administrative roles (SUPER_ADMIN, DISPATCHER, FINANCE_ADMIN)', async () => {
+    it('permits ADMIN and SUPER_ADMIN roles', async () => {
       const allowedRoles = [
         { role: 'SUPER_ADMIN', isSuperAdmin: true },
-        { role: 'DISPATCHER', isSuperAdmin: false },
-        { role: 'FINANCE_ADMIN', isSuperAdmin: false },
+        { role: 'ADMIN', isSuperAdmin: false },
       ];
 
       for (const r of allowedRoles) {

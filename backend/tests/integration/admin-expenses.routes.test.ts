@@ -131,20 +131,20 @@ describe('Admin Expenses API Routes Integration Tests (ADM-023 / US-055)', () =>
       expect(res.body.success).toBe(false);
     });
 
-    it('allows access for SUPER_ADMIN, DISPATCHER, and FINANCE_ADMIN', async () => {
+    it('allows access for SUPER_ADMIN and ADMIN', async () => {
       const superToken = generateAdminToken(superAdminId, 'SUPER_ADMIN');
       const resSuper = await request(app)
         .get('/api/v1/admin/expenses')
         .set('Authorization', `Bearer ${superToken}`);
       expect(resSuper.status).toBe(200);
 
-      const dispatcherToken = generateAdminToken(dispatcherId, 'DISPATCHER', false);
+      const dispatcherToken = generateAdminToken(dispatcherId, 'ADMIN', false);
       const resDispatcher = await request(app)
         .get('/api/v1/admin/expenses')
         .set('Authorization', `Bearer ${dispatcherToken}`);
       expect(resDispatcher.status).toBe(200);
 
-      const financeToken = generateAdminToken(financeAdminId, 'FINANCE_ADMIN', false);
+      const financeToken = generateAdminToken(financeAdminId, 'ADMIN', false);
       const resFinance = await request(app)
         .get('/api/v1/admin/expenses')
         .set('Authorization', `Bearer ${financeToken}`);

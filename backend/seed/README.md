@@ -25,7 +25,7 @@ These credentials are for local/development data only. Never use them for produc
 | Driver 5 | `drv-0005@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Pending onboarding; document checklist |
 | Driver 6 | `drv-0006@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Suspended; login should be refused |
 | Super admin | `admin@seed.hired.local` | `SEED_ADMIN_PASSWORD`, otherwise `DummySeed@2026` | `SUPER_ADMIN` role |
-| Operations admin | `operations.admin@seed.hired.local` | `SEED_ADMIN_PASSWORD`, otherwise `DummySeed@2026` | `DISPATCHER` role |
+| Operations admin | `operations.admin@seed.hired.local` | `SEED_ADMIN_PASSWORD`, otherwise `DummySeed@2026` | `ADMIN` role |
 | Company | `venkiteshns2001@gmail.com` | `SEED_COMPANY_PASSWORD`, otherwise `DummyCompany@2026` | Active B2B company |
 
 For local password-recovery testing, the seeded driver phone numbers are `+919900000001` through `+919900000006`. In development, the password-recovery SMS OTP is `123456`. This is separate from the trip-close OTP.

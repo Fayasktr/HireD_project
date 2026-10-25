@@ -3,7 +3,7 @@
 **Module:** `admin-reports`  
 **Base URL:** `/api/v1/admin/reports`  
 **Authentication:** Bearer JWT in `Authorization` header (`Bearer <admin_jwt_token>`)  
-**Authorization:** Restricted to Administrative Roles (`SUPER_ADMIN`, `DISPATCHER`, `FINANCE_ADMIN`, or `isSuperAdmin: true`). Non-admin tokens (`DRIVER`, `COMPANY_ADMIN`) are rejected with `403 Forbidden`.  
+**Authorization:** Restricted to `SUPER_ADMIN` and `ADMIN`. Non-admin tokens (`DRIVER`, `COMPANY_ADMIN`) and legacy dispatcher/finance claims are rejected with `403 Forbidden`.  
 **PRD Specification:** PRD Section 5.5 (Requirement A-13 / EPIC-17: Stories ADM-040 to ADM-046)
 
 ---

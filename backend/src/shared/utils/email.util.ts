@@ -67,7 +67,8 @@ export class EmailUtil implements IEmailService {
   constructor(
     apiKey: string = env.BREVO_API_KEY,
     defaultSenderEmail: string = env.BREVO_SENDER_EMAIL,
-    defaultSenderName: string = env.BREVO_SENDER_NAME
+    defaultSenderName: string = env.BREVO_SENDER_NAME,
+    private readonly companyPortalBaseUrl: string = env.FRONTEND_URL
   ) {
     this.apiKey = apiKey;
     this.defaultSenderEmail = defaultSenderEmail;
@@ -79,6 +80,7 @@ export class EmailUtil implements IEmailService {
    */
   private generateWelcomeHtml(input: SendCompanyWelcomeEmailInput): string {
     const { companyName, toName, toEmail, password, driverSplitPercent, companySplitPercent } = input;
+    const companyPortalLoginUrl = `${this.companyPortalBaseUrl.replace(/\/$/, '')}/login`;
     const splitInfo =
       driverSplitPercent !== undefined && companySplitPercent !== undefined
         ? `<div style="background-color: #f3f4f6; padding: 12px 16px; border-radius: 6px; margin: 16px 0;">
@@ -144,7 +146,7 @@ export class EmailUtil implements IEmailService {
               <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 28px 0;">
                 <tr>
                   <td align="center" style="border-radius: 6px; background-color: #2563eb;">
-                    <a href="https://portal.hiredlogistics.com/login" target="_blank" style="font-size: 15px; font-family: sans-serif; font-weight: 600; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; display: inline-block;">
+                    <a href="${companyPortalLoginUrl}" target="_blank" style="font-size: 15px; font-family: sans-serif; font-weight: 600; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; display: inline-block;">
                       Access B2B Partner Portal &rarr;
                     </a>
                   </td>
@@ -448,4 +450,3 @@ export const sendCompanyPasswordResetEmail = (input: SendCompanyPasswordResetEma
   emailUtil.sendCompanyPasswordResetEmail(input);
 export const sendOrderRejectionEmail = (input: SendOrderRejectionEmailInput) =>
   emailUtil.sendOrderRejectionEmail(input);
-

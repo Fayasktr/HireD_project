@@ -110,6 +110,15 @@ export function createAdminDriversRouter(
     (req, res, next) => controller.activateDriver(req, res, next)
   );
 
+  // ADM-010: Reactivate a previously suspended, KYC-compliant driver
+  router.post(
+    '/:id/reactivate',
+    validateParams(driverIdParamSchema),
+    honeypotTrap,
+    validateBody(activateDriverSchema),
+    (req, res, next) => controller.reactivateDriver(req, res, next)
+  );
+
   // ADM-010: Driver Profile & Fleet Audit Inspector
   router.get(
     '/:id',
@@ -120,3 +129,24 @@ export function createAdminDriversRouter(
   return router;
 }
 
+/**
+ * Read-only onboarding queue alias used by the admin application. Keeping this
+ * router separate prevents the onboarding base path from exposing driver
+ * lifecycle mutation endpoints.
+ */
+export function createAdminDriverOnboardingRouter(
+  controller: IAdminDriversController,
+  authMiddleware?: RequestHandler
+): Router {
+  const router = Router();
+  const adminAuth = authMiddleware ?? authenticateAdmin();
+
+  router.get(
+    '/',
+    adminAuth,
+    validateQuery(driverDirectoryQuerySchema),
+    (req, res, next) => controller.getDriversDirectory(req, res, next)
+  );
+
+  return router;
+}

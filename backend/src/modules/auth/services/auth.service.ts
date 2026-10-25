@@ -15,6 +15,7 @@ import { ILoginLockoutStore, InMemoryLoginLockoutStore } from './login-lockout-s
 import {
   UserEntity,
   UserRole,
+  UserStatus,
   LoginDto,
   TokenPairDto,
   CreateUserDto,
@@ -75,7 +76,12 @@ export class AuthService implements IAuthService {
     ip?: string,
     userAgent?: string
   ): Promise<AdminAuthResult> {
-    const normalizedEmail = input.email.toLowerCase().trim();
+    const credentials = this.normalizeAdminCredentials(input);
+    if (!credentials) {
+      throw new InvalidCredentialsError();
+    }
+
+    const { normalizedEmail, password } = credentials;
 
     // 1. Anti-Brute-Force Check
     const lockoutStatus = await this.lockoutStore.isLocked(normalizedEmail);
@@ -97,14 +103,21 @@ export class AuthService implements IAuthService {
     }
 
     if (!user.isActive()) {
-      if (user.isSuspended()) {
-        throw new AccountSuspendedError();
+      // Administrator deactivation is persisted as DEACTIVATED by the admin
+      // management flow; both it and an explicit suspension must be surfaced
+      // as an unavailable-account response rather than invalid credentials.
+      if (user.isSuspended() || user.status === UserStatus.DEACTIVATED) {
+        throw new AccountSuspendedError(
+          user.status === UserStatus.DEACTIVATED
+            ? 'Account has been deactivated. Please contact operations.'
+            : undefined
+        );
       }
       throw new InvalidCredentialsError('Account is not currently active.');
     }
 
     // 4. Password Hash Verification
-    const isPasswordMatch = await this.passwordHasher.verify(user.passwordHash, input.password);
+    const isPasswordMatch = await this.passwordHasher.verify(user.passwordHash, password);
     if (!isPasswordMatch) {
       await this.lockoutStore.recordFailedAttempt(normalizedEmail);
       throw new InvalidCredentialsError();
@@ -148,6 +161,24 @@ export class AuthService implements IAuthService {
         isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
       },
     };
+  }
+
+  /**
+   * Keeps malformed login payloads indistinguishable from invalid credentials.
+   * Bounds prevent oversized untrusted values from reaching persistence or the
+   * password hasher without exposing field-level validation details.
+   */
+  private normalizeAdminCredentials(input: AdminLoginInput): { normalizedEmail: string; password: string } | null {
+    if (!input || typeof input.email !== 'string' || typeof input.password !== 'string') {
+      return null;
+    }
+
+    const normalizedEmail = input.email.trim().toLowerCase();
+    if (!normalizedEmail || normalizedEmail.length > 255 || !input.password || input.password.length > 128) {
+      return null;
+    }
+
+    return { normalizedEmail, password: input.password };
   }
 
   public async register(dto: CreateUserDto): Promise<UserEntity> {

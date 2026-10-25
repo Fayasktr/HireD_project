@@ -160,11 +160,11 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
       expect(res.body.error.message).toBe('You do not have permission to do that.');
     });
 
-    it('permits authorized DISPATCHER admin tokens', async () => {
-      const dispatcherToken = generateAdminToken('DISPATCHER', false);
+    it('permits authorized ADMIN tokens', async () => {
+      const adminToken = generateAdminToken('ADMIN', false);
       const res = await request(app)
         .get('/api/v1/admin/trips/live')
-        .set('Authorization', `Bearer ${dispatcherToken}`);
+        .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);

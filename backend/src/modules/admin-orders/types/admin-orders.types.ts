@@ -478,6 +478,16 @@ export interface TriageCompanySummaryDto {
 }
 
 /**
+ * Vehicle selected for a triage order, when one has been specified.
+ */
+export interface TriageVehicleSummaryDto {
+  vehicleType: string;
+  fuelType: string;
+  vehicleNumber: string;
+  makeAndModel: string;
+}
+
+/**
  * Serialized HTTP JSON Response item for an Order in the Triage Inbox
  */
 export interface TriageOrderItemDto {
@@ -487,6 +497,7 @@ export interface TriageOrderItemDto {
   source: OrderSource;
   companyId: string;
   company: TriageCompanySummaryDto | null;
+  vehicle: TriageVehicleSummaryDto | null;
   tripType: string;
   pickupAddress: string;
   pickupLatitude: number;
@@ -568,6 +579,7 @@ export interface FindTriageOrdersParams extends CountTriageOrdersParams {
  */
 export interface TriageOrderProps extends AdminOrderProps {
   company: TriageCompanySummaryDto | null;
+  vehicle?: TriageVehicleSummaryDto | null;
 }
 
 /**
@@ -580,6 +592,10 @@ export class TriageOrderEntity extends AdminOrderEntity {
 
   public get company(): TriageCompanySummaryDto | null {
     return this.triageProps.company;
+  }
+
+  public get vehicle(): TriageVehicleSummaryDto | null {
+    return this.triageProps.vehicle ?? null;
   }
 
   /**
@@ -613,6 +629,7 @@ export class TriageOrderEntity extends AdminOrderEntity {
       source: base.source,
       companyId: base.companyId,
       company: this.triageProps.company,
+      vehicle: this.triageProps.vehicle ?? null,
       tripType: base.tripType,
       pickupAddress: base.pickupAddress,
       pickupLatitude: base.pickupLatitude,
@@ -671,8 +688,13 @@ export interface AdminOrderDetailTripDto {
 /**
  * Serialized HTTP JSON Response DTO for full Order Details inspection (ADM-014 / US-034)
  */
-export interface AdminOrderDetailDto extends AdminOrderResponseDto {
+export interface AdminOrderDetailDto
+  extends Omit<
+    AdminOrderResponseDto,
+    'vehicleNeeded' | 'automatic' | 'isElectric' | 'contactName' | 'contactPhone'
+  > {
   company: AdminOrderDetailCompanyDto | null;
+  vehicle: TriageVehicleSummaryDto | null;
   trip: AdminOrderDetailTripDto | null;
   cancellationFee: number | null;
   cancellationReason: string | null;
@@ -721,6 +743,7 @@ export interface FindMatchingDriversParams {
  */
 export interface AdminOrderDetailProps extends AdminOrderProps {
   company: AdminOrderDetailCompanyDto | null;
+  vehicle?: TriageVehicleSummaryDto | null;
   trip: AdminOrderDetailTripDto | null;
   cancellationFee?: number | null;
   cancellationReason?: string | null;
@@ -744,6 +767,10 @@ export class AdminOrderDetailEntity extends AdminOrderEntity {
 
   public get trip(): AdminOrderDetailTripDto | null {
     return this.detailProps.trip;
+  }
+
+  public get vehicle(): TriageVehicleSummaryDto | null {
+    return this.detailProps.vehicle ?? null;
   }
 
   public get cancellationFee(): number | null {
@@ -774,10 +801,19 @@ export class AdminOrderDetailEntity extends AdminOrderEntity {
    * Serializes entity to clean external AdminOrderDetailDto without internal leaks
    */
   public toDetailJSON(): AdminOrderDetailDto {
-    const base = this.toJSON();
+    const {
+      vehicleNeeded: _vehicleNeeded,
+      automatic: _automatic,
+      isElectric: _isElectric,
+      contactName: _contactName,
+      contactPhone: _contactPhone,
+      ...base
+    } = this.toJSON();
+
     return {
       ...base,
       company: this.detailProps.company,
+      vehicle: this.vehicle,
       trip: this.detailProps.trip,
       cancellationFee: this.cancellationFee,
       cancellationReason: this.cancellationReason,
@@ -1590,4 +1626,3 @@ export interface SplitPayoutRepoInput {
   auditNote: string;
   allocations: SplitPayoutAllocationRepoItem[];
 }
-

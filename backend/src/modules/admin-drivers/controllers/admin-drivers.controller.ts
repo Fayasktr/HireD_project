@@ -167,6 +167,28 @@ export class AdminDriversController implements IAdminDriversController {
   }
 
   /**
+   * POST /api/v1/admin/drivers/:id/reactivate
+   * Restores a suspended driver account after KYC compliance is verified.
+   */
+  public async reactivateDriver(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.reactivateDriver(id);
+      sendSuccess(res, result, 'Driver reactivated successfully.', 200);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
+  /**
    * GET /api/v1/admin/drivers/:id
    * Driver Profile & Fleet Audit Inspector (ADM-010)
    */
@@ -238,5 +260,4 @@ export class AdminDriversController implements IAdminDriversController {
     }
   }
 }
-
 

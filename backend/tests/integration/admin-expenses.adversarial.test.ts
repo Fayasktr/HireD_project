@@ -541,7 +541,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
       }
     });
 
-    it('authorizes legitimate admin roles: SUPER_ADMIN, DISPATCHER, FINANCE_ADMIN, and isSuperAdmin: true with 200 OK', async () => {
+    it('authorizes ADMIN and SUPER_ADMIN roles with 200 OK', async () => {
       // 1. SUPER_ADMIN
       const superToken = generateToken({ sub: defaultAdminId, role: 'SUPER_ADMIN', isSuperAdmin: true });
       const resSuper = await request(app)
@@ -550,29 +550,13 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
       expect(resSuper.status).toBe(200);
       expect(resSuper.body.success).toBe(true);
 
-      // 2. DISPATCHER
-      const dispatcherToken = generateToken({ sub: dispatcherAdminId, role: 'DISPATCHER', isSuperAdmin: false });
-      const resDispatcher = await request(app)
+      // 2. ADMIN
+      const adminToken = generateToken({ sub: dispatcherAdminId, role: 'ADMIN', isSuperAdmin: false });
+      const resAdmin = await request(app)
         .get('/api/v1/admin/expenses')
-        .set('Authorization', `Bearer ${dispatcherToken}`);
-      expect(resDispatcher.status).toBe(200);
-      expect(resDispatcher.body.success).toBe(true);
-
-      // 3. FINANCE_ADMIN
-      const financeToken = generateToken({ sub: financeAdminId, role: 'FINANCE_ADMIN', isSuperAdmin: false });
-      const resFinance = await request(app)
-        .get('/api/v1/admin/expenses')
-        .set('Authorization', `Bearer ${financeToken}`);
-      expect(resFinance.status).toBe(200);
-      expect(resFinance.body.success).toBe(true);
-
-      // 4. Custom role with isSuperAdmin: true
-      const customToken = generateToken({ sub: customAdminId, role: 'REGIONAL_DIRECTOR', isSuperAdmin: true });
-      const resCustom = await request(app)
-        .get('/api/v1/admin/expenses')
-        .set('Authorization', `Bearer ${customToken}`);
-      expect(resCustom.status).toBe(200);
-      expect(resCustom.body.success).toBe(true);
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(resAdmin.status).toBe(200);
+      expect(resAdmin.body.success).toBe(true);
     });
   });
 

@@ -24,7 +24,7 @@ export class CompaniesController implements ICompaniesController {
   constructor(private readonly companiesService: ICompaniesService) {}
 
   /**
-   * POST /api/v1/companies
+   * POST /api/v1/admin/companies
    * Creates a new B2B company account and dispatches welcome email
    */
   public async createCompany(req: Request, res: Response, next?: NextFunction): Promise<void> {
@@ -51,7 +51,7 @@ export class CompaniesController implements ICompaniesController {
   }
 
   /**
-   * GET /api/v1/companies/:id
+   * GET /api/v1/admin/companies/:id
    * Retrieves public details for a company by ID
    */
   public async getCompanyById(req: Request, res: Response, next?: NextFunction): Promise<void> {
@@ -79,7 +79,7 @@ export class CompaniesController implements ICompaniesController {
   }
 
   /**
-   * PATCH /api/v1/companies/:id/status
+   * PATCH /api/v1/admin/companies/:id/status
    * Activates or deactivates a corporate account (US-014)
    */
   public async updateStatus(req: Request, res: Response, next?: NextFunction): Promise<void> {
@@ -107,7 +107,7 @@ export class CompaniesController implements ICompaniesController {
   }
 
   /**
-   * PATCH /api/v1/companies/:id
+   * PATCH /api/v1/admin/companies/:id
    * Updates company profile details (US-013)
    */
   public async updateDetails(req: Request, res: Response, next?: NextFunction): Promise<void> {
@@ -135,7 +135,7 @@ export class CompaniesController implements ICompaniesController {
   }
 
   /**
-   * PATCH /api/v1/companies/:id/splits
+   * PATCH /api/v1/admin/companies/:id/splits
    * Updates commission split rates (US-016 / US-ADM-12)
    */
   public async updateSplits(req: Request, res: Response, next?: NextFunction): Promise<void> {
@@ -163,7 +163,7 @@ export class CompaniesController implements ICompaniesController {
   }
 
   /**
-   * GET /api/v1/companies
+   * GET /api/v1/admin/companies
    * Lists companies with pagination and optional filtering
    */
   public async listCompanies(req: Request, res: Response, next?: NextFunction): Promise<void> {

@@ -11,8 +11,7 @@
  */
 export enum UserRole {
   SUPER_ADMIN = 'SUPER_ADMIN',
-  DISPATCHER = 'DISPATCHER',
-  FINANCE_ADMIN = 'FINANCE_ADMIN',
+  ADMIN = 'ADMIN',
   COMPANY_ADMIN = 'COMPANY_ADMIN',
   DRIVER = 'DRIVER',
 }
@@ -80,13 +79,11 @@ export class UserEntity {
   }
 
   /**
-   * Check if the user has an administrative role (SUPER_ADMIN, DISPATCHER, FINANCE_ADMIN)
+   * Check if the user has an administrative role (SUPER_ADMIN or ADMIN)
    */
   public isAdminRole(): boolean {
     return (
-      this.role === UserRole.SUPER_ADMIN ||
-      this.role === UserRole.DISPATCHER ||
-      this.role === UserRole.FINANCE_ADMIN
+      this.role === UserRole.SUPER_ADMIN || this.role === UserRole.ADMIN
     );
   }
 

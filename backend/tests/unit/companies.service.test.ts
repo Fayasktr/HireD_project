@@ -35,6 +35,14 @@ class InMemoryCompaniesRepository implements ICompaniesRepository {
     return null;
   }
 
+  public async findByPhone(phone: string): Promise<CompanyEntity | null> {
+    const normalized = phone.trim();
+    for (const c of this.companies.values()) {
+      if (c.contactPhone === normalized) return c;
+    }
+    return null;
+  }
+
   public async findByName(companyName: string): Promise<CompanyEntity | null> {
     const normalized = companyName.toLowerCase().trim();
     for (const c of this.companies.values()) {
@@ -224,6 +232,17 @@ describe('CompaniesService Unit Tests', () => {
       expect(emailService.dispatchedEmails).toHaveLength(1);
       expect(emailService.dispatchedEmails[0].toEmail).toBe(validDto.contactEmail);
       expect(emailService.dispatchedEmails[0].password).toBe(result.generatedPassword);
+    });
+
+    it('sends the welcome email only after the company is persisted', async () => {
+      const sendWelcomeEmail = vi.spyOn(emailService, 'sendCompanyWelcomeEmail').mockImplementation(async (input) => {
+        expect(await repo.findByEmail(input.toEmail)).not.toBeNull();
+        return { success: true, messageId: 'msg_test_12345' };
+      });
+
+      await service.createCompany(validDto);
+
+      expect(sendWelcomeEmail).toHaveBeenCalledOnce();
     });
 
     it('returns emailDispatched: false when Brevo email service returns failure without crashing', async () => {

@@ -10,7 +10,7 @@
 ## 1. Architectural Overview & Design Decisions
 
 The HireD B2B Company domain is structured as an enterprise-grade, modular monolith subsystem decoupled into five distinct operational contexts:
-1. **Admin Company Management (`/api/v1/companies`)**: Platform administration layer responsible for onboarding corporate freight partners, negotiating revenue splits, adjusting operational status, and auditing accounts.
+1. **Admin Company Management (`/api/v1/admin/companies`)**: Platform administration layer responsible for onboarding corporate freight partners, negotiating revenue splits, adjusting operational status, and auditing accounts.
 2. **Company Self-Service Authentication (`/api/v1/company/auth`)**: Corporate partner portal layer responsible for identity verification, credential lifecycle, first-time account activation, session rotation, password reset flows, and FIDO2/WebAuthn biometric passkey authentication.
 3. **Company Trip Requests (`/api/v1/company/trip-requests`)**: Corporate self-service order portal for requesting a driver for a selected company vehicle, specifying pickup/drop addresses, coordinates, and schedule. The API derives vehicle type, transmission, and fuel details from `vehicleId`.
 4. **Company Vehicles (`/api/v1/company/vehicles`)**: Corporate self-service fleet registry for adding company-owned vehicles with validated make/model, registration number, category, transmission, and fuel type.
@@ -41,7 +41,7 @@ backend/src/modules/
 │   ├── repositories/
 │   │   └── companies.repository.ts            # Prisma ORM persistence layer
 │   ├── routes/
-│   │   └── companies.routes.ts                # Express router mounted at /api/v1/companies
+│   │   └── companies.routes.ts                # Express router mounted at /api/v1/admin/companies
 │   ├── services/
 │   │   └── companies.service.ts               # Temporary credential generation & Brevo dispatch
 │   ├── types/
@@ -182,14 +182,14 @@ backend/src/modules/
 
 ## 4. API Reference: Admin Company Management
 
-**Base Path:** `/api/v1/companies`  
+**Base Path:** `/api/v1/admin/companies`
 **Authorization:** Admin Authorization / Platform Operator  
 
 ### 4.1. Register / Provision B2B Company
 Creates a new corporate partner record, generates a temporary password, persists default commission splits, and dispatches a welcome email via Brevo.
 
 * **Method:** `POST`
-* **Path:** `/api/v1/companies`
+* **Path:** `/api/v1/admin/companies`
 * **Headers:** `Content-Type: application/json`
 * **Request Body:**
   ```json
@@ -253,7 +253,7 @@ Creates a new corporate partner record, generates a temporary password, persists
 Retrieves paginated company records with optional filtering by search terms and active status.
 
 * **Method:** `GET`
-* **Path:** `/api/v1/companies?page=1&limit=10&search=Apex&isActive=true`
+* **Path:** `/api/v1/admin/companies?page=1&limit=10&search=Apex&isActive=true`
 * **Query Parameters:**
   * `page` *(optional, integer, default 1)*: Page number.
   * `limit` *(optional, integer, default 10, max 100)*: Items per page.
@@ -297,7 +297,7 @@ Retrieves paginated company records with optional filtering by search terms and 
 Fetches complete details for a specific company, including its active revenue split and passkey inventory.
 
 * **Method:** `GET`
-* **Path:** `/api/v1/companies/:id`
+* **Path:** `/api/v1/admin/companies/:id`
 * **Path Parameters:**
   * `id`: Valid UUIDv4 company identifier.
 * **Success Response (200 OK):**
@@ -337,7 +337,7 @@ Fetches complete details for a specific company, including its active revenue sp
 Allows partial updates to corporate metadata.
 
 * **Method:** `PATCH`
-* **Path:** `/api/v1/companies/:id`
+* **Path:** `/api/v1/admin/companies/:id`
 * **Request Body:**
   ```json
   {
@@ -371,7 +371,7 @@ Allows partial updates to corporate metadata.
 Suspends or reactivates partner access across the platform.
 
 * **Method:** `PATCH`
-* **Path:** `/api/v1/companies/:id/status`
+* **Path:** `/api/v1/admin/companies/:id/status`
 * **Request Body:**
   ```json
   {
@@ -399,7 +399,7 @@ Suspends or reactivates partner access across the platform.
 Closes current revenue split record and establishes a new effective split agreement.
 
 * **Method:** `PATCH`
-* **Path:** `/api/v1/companies/:id/splits`
+* **Path:** `/api/v1/admin/companies/:id/splits`
 * **Request Body:**
   ```json
   {
@@ -917,7 +917,7 @@ All transactional dispatches are routed through **Brevo REST API v3** (`https://
 
 ### Email Channels
 1. **Corporate Welcome Email (`sendCompanyWelcomeEmail`)**:
-   * Dispatched on `POST /api/v1/companies`.
+   * Dispatched on `POST /api/v1/admin/companies`.
    * Delivers corporate portal URL, registered login email, agreed revenue splits, and temporary CSPRNG password.
    * Prompts the recipient to sign in immediately and activate their account.
 2. **Password Recovery Email (`sendCompanyPasswordResetEmail`)**:

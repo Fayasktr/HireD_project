@@ -50,12 +50,12 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
 
   const dispatcherToken = generateToken({
     sub: 'usr-dispatcher-1',
-    role: 'DISPATCHER',
+    role: 'ADMIN',
   });
 
   const financeAdminToken = generateToken({
     sub: 'usr-finance-1',
-    role: 'FINANCE_ADMIN',
+    role: 'ADMIN',
   });
 
   const driverToken = generateToken({
@@ -392,17 +392,17 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
       expect(res.body.success).toBe(true);
     });
 
-    it('allows DISPATCHER to execute payroll freeze', async () => {
+    it('allows ADMIN to execute payroll freeze', async () => {
       const res = await request(app)
         .post(`/api/v1/admin/orders/${closedOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${dispatcherToken}`)
-        .send({ notes: 'Dispatcher approval' });
+        .send({ notes: 'Admin approval' });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
     });
 
-    it('allows FINANCE_ADMIN to execute payroll freeze', async () => {
+    it('allows ADMIN to execute payroll freeze using a distinct session', async () => {
       // Seed fresh DELIVERED order for finance admin
       const finOrderId = 'f7777777-7777-7777-7777-777777777777';
       repository.seedOrder(

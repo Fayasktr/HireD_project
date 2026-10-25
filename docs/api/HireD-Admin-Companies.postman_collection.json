@@ -52,7 +52,7 @@
               "raw": "{\n  \"companyName\": \"Apex Logistics Pvt Ltd\",\n  \"contactPerson\": \"Sanjay Nair\",\n  \"contactEmail\": \"sanjay.nair1792662231612@apexlogistics.com\",\n  \"contactPhone\": \"+919876543210\",\n  \"address\": \"Plot 45, Infopark Phase II, Kochi, Kerala\",\n  \"notes\": \"Primary freight partner for southern corridor\",\n  \"driverSplitPercent\": 80,\n  \"companySplitPercent\": 20\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/v1/companies",
+              "raw": "{{baseUrl}}/api/v1/admin/companies",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -81,7 +81,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/companies?page=1&limit=10",
+              "raw": "{{baseUrl}}/api/v1/admin/companies?page=1&limit=10",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -115,7 +115,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}",
+              "raw": "{{baseUrl}}/api/v1/admin/companies/{{companyId}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -149,7 +149,7 @@
               "raw": "{\n  \"companyName\": \"Apex Global Freight Private Limited\",\n  \"contactPerson\": \"Sanjay V. Nair\",\n  \"address\": \"Tower B, 4th Floor, Infopark Phase II, Kakkanad, Kochi\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}",
+              "raw": "{{baseUrl}}/api/v1/admin/companies/{{companyId}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -178,7 +178,7 @@
               "raw": "{\n  \"isActive\": true\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/status",
+              "raw": "{{baseUrl}}/api/v1/admin/companies/{{companyId}}/status",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -208,7 +208,7 @@
               "raw": "{\n  \"driverSplitPercent\": 82.5,\n  \"companySplitPercent\": 17.5\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/splits",
+              "raw": "{{baseUrl}}/api/v1/admin/companies/{{companyId}}/splits",
               "host": [
                 "{{baseUrl}}"
               ],

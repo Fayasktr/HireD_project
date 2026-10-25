@@ -184,9 +184,12 @@ export const rejectAdminOrderSchema = z
   .object({
     reason: z
       .string({ required_error: 'reason is required', invalid_type_error: 'reason must be a string' })
-      .trim()
       .min(10, 'reason must be at least 10 characters')
-      .max(1000, 'reason must not exceed 1000 characters'),
+      .max(1000, 'reason must not exceed 1000 characters')
+      .regex(
+        /^[A-Za-z0-9]+(?: [A-Za-z0-9]+)*$/,
+        'reason may contain only letters, numbers, and single spaces between words'
+      ),
   })
   .strict();
 

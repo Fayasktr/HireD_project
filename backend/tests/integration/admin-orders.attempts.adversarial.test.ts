@@ -420,12 +420,10 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
       }
     });
 
-    it('authorizes legitimate admin personas (SUPER_ADMIN, DISPATCHER, FINANCE_ADMIN, isSuperAdmin: true) with 200 OK', async () => {
+    it('authorizes ADMIN and SUPER_ADMIN personas with 200 OK', async () => {
       const authorizedConfigs = [
         { role: 'SUPER_ADMIN', isSuperAdmin: true },
-        { role: 'DISPATCHER', isSuperAdmin: false },
-        { role: 'FINANCE_ADMIN', isSuperAdmin: false },
-        { role: 'ANALYST', isSuperAdmin: true }, // isSuperAdmin bypass flag
+        { role: 'ADMIN', isSuperAdmin: false },
       ];
 
       for (const authConfig of authorizedConfigs) {

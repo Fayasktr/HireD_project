@@ -273,14 +273,15 @@ export const driverDirectoryQuerySchema = z
       .max(100, 'Limit cannot exceed 100')
       .default(10),
 
-    status: z
-      .nativeEnum(DriverStatus, {
+    status: z.preprocess(
+      (value) => (value === 'ALL' ? undefined : value),
+      z.nativeEnum(DriverStatus, {
         errorMap: () => ({
           message:
-            'Invalid status filter. Must be one of PENDING_ONBOARDING, PENDING_REVIEW, ACTIVE, SUSPENDED',
+            'Invalid status filter. Must be one of ALL, PENDING_ONBOARDING, PENDING_REVIEW, ACTIVE, SUSPENDED',
         }),
-      })
-      .optional(),
+      }).optional()
+    ),
 
     vehicleType: z
       .string()
@@ -362,5 +363,3 @@ export const settleDriverPayoutsSchema = z
   .strict();
 
 export type SettleDriverPayoutsInput = z.infer<typeof settleDriverPayoutsSchema>;
-
-

@@ -8,18 +8,18 @@ import jwt from 'jsonwebtoken';
 import { UnauthorizedError, ForbiddenError } from '../errors/app.error.js';
 import { env } from '../../config/env.config.js';
 
-export const DEFAULT_ADMIN_ROLES = ['SUPER_ADMIN', 'DISPATCHER', 'FINANCE_ADMIN'] as const;
+export const DEFAULT_ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'DISPATCHER', 'FINANCE_ADMIN'] as const;
 
 export type AuthenticateAdminOptions = {
   /** JWT secret override (tests). Defaults to env.JWT_ACCESS_SECRET. */
   secret?: string;
-  /** Roles allowed through. Defaults to SUPER_ADMIN / DISPATCHER / FINANCE_ADMIN. */
+  /** Roles allowed through. Defaults to SUPER_ADMIN / ADMIN. */
   allowedRoles?: readonly string[];
 };
 
 /**
  * Admin Authentication & RBAC Guard.
- * Enforces Bearer JWT and an administrative role (or isSuperAdmin).
+ * Enforces Bearer JWT and an administrative role.
  */
 export function authenticateAdmin(secretOrOptions?: string | AuthenticateAdminOptions) {
   const options: AuthenticateAdminOptions =
@@ -49,7 +49,7 @@ export function authenticateAdmin(secretOrOptions?: string | AuthenticateAdminOp
         throw new UnauthorizedError('Please sign in to continue.');
       }
 
-      const hasAdminRole = allowedRoles.includes(decoded.role) || decoded.isSuperAdmin === true;
+      const hasAdminRole = allowedRoles.includes(decoded.role);
       if (!hasAdminRole) {
         throw new ForbiddenError('You do not have permission to do that.');
       }

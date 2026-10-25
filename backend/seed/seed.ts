@@ -213,7 +213,7 @@ async function main() {
 
   await Promise.all([
     { email: `admin@${demoDomain}`, role: Role.SUPER_ADMIN },
-    { email: `operations.admin@${demoDomain}`, role: Role.DISPATCHER },
+    { email: `operations.admin@${demoDomain}`, role: Role.ADMIN },
   ].map(({ email, role }) => prisma.user.upsert({
     where: { email }, update: {},
     create: { email, passwordHash: adminPasswordHash, role, status: UserStatus.ACTIVE },

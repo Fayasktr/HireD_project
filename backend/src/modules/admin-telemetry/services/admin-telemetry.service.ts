@@ -169,11 +169,6 @@ export class AdminTelemetryService implements IAdminTelemetryService {
         etaMinutes: record.etaMinutes,
         isDelayed,
       },
-      contact: {
-        name: record.contactName,
-        phone: record.contactPhone,
-        companyLabel: record.contactCompanyLabel,
-      },
       concern: {
         isPending: record.concernPending,
         type: latestConcern?.type ?? null,

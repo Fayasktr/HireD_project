@@ -8,7 +8,7 @@ import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
 import { IAuthRepository, PrismaAuthRepository } from './repositories/auth.repository.js';
 import { IAuthService, AuthService } from './services/auth.service.js';
 import { IAuthController, AuthController } from './controllers/auth.controller.js';
-import { createAuthRouter } from './routes/auth.routes.js';
+import { createAdminAuthRouter, createAuthRouter } from './routes/auth.routes.js';
 import { Argon2PasswordHasher } from './services/argon2-password-hasher.js';
 import { JwtAccessTokenIssuer } from './services/access-token-issuer.js';
 import { InMemoryLoginLockoutStore } from './services/login-lockout-store.js';
@@ -32,6 +32,7 @@ export interface AuthModule {
   service: IAuthService;
   controller: IAuthController;
   router: Router;
+  adminRouter: Router;
 }
 
 export function createAuthModule(
@@ -45,11 +46,13 @@ export function createAuthModule(
   const service = new AuthService(repository, undefined, passwordHasher, tokenIssuer, lockoutStore);
   const controller = new AuthController(service);
   const router = createAuthRouter(controller);
+  const adminRouter = createAdminAuthRouter(controller);
 
   return {
     repository,
     service,
     controller,
     router,
+    adminRouter,
   };
 }

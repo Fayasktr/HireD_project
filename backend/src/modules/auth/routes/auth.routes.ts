@@ -7,23 +7,13 @@
  */
 
 import { Router } from 'express';
+import { authenticateAdmin } from '../../../shared/middleware/authenticate-admin.middleware.js';
 import { IAuthController } from '../controllers/auth.controller.js';
 import { honeypotTrap, validateBody } from '../middlewares/auth.middleware.js';
-import { adminLoginSchema, loginSchema, registerSchema } from '../validations/auth.validation.js';
+import { loginSchema, registerSchema } from '../validations/auth.validation.js';
 
 export function createAuthRouter(controller: IAuthController): Router {
   const router = Router();
-
-  /**
-   * US-001: Admin Secure Login
-   * Pipeline: Honeypot Trap -> Zod Payload Validation -> Controller Handler
-   */
-  router.post(
-    '/admin/login',
-    honeypotTrap,
-    validateBody(adminLoginSchema),
-    (req, res, next) => controller.loginAdmin(req, res, next)
-  );
 
   /**
    * General User Login
@@ -58,6 +48,25 @@ export function createAuthRouter(controller: IAuthController): Router {
    * Current Authenticated User Identity
    */
   router.get('/me', (req, res, next) => controller.getProfile(req, res, next));
+
+  return router;
+}
+
+/**
+ * Admin-only authentication routes, mounted separately from general user auth.
+ */
+export function createAdminAuthRouter(controller: IAuthController): Router {
+  const router = Router();
+
+  router.post(
+    '/login',
+    honeypotTrap,
+    (req, res, next) => controller.loginAdmin(req, res, next)
+  );
+
+  router.post('/refresh', (req, res, next) => controller.refreshToken(req, res, next));
+  router.post('/logout', (req, res, next) => controller.logout(req, res, next));
+  router.get('/me', authenticateAdmin(), (req, res, next) => controller.getProfile(req, res, next));
 
   return router;
 }

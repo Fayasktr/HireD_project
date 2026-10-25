@@ -47,8 +47,7 @@ enum DriverDocumentStatus {
 
 enum Role {
   SUPER_ADMIN
-  DISPATCHER
-  FINANCE_ADMIN
+  ADMIN
   COMPANY_ADMIN
   DRIVER
 }
@@ -163,6 +162,7 @@ enum ConcernStatus {
 
 model User {
   id           String     @id @default(uuid()) @db.Uuid
+  fullName     String?    @map("full_name") @db.VarChar(50)
   email        String     @unique @db.VarChar(255)
   phone        String?    @unique @db.VarChar(20)
   passwordHash String     @map("password_hash") @db.VarChar(255)
@@ -177,11 +177,30 @@ model User {
   settledStatements    Statement[]         @relation("StatementSettler")
   reviewedExpenses     TripExpense[]       @relation("ExpenseReviewer")
   settledPayoutBatches DriverPayoutBatch[] @relation("AdminPayoutSettler")
+  statusChanges        AdminStatusAudit[] @relation("AdminStatusTarget")
+  performedStatusChanges AdminStatusAudit[] @relation("AdminStatusActor")
 
   @@index([email])
   @@index([role])
   @@index([status])
-  @@map("users")
+  @@map("admins")
+}
+
+model AdminStatusAudit {
+  id                 String     @id @default(uuid()) @db.Uuid
+  adminId            String     @map("admin_id") @db.Uuid
+  changedByAdminId   String     @map("changed_by_admin_id") @db.Uuid
+  previousStatus     UserStatus @map("previous_status")
+  newStatus          UserStatus @map("new_status")
+  deactivationReason String?    @map("deactivation_reason") @db.VarChar(1000)
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  admin          User @relation("AdminStatusTarget", fields: [adminId], references: [id], onDelete: Cascade)
+  changedByAdmin User @relation("AdminStatusActor", fields: [changedByAdminId], references: [id], onDelete: Restrict)
+
+  @@index([adminId, createdAt])
+  @@index([changedByAdminId])
+  @@map("admin_status_audits")
 }
 
 model RefreshToken {
@@ -529,7 +548,7 @@ model Company {
   companyName         String    @map("company_name") @db.VarChar(200)
   contactPerson       String    @map("contact_person") @db.VarChar(150)
   contactEmail        String    @unique @map("contact_email") @db.VarChar(255)
-  contactPhone        String    @map("contact_phone") @db.VarChar(30)
+  contactPhone        String    @unique @map("contact_phone") @db.VarChar(30)
   address             String    @db.Text
   notes               String?   @db.Text
   passwordHash        String    @map("password_hash") @db.VarChar(255)

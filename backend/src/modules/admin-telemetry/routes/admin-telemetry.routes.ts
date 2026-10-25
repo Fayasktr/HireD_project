@@ -43,6 +43,18 @@ export function createAdminTelemetryRouter(
   }
 
   /**
+   * GET /api/v1/admin/trips
+   * Compatibility collection route for the admin trips desk. `status=ALL` is
+   * normalized by validation to the existing ALL_ACTIVE telemetry filter.
+   */
+  router.get(
+    '/',
+    auth,
+    validateQuery(liveTripsQuerySchema),
+    (req, res, next) => controller.getLiveTrips(req, res, next)
+  );
+
+  /**
    * GET /api/v1/admin/trips/live
    * Live Monitor Desk: Active ongoing trips list, dynamic telemetry, and summary metrics
    */

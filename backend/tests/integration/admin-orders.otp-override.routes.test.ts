@@ -48,14 +48,9 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
     isSuperAdmin: true,
   });
 
-  const dispatcherToken = generateToken({
-    sub: 'usr-dispatcher-1',
-    role: 'DISPATCHER',
-  });
-
-  const financeAdminToken = generateToken({
-    sub: 'usr-finance-1',
-    role: 'FINANCE_ADMIN',
+  const adminToken = generateToken({
+    sub: 'usr-admin-2',
+    role: 'ADMIN',
   });
 
   const driverToken = generateToken({
@@ -173,8 +168,7 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
 
     it.each([
       ['SUPER_ADMIN', superAdminToken],
-      ['DISPATCHER', dispatcherToken],
-      ['FINANCE_ADMIN', financeAdminToken],
+      ['ADMIN', adminToken],
     ])('allows authorized administrative role %s', async (_, token) => {
       const response = await request(app)
         .post(`/api/v1/admin/orders/${validOrderId}/otp/override-lockout`)
@@ -307,7 +301,7 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
     it('returns 200 OK, resets lockout, and appends immutable audit note', async () => {
       const response = await request(app)
         .post(`/api/v1/admin/orders/${ongoingOrderId}/otp/override-lockout`)
-        .set('Authorization', `Bearer ${dispatcherToken}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .send({
           telephoneVerified: true,
           receiverPhone: '+919876543210',
@@ -328,13 +322,13 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
       expect(data.telephoneVerified).toBe(true);
       expect(data.receiverPhone).toBe('+919876543210');
       expect(data.ticketReference).toBe('CALL-REC-7788');
-      expect(data.overriddenBy).toBe('usr-dispatcher-1');
+      expect(data.overriddenBy).toBe('usr-admin-2');
       expect(data.tripId).toBe(tripId);
       expect(data.tripCode).toBe('TRP-OVERRIDE-002');
 
       // Verify trip audit note updated in repository
       const updatedOrder = await repository.findOrderDetailsById(ongoingOrderId);
-      expect(updatedOrder?.trip?.notes).toContain('OTP lockout emergency override by admin usr-dispatcher-1');
+      expect(updatedOrder?.trip?.notes).toContain('OTP lockout emergency override by admin usr-admin-2');
       expect(updatedOrder?.trip?.notes).toContain('Telephone verified: true (+919876543210)');
       expect(updatedOrder?.trip?.notes).toContain('Ticket: CALL-REC-7788');
     });

@@ -361,6 +361,36 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
     });
   });
 
+  describe('POST /api/v1/admin/drivers/:id/reactivate', () => {
+    it('reactivates a suspended driver with complete approved KYC', async () => {
+      const driver = createTestDriver(DriverStatus.SUSPENDED);
+      seedAllSixDocuments(driver.id, DriverDocumentStatus.APPROVED);
+
+      const res = await request(app)
+        .post(`/api/v1/admin/drivers/${driver.id}/reactivate`)
+        .send({})
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      expect(res.body.message).toBe('Driver reactivated successfully.');
+      expect(res.body.data.previousStatus).toBe(DriverStatus.SUSPENDED);
+      expect(res.body.data.newStatus).toBe(DriverStatus.ACTIVE);
+      expect((await repository.findById(driver.id))?.status).toBe(DriverStatus.ACTIVE);
+    });
+
+    it('rejects reactivation when the driver is not suspended', async () => {
+      const driver = createTestDriver(DriverStatus.PENDING_REVIEW);
+      seedAllSixDocuments(driver.id, DriverDocumentStatus.APPROVED);
+
+      const res = await request(app)
+        .post(`/api/v1/admin/drivers/${driver.id}/reactivate`)
+        .send({})
+        .expect(400);
+
+      expect(res.body.error.message).toBe('Only suspended drivers can be reactivated.');
+    });
+  });
+
   // ============================================================================
   // Suite 3: GET /api/v1/admin/drivers/:id (Fleet Audit Inspector)
   // ============================================================================

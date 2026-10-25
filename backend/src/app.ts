@@ -30,6 +30,7 @@ import { createAdminOrdersModule, AdminOrdersModule } from './modules/admin-orde
 import { createAdminDriversModule, AdminDriversModule } from './modules/admin-drivers/index.js';
 import { createAdminExpensesModule, AdminExpensesModule } from './modules/admin-expenses/index.js';
 import { createAdminRecoveryModule, AdminRecoveryModule } from './modules/admin-recovery/index.js';
+import { createSuperAdminManagementModule, SuperAdminManagementModule } from './modules/super-admin-management/index.js';
 
 export interface AppCustomModules {
   customAuthModule?: AuthModule;
@@ -45,6 +46,7 @@ export interface AppCustomModules {
   customAdminDriversModule?: AdminDriversModule;
   customAdminExpensesModule?: AdminExpensesModule;
   customAdminRecoveryModule?: AdminRecoveryModule;
+  customSuperAdminManagementModule?: SuperAdminManagementModule;
 }
 
 export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModules): express.Application {
@@ -85,7 +87,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/driver-auth', createDriverAuthModule().router);
   app.use('/api/v1/driver-onboarding', createDriverOnboardingModule().router);
   app.use(
-    '/api/v1/companies',
+    '/api/v1/admin/companies',
     customModules.customAdminCompanyModule?.router ?? createAdminCompanyManagementModule().router
   );
   const adminOrdersModule =
@@ -95,6 +97,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   const adminDriversModule =
     customModules.customAdminDriversModule ?? createAdminDriversModule();
   app.use('/api/v1/admin/drivers', adminDriversModule.router);
+  app.use('/api/v1/admin/driver-onboarding', adminDriversModule.onboardingRouter);
 
   app.use(
     '/api/v1/company/auth',
@@ -146,6 +149,10 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     '/api/v1/admin/expenses',
     customModules.customAdminExpensesModule?.router ?? createAdminExpensesModule().router
   );
+  app.use(
+    '/api/v1/admin/admins',
+    customModules.customSuperAdminManagementModule?.router ?? createSuperAdminManagementModule().router
+  );
 
   // Scaffolding Health Check Endpoint (Verifies Database Liveness)
   app.get('/health', async (_req: Request, res: Response) => {
@@ -166,6 +173,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   // Mount Auth Module Routes (EPIC-01: US-001)
   const authModule = customModules.customAuthModule ?? createAuthModule();
   app.use('/api/v1/auth', authModule.router);
+  app.use('/api/v1/admin/auth', authModule.adminRouter);
 
   // Fallback 404 Handler for Unmounted Routes
   app.use((req: Request, res: Response) => {

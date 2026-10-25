@@ -610,6 +610,23 @@ export class AdminDriversService implements IAdminDriversService {
     };
   }
 
+  /**
+   * POST /api/v1/admin/drivers/:id/reactivate
+   * Restores a suspended, KYC-compliant driver to active status.
+   */
+  public async reactivateDriver(driverId: string): Promise<ActivateDriverResponseDto> {
+    const driver = await this.repository.findById(driverId);
+    if (!driver) {
+      throw new NotFoundError('Driver', driverId);
+    }
+
+    if (driver.status !== DriverStatus.SUSPENDED) {
+      throw new BadRequestError('Only suspended drivers can be reactivated.');
+    }
+
+    return this.activateDriver(driverId);
+  }
+
   // ==============================================================================
   // ADM-010: Driver Profile & Fleet Audit Inspector
   // ==============================================================================
@@ -867,5 +884,4 @@ export class AdminDriversService implements IAdminDriversService {
     };
   }
 }
-
 

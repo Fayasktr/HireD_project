@@ -71,6 +71,16 @@ export class InMemoryCompaniesRepository implements ICompaniesRepository {
     return null;
   }
 
+  public async findByPhone(phone: string): Promise<AdminCompanyEntity | null> {
+    const normalized = phone.trim();
+    for (const record of this.store.values()) {
+      if (record.contactPhone.trim() === normalized) {
+        return this.toDomain(record);
+      }
+    }
+    return null;
+  }
+
   public async findByName(companyName: string): Promise<AdminCompanyEntity | null> {
     const normalized = companyName.toLowerCase().trim();
     for (const record of this.store.values()) {

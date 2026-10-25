@@ -170,10 +170,9 @@ Stores internal administrative users with credentials, roles, and active statuse
 * **Key Columns:**
   * `email` (`VARCHAR(255)` UNIQUE): Unique admin login identifier.
   * `password_hash` (`VARCHAR(255)`): Stored using Argon2id.
-  * `full_name` (`VARCHAR(150)`): Administrator's legal name.
   * `phone` (`VARCHAR(30)`): Contact number.
-  * `role` (`admin_role_enum`): `'SUPER_ADMIN'`, `'DISPATCHER'`, `'FINANCE_ADMIN'`.
-  * `is_active` (`BOOLEAN` DEFAULT `TRUE`): Administrative disable toggle.
+  * `role` (`Role`): `'SUPER_ADMIN'` or `'ADMIN'`.
+  * `status` (`UserStatus`): Administrative lifecycle state; `ACTIVE` grants access and `DEACTIVATED` revokes it.
   * `created_at`, `updated_at` (`TIMESTAMPTZ NOT NULL DEFAULT NOW()`)
 
 #### 5.1.2 `companies`

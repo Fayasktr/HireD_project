@@ -38,7 +38,8 @@ async function doSilentRefresh(): Promise<string> {
           headers: {
             Authorization: `Bearer ${accessToken}`,
           },
-        })
+          _retry: true,
+        } as unknown as InternalAxiosRequestConfig)
         const meData = meRes.data?.data || meRes.data
         adminData = meData?.admin || meData?.user || meData
       } catch {

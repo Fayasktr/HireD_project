@@ -16,7 +16,7 @@ export function restoreSessionOnce(): Promise<void> {
       let admin = session.admin
       if (!admin) {
         try {
-          admin = await authApi.getMe()
+          admin = await authApi.getMe(session.accessToken)
         } catch {
           admin = decodeJwtAdmin(session.accessToken)
         }

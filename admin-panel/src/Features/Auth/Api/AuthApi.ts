@@ -59,10 +59,29 @@ function mapRawSession(raw: unknown): Session {
   const data = (resp?.data ? resp.data : resp) as RawAuthData
   const rawAdmin = data?.admin || data?.user
   const accessToken = String(data?.accessToken || data?.token || '')
+
+  if (!accessToken) {
+    throw new ApiError({
+      status: 500,
+      code: 'INVALID_AUTH_RESPONSE',
+      message: 'Authentication failed: access token is missing in server response',
+    })
+  }
+
+  const admin = mapRawAdmin(rawAdmin) || decodeJwtAdmin(accessToken)
+
+  if (!admin || !admin.id) {
+    throw new ApiError({
+      status: 500,
+      code: 'INVALID_AUTH_RESPONSE',
+      message: 'Authentication failed: admin identity is missing in server response',
+    })
+  }
+
   return {
     accessToken,
     expiresIn: Number(data?.expiresIn || 900),
-    admin: mapRawAdmin(rawAdmin) || (accessToken ? decodeJwtAdmin(accessToken) : undefined),
+    admin,
   }
 }
 
@@ -74,10 +93,10 @@ function mapRawGetMe(raw: unknown): AuthAdmin {
     (data as RawAuthData)?.user ||
     (data as RawAdminData)
   const mapped = mapRawAdmin(rawAdmin)
-  if (!mapped) {
+  if (!mapped || !mapped.id) {
     throw new ApiError({
       status: 500,
-      code: 'UNKNOWN',
+      code: 'INVALID_ADMIN_DATA',
       message: 'Invalid admin data received from server',
     })
   }
@@ -142,9 +161,12 @@ export const authApi = {
     }
   },
 
-  async getMe(): Promise<AuthAdmin> {
+  async getMe(token?: string): Promise<AuthAdmin> {
     try {
-      const res = await httpClient.get(AUTH_ENDPOINTS.ME)
+      const config = token
+        ? { headers: { Authorization: `Bearer ${token}` } }
+        : undefined
+      const res = await httpClient.get(AUTH_ENDPOINTS.ME, config)
       return mapRawGetMe(res.data)
     } catch (err) {
       throw toApiError(err)

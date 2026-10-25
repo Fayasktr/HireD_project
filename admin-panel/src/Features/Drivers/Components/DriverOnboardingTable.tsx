@@ -90,10 +90,10 @@ export const DriverOnboardingTable: React.FC<DriverOnboardingTableProps> = ({
                 </span>
                 <div className="flex items-center gap-1.5 text-text font-semibold text-sm mt-1">
                   <Car className="w-4 h-4 text-primary shrink-0" />
-                  <span>{driver.vehicleType || 'SUV_XL'}</span>
+                  <span>{driver.vehicleType || '—'}</span>
                 </div>
                 <span className="font-mono text-text-muted text-xs font-medium block mt-0.5">
-                  {driver.vehicleNumber || 'KL-07-XX-0000'}
+                  {driver.vehicleNumber || '—'}
                 </span>
               </div>
 
@@ -104,10 +104,10 @@ export const DriverOnboardingTable: React.FC<DriverOnboardingTableProps> = ({
                 </span>
                 <div className="flex items-center gap-1.5 text-text font-semibold text-sm mt-1">
                   <MapPin className="w-4 h-4 text-primary shrink-0" />
-                  <span>{driver.district || 'Ernakulam'}</span>
+                  <span>{driver.district || '—'}</span>
                 </div>
                 <span className="text-text-muted text-xs block mt-0.5">
-                  {driver.locality || 'Locality'}, {driver.pincode || '682030'}
+                  {[driver.locality, driver.pincode].filter(Boolean).join(', ') || '—'}
                 </span>
               </div>
 

@@ -32,29 +32,7 @@ interface NotificationItem {
   type: 'order' | 'b2b' | 'system'
 }
 
-const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: 'notif-1',
-    title: 'New order ORD-261020-0012 awaiting commercial quote',
-    time: '10m ago',
-    read: false,
-    type: 'order',
-  },
-  {
-    id: 'notif-2',
-    title: 'Driver Arun Kumar assigned to trip ORD-261020-0014',
-    time: '45m ago',
-    read: false,
-    type: 'order',
-  },
-  {
-    id: 'notif-3',
-    title: 'Kochi Logistics Hub profile updated by SPOC',
-    time: '2h ago',
-    read: true,
-    type: 'b2b',
-  },
-]
+const INITIAL_NOTIFICATIONS: NotificationItem[] = []
 
 export const TopNavbar: React.FC<TopNavbarProps> = ({
   admin,
@@ -241,7 +219,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                   {admin?.name || 'Administrator'}
                 </p>
                 <p className="text-[11px] text-foreground-muted truncate">
-                  {admin?.email || 'admin@hired.com'}
+                  {admin?.email || ''}
                 </p>
                 <span className="inline-block mt-1 text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/10 text-primary">
                   {admin?.isSuperAdmin ? 'Super Admin' : 'Admin'}

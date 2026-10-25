@@ -71,7 +71,7 @@ export function PayoutBatchesTable({ batches, isLoading }: PayoutBatchesTablePro
                     </td>
                     <td className="p-4">
                       <span className="text-xs font-medium text-foreground">
-                        {b.settledByAdminName || 'Super Admin'}
+                        {b.settledByAdminName || '—'}
                       </span>
                     </td>
                     <td className="p-4">

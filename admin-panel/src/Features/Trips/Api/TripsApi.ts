@@ -1,105 +1,64 @@
+import { httpClient } from '@/Lib/Http/Client'
+import { toApiError } from '@/Lib/Http/Errors'
+import { TRIP_ENDPOINTS } from './Endpoints'
 import type { Trip, CreateTripInput, TripsSummary, TripStatus } from '../Types'
-import { REFERENCE_TRIPS } from './ReferenceTrips'
 
-class TripsApiStore {
-  private trips: Trip[] = [...REFERENCE_TRIPS]
-
+export const tripsApi = {
   async getTrips(params?: {
     search?: string
     status?: TripStatus
     page?: number
     limit?: number
   }): Promise<{ data: Trip[]; total: number; page: number; limit: number }> {
-    let list = [...this.trips]
-
-    if (params?.status && params.status !== 'ALL') {
-      list = list.filter((t) => t.status === params.status)
+    try {
+      const res = await httpClient.get(TRIP_ENDPOINTS.TRIPS, { params })
+      const raw = res.data?.data || res.data
+      const rawItems = raw?.items || raw?.data || (Array.isArray(raw) ? raw : [])
+      return {
+        data: rawItems,
+        total: Number(raw?.pagination?.total ?? raw?.total ?? rawItems.length),
+        page: Number(raw?.pagination?.page ?? raw?.page ?? params?.page ?? 1),
+        limit: Number(raw?.pagination?.limit ?? raw?.limit ?? params?.limit ?? 20),
+      }
+    } catch (err) {
+      throw toApiError(err)
     }
-
-    if (params?.search && params.search.trim()) {
-      const q = params.search.toLowerCase().trim()
-      list = list.filter(
-        (t) =>
-          t.tripCode.toLowerCase().includes(q) ||
-          t.clientName.toLowerCase().includes(q) ||
-          t.contactPersonPhone.includes(q) ||
-          t.pickupAddress.toLowerCase().includes(q) ||
-          t.dropAddress.toLowerCase().includes(q) ||
-          (t.driverName && t.driverName.toLowerCase().includes(q))
-      )
-    }
-
-    const page = params?.page || 1
-    const limit = params?.limit || 20
-    const startIndex = (page - 1) * limit
-    const paginated = list.slice(startIndex, startIndex + limit)
-
-    return {
-      data: paginated,
-      total: list.length,
-      page,
-      limit,
-    }
-  }
+  },
 
   async getTripsSummary(): Promise<TripsSummary> {
-    return {
-      totalTrips: this.trips.length,
-      unassignedCount: this.trips.filter((t) => t.status === 'UNASSIGNED').length,
-      inTransitCount: this.trips.filter((t) => t.status === 'STARTED').length,
-      completedTodayCount: this.trips.filter((t) => t.status === 'COMPLETED').length,
+    try {
+      const res = await httpClient.get(TRIP_ENDPOINTS.SUMMARY)
+      const data = res.data?.data || res.data
+      return {
+        totalTrips: Number(data?.totalTrips ?? data?.overview?.todayOrders ?? 0),
+        unassignedCount: Number(data?.unassignedCount ?? 0),
+        inTransitCount: Number(data?.inTransitCount ?? data?.overview?.inTransitCount ?? 0),
+        completedTodayCount: Number(data?.completedTodayCount ?? data?.overview?.completedToday ?? 0),
+      }
+    } catch (err) {
+      throw toApiError(err)
     }
-  }
+  },
 
   async getTripById(id: string): Promise<Trip | null> {
-    return this.trips.find((t) => t.id === id) || null
-  }
+    try {
+      const res = await httpClient.get(TRIP_ENDPOINTS.TRIP(id))
+      const data = res.data?.data || res.data
+      return data?.trip || data || null
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
 
   async createTrip(input: CreateTripInput): Promise<Trip> {
-    const tripCode = `TRP-${1000 + this.trips.length + 1}`
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString()
-
-    const driverShareAmount = Number(
-      ((input.tripAmount * input.driverSplitPercent) / 100).toFixed(2)
-    )
-    const companyShareAmount = Number(
-      (input.tripAmount - driverShareAmount).toFixed(2)
-    )
-
-    const now = new Date().toISOString()
-
-    const newTrip: Trip = {
-      id: `trip-${Date.now()}`,
-      tripCode,
-      orderCode: `ORD-${Date.now().toString().slice(-4)}`,
-      clientName: input.clientName,
-      contactPersonName: input.contactPersonName,
-      contactPersonPhone: input.contactPersonPhone,
-      billingReference: input.billingReference || null,
-      pickupAddress: input.pickupAddress,
-      pickupLatitude: input.pickupLatitude,
-      pickupLongitude: input.pickupLongitude,
-      dropAddress: input.dropAddress,
-      dropLatitude: input.dropLatitude,
-      dropLongitude: input.dropLongitude,
-      scheduledDatetime: input.scheduledDatetime,
-      vehicleType: input.vehicleType,
-      tripAmount: input.tripAmount,
-      driverSplitPercent: input.driverSplitPercent,
-      driverShareAmount,
-      companyShareAmount,
-      status: input.driverId ? 'ASSIGNED' : 'UNASSIGNED',
-      otpCode,
-      driverId: input.driverId || null,
-      driverName: input.driverId ? 'Assigned Driver' : null,
-      assignedAt: input.driverId ? now : null,
-      createdAt: now,
-      updatedAt: now,
+    try {
+      const res = await httpClient.post(TRIP_ENDPOINTS.TRIPS, input)
+      const data = res.data?.data || res.data
+      return data?.trip || data
+    } catch (err) {
+      throw toApiError(err)
     }
-
-    this.trips.unshift(newTrip)
-    return newTrip
-  }
+  },
 
   async assignDriver(params: {
     tripId: string
@@ -108,42 +67,24 @@ class TripsApiStore {
     driverPhone?: string
     driverVehicleNumber?: string
   }): Promise<Trip> {
-    const tripIndex = this.trips.findIndex((t) => t.id === params.tripId)
-    if (tripIndex === -1) {
-      throw new Error('Trip not found')
+    try {
+      const res = await httpClient.post(TRIP_ENDPOINTS.ASSIGN(params.tripId), params)
+      const data = res.data?.data || res.data
+      return data?.trip || data
+    } catch (err) {
+      throw toApiError(err)
     }
-
-    const now = new Date().toISOString()
-    const updated: Trip = {
-      ...this.trips[tripIndex],
-      driverId: params.driverId,
-      driverName: params.driverName,
-      driverPhone: params.driverPhone,
-      driverVehicleNumber: params.driverVehicleNumber,
-      status: 'ASSIGNED',
-      assignedAt: now,
-      updatedAt: now,
-    }
-
-    this.trips[tripIndex] = updated
-    return updated
-  }
+  },
 
   async cancelTrip(tripId: string): Promise<Trip> {
-    const tripIndex = this.trips.findIndex((t) => t.id === tripId)
-    if (tripIndex === -1) {
-      throw new Error('Trip not found')
+    try {
+      const res = await httpClient.post(TRIP_ENDPOINTS.CANCEL(tripId))
+      const data = res.data?.data || res.data
+      return data?.trip || data
+    } catch (err) {
+      throw toApiError(err)
     }
-
-    const updated: Trip = {
-      ...this.trips[tripIndex],
-      status: 'CANCELLED',
-      updatedAt: new Date().toISOString(),
-    }
-
-    this.trips[tripIndex] = updated
-    return updated
-  }
+  },
 
   createTripFromOrder(
     order: {
@@ -170,56 +111,41 @@ class TripsApiStore {
       vehiclePlate?: string | null
     } | null
   ): Trip {
-    const existingIndex = this.trips.findIndex((t) => t.orderCode === order.orderCode)
-    const tripCode = `TRP-${1000 + this.trips.length + 1}`
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString()
-    const tripAmount = order.fare || 2400
-    const driverSplitPercent = 70
-    const driverShareAmount = Number(((tripAmount * driverSplitPercent) / 100).toFixed(2))
-    const companyShareAmount = Number((tripAmount - driverShareAmount).toFixed(2))
+    const tripAmount = order.fare || 0
     const now = new Date().toISOString()
     const scheduledDatetime = order.scheduledDate
       ? `${order.scheduledDate}T${order.scheduledTime || '09:00'}:00.000Z`
       : now
 
-    const trip: Trip = {
+    return {
       id: `trip-from-${order.id}`,
-      tripCode,
+      tripCode: `TRP-${order.orderCode || order.id}`,
       orderCode: order.orderCode,
       clientName: order.companyName,
-      contactPersonName: order.contactName || 'Corporate Contact',
-      contactPersonPhone: order.contactPhone || '9876543210',
+      contactPersonName: order.contactName || '',
+      contactPersonPhone: order.contactPhone || '',
       billingReference: null,
       pickupAddress: order.pickupAddress,
-      pickupLatitude: order.pickupLatitude || 9.9658,
-      pickupLongitude: order.pickupLongitude || 76.2731,
+      pickupLatitude: order.pickupLatitude || 0,
+      pickupLongitude: order.pickupLongitude || 0,
       dropAddress: order.dropAddress,
-      dropLatitude: order.dropLatitude || 10.1518,
-      dropLongitude: order.dropLongitude || 76.4019,
+      dropLatitude: order.dropLatitude || 0,
+      dropLongitude: order.dropLongitude || 0,
       scheduledDatetime,
-      vehicleType: 'Car',
+      vehicleType: (order.vehicleNeeded as unknown as Trip['vehicleType']) || 'Car',
       tripAmount,
-      driverSplitPercent,
-      driverShareAmount,
-      companyShareAmount,
+      driverSplitPercent: 0,
+      driverShareAmount: 0,
+      companyShareAmount: 0,
       status: driver ? 'ASSIGNED' : 'UNASSIGNED',
-      otpCode,
+      otpCode: '',
       driverId: driver ? driver.id : null,
       driverName: driver ? driver.fullName : null,
       driverPhone: driver ? driver.phone : null,
-      driverVehicleNumber: driver ? (driver.vehiclePlate || 'KL-07-CC-8821') : null,
+      driverVehicleNumber: driver ? (driver.vehiclePlate || null) : null,
       assignedAt: driver ? now : null,
       createdAt: now,
       updatedAt: now,
     }
-
-    if (existingIndex !== -1) {
-      this.trips[existingIndex] = trip
-    } else {
-      this.trips.unshift(trip)
-    }
-    return trip
-  }
+  },
 }
-
-export const tripsApi = new TripsApiStore()

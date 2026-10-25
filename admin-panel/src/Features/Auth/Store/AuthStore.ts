@@ -1,11 +1,65 @@
 import { create } from 'zustand'
 import type { AuthAdmin, AuthStatus, Session } from '@/Features/Auth/Types'
 
-const ADMIN_STORAGE_KEY = 'hired_admin_user'
+export const ADMIN_STORAGE_KEY = 'hired_admin_user'
+export const SESSION_ACTIVE_KEY = 'hired_session_active'
+export const EXPLICIT_LOGOUT_KEY = 'hired_explicit_logout'
+
+export function isExplicitlyLoggedOut(): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false
+  try {
+    return window.localStorage.getItem(EXPLICIT_LOGOUT_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+export function setExplicitLogout(loggedOut: boolean): void {
+  if (typeof window === 'undefined' || !window.localStorage) return
+  try {
+    if (loggedOut) {
+      window.localStorage.setItem(EXPLICIT_LOGOUT_KEY, 'true')
+      window.localStorage.removeItem(SESSION_ACTIVE_KEY)
+    } else {
+      window.localStorage.removeItem(EXPLICIT_LOGOUT_KEY)
+    }
+  } catch {
+    // Ignore quota errors or restricted contexts
+  }
+}
+
+export function hasActiveSessionIndicator(): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false
+  try {
+    if (window.localStorage.getItem(EXPLICIT_LOGOUT_KEY) === 'true') {
+      return false
+    }
+    const hasActiveFlag = window.localStorage.getItem(SESSION_ACTIVE_KEY) === 'true'
+    const hasAdmin = Boolean(window.localStorage.getItem(ADMIN_STORAGE_KEY))
+    return hasActiveFlag || hasAdmin
+  } catch {
+    return false
+  }
+}
+
+export function setSessionActive(active: boolean): void {
+  if (typeof window === 'undefined' || !window.localStorage) return
+  try {
+    if (active) {
+      window.localStorage.setItem(SESSION_ACTIVE_KEY, 'true')
+      window.localStorage.removeItem(EXPLICIT_LOGOUT_KEY)
+    } else {
+      window.localStorage.removeItem(SESSION_ACTIVE_KEY)
+    }
+  } catch {
+    // Ignore quota errors or restricted contexts
+  }
+}
 
 function getPersistedAdmin(): AuthAdmin | null {
   if (typeof window === 'undefined' || !window.localStorage) return null
   try {
+    if (isExplicitlyLoggedOut()) return null
     const raw = window.localStorage.getItem(ADMIN_STORAGE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as AuthAdmin
@@ -42,12 +96,30 @@ export interface AuthState {
   setSessionExpired: (expired: boolean) => void
 }
 
+let authEpoch = 0
+
+export function getAuthEpoch(): number {
+  return authEpoch
+}
+
+export function invalidateAuthEpoch(): void {
+  authEpoch++
+}
+
+export function getInitialAuthStatus(): AuthStatus {
+  if (isExplicitlyLoggedOut() || !hasActiveSessionIndicator()) {
+    return 'unauthenticated'
+  }
+  return 'checking'
+}
+
 export const useAuthStore = create<AuthState>((set) => ({
   accessToken: null,
   admin: getPersistedAdmin(),
-  status: 'checking',
+  status: getInitialAuthStatus(),
   sessionExpired: false,
   setSession: (session: Session) => {
+    setSessionActive(true)
     persistAdmin(session.admin ?? null)
     set({
       accessToken: session.accessToken,
@@ -57,6 +129,8 @@ export const useAuthStore = create<AuthState>((set) => ({
     })
   },
   clearSession: () => {
+    invalidateAuthEpoch()
+    setSessionActive(false)
     persistAdmin(null)
     set({
       accessToken: null,

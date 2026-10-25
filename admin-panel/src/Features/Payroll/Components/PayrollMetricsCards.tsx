@@ -17,8 +17,8 @@ export function PayrollMetricsCards({ metrics, isLoading }: PayrollMetricsCardsP
     },
     {
       title: 'Active Commission Rate',
-      value: metrics ? `${metrics.activeCommissionRate}% Driver` : '80% Driver',
-      subtitle: `${100 - (metrics?.activeCommissionRate || 80)}% Company Platform Share`,
+      value: metrics ? `${metrics.activeCommissionRate}% Driver` : '—',
+      subtitle: metrics ? `${100 - metrics.activeCommissionRate}% Company Platform Share` : 'Platform commission split',
       icon: TrendingUp,
       color: 'text-emerald-600 bg-emerald-500/10',
     },

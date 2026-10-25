@@ -13,7 +13,7 @@ interface SettleBatchModalProps {
 
 function generateIdempotencyKey(): string {
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-  const rand = Math.random().toString(36).substring(2, 8).toUpperCase()
+  const rand = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().slice(0, 8).toUpperCase() : `${Date.now()}`
   return `PAY-BATCH-${dateStr}-${rand}`
 }
 

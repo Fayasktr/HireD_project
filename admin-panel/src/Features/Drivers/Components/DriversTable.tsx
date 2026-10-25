@@ -90,10 +90,10 @@ export const DriversTable: React.FC<DriversTableProps> = ({
                 </span>
                 <div className="flex items-center gap-1.5 text-text font-semibold text-sm mt-1">
                   <Car className="w-4 h-4 text-primary shrink-0" />
-                  <span>{driver.vehicleType || 'SUV_XL'}</span>
+                  <span>{driver.vehicleType || '—'}</span>
                 </div>
                 <span className="font-mono text-text-muted text-xs font-medium block mt-0.5">
-                  {driver.vehicleNumber || 'KL-07-XX-0000'}
+                  {driver.vehicleNumber || '—'}
                 </span>
               </div>
 
@@ -104,10 +104,10 @@ export const DriversTable: React.FC<DriversTableProps> = ({
                 </span>
                 <div className="flex items-center gap-1.5 text-text font-semibold text-sm mt-1">
                   <MapPin className="w-4 h-4 text-primary shrink-0" />
-                  <span>{driver.district || 'Ernakulam'}</span>
+                  <span>{driver.district || '—'}</span>
                 </div>
                 <span className="text-text-muted text-xs block mt-0.5">
-                  {driver.locality || 'City Center'}
+                  {driver.locality || '—'}
                 </span>
               </div>
 
@@ -119,7 +119,7 @@ export const DriversTable: React.FC<DriversTableProps> = ({
                 <div className="flex items-center gap-3 mt-1">
                   <div className="flex items-center gap-1 text-amber-600 font-bold text-sm">
                     <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
-                    <span>{driver.rating?.toFixed(1) || '4.8'}</span>
+                    <span>{driver.rating !== undefined && driver.rating !== null ? driver.rating.toFixed(1) : '—'}</span>
                   </div>
                   <span className="font-mono font-bold text-text text-sm">
                     ₹{driver.walletBalance?.toLocaleString('en-IN') || '0'}

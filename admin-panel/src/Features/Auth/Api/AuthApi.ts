@@ -41,7 +41,7 @@ function mapRawAdmin(raw: RawAdminData | undefined): AuthAdmin | undefined {
   }
 }
 
-function mapRawSession(raw: unknown): Session {
+function mapRawSession(raw: unknown, requireAdmin = false): Session {
   const resp = raw as RawResponse
   if (resp && typeof resp === 'object') {
     if (resp.success === false || resp.status === 'error') {
@@ -71,7 +71,7 @@ function mapRawSession(raw: unknown): Session {
 
   const admin = mapRawAdmin(rawAdmin) || decodeJwtAdmin(accessToken)
 
-  if (!admin || !admin.id) {
+  if (requireAdmin && (!admin || !admin.id)) {
     throw new ApiError({
       status: 500,
       code: 'INVALID_AUTH_RESPONSE',
@@ -82,7 +82,7 @@ function mapRawSession(raw: unknown): Session {
   return {
     accessToken,
     expiresIn: Number(data?.expiresIn || 900),
-    admin,
+    admin: admin && admin.id ? admin : undefined,
   }
 }
 
@@ -108,7 +108,7 @@ export const authApi = {
   async login(payload: LoginPayload): Promise<Session> {
     try {
       const res = await httpClient.post(AUTH_ENDPOINTS.LOGIN, payload)
-      return mapRawSession(res.data)
+      return mapRawSession(res.data, true)
     } catch (err) {
       throw toApiError(err)
     }
@@ -117,7 +117,7 @@ export const authApi = {
   async refresh(): Promise<Session> {
     try {
       const res = await httpClient.post(AUTH_ENDPOINTS.REFRESH)
-      return mapRawSession(res.data)
+      return mapRawSession(res.data, false)
     } catch (err) {
       throw toApiError(err)
     }

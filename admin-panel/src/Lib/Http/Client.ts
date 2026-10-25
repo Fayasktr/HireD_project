@@ -1,6 +1,6 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios'
 import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
-import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { useAuthStore, getAuthEpoch, isExplicitlyLoggedOut } from '@/Features/Auth/Store/AuthStore'
 import { queryClient } from '@/App/QueryClient'
 import { LOGIN } from '@/Lib/Constants'
 import { decodeJwtAdmin } from '@/Features/Auth/Utils/Jwt'
@@ -22,9 +22,22 @@ export const httpClient = axios.create({
 let refreshPromise: Promise<string> | null = null
 
 async function doSilentRefresh(): Promise<string> {
+  const currentEpoch = getAuthEpoch()
+  if (isExplicitlyLoggedOut()) {
+    throw new Error('Session invalidated by explicit logout')
+  }
   const res = await httpClient.post(AUTH_ENDPOINTS.REFRESH)
+
+  if (getAuthEpoch() !== currentEpoch || isExplicitlyLoggedOut()) {
+    throw new Error('Session invalidated by logout during refresh')
+  }
+
   const data = res.data?.data || res.data
   const accessToken = String(data?.accessToken || data?.token || '')
+  if (!accessToken) {
+    throw new Error('Refresh response missing access token')
+  }
+
   const expiresIn = Number(data?.expiresIn || 900)
   let adminData = data?.admin || data?.user
 
@@ -48,16 +61,22 @@ async function doSilentRefresh(): Promise<string> {
     }
   }
 
+  const existingAdmin = useAuthStore.getState().admin
   const admin: AuthAdmin = {
-    id: String(adminData?.id || adminData?._id || ''),
-    email: String(adminData?.email || ''),
-    name: String(adminData?.name || adminData?.fullName || adminData?.email || ''),
+    id: String(adminData?.id || adminData?._id || existingAdmin?.id || ''),
+    email: String(adminData?.email || existingAdmin?.email || ''),
+    name: String(adminData?.name || adminData?.fullName || existingAdmin?.name || adminData?.email || ''),
     isSuperAdmin: Boolean(
-      adminData?.isSuperAdmin ||
-        adminData?.role === 'super_admin' ||
-        adminData?.role === 'superadmin'
+      adminData?.isSuperAdmin ??
+        (adminData?.role === 'super_admin' ||
+          adminData?.role === 'superadmin' ||
+          existingAdmin?.isSuperAdmin)
     ),
-    role: adminData?.role,
+    role: adminData?.role || existingAdmin?.role,
+  }
+
+  if (getAuthEpoch() !== currentEpoch) {
+    throw new Error('Session invalidated by logout during refresh')
   }
 
   useAuthStore.getState().setSession({
@@ -87,11 +106,16 @@ export async function executeSilentRefresh(): Promise<string> {
     try {
       return await performRefreshWithLock()
     } catch (err) {
-      useAuthStore.getState().clearSession()
-      useAuthStore.getState().setSessionExpired(true)
-      queryClient.clear()
-      if (typeof window !== 'undefined' && window.location.pathname !== LOGIN) {
-        window.location.href = LOGIN
+      const status = axios.isAxiosError(err) ? err.response?.status : undefined
+      const isDefinitiveAuthFailure = status === 401 || status === 403
+
+      if (isDefinitiveAuthFailure) {
+        useAuthStore.getState().clearSession()
+        useAuthStore.getState().setSessionExpired(true)
+        queryClient.clear()
+        if (typeof window !== 'undefined' && window.location.pathname !== LOGIN) {
+          window.location.href = LOGIN
+        }
       }
       throw err
     } finally {
@@ -127,19 +151,47 @@ interface RetryConfig extends InternalAxiosRequestConfig {
   _retry?: boolean
 }
 
+function isAuthEndpoint(url: string): boolean {
+  if (!url) return false
+  return (
+    url.includes(AUTH_ENDPOINTS.LOGIN) ||
+    url.includes(AUTH_ENDPOINTS.REFRESH) ||
+    url.includes(AUTH_ENDPOINTS.LOGOUT) ||
+    url.includes(AUTH_ENDPOINTS.SET_PASSWORD) ||
+    url.includes(AUTH_ENDPOINTS.CHANGE_PASSWORD) ||
+    url.includes('/admin/auth/login') ||
+    url.includes('/admin/auth/refresh') ||
+    url.includes('/admin/auth/logout') ||
+    url.includes('/auth/admin/login') ||
+    url.includes('/auth/login') ||
+    url.includes('/auth/refresh') ||
+    url.includes('/auth/logout')
+  )
+}
+
+const NON_REFRESHABLE_CODES = new Set([
+  'INVALID_CREDENTIALS',
+  'ACCOUNT_LOCKED',
+  'ACCOUNT_INACTIVE',
+  'ACCOUNT_SUSPENDED',
+  'REFRESH_TOKEN_REQUIRED',
+  'INVALID_REFRESH_TOKEN',
+])
+
 httpClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config as RetryConfig | undefined
     const url = originalRequest?.url || ''
-    const isAuthEndpoint =
-      url.includes(AUTH_ENDPOINTS.LOGIN) ||
-      url.includes(AUTH_ENDPOINTS.REFRESH) ||
-      url.includes(AUTH_ENDPOINTS.LOGOUT)
+    const isAuth = isAuthEndpoint(url)
+    const errorCode = error.response?.data?.error?.code || error.response?.data?.code
+    const isNonRefreshable = Boolean(errorCode && NON_REFRESHABLE_CODES.has(String(errorCode)))
 
     if (
       error.response?.status === 401 &&
-      !isAuthEndpoint &&
+      !isAuth &&
+      !isNonRefreshable &&
+      !isExplicitlyLoggedOut() &&
       originalRequest &&
       !originalRequest._retry
     ) {

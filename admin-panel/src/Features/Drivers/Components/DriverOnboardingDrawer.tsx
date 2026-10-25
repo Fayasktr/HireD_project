@@ -189,8 +189,8 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
               </div>
               <div>
                 <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">Registered Vehicle</span>
-                <p className="text-sm font-bold text-text">{driver.vehicleType || 'SUV_XL'}</p>
-                <p className="font-mono text-xs text-text-muted">{driver.vehicleNumber || 'KL-07-XX-0000'} {driver.vehicleModel ? `• ${driver.vehicleModel}` : ''}</p>
+                <p className="text-sm font-bold text-text">{driver.vehicleType || '—'}</p>
+                <p className="font-mono text-xs text-text-muted">{driver.vehicleNumber || '—'} {driver.vehicleModel ? `• ${driver.vehicleModel}` : ''}</p>
               </div>
             </div>
 
@@ -200,8 +200,8 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
               </div>
               <div>
                 <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">Preferred Location</span>
-                <p className="text-sm font-bold text-text">{driver.district || 'Ernakulam'}</p>
-                <p className="text-xs text-text-muted">{driver.locality ? `${driver.locality}, ` : ''}{driver.pincode || '682030'}</p>
+                <p className="text-sm font-bold text-text">{driver.district || '—'}</p>
+                <p className="text-xs text-text-muted">{[driver.locality, driver.pincode].filter(Boolean).join(', ') || '—'}</p>
               </div>
             </div>
           </div>

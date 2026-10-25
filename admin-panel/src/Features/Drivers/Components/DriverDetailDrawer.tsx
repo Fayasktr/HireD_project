@@ -135,7 +135,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                   <span className="text-[10px] font-semibold uppercase text-text-muted">Rating</span>
                   <p className="text-lg font-bold text-amber-600 flex items-center justify-center gap-1 mt-0.5">
                     <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
-                    {driver.rating?.toFixed(1) || '4.8'}
+                    {driver.rating !== undefined && driver.rating !== null ? driver.rating.toFixed(1) : '—'}
                   </p>
                 </div>
                 <div className="p-3.5 bg-gray-50 rounded-xl border border-border text-center">
@@ -170,19 +170,19 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                 <div className="p-4 bg-surface rounded-xl border border-border grid grid-cols-2 gap-4 text-xs">
                   <div>
                     <span className="text-text-muted">Vehicle Type:</span>
-                    <p className="font-bold text-text mt-0.5">{driver.vehicleType || 'SUV_XL'}</p>
+                    <p className="font-bold text-text mt-0.5">{driver.vehicleType || '—'}</p>
                   </div>
                   <div>
                     <span className="text-text-muted">Vehicle Registration:</span>
-                    <p className="font-mono font-bold text-primary mt-0.5">{driver.vehicleNumber || 'KL-07-XX-0000'}</p>
+                    <p className="font-mono font-bold text-primary mt-0.5">{driver.vehicleNumber || '—'}</p>
                   </div>
                   <div>
                     <span className="text-text-muted">Model Specification:</span>
-                    <p className="font-medium text-text mt-0.5">{driver.vehicleModel || 'Standard Commercial Fleet'}</p>
+                    <p className="font-medium text-text mt-0.5">{driver.vehicleModel || '—'}</p>
                   </div>
                   <div>
                     <span className="text-text-muted">Location Preference:</span>
-                    <p className="font-medium text-text mt-0.5">{driver.district || 'Ernakulam'}, {driver.pincode || '682030'}</p>
+                    <p className="font-medium text-text mt-0.5">{[driver.district, driver.pincode].filter(Boolean).join(', ') || '—'}</p>
                   </div>
                 </div>
               </div>
@@ -206,11 +206,11 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                   </div>
                   <div>
                     <span className="text-text-muted">IFSC Code:</span>
-                    <p className="font-mono font-medium text-text mt-0.5">{driver.bankIfscCode || 'SBIN0001234'}</p>
+                    <p className="font-mono font-medium text-text mt-0.5">{driver.bankIfscCode || 'Not provided'}</p>
                   </div>
                   <div>
                     <span className="text-text-muted">UPI ID:</span>
-                    <p className="font-mono text-text font-medium mt-0.5">{driver.upiId || 'driver@oksbi'}</p>
+                    <p className="font-mono text-text font-medium mt-0.5">{driver.upiId || 'Not provided'}</p>
                   </div>
                 </div>
               </div>
@@ -247,7 +247,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                           </span>
                         </div>
                         <div className="flex items-center gap-3 text-text-muted text-[11px] mt-1 font-mono">
-                          <span className="truncate">{doc.originalFileName || 'verified_document.pdf'}</span>
+                          <span className="truncate">{doc.originalFileName || 'Document'}</span>
                           {doc.sizeBytes && (
                             <span>• {(doc.sizeBytes / 1024).toFixed(0)} KB</span>
                           )}

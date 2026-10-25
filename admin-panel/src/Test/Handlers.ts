@@ -4,10 +4,24 @@ import { ADMIN_ENDPOINTS } from '@/Features/AdminManagement/Api/Endpoints'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
 import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
 import { REFERENCE_ONBOARDING_DRIVERS, REFERENCE_ROSTER_DRIVERS } from '@/Features/Drivers/Api/ReferenceDrivers'
+import { REFERENCE_ORDERS, REFERENCE_DRIVERS as ORDER_REFERENCE_DRIVERS } from '@/Features/Orders/Api/ReferenceOrders'
+import { REFERENCE_TRIPS } from '@/Features/Trips/Api/ReferenceTrips'
+import { REFERENCE_STATEMENTS } from '@/Features/Invoices/Api/ReferenceStatements'
+import {
+  REFERENCE_BILLING_ISSUES,
+  REFERENCE_DRIVER_DELAYS,
+  REFERENCE_CLIENT_PERFORMANCE,
+  REFERENCE_DRIVER_PAYOUTS,
+  REFERENCE_TRIPS_SUMMARY,
+  REFERENCE_ORDERS_SUMMARY,
+  REFERENCE_DRIVER_WORK_ACTIVITY,
+} from '@/Features/Reports/Api/ReferenceReports'
 import { isVehicleTypeMatching } from '@/Features/Trips/Utils/DriverEligibility'
-import { resetLocalOrders } from '@/Features/Orders/Api/OrderApi'
 import type { Driver } from '@/Features/Drivers/Types'
 import type { Company, UpdateCompanyPayload, UpdateCompanyStatusPayload, ScheduleCommissionPayload } from '@/Features/B2B/Types'
+import type { Order } from '@/Features/Orders/Types'
+import type { Trip } from '@/Features/Trips/Types'
+import type { Statement } from '@/Features/Invoices/Types'
 
 export interface MockAdminRecord {
   id: string
@@ -195,6 +209,9 @@ let inMemoryAdmins: MockAdminRecord[] = JSON.parse(JSON.stringify(INITIAL_ADMINS
 let inMemoryCompanies: Company[] = JSON.parse(JSON.stringify(INITIAL_COMPANIES))
 let inMemoryOnboardingDrivers: Driver[] = JSON.parse(JSON.stringify(REFERENCE_ONBOARDING_DRIVERS))
 let inMemoryRosterDrivers: Driver[] = JSON.parse(JSON.stringify(REFERENCE_ROSTER_DRIVERS))
+let inMemoryOrders: Order[] = JSON.parse(JSON.stringify(REFERENCE_ORDERS))
+let inMemoryTrips: Trip[] = JSON.parse(JSON.stringify(REFERENCE_TRIPS))
+let inMemoryStatements: Statement[] = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
 let currentActiveAdmin: MockAdminRecord | null = null
 
 export function resetTestDatabase(): void {
@@ -202,8 +219,10 @@ export function resetTestDatabase(): void {
   inMemoryCompanies = JSON.parse(JSON.stringify(INITIAL_COMPANIES))
   inMemoryOnboardingDrivers = JSON.parse(JSON.stringify(REFERENCE_ONBOARDING_DRIVERS))
   inMemoryRosterDrivers = JSON.parse(JSON.stringify(REFERENCE_ROSTER_DRIVERS))
+  inMemoryOrders = JSON.parse(JSON.stringify(REFERENCE_ORDERS))
+  inMemoryTrips = JSON.parse(JSON.stringify(REFERENCE_TRIPS))
+  inMemoryStatements = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
   currentActiveAdmin = null
-  resetLocalOrders()
 }
 
 export function setActiveTestAdmin(admin: MockAdminRecord | null): void {
@@ -230,12 +249,446 @@ export function isPasswordStrong(pw: string): boolean {
 }
 
 export const handlers = [
-  // --- ORDERS DESK FALLBACKS (Handled via local simulated order store in tests) ---
-  http.all('/api/v1/admin/orders*', () => {
-    return HttpResponse.json({ status: 'error', message: 'In-memory desk mock fallback' }, { status: 404 })
+  // --- ORDERS DESK ---
+  http.get('/api/v1/admin/orders/triage', ({ request }) => {
+    const url = new URL(request.url)
+    const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
+    const status = url.searchParams.get('status')?.trim() || ''
+    const companyId = url.searchParams.get('companyId')?.trim() || ''
+    const vehicleNeeded = url.searchParams.get('vehicleNeeded')?.trim() || ''
+    const page = parseInt(url.searchParams.get('page') || '1', 10)
+    const limit = parseInt(url.searchParams.get('limit') || '15', 10)
+
+    let filtered = [...inMemoryOrders]
+    if (status) {
+      if (status === 'ALL_TRIAGE') {
+        filtered = filtered.filter((o) => o.status === 'RECEIVED' || o.status === 'ACCEPTED')
+      } else {
+        filtered = filtered.filter((o) => o.status === status)
+      }
+    }
+    if (companyId) {
+      filtered = filtered.filter((o) => o.companyId === companyId)
+    }
+    if (vehicleNeeded) {
+      filtered = filtered.filter((o) => o.vehicleNeeded?.toLowerCase().includes(vehicleNeeded.toLowerCase()))
+    }
+    if (search) {
+      filtered = filtered.filter(
+        (o) =>
+          o.orderCode.toLowerCase().includes(search) ||
+          o.companyName.toLowerCase().includes(search) ||
+          o.pickupAddress.toLowerCase().includes(search) ||
+          o.dropAddress.toLowerCase().includes(search) ||
+          (o.contactName && o.contactName.toLowerCase().includes(search)) ||
+          (o.contactPhone && o.contactPhone.includes(search))
+      )
+    }
+
+    const total = filtered.length
+    const totalPages = Math.max(1, Math.ceil(total / limit))
+    const startIndex = (page - 1) * limit
+    const paginatedItems = filtered.slice(startIndex, startIndex + limit)
+
+    const summary = {
+      totalOrders: inMemoryOrders.length,
+      received: inMemoryOrders.filter((o) => o.status === 'RECEIVED').length,
+      accepted: inMemoryOrders.filter((o) => o.status === 'ACCEPTED').length,
+      assigned: inMemoryOrders.filter((o) => o.status === 'ASSIGNED').length,
+      rejected: inMemoryOrders.filter((o) => o.status === 'REJECTED').length,
+      totalRevenue: inMemoryOrders
+        .filter((o) => o.status === 'ACCEPTED' || o.status === 'ASSIGNED')
+        .reduce((sum, o) => sum + (o.fare || o.amount || 0), 0),
+    }
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        items: paginatedItems,
+        pagination: { page, limit, total, totalPages },
+        summary,
+      },
+    })
   }),
-  http.all('/api/v1/admin/trips*', () => {
-    return HttpResponse.json({ status: 'error', message: 'In-memory desk mock fallback' }, { status: 404 })
+
+  http.get('/api/v1/admin/orders', ({ request }) => {
+    const url = new URL(request.url)
+    const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
+    const status = url.searchParams.get('status')?.trim() || ''
+    let filtered = [...inMemoryOrders]
+    if (status && status !== 'ALL' && status !== 'ALL_TRIAGE') {
+      filtered = filtered.filter((o) => o.status === status)
+    } else if (status === 'ALL_TRIAGE') {
+      filtered = filtered.filter((o) => o.status === 'RECEIVED' || o.status === 'ACCEPTED')
+    }
+    if (search) {
+      filtered = filtered.filter((o) => o.orderCode.toLowerCase().includes(search) || o.companyName.toLowerCase().includes(search))
+    }
+    const summary = {
+      totalOrders: inMemoryOrders.length,
+      received: inMemoryOrders.filter((o) => o.status === 'RECEIVED').length,
+      accepted: inMemoryOrders.filter((o) => o.status === 'ACCEPTED').length,
+      assigned: inMemoryOrders.filter((o) => o.status === 'ASSIGNED').length,
+      rejected: inMemoryOrders.filter((o) => o.status === 'REJECTED').length,
+      totalRevenue: 0,
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        items: filtered,
+        pagination: { page: 1, limit: filtered.length, total: filtered.length, totalPages: 1 },
+        summary,
+      },
+    })
+  }),
+
+  http.get('/api/v1/admin/orders/:id', ({ params }) => {
+    const order = inMemoryOrders.find((o) => o.id === params.id || o.orderCode === params.id)
+    if (!order) {
+      return HttpResponse.json({ status: 'error', message: 'Order not found' }, { status: 404 })
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        order,
+        suggestedDrivers: ORDER_REFERENCE_DRIVERS,
+      },
+    })
+  }),
+
+  http.post('/api/v1/admin/orders', async ({ request }) => {
+    const body = (await request.json()) as Partial<Order> & { fare?: number; amount?: number; notes?: string }
+    const newOrder: Order = {
+      id: `ord_${Date.now()}`,
+      orderCode: `ORD-${Date.now().toString().slice(-6)}`,
+      companyId: body.companyId || 'comp_default',
+      companyName: body.companyName || 'Corporate Partner',
+      status: 'RECEIVED',
+      source: body.source || 'B2B_PORTAL',
+      pickupAddress: body.pickupAddress || '',
+      pickupLatitude: body.pickupLatitude || 0,
+      pickupLongitude: body.pickupLongitude || 0,
+      dropAddress: body.dropAddress || '',
+      dropLatitude: body.dropLatitude || 0,
+      dropLongitude: body.dropLongitude || 0,
+      vehicleNeeded: body.vehicleNeeded || 'Car',
+      goodsType: body.goodsType || 'GENERAL_FREIGHT',
+      cargoWeightKg: body.cargoWeightKg || 100,
+      distanceKm: body.distanceKm || 10,
+      etaMinutes: body.etaMinutes || 30,
+      scheduledDate: body.scheduledDate || new Date().toISOString().split('T')[0],
+      scheduledTime: body.scheduledTime || '09:00',
+      scheduledAt: body.scheduledAt || new Date().toISOString(),
+      fare: body.fare || null,
+      amount: body.amount || body.fare || null,
+      contactName: body.contactName || null,
+      contactPhone: body.contactPhone || null,
+      notes: body.notes || null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryOrders.unshift(newOrder)
+    return HttpResponse.json({ status: 'success', data: { order: newOrder } }, { status: 201 })
+  }),
+
+  http.post('/api/v1/admin/orders/:id/accept', async ({ params, request }) => {
+    const body = (await request.json().catch(() => ({}))) as { deliveryOtp?: string }
+    const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
+    if (orderIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Order not found' }, { status: 404 })
+    }
+    inMemoryOrders[orderIndex] = {
+      ...inMemoryOrders[orderIndex],
+      status: 'ACCEPTED',
+      deliveryOtp: body.deliveryOtp || '4821',
+      updatedAt: new Date().toISOString(),
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        orderId: inMemoryOrders[orderIndex].id,
+        orderCode: inMemoryOrders[orderIndex].orderCode,
+        status: 'ACCEPTED',
+        deliveryOtp: inMemoryOrders[orderIndex].deliveryOtp,
+        acceptedAt: new Date().toISOString(),
+      },
+    })
+  }),
+
+  http.post('/api/v1/admin/orders/:id/reject', async ({ params, request }) => {
+    const body = (await request.json().catch(() => ({}))) as { rejectionReason?: string; reason?: string }
+    const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
+    if (orderIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Order not found' }, { status: 404 })
+    }
+    inMemoryOrders[orderIndex] = {
+      ...inMemoryOrders[orderIndex],
+      status: 'REJECTED',
+      rejectionReason: body.rejectionReason || body.reason || 'Declined',
+      updatedAt: new Date().toISOString(),
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        orderId: inMemoryOrders[orderIndex].id,
+        status: 'REJECTED',
+        rejectionReason: inMemoryOrders[orderIndex].rejectionReason,
+      },
+    })
+  }),
+
+  http.patch('/api/v1/admin/orders/:id/fare', async ({ params, request }) => {
+    const body = (await request.json().catch(() => ({}))) as { amount?: number; reason?: string; notes?: string }
+    const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
+    if (orderIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Order not found' }, { status: 404 })
+    }
+    inMemoryOrders[orderIndex] = {
+      ...inMemoryOrders[orderIndex],
+      fare: body.amount ?? inMemoryOrders[orderIndex].fare,
+      amount: body.amount ?? inMemoryOrders[orderIndex].amount,
+      fareAdjustmentNote: body.reason || body.notes,
+      updatedAt: new Date().toISOString(),
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        orderId: inMemoryOrders[orderIndex].id,
+        amount: body.amount,
+        adjustedAt: new Date().toISOString(),
+      },
+    })
+  }),
+
+  http.post('/api/v1/admin/orders/:id/dispatch', async ({ params, request }) => {
+    const body = (await request.json().catch(() => ({}))) as { driverId?: string }
+    const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
+    if (orderIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Order not found' }, { status: 404 })
+    }
+    const driver = ORDER_REFERENCE_DRIVERS.find((d) => d.id === body.driverId) || {
+      id: body.driverId,
+      fullName: 'Assigned Driver',
+      phone: '9876543210',
+      vehiclePlate: 'KL-07-CC-8821',
+    }
+    inMemoryOrders[orderIndex] = {
+      ...inMemoryOrders[orderIndex],
+      status: 'ASSIGNED',
+      driverId: driver.id,
+      driverName: driver.fullName,
+      driverPhone: driver.phone,
+      updatedAt: new Date().toISOString(),
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        orderId: inMemoryOrders[orderIndex].id,
+        status: 'ASSIGNED',
+        tripId: `trip-${inMemoryOrders[orderIndex].id}`,
+        tripCode: `TRP-${inMemoryOrders[orderIndex].orderCode}`,
+        driverName: driver.fullName,
+        driverVehicleNumber: driver.vehiclePlate,
+        deliveryOtp: inMemoryOrders[orderIndex].deliveryOtp || '4821',
+      },
+    })
+  }),
+
+  // --- TRIPS DESK ---
+  http.get('/api/v1/admin/trips/live', ({ request }) => {
+    const url = new URL(request.url)
+    const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
+    const status = url.searchParams.get('status')?.trim() || ''
+    let filtered = [...inMemoryTrips]
+    if (status && status !== 'ALL') {
+      filtered = filtered.filter((t) => t.status === status)
+    }
+    if (search) {
+      filtered = filtered.filter(
+        (t) =>
+          t.tripCode.toLowerCase().includes(search) ||
+          t.clientName.toLowerCase().includes(search) ||
+          t.pickupAddress.toLowerCase().includes(search) ||
+          t.dropAddress.toLowerCase().includes(search)
+      )
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        items: filtered,
+        pagination: { total: filtered.length, page: 1, limit: 20, totalPages: 1 },
+        summary: {
+          totalTrips: inMemoryTrips.length,
+          unassignedCount: inMemoryTrips.filter((t) => t.status === 'UNASSIGNED').length,
+          inTransitCount: inMemoryTrips.filter((t) => t.status === 'STARTED').length,
+          completedTodayCount: inMemoryTrips.filter((t) => t.status === 'COMPLETED').length,
+        },
+      },
+    })
+  }),
+
+  http.get('/api/v1/admin/trips', ({ request }) => {
+    const url = new URL(request.url)
+    const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
+    const status = url.searchParams.get('status')?.trim() || ''
+    const page = parseInt(url.searchParams.get('page') || '1', 10)
+    const limit = parseInt(url.searchParams.get('limit') || '20', 10)
+
+    let filtered = [...inMemoryTrips]
+    if (status && status !== 'ALL') {
+      filtered = filtered.filter((t) => t.status === status)
+    }
+    if (search) {
+      filtered = filtered.filter(
+        (t) =>
+          t.tripCode.toLowerCase().includes(search) ||
+          t.clientName.toLowerCase().includes(search) ||
+          t.pickupAddress.toLowerCase().includes(search) ||
+          t.dropAddress.toLowerCase().includes(search) ||
+          (t.driverName && t.driverName.toLowerCase().includes(search))
+      )
+    }
+    const startIndex = (page - 1) * limit
+    const paginatedItems = filtered.slice(startIndex, startIndex + limit)
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        items: paginatedItems,
+        total: filtered.length,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
+        summary: {
+          totalTrips: inMemoryTrips.length,
+          unassignedCount: inMemoryTrips.filter((t) => t.status === 'UNASSIGNED').length,
+          inTransitCount: inMemoryTrips.filter((t) => t.status === 'STARTED').length,
+          completedTodayCount: inMemoryTrips.filter((t) => t.status === 'COMPLETED').length,
+        },
+      },
+    })
+  }),
+
+  http.get('/api/v1/admin/trips/:id', ({ params }) => {
+    const trip = inMemoryTrips.find((t) => t.id === params.id)
+    if (!trip) {
+      return HttpResponse.json({ status: 'error', message: 'Trip not found' }, { status: 404 })
+    }
+    return HttpResponse.json({ status: 'success', data: { trip } })
+  }),
+
+  http.post('/api/v1/admin/trips', async ({ request }) => {
+    const body = (await request.json()) as Partial<Trip> & {
+      driverSplitPercent: number
+      tripAmount: number
+      clientName: string
+      contactPersonName: string
+      contactPersonPhone: string
+      pickupAddress: string
+      pickupLatitude: number
+      pickupLongitude: number
+      dropAddress: string
+      dropLatitude: number
+      dropLongitude: number
+      scheduledDatetime: string
+      vehicleType: 'Car' | 'Auto' | 'Motorcycle'
+      billingReference?: string
+      driverId?: string
+    }
+    const newTrip: Trip = {
+      id: `trip-${Date.now()}`,
+      tripCode: `TRP-${1000 + inMemoryTrips.length + 1}`,
+      orderCode: `ORD-${Date.now().toString().slice(-4)}`,
+      clientName: body.clientName,
+      contactPersonName: body.contactPersonName,
+      contactPersonPhone: body.contactPersonPhone,
+      billingReference: body.billingReference || null,
+      pickupAddress: body.pickupAddress,
+      pickupLatitude: body.pickupLatitude,
+      pickupLongitude: body.pickupLongitude,
+      dropAddress: body.dropAddress,
+      dropLatitude: body.dropLatitude,
+      dropLongitude: body.dropLongitude,
+      scheduledDatetime: body.scheduledDatetime,
+      vehicleType: body.vehicleType,
+      tripAmount: body.tripAmount,
+      driverSplitPercent: body.driverSplitPercent,
+      driverShareAmount: Number(((body.tripAmount * body.driverSplitPercent) / 100).toFixed(2)),
+      companyShareAmount: Number((body.tripAmount - (body.tripAmount * body.driverSplitPercent) / 100).toFixed(2)),
+      status: body.driverId ? 'ASSIGNED' : 'UNASSIGNED',
+      otpCode: '123456',
+      driverId: body.driverId || null,
+      driverName: body.driverId ? 'Assigned Driver' : null,
+      assignedAt: body.driverId ? new Date().toISOString() : null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryTrips.unshift(newTrip)
+    return HttpResponse.json({ status: 'success', data: { trip: newTrip } }, { status: 201 })
+  }),
+
+  http.post('/api/v1/admin/trips/:id/assign', async ({ params, request }) => {
+    const body = (await request.json()) as {
+      driverId?: string
+      driverName?: string
+      driverPhone?: string
+      driverVehicleNumber?: string
+    }
+    const tripIndex = inMemoryTrips.findIndex((t) => t.id === params.id)
+    if (tripIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Trip not found' }, { status: 404 })
+    }
+    inMemoryTrips[tripIndex] = {
+      ...inMemoryTrips[tripIndex],
+      driverId: body.driverId,
+      driverName: body.driverName,
+      driverPhone: body.driverPhone,
+      driverVehicleNumber: body.driverVehicleNumber,
+      status: 'ASSIGNED',
+      assignedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    return HttpResponse.json({ status: 'success', data: { trip: inMemoryTrips[tripIndex] } })
+  }),
+
+  http.post('/api/v1/admin/trips/:id/reassign', async ({ params, request }) => {
+    const body = (await request.json().catch(() => ({}))) as { newDriverId?: string; driverId?: string }
+    const tripIndex = inMemoryTrips.findIndex((t) => t.id === params.id)
+    if (tripIndex !== -1) {
+      inMemoryTrips[tripIndex] = {
+        ...inMemoryTrips[tripIndex],
+        driverId: body.newDriverId || body.driverId,
+        driverName: 'Replacement Driver',
+        status: 'ASSIGNED',
+        updatedAt: new Date().toISOString(),
+      }
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        tripId: params.id,
+        status: 'ASSIGNED',
+        reassignedAt: new Date().toISOString(),
+        driver: {
+          id: body.newDriverId || 'drv-102',
+          driverCode: 'DRV-102',
+          fullName: 'Replacement Driver',
+        },
+      },
+    })
+  }),
+
+  http.post('/api/v1/admin/trips/:id/cancel', ({ params }) => {
+    const tripIndex = inMemoryTrips.findIndex((t) => t.id === params.id)
+    if (tripIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Trip not found' }, { status: 404 })
+    }
+    inMemoryTrips[tripIndex] = {
+      ...inMemoryTrips[tripIndex],
+      status: 'CANCELLED',
+      updatedAt: new Date().toISOString(),
+    }
+    return HttpResponse.json({ status: 'success', data: { trip: inMemoryTrips[tripIndex] } })
   }),
 
   // --- DRIVER FLEET ROSTER ---
@@ -1347,6 +1800,237 @@ export const handlers = [
       data: updated,
     })
   }),
-  http.all('/api/v1/admin/statements*', () => { return HttpResponse.json({ status: 'error', message: 'Not implemented' }, { status: 404 }); }),
+  // --- STATEMENTS & INVOICES DESK ---
+  http.get('/api/v1/admin/statements', ({ request }) => {
+    const url = new URL(request.url)
+    const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
+    const status = url.searchParams.get('status')?.trim() || ''
+    const page = parseInt(url.searchParams.get('page') || '1', 10)
+    const limit = parseInt(url.searchParams.get('limit') || '20', 10)
+
+    let filtered = [...inMemoryStatements]
+    if (status && status !== 'ALL') {
+      filtered = filtered.filter((s) => s.status === status)
+    }
+    if (search) {
+      filtered = filtered.filter(
+        (s) =>
+          s.statementNumber.toLowerCase().includes(search) ||
+          s.companyName.toLowerCase().includes(search)
+      )
+    }
+
+    const total = filtered.length
+    const totalPages = Math.max(1, Math.ceil(total / limit))
+    const start = (page - 1) * limit
+    const paginated = filtered.slice(start, start + limit)
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        statements: paginated,
+        total,
+        page,
+        limit,
+        totalPages,
+      },
+    })
+  }),
+
+  http.get('/api/v1/admin/statements/:id/line-items', ({ params }) => {
+    const stmt = inMemoryStatements.find((s) => s.id === params.id)
+    const lineItems = stmt?.lineItems || []
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        lineItems,
+        total: lineItems.length,
+      },
+    })
+  }),
+
+  http.get('/api/v1/admin/statements/:id', ({ params }) => {
+    const stmt = inMemoryStatements.find((s) => s.id === params.id)
+    if (!stmt) {
+      return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
+    }
+    return HttpResponse.json({ status: 'success', data: stmt })
+  }),
+
+  http.post('/api/v1/admin/statements/generate', async ({ request }) => {
+    const body = (await request.json()) as { companyId: string; month: string; notes?: string }
+    const duplicate = inMemoryStatements.find(
+      (s) => s.companyId === body.companyId && s.month === body.month
+    )
+    if (duplicate) {
+      return HttpResponse.json(
+        { status: 'error', message: `Statement draft already exists for this company and month (${body.month}).` },
+        { status: 400 }
+      )
+    }
+    const cleanMonth = (body.month || '2026-10').replace('-', '')
+    const newStatement: Statement = {
+      id: `stmt-${Date.now()}`,
+      statementNumber: `STMT-${cleanMonth}-TEST`,
+      companyId: body.companyId,
+      companyName: body.companyId.includes('delta')
+        ? 'Delta Freight Logistics'
+        : body.companyId.includes('venkitesh')
+          ? 'Venkitesh Logistics'
+          : 'Corporate Partner Ltd',
+      companyContactPerson: 'Finance SPOC',
+      companyContactEmail: 'billing@partner.com',
+      companyContactPhone: '+919876543210',
+      month: body.month,
+      status: 'DRAFT',
+      totalTripAmount: 15000,
+      totalDriverShare: 10500,
+      totalCompanyShare: 4500,
+      tripsCount: 2,
+      creatorAdminId: 'adm_001',
+      creatorAdminEmail: 'admin@hired.com',
+      verifierAdminId: null,
+      verifierAdminEmail: null,
+      firstVerifiedAt: null,
+      secondVerifiedAt: null,
+      publishedAt: null,
+      notes: body.notes || 'Generated statement draft',
+      createdAt: new Date().toISOString(),
+      lineItems: [],
+    }
+    inMemoryStatements.unshift(newStatement)
+    return HttpResponse.json({ status: 'success', data: newStatement }, { status: 201 })
+  }),
+
+  http.post('/api/v1/admin/statements/:id/sign-off', async ({ params, request }) => {
+    const body = (await request.json().catch(() => ({}))) as { notes?: string }
+    const stmtIndex = inMemoryStatements.findIndex((s) => s.id === params.id)
+    if (stmtIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
+    }
+    inMemoryStatements[stmtIndex] = {
+      ...inMemoryStatements[stmtIndex],
+      status: 'PENDING_VERIFICATION',
+      firstVerifiedAt: new Date().toISOString(),
+      notes: body.notes || inMemoryStatements[stmtIndex].notes,
+    }
+    return HttpResponse.json({ status: 'success', data: inMemoryStatements[stmtIndex] })
+  }),
+
+  http.post('/api/v1/admin/statements/:id/verify', async ({ params, request }) => {
+    const body = (await request.json().catch(() => ({}))) as { action?: string; notes?: string }
+    const stmtIndex = inMemoryStatements.findIndex((s) => s.id === params.id)
+    if (stmtIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
+    }
+    inMemoryStatements[stmtIndex] = {
+      ...inMemoryStatements[stmtIndex],
+      status: body.action === 'REJECT' ? 'DRAFT' : 'VERIFIED',
+      secondVerifiedAt: body.action === 'REJECT' ? null : new Date().toISOString(),
+      notes: body.notes || inMemoryStatements[stmtIndex].notes,
+    }
+    return HttpResponse.json({ status: 'success', data: inMemoryStatements[stmtIndex] })
+  }),
+
+  http.post('/api/v1/admin/statements/:id/publish', async ({ params, request }) => {
+    const body = (await request.json().catch(() => ({}))) as { notes?: string }
+    const stmtIndex = inMemoryStatements.findIndex((s) => s.id === params.id)
+    if (stmtIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
+    }
+    inMemoryStatements[stmtIndex] = {
+      ...inMemoryStatements[stmtIndex],
+      status: 'PUBLISHED',
+      publishedAt: new Date().toISOString(),
+      notes: body.notes || inMemoryStatements[stmtIndex].notes,
+    }
+    return HttpResponse.json({ status: 'success', data: inMemoryStatements[stmtIndex] })
+  }),
+
+  // --- OPERATIONAL REPORTS DESK ---
+  http.get('/api/v1/admin/reports/trips-summary', () => {
+    return HttpResponse.json({ status: 'success', data: REFERENCE_TRIPS_SUMMARY })
+  }),
+  http.get('/api/v1/admin/reports/fleet-kpis', () => {
+    return HttpResponse.json({ status: 'success', data: REFERENCE_TRIPS_SUMMARY })
+  }),
+  http.get('/api/v1/admin/reports/orders-summary', () => {
+    return HttpResponse.json({ status: 'success', data: REFERENCE_ORDERS_SUMMARY })
+  }),
+  http.get('/api/v1/admin/reports/order-channels', () => {
+    return HttpResponse.json({ status: 'success', data: REFERENCE_ORDERS_SUMMARY })
+  }),
+  http.get('/api/v1/admin/reports/billing-issues', ({ request }) => {
+    const url = new URL(request.url)
+    const issueType = url.searchParams.get('issueType')
+    let items = [...REFERENCE_BILLING_ISSUES.items]
+    if (issueType && issueType !== 'ALL') {
+      items = items.filter((it) => it.issueType === issueType)
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        ...REFERENCE_BILLING_ISSUES,
+        items,
+        pagination: { ...REFERENCE_BILLING_ISSUES.pagination, total: items.length },
+      },
+    })
+  }),
+  http.get('/api/v1/admin/reports/billing-discrepancies', () => {
+    return HttpResponse.json({ status: 'success', data: REFERENCE_BILLING_ISSUES })
+  }),
+  http.get('/api/v1/admin/reports/driver-delays', ({ request }) => {
+    const url = new URL(request.url)
+    const severity = url.searchParams.get('severity')
+    let items = [...REFERENCE_DRIVER_DELAYS.items]
+    if (severity && severity !== 'ALL') {
+      items = items.filter((it) => it.severity === severity)
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        ...REFERENCE_DRIVER_DELAYS,
+        items,
+        pagination: { ...REFERENCE_DRIVER_DELAYS.pagination, total: items.length },
+      },
+    })
+  }),
+  http.get('/api/v1/admin/reports/client-performance', () => {
+    return HttpResponse.json({ status: 'success', data: REFERENCE_CLIENT_PERFORMANCE })
+  }),
+  http.get('/api/v1/admin/reports/client-volumes', () => {
+    return HttpResponse.json({ status: 'success', data: REFERENCE_CLIENT_PERFORMANCE })
+  }),
+  http.get('/api/v1/admin/reports/driver-payouts', ({ request }) => {
+    const url = new URL(request.url)
+    const payoutStatus = url.searchParams.get('payoutStatus')
+    let items = [...REFERENCE_DRIVER_PAYOUTS.items]
+    if (payoutStatus && payoutStatus !== 'ALL') {
+      items = items.filter((it) => it.payoutStatus === payoutStatus)
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        ...REFERENCE_DRIVER_PAYOUTS,
+        items,
+        pagination: { ...REFERENCE_DRIVER_PAYOUTS.pagination, total: items.length },
+      },
+    })
+  }),
+  http.get('/api/v1/admin/reports/driver-work-activity', ({ request }) => {
+    const url = new URL(request.url)
+    const vehicleType = url.searchParams.get('vehicleType')?.toLowerCase()
+    let items = REFERENCE_DRIVER_WORK_ACTIVITY.items
+    if (vehicleType) {
+      items = items.filter((d) => d.vehicleType.toLowerCase().includes(vehicleType))
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        ...REFERENCE_DRIVER_WORK_ACTIVITY,
+        items,
+      },
+    })
+  }),
 ]
 

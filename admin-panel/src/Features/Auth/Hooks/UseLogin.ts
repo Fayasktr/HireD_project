@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { authApi } from '@/Features/Auth/Api/AuthApi'
-import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { useAuthStore, setExplicitLogout } from '@/Features/Auth/Store/AuthStore'
 import { LANDING_ROUTE } from '@/Lib/Constants'
 import type { LoginPayload, Session } from '@/Features/Auth/Types'
 import type { ApiError } from '@/Lib/Http/Errors'
@@ -22,6 +22,7 @@ export function useLogin() {
   return useMutation<Session, ApiError, LoginPayload>({
     mutationFn: (payload: LoginPayload) => authApi.login(payload),
     onSuccess: (session) => {
+      setExplicitLogout(false)
       setSession(session)
       const searchParams = new URLSearchParams(location.search)
       const fromQuery = searchParams.get('from')

@@ -182,8 +182,8 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
               return (
                 <option key={driver.id} value={driver.id}>
                   {driver.driverCode} - {driver.fullName} ({driver.vehicleType || 'Vehicle'} •{' '}
-                  {driver.vehicleNumber || 'No plate'}) • {driver.isOnline ? 'Online' : 'Offline'} • ★
-                  {driver.rating?.toFixed(1) || '4.8'}
+                  {driver.vehicleNumber || 'No plate'}) • {driver.isOnline ? 'Online' : 'Offline'}
+                  {driver.rating != null ? ` • ★${driver.rating.toFixed(1)}` : ''}
                   {isCurrent ? ' (Current Driver)' : ''}
                 </option>
               )

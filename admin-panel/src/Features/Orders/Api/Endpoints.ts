@@ -7,5 +7,5 @@ export const ORDER_ENDPOINTS = {
   REJECT: (id: string) => `/api/v1/admin/orders/${id}/reject`,
   DISPATCH: (id: string) => `/api/v1/admin/orders/${id}/dispatch`,
   REASSIGN: (tripId: string) => `/api/v1/admin/trips/${tripId}/reassign`,
-  COMPANIES: '/api/v1/companies',
+  COMPANIES: '/api/v1/admin/companies',
 } as const

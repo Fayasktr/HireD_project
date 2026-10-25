@@ -6,5 +6,5 @@ export const STATEMENT_ENDPOINTS = {
   SIGN_OFF: (id: string) => `/api/v1/admin/statements/${id}/sign-off`,
   VERIFY: (id: string) => `/api/v1/admin/statements/${id}/verify`,
   PUBLISH: (id: string) => `/api/v1/admin/statements/${id}/publish`,
-  COMPANIES: '/api/v1/companies',
+  COMPANIES: '/api/v1/admin/companies',
 } as const

@@ -1,4 +1,3 @@
-import axios from 'axios'
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
@@ -141,16 +140,7 @@ export const companyApi = {
         backendPayload.notes = payload.notes.trim()
       }
 
-      let res
-      try {
-        res = await httpClient.post(COMPANY_ENDPOINTS.ADMIN_COMPANIES, backendPayload)
-      } catch (adminPostErr: unknown) {
-        if (axios.isAxiosError(adminPostErr) && adminPostErr?.response?.status === 404) {
-          res = await httpClient.post(COMPANY_ENDPOINTS.COMPANIES, backendPayload)
-        } else {
-          throw adminPostErr
-        }
-      }
+      const res = await httpClient.post(COMPANY_ENDPOINTS.COMPANIES, backendPayload)
 
       const rawData = res.data?.data?.company || res.data?.data || res.data
       return normalizeCompany(rawData)

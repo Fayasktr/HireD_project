@@ -76,8 +76,7 @@ ADD COLUMN     "rejection_reason" VARCHAR(1000),
 ADD COLUMN     "reviewed_at" TIMESTAMPTZ(6),
 ADD COLUMN     "reviewed_by" UUID,
 ADD COLUMN     "status" "TripExpenseStatus" NOT NULL DEFAULT 'SUBMITTED',
-ADD COLUMN     "updated_at" TIMESTAMPTZ(6) NOT NULL;
-
+ADD COLUMN     "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP;
 -- AlterTable
 ALTER TABLE "trips" ADD COLUMN     "cargo_status" VARCHAR(50),
 ADD COLUMN     "disposition_code" VARCHAR(50),

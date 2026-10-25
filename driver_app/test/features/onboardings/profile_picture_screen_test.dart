@@ -1,5 +1,6 @@
 import 'package:driver_app/config/theme/app_theme.dart';
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_bank_details.dart';
 import 'package:driver_app/features/onboardings/domain/entities/image_pick_source.dart';
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
@@ -63,6 +64,20 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
     OperatingLocation location,
   ) =>
       Future.value(const Right(unit));
+
+  @override
+  Future<Either<Failure, Unit>> saveBankDetails(DriverBankDetails details) =>
+      Future.value(const Right(unit));
+
+  @override
+  Future<bool> isBankDetailsSaved() async => false;
+
+  @override
+  Future<void> setBankDetailsSaved({required bool value}) async {}
+
+  @override
+  Future<Either<Failure, DriverBankAccount>> getBankDetails() =>
+      Future.value(const Left(ServerFailure('unused')));
 }
 
 const _validImage = PickedDocumentImage(

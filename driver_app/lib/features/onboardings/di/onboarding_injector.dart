@@ -13,14 +13,11 @@ import 'package:driver_app/features/onboardings/domain/repositories/onboarding_t
 import 'package:driver_app/features/onboardings/domain/usecases/get_bank_details_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/pick_document_image_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/resolve_profile_driver_name_usecase.dart';
-import 'package:driver_app/features/onboardings/domain/usecases/save_operating_location_usecase.dart';
-import 'package:driver_app/features/onboardings/domain/usecases/save_vehicle_details_usecase.dart';
-import 'package:driver_app/features/onboardings/domain/usecases/submit_onboarding_documents_usecase.dart';
-import 'package:driver_app/features/onboardings/domain/usecases/upload_profile_picture_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_bank_details_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_operating_location_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_vehicle_details_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/submit_onboarding_documents_usecase.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/upload_profile_picture_usecase.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/bank_details_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/document_onboarding_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/profile_picture_controller.dart';
@@ -64,11 +61,28 @@ class OnboardingInjector {
   static SaveOperatingLocationUseCase createSaveOperatingLocationUseCase() =>
       SaveOperatingLocationUseCase(createProfileRepository());
 
+  static SaveBankDetailsUseCase createSaveBankDetailsUseCase() =>
+      SaveBankDetailsUseCase(createProfileRepository());
+
+  static GetBankDetailsUseCase createGetBankDetailsUseCase() =>
+      GetBankDetailsUseCase(createProfileRepository());
+
   static UploadProfilePictureUseCase createUploadProfilePictureUseCase() =>
       UploadProfilePictureUseCase(createProfileRepository());
 
-  static ResolveProfileDriverNameUseCase createResolveProfileDriverNameUseCase() =>
-      ResolveProfileDriverNameUseCase(createProfileRepository());
+  static ResolveProfileDriverNameUseCase
+      createResolveProfileDriverNameUseCase() =>
+          ResolveProfileDriverNameUseCase(createProfileRepository());
+
+  static BankDetailsController createBankDetailsController() {
+    final imageRepository = DocumentImageRepositoryImpl(
+      DocumentImagePickerDataSourceImpl(),
+    );
+    return BankDetailsController(
+      PickDocumentImageUseCase(imageRepository),
+      createSaveBankDetailsUseCase(),
+    );
+  }
 
   static ProfilePictureController createProfilePictureController({
     String? initialDriverName,
@@ -82,19 +96,6 @@ class OnboardingInjector {
       uploadProfilePicture: UploadProfilePictureUseCase(profileRepository),
       resolveDriverName: ResolveProfileDriverNameUseCase(profileRepository),
       initialDriverName: initialDriverName,
-  static SaveBankDetailsUseCase createSaveBankDetailsUseCase() =>
-      SaveBankDetailsUseCase(createProfileRepository());
-
-  static GetBankDetailsUseCase createGetBankDetailsUseCase() =>
-      GetBankDetailsUseCase(createProfileRepository());
-
-  static BankDetailsController createBankDetailsController() {
-    final imageRepository = DocumentImageRepositoryImpl(
-      DocumentImagePickerDataSourceImpl(),
-    );
-    return BankDetailsController(
-      PickDocumentImageUseCase(imageRepository),
-      createSaveBankDetailsUseCase(),
     );
   }
 

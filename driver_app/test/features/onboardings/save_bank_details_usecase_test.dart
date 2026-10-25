@@ -45,6 +45,21 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
       getResult;
 
   @override
+  Future<Either<Failure, Unit>> uploadProfilePicture(
+    PickedDocumentImage image,
+  ) =>
+      Future.value(const Right(unit));
+
+  @override
+  Future<bool> isProfilePictureUploaded() async => false;
+
+  @override
+  Future<void> setProfilePictureUploaded({required bool value}) async {}
+
+  @override
+  Future<String?> readDriverName() async => null;
+
+  @override
   Future<Either<Failure, Unit>> saveVehicleDetails(VehicleDetails details) =>
       Future.value(const Right(unit));
 

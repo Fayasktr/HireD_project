@@ -3,7 +3,6 @@ import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/data/datasources/document_image_compressor.dart';
 import 'package:driver_app/features/onboardings/data/datasources/onboarding_local_datasource.dart';
 import 'package:driver_app/features/onboardings/data/datasources/onboarding_remote_datasource.dart';
-import 'package:driver_app/features/onboardings/data/utils/document_content_type.dart';
 import 'package:driver_app/features/onboardings/data/models/driver_bank_account_model.dart';
 import 'package:driver_app/features/onboardings/data/utils/document_content_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_bank_details.dart';
@@ -14,13 +13,6 @@ import 'package:driver_app/features/onboardings/domain/repositories/onboarding_p
 import 'package:fpdart/fpdart.dart';
 
 class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
-  OnboardingProfileRepositoryImpl({
-    required OnboardingRemoteDataSource remote,
-    required OnboardingLocalDataSource local,
-    DocumentImageCompressor? compressor,
-  })  : _remote = remote,
-        _local = local,
-        _compressor = compressor ?? DocumentImageCompressorImpl();
   OnboardingProfileRepositoryImpl(
     this._remote,
     this._local, {

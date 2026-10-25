@@ -7,6 +7,7 @@ import { routes } from '@/App/Router'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { resetTestDatabase } from '@/Test/Handlers'
 import { resetDriverTestStore } from '@/Features/Drivers/Api/DriverApi'
+import { DriverDetailDrawer } from '../Components/DriverDetailDrawer'
 
 function renderApp(initialPath = '/drivers') {
   const testQueryClient = new QueryClient({
@@ -383,6 +384,29 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       await waitFor(() => {
         expect(screen.getByText(/Blurry image, corner cut off/i)).toBeInTheDocument()
       })
+    })
+
+    it('renders DriverDetailDrawer safely without throwing when driver.fullName is undefined', () => {
+      const mockDriverWithoutFullName = {
+        id: 'drv_test_no_name',
+        driverCode: 'DRV-999',
+        fullName: undefined as unknown as string,
+        phone: '+91 9876543210',
+        status: 'ACTIVE' as const,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }
+
+      render(
+        <DriverDetailDrawer
+          driver={mockDriverWithoutFullName}
+          isOpen={true}
+          onClose={() => {}}
+        />
+      )
+
+      expect(screen.getAllByText('DRV-999').length).toBeGreaterThan(0)
+      expect(screen.getByText('DR')).toBeInTheDocument()
     })
   })
 })

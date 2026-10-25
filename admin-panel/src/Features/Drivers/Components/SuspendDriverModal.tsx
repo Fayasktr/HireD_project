@@ -64,7 +64,7 @@ const SuspendDriverForm: React.FC<SuspendDriverFormProps> = ({
         <div className="text-xs text-rose-950">
           <span className="font-semibold">Operational Impact Notice:</span>
           <p className="text-[11px] text-rose-800 mt-0.5 leading-snug">
-            Suspending <strong>{driver.fullName}</strong> will instantly revoke mobile app trip allocations and disable active dispatcher assignments.
+            Suspending <strong>{driver.fullName || driver.driverCode || 'Driver'}</strong> will instantly revoke mobile app trip allocations and disable active dispatcher assignments.
           </p>
         </div>
       </div>
@@ -72,7 +72,7 @@ const SuspendDriverForm: React.FC<SuspendDriverFormProps> = ({
       <div className="p-3 bg-gray-50 rounded-xl border border-border text-xs space-y-1">
         <div className="flex justify-between">
           <span className="text-text-muted">Driver Identity:</span>
-          <span className="font-semibold text-text">{driver.fullName} ({driver.driverCode})</span>
+          <span className="font-semibold text-text">{driver.fullName || 'Driver'} ({driver.driverCode})</span>
         </div>
         <div className="flex justify-between">
           <span className="text-text-muted">Registered Vehicle:</span>
@@ -127,7 +127,7 @@ export const SuspendDriverModal: React.FC<SuspendDriverModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Suspend Driver Account"
-      description={`Disciplinary & Compliance Action for ${driver.fullName} (${driver.driverCode})`}
+      description={`Disciplinary & Compliance Action for ${driver.fullName || driver.driverCode || 'Driver'} (${driver.driverCode})`}
       className="max-w-md"
     >
       {isOpen && (

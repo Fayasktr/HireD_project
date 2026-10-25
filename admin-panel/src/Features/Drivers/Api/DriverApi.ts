@@ -14,25 +14,47 @@ export function resetDriverTestStore(): void {
   // Retained for test setup compatibility
 }
 
+export function normalizeDriver(raw: unknown): Driver {
+  if (!raw || typeof raw !== 'object') {
+    return raw as Driver
+  }
+  const r = raw as Record<string, unknown>
+  const fullName =
+    (typeof r.fullName === 'string' && r.fullName.trim()) ||
+    (typeof r.name === 'string' && r.name.trim()) ||
+    (typeof r.driverName === 'string' && r.driverName.trim()) ||
+    [r.firstName, r.lastName].filter((v): v is string => typeof v === 'string' && Boolean(v.trim())).join(' ') ||
+    (typeof r.driverCode === 'string' && r.driverCode.trim()) ||
+    'Driver'
+
+  return {
+    ...r,
+    fullName,
+    driverCode: (typeof r.driverCode === 'string' && r.driverCode) || 'DRV',
+    status: (r.status as Driver['status']) || 'PENDING_REVIEW',
+  } as Driver
+}
+
 export const driverApi = {
   getDrivers: async (params?: DriverListParams): Promise<DriverListResponse> => {
     try {
       const res = await httpClient.get(DRIVER_ENDPOINTS.ROSTER, { params })
       const data = res.data?.data || res.data
       const rawDrivers = data?.items || data?.drivers || (Array.isArray(data) ? data : [])
+      const items = rawDrivers.map(normalizeDriver)
       return {
-        items: rawDrivers,
+        items,
         pagination: data?.pagination || {
           page: params?.page || 1,
-          limit: params?.limit || rawDrivers.length,
-          total: data?.total ?? rawDrivers.length,
+          limit: params?.limit || items.length,
+          total: data?.total ?? items.length,
           totalPages: data?.totalPages ?? 1,
         },
         summary: data?.summary || {
-          totalDrivers: rawDrivers.length,
-          activeCount: rawDrivers.filter((d: Driver) => d.status === 'ACTIVE').length,
-          suspendedCount: rawDrivers.filter((d: Driver) => d.status === 'SUSPENDED').length,
-          inReviewCount: rawDrivers.filter((d: Driver) => d.status === 'PENDING_REVIEW').length,
+          totalDrivers: items.length,
+          activeCount: items.filter((d: Driver) => d.status === 'ACTIVE').length,
+          suspendedCount: items.filter((d: Driver) => d.status === 'SUSPENDED').length,
+          inReviewCount: items.filter((d: Driver) => d.status === 'PENDING_REVIEW').length,
         },
       }
     } catch (err) {
@@ -47,22 +69,23 @@ export const driverApi = {
       const res = await httpClient.get(DRIVER_ENDPOINTS.ONBOARDING, { params })
       const data = res.data?.data || res.data
       const rawDrivers = data?.items || data?.drivers || (Array.isArray(data) ? data : [])
+      const items = rawDrivers.map(normalizeDriver)
       return {
-        items: rawDrivers,
+        items,
         pagination: data?.pagination || {
           page: params?.page || 1,
-          limit: params?.limit || rawDrivers.length,
-          total: data?.total ?? rawDrivers.length,
+          limit: params?.limit || items.length,
+          total: data?.total ?? items.length,
           totalPages: data?.totalPages ?? 1,
         },
         summary: data?.summary || {
-          totalOnboarding: rawDrivers.length,
-          pendingReview: rawDrivers.filter((d: Driver) => d.status === 'PENDING_REVIEW').length,
-          pendingOnboarding: rawDrivers.filter((d: Driver) => d.status === 'PENDING_ONBOARDING').length,
-          correctionsNeeded: rawDrivers.filter((d: Driver) =>
+          totalOnboarding: items.length,
+          pendingReview: items.filter((d: Driver) => d.status === 'PENDING_REVIEW').length,
+          pendingOnboarding: items.filter((d: Driver) => d.status === 'PENDING_ONBOARDING').length,
+          correctionsNeeded: items.filter((d: Driver) =>
             d.documents?.some((doc) => doc.status === 'REJECTED')
           ).length,
-          activatedCount: rawDrivers.filter((d: Driver) => d.status === 'ACTIVE').length,
+          activatedCount: items.filter((d: Driver) => d.status === 'ACTIVE').length,
         },
       }
     } catch (err) {
@@ -73,7 +96,7 @@ export const driverApi = {
   getDriverById: async (id: string): Promise<Driver> => {
     try {
       const res = await httpClient.get(DRIVER_ENDPOINTS.DRIVER_BY_ID(id))
-      return res.data?.data || res.data
+      return normalizeDriver(res.data?.data || res.data)
     } catch (err) {
       throw toApiError(err)
     }
@@ -89,7 +112,7 @@ export const driverApi = {
         documentType,
         side,
       })
-      return res.data?.data || res.data
+      return normalizeDriver(res.data?.data || res.data)
     } catch (err) {
       throw toApiError(err)
     }
@@ -101,7 +124,7 @@ export const driverApi = {
         DRIVER_ENDPOINTS.REJECT_DOCUMENT(payload.driverId),
         payload
       )
-      return res.data?.data || res.data
+      return normalizeDriver(res.data?.data || res.data)
     } catch (err) {
       throw toApiError(err)
     }
@@ -110,7 +133,7 @@ export const driverApi = {
   activateDriver: async (driverId: string): Promise<Driver> => {
     try {
       const res = await httpClient.post(DRIVER_ENDPOINTS.ACTIVATE_DRIVER(driverId))
-      return res.data?.data || res.data
+      return normalizeDriver(res.data?.data || res.data)
     } catch (err) {
       throw toApiError(err)
     }
@@ -119,7 +142,7 @@ export const driverApi = {
   suspendDriver: async (driverId: string, payload: SuspendDriverInput): Promise<Driver> => {
     try {
       const res = await httpClient.post(DRIVER_ENDPOINTS.SUSPEND_DRIVER(driverId), payload)
-      return res.data?.data || res.data
+      return normalizeDriver(res.data?.data || res.data)
     } catch (err) {
       throw toApiError(err)
     }
@@ -128,7 +151,7 @@ export const driverApi = {
   reactivateDriver: async (driverId: string): Promise<Driver> => {
     try {
       const res = await httpClient.post(DRIVER_ENDPOINTS.REACTIVATE_DRIVER(driverId))
-      return res.data?.data || res.data
+      return normalizeDriver(res.data?.data || res.data)
     } catch (err) {
       throw toApiError(err)
     }

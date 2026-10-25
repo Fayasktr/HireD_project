@@ -42,6 +42,15 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
 
   const isSuspended = driver.status === 'SUSPENDED'
 
+  const displayName =
+    driver.fullName ||
+    (driver as { name?: string }).name ||
+    (driver as { driverName?: string }).driverName ||
+    driver.driverCode ||
+    'Driver'
+
+  const initials = (displayName.trim() || 'DR').slice(0, 2).toUpperCase()
+
   return (
     <>
       {/* Backdrop */}
@@ -60,7 +69,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
         <div className="p-6 border-b border-border flex items-start justify-between bg-surface shrink-0">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 rounded-2xl bg-primary text-white font-bold text-base flex items-center justify-center shadow-xs">
-              {driver.fullName.slice(0, 2).toUpperCase()}
+              {initials}
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -76,7 +85,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                       : 'bg-amber-50 text-amber-700 border border-amber-200'
                   }`}
                 >
-                  {driver.status.replace(/_/g, ' ')}
+                  {(driver.status || 'UNKNOWN').replace(/_/g, ' ')}
                 </span>
                 {driver.isOnline && (
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
@@ -85,7 +94,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                   </span>
                 )}
               </div>
-              <h2 className="text-xl font-bold text-text mt-1">{driver.fullName}</h2>
+              <h2 className="text-xl font-bold text-text mt-1">{displayName}</h2>
               <p className="text-xs text-text-muted mt-0.5 font-mono">
                 {driver.phone} {driver.email ? `• ${driver.email}` : ''}
               </p>
@@ -196,12 +205,14 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                 <div className="p-4 bg-surface rounded-xl border border-border grid grid-cols-2 gap-4 text-xs">
                   <div>
                     <span className="text-text-muted">Bank Account Name:</span>
-                    <p className="font-medium text-text mt-0.5">{driver.bankAccountName || driver.fullName}</p>
+                    <p className="font-medium text-text mt-0.5">{driver.bankAccountName || displayName}</p>
                   </div>
                   <div>
                     <span className="text-text-muted">Account Number:</span>
                     <p className="font-mono font-bold text-text mt-0.5">
-                      {driver.bankAccountNumber ? `•••• •••• ${driver.bankAccountNumber.slice(-4)}` : 'Not provided'}
+                      {typeof driver.bankAccountNumber === 'string' && driver.bankAccountNumber.length > 0
+                        ? `•••• •••• ${driver.bankAccountNumber.slice(-4)}`
+                        : 'Not provided'}
                     </p>
                   </div>
                   <div>
@@ -406,7 +417,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
       {/* Verified Document Preview & Inspection Modal */}
       <DocumentViewerModal
         documentItem={viewingDoc}
-        driverName={driver.fullName}
+        driverName={displayName}
         isOpen={isDocModalOpen}
         onClose={() => {
           setIsDocModalOpen(false)

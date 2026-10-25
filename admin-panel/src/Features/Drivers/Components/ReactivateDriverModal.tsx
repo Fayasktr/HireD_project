@@ -52,7 +52,7 @@ const ReactivateDriverForm: React.FC<ReactivateDriverFormProps> = ({
         <div className="text-xs text-emerald-950">
           <span className="font-semibold">Restore Fleet Privileges:</span>
           <p className="text-[11px] text-emerald-800 mt-0.5 leading-snug">
-            Reactivating <strong>{driver.fullName}</strong> ({driver.driverCode}) will restore full access to their mobile driver app, enable availability scheduling, and permit active trip dispatching.
+            Reactivating <strong>{driver.fullName || driver.driverCode || 'Driver'}</strong> ({driver.driverCode}) will restore full access to their mobile driver app, enable availability scheduling, and permit active trip dispatching.
           </p>
         </div>
       </div>
@@ -93,7 +93,7 @@ export const ReactivateDriverModal: React.FC<ReactivateDriverModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Reactivate Driver Account"
-      description={`Restore active duty for ${driver.fullName}`}
+      description={`Restore active duty for ${driver.fullName || driver.driverCode || 'Driver'}`}
       className="max-w-md"
     >
       {isOpen && (

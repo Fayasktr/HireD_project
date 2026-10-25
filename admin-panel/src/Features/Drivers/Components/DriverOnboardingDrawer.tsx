@@ -155,10 +155,10 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
                     : 'bg-gray-100 text-gray-700 border border-gray-200'
                 }`}
               >
-                {driver.status.replace(/_/g, ' ')}
+                {(driver.status || 'UNKNOWN').replace(/_/g, ' ')}
               </span>
             </div>
-            <h2 className="text-xl font-bold text-text mt-2">{driver.fullName}</h2>
+            <h2 className="text-xl font-bold text-text mt-2">{driver.fullName || 'Applicant Driver'}</h2>
             <p className="text-xs text-text-muted mt-0.5">
               KYC Document Verification Desk • Submitted on {new Date(driver.createdAt).toLocaleDateString('en-IN')}
             </p>

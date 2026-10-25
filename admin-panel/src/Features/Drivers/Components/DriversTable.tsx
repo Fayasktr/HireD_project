@@ -71,7 +71,7 @@ export const DriversTable: React.FC<DriversTableProps> = ({
 
                 <div className="flex items-center gap-1.5 mt-2">
                   <div className="font-bold text-text text-base truncate">
-                    {driver.fullName}
+                    {driver.fullName || 'Driver'}
                   </div>
                   {driver.isOnline && (
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" title="Online" />

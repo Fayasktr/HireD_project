@@ -109,20 +109,3 @@ export function useUpdateAdminStatus() {
     },
   })
 }
-
-export function useResetAdminPassword() {
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
-
-  return useMutation({
-    mutationFn: (id: string) => adminApi.resetAdminPassword(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admins'] })
-    },
-    onError: (err: ApiError) => {
-      if (err.code === 'SUPER_ADMIN_REQUIRED' || err.status === 403) {
-        navigate(LANDING_ROUTE, { replace: true })
-      }
-    },
-  })
-}

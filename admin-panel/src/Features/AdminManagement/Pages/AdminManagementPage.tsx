@@ -6,7 +6,6 @@ import {
   Search,
   Plus,
   Edit2,
-  KeyRound,
   UserMinus,
   RefreshCw,
   AlertCircle,
@@ -18,7 +17,6 @@ import {
   useAdmins,
   useAdminStats,
   useUpdateAdminStatus,
-  useResetAdminPassword,
 } from '@/Features/AdminManagement/Hooks/UseAdmins'
 import { AdminStatCard } from '@/Features/AdminManagement/Components/AdminStatCard'
 import { CreateAdminModal } from '@/Features/AdminManagement/Components/CreateAdminModal'
@@ -62,13 +60,11 @@ export function AdminManagementPage() {
   const [editingAdmin, setEditingAdmin] = useState<AdminUser | null>(null)
   const [deactivatingAdmin, setDeactivatingAdmin] = useState<AdminUser | null>(null)
   const [reactivatingAdmin, setReactivatingAdmin] = useState<AdminUser | null>(null)
-  const [resettingAdmin, setResettingAdmin] = useState<AdminUser | null>(null)
 
   // Notifications
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
   const updateStatusMutation = useUpdateAdminStatus()
-  const resetPasswordMutation = useResetAdminPassword()
 
   function formatDate(isoString?: string) {
     if (!isoString) return '-'
@@ -104,17 +100,6 @@ export function AdminManagementPage() {
       setReactivatingAdmin(null)
     } catch (err) {
       setToastMessage((err as ApiError).message || 'Failed to reactivate admin.')
-    }
-  }
-
-  async function handleConfirmResetPassword() {
-    if (!resettingAdmin) return
-    try {
-      const res = await resetPasswordMutation.mutateAsync(resettingAdmin.id)
-      setToastMessage(res.message || 'Reset link sent.')
-      setResettingAdmin(null)
-    } catch (err) {
-      setToastMessage((err as ApiError).message || 'Failed to send reset link.')
     }
   }
 
@@ -349,16 +334,6 @@ export function AdminManagementPage() {
                         <Edit2 className="h-4 w-4" />
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setResettingAdmin(admin)}
-                        title="Reset password"
-                        aria-label={`Reset password for ${admin.fullName}`}
-                        className="p-2 rounded-xl text-text-muted hover:text-text hover:bg-gray-100 transition-colors cursor-pointer"
-                      >
-                        <KeyRound className="h-4 w-4" />
-                      </button>
-
                       {admin.isActive ? (
                         <button
                           type="button"
@@ -454,18 +429,6 @@ export function AdminManagementPage() {
         confirmText="Reactivate"
         variant="primary"
         loading={updateStatusMutation.isPending}
-      />
-
-      {/* Reset Password Confirm Dialog */}
-      <ConfirmDialog
-        isOpen={Boolean(resettingAdmin)}
-        onClose={() => setResettingAdmin(null)}
-        onConfirm={handleConfirmResetPassword}
-        title="Reset Password"
-        message={`Send a password reset link to ${resettingAdmin?.email}?`}
-        confirmText="Send Reset Link"
-        variant="primary"
-        loading={resetPasswordMutation.isPending}
       />
     </div>
   )

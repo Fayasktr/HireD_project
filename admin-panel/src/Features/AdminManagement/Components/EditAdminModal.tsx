@@ -50,7 +50,7 @@ function EditAdminForm({ admin, onClose }: EditAdminFormProps) {
         id: admin.id,
         payload: {
           fullName: trimmedName,
-          phone: trimmedPhone || undefined,
+          phone: trimmedPhone || null,
         },
       },
       {

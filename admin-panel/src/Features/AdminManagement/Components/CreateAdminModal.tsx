@@ -76,11 +76,13 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
       {
         fullName: trimmedName,
         email: trimmedEmail,
-        phone: trimmedPhone || undefined,
+        phone: trimmedPhone || null,
       },
       {
         onSuccess: (data) => {
-          setSuccessInfo(`Invitation sent to ${data.email}. They will set their password from the emailed link.`)
+          setSuccessInfo(
+            `Invitation sent to ${data.admin.email}. A temporary password has been emailed to them.`
+          )
         },
         onError: (err) => {
           const apiErr = err as ApiError

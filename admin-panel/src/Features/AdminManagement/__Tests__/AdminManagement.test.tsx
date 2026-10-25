@@ -154,17 +154,21 @@ describe('Admin Management Suite', () => {
     server.use(
       http.post(ADMIN_ENDPOINTS.ADMINS, async ({ request }) => {
         capturedRequestBody = (await request.clone().json()) as Record<string, unknown>
+        const newAdmin = {
+          id: 'adm_new_999',
+          email: capturedRequestBody.email,
+          fullName: capturedRequestBody.fullName,
+          phone: capturedRequestBody.phone,
+          isSuperAdmin: false,
+          isActive: true,
+          createdAt: new Date().toISOString(),
+        }
         return HttpResponse.json(
           {
             status: 'success',
             data: {
-              id: 'adm_new_999',
-              email: capturedRequestBody.email,
-              fullName: capturedRequestBody.fullName,
-              phone: capturedRequestBody.phone,
-              isSuperAdmin: false,
-              isActive: true,
-              createdAt: new Date().toISOString(),
+              admin: newAdmin,
+              emailDispatched: true,
             },
           },
           { status: 201 }
@@ -358,8 +362,7 @@ describe('Admin Management Suite', () => {
     })
   })
 
-  it('reset password confirms and sends reset link', async () => {
-    const user = userEvent.setup()
+  it('confirms password reset action is omitted from admin management scope', async () => {
     useAuthStore.getState().setSession({
       accessToken: 'super_token',
       expiresIn: 900,
@@ -369,18 +372,11 @@ describe('Admin Management Suite', () => {
     renderApp('/admin-management')
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Reset password for Operations Admin')).toBeInTheDocument()
+      expect(screen.getByText('Operations Admin')).toBeInTheDocument()
     })
 
-    await user.click(screen.getByLabelText('Reset password for Operations Admin'))
-
-    expect(screen.getByRole('heading', { level: 2, name: 'Reset Password' })).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /send reset link/i }))
-
-    await waitFor(() => {
-      expect(screen.getByText('Reset link sent.')).toBeInTheDocument()
-    })
+    // Password reset is deliberately excluded from scope
+    expect(screen.queryByLabelText(/reset password/i)).not.toBeInTheDocument()
   })
 
   it('no actions on super admin rows or the own row', async () => {

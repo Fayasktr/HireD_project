@@ -39,7 +39,7 @@ export const DriverCallModal: React.FC<DriverCallModalProps> = ({
           <button
             type="button"
             onClick={handleCopy}
-            className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1"
+            className="text-xs font-semibold text-[#6F2794] hover:text-[#5B1F7A] flex items-center gap-1 cursor-pointer"
           >
             {copied ? (
               <>
@@ -58,7 +58,7 @@ export const DriverCallModal: React.FC<DriverCallModalProps> = ({
         <div className="flex items-center gap-2">
           <a
             href={`tel:${driverData.phone}`}
-            className="flex-1 py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5"
+            className="flex-1 py-2.5 px-3 bg-[#6F2794] hover:bg-[#5B1F7A] text-white font-semibold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5"
           >
             <Phone size={14} />
             <span>Call Now</span>

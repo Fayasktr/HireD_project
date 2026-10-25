@@ -1,12 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, CheckCircle2, Building2, LogOut } from 'lucide-react';
 import { SignOutConfirmationModal } from './SignOutConfirmationModal';
+import { resolveCompanyName } from '../../utils/companyName';
 
 export interface TopbarUserMenuProps {
   companyName: string;
   userRole: string;
   userEmail?: string;
   onSignOut: () => void;
+  isSigningOut?: boolean;
 }
 
 /**
@@ -18,6 +20,7 @@ export const TopbarUserMenu: React.FC<TopbarUserMenuProps> = ({
   userRole,
   userEmail,
   onSignOut,
+  isSigningOut = false,
 }) => {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showSignOutModal, setShowSignOutModal] = useState(false);
@@ -37,7 +40,8 @@ export const TopbarUserMenu: React.FC<TopbarUserMenuProps> = ({
     };
   }, [showProfileMenu]);
 
-  const avatarInitial = companyName ? companyName.charAt(0).toUpperCase() : 'C';
+  const displayCompanyName = resolveCompanyName(companyName);
+  const avatarInitial = displayCompanyName.charAt(0).toUpperCase();
 
   return (
     <>
@@ -47,12 +51,13 @@ export const TopbarUserMenu: React.FC<TopbarUserMenuProps> = ({
           onClick={() => setShowProfileMenu((prev) => !prev)}
           className={`profile-pill-trigger ${showProfileMenu ? 'active' : ''}`}
           aria-expanded={showProfileMenu}
-          aria-label="User account menu"
+          aria-label={`${displayCompanyName} account menu`}
+          title={displayCompanyName}
         >
           <div className="profile-avatar-circle">{avatarInitial}</div>
           <div className="text-left hidden sm:block">
             <p className="text-xs font-bold text-slate-900 leading-tight">
-              {companyName}
+              {displayCompanyName}
             </p>
             <p className="text-[10.5px] text-slate-500 leading-tight">{userRole}</p>
           </div>
@@ -67,7 +72,7 @@ export const TopbarUserMenu: React.FC<TopbarUserMenuProps> = ({
         {showProfileMenu && (
           <div className="profile-dropdown-menu" role="menu">
             <div className="profile-dropdown-header">
-              <p className="profile-dropdown-company-name">{companyName}</p>
+              <p className="profile-dropdown-company-name">{displayCompanyName}</p>
               <p className="profile-dropdown-user-role">{userRole}</p>
               <div className="profile-dropdown-badge">
                 <CheckCircle2 size={12} className="text-emerald-600 shrink-0" />
@@ -112,12 +117,16 @@ export const TopbarUserMenu: React.FC<TopbarUserMenuProps> = ({
       {/* Sign Out Confirmation Modal */}
       <SignOutConfirmationModal
         isOpen={showSignOutModal}
-        onClose={() => setShowSignOutModal(false)}
+        isLoading={isSigningOut}
+        onClose={() => {
+          if (!isSigningOut) {
+            setShowSignOutModal(false);
+          }
+        }}
         onConfirm={() => {
-          setShowSignOutModal(false);
           onSignOut();
         }}
-        companyName={companyName}
+        companyName={displayCompanyName}
         userRole={userRole}
         userEmail={userEmail}
       />

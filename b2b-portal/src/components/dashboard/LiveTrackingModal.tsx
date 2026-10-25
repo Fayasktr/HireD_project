@@ -94,7 +94,7 @@ export const LiveTrackingModal: React.FC<LiveTrackingModalProps> = ({
             <button
               type="button"
               onClick={() => onCallDriver('Rajesh Kumar', '+91 98450 44321')}
-              className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-xs flex items-center gap-1.5 transition"
+              className="px-3.5 py-2 bg-[#6F2794] hover:bg-[#5B1F7A] text-white font-semibold text-xs rounded-xl shadow-xs flex items-center gap-1.5 transition cursor-pointer"
             >
               <Phone size={13} />
               <span>Call Chauffeur</span>

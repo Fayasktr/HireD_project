@@ -19,6 +19,7 @@ import type { TransportationRequestItem } from './myRequestsTypes';
 import { useTripRequestDetails } from '../../hooks/useTripRequests';
 import { mapApiToRequestItem, STATUS_DOT_CLASS } from './myRequestsData';
 import { canEditRequest, canCancelRequest } from './requestPolicies';
+import './myRequests.css';
 
 export interface RequestDetailsDrawerProps {
   request?: TransportationRequestItem | null;
@@ -81,7 +82,7 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
           <div className="drawer-body-scrollable flex items-center justify-center p-12">
             {isLoading ? (
               <div className="flex flex-col items-center justify-center text-center">
-                <Loader2 className="w-8 h-8 text-indigo-600 animate-spin mb-3" />
+                <Loader2 className="w-8 h-8 text-[#6F2794] animate-spin mb-3" />
                 <p className="text-sm font-semibold text-slate-800">Retrieving trip details</p>
                 <p className="text-xs text-slate-400 mt-1">Connecting to central fleet operations...</p>
               </div>
@@ -170,7 +171,7 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
               </span>
               {isLoading && (
                 <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 font-normal">
-                  <Loader2 size={11} className="animate-spin text-indigo-500" />
+                  <Loader2 size={11} className="animate-spin text-[#6F2794]" />
                   Live Sync
                 </span>
               )}
@@ -195,7 +196,7 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
           {/* 1. Request Information Section */}
           <div className="drawer-section-card">
             <div className="drawer-section-title">
-              <FileText size={15} className="text-indigo-600" />
+              <FileText size={15} className="text-[#6F2794]" />
               <span>Request Information</span>
             </div>
             <div className="info-keyval-grid">
@@ -205,7 +206,7 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
               </div>
               <div className="info-keyval-item">
                 <span className="info-label">Status</span>
-                <span className="info-value text-blue-600">{statusDisplay}</span>
+                <span className="info-value text-[#6F2794] font-semibold">{statusDisplay}</span>
               </div>
               <div className="info-keyval-item">
                 <span className="info-label">Requested By</span>
@@ -229,14 +230,14 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
           {/* 2. Journey Details Section */}
           <div className="drawer-section-card">
             <div className="drawer-section-title">
-              <Navigation size={15} className="text-indigo-600" />
+              <Navigation size={15} className="text-[#6F2794]" />
               <span>Journey Details</span>
             </div>
 
             <div className="flex flex-col gap-3">
               {/* Origin */}
               <div className="flex items-start gap-2.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-blue-600 mt-1 shrink-0" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#6F2794] mt-1 shrink-0" />
                 <div className="flex-1">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-800">Pickup Location</span>
@@ -286,11 +287,11 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
                 <button
                   type="button"
                   onClick={handleOpenGoogleMaps}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-blue-700 bg-blue-50/80 hover:bg-blue-100/90 active:bg-blue-100 border border-blue-200/90 rounded-lg transition-colors cursor-pointer shadow-xs group"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-[#6F2794] bg-[#FBF8FD] hover:bg-[#F5EBFA] active:bg-[#EEDCF6] border border-[#E9D5F5] hover:border-[#D8B4FE] rounded-lg transition-colors cursor-pointer shadow-xs group"
                 >
-                  <MapPin size={14} className="text-blue-600 transition-transform group-hover:scale-110" />
+                  <MapPin size={14} className="text-[#6F2794] transition-transform group-hover:scale-110" />
                   <span>View in Google Maps</span>
-                  <ExternalLink size={12} className="text-blue-500/80 ml-0.5" />
+                  <ExternalLink size={12} className="text-[#9D4EDD] ml-0.5" />
                 </button>
               </div>
             </div>
@@ -299,7 +300,7 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
           {/* 3. Driver & Vehicle Section */}
           <div className="drawer-section-card">
             <div className="drawer-section-title">
-              <Car size={15} className="text-indigo-600" />
+              <Car size={15} className="text-[#6F2794]" />
               <span>{assignedDriver ? 'Driver & Vehicle' : 'Assigned Fleet Vehicle'}</span>
             </div>
             {assignedDriver ? (
@@ -325,7 +326,7 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
                       <button
                         type="button"
                         onClick={() => window.open(`tel:${assignedDriver.phone}`)}
-                        className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center hover:bg-slate-50 transition cursor-pointer text-slate-600"
+                        className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center hover:bg-[#FBF8FD] hover:text-[#6F2794] hover:border-[#E9D5F5] transition cursor-pointer text-slate-600"
                         title="Call Driver"
                       >
                         <Phone size={13} />
@@ -369,7 +370,7 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
           {/* 5. Request Timeline Section */}
           <div className="drawer-section-card">
             <div className="drawer-section-title">
-              <Clock size={15} className="text-indigo-600" />
+              <Clock size={15} className="text-[#6F2794]" />
               <span>Request Timeline</span>
             </div>
             <div className="lifecycle-stepper">

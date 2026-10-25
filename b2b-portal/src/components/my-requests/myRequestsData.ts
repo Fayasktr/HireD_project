@@ -1,5 +1,6 @@
 import type { TransportationRequestItem, DriverInfo, TimelineEvent, RequestStatus } from './myRequestsTypes';
 import type { TripRequestData } from '../../services/tripRequestService';
+import { resolveCompanyName } from '../../utils/companyName';
 
 export interface BuildTimelineParams {
   status: RequestStatus | string;
@@ -1078,7 +1079,7 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
       day: 'numeric',
       month: 'short',
     }).format(new Date(item.createdAt))}`,
-    requestedBy: item.companyName || 'Corporate Partner',
+    requestedBy: resolveCompanyName(item.companyName),
     createdOn: new Intl.DateTimeFormat('en-IN', {
       dateStyle: 'medium',
       timeStyle: 'short',

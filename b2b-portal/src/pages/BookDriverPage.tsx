@@ -24,6 +24,8 @@ import {
 import { toast } from '../store/useToastStore';
 import { useDashboardCountsActions } from '../hooks/useDashboardCounts';
 import { addTripRequestToCache, updateTripRequestInCache } from '../hooks/useTripRequests';
+import { resolveCompanyName } from '../utils/companyName';
+import { useLogout } from '../hooks/useLogout';
 
 // Shell Navigation Components
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
@@ -116,7 +118,7 @@ export const BookDriverPage: React.FC = () => {
   const user = useAuthStore((state) => state.user);
   const company = useAuthStore((state) => state.company);
   const accessToken = useAuthStore((state) => state.accessToken);
-  const logout = useAuthStore((state) => state.logout);
+  const { logout: handleSignOut, isLoggingOut } = useLogout();
   const { incrementPendingRequests } = useDashboardCountsActions();
 
   // Live Trip Request Query if editRequestId is present in URL
@@ -150,7 +152,7 @@ export const BookDriverPage: React.FC = () => {
 
   const vehicles: CompanyVehicle[] = vehiclesQuery.data || [];
 
-  const companyName = company?.companyName || user?.companyName || user?.name || '';
+  const companyName = resolveCompanyName(company?.companyName || user?.companyName);
   const userRole = user?.role || 'Transport Admin';
 
   // Navigation & Shell State
@@ -466,11 +468,6 @@ export const BookDriverPage: React.FC = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSignOut = () => {
-    logout();
-    navigate(ROUTES.LOGIN);
-  };
-
   const handleSidebarTabSelect = (tab: string) => {
     if (tab === 'fleet' || tab === 'vehicles') {
       navigate(ROUTES.VEHICLES);
@@ -641,6 +638,7 @@ export const BookDriverPage: React.FC = () => {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           onSignOut={handleSignOut}
+          isSigningOut={isLoggingOut}
           onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
           onOpenHelp={() => alert('HireD 24/7 Operations Desk: +91 80 4000 8899')}
         />

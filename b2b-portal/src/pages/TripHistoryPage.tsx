@@ -5,6 +5,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/useAuthStore';
+import { resolveCompanyName } from '../utils/companyName';
+import { useLogout } from '../hooks/useLogout';
 import { ROUTES } from '../routes/paths';
 
 // Layout shell components
@@ -17,19 +19,15 @@ import '../components/dashboard/dashboard.css';
 
 export const TripHistoryPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, company, logout } = useAuthStore();
+  const { user, company } = useAuthStore();
+  const { logout: handleSignOut, isLoggingOut } = useLogout();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [helpNoticeModal, setHelpNoticeModal] = useState(false);
 
-  const companyName = company?.companyName || user?.companyName || user?.name || '';
+  const companyName = resolveCompanyName(company?.companyName || user?.companyName);
   const userRole = user?.role || 'Transport Admin';
-
-  const handleSignOut = () => {
-    logout();
-    navigate(ROUTES.LOGIN);
-  };
 
   const handleSelectTab = (tabId: string) => {
     if (tabId === 'fleet') {
@@ -69,6 +67,7 @@ export const TripHistoryPage: React.FC = () => {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           onSignOut={handleSignOut}
+          isSigningOut={isLoggingOut}
           onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
           onOpenHelp={() => setHelpNoticeModal(true)}
         />

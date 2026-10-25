@@ -1,3 +1,4 @@
+import { resolveCompanyName } from '../utils/companyName';
 import type { CompanyDetails, CompanyUser } from '../store/useAuthStore';
 import {
   defaultStorageProvider,
@@ -68,28 +69,6 @@ export function isJwtExpired(token: string): boolean {
   }
 }
 
-// Proactively sanitize stored session items safely without discarding company identity
-try {
-  const rawUser = activeStorage.getItem(STORAGE_KEYS.USER_PROFILE);
-  if (rawUser) {
-    const parsed = JSON.parse(rawUser);
-    if (parsed && typeof parsed === 'object') {
-      const companyName = parsed.companyName || parsed.name || '';
-      activeStorage.setItem(
-        STORAGE_KEYS.USER_PROFILE,
-        JSON.stringify({
-          ...parsed,
-          name: parsed.name || companyName,
-          companyName: companyName,
-          email: parsed.email || '',
-        })
-      );
-    }
-  }
-} catch {
-  // Safe fallback
-}
-
 /**
  * Centralized, fault-tolerant token and session storage service.
  * Handles storage access with fallback and exception safety conforming to DIP.
@@ -139,17 +118,20 @@ export const tokenStorage = {
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return null;
-      const resolvedCompanyName =
+
+      const rawCompName =
         typeof parsed.companyName === 'string' && parsed.companyName.trim()
-          ? parsed.companyName.trim()
+          ? parsed.companyName
           : typeof parsed.name === 'string' && parsed.name.trim()
-          ? parsed.name.trim()
+          ? parsed.name
           : undefined;
+
+      const resolvedCompanyName = rawCompName ? resolveCompanyName(rawCompName) : undefined;
 
       return {
         id: typeof parsed.id === 'string' ? parsed.id : undefined,
         email: typeof parsed.email === 'string' ? parsed.email : '',
-        name: typeof parsed.name === 'string' ? parsed.name : '',
+        name: typeof parsed.name === 'string' ? parsed.name : (resolvedCompanyName || ''),
         companyName: resolvedCompanyName,
         role: typeof parsed.role === 'string' ? parsed.role : undefined,
       };
@@ -160,7 +142,7 @@ export const tokenStorage = {
 
   setUserProfile(user: CompanyUser): void {
     try {
-      const companyName = user.companyName || user.name || '';
+      const companyName = user.companyName ? resolveCompanyName(user.companyName) : user.name || '';
       const profileToStore = {
         id: user.id || '',
         name: user.name || companyName,
@@ -177,28 +159,28 @@ export const tokenStorage = {
   getCompanyDetails(): CompanyDetails | null {
     try {
       const raw = activeStorage.getItem(STORAGE_KEYS.COMPANY_DETAILS);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          return {
-            id: typeof parsed.id === 'string' ? parsed.id : '',
-            companyName:
-              typeof parsed.companyName === 'string'
-                ? parsed.companyName
-                : typeof parsed.name === 'string'
-                ? parsed.name
-                : '',
-            contactEmail:
-              typeof parsed.contactEmail === 'string'
-                ? parsed.contactEmail
-                : typeof parsed.email === 'string'
-                ? parsed.email
-                : '',
-            isActive: parsed.isActive !== false,
-          };
-        }
-      }
-      return null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+
+      const rawCompName =
+        typeof parsed.companyName === 'string'
+          ? parsed.companyName
+          : typeof parsed.name === 'string'
+          ? parsed.name
+          : '';
+
+      return {
+        id: typeof parsed.id === 'string' ? parsed.id : '',
+        companyName: resolveCompanyName(rawCompName),
+        contactEmail:
+          typeof parsed.contactEmail === 'string'
+            ? parsed.contactEmail
+            : typeof parsed.email === 'string'
+            ? parsed.email
+            : '',
+        isActive: parsed.isActive !== false,
+      };
     } catch {
       return null;
     }

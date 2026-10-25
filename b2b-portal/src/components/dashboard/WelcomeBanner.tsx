@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Plus, ShieldCheck } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { resolveCompanyName } from '../../utils/companyName';
 
 export interface WelcomeBannerProps {
   companyName: string;
@@ -18,35 +19,28 @@ export const WelcomeBanner: React.FC<WelcomeBannerProps> = ({
     return 'Good evening';
   });
 
+  const displayCompanyName = resolveCompanyName(companyName);
+
   return (
     <div className="welcome-banner-card" role="region" aria-label="Welcome Overview">
-      <div className="banner-artwork" aria-hidden="true">
-        <img src="/mobile-hero-fleet.webp" alt="" className="banner-fleet-illustration" />
-      </div>
-
       {/* Left Content */}
-      <div className="relative z-10 max-w-xl">
-        <div className="flex flex-wrap items-center gap-2.5 mb-1.5">
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-            {timeGreeting}, {companyName || 'ABC Technologies'}
-          </h2>
-          <span className="text-xl" aria-hidden="true">👋</span>
-          <span className="banner-pill-sla">
-            <ShieldCheck size={13} className="text-sky-600" />
-            <span>Enterprise SLA Active</span>
-          </span>
+      <div className="welcome-banner-left">
+        <h2 className="welcome-banner-heading">
+          {timeGreeting}, {displayCompanyName} <span className="inline-block" aria-hidden="true">👋</span>
+        </h2>
+        <div className="welcome-banner-sub-row">
+          <p className="welcome-banner-subtext">
+            Your corporate transportation overview for today.
+          </p>
         </div>
-        <p className="text-xs sm:text-sm text-slate-600 font-medium">
-          Here is your real-time passenger transportation &amp; fleet overview.
-        </p>
       </div>
 
-      {/* Right Quick Action: Book a Driver (Perfect spacing & alignment) */}
-      <div className="relative z-10 flex items-center shrink-0">
+      {/* Right Quick Action: + Book a Driver */}
+      <div className="welcome-banner-actions">
         <button
           type="button"
           onClick={onBookDriverClick}
-          className="btn-primary-indigo welcome-banner-btn shadow-md hover:shadow-lg transition cursor-pointer"
+          className="btn-primary-purple welcome-banner-btn cursor-pointer"
         >
           <Plus size={16} />
           <span>Book a Driver</span>

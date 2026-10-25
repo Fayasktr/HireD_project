@@ -2,7 +2,8 @@ import React, { useState, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { HelpCircle, Menu } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
-import { tokenStorage } from '../../services/tokenStorage';
+import { resolveCompanyName } from '../../utils/companyName';
+import { useLogout } from '../../hooks/useLogout';
 import { resolveRouteTitle } from '../../config/routeRegistry';
 import { TopbarNotificationsMenu } from './TopbarNotificationsMenu';
 import { TopbarUserMenu } from './TopbarUserMenu';
@@ -13,14 +14,15 @@ export interface BreadcrumbItem {
 }
 
 export interface DashboardTopbarProps {
-  companyName: string;
+  companyName?: string;
   userRole?: string;
   title?: string;
   /** Optional breadcrumbs — when provided, replaces the auto-resolved title */
   breadcrumbs?: BreadcrumbItem[];
   searchQuery?: string;
   onSearchChange?: (q: string) => void;
-  onSignOut: () => void;
+  onSignOut?: () => void;
+  isSigningOut?: boolean;
   onToggleMobileMenu: () => void;
   onOpenHelp: () => void;
 }
@@ -36,42 +38,31 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   title,
   breadcrumbs,
   onSignOut,
+  isSigningOut,
   onToggleMobileMenu,
   onOpenHelp,
 }) => {
   const location = useLocation();
   const authCompany = useAuthStore((state) => state.company);
   const authUser = useAuthStore((state) => state.user);
+  const { logout: defaultLogout, isLoggingOut: defaultIsLoggingOut } = useLogout();
+
+  const handleSignOutAction = onSignOut || defaultLogout;
+  const effectiveIsSigningOut = isSigningOut !== undefined ? isSigningOut : defaultIsLoggingOut;
 
   // Dynamically resolve topbar title based on route metadata registry (OCP compliant)
   const resolvedTitle = useMemo(() => {
     return resolveRouteTitle(location.pathname, title);
   }, [title, location.pathname]);
 
-  // Compute effective company name via auth store, tokenStorage abstraction, or props (DIP compliant)
+  // Compute authoritative company display name via domain resolution utility (Phase 2.1)
   const effectiveCompanyName = useMemo(() => {
-    if (authCompany?.companyName && authCompany.companyName.trim()) {
-      return authCompany.companyName.trim();
-    }
-    if (authUser?.companyName && authUser.companyName.trim()) {
-      return authUser.companyName.trim();
-    }
-    const storedCompany = tokenStorage.getCompanyDetails();
-    if (storedCompany?.companyName && storedCompany.companyName.trim()) {
-      return storedCompany.companyName.trim();
-    }
-    const storedUser = tokenStorage.getUserProfile();
-    if (storedUser?.companyName && storedUser.companyName.trim()) {
-      return storedUser.companyName.trim();
-    }
-    if (companyName && companyName.trim() && companyName !== 'ABC Technologies') {
-      return companyName.trim();
-    }
-    if (authUser?.name && authUser.name.trim()) {
-      return authUser.name.trim();
-    }
-    return companyName && companyName.trim() ? companyName.trim() : 'Company Partner';
-  }, [authCompany, authUser, companyName]);
+    return resolveCompanyName(
+      companyName ||
+      authCompany?.companyName ||
+      authUser?.companyName
+    );
+  }, [authCompany?.companyName, authUser?.companyName, companyName]);
 
   // Dynamic Date string matching format: "Monday, 4 Oct 2026"
   const [todayFormatted] = useState(() =>
@@ -124,7 +115,8 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
           companyName={effectiveCompanyName}
           userRole={userRole}
           userEmail={authUser?.email}
-          onSignOut={onSignOut}
+          onSignOut={handleSignOutAction}
+          isSigningOut={effectiveIsSigningOut}
         />
       </div>
     </header>

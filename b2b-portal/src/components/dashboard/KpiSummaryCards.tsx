@@ -2,18 +2,18 @@ import React from 'react';
 import {
   Car,
   Hourglass,
-  Calendar,
-  IndianRupee,
+  Users,
   ChevronRight,
-  Clock,
-  ShieldCheck,
 } from 'lucide-react';
+import { useDashboardCounts } from '../../hooks/useDashboardCounts';
 
 export interface KpiSummaryCardsProps {
   onCardClick?: (sectionId: string) => void;
 }
 
 export const KpiSummaryCards: React.FC<KpiSummaryCardsProps> = ({ onCardClick }) => {
+  const { data: counts } = useDashboardCounts();
+
   const scrollTo = (id: string) => {
     if (onCardClick) {
       onCardClick(id);
@@ -25,134 +25,81 @@ export const KpiSummaryCards: React.FC<KpiSummaryCardsProps> = ({ onCardClick })
     }
   };
 
+  const activeTrips = typeof counts?.activeTripsCount === 'number' ? counts.activeTripsCount : 2;
+  const pendingRequests = typeof counts?.pendingRequestsCount === 'number' ? counts.pendingRequestsCount : 3;
+  const fleetCount = typeof counts?.fleetCount === 'number' ? counts.fleetCount : 8;
+
   return (
-    <section className="kpi-cards-grid" aria-label="Key Operational Performance Indicators">
-      {/* KPI 1: Active Trips */}
+    <section className="kpi-cards-grid kpi-cards-grid-tri" aria-label="Key Operational Performance Indicators">
+      {/* Card 1: Active Trips */}
       <div
         className="kpi-card cursor-pointer"
         onClick={() => scrollTo('active-journeys-section')}
         role="button"
         tabIndex={0}
       >
-        <div>
-          <div className="kpi-top-row">
-            <div className="kpi-icon-container bg-indigo-50 text-[#3B50F0]">
-              <Car size={20} />
-            </div>
-            {/* Live Green Pulsing Indicator */}
-            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Live</span>
-            </div>
+        <div className="flex items-start justify-between">
+          <div className="kpi-icon-container bg-blue-50 text-blue-600">
+            <Car size={20} />
           </div>
-
-          <div className="kpi-title">Active Trips</div>
-          <div className="kpi-metric-row">
-            <span className="kpi-big-value">2</span>
-            <span className="kpi-highlight-tag text-emerald-600">In Transit</span>
-          </div>
-          <p className="kpi-desc">Passengers currently on road</p>
+          <ChevronRight size={16} className="text-slate-400 mt-1" />
         </div>
 
-        <div className="kpi-footer-row">
-          <span>Avg ETA: 14 mins</span>
-          <ChevronRight size={14} className="text-slate-400" />
+        <div className="mt-3">
+          <div className="kpi-title">Active Trips</div>
+          <div className="kpi-big-value">{activeTrips}</div>
+          <div className="kpi-status-indicator flex items-center gap-1.5 mt-1 text-xs text-slate-600">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>In transit right now</span>
+          </div>
         </div>
       </div>
 
-      {/* KPI 2: Pending Requests */}
+      {/* Card 2: Pending Requests */}
       <div
         className="kpi-card cursor-pointer"
         onClick={() => scrollTo('requests-section')}
         role="button"
         tabIndex={0}
       >
-        <div>
-          <div className="kpi-top-row">
-            <div className="kpi-icon-container bg-amber-50 text-amber-600">
-              <Hourglass size={20} />
-            </div>
-            <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/60 text-[10.5px] font-bold">
-              Action Required
-            </span>
+        <div className="flex items-start justify-between">
+          <div className="kpi-icon-container bg-amber-50 text-amber-600">
+            <Hourglass size={20} />
           </div>
-
-          <div className="kpi-title">Pending Requests</div>
-          <div className="kpi-metric-row">
-            <span className="kpi-big-value">1</span>
-            <span className="kpi-highlight-tag text-amber-600">Awaiting Dispatch</span>
-          </div>
-          <p className="kpi-desc">Submitted to HireD Ops desk</p>
+          <ChevronRight size={16} className="text-slate-400 mt-1" />
         </div>
 
-        <div className="kpi-footer-row">
-          <span className="flex items-center gap-1">
-            <Clock size={12} className="text-amber-500" />
-            <span>Median triage &lt; 4m</span>
-          </span>
-          <ChevronRight size={14} className="text-slate-400" />
+        <div className="mt-3">
+          <div className="kpi-title">Pending Requests</div>
+          <div className="kpi-big-value">{pendingRequests}</div>
+          <div className="kpi-status-indicator flex items-center gap-1.5 mt-1 text-xs text-slate-600">
+            <span className="w-2 h-2 rounded-full bg-amber-500" />
+            <span>Awaiting review</span>
+          </div>
         </div>
       </div>
 
-      {/* KPI 3: Scheduled Today */}
+      {/* Card 3: Active Fleet */}
       <div
         className="kpi-card cursor-pointer"
         onClick={() => scrollTo('schedule-section')}
         role="button"
         tabIndex={0}
       >
-        <div>
-          <div className="kpi-top-row">
-            <div className="kpi-icon-container bg-sky-50 text-sky-600">
-              <Calendar size={20} />
-            </div>
-            <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200/60 text-[10.5px] font-bold">
-              4 Upcoming
-            </span>
+        <div className="flex items-start justify-between">
+          <div className="kpi-icon-container bg-emerald-50 text-emerald-600">
+            <Users size={20} />
           </div>
-
-          <div className="kpi-title">Scheduled Today</div>
-          <div className="kpi-metric-row">
-            <span className="kpi-big-value">4</span>
-            <span className="kpi-highlight-tag text-slate-600 font-semibold">Reserved Slots</span>
-          </div>
-          <p className="kpi-desc">Pickups planned for today</p>
+          <ChevronRight size={16} className="text-slate-400 mt-1" />
         </div>
 
-        <div className="kpi-footer-row">
-          <span>Next departure at 16:30</span>
-          <ChevronRight size={14} className="text-slate-400" />
-        </div>
-      </div>
-
-      {/* KPI 4: Month-to-Date Billing */}
-      <div
-        className="kpi-card cursor-pointer"
-        onClick={() => scrollTo('billing-section')}
-        role="button"
-        tabIndex={0}
-      >
-        <div>
-          <div className="kpi-top-row">
-            <div className="kpi-icon-container bg-emerald-50 text-emerald-600">
-              <IndianRupee size={20} />
-            </div>
-            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60 text-[10.5px] font-bold flex items-center gap-0.5">
-              <ShieldCheck size={11} />
-              <span>Verified</span>
-            </span>
+        <div className="mt-3">
+          <div className="kpi-title">Active Fleet</div>
+          <div className="kpi-big-value">{fleetCount}</div>
+          <div className="kpi-status-indicator flex items-center gap-1.5 mt-1 text-xs text-slate-600">
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            <span>Registered company vehicles</span>
           </div>
-
-          <div className="kpi-title">Month-to-Date Billing</div>
-          <div className="kpi-metric-row">
-            <span className="kpi-big-value">₹42,500.00</span>
-          </div>
-          <p className="kpi-desc">September Statement (18 Trips)</p>
-        </div>
-
-        <div className="kpi-footer-row">
-          <span className="text-emerald-700 font-medium">Dual-Admin Verified</span>
-          <ChevronRight size={14} className="text-slate-400" />
         </div>
       </div>
     </section>

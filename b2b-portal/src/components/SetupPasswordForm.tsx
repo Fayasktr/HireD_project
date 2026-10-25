@@ -27,6 +27,7 @@ import {
   type SetupPasswordPayload,
 } from '../services/authService';
 import { tokenStorage } from '../services/tokenStorage';
+import { resolveCompanyName } from '../utils/companyName';
 
 // Password Validation Rules according to HireD Auth Spec:
 // - Minimum 10 characters
@@ -132,21 +133,46 @@ export const SetupPasswordForm: React.FC = () => {
         'Password setup successful. Company account is now fully active.';
       setSuccessMessage(resMsg);
 
-      const resCompany = response.data?.company;
-      const accessToken = response.data?.accessToken;
+      const responseData = response.data;
+      const accessToken = responseData?.accessToken;
+      const resCompany = responseData?.company;
+
+      const rawCompanyName: string | null | undefined =
+        typeof responseData?.companyName === 'string'
+          ? responseData.companyName
+          : typeof resCompany?.companyName === 'string'
+          ? resCompany.companyName
+          : company?.companyName ?? user?.companyName;
+      const resolvedCompanyName = resolveCompanyName(rawCompanyName);
+
+      const companyId: string =
+        (typeof responseData?.id === 'string' && responseData.id) ||
+        (typeof resCompany?.id === 'string' && resCompany.id) ||
+        company?.id ||
+        '';
+      const email: string =
+        (typeof resCompany?.contactEmail === 'string' && resCompany.contactEmail) ||
+        (typeof responseData?.contactEmail === 'string' && responseData.contactEmail) ||
+        user?.email ||
+        '';
 
       // Update auth store with permanent credentials
       login(
         {
-          id: resCompany?.id || company?.id,
-          email: resCompany?.contactEmail || user?.email || '',
-          name: resCompany?.companyName || company?.companyName || 'Company Partner',
-          companyName: resCompany?.companyName || company?.companyName || 'HireD Enterprise Partner',
+          id: companyId,
+          email,
+          name: resolvedCompanyName,
+          companyName: resolvedCompanyName,
           role: 'Operations Lead',
           isActive: true,
         },
         accessToken,
-        resCompany || company || undefined
+        {
+          id: companyId,
+          companyName: resolvedCompanyName,
+          contactEmail: email,
+          isActive: true,
+        }
       );
 
       clearSetupSession();

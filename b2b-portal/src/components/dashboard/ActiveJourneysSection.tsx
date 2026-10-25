@@ -1,30 +1,217 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Car,
-  Navigation,
-  Phone,
-  ShieldAlert,
-  ShieldCheck,
   Copy,
   Check,
-  Plane,
-  ArrowRight,
+  CheckCircle2,
   MapPin,
-  Clock,
-  User,
-  Star,
 } from 'lucide-react';
-import { JourneyMap } from './JourneyMap';
+import { ROUTES } from '../../routes/paths';
+import { SectionHeader } from './SectionHeader';
+import { MetricItem } from './shared/DashboardPrimitives';
+import { DriverProfileSummary, type DriverProfileData } from './shared/DriverProfileSummary';
 
 export interface ActiveJourneysSectionProps {
-  onOpenLiveTracking: (tripId: string) => void;
-  onCallDriver: (driverName: string, phone: string) => void;
+  onOpenLiveTracking?: (tripId: string) => void;
+  onCallDriver?: (driverName: string, phone: string) => void;
+  onViewDetails?: (journey: ActiveJourneyItem) => void;
 }
 
+export interface ActiveJourneyItem {
+  id: string;
+  tripCode: string;
+  statusText: string;
+  vehicleModel: string;
+  plateNumber: string;
+  pickupLocation: string;
+  dropLocation: string;
+  estimatedArrival: string;
+  distanceLeft: string;
+  currentSpeed: string;
+  otpCode: string;
+  timeline: {
+    assignedTime: string;
+    arrivedTime: string;
+    inTransitTime: string;
+    destinationEta: string;
+  };
+  driver?: DriverProfileData | null;
+}
+
+export const ACTIVE_JOURNEYS: ActiveJourneyItem[] = [
+  {
+    id: 'TRP-8492',
+    tripCode: '#TRP-8492',
+    statusText: 'In Transit (ETA 18 mins)',
+    vehicleModel: 'Toyota Innova Crysta',
+    plateNumber: 'KA 01 MJ 4920',
+    pickupLocation: 'HQ Campus, Gate 3',
+    dropLocation: 'BLR Airport - Terminal 3',
+    estimatedArrival: '18 mins',
+    distanceLeft: '15.2 km',
+    currentSpeed: '48 km/h',
+    otpCode: '8492',
+    timeline: {
+      assignedTime: '14:00',
+      arrivedTime: '14:22',
+      inTransitTime: '14:35',
+      destinationEta: 'Est. 15:10',
+    },
+    driver: {
+      id: 'drv-01',
+      name: 'Rajesh Kumar',
+      rating: 4.9,
+      role: 'Assigned Driver',
+      completedTrips: 1420,
+      phone: '+91 98450 12345',
+      avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+    },
+  },
+  {
+    id: 'TRP-8498',
+    tripCode: '#TRP-8498',
+    statusText: 'In Transit',
+    vehicleModel: 'Toyota Camry',
+    plateNumber: 'KA 04 EA 1102',
+    pickupLocation: 'Tech Vista HQ',
+    dropLocation: 'Central Business District',
+    estimatedArrival: '35 mins',
+    distanceLeft: '22.5 km',
+    currentSpeed: '42 km/h',
+    otpCode: '1735',
+    timeline: {
+      assignedTime: '14:00',
+      arrivedTime: '14:25',
+      inTransitTime: '14:40',
+      destinationEta: 'Est. 17:00',
+    },
+    driver: {
+      id: 'drv-02',
+      name: 'Amit Sharma',
+      rating: 4.85,
+      role: 'Executive Chauffeur',
+      completedTrips: 980,
+      phone: '+91 99160 54321',
+      avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
+    },
+  },
+];
+
+/* ─── Journey Lifecycle Stepper (extracted for SRP) ─── */
+interface JourneyStepperProps {
+  timeline: ActiveJourneyItem['timeline'];
+}
+
+const JourneyStepper: React.FC<JourneyStepperProps> = ({ timeline }) => (
+  <div className="journey-stepper">
+    {/* Step 1: Driver Assigned */}
+    <div className="journey-stepper__step journey-stepper__step--completed">
+      <div className="journey-stepper__dot">
+        <CheckCircle2 size={14} className="text-emerald-500" />
+      </div>
+      <div className="journey-stepper__info">
+        <span className="journey-stepper__label">Driver Assigned</span>
+        <span className="journey-stepper__time">{timeline.assignedTime}</span>
+      </div>
+    </div>
+
+    <div className="journey-stepper__line journey-stepper__line--completed" />
+
+    {/* Step 2: Arrived at Pickup */}
+    <div className="journey-stepper__step journey-stepper__step--completed">
+      <div className="journey-stepper__dot">
+        <CheckCircle2 size={14} className="text-emerald-500" />
+      </div>
+      <div className="journey-stepper__info">
+        <span className="journey-stepper__label">Arrived at Pickup</span>
+        <span className="journey-stepper__time">{timeline.arrivedTime}</span>
+      </div>
+    </div>
+
+    <div className="journey-stepper__line journey-stepper__line--active" />
+
+    {/* Step 3: In Transit */}
+    <div className="journey-stepper__step journey-stepper__step--active">
+      <div className="journey-stepper__dot journey-stepper__dot--active">
+        <Car size={13} className="text-white" />
+      </div>
+      <div className="journey-stepper__info">
+        <span className="journey-stepper__label journey-stepper__label--active">In Transit</span>
+      </div>
+    </div>
+
+    <div className="journey-stepper__line journey-stepper__line--upcoming" />
+
+    {/* Step 4: Destination */}
+    <div className="journey-stepper__step journey-stepper__step--upcoming">
+      <div className="journey-stepper__dot journey-stepper__dot--upcoming">
+        <span className="w-2 h-2 rounded-full bg-slate-300" />
+      </div>
+      <div className="journey-stepper__info">
+        <span className="journey-stepper__label">Destination</span>
+        <span className="journey-stepper__time">{timeline.destinationEta}</span>
+      </div>
+    </div>
+  </div>
+);
+
+/* ─── OTP Verification Box (extracted for SRP) ─── */
+interface OtpVerificationProps {
+  otpCode: string;
+  copiedOtp: string | null;
+  onCopy: (code: string) => void;
+}
+
+const OtpVerification: React.FC<OtpVerificationProps> = ({ otpCode, copiedOtp, onCopy }) => (
+  <div className="otp-box">
+    <div className="otp-box__header">
+      <span className="otp-box__title">Destination Verification</span>
+      <p className="otp-box__subtitle">Share this code with the driver at drop-off.</p>
+    </div>
+
+    <div className="otp-box__content">
+      <div className="otp-box__digits">
+        {otpCode.split('').map((digit, idx) => (
+          <span key={idx} className="otp-box__digit">
+            {digit}
+          </span>
+        ))}
+      </div>
+
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onCopy(otpCode);
+        }}
+        className="btn-copy-otp"
+        title="Copy OTP"
+        aria-label={`Copy OTP ${otpCode}`}
+      >
+        {copiedOtp === otpCode ? (
+          <>
+            <Check size={12} className="text-emerald-600" />
+            <span>Copied</span>
+          </>
+        ) : (
+          <>
+            <Copy size={12} />
+            <span>Copy OTP</span>
+          </>
+        )}
+      </button>
+    </div>
+  </div>
+);
+
+/* ─── Main Section ─── */
 export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
   onOpenLiveTracking,
   onCallDriver,
+  onViewDetails,
 }) => {
+  const navigate = useNavigate();
   const [copiedOtp, setCopiedOtp] = useState<string | null>(null);
 
   const handleCopyOtp = (code: string) => {
@@ -33,427 +220,137 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
     setTimeout(() => setCopiedOtp(null), 2500);
   };
 
+  const handleViewDetails = (journey: ActiveJourneyItem) => {
+    if (onViewDetails) {
+      onViewDetails(journey);
+    } else if (onOpenLiveTracking) {
+      onOpenLiveTracking(journey.id);
+    } else {
+      navigate(ROUTES.ACTIVE_TRIPS);
+    }
+  };
+
   return (
     <section
       id="active-journeys-section"
       className="surface-card"
       aria-label="Live Active Journeys Overview"
     >
-      {/* Section Global Header */}
-      <div className="surface-card-header">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-indigo-50 text-[#3B50F0] flex items-center justify-center">
-            <Car size={18} />
-          </div>
-          <h2 className="surface-card-title">
-            Live Active Journeys
-            <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-xs font-bold border border-blue-100">
-              2 Active
-            </span>
-          </h2>
+      <SectionHeader
+        icon={<Car size={18} />}
+        title="Live Active Journeys"
+        count={ACTIVE_JOURNEYS.length}
+        countLabel="Active"
+        actionLabel="View all active trips"
+        onAction={() => {
+          if (onOpenLiveTracking) {
+            onOpenLiveTracking(ACTIVE_JOURNEYS[0]?.id || 'TRP-8492');
+          } else {
+            navigate(ROUTES.ACTIVE_TRIPS);
+          }
+        }}
+      />
+
+      {ACTIVE_JOURNEYS.length === 0 ? (
+        <div className="card-section-empty">
+          <Car size={28} className="text-slate-300" />
+          <p className="card-section-empty__text">No active journeys right now</p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => onOpenLiveTracking('TRP-8492')}
-          className="text-xs font-bold text-[#3B50F0] hover:text-[#2F42DE] flex items-center gap-1 transition cursor-pointer"
-        >
-          <span>View Live Tracking</span>
-          <ArrowRight size={14} />
-        </button>
-      </div>
-
-      {/* Journeys List: Separate Standalone Cards (Gestalt Common Region) */}
-      <div className="active-journeys-body">
-        {/* ============================================================
-            TRIP CARD 1: IN TRANSIT (#TRP-8492)
-            ============================================================ */}
-        <article className="active-trip-card" aria-label="Active Journey #TRP-8492">
-          {/* Card Top Header Strip */}
-          <div className="active-trip-header">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold px-2 py-0.5 bg-slate-100 text-slate-800 rounded-md border border-slate-200">
-                #TRP-8492
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold border border-blue-100">
-                <span className="w-2 h-2 rounded-full bg-blue-500 animate-ping" />
-                <span>In Transit (ETA 18 mins)</span>
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-700">
-              <Car size={14} className="text-slate-400" />
-              <span>Toyota Etios</span>
-              <span className="font-mono font-bold px-2 py-0.5 bg-slate-50 border border-slate-300 rounded text-[11px] tracking-wide text-slate-900 shadow-2xs">
-                KA 01 MJ 4920
-              </span>
-            </div>
-          </div>
-
-          {/* Primary Detail Grid: Passenger & Route on Left, Interactive Map on Right */}
-          <div className="journey-primary-grid">
-            <div className="journey-primary-details">
-              {/* 1. PASSENGER ENTITY BLOCK (Explicit semantic role & clean contact alignment) */}
-              <div className="entity-card-passenger">
-                <div className="flex items-center justify-between">
-                  <span className="role-tag-passenger">
-                    <User size={11} />
-                    <span>Passenger</span>
-                  </span>
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-200/80 text-slate-700">
-                    Solo Executive
+      ) : (
+        <div className="journey-cards-container">
+          {ACTIVE_JOURNEYS.map((journey) => (
+            <article
+              key={journey.id}
+              className="journey-card cursor-pointer"
+              aria-label={`Active Journey ${journey.tripCode}`}
+              onClick={() => handleViewDetails(journey)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleViewDetails(journey);
+                }
+              }}
+            >
+              {/* Region 1: Trip Identity */}
+              <div className="journey-card__identity">
+                <div className="journey-card__identity-top">
+                  <span className="journey-card__trip-code">{journey.tripCode}</span>
+                  <span className="journey-card__status-tag">
+                    <span className="status-dot-green animate-pulse" />
+                    <span>{journey.statusText}</span>
                   </span>
                 </div>
-
-                <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 pt-1">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0 border border-indigo-200">
-                      SJ
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-900 leading-snug">
-                        Sarah Jenkins{' '}
-                        <span className="font-normal text-slate-500 text-[11px]">
-                          (VP Enterprise Sales)
-                        </span>
-                      </p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Cost Center: <strong className="text-slate-700">Sales / Executive Travel</strong>
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Passenger Contact Pill */}
-                  <div className="shrink-0">
-                    <a
-                      href="tel:+919845011223"
-                      className="contact-pill hover:bg-slate-50 hover:border-slate-400 transition"
-                      title="Direct passenger contact number"
-                    >
-                      <Phone size={11} className="text-blue-600" />
-                      <span>+91 98450 11223</span>
-                    </a>
-                  </div>
+                <div className="journey-card__vehicle-info">
+                  <span className="journey-card__vehicle-model">{journey.vehicleModel}</span>
+                  <span className="journey-card__divider">|</span>
+                  <span className="journey-card__plate">{journey.plateNumber}</span>
                 </div>
               </div>
 
-              {/* 2. ROUTE PROGRESS TIMELINE */}
-              <div className="route-timeline-container px-1">
-                {/* Origin */}
-                <div className="route-stop-row">
-                  <div className="w-2.5 h-2.5 rounded-full bg-[#3B50F0] ring-4 ring-indigo-100 shrink-0" />
-                  <p className="font-semibold text-xs text-slate-900">
-                    Pickup: Terminal 3, Airport <span className="font-normal text-slate-500">(14:15)</span>
-                  </p>
-                </div>
-
-                {/* Simulated Live Route Bar with Vehicle position */}
-                <div className="route-bar-track">
-                  <div className="route-bar-progress" style={{ width: '65%' }} />
-                  <div className="route-vehicle-marker" style={{ left: '65%' }} title="Vehicle in transit">
-                    <Car size={13} />
-                  </div>
-                </div>
-
-                {/* Destination */}
-                <div className="route-stop-row">
-                  <MapPin size={14} className="text-[#3B50F0] shrink-0" />
-                  <p className="font-semibold text-xs text-slate-900">
-                    Drop: HQ Tech Park, Outer Ring Rd <span className="font-normal text-slate-500">(Est 15:10)</span>
-                  </p>
-                </div>
-
-                {/* Telemetry info */}
-                <div className="flex flex-wrap items-center gap-3 text-[11px] pt-1 text-slate-500">
-                  <span className="text-emerald-700 font-semibold flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span> Departed on-time
-                  </span>
-                  <span>
-                    Remaining: <strong className="text-slate-800">7.4 km</strong> &bull; Traffic: <strong className="text-slate-800">Moderate (Surge-free)</strong>
-                  </span>
-                </div>
-              </div>
-
-              {/* 3. ASSIGNED DRIVER ENTITY BLOCK (Explicit role, contact info & standardized action buttons) */}
-              <div className="entity-card-driver">
-                <div className="flex items-center justify-between">
-                  <span className="role-tag-driver">
-                    <ShieldCheck size={11} />
-                    <span>Assigned Chauffeur</span>
-                  </span>
-                  <span className="text-[11px] text-slate-500 font-medium">
-                    HireD Tier-1 Executive &bull; EN / HI / KN
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <div className="flex items-center gap-3">
-                    <div className="relative w-10 h-10 rounded-full bg-slate-200 overflow-hidden border border-slate-300 shrink-0">
-                      <img
-                        src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80"
-                        alt="Chauffeur Rajesh Kumar"
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          (e.target as HTMLElement).style.display = 'none';
-                        }}
-                      />
-                      <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-bold text-slate-900">Rajesh Kumar</span>
-                        <span className="inline-flex items-center gap-0.5 text-amber-500 font-semibold text-[11px]">
-                          <Star size={11} className="fill-amber-400 text-amber-400" />
-                          <span>4.9</span>
-                        </span>
-                        <span className="text-[10.5px] text-slate-400 font-normal">(1,420 trips)</span>
+              {/* Region 2: Route + Stepper and Metrics side by side on desktop */}
+              <div className="journey-card__body">
+                <div className="journey-card__route-stepper">
+                  {/* Route */}
+                  <div className="journey-card__route">
+                    <div className="journey-card__route-point">
+                      <MapPin size={14} className="text-[#6F2794] shrink-0" />
+                      <div className="journey-card__route-text">
+                        <span className="journey-card__route-label">Pickup</span>
+                        <span className="journey-card__route-name">{journey.pickupLocation}</span>
                       </div>
-                      <div className="mt-1">
-                        <a
-                          href="tel:+919845044321"
-                          className="contact-pill hover:bg-slate-50 hover:border-slate-400 transition"
-                          title="Direct driver phone number"
-                        >
-                          <Phone size={10} className="text-emerald-600" />
-                          <span>+91 98450 44321</span>
-                        </a>
+                    </div>
+                    <div className="journey-card__route-connector" />
+                    <div className="journey-card__route-point">
+                      <MapPin size={14} className="text-[#9D4EDD] shrink-0" />
+                      <div className="journey-card__route-text">
+                        <span className="journey-card__route-label">Destination</span>
+                        <span className="journey-card__route-name">{journey.dropLocation}</span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Standardized Action Buttons with proper spacing and touch target */}
-                  <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-center">
-                    <button
-                      type="button"
-                      onClick={() => onCallDriver('Rajesh Kumar', '+91 98450 44321')}
-                      className="btn-action-call"
-                    >
-                      <Phone size={13} className="text-indigo-600" />
-                      <span>Call Driver</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onOpenLiveTracking('TRP-8492')}
-                      className="btn-action-track"
-                    >
-                      <Navigation size={13} />
-                      <span>Live Track</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Interactive Route Map Preview Widget */}
-            <div className="mini-map-container cursor-pointer group" title="Click to view full live tracking">
-              <JourneyMap compact onOpenTracking={() => onOpenLiveTracking('TRP-8492')} />
-              <div className="map-eta-badge">
-                <strong>7.4 km</strong>
-                <span>ETA 18 mins</span>
-              </div>
-              <div className="absolute inset-0 bg-indigo-900/10 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
-                <span className="text-[10px] font-bold bg-white text-indigo-600 px-2 py-1 rounded shadow">Expand Map</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Drop-Off Completion OTP Banner */}
-          <div className="p-3 bg-blue-50/70 border border-blue-100 rounded-xl flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5">
-              <ShieldAlert size={16} className="text-blue-600 shrink-0 mt-0.5" />
-              <div>
-                <p className="text-[11px] font-bold text-slate-800 uppercase tracking-wider">
-                  Drop-off Completion OTP
-                </p>
-                <p className="text-[11px] text-slate-600 leading-snug">
-                  Share this 4-digit code with the chauffeur upon arrival at HQ Tech Park to officially verify &amp; close the journey.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-              <span className="font-mono text-2xl font-black tracking-widest px-3 py-1 bg-white border border-blue-200 rounded-lg text-slate-900 shadow-2xs">
-                8492
-              </span>
-              <button
-                type="button"
-                onClick={() => handleCopyOtp('8492')}
-                className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 rounded-lg transition shadow-2xs cursor-pointer"
-              >
-                {copiedOtp === '8492' ? (
-                  <>
-                    <Check size={13} className="text-emerald-600" />
-                    <span className="text-emerald-700">Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy size={13} />
-                    <span>Copy Code</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </article>
-
-        {/* ============================================================
-            TRIP CARD 2: DRIVER ASSIGNED (#TRP-8490)
-            Distinct standalone card box with independent visual boundary
-            ============================================================ */}
-        <article className="active-trip-card active-trip-card--assigned" aria-label="Active Journey #TRP-8490">
-          {/* Card Top Header Strip */}
-          <div className="active-trip-header">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold px-2 py-0.5 bg-slate-100 text-slate-800 rounded-md border border-slate-200">
-                #TRP-8490
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold border border-indigo-100">
-                <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
-                <span>Driver Assigned (Pickup in 6 mins)</span>
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-700">
-              <Car size={14} className="text-slate-400" />
-              <span>Innova Crysta (Premium MPV)</span>
-              <span className="font-mono font-bold px-2 py-0.5 bg-white border border-slate-300 rounded text-[11px] text-slate-900 shadow-2xs">
-                KA 04 EA 1102
-              </span>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            {/* 1. PASSENGER DELEGATION ENTITY BLOCK */}
-            <div className="entity-card-passenger">
-              <div className="flex items-center justify-between">
-                <span className="role-tag-passenger">
-                  <User size={11} />
-                  <span>Passenger Delegation</span>
-                </span>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-blue-100 text-blue-800">
-                  Executive Delegation (4 Pax)
-                </span>
-              </div>
-
-              <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 pt-1">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center shrink-0 border border-blue-200">
-                    CD
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900 leading-snug">
-                      Client Delegation (4 Pax){' '}
-                      <span className="font-normal text-slate-500 text-[11px]">
-                        &mdash; Host: Alex Morgan (Dir. Product)
-                      </span>
-                    </p>
-                    <div className="inline-flex items-center gap-1.5 text-[11px] text-blue-700 font-semibold mt-0.5">
-                      <Plane size={11} />
-                      <span>Flight BA-118 Synced (Arrived On Schedule)</span>
-                    </div>
-                  </div>
+                  {/* Stepper */}
+                  <JourneyStepper timeline={journey.timeline} />
                 </div>
 
-                {/* Host Contact Pill */}
-                <div className="shrink-0">
-                  <a
-                    href="tel:+919845088234"
-                    className="contact-pill hover:bg-slate-50 hover:border-slate-400 transition"
-                    title="Direct host contact number"
-                  >
-                    <Phone size={11} className="text-blue-600" />
-                    <span>+91 98450 88234</span>
-                  </a>
+                {/* Region 3: Metrics */}
+                <div className="journey-card__metrics">
+                  <MetricItem value={journey.estimatedArrival} label="Estimated Arrival" />
+                  <MetricItem value={journey.distanceLeft} label="Distance Left" />
+                  <MetricItem value={journey.currentSpeed} label="Current Speed" />
                 </div>
               </div>
-            </div>
 
-            {/* 2. ROUTE & PICKUP STAGING COORDINATES */}
-            <div className="p-3 bg-slate-50/80 rounded-xl border border-slate-200/60 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2 text-slate-800">
-                <MapPin size={14} className="text-indigo-600 shrink-0" />
-                <span>
-                  <strong>Pickup Staging:</strong> Terminal 1, Arrival Pillar 12
-                </span>
+              {/* Region 3: Driver Details and Direct Contact */}
+              <DriverProfileSummary
+                driver={journey.driver}
+                onCall={onCallDriver}
+              />
+
+              {/* Region 4: OTP Verification & View Details Action */}
+              <div className="journey-card__footer">
+                <OtpVerification
+                  otpCode={journey.otpCode}
+                  copiedOtp={copiedOtp}
+                  onCopy={handleCopyOtp}
+                />
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleViewDetails(journey);
+                  }}
+                  className="journey-card__action-btn"
+                >
+                  View Details
+                </button>
               </div>
-              <div className="flex items-center gap-2 text-slate-600 text-[11px]">
-                <Clock size={13} className="text-slate-400 shrink-0" />
-                <span>Target: Corporate Guest House, Indiranagar &bull; ETA 35 mins</span>
-              </div>
-            </div>
-
-            {/* 3. ASSIGNED DRIVER ENTITY BLOCK (Matching styling & buttons) */}
-            <div className="entity-card-driver">
-              <div className="flex items-center justify-between">
-                <span className="role-tag-driver">
-                  <ShieldCheck size={11} />
-                  <span>Assigned Chauffeur</span>
-                </span>
-                <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                  On Standby at Pickup Curb
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <div className="flex items-center gap-3">
-                  <div className="relative w-10 h-10 rounded-full bg-slate-200 overflow-hidden border border-slate-300 shrink-0">
-                    <img
-                      src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80"
-                      alt="Chauffeur Amit Sharma"
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLElement).style.display = 'none';
-                      }}
-                    />
-                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold text-slate-900">Amit Sharma</span>
-                      <span className="inline-flex items-center gap-0.5 text-amber-500 font-semibold text-[11px]">
-                        <Star size={11} className="fill-amber-400 text-amber-400" />
-                        <span>4.85</span>
-                      </span>
-                    </div>
-                    <div className="mt-1">
-                      <a
-                        href="tel:+919845077112"
-                        className="contact-pill hover:bg-slate-50 hover:border-slate-400 transition"
-                        title="Direct driver phone number"
-                      >
-                        <Phone size={10} className="text-emerald-600" />
-                        <span>+91 98450 77112</span>
-                      </a>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Standardized Action Buttons matching Trip 1 */}
-                <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-center">
-                  <button
-                    type="button"
-                    onClick={() => onCallDriver('Amit Sharma', '+91 98450 77112')}
-                    className="btn-action-call"
-                  >
-                    <Phone size={13} className="text-indigo-600" />
-                    <span>Call Driver</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onOpenLiveTracking('TRP-8490')}
-                    className="btn-action-track"
-                  >
-                    <Navigation size={13} />
-                    <span>Live Track</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </article>
-      </div>
+            </article>
+          ))}
+        </div>
+      )}
     </section>
   );
 };

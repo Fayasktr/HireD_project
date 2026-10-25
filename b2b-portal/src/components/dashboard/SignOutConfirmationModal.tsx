@@ -6,6 +6,7 @@ export interface SignOutConfirmationModalProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: () => void;
+  isLoading?: boolean;
   companyName?: string;
   userRole?: string;
   userEmail?: string;
@@ -15,10 +16,11 @@ export const SignOutConfirmationModal: React.FC<SignOutConfirmationModalProps> =
   isOpen,
   onClose,
   onConfirm,
+  isLoading = false,
 }) => {
   // Close modal on Escape key press
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || isLoading) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -28,7 +30,7 @@ export const SignOutConfirmationModal: React.FC<SignOutConfirmationModalProps> =
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, isLoading, onClose]);
 
   if (!isOpen) return null;
   if (typeof document === 'undefined') return null;
@@ -40,7 +42,7 @@ export const SignOutConfirmationModal: React.FC<SignOutConfirmationModalProps> =
       aria-modal="true"
       aria-labelledby="signout-modal-title"
       onClick={(e) => {
-        if (e.target === e.currentTarget) {
+        if (!isLoading && e.target === e.currentTarget) {
           onClose();
         }
       }}
@@ -56,6 +58,7 @@ export const SignOutConfirmationModal: React.FC<SignOutConfirmationModalProps> =
             <button
               type="button"
               onClick={onClose}
+              disabled={isLoading}
               className="fleet-modal-close-btn"
               aria-label="Close dialog"
             >
@@ -76,6 +79,7 @@ export const SignOutConfirmationModal: React.FC<SignOutConfirmationModalProps> =
             <button
               type="button"
               onClick={onClose}
+              disabled={isLoading}
               className="signout-btn-cancel"
             >
               Cancel
@@ -84,10 +88,11 @@ export const SignOutConfirmationModal: React.FC<SignOutConfirmationModalProps> =
             <button
               type="button"
               onClick={onConfirm}
+              disabled={isLoading}
               className="signout-btn-confirm"
             >
-              <LogOut size={14} />
-              <span>Sign Out</span>
+              <LogOut size={14} className={isLoading ? 'animate-spin' : ''} />
+              <span>{isLoading ? 'Signing Out...' : 'Sign Out'}</span>
             </button>
           </div>
         </div>

@@ -92,16 +92,16 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       )}
 
       <aside className={`dashboard-sidebar ${isOpenMobile ? 'mobile-open' : ''}`}>
-        {/* Brand Row with HireD logo and B2B Partner Pill */}
+        {/* Brand Row with HireD logo */}
         <div className="sidebar-brand-row">
           <button
             type="button"
-            className="flex items-center gap-2 cursor-pointer border-none bg-transparent p-0 text-left"
+            className="flex items-center cursor-pointer border-none bg-transparent p-0 text-left"
             onClick={() => handleNavClick('dashboard')}
             title="Go to Dashboard"
+            aria-label="Go to Dashboard"
           >
             <HeaderLogo />
-            <span className="b2b-partner-badge">B2B Partner</span>
           </button>
           {isOpenMobile && (
             <button

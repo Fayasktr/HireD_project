@@ -199,6 +199,14 @@ export interface TripRequestPagination {
   statusCounts?: StatusCounts;
 }
 
+export interface TripRequestPagination {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  statusCounts?: StatusCounts;
+}
+
 export interface ListTripRequestsResponse {
   success: boolean;
   statusCode: number;

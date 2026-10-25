@@ -34,6 +34,9 @@ export interface LoginApiResponse {
   token?: string;
   accessToken?: string;
   data?: {
+    id?: string;
+    companyName?: string | null;
+    contactEmail?: string;
     requiresPasswordChange?: boolean;
     mustChangePassword?: boolean;
     must_change_password?: boolean;
@@ -66,7 +69,10 @@ export interface SetupPasswordResponse {
     accessToken: string;
     refreshToken?: string;
     expiresIn?: number;
-    company: CompanyProfile;
+    id?: string;
+    companyName?: string;
+    contactEmail?: string;
+    company?: CompanyProfile;
     [key: string]: unknown;
   };
   error?: ApiErrorPayload;
@@ -376,15 +382,32 @@ export async function refreshAccessTokenApi(): Promise<string> {
  * then purges local client state.
  */
 export async function logoutCompanyApi(): Promise<void> {
+  const activeToken = tokenStorage.getAccessToken();
+  const refreshToken = tokenStorage.getRefreshToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+  };
+  if (activeToken && activeToken.trim()) {
+    headers['Authorization'] = `Bearer ${activeToken.trim()}`;
+  }
+
   try {
-    await fetch(API_ENDPOINTS.AUTH.LOGOUT, {
+    console.log('[API Service] POST request to logout endpoint:', API_ENDPOINTS.AUTH.LOGOUT);
+    const response = await fetch(API_ENDPOINTS.AUTH.LOGOUT, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
+      headers,
       credentials: 'include',
-    }).catch(() => {});
+      body: JSON.stringify({
+        refreshToken: refreshToken || undefined,
+      }),
+    });
+
+    if (!response.ok) {
+      console.warn(`[logoutCompanyApi] Backend returned HTTP ${response.status} on logout.`);
+    }
+  } catch (error) {
+    console.error('[logoutCompanyApi] Network or server error during logout request:', error);
   } finally {
     useAuthStore.getState().logout();
   }

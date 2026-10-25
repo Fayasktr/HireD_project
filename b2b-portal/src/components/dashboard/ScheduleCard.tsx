@@ -1,119 +1,242 @@
-import React, { useState } from 'react';
-import { Calendar, ChevronRight, MapPin } from 'lucide-react';
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Calendar,
+  Car,
+  User,
+} from 'lucide-react';
+import { ROUTES } from '../../routes/paths';
+import { SectionHeader } from './SectionHeader';
+import { StatusBadge, RouteDisplay, type StatusVariant } from './shared/DashboardPrimitives';
 
-export interface ScheduledRide {
+export interface ScheduledDeparture {
   id: string;
   time: string;
-  title: string;
-  category: string;
+  timeSub: string;
+  orderCode: string;
+  vehicleCategory: string;
   pickupLocation: string;
-  status: string;
+  pickupSub: string;
+  dropLocation: string;
+  dropSub: string;
+  driver?: {
+    name: string;
+    phone?: string;
+    avatarUrl?: string;
+    vehicleModel?: string;
+    plateNumber?: string;
+  } | null;
+  status: 'DRIVER_ASSIGNED' | 'PENDING_ASSIGNMENT' | 'SCHEDULED';
+  statusLabel: string;
 }
 
-const SCHEDULED_RIDES: ScheduledRide[] = [
+export interface ScheduleCardProps {
+  onCallDriver?: (name: string, phone: string) => void;
+  onViewDetails?: (departure: ScheduledDeparture) => void;
+}
+
+export const SCHEDULED_DEPARTURES: ScheduledDeparture[] = [
   {
-    id: 'SCH-101',
-    time: '16:30',
-    title: 'John Doe • Executive Sedan',
-    category: 'Executive Sedan',
-    pickupLocation: 'HQ Campus (Scheduled)',
-    status: 'Confirmed Driver Assigned',
+    id: 'SCH-001',
+    time: '08:30',
+    timeSub: 'Today',
+    orderCode: 'ORD-261025-0001',
+    vehicleCategory: 'Executive Sedan',
+    pickupLocation: 'HQ Campus, Gate 3',
+    pickupSub: 'Outer Ring Road, Bangalore',
+    dropLocation: 'Whitefield Tech Hub',
+    dropSub: 'Whitefield, Bangalore',
+    driver: {
+      name: 'Rajesh Kumar',
+      phone: '+91 98451 22345',
+      vehicleModel: 'Toyota Innova',
+      plateNumber: 'KA 01 MJ 4920',
+    },
+    status: 'DRIVER_ASSIGNED',
+    statusLabel: 'Driver Assigned',
   },
   {
-    id: 'SCH-102',
+    id: 'SCH-002',
+    time: '11:00',
+    timeSub: 'Today',
+    orderCode: 'ORD-261025-0002',
+    vehicleCategory: 'Premium SUV',
+    pickupLocation: 'Tech Vista HQ',
+    pickupSub: 'Kadubeesanahalli, Bangalore',
+    dropLocation: 'BLR Airport - Terminal 1',
+    dropSub: 'Devanahalli, Bangalore',
+    driver: null,
+    status: 'PENDING_ASSIGNMENT',
+    statusLabel: 'Pending Assignment',
+  },
+  {
+    id: 'SCH-003',
+    time: '14:30',
+    timeSub: 'Today',
+    orderCode: 'ORD-261025-0003',
+    vehicleCategory: 'Executive Sedan',
+    pickupLocation: 'Main Office',
+    pickupSub: 'Koramangala, Bangalore',
+    dropLocation: 'Central Business District',
+    dropSub: 'MG Road, Bangalore',
+    driver: {
+      name: 'Amit Sharma',
+      phone: '+91 98452 33456',
+      vehicleModel: 'Toyota Camry',
+      plateNumber: 'KA 04 EA 1102',
+    },
+    status: 'DRIVER_ASSIGNED',
+    statusLabel: 'Driver Assigned',
+  },
+  {
+    id: 'SCH-004',
     time: '18:00',
-    title: 'Airport Shuttle • 7-Seater Innova',
-    category: 'Premium MPV',
-    pickupLocation: 'Client Site Gate 3',
-    status: 'Routing Optimization Active',
-  },
-  {
-    id: 'SCH-103',
-    time: '21:15',
-    title: 'Late Shift Ops Team • Executive Hatch',
-    category: 'Executive Hatchback',
-    pickupLocation: 'Central Office',
-    status: 'Chauffeur Standby',
+    timeSub: 'Today',
+    orderCode: 'ORD-261025-0004',
+    vehicleCategory: 'Premium SUV',
+    pickupLocation: 'HQ Campus, Gate 2',
+    pickupSub: 'Outer Ring Road, Bangalore',
+    dropLocation: 'Kempegowda International',
+    dropSub: 'Devanahalli, Bangalore',
+    driver: null,
+    status: 'SCHEDULED',
+    statusLabel: 'Scheduled',
   },
 ];
 
-export const ScheduleCard: React.FC = () => {
-  const [selectedRide, setSelectedRide] = useState<ScheduledRide | null>(null);
+/** Maps departure status to the shared StatusBadge variant */
+const STATUS_MAP: Record<ScheduledDeparture['status'], StatusVariant> = {
+  DRIVER_ASSIGNED: 'assigned',
+  PENDING_ASSIGNMENT: 'pending',
+  SCHEDULED: 'scheduled',
+};
+
+export const ScheduleCard: React.FC<ScheduleCardProps> = ({
+  onCallDriver,
+  onViewDetails,
+}) => {
+  const navigate = useNavigate();
+
+  const handleViewDetails = (item: ScheduledDeparture) => {
+    if (onViewDetails) {
+      onViewDetails(item);
+    } else if (item.driver && onCallDriver) {
+      onCallDriver(item.driver.name, item.driver.phone || '');
+    } else {
+      navigate(ROUTES.MY_REQUESTS);
+    }
+  };
 
   return (
-    <div id="schedule-section" className="surface-card p-5" aria-label="Today's Schedule">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
-            <Calendar size={15} />
-          </div>
-          <h3 className="font-bold text-sm text-slate-900">Today's Schedule</h3>
+    <section
+      id="schedule-section"
+      className="surface-card"
+      aria-label="Today's Scheduled Departures"
+    >
+      <SectionHeader
+        icon={<Calendar size={18} />}
+        title="Today's Scheduled Departures"
+        count={SCHEDULED_DEPARTURES.length}
+        countLabel="Bookings"
+        actionLabel="View all requests"
+        onAction={() => navigate(ROUTES.MY_REQUESTS)}
+      />
+
+      {SCHEDULED_DEPARTURES.length === 0 ? (
+        <div className="card-section-empty">
+          <Calendar size={28} className="text-slate-300" />
+          <p className="card-section-empty__text">No scheduled departures for today</p>
         </div>
-        <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-          4 Rides
-        </span>
-      </div>
-
-      {/* Rides List */}
-      <div className="divide-y divide-slate-100">
-        {SCHEDULED_RIDES.map((ride) => (
-          <div
-            key={ride.id}
-            onClick={() => setSelectedRide(ride)}
-            className="py-2.5 flex items-center justify-between cursor-pointer hover:bg-slate-50/80 rounded-xl px-1.5 transition"
-            role="button"
-            tabIndex={0}
-          >
-            <div className="flex items-center gap-3">
-              <span className="px-2 py-1 bg-blue-50 border border-blue-100 text-blue-700 font-mono font-bold text-xs rounded-lg shrink-0">
-                {ride.time}
-              </span>
-              <div>
-                <p className="text-xs font-bold text-slate-900 leading-snug">{ride.title}</p>
-                <p className="text-[11px] text-slate-500 flex items-center gap-1">
-                  <MapPin size={10} className="text-slate-400" />
-                  <span>Pickup: {ride.pickupLocation}</span>
-                </p>
-              </div>
-            </div>
-
-            <ChevronRight size={14} className="text-slate-400 shrink-0" />
-          </div>
-        ))}
-      </div>
-
-      {/* Ride Details Mini Modal */}
-      {selectedRide && (
-        <div
-          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-5 text-left">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
-              <h4 className="font-bold text-sm text-slate-900">Schedule Details ({selectedRide.id})</h4>
-              <span className="text-xs font-mono font-bold px-2 py-0.5 bg-blue-50 text-blue-700 rounded-md">
-                {selectedRide.time}
-              </span>
-            </div>
-            <div className="space-y-2 text-xs mb-4">
-              <p className="font-bold text-slate-800">{selectedRide.title}</p>
-              <p className="text-slate-500">Category: <strong className="text-slate-700">{selectedRide.category}</strong></p>
-              <p className="text-slate-500">Pickup: <strong className="text-slate-700">{selectedRide.pickupLocation}</strong></p>
-              <p className="text-slate-500">Status: <strong className="text-emerald-600">{selectedRide.status}</strong></p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelectedRide(null)}
-              className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl transition"
+      ) : (
+        <div className="departure-cards-grid">
+          {SCHEDULED_DEPARTURES.map((item) => (
+            <article
+              key={item.id}
+              className="departure-card cursor-pointer"
+              aria-label={`Departure at ${item.time} (${item.orderCode})`}
+              onClick={() => handleViewDetails(item)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleViewDetails(item);
+                }
+              }}
             >
-              Close
-            </button>
-          </div>
+              {/* Header: Time + Status */}
+              <div className="departure-card__header">
+                <div className="departure-card__time-block">
+                  <span className="departure-card__time">{item.time}</span>
+                  <span className="departure-card__time-sub">{item.timeSub}</span>
+                </div>
+                <StatusBadge
+                  status={STATUS_MAP[item.status]}
+                  label={item.statusLabel}
+                />
+              </div>
+
+              {/* Booking Reference */}
+              <div className="departure-card__ref">
+                <span className="departure-card__order-code">{item.orderCode}</span>
+              </div>
+
+              {/* Route */}
+              <RouteDisplay
+                pickupLocation={item.pickupLocation}
+                pickupSub={item.pickupSub}
+                dropLocation={item.dropLocation}
+                dropSub={item.dropSub}
+              />
+
+              {/* Vehicle Category */}
+              <div className="departure-card__vehicle">
+                <Car size={14} className="text-slate-400" />
+                <span>{item.vehicleCategory}</span>
+              </div>
+
+              {/* Driver Assignment */}
+              <div className="departure-card__driver">
+                {item.driver ? (
+                  <>
+                    <div className="departure-card__driver-icon">
+                      <User size={14} />
+                    </div>
+                    <div className="departure-card__driver-info">
+                      <span className="departure-card__driver-name">{item.driver.name}</span>
+                      {item.driver.vehicleModel && item.driver.plateNumber && (
+                        <span className="departure-card__driver-vehicle">
+                          {item.driver.vehicleModel} · {item.driver.plateNumber}
+                        </span>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="departure-card__driver-icon departure-card__driver-icon--empty">
+                      <User size={14} />
+                    </div>
+                    <span className="departure-card__driver-unassigned">Not yet assigned</span>
+                  </>
+                )}
+              </div>
+
+              {/* Action */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleViewDetails(item);
+                }}
+                className="departure-card__action"
+              >
+                View Details
+              </button>
+            </article>
+          ))}
         </div>
       )}
-    </div>
+    </section>
   );
 };
 

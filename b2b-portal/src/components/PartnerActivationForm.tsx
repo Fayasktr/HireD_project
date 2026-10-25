@@ -18,6 +18,7 @@ import { InputField, Button, InfoNotice } from './ui';
 import { HeaderLogo } from './HeaderLogo';
 import { useAuthStore } from '../store/useAuthStore';
 import { loginCompanyApi, AuthApiError } from '../services/authService';
+import { resolveCompanyName } from '../utils/companyName';
 
 // Strict RFC-compliant email regex: requires valid local-part, @, domain, and top-level domain (.com, .org, etc.)
 const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
@@ -66,33 +67,42 @@ export const PartnerActivationForm: React.FC = () => {
   const loginMutation = useMutation({
     mutationFn: (credentials: LoginFormValues) => loginCompanyApi(credentials),
     onSuccess: (data, variables) => {
-      const company = data.data?.company;
+      const responseData = data.data;
+      const accessToken = data.accessToken || responseData?.accessToken;
+
+      // Authoritative companyName directly from login API response
+      const rawCompanyName =
+        responseData?.companyName ??
+        responseData?.company?.companyName ??
+        data.user?.companyName;
+      const companyName = resolveCompanyName(rawCompanyName);
+
       const email =
+        responseData?.contactEmail ||
         data.user?.email ||
-        data.data?.user?.email ||
-        company?.contactEmail ||
+        responseData?.user?.email ||
+        responseData?.company?.contactEmail ||
         variables.email;
+
+      const companyId = responseData?.id || responseData?.company?.id || '';
+
       const userName =
         data.user?.name ||
-        company?.companyName ||
-        data.data?.user?.name ||
-        'Company Partner Admin';
-      const companyName =
-        data.user?.companyName ||
-        company?.companyName ||
-        'HireD Enterprise Partner';
-      const role = data.user?.role || data.data?.user?.role || 'Operations Lead';
+        responseData?.user?.name ||
+        companyName;
+
+      const role = data.user?.role || responseData?.user?.role || 'Operations Lead';
       const responseMsg = data.message || 'Login Successful!';
 
       const requiresPasswordChange = Boolean(
-        data.data?.requiresPasswordChange ??
-        data.data?.mustChangePassword ??
-        data.data?.must_change_password
+        responseData?.mustChangePassword ??
+        responseData?.requiresPasswordChange ??
+        responseData?.must_change_password
       );
 
       const setupToken =
-        data.data?.setupToken ||
-        data.data?.token ||
+        responseData?.setupToken ||
+        responseData?.token ||
         data.token;
 
       setSubmittedEmail(email);
@@ -105,14 +115,12 @@ export const PartnerActivationForm: React.FC = () => {
           setupToken,
           tempPassword: variables.password,
           email,
-          company: company
-            ? {
-                id: company.id,
-                companyName: company.companyName,
-                contactEmail: company.contactEmail,
-                isActive: company.isActive,
-              }
-            : undefined,
+          company: {
+            id: companyId,
+            companyName,
+            contactEmail: email,
+            isActive: true,
+          },
         });
 
         setIsSuccess(true);
@@ -122,10 +130,9 @@ export const PartnerActivationForm: React.FC = () => {
         }, 1200);
         return () => clearTimeout(timer);
       } else {
-        const accessToken = data.accessToken || data.data?.accessToken;
         setAuthUser(
           {
-            id: company?.id,
+            id: companyId,
             email,
             name: userName,
             companyName,
@@ -133,14 +140,12 @@ export const PartnerActivationForm: React.FC = () => {
             isActive: true,
           },
           accessToken,
-          company
-            ? {
-                id: company.id,
-                companyName: company.companyName,
-                contactEmail: company.contactEmail,
-                isActive: true,
-              }
-            : undefined
+          {
+            id: companyId,
+            companyName,
+            contactEmail: email,
+            isActive: true,
+          }
         );
 
         setIsSuccess(true);

@@ -23,6 +23,8 @@ import {
 import type { ActiveTripItem } from '../components/active-trips/activeTripsTypes';
 import { useAuthStore } from '../store/useAuthStore';
 import { useActiveTrips } from '../hooks/useTripRequests';
+import { resolveCompanyName } from '../utils/companyName';
+import { useLogout } from '../hooks/useLogout';
 import { toast } from '../store/useToastStore';
 import { ROUTES } from '../routes/paths';
 import '../components/dashboard/dashboard.css';
@@ -33,9 +35,9 @@ export const ActiveTripsPage: React.FC = () => {
   const navigate = useNavigate();
   const company = useAuthStore((state) => state.company);
   const user = useAuthStore((state) => state.user);
-  const logout = useAuthStore((state) => state.logout);
+  const { logout: handleSignOut, isLoggingOut } = useLogout();
 
-  const companyName = company?.companyName || user?.companyName || 'ABC Technologies';
+  const companyName = resolveCompanyName(company?.companyName || user?.companyName);
 
   // Navigation & Mobile state
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -61,11 +63,6 @@ export const ActiveTripsPage: React.FC = () => {
   // Driver Call Modal State & Edit Target
   const [callingTrip, setCallingTrip] = useState<ActiveTripItem | null>(null);
   const [editTarget, setEditTarget] = useState<TransportationRequestItem | null>(null);
-
-  const handleSignOut = () => {
-    logout();
-    navigate(ROUTES.LOGIN);
-  };
 
   const handleSidebarTabSelect = (tab: string) => {
     switch (tab) {
@@ -144,6 +141,7 @@ export const ActiveTripsPage: React.FC = () => {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           onSignOut={handleSignOut}
+          isSigningOut={isLoggingOut}
           onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
           onOpenHelp={() => alert('Support Hotline: +91 80 4000 8899')}
         />

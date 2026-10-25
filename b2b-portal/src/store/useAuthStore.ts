@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { tokenStorage, decodeJwtPayload } from '../services/tokenStorage';
+import { tokenStorage } from '../services/tokenStorage';
+import { resolveCompanyName } from '../utils/companyName';
 
 export interface CompanyUser {
   id?: string;
@@ -54,30 +55,21 @@ const initialSetupToken = tokenStorage.getSetupToken();
 const initialStoredUser = initialHasActiveToken ? tokenStorage.getUserProfile() : null;
 const initialStoredCompany = initialHasActiveToken ? tokenStorage.getCompanyDetails() : null;
 
-// Read user from storage or fallback to token claims
-let initialUser: CompanyUser | null = initialStoredUser;
-if (!initialUser && initialAccessToken) {
-  const jwtClaims = decodeJwtPayload<{
-    email?: string;
-    role?: string;
-    sub?: string;
-    id?: string;
-    name?: string;
-    companyName?: string;
-  }>(initialAccessToken);
+const initialUser: CompanyUser | null = initialStoredUser
+  ? {
+      ...initialStoredUser,
+      companyName: resolveCompanyName(
+        initialStoredUser.companyName || initialStoredCompany?.companyName
+      ),
+    }
+  : null;
 
-  if (jwtClaims?.email) {
-    initialUser = {
-      email: jwtClaims.email,
-      name: jwtClaims.name || jwtClaims.companyName || '',
-      companyName: jwtClaims.companyName || jwtClaims.name,
-    };
-  }
-}
-
-if (initialUser && !initialUser.companyName && initialStoredCompany?.companyName) {
-  initialUser.companyName = initialStoredCompany.companyName;
-}
+const initialCompany: CompanyDetails | null = initialStoredCompany
+  ? {
+      ...initialStoredCompany,
+      companyName: resolveCompanyName(initialStoredCompany.companyName),
+    }
+  : null;
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   isAuthenticated: initialHasActiveToken,
@@ -85,26 +77,42 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setupToken: initialSetupToken,
   tempPassword: null,
   user: initialUser,
-  company: initialStoredCompany,
+  company: initialCompany,
 
   login: (user, accessToken, company, refreshToken) => {
+    const resolvedCompName = resolveCompanyName(
+      company?.companyName || user.companyName
+    );
+
+    const safeUser: CompanyUser = {
+      ...user,
+      companyName: resolvedCompName,
+    };
+
+    const safeCompany: CompanyDetails | null = company
+      ? {
+          ...company,
+          companyName: resolvedCompName,
+        }
+      : null;
+
     if (accessToken) {
       tokenStorage.setAccessToken(accessToken);
     }
     if (refreshToken) {
       tokenStorage.setRefreshToken(refreshToken);
     }
-    tokenStorage.setUserProfile(user);
-    if (company) {
-      tokenStorage.setCompanyDetails(company);
+    tokenStorage.setUserProfile(safeUser);
+    if (safeCompany) {
+      tokenStorage.setCompanyDetails(safeCompany);
     }
     tokenStorage.clearSetupToken();
 
     set({
       isAuthenticated: true,
       accessToken: accessToken || tokenStorage.getAccessToken(),
-      user,
-      company: company || null,
+      user: safeUser,
+      company: safeCompany,
       setupToken: null,
       tempPassword: null,
     });
@@ -180,37 +188,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
 
     const token = tokenStorage.getAccessToken();
-    let userFromToken: CompanyUser | null = get().user;
-    if (!userFromToken && token) {
-      const claims = decodeJwtPayload<{
-        email?: string;
-        role?: string;
-        sub?: string;
-        id?: string;
-        name?: string;
-        companyName?: string;
-      }>(token);
-
-      if (claims?.email) {
-        userFromToken = {
-          id: claims.sub || claims.id,
-          email: claims.email,
-          name: claims.name,
-          role: claims.role,
-          companyName: claims.companyName,
-        };
-      }
-    }
-
+    const storedUser = tokenStorage.getUserProfile();
     const storedCompany = tokenStorage.getCompanyDetails();
-    if (userFromToken && !userFromToken.companyName && storedCompany?.companyName) {
-      userFromToken.companyName = storedCompany.companyName;
-    }
+
+    const userWithResolvedCompany: CompanyUser | null = storedUser
+      ? {
+          ...storedUser,
+          companyName: resolveCompanyName(
+            storedUser.companyName || storedCompany?.companyName
+          ),
+        }
+      : null;
 
     set({
       isAuthenticated: true,
       accessToken: token,
-      user: userFromToken,
+      user: userWithResolvedCompany,
       company: storedCompany,
       setupToken: tokenStorage.getSetupToken(),
     });

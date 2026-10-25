@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
+import { resolveCompanyName } from '../utils/companyName';
+import { useLogout } from '../hooks/useLogout';
 import { ROUTES } from '../routes/paths';
 import { deleteCompanyVehicleApi } from '../services/vehicleService';
 import { QUERY_KEYS } from '../config/queryKeys';
@@ -31,10 +33,9 @@ export const FleetVehiclesPage: React.FC = () => {
   const user = useAuthStore((state) => state.user);
   const company = useAuthStore((state) => state.company);
   const accessToken = useAuthStore((state) => state.accessToken);
-  const logout = useAuthStore((state) => state.logout);
+  const { logout: handleSignOut, isLoggingOut } = useLogout();
 
-  const companyName =
-    company?.companyName || user?.companyName || user?.name || 'Company Partner';
+  const companyName = resolveCompanyName(company?.companyName || user?.companyName);
   const userRole = user?.role || 'Operations Lead';
 
   // Mobile sidebar toggle
@@ -66,11 +67,6 @@ export const FleetVehiclesPage: React.FC = () => {
       default:
         navigate(ROUTES.DASHBOARD);
     }
-  };
-
-  const handleSignOut = () => {
-    logout();
-    navigate(ROUTES.LOGIN);
   };
 
   // ── Vehicle Lifecycle Handlers ─────────────────────────────────────────────
@@ -107,6 +103,7 @@ export const FleetVehiclesPage: React.FC = () => {
           companyName={companyName}
           userRole={userRole}
           onSignOut={handleSignOut}
+          isSigningOut={isLoggingOut}
           onToggleMobileMenu={() => setMobileMenuOpen((o) => !o)}
           onOpenHelp={() =>
             alert('HireD Fleet Operations Desk: 24/7 dedicated chauffeur dispatch support')

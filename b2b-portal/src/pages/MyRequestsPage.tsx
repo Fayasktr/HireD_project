@@ -15,6 +15,8 @@ import {
 import { useAuthStore } from '../store/useAuthStore';
 import { getCompanyProfileApi } from '../services/authService';
 import { useMyRequestsPageState } from '../hooks/useMyRequestsPageState';
+import { resolveCompanyName } from '../utils/companyName';
+import { useLogout } from '../hooks/useLogout';
 import { ROUTES } from '../routes/paths';
 import { QUERY_KEYS } from '../config/queryKeys';
 import { formatDateDMY, getTodayDateString } from '../utils/dateUtils';
@@ -72,7 +74,7 @@ export const MyRequestsPage: React.FC = () => {
   const user = useAuthStore((state) => state.user);
   const company = useAuthStore((state) => state.company);
   const accessToken = useAuthStore((state) => state.accessToken);
-  const logout = useAuthStore((state) => state.logout);
+  const { logout: handleSignOut, isLoggingOut } = useLogout();
 
   // 1. Fetch live company profile
   const profileQuery = useQuery({
@@ -85,7 +87,7 @@ export const MyRequestsPage: React.FC = () => {
   });
 
   const activeCompany = profileQuery.data?.data || company;
-  const companyName = activeCompany?.companyName || user?.companyName || user?.name || 'Corporate Partner';
+  const companyName = resolveCompanyName(activeCompany?.companyName || user?.companyName);
   const userRole = user?.role || 'Transport Admin';
 
   // Navigation & Shell State
@@ -134,12 +136,6 @@ export const MyRequestsPage: React.FC = () => {
     handleResetAllFilters,
   } = useMyRequestsPageState();
 
-  // Navigation Handlers
-  const handleSignOut = () => {
-    logout();
-    navigate(ROUTES.LOGIN);
-  };
-
   const handleSidebarTabSelect = (tab: string) => {
     if (tab === 'dashboard') {
       navigate(ROUTES.DASHBOARD);
@@ -178,6 +174,7 @@ export const MyRequestsPage: React.FC = () => {
           searchQuery={globalSearch}
           onSearchChange={setGlobalSearch}
           onSignOut={handleSignOut}
+          isSigningOut={isLoggingOut}
           onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
           onOpenHelp={() => alert('HireD Priority Corporate Desk: 24/7 dedicated support')}
         />

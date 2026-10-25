@@ -93,8 +93,9 @@ describe('Token Lifecycle & Interceptor Audit Suite (Tests A to I)', () => {
     expect(useAuthStore.getState().accessToken).toBe('test_access_token_aaa')
     expect(useAuthStore.getState().admin?.email).toBe('admin.a@hired.com')
 
+    // Zero browser storage persistence (OWASP ASVS compliant: in-memory state only)
     const persisted = typeof window !== 'undefined' ? window.localStorage?.getItem('hired_admin_user') : null
-    expect(persisted).not.toBeNull()
+    expect(persisted).toBeNull()
   })
 
   it('Test B: Failed login with 401 invalid credentials does not call refresh and keeps user on login', async () => {

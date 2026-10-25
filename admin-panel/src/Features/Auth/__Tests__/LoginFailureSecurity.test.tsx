@@ -233,9 +233,9 @@ describe('Login Failure Security & Guard Invariant Suite', () => {
     expect(useAuthStore.getState().accessToken).toBe('valid_access_token_123')
     expect(useAuthStore.getState().admin?.email).toBe('valid.admin@hired.com')
 
+    // Zero browser storage persistence (OWASP ASVS compliant: in-memory state only)
     const persisted = typeof window !== 'undefined' ? window.localStorage?.getItem('hired_admin_user') : null
-    expect(persisted).not.toBeNull()
-    expect(JSON.parse(persisted!).email).toBe('valid.admin@hired.com')
+    expect(persisted).toBeNull()
   })
 
   it('Scenario 5: Direct navigation to protected dashboard route without valid session redirects to login', async () => {

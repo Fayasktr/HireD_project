@@ -30,11 +30,18 @@ export function setExplicitLogout(loggedOut: boolean): void {
 }
 
 export function hasActiveSessionIndicator(): boolean {
+  if (isExplicitlyLoggedOut()) {
+    return false
+  }
+  try {
+    if (useAuthStore.getState().status === 'authenticated' || Boolean(useAuthStore.getState().accessToken)) {
+      return true
+    }
+  } catch {
+    // In environments where Zustand store isn't initialized yet
+  }
   if (typeof window === 'undefined' || !window.localStorage) return false
   try {
-    if (window.localStorage.getItem(EXPLICIT_LOGOUT_KEY) === 'true') {
-      return false
-    }
     const hasActiveFlag = window.localStorage.getItem(SESSION_ACTIVE_KEY) === 'true'
     const hasAdmin = Boolean(window.localStorage.getItem(ADMIN_STORAGE_KEY))
     const hasToken = Boolean(window.localStorage.getItem(ACCESS_TOKEN_KEY))
@@ -247,9 +254,6 @@ export const useAuthStore = create<AuthState>((set) => {
     sessionExpiredWarning: false,
     expirationWarningMessage: null,
     setSession: (session: Session) => {
-      setSessionActive(true)
-      persistAdmin(session.admin ?? null)
-      persistToken(session.accessToken, session.expiresIn)
       set({
         accessToken: session.accessToken,
         admin: session.admin ?? null,
@@ -260,7 +264,6 @@ export const useAuthStore = create<AuthState>((set) => {
       })
     },
     setAdmin: (admin: AuthAdmin | null) => {
-      persistAdmin(admin)
       set({ admin })
     },
     clearSession: () => {

@@ -112,9 +112,9 @@ describe('Admin Login Redirect & Page Refresh Authentication Persistence (10 Tes
     expect(useAuthStore.getState().accessToken).toBe('valid_login_token_100')
     expect(useAuthStore.getState().admin?.email).toBe('superadmin@hired.com')
 
-    // Verified persistent storage
-    expect(window.localStorage.getItem(ACCESS_TOKEN_KEY)).toBe('valid_login_token_100')
-    expect(window.localStorage.getItem(SESSION_ACTIVE_KEY)).toBe('true')
+    // Verified in-memory token security: zero tokens stored in browser storage (OWASP ASVS compliant)
+    expect(window.localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull()
+    expect(window.sessionStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull()
     expect(window.localStorage.getItem(EXPLICIT_LOGOUT_KEY)).toBeNull()
   })
 

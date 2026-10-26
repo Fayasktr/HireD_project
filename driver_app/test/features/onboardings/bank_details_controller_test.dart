@@ -60,6 +60,12 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
       );
 
   @override
+  Future<Either<Failure, PickedDocumentImage>> compressProfilePicture(
+    PickedDocumentImage image,
+  ) async =>
+      Right(image);
+
+  @override
   Future<Either<Failure, Unit>> uploadProfilePicture(
     PickedDocumentImage image,
   ) =>

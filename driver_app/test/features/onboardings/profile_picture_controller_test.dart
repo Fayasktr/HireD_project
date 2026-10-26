@@ -6,7 +6,7 @@ import 'package:driver_app/features/onboardings/domain/entities/picked_document_
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_details.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/document_image_repository.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_profile_repository.dart';
-import 'package:driver_app/features/onboardings/domain/usecases/pick_document_image_usecase.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/pick_profile_picture_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/resolve_profile_driver_name_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/upload_profile_picture_usecase.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/profile_picture_controller.dart';
@@ -33,6 +33,12 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
   bool profileUploaded = false;
   String? driverName = 'Meera';
   int uploadCalls = 0;
+
+  @override
+  Future<Either<Failure, PickedDocumentImage>> compressProfilePicture(
+    PickedDocumentImage image,
+  ) async =>
+      Right(image);
 
   @override
   Future<Either<Failure, Unit>> uploadProfilePicture(
@@ -96,7 +102,10 @@ void main() {
     imageRepository = _FakeImageRepository(const Right(_validImage));
     profileRepository = _FakeProfileRepository();
     controller = ProfilePictureController(
-      pickDocumentImage: PickDocumentImageUseCase(imageRepository),
+      pickProfilePicture: PickProfilePictureUseCase(
+        imageRepository,
+        profileRepository,
+      ),
       uploadProfilePicture: UploadProfilePictureUseCase(profileRepository),
       resolveDriverName: ResolveProfileDriverNameUseCase(profileRepository),
       initialDriverName: 'Temp',

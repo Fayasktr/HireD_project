@@ -31,7 +31,7 @@ class PickDocumentImageUseCase {
       return const ValidationFailure('Only JPG or PNG images are supported');
     }
     if (image.sizeInBytes > DocumentImageRules.maxSizeInBytes) {
-      return const ValidationFailure(
+      return ValidationFailure(
         'Image is too large. Max ${DocumentImageRules.maxSizeInMegabytes} MB',
       );
     }

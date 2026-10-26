@@ -8,6 +8,9 @@ import 'package:http/http.dart' as http;
 /// Only authenticated HireD API calls are retried (Authorization present,
 /// request targets [ApiConstants.baseUrl], not the refresh endpoint itself).
 /// Concurrent 401s share one in-flight refresh (refresh tokens are single-use).
+///
+/// After a successful refresh, retries use the access bearer — or the
+/// onboarding bearer for `/driver-onboarding/*` paths.
 class RefreshingHttpClient extends http.BaseClient {
   RefreshingHttpClient({
     required TokenManager tokens,

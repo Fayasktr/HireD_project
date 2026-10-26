@@ -87,11 +87,23 @@ class ApiConstants {
   static String driverDocumentByType(String documentType) =>
       '$driverDocuments/$documentType';
 
-  /// `POST /driver/me/profile-picture/upload-url`
+  /// `POST /driver-onboarding/profile-picture/upload-url`
+  ///
+  /// Requires the onboarding bearer (not the access token).
+  static const String onboardingProfilePictureUploadUrl =
+      '$driverOnboarding/profile-picture/upload-url';
+
+  /// `POST /driver-onboarding/profile-picture/complete`
+  ///
+  /// Body: `{ "objectKey": "..." }`. Requires the onboarding bearer.
+  static const String onboardingProfilePictureComplete =
+      '$driverOnboarding/profile-picture/complete';
+
+  /// `POST /driver/me/profile-picture/upload-url` — signed-in driver.
   static const String driverProfilePictureUploadUrl =
       '$driverMe/profile-picture/upload-url';
 
-  /// `POST /driver/me/profile-picture/complete`
+  /// `POST /driver/me/profile-picture/complete` — signed-in driver.
   static const String driverProfilePictureComplete =
       '$driverMe/profile-picture/complete';
 

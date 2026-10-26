@@ -7,6 +7,10 @@ class ProfileStrings {
   static const String activeBadge = 'Active';
   static const String pendingBadge = 'Pending';
   static const String driverIdLabel = 'Driver ID';
+  static const String editProfilePhoto = 'Edit profile photo';
+  static const String profilePhotoUpdated = 'Profile photo updated';
+  static const String profilePhotoUpdateFailed =
+      'Could not update your profile photo. Please try again.';
 
   static const String accountSection = 'ACCOUNT';
   static const String supportSection = 'SUPPORT';

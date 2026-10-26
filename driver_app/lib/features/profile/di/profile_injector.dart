@@ -13,9 +13,11 @@ import 'package:driver_app/features/profile/domain/usecases/get_driver_documents
 import 'package:driver_app/features/profile/domain/usecases/get_driver_personal_info.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_profile.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_bank_details.dart';
+import 'package:driver_app/features/profile/domain/usecases/update_driver_profile_picture.dart';
 import 'package:driver_app/features/profile/presentation/controllers/bank_details_controller.dart';
 import 'package:driver_app/features/profile/presentation/controllers/personal_info_controller.dart';
 import 'package:driver_app/features/profile/presentation/controllers/profile_documents_controller.dart';
+import 'package:driver_app/features/profile/presentation/controllers/profile_picture_update_controller.dart';
 import 'package:driver_app/features/profile/presentation/controllers/vehicle_profile_controller.dart';
 import 'package:http/http.dart' as http;
 
@@ -92,4 +94,15 @@ class ProfileInjector {
         getDocuments: createGetDriverDocuments(),
         getDocumentsByType: createGetDriverDocumentsByType(),
       );
+
+  static UpdateDriverProfilePicture createUpdateDriverProfilePicture() =>
+      UpdateDriverProfilePicture(createRepository());
+
+  static ProfilePictureUpdateController
+      createProfilePictureUpdateController() {
+    return ProfilePictureUpdateController(
+      images: DocumentImageRepositoryImpl(DocumentImagePickerDataSourceImpl()),
+      updateProfilePicture: createUpdateDriverProfilePicture(),
+    );
+  }
 }

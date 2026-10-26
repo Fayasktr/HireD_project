@@ -8,7 +8,8 @@ class StorageKeys {
   /// Driver session JWT returned once when onboarding is activated.
   static const String accessToken = 'accessToken';
 
-  /// Refresh JWT returned with [accessToken] on activation.
+  /// Single refresh JWT slot — registration, login, and token refresh all
+  /// overwrite this same key (no separate onboarding refresh storage).
   static const String refreshToken = 'refreshToken';
 
   /// `true` after a successful login; `false` after logout.

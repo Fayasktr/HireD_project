@@ -450,4 +450,73 @@ void main() {
       expect(docs.single.sizeBytes, isNull);
     });
   });
+
+  group('DriverProfileRemoteDataSourceImpl profile picture', () {
+    test('requestProfilePictureUploadUrl posts contentType', () async {
+      http.Request? captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'objectKey': 'driver-profile-images/id-1/upload-1',
+              'uploadUrl': 'https://s3.example/upload',
+              'expiresAt': '2026-10-26T12:00:00.000Z',
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final result = await DriverProfileRemoteDataSourceImpl(client: client)
+          .requestProfilePictureUploadUrl(
+        accessToken: 'token-1',
+        contentType: 'image/jpeg',
+      );
+
+      expect(result.objectKey, 'driver-profile-images/id-1/upload-1');
+      expect(result.uploadUrl, 'https://s3.example/upload');
+      expect(captured!.method, 'POST');
+      expect(
+        captured!.url.path,
+        endsWith('/driver/me/profile-picture/upload-url'),
+      );
+      expect(captured!.headers['Authorization'], 'Bearer token-1');
+      expect(jsonDecode(captured!.body)['contentType'], 'image/jpeg');
+    });
+
+    test('completeProfilePictureUpload returns profileImageUrl', () async {
+      http.Request? captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'profileImageUrl': 'https://cdn.example/drivers/id-1.jpg',
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final url = await DriverProfileRemoteDataSourceImpl(client: client)
+          .completeProfilePictureUpload(
+        accessToken: 'token-1',
+        objectKey: 'driver-profile-images/id-1/upload-1',
+      );
+
+      expect(url, 'https://cdn.example/drivers/id-1.jpg');
+      expect(captured!.method, 'POST');
+      expect(
+        captured!.url.path,
+        endsWith('/driver/me/profile-picture/complete'),
+      );
+      expect(
+        jsonDecode(captured!.body)['objectKey'],
+        'driver-profile-images/id-1/upload-1',
+      );
+    });
+  });
 }

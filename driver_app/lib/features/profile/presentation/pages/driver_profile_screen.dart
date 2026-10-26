@@ -5,8 +5,10 @@ import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/authentication/presentation/pages/sign_in_screen.dart';
 import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
 import 'package:driver_app/features/home/presentation/providers/onboarding_status_provider.dart';
+import 'package:driver_app/features/onboardings/presentation/widgets/image_source_sheet.dart';
 import 'package:driver_app/features/profile/di/profile_injector.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
+import 'package:driver_app/features/profile/presentation/controllers/profile_picture_update_controller.dart';
 import 'package:driver_app/features/profile/presentation/pages/bank_details_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/personal_info_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/profile_documents_screen.dart';
@@ -23,11 +25,86 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Driver Profile tab — header card + account / support / logout menus.
-class DriverProfileScreen extends ConsumerWidget {
-  const DriverProfileScreen({super.key});
+class DriverProfileScreen extends ConsumerStatefulWidget {
+  const DriverProfileScreen({
+    super.key,
+    ProfilePictureUpdateController? this._profilePictureController,
+  });
+
+  final ProfilePictureUpdateController? _profilePictureController;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DriverProfileScreen> createState() =>
+      _DriverProfileScreenState();
+}
+
+class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
+  late final ProfilePictureUpdateController _photoController;
+  late final bool _ownsPhotoController;
+
+  @override
+  void initState() {
+    super.initState();
+    final injected = widget._profilePictureController;
+    _ownsPhotoController = injected == null;
+    _photoController =
+        injected ?? ProfileInjector.createProfilePictureUpdateController();
+    _photoController.addListener(_onPhotoControllerChanged);
+  }
+
+  @override
+  void dispose() {
+    _photoController.removeListener(_onPhotoControllerChanged);
+    if (_ownsPhotoController) {
+      _photoController.dispose();
+    }
+    super.dispose();
+  }
+
+  void _onPhotoControllerChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _onEditPhoto() async {
+    final source = await ImageSourceSheet.show(context);
+    if (source == null || !mounted) return;
+
+    final result = await _photoController.pickAndUpload(source);
+    if (!mounted) return;
+
+    if (result.cancelled) return;
+
+    if (result.failure != null) {
+      AppSnackBar.error(
+        context,
+        result.failure!.message.isNotEmpty
+            ? result.failure!.message
+            : ProfileStrings.profilePhotoUpdateFailed,
+      );
+      return;
+    }
+
+    if (!result.isSuccess) {
+      AppSnackBar.error(context, ProfileStrings.profilePhotoUpdateFailed);
+      return;
+    }
+
+    final driver = context.read<AuthUserBloc>().state.driverOrNull;
+    if (driver != null) {
+      context.read<AuthUserBloc>().add(
+            AuthUserDriverUpdated(
+              driver.copyWith(profileImageUrl: result.url),
+            ),
+          );
+    } else {
+      context.read<AuthUserBloc>().add(const AuthUserRefreshRequested());
+    }
+
+    AppSnackBar.success(context, ProfileStrings.profilePhotoUpdated);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final documentsTrailing = _documentsTrailing(ref);
 
     return Scaffold(
@@ -66,6 +143,9 @@ class DriverProfileScreen extends ConsumerWidget {
                   isActive: state.isActiveDriver,
                   phone: driver?.phone,
                   email: driver?.email,
+                  profileImageUrl: driver?.profileImageUrl,
+                  isUploadingPhoto: _photoController.isBusy,
+                  onEditPhoto: _onEditPhoto,
                 ),
                 const SizedBox(height: AppDimensions.space20),
                 ProfileMenuSection(

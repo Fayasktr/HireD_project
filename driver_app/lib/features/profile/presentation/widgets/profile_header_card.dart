@@ -4,9 +4,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:flutter/material.dart';
 
-/// Profile summary card — avatar, name, driver id, status, phone, email.
-///
-/// No edit action (read-only profile shell).
+/// Profile summary card — avatar (with optional edit), name, id, status, contact.
 class ProfileHeaderCard extends StatelessWidget {
   const ProfileHeaderCard({
     super.key,
@@ -15,6 +13,9 @@ class ProfileHeaderCard extends StatelessWidget {
     required this.isActive,
     this.phone,
     this.email,
+    this.profileImageUrl,
+    this.isUploadingPhoto = false,
+    this.onEditPhoto,
   });
 
   final String driverName;
@@ -22,6 +23,9 @@ class ProfileHeaderCard extends StatelessWidget {
   final bool isActive;
   final String? phone;
   final String? email;
+  final String? profileImageUrl;
+  final bool isUploadingPhoto;
+  final VoidCallback? onEditPhoto;
 
   @override
   Widget build(BuildContext context) {
@@ -39,23 +43,11 @@ class ProfileHeaderCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                DecoratedBox(
-                  decoration: const BoxDecoration(
-                    color: AppColors.brandLight,
-                    shape: BoxShape.circle,
-                  ),
-                  child: SizedBox.square(
-                    dimension: AppDimensions.iconBadgeSize,
-                    child: Center(
-                      child: Text(
-                        _initials(driverName),
-                        style: AppTextStyles.titleMedium(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
+                _Avatar(
+                  driverName: driverName,
+                  profileImageUrl: profileImageUrl,
+                  isUploading: isUploadingPhoto,
+                  onEditPhoto: onEditPhoto,
                 ),
                 const SizedBox(width: AppDimensions.space16),
                 Expanded(
@@ -117,6 +109,113 @@ class ProfileHeaderCard extends StatelessWidget {
   bool get _hasEmail => email != null && email!.trim().isNotEmpty;
 
   bool get _hasContact => _hasPhone || _hasEmail;
+}
+
+class _Avatar extends StatelessWidget {
+  const _Avatar({
+    required this.driverName,
+    required this.profileImageUrl,
+    required this.isUploading,
+    required this.onEditPhoto,
+  });
+
+  final String driverName;
+  final String? profileImageUrl;
+  final bool isUploading;
+  final VoidCallback? onEditPhoto;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = profileImageUrl?.trim();
+    final hasUrl = url != null && url.isNotEmpty;
+
+    return SizedBox.square(
+      dimension: AppDimensions.iconBadgeSize,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          DecoratedBox(
+            decoration: const BoxDecoration(
+              color: AppColors.brandLight,
+              shape: BoxShape.circle,
+            ),
+            child: ClipOval(
+              child: SizedBox.square(
+                dimension: AppDimensions.iconBadgeSize,
+                child: hasUrl
+                    ? Image.network(
+                        url,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => _Initials(driverName),
+                      )
+                    : _Initials(driverName),
+              ),
+            ),
+          ),
+          if (isUploading)
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                color: Color(0x66000000),
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: SizedBox.square(
+                  dimension: AppDimensions.iconSm,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.onPrimary,
+                  ),
+                ),
+              ),
+            ),
+          if (onEditPhoto != null)
+            Positioned(
+              right: -2,
+              bottom: -2,
+              child: Semantics(
+                button: true,
+                label: ProfileStrings.editProfilePhoto,
+                child: Material(
+                  color: AppColors.primary,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: isUploading ? null : onEditPhoto,
+                    child: const SizedBox.square(
+                      dimension: 28,
+                      child: Icon(
+                        Icons.edit_rounded,
+                        size: 14,
+                        color: AppColors.onPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Initials extends StatelessWidget {
+  const _Initials(this.driverName);
+
+  final String driverName;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Text(
+        _initials(driverName),
+        style: AppTextStyles.titleMedium(
+          color: AppColors.primary,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
 
   String _initials(String name) {
     final parts = name.trim().split(RegExp(r'\s+'));

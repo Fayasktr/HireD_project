@@ -1,7 +1,7 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/domain/entities/image_pick_source.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
-import 'package:driver_app/features/onboardings/domain/usecases/pick_document_image_usecase.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/pick_profile_picture_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/resolve_profile_driver_name_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/upload_profile_picture_usecase.dart';
 import 'package:flutter/foundation.dart';
@@ -9,16 +9,16 @@ import 'package:flutter/foundation.dart';
 /// Presentation state for the mandatory onboarding profile-picture step.
 class ProfilePictureController extends ChangeNotifier {
   ProfilePictureController({
-    required PickDocumentImageUseCase pickDocumentImage,
+    required PickProfilePictureUseCase pickProfilePicture,
     required UploadProfilePictureUseCase uploadProfilePicture,
     required ResolveProfileDriverNameUseCase resolveDriverName,
     String? initialDriverName,
-  })  : _pickDocumentImage = pickDocumentImage,
+  })  : _pickProfilePicture = pickProfilePicture,
         _uploadProfilePicture = uploadProfilePicture,
         _resolveDriverName = resolveDriverName,
         _driverName = initialDriverName?.trim() ?? '';
 
-  final PickDocumentImageUseCase _pickDocumentImage;
+  final PickProfilePictureUseCase _pickProfilePicture;
   final UploadProfilePictureUseCase _uploadProfilePicture;
   final ResolveProfileDriverNameUseCase _resolveDriverName;
 
@@ -70,7 +70,8 @@ class ProfilePictureController extends ChangeNotifier {
     _isPicking = true;
     notifyListeners();
 
-    final result = await _pickDocumentImage(source);
+    // Pick → validate → compress (JPEG) → store compressed path for preview.
+    final result = await _pickProfilePicture(source);
 
     Failure? failure;
     result.fold(

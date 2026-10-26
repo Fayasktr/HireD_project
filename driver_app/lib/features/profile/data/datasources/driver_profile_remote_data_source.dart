@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:driver_app/core/constants/api_constants.dart';
 import 'package:driver_app/core/error/exceptions.dart';
+import 'package:driver_app/features/onboardings/data/models/upload_url_result_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_bank_details_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_document_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_personal_info_model.dart';
@@ -38,6 +39,24 @@ abstract class DriverProfileRemoteDataSource {
   Future<List<DriverDocumentModel>> getDocumentsByType({
     required String accessToken,
     required String documentType,
+  });
+
+  /// `POST /driver/me/profile-picture/upload-url`
+  Future<UploadUrlResultModel> requestProfilePictureUploadUrl({
+    required String accessToken,
+    required String contentType,
+  });
+
+  Future<void> uploadFileToS3({
+    required String uploadUrl,
+    required File file,
+    required String contentType,
+  });
+
+  /// `POST /driver/me/profile-picture/complete` — returns `profileImageUrl`.
+  Future<String> completeProfilePictureUpload({
+    required String accessToken,
+    required String objectKey,
   });
 }
 
@@ -129,6 +148,76 @@ class DriverProfileRemoteDataSourceImpl
       fallbackMessage: 'Failed to load document',
     );
     return DriverDocumentModel.listFromEnvelope(decoded);
+  }
+
+  @override
+  Future<UploadUrlResultModel> requestProfilePictureUploadUrl({
+    required String accessToken,
+    required String contentType,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverProfilePictureUploadUrl,
+      accessToken: accessToken,
+      body: {'contentType': contentType},
+      fallbackMessage: 'Failed to create profile picture upload URL',
+    );
+    final model = UploadUrlResultModel.fromJson(decoded);
+    if (model.objectKey.isEmpty || model.uploadUrl.isEmpty) {
+      throw const ServerException('Invalid upload URL response');
+    }
+    return model;
+  }
+
+  @override
+  Future<void> uploadFileToS3({
+    required String uploadUrl,
+    required File file,
+    required String contentType,
+  }) async {
+    try {
+      final bytes = await file.readAsBytes();
+      final response = await _client.put(
+        Uri.parse(uploadUrl),
+        headers: {'Content-Type': contentType},
+        body: bytes,
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw const ServerException('Failed to upload profile picture');
+      }
+    } on ServerException {
+      rethrow;
+    } on SocketException {
+      throw const NetworkException();
+    } on TimeoutException {
+      throw const NetworkException('Request timed out. Check your connection');
+    } on http.ClientException {
+      throw const NetworkException();
+    } catch (_) {
+      throw const NetworkException();
+    }
+  }
+
+  @override
+  Future<String> completeProfilePictureUpload({
+    required String accessToken,
+    required String objectKey,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverProfilePictureComplete,
+      accessToken: accessToken,
+      body: {'objectKey': objectKey},
+      fallbackMessage: 'Failed to confirm profile picture upload',
+    );
+    final data = decoded['data'];
+    final url = data is Map<String, dynamic>
+        ? data['profileImageUrl'] as String?
+        : null;
+    if (url == null || url.isEmpty) {
+      throw const ServerException('Profile picture URL missing from response');
+    }
+    return url;
   }
 
   Future<Map<String, dynamic>> _sendJson({

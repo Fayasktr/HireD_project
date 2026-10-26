@@ -15,7 +15,9 @@ void main() {
   });
 
   group('profile picture upload-url', () {
-    test('POSTs contentType to /driver/me/profile-picture/upload-url', () async {
+    test(
+        'POSTs contentType to /driver-onboarding/profile-picture/upload-url',
+        () async {
       http.Request? captured;
       final client = MockClient((request) async {
         captured = request;
@@ -35,7 +37,7 @@ void main() {
 
       final session = await OnboardingRemoteDataSourceImpl(client: client)
           .requestProfilePhotoUploadUrl(
-        token: 'access-token',
+        token: 'onboarding-token',
         contentType: 'image/jpeg',
       );
 
@@ -44,9 +46,9 @@ void main() {
       expect(captured!.method, 'POST');
       expect(
         captured!.url.path,
-        endsWith('/driver/me/profile-picture/upload-url'),
+        endsWith('/driver-onboarding/profile-picture/upload-url'),
       );
-      expect(captured!.headers['Authorization'], 'Bearer access-token');
+      expect(captured!.headers['Authorization'], 'Bearer onboarding-token');
       final body = jsonDecode(captured!.body) as Map<String, dynamic>;
       expect(body, {'contentType': 'image/jpeg'});
     });
@@ -73,7 +75,7 @@ void main() {
 
       final url = await OnboardingRemoteDataSourceImpl(client: client)
           .completeProfilePhotoUpload(
-        token: 'access-token',
+        token: 'onboarding-token',
         objectKey: 'driver-profile-images/d1/u1',
       );
 
@@ -84,8 +86,9 @@ void main() {
       expect(captured!.method, 'POST');
       expect(
         captured!.url.path,
-        endsWith('/driver/me/profile-picture/complete'),
+        endsWith('/driver-onboarding/profile-picture/complete'),
       );
+      expect(captured!.headers['Authorization'], 'Bearer onboarding-token');
       final body = jsonDecode(captured!.body) as Map<String, dynamic>;
       expect(body, {'objectKey': 'driver-profile-images/d1/u1'});
     });

@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/core/storage/secure_storage_service.dart';
 import 'package:driver_app/core/storage/token_manager.dart';
+import 'package:driver_app/features/onboardings/data/models/upload_url_result_model.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/profile/data/datasources/driver_profile_remote_data_source.dart';
 import 'package:driver_app/features/profile/data/models/driver_bank_details_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_document_model.dart';
@@ -51,6 +54,8 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
       Right(sampleBankDetails());
   Either<Failure, List<DriverDocument>> documentsResult;
   Either<Failure, List<DriverDocument>> documentsByTypeResult;
+  Either<Failure, String> uploadProfilePictureResult =
+      const Right('https://cdn.example/profile.jpg');
 
   int personalInfoCalls = 0;
   int vehicleCalls = 0;
@@ -60,6 +65,8 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
   int documentsCalls = 0;
   int documentsByTypeCalls = 0;
   DriverDocumentType? lastDocumentType;
+  int uploadProfilePictureCalls = 0;
+  PickedDocumentImage? lastUploadedProfilePicture;
 
   Duration delay = Duration.zero;
   Future<void> Function()? gate;
@@ -112,6 +119,16 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
     return documentsByTypeResult;
   }
 
+  @override
+  Future<Either<Failure, String>> uploadProfilePicture(
+    PickedDocumentImage image,
+  ) async {
+    uploadProfilePictureCalls++;
+    lastUploadedProfilePicture = image;
+    await _wait();
+    return uploadProfilePictureResult;
+  }
+
   Future<void> _wait() async {
     final g = gate;
     if (g != null) await g();
@@ -142,11 +159,22 @@ class FakeDriverProfileRemoteDataSource
   int updateBankCalls = 0;
   int documentsCalls = 0;
   int documentsByTypeCalls = 0;
+  int requestUploadUrlCalls = 0;
+  int uploadToS3Calls = 0;
+  int completeUploadCalls = 0;
   String? lastAccessToken;
   String? lastDocumentType;
   String? lastUpdatedHolder;
   String? lastUpdatedAccount;
   String? lastUpdatedIfsc;
+  String? lastProfilePictureContentType;
+  String? lastObjectKey;
+  String? lastS3ContentType;
+  UploadUrlResultModel uploadUrlResult = const UploadUrlResultModel(
+    objectKey: 'driver-profile-images/id-1/upload-1',
+    uploadUrl: 'https://s3.example/upload',
+  );
+  String completedProfileImageUrl = 'https://cdn.example/profile.jpg';
 
   @override
   Future<DriverPersonalInfoModel> getPersonalInfo({
@@ -258,6 +286,41 @@ class FakeDriverProfileRemoteDataSource
     lastDocumentType = documentType;
     _throwIfNeeded();
     return documentsByType ?? const [];
+  }
+
+  @override
+  Future<UploadUrlResultModel> requestProfilePictureUploadUrl({
+    required String accessToken,
+    required String contentType,
+  }) async {
+    requestUploadUrlCalls++;
+    lastAccessToken = accessToken;
+    lastProfilePictureContentType = contentType;
+    _throwIfNeeded();
+    return uploadUrlResult;
+  }
+
+  @override
+  Future<void> uploadFileToS3({
+    required String uploadUrl,
+    required File file,
+    required String contentType,
+  }) async {
+    uploadToS3Calls++;
+    lastS3ContentType = contentType;
+    _throwIfNeeded();
+  }
+
+  @override
+  Future<String> completeProfilePictureUpload({
+    required String accessToken,
+    required String objectKey,
+  }) async {
+    completeUploadCalls++;
+    lastAccessToken = accessToken;
+    lastObjectKey = objectKey;
+    _throwIfNeeded();
+    return completedProfileImageUrl;
   }
 
   void _throwIfNeeded() {

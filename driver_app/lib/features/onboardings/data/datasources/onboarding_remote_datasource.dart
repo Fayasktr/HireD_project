@@ -76,9 +76,9 @@ abstract class OnboardingRemoteDataSource {
     required String accessToken,
   });
 
-  /// Starts a direct S3 upload for the driver profile picture.
+  /// Starts a direct S3 upload for the onboarding profile picture.
   ///
-  /// `POST /driver/me/profile-picture/upload-url` ? requires access token.
+  /// `POST /driver-onboarding/profile-picture/upload-url` — onboarding bearer.
   Future<UploadUrlResultModel> requestProfilePhotoUploadUrl({
     required String token,
     required String contentType,
@@ -86,7 +86,7 @@ abstract class OnboardingRemoteDataSource {
 
   /// Confirms the profile picture object after a successful S3 PUT.
   ///
-  /// `POST /driver/me/profile-picture/complete` with `{ objectKey }` only.
+  /// `POST /driver-onboarding/profile-picture/complete` with `{ objectKey }`.
   /// Returns the public `profileImageUrl` from the success payload.
   Future<String?> completeProfilePhotoUpload({
     required String token,
@@ -334,7 +334,7 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
   }) async {
     final decoded = await _sendJson(
       method: 'POST',
-      path: ApiConstants.driverProfilePictureUploadUrl,
+      path: ApiConstants.onboardingProfilePictureUploadUrl,
       token: token,
       body: {'contentType': contentType},
       fallbackMessage: 'Failed to create profile picture upload URL',
@@ -353,7 +353,7 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
   }) async {
     final decoded = await _sendJson(
       method: 'POST',
-      path: ApiConstants.driverProfilePictureComplete,
+      path: ApiConstants.onboardingProfilePictureComplete,
       token: token,
       body: {'objectKey': objectKey},
       fallbackMessage: 'Failed to confirm profile picture upload',

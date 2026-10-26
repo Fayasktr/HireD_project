@@ -142,7 +142,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
         AppSnackBar.error(context, failure.message);
       },
       (result) async {
-        if (result.onboardingToken.isEmpty) {
+        if (result.onboardingToken.isEmpty || result.refreshToken.isEmpty) {
           AppSnackBar.error(
             context,
             'Missing onboarding session. Please try again.',
@@ -150,8 +150,10 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           return;
         }
 
-        await OnboardingInjector.createTokenRepository()
-            .saveOnBoardingToken(result.onboardingToken);
+        await OnboardingInjector.createTokenRepository().saveOnboardingSession(
+          onboardingToken: result.onboardingToken,
+          refreshToken: result.refreshToken,
+        );
 
         if (!mounted) return;
         AppSnackBar.success(context, result.message);

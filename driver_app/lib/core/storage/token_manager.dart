@@ -4,7 +4,9 @@ import 'package:driver_app/features/home/domain/entities/onboarding_status.dart'
 
 /// Shared secure-storage manager for driver auth + onboarding tokens.
 ///
-/// - [accessToken] / [refreshToken]: long-lived driver session
+/// - [accessToken]: driver session bearer (login / refresh / approval)
+/// - [refreshToken]: **one** secure-storage key shared by registration, login,
+///   and refresh — never a separate onboarding refresh slot
 /// - [onBoardingToken]: short-lived; only for pending onboarding APIs
 ///
 /// After admin approval, call [discardOnboardingTokenIfApproved] (or
@@ -23,6 +25,20 @@ class TokenManager {
 
   Future<void> saveOnboardingToken(String token) =>
       _storage.write(StorageKeys.onBoardingToken, token);
+
+  Future<void> saveRefreshToken(String token) =>
+      _storage.write(StorageKeys.refreshToken, token);
+
+  /// Persists the registration pair without marking the driver logged in.
+  ///
+  /// [refreshToken] powers [SessionRefresher] when onboarding APIs return 401.
+  Future<void> saveOnboardingSession({
+    required String onboardingToken,
+    required String refreshToken,
+  }) async {
+    await saveOnboardingToken(onboardingToken);
+    await saveRefreshToken(refreshToken);
+  }
 
   Future<void> clearOnboardingToken() =>
       _storage.delete(StorageKeys.onBoardingToken);

@@ -13,6 +13,7 @@ class AuthenticatedDriver {
     this.vehicleType,
     this.vehicleNumber,
     this.vehicleModel,
+    this.profileImageUrl,
   });
 
   final String id;
@@ -27,6 +28,7 @@ class AuthenticatedDriver {
   final String? vehicleType;
   final String? vehicleNumber;
   final String? vehicleModel;
+  final String? profileImageUrl;
 
   String get displayName {
     final value = fullName?.trim();
@@ -67,6 +69,7 @@ class AuthenticatedDriver {
     String? vehicleType,
     String? vehicleNumber,
     String? vehicleModel,
+    String? profileImageUrl,
   }) {
     return AuthenticatedDriver(
       id: id ?? this.id,
@@ -81,6 +84,7 @@ class AuthenticatedDriver {
       vehicleType: vehicleType ?? this.vehicleType,
       vehicleNumber: vehicleNumber ?? this.vehicleNumber,
       vehicleModel: vehicleModel ?? this.vehicleModel,
+      profileImageUrl: profileImageUrl ?? this.profileImageUrl,
     );
   }
 }

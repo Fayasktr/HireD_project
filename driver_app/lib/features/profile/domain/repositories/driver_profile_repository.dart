@@ -1,5 +1,6 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/profile/domain/entities/bank_account_update.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_document.dart';
@@ -29,5 +30,12 @@ abstract class DriverProfileRepository {
   /// Single document type — `GET /driver/me/documents/{type}`.
   Future<Either<Failure, List<DriverDocument>>> getDocumentsByType(
     DriverDocumentType type,
+  );
+
+  /// Compresses then uploads via `/driver/me/profile-picture/*`.
+  ///
+  /// Returns the public `profileImageUrl` from complete.
+  Future<Either<Failure, String>> uploadProfilePicture(
+    PickedDocumentImage image,
   );
 }

@@ -12,6 +12,7 @@ import 'package:driver_app/features/onboardings/data/repositories/onboarding_tok
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_token_repository.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/get_bank_details_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/pick_document_image_usecase.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/pick_profile_picture_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/resolve_profile_driver_name_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_bank_details_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_operating_location_usecase.dart';
@@ -92,7 +93,10 @@ class OnboardingInjector {
     );
     final profileRepository = createProfileRepository();
     return ProfilePictureController(
-      pickDocumentImage: PickDocumentImageUseCase(imageRepository),
+      pickProfilePicture: PickProfilePictureUseCase(
+        imageRepository,
+        profileRepository,
+      ),
       uploadProfilePicture: UploadProfilePictureUseCase(profileRepository),
       resolveDriverName: ResolveProfileDriverNameUseCase(profileRepository),
       initialDriverName: initialDriverName,

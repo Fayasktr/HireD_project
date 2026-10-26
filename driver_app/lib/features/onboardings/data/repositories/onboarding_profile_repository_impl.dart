@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/data/datasources/document_image_compressor.dart';
@@ -11,6 +13,7 @@ import 'package:driver_app/features/onboardings/domain/entities/picked_document_
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_details.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_profile_repository.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:path/path.dart' as p;
 
 class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
   OnboardingProfileRepositoryImpl(
@@ -24,16 +27,48 @@ class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
   final DocumentImageCompressor _compressor;
 
   @override
+  Future<Either<Failure, PickedDocumentImage>> compressProfilePicture(
+    PickedDocumentImage image,
+  ) async {
+    try {
+      final compressed = await _compressor.compress(image.path);
+      final sizeInBytes = await compressed.length();
+      return Right(
+        PickedDocumentImage(
+          path: compressed.path,
+          name: p.basename(compressed.path),
+          sizeInBytes: sizeInBytes,
+        ),
+      );
+    } on ImagePickException catch (e) {
+      return Left(ImagePickFailure(e.message));
+    } catch (_) {
+      return const Left(ImagePickFailure('Could not compress the image'));
+    }
+  }
+
+  @override
   Future<Either<Failure, Unit>> uploadProfilePicture(
     PickedDocumentImage image,
   ) async {
     try {
-      // Profile-picture APIs require the signed-in driver access token.
-      final token = await _requireAccessToken();
-      final compressed = await _compressor.compress(image.path);
-      final contentType = contentTypeForPath(compressed.path);
+      // Onboarding selfie APIs require the short-lived onboarding bearer.
+      final token = await _requireOnboardingToken();
+      // Prefer the already-compressed selection; compress again if needed.
+      final contentType = contentTypeForPath(image.path);
+      final File uploadFile;
+      final String uploadContentType;
 
-      if (!_isAllowedProfilePictureContentType(contentType)) {
+      if (_isAllowedProfilePictureContentType(contentType)) {
+        uploadFile = File(image.path);
+        uploadContentType = contentType;
+      } else {
+        final compressed = await _compressor.compress(image.path);
+        uploadFile = compressed;
+        uploadContentType = contentTypeForPath(compressed.path);
+      }
+
+      if (!_isAllowedProfilePictureContentType(uploadContentType)) {
         return const Left(
           ValidationFailure(
             'Only JPG, PNG, or WebP images are supported',
@@ -43,13 +78,13 @@ class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
 
       final uploadSession = await _remote.requestProfilePhotoUploadUrl(
         token: token,
-        contentType: contentType,
+        contentType: uploadContentType,
       );
 
       await _remote.uploadFileToS3(
         uploadUrl: uploadSession.uploadUrl,
-        file: compressed,
-        contentType: contentType,
+        file: uploadFile,
+        contentType: uploadContentType,
       );
 
       await _remote.completeProfilePhotoUpload(

@@ -1,7 +1,10 @@
 import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/core/storage/token_manager.dart';
+import 'package:driver_app/features/onboardings/data/datasources/document_image_compressor.dart';
+import 'package:driver_app/features/onboardings/data/utils/document_content_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/profile/data/datasources/driver_profile_remote_data_source.dart';
 import 'package:driver_app/features/profile/domain/entities/bank_account_update.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_bank_details.dart';
@@ -12,13 +15,15 @@ import 'package:driver_app/features/profile/domain/repositories/driver_profile_r
 import 'package:fpdart/fpdart.dart';
 
 class DriverProfileRepositoryImpl implements DriverProfileRepository {
-  const DriverProfileRepositoryImpl({
+  DriverProfileRepositoryImpl({
     required this.remote,
     required this.tokens,
-  });
+    DocumentImageCompressor? compressor,
+  }) : _compressor = compressor ?? DocumentImageCompressorImpl();
 
   final DriverProfileRemoteDataSource remote;
   final TokenManager tokens;
+  final DocumentImageCompressor _compressor;
 
   @override
   Future<Either<Failure, DriverPersonalInfo>> getPersonalInfo() async {
@@ -149,6 +154,61 @@ class DriverProfileRepositoryImpl implements DriverProfileRepository {
       return Left(ServerFailure(e.message));
     } on NetworkException catch (e) {
       return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, String>> uploadProfilePicture(
+    PickedDocumentImage image,
+  ) async {
+    try {
+      final accessToken = await _requireAccessToken();
+      final compressed = await _compressor.compress(image.path);
+      final contentType = contentTypeForPath(compressed.path);
+
+      if (contentType != 'image/jpeg' &&
+          contentType != 'image/png' &&
+          contentType != 'image/webp') {
+        return const Left(
+          ValidationFailure('Only JPG, PNG, or WebP images are supported'),
+        );
+      }
+
+      final sizeBytes = await compressed.length();
+      if (sizeBytes > 5 * 1024 * 1024) {
+        return const Left(
+          ValidationFailure('Image is too large. Max 5 MB'),
+        );
+      }
+
+      final session = await remote.requestProfilePictureUploadUrl(
+        accessToken: accessToken,
+        contentType: contentType,
+      );
+
+      await remote.uploadFileToS3(
+        uploadUrl: session.uploadUrl,
+        file: compressed,
+        contentType: contentType,
+      );
+
+      final url = await remote.completeProfilePictureUpload(
+        accessToken: accessToken,
+        objectKey: session.objectKey,
+      );
+      return Right(url);
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on ConflictException catch (e) {
+      return Left(ConflictFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } on ImagePickException catch (e) {
+      return Left(ImagePickFailure(e.message));
     } catch (_) {
       return const Left(ServerFailure());
     }

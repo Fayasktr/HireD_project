@@ -14,6 +14,7 @@ class AuthenticatedDriverModel extends AuthenticatedDriver {
     super.vehicleType,
     super.vehicleNumber,
     super.vehicleModel,
+    super.profileImageUrl,
   });
 
   factory AuthenticatedDriverModel.fromJson(Map<String, dynamic> json) {
@@ -33,6 +34,7 @@ class AuthenticatedDriverModel extends AuthenticatedDriver {
       vehicleType: map['vehicleType'] as String?,
       vehicleNumber: map['vehicleNumber'] as String?,
       vehicleModel: map['vehicleModel'] as String?,
+      profileImageUrl: map['profileImageUrl'] as String?,
     );
   }
 

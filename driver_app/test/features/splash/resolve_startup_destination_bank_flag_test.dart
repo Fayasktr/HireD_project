@@ -52,6 +52,14 @@ class _FakeLocal implements OnboardingLocalDataSource {
       onboardingToken = token;
 
   @override
+  Future<void> saveOnboardingSession({
+    required String onboardingToken,
+    required String refreshToken,
+  }) async {
+    this.onboardingToken = onboardingToken;
+  }
+
+  @override
   Future<void> clearOnBoardingToken() async => onboardingToken = null;
 
   @override

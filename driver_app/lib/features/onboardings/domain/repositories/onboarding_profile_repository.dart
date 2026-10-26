@@ -7,6 +7,11 @@ import 'package:fpdart/fpdart.dart';
 
 /// Saves early onboarding profile steps (photo, vehicle, location, then bank).
 abstract class OnboardingProfileRepository {
+  /// Compresses [image] to JPEG before it is stored for preview / upload.
+  Future<Either<Failure, PickedDocumentImage>> compressProfilePicture(
+    PickedDocumentImage image,
+  );
+
   /// Uploads the driver selfie and marks [didProfileUpdated] locally on success.
   Future<Either<Failure, Unit>> uploadProfilePicture(PickedDocumentImage image);
 

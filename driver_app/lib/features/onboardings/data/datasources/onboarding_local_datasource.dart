@@ -81,6 +81,16 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
       tokens.saveOnboardingToken(token);
 
   @override
+  Future<void> saveOnboardingSession({
+    required String onboardingToken,
+    required String refreshToken,
+  }) =>
+      tokens.saveOnboardingSession(
+        onboardingToken: onboardingToken,
+        refreshToken: refreshToken,
+      );
+
+  @override
   Future<String?> readOnBoardingToken() => tokens.readOnboardingToken();
 
   @override

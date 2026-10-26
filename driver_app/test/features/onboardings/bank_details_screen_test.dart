@@ -55,6 +55,12 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
       Future.value(const Left(ServerFailure('unused')));
 
   @override
+  Future<Either<Failure, PickedDocumentImage>> compressProfilePicture(
+    PickedDocumentImage image,
+  ) async =>
+      Right(image);
+
+  @override
   Future<Either<Failure, Unit>> uploadProfilePicture(
     PickedDocumentImage image,
   ) =>

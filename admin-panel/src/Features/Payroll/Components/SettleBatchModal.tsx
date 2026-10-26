@@ -26,13 +26,19 @@ function SettleBatchModalContent({
 }: SettleBatchModalProps) {
   const [notes, setNotes] = useState('')
   const [idempotencyKey, setIdempotencyKey] = useState(generateIdempotencyKey)
+  const [keyError, setKeyError] = useState<string | null>(null)
 
   const totalAmount = selectedDrivers.reduce((sum, d) => sum + d.pendingAmount, 0)
   const totalTrips = selectedDrivers.reduce((sum, d) => sum + d.eligibleTripsCount, 0)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!idempotencyKey.trim() || selectedDrivers.length === 0) return
+    if (!idempotencyKey.trim()) {
+      setKeyError('Network idempotency key is required.')
+      return
+    }
+    if (selectedDrivers.length === 0) return
+    setKeyError(null)
 
     await onConfirm({
       driverIds: selectedDrivers.map((d) => d.driverId),
@@ -111,10 +117,18 @@ function SettleBatchModalContent({
           <input
             type="text"
             value={idempotencyKey}
-            onChange={(e) => setIdempotencyKey(e.target.value)}
+            onChange={(e) => {
+              setIdempotencyKey(e.target.value)
+              if (keyError) setKeyError(null)
+            }}
             required
-            className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-xs font-mono focus:ring-1 focus:ring-primary focus:border-primary"
+            className={`w-full px-3 py-2 bg-surface border rounded-lg text-xs font-mono focus:ring-1 focus:ring-primary focus:border-primary ${
+              keyError ? 'border-danger' : 'border-border'
+            }`}
           />
+          {keyError && (
+            <p className="mt-1.5 text-xs font-medium text-danger-text">{keyError}</p>
+          )}
         </div>
 
         {/* Audit Notes */}

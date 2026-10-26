@@ -25,15 +25,17 @@ interface RejectOrderFormProps {
 const RejectOrderForm: React.FC<RejectOrderFormProps> = ({ order, onClose, onSuccess }) => {
   const [reason, setReason] = useState<string>('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [reasonError, setReasonError] = useState<string | null>(null)
   const rejectMutation = useRejectOrder()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!reason.trim() || reason.trim().length < 5) {
-      setErrorMessage('Please provide a mandatory decline reason of at least 5 characters.')
+      setReasonError('Please provide a mandatory decline reason of at least 5 characters.')
       return
     }
 
+    setReasonError(null)
     setErrorMessage(null)
     try {
       await rejectMutation.mutateAsync({
@@ -75,9 +77,14 @@ const RejectOrderForm: React.FC<RejectOrderFormProps> = ({ order, onClose, onSuc
         <Textarea
           id="rejectionReason"
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          onChange={(e) => {
+            setReason(e.target.value)
+            if (reasonError) setReasonError(null)
+            if (errorMessage) setErrorMessage(null)
+          }}
           placeholder="e.g. Heavy flatbed trailer fleet unavailable for requested oversized haul route on this date."
           rows={4}
+          error={reasonError || undefined}
           required
           autoFocus
         />

@@ -51,6 +51,17 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   const [driverSplitPercent, setDriverSplitPercent] = useState<number>(70)
   const [selectedDriverId, setSelectedDriverId] = useState<string>('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+
+  const clearFieldError = (field: string) => {
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev }
+        delete next[field]
+        return next
+      })
+    }
+  }
 
   const createTripMutation = useCreateTrip()
   const { data: driversData } = useDrivers({ status: 'ACTIVE' }, { enabled: isOpen })
@@ -74,30 +85,54 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
     e.preventDefault()
     setErrorMessage(null)
 
-    if (!clientName.trim()) {
-      setErrorMessage('Please enter the client or company name.')
+    const errors: Record<string, string> = {}
+    const trimmedClient = clientName.trim()
+    if (!trimmedClient) {
+      errors.clientName = 'Please enter the client or company name.'
+    } else if (trimmedClient.length < 2) {
+      errors.clientName = 'Client name must be at least 2 characters.'
+    }
+
+    const cleanedPhone = contactPersonPhone.replace(/\D/g, '')
+    if (!contactPersonPhone.trim() || !/^\d{10}$/.test(cleanedPhone)) {
+      errors.contactPhone = 'Please enter a valid 10-digit Indian phone number.'
+    }
+
+    if (!pickupLocation.address.trim()) {
+      errors.pickupAddress = 'Pickup address is required.'
+    } else if (pickupLocation.address.trim().length < 5) {
+      errors.pickupAddress = 'Pickup address must be at least 5 characters.'
+    }
+
+    if (!dropLocation.address.trim()) {
+      errors.dropAddress = 'Drop destination address is required.'
+    } else if (dropLocation.address.trim().length < 5) {
+      errors.dropAddress = 'Drop destination must be at least 5 characters.'
+    }
+
+    if (!tripAmount || tripAmount <= 0) {
+      errors.tripAmount = 'Trip fare amount must be greater than zero.'
+    }
+
+    if (driverSplitPercent < 0 || driverSplitPercent > 100) {
+      errors.driverSplitPercent = 'Driver split must be between 0% and 100%.'
+    }
+
+    if (billingReference.trim().length > 30) {
+      errors.billingReference = 'Billing reference must not exceed 30 characters.'
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
       return
     }
 
-    if (!contactPersonPhone.trim() || !/^\d{10}$/.test(contactPersonPhone.replace(/\D/g, ''))) {
-      setErrorMessage('Please enter a valid 10-digit Indian phone number.')
-      return
-    }
-
-    if (!pickupLocation.address.trim() || !dropLocation.address.trim()) {
-      setErrorMessage('Both pickup and dropoff addresses are required.')
-      return
-    }
-
-    if (tripAmount <= 0) {
-      setErrorMessage('Trip fare amount must be greater than zero.')
-      return
-    }
+    setFieldErrors({})
 
     try {
       await createTripMutation.mutateAsync({
-        clientName: clientName.trim(),
-        contactPersonName: contactPersonName.trim() || clientName.trim(),
+        clientName: trimmedClient,
+        contactPersonName: contactPersonName.trim() || trimmedClient,
         contactPersonPhone: contactPersonPhone.trim(),
         billingReference: billingReference.trim() || undefined,
         pickupAddress: pickupLocation.address.trim(),
@@ -154,7 +189,11 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 required
                 placeholder="e.g. Kochi Seafood Exporters / Individual Client"
                 value={clientName}
-                onChange={(e) => setClientName(e.target.value)}
+                onChange={(e) => {
+                  setClientName(e.target.value)
+                  clearFieldError('clientName')
+                }}
+                error={fieldErrors.clientName}
               />
             </div>
 
@@ -168,7 +207,11 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 required
                 placeholder="10-digit mobile (e.g. 9847112233)"
                 value={contactPersonPhone}
-                onChange={(e) => setContactPersonPhone(e.target.value)}
+                onChange={(e) => {
+                  setContactPersonPhone(e.target.value)
+                  clearFieldError('contactPhone')
+                }}
+                error={fieldErrors.contactPhone}
               />
             </div>
 
@@ -194,7 +237,11 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 type="text"
                 placeholder="e.g. 32AABCF1234F1Z5 or Cash on Delivery"
                 value={billingReference}
-                onChange={(e) => setBillingReference(e.target.value)}
+                onChange={(e) => {
+                  setBillingReference(e.target.value)
+                  clearFieldError('billingReference')
+                }}
+                error={fieldErrors.billingReference}
               />
             </div>
           </div>
@@ -212,8 +259,16 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
           <MapLocationPicker
             pickup={pickupLocation}
             drop={dropLocation}
-            onPickupChange={setPickupLocation}
-            onDropChange={setDropLocation}
+            onPickupChange={(loc) => {
+              setPickupLocation(loc)
+              clearFieldError('pickupAddress')
+            }}
+            onDropChange={(loc) => {
+              setDropLocation(loc)
+              clearFieldError('dropAddress')
+            }}
+            pickupError={fieldErrors.pickupAddress}
+            dropError={fieldErrors.dropAddress}
             pickupId="pickup-address"
             dropId="drop-address"
           />
@@ -270,7 +325,11 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 step="50"
                 required
                 value={tripAmount}
-                onChange={(e) => setTripAmount(Number(e.target.value))}
+                onChange={(e) => {
+                  setTripAmount(Number(e.target.value))
+                  clearFieldError('tripAmount')
+                }}
+                error={fieldErrors.tripAmount}
               />
             </div>
           </div>
@@ -287,7 +346,11 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 min="0"
                 max="100"
                 value={driverSplitPercent}
-                onChange={(e) => setDriverSplitPercent(Number(e.target.value))}
+                onChange={(e) => {
+                  setDriverSplitPercent(Number(e.target.value))
+                  clearFieldError('driverSplitPercent')
+                }}
+                error={fieldErrors.driverSplitPercent}
               />
               <span className="text-[10px] text-text-muted mt-1 block">
                 Platform retains: {100 - driverSplitPercent}%

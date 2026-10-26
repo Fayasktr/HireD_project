@@ -26,6 +26,8 @@ const ReassignDriverForm: React.FC<ReassignDriverFormProps> = ({ order, onClose,
   const [newDriverId, setNewDriverId] = useState<string>('')
   const [reason, setReason] = useState<string>('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [driverError, setDriverError] = useState<string | null>(null)
+  const [reasonError, setReasonError] = useState<string | null>(null)
   const reassignMutation = useReassignDriver()
   const { data: drivers = [] } = useSuggestedDrivers()
 
@@ -34,16 +36,21 @@ const ReassignDriverForm: React.FC<ReassignDriverFormProps> = ({ order, onClose,
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    let hasError = false
     if (!newDriverId) {
-      setErrorMessage('Please select a replacement driver.')
-      return
+      setDriverError('Please select a replacement driver.')
+      hasError = true
     }
 
     if (!reason.trim() || reason.trim().length < 5) {
-      setErrorMessage('A mandatory reassignment reason of at least 5 characters is required.')
-      return
+      setReasonError('A mandatory reassignment reason of at least 5 characters is required.')
+      hasError = true
     }
 
+    if (hasError) return
+
+    setDriverError(null)
+    setReasonError(null)
     setErrorMessage(null)
     try {
       const tripId = order.tripId || 'trp-current'
@@ -89,7 +96,10 @@ const ReassignDriverForm: React.FC<ReassignDriverFormProps> = ({ order, onClose,
             return (
               <div
                 key={drv.id}
-                onClick={() => setNewDriverId(drv.id)}
+                onClick={() => {
+                  setNewDriverId(drv.id)
+                  if (driverError) setDriverError(null)
+                }}
                 className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
                   isSelected
                     ? 'border-indigo-600 bg-indigo-50/60 ring-2 ring-indigo-500/20'
@@ -139,9 +149,14 @@ const ReassignDriverForm: React.FC<ReassignDriverFormProps> = ({ order, onClose,
         <Textarea
           id="reassignReason"
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          onChange={(e) => {
+            setReason(e.target.value)
+            if (reasonError) setReasonError(null)
+            if (errorMessage) setErrorMessage(null)
+          }}
           placeholder="e.g. Primary driver reported sudden vehicle mechanical issue prior to departure."
           rows={3}
+          error={reasonError || undefined}
           required
         />
         <p className="text-[11px] text-text-muted mt-1">

@@ -27,21 +27,27 @@ const AdjustFareForm: React.FC<AdjustFareFormProps> = ({ order, onClose, onSucce
   const [amount, setAmount] = useState<string>(order.fare ? String(order.fare) : '')
   const [reason, setReason] = useState<string>('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<{ amount?: string; reason?: string }>({})
   const adjustMutation = useAdjustFare()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    const errors: { amount?: string; reason?: string } = {}
     const numericAmount = parseFloat(amount)
     if (isNaN(numericAmount) || numericAmount <= 0) {
-      setErrorMessage('Please enter an adjusted fare greater than zero.')
-      return
+      errors.amount = 'Please enter an adjusted fare greater than zero.'
     }
 
     if (!reason.trim() || reason.trim().length < 5) {
-      setErrorMessage('A mandatory audit reason of at least 5 characters is required.')
+      errors.reason = 'A mandatory audit reason of at least 5 characters is required.'
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
       return
     }
 
+    setFieldErrors({})
     setErrorMessage(null)
     try {
       await adjustMutation.mutateAsync({
@@ -81,9 +87,13 @@ const AdjustFareForm: React.FC<AdjustFareFormProps> = ({ order, onClose, onSucce
             step="1"
             min="1"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => {
+              setAmount(e.target.value)
+              if (fieldErrors.amount) setFieldErrors((prev) => ({ ...prev, amount: undefined }))
+            }}
             placeholder="e.g. 16200"
             className="pl-8 text-base font-semibold"
+            error={fieldErrors.amount}
             required
             autoFocus
           />
@@ -97,9 +107,13 @@ const AdjustFareForm: React.FC<AdjustFareFormProps> = ({ order, onClose, onSucce
         <Textarea
           id="auditReason"
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          onChange={(e) => {
+            setReason(e.target.value)
+            if (fieldErrors.reason) setFieldErrors((prev) => ({ ...prev, reason: undefined }))
+          }}
           placeholder="e.g. Detention waiting charge for 3 hours loading delay at pickup warehouse depot."
           rows={3}
+          error={fieldErrors.reason}
           required
         />
         <p className="text-[11px] text-text-muted mt-1 flex items-center gap-1">

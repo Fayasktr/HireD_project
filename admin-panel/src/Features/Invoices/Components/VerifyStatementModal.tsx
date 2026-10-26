@@ -17,6 +17,7 @@ export function VerifyStatementModal({ isOpen, onClose, statement }: VerifyState
   const [action, setAction] = useState<'APPROVE' | 'REJECT'>('APPROVE')
   const [notes, setNotes] = useState('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [notesError, setNotesError] = useState<string | null>(null)
 
   const verifyMutation = useVerifyStatement()
 
@@ -41,9 +42,10 @@ export function VerifyStatementModal({ isOpen, onClose, statement }: VerifyState
     }
 
     if (action === 'REJECT' && !notes.trim()) {
-      setErrorMessage('Please provide an audit rejection reason explaining what needs revision.')
+      setNotesError('Please provide an audit rejection reason explaining what needs revision.')
       return
     }
+    setNotesError(null)
 
     verifyMutation.mutate(
       {
@@ -163,15 +165,23 @@ export function VerifyStatementModal({ isOpen, onClose, statement }: VerifyState
           </label>
           <textarea
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={(e) => {
+              setNotes(e.target.value)
+              if (notesError) setNotesError(null)
+            }}
             rows={2}
             placeholder={
               action === 'REJECT'
                 ? 'Detail the discrepancy or reason for returning this draft to the creator...'
                 : 'Audited splits and line items against partner agreement'
             }
-            className="w-full bg-page border border-border rounded-xl p-2.5 text-xs text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
+            className={`w-full bg-page border rounded-xl p-2.5 text-xs text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none ${
+              notesError ? 'border-danger' : 'border-border'
+            }`}
           />
+          {notesError && (
+            <p className="mt-1.5 text-xs font-medium text-danger-text">{notesError}</p>
+          )}
         </div>
 
         {/* Footer Buttons */}

@@ -104,6 +104,10 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
       errors.fare = 'Fare must be a positive number'
     }
 
+    if (contactPhone.trim() && !/^[6-9]\d{9}$/.test(contactPhone.trim())) {
+      errors.contactPhone = 'Please provide a valid 10-digit Indian mobile number.'
+    }
+
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
       return
@@ -425,11 +429,17 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
                 id="editContactPhone"
                 type="tel"
                 value={contactPhone}
-                onChange={(e) => setContactPhone(e.target.value)}
+                onChange={(e) => {
+                  setContactPhone(e.target.value)
+                  clearFieldError('contactPhone')
+                }}
                 placeholder="e.g. 9876543210"
-                className="pl-10"
+                className={`pl-10 ${fieldErrors.contactPhone ? 'border-rose-400 ring-1 ring-rose-400' : ''}`}
               />
             </div>
+            {fieldErrors.contactPhone && (
+              <p className="text-xs text-rose-600 mt-1">{fieldErrors.contactPhone}</p>
+            )}
           </div>
         </div>
 

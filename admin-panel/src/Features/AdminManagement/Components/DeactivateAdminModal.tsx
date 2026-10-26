@@ -19,6 +19,7 @@ interface DeactivateAdminFormProps {
 function DeactivateAdminForm({ admin, onClose }: DeactivateAdminFormProps) {
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [reasonError, setReasonError] = useState<string | null>(null)
 
   const statusMutation = useUpdateAdminStatus()
 
@@ -26,8 +27,13 @@ function DeactivateAdminForm({ admin, onClose }: DeactivateAdminFormProps) {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!reason.trim() || statusMutation.isPending) return
+    if (!reason.trim()) {
+      setReasonError('Please provide a mandatory deactivation reason.')
+      return
+    }
+    if (statusMutation.isPending) return
 
+    setReasonError(null)
     setError(null)
     statusMutation.mutate(
       {
@@ -68,7 +74,9 @@ function DeactivateAdminForm({ admin, onClose }: DeactivateAdminFormProps) {
         onChange={(e) => {
           setReason(e.target.value)
           if (error) setError(null)
+          if (reasonError) setReasonError(null)
         }}
+        error={reasonError || undefined}
         helperText="This reason will be recorded for compliance audit logs."
       />
 

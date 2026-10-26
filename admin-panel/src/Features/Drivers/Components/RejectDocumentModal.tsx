@@ -32,6 +32,7 @@ const RejectDocumentForm: React.FC<RejectDocumentFormProps> = ({
 }) => {
   const [reason, setReason] = useState<string>('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [reasonError, setReasonError] = useState<string | null>(null)
   const rejectMutation = useRejectDocument()
 
   const documentLabel = `${documentItem.documentType.replace(/_/g, ' ')} (${documentItem.side})`
@@ -40,10 +41,11 @@ const RejectDocumentForm: React.FC<RejectDocumentFormProps> = ({
     e.preventDefault()
 
     if (!reason.trim() || reason.trim().length < 5) {
-      setErrorMessage('Please provide a mandatory rejection reason of at least 5 characters.')
+      setReasonError('Please provide a mandatory rejection reason of at least 5 characters.')
       return
     }
 
+    setReasonError(null)
     setErrorMessage(null)
     try {
       await rejectMutation.mutateAsync({
@@ -98,9 +100,14 @@ const RejectDocumentForm: React.FC<RejectDocumentFormProps> = ({
         <Textarea
           id="rejectionReasonInput"
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          onChange={(e) => {
+            setReason(e.target.value)
+            if (reasonError) setReasonError(null)
+            if (errorMessage) setErrorMessage(null)
+          }}
           placeholder="e.g. Back image is blurry and QR code is unreadable. Please upload a clear scan."
           rows={3}
+          error={reasonError || undefined}
           required
           autoFocus
         />

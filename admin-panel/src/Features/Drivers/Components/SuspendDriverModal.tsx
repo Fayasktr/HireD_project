@@ -29,16 +29,18 @@ const SuspendDriverForm: React.FC<SuspendDriverFormProps> = ({
 }) => {
   const [reason, setReason] = useState<string>('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [reasonError, setReasonError] = useState<string | null>(null)
   const suspendMutation = useSuspendDriver()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
     if (!reason.trim() || reason.trim().length < 10) {
-      setErrorMessage('A mandatory suspension audit reason of at least 10 characters is required.')
+      setReasonError('A mandatory suspension audit reason of at least 10 characters is required.')
       return
     }
 
+    setReasonError(null)
     setErrorMessage(null)
     try {
       const updated = await suspendMutation.mutateAsync({
@@ -91,9 +93,14 @@ const SuspendDriverForm: React.FC<SuspendDriverFormProps> = ({
         <Textarea
           id="suspendReasonInput"
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          onChange={(e) => {
+            setReason(e.target.value)
+            if (reasonError) setReasonError(null)
+            if (errorMessage) setErrorMessage(null)
+          }}
           placeholder="e.g. Safety protocol violation reported by corporate client SPOC pending investigation."
           rows={3}
+          error={reasonError || undefined}
           required
           autoFocus
         />

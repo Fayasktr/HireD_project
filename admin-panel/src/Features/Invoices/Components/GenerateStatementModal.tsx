@@ -27,22 +27,29 @@ export function GenerateStatementModal({
   const [month, setMonth] = useState(currentMonthStr)
   const [notes, setNotes] = useState('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<{ companyId?: string; month?: string }>({})
 
   const generateMutation = useGenerateStatement()
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
+    const errors: { companyId?: string; month?: string } = {}
 
     if (!companyId) {
-      setErrorMessage('Please select a partner company.')
-      return
+      errors.companyId = 'Please select a partner company.'
     }
 
     if (!month || !/^\d{4}-\d{2}$/.test(month)) {
-      setErrorMessage('Please select a valid target month (YYYY-MM).')
+      errors.month = 'Please select a valid target month (YYYY-MM).'
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
       return
     }
+
+    setFieldErrors({})
 
     generateMutation.mutate(
       { companyId, month, notes: notes.trim() || undefined },
@@ -85,8 +92,13 @@ export function GenerateStatementModal({
             <select
               id="partner-company-select"
               value={companyId}
-              onChange={(e) => setCompanyId(e.target.value)}
-              className="w-full bg-page border border-border rounded-xl px-3 py-2 text-xs text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer"
+              onChange={(e) => {
+                setCompanyId(e.target.value)
+                if (fieldErrors.companyId) setFieldErrors((prev) => ({ ...prev, companyId: undefined }))
+              }}
+              className={`w-full bg-page border rounded-xl px-3 py-2 text-xs text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer ${
+                fieldErrors.companyId ? 'border-danger' : 'border-border'
+              }`}
             >
               {companies.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -107,9 +119,14 @@ export function GenerateStatementModal({
               id="billing-month-input"
               type="month"
               value={month}
-              onChange={(e) => setMonth(e.target.value)}
+              onChange={(e) => {
+                setMonth(e.target.value)
+                if (fieldErrors.month) setFieldErrors((prev) => ({ ...prev, month: undefined }))
+              }}
               max={currentMonthStr}
-              className="w-full bg-page border border-border rounded-xl px-3 py-2 text-xs text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              className={`w-full bg-page border rounded-xl px-3 py-2 text-xs text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all ${
+                fieldErrors.month ? 'border-danger' : 'border-border'
+              }`}
             />
           </div>
           <span className="text-[11px] text-text-muted mt-1 block">

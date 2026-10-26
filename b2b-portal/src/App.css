@@ -11,14 +11,14 @@
   justify-content: center;
   align-items: center;
   background-color: #F8FAFC;
-  background-image: linear-gradient(110deg, rgba(255, 255, 255, 0.70) 0%, rgba(248, 250, 252, 0.40) 38%, rgba(255, 255, 255, 0.08) 65%), url('/chauffeur-pickup.webp');
+  background-image: radial-gradient(ellipse 70% 70% at 20% 30%, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.62) 36%, rgba(255, 255, 255, 0.22) 58%, rgba(255, 255, 255, 0) 82%), url('/sunrise-chauffeur-pickup.webp');
   background-size: cover;
-  background-position: left 22% bottom;
+  background-position: left bottom;
   background-repeat: no-repeat;
   position: relative;
   overflow: hidden;
   /* Screen-height fit: strictly non-scrollable on desktop */
-  padding: 32px clamp(32px, 5vw, 84px);
+  padding: clamp(24px, 3.5vh, 44px) clamp(32px, 5vw, 84px);
   box-sizing: border-box;
 }
 
@@ -29,13 +29,12 @@
 .portal-grid-container {
   width: 100%;
   max-width: 1320px;
-  min-height: 620px;
-  height: auto;
-  max-height: 94vh;
+  height: 100%;
+  max-height: 100%;
   display: grid;
   grid-template-columns: minmax(480px, 1.25fr) minmax(380px, 440px);
   gap: clamp(32px, 5vw, 68px);
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   margin: 0 auto;
   background: transparent !important;
@@ -78,6 +77,10 @@
   width: 100%;
   position: relative;
   z-index: 2;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
 }
 
 .hero-header {
@@ -91,29 +94,37 @@
   width: 100%;
 }
 
-/* Brand Logo */
+/* Brand Logo: Clean transparent mark without container */
 .brand-logo-card {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #FFFFFF;
-  padding: 8px 18px;
-  border-radius: 12px;
-  border: 1px solid rgba(226, 232, 240, 0.95);
-  box-shadow: 0 4px 14px -3px rgba(15, 23, 42, 0.06);
-  margin-bottom: 24px;
+  background: transparent !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  margin-bottom: 20px;
   width: fit-content;
-  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+  transition: opacity var(--transition-fast);
 }
 
 .brand-logo-card:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 18px -4px rgba(15, 23, 42, 0.1);
+  transform: none;
+  box-shadow: none;
+  opacity: 0.9;
+}
+
+.brand-logo-img {
+  height: 34px;
+  width: auto;
+  display: block;
+  object-fit: contain;
 }
 
 .brand-logo-text {
   font-family: var(--font-heading);
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.035em;
   line-height: 1;
@@ -132,15 +143,28 @@
 /* Headings */
 .hero-heading {
   font-family: var(--font-heading);
-  font-size: clamp(34px, 3.4vw, 48px);
+  font-size: clamp(30px, 2.9vw, 42px);
   font-weight: 800;
-  line-height: 1.14;
+  line-height: 1.1;
   letter-spacing: -0.03em;
   color: #0F172A;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
+}
+
+.hero-heading-line {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.hero-br-line1 {
+  display: inline;
 }
 
 .hero-br-desktop {
+  display: inline;
+}
+
+.hero-br-line2 {
   display: inline;
 }
 
@@ -154,11 +178,11 @@
 }
 
 .hero-subheading {
-  font-size: 15px;
-  line-height: 1.5;
-  color: #475569;
-  max-width: 440px;
-  margin-bottom: 24px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #334155;
+  max-width: 420px;
+  margin-bottom: 18px;
 }
 
 /* ==========================================================================
@@ -167,10 +191,10 @@
 .hero-feature-badges {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  margin-top: 8px;
+  gap: 12px;
+  margin-top: 2px;
   width: 100%;
-  max-width: 420px;
+  max-width: 400px;
   position: relative;
   z-index: 2;
 }
@@ -178,14 +202,14 @@
 .feature-badge-row {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   background: transparent;
 }
 
 .badge-icon-circle {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
   border-radius: 50%;
   background: #F3E8FA;
   color: #6F2794;
@@ -209,16 +233,16 @@
 
 .badge-title {
   font-family: var(--font-heading);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   color: #0F172A;
-  margin: 0 0 2px;
+  margin: 0 0 1px;
   line-height: 1.25;
 }
 
 .badge-subtitle {
-  font-size: 12.5px;
-  color: #64748B;
+  font-size: 12px;
+  color: #475569;
   margin: 0;
   line-height: 1.35;
 }
@@ -230,6 +254,7 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
+  align-self: center;
   width: 100%;
 }
 
@@ -266,7 +291,19 @@
   color: #0F172A;
   letter-spacing: -0.025em;
   margin-bottom: 6px;
-  line-height: 1.2;
+  line-height: 1.25;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.card-title-logo {
+  height: 0.9em;
+  width: auto;
+  display: inline-block;
+  object-fit: contain;
+  vertical-align: middle;
 }
 
 .card-subtitle {
@@ -613,6 +650,7 @@
 /* Legal Footer */
 .card-footer {
   text-align: center;
+  margin-top: 20px;
 }
 
 .legal-disclaimer {
@@ -666,49 +704,59 @@
    RESPONSIVE MEDIA QUERIES (Redesigned for 1024px & Below)
    ========================================================================== */
 /* ==========================================================================
-   TABLET ADAPTIVE LAYOUT (768px - 1024px)
-   Supports: 1024×768 (Landscape), 900×800 (Mid-Tablet), 768×1024 (Portrait)
+   TABLET ADAPTIVE LAYOUT
+   Supports: 768px - 900px (Compact Tablet) and 901px - 1024px (Standard Tablet)
    ========================================================================== */
-@media (min-width: 768px) and (max-width: 1024px) {
 
-  /* Fluid line breaks for tablet */
+/* Mode B1: Compact Tablet (768px to 900px) */
+@media (min-width: 768px) and (max-width: 900px) {
+
+  /* Fluid line breaks for compact tablet */
   .hero-br-desktop {
     display: none !important;
   }
 
-  /* Tablet Viewport Container */
+  .hero-br-line2 {
+    display: inline;
+  }
+
+  /* Compact Tablet Viewport Container: 24px - 32px gutters */
   .portal-app-wrapper {
     min-height: 100vh;
+    min-height: 100dvh;
     height: auto;
     max-height: none;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: clamp(20px, 3vh, 32px) clamp(18px, 2.8vw, 32px);
+    padding: clamp(24px, 3vh, 32px) clamp(24px, 3.2vw, 32px);
     display: flex;
     justify-content: center;
     align-items: center;
     box-sizing: border-box;
-    background-image: linear-gradient(110deg, rgba(255, 255, 255, 0.74) 0%, rgba(248, 250, 252, 0.44) 40%, rgba(255, 255, 255, 0.10) 68%), url('/chauffeur-pickup.webp');
+    background-color: #F8FAFC;
+    background-image: radial-gradient(ellipse 75% 75% at 20% 32%, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.65) 35%, rgba(255, 255, 255, 0.25) 60%, rgba(255, 255, 255, 0) 85%), url('/tablet-hero-bg.webp');
     background-size: cover;
-    background-position: left 20% bottom;
+    background-position: left 2% bottom;
     background-repeat: no-repeat;
   }
 
-  /* Two-column responsive grid */
+  /* Two-column responsive grid: ~44% hero, ~56% login card with 24px - 28px gap */
   .portal-grid-container {
     width: 100%;
-    max-width: 980px;
-    height: auto;
-    max-height: none;
-    grid-template-columns: minmax(0, 1.08fr) minmax(320px, 390px);
-    gap: clamp(16px, 2.5vw, 32px);
-    align-items: center;
+    max-width: 860px;
+    height: 100%;
+    min-height: calc(100vh - clamp(48px, 6vh, 64px));
+    display: grid;
+    grid-template-columns: minmax(0, 44fr) minmax(310px, 56fr);
+    gap: clamp(20px, 2.8vw, 28px);
+    align-items: flex-start;
     justify-content: space-between;
     margin: 0 auto;
     padding: 0;
+    box-sizing: border-box;
   }
 
-  /* Left Column: Hero Features */
+  /* Left Column: Hero Features (Proportionally scaled for readability) */
   .hero-section {
     height: auto;
     max-height: none;
@@ -716,10 +764,12 @@
     flex-direction: column;
     justify-content: flex-start;
     align-items: flex-start;
+    align-self: flex-start;
     text-align: left;
     padding: 0;
     width: 100%;
-    max-width: 480px;
+    max-width: 360px;
+    box-sizing: border-box;
   }
 
   .hero-content {
@@ -728,6 +778,12 @@
     width: 100%;
     display: flex;
     flex-direction: column;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   .hero-header {
@@ -742,9 +798,272 @@
   }
 
   .brand-logo-card {
-    padding: 6px 14px;
-    margin-bottom: clamp(10px, 1.8vh, 16px);
+    padding: 0 !important;
+    margin-bottom: 16px;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .brand-logo-img {
+    height: 32px;
+  }
+
+  .brand-logo-text {
+    font-size: 18px;
+  }
+
+  .hero-heading {
+    font-size: clamp(22px, 2.7vw, 26px);
+    line-height: 1.16;
+    letter-spacing: -0.025em;
+    text-align: left;
+    margin-bottom: 8px;
+  }
+
+  .hero-subheading {
+    font-size: 12.5px;
+    line-height: 1.42;
+    text-align: left;
+    max-width: 320px;
+    margin-bottom: 16px;
+    color: var(--color-text-body);
+  }
+
+  /* Feature highlights adapted for compact tablet */
+  .hero-feature-badges {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 2px;
+    width: 100%;
+    max-width: 320px;
+  }
+
+  .feature-badge-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .badge-icon-circle {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    border-radius: 50%;
+    background: #F3E8FA;
+    color: #6F2794;
+  }
+
+  .badge-title {
+    font-size: 12.5px;
+    margin-bottom: 1px;
+    line-height: 1.2;
+  }
+
+  .badge-subtitle {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+
+  /* Right Column: Login Card (Constrained strictly to 100% of column, min-width: 0) */
+  .activation-card-container {
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    align-self: center;
+  }
+
+  .activation-card {
+    width: 100%;
+    min-width: 0;
+    max-width: 400px;
+    padding: 22px 20px 20px;
+    border-radius: 18px;
+    box-shadow: 0 16px 40px -8px rgba(15, 23, 42, 0.08);
+    box-sizing: border-box;
+  }
+
+  .card-header {
+    margin-bottom: 14px;
+  }
+
+  .card-title {
+    font-size: 21px;
+    letter-spacing: -0.02em;
+    margin-bottom: 3px;
+    line-height: 1.2;
+  }
+
+  .card-subtitle {
+    font-size: 12px;
+    line-height: 1.4;
+    margin-bottom: 0;
+  }
+
+  .activation-form {
+    gap: 12px;
+  }
+
+  .form-label-row {
+    margin-bottom: 4px;
+  }
+
+  .form-label {
+    font-size: 12px;
+  }
+
+  .forgot-password-link {
+    font-size: 11.5px;
+  }
+
+  .input-wrapper {
     border-radius: 10px;
+    height: 42px;
+    min-height: 42px;
+  }
+
+  .form-input {
+    height: 100%;
+    padding: 0 34px 0 36px;
+    font-size: 13.5px;
+  }
+
+  .input-prefix-icon {
+    left: 11px;
+  }
+
+  .btn {
+    height: 44px;
+    font-size: 14px;
+    border-radius: 10px;
+  }
+
+  .btn-primary {
+    margin-top: 2px;
+  }
+
+  .partner-security-notice,
+  .ui-info-notice {
+    padding: 7px 11px !important;
+    font-size: 11px !important;
+    margin-top: 10px !important;
+    margin-bottom: 10px !important;
+    border-radius: 10px !important;
+    gap: 8px !important;
+  }
+
+  .card-footer {
+    margin-top: 16px;
+  }
+
+  .legal-disclaimer {
+    font-size: 10.5px;
+    line-height: 1.4;
+  }
+}
+
+/* Mode B2: Standard Tablet & Small Desktop (901px to 1024px) */
+@media (min-width: 901px) and (max-width: 1024px) {
+
+  /* Fluid line breaks for tablet */
+  .hero-br-desktop {
+    display: none !important;
+  }
+
+  .hero-br-line2 {
+    display: inline;
+  }
+
+  /* Tablet Viewport Container */
+  .portal-app-wrapper {
+    min-height: 100vh;
+    min-height: 100dvh;
+    height: auto;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: clamp(24px, 3vh, 36px) clamp(24px, 3vw, 40px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    box-sizing: border-box;
+    background-color: #F8FAFC;
+    background-image: radial-gradient(ellipse 70% 70% at 20% 30%, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.62) 36%, rgba(255, 255, 255, 0.22) 58%, rgba(255, 255, 255, 0) 82%), url('/sunrise-chauffeur-pickup.webp');
+    background-size: cover;
+    background-position: left bottom;
+    background-repeat: no-repeat;
+  }
+
+  /* Two-column responsive grid */
+  .portal-grid-container {
+    width: 100%;
+    max-width: 980px;
+    height: 100%;
+    min-height: calc(100vh - clamp(48px, 6vh, 72px));
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(320px, 400px);
+    gap: clamp(24px, 3vw, 40px);
+    align-items: flex-start;
+    justify-content: space-between;
+    margin: 0 auto;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  /* Left Column: Hero Features */
+  .hero-section {
+    height: auto;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: flex-start;
+    align-self: flex-start;
+    text-align: left;
+    padding: 0;
+    width: 100%;
+    max-width: 480px;
+    box-sizing: border-box;
+  }
+
+  .hero-content {
+    align-items: flex-start;
+    text-align: left;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .hero-header {
+    width: 100%;
+  }
+
+  .hero-header-text {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .brand-logo-card {
+    padding: 0 !important;
+    margin-bottom: clamp(12px, 1.8vh, 18px);
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .brand-logo-img {
+    height: 30px;
   }
 
   .brand-logo-text {
@@ -752,7 +1071,7 @@
   }
 
   .hero-heading {
-    font-size: clamp(23px, 2.8vw, 30px);
+    font-size: clamp(24px, 2.8vw, 30px);
     line-height: 1.18;
     letter-spacing: -0.025em;
     text-align: left;
@@ -807,17 +1126,21 @@
   /* Right Column: Login Card */
   .activation-card-container {
     width: 100%;
+    min-width: 0;
     display: flex;
     justify-content: flex-end;
     align-items: center;
+    align-self: center;
   }
 
   .activation-card {
     width: 100%;
-    max-width: 390px;
+    min-width: 0;
+    max-width: 400px;
     padding: clamp(22px, 2.8vw, 28px) clamp(20px, 2.5vw, 26px) clamp(18px, 2.2vw, 24px);
     border-radius: 18px;
     box-shadow: 0 16px 40px -8px rgba(15, 23, 42, 0.08);
+    box-sizing: border-box;
   }
 
   .card-header {
@@ -888,7 +1211,7 @@
   }
 
   .card-footer {
-    margin-top: 2px;
+    margin-top: 16px;
   }
 
   .legal-disclaimer {
@@ -899,7 +1222,10 @@
 
 /* Reduced Motion Accessibility */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -909,28 +1235,33 @@
 
 /* ==========================================================================
    MOBILE PHONES & SMALL SCREENS (< 768px)
-   Phase 3 Implementation: Single-column, mobile-first composition
+   Phase 3 Implementation: Single-column, mobile-first composition matching Image 2
    Order:
-   1. HireD logo pill badge
-   2. Headline: “Powering smarter operations together.” (Royal Violet highlight)
-   3. Supporting description
-   4. Chauffeur and business traveller pickup illustration banner
-   5. Three compact feature highlights
+   1. HireD logo pill badge (centered)
+   2. Headline: “Powering smarter operations” / “together.” (Royal Violet highlight)
+   3. Supporting description (centered)
+   4. Standalone rounded rectangular illustration (chauffeur, car, traveler)
+   5. Three compact feature highlights (left-aligned list in centered container)
    6. Login card (Welcome, HireD Partner / Email / Password / Sign In)
    7. Secure-access notice within card
    8. Terms of Service & Privacy Policy legal links
    ========================================================================== */
 @media (max-width: 767px) {
+
   /* Hide desktop-only elements and line breaks */
   .hero-br-desktop {
     display: none !important;
+  }
+
+  .hero-br-line2 {
+    display: block !important;
   }
 
   .portal-flow-divider {
     display: none !important;
   }
 
-  /* Page Wrapper: Fluid mobile canvas with comfortable gutters */
+  /* Page Wrapper: Soft Lavender Wave background scaled to fit mobile <= 767px */
   .portal-app-wrapper {
     min-height: 100vh;
     min-height: 100dvh;
@@ -938,30 +1269,33 @@
     max-height: none;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: clamp(16px, 4vw, 24px) clamp(14px, 4vw, 20px) clamp(24px, 5vw, 36px);
+    padding: clamp(16px, 4vw, 24px) clamp(16px, 4.5vw, 24px);
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: center;
     box-sizing: border-box;
     background-color: #F8FAFC;
-    background-image: none;
+    background-image: url('/mobile-lavender-wave.webp');
+    background-size: cover;
+    background-position: center top;
+    background-repeat: no-repeat;
   }
 
-  /* Single-column main container: max-width 440px, centered */
+  /* Single-column main container: max-width 440px, vertically and horizontally centered */
   .portal-grid-container {
     display: flex;
     flex-direction: column;
     align-items: stretch;
     width: 100%;
     max-width: 440px;
-    margin: 0 auto;
-    gap: clamp(14px, 3.5vw, 20px);
+    margin: auto auto 0 auto;
+    gap: 16px;
     padding: 0;
     box-sizing: border-box;
   }
 
-  /* 1. Hero Column: Logo, Heading, Description, Illustration, Highlights */
+  /* 1. Hero Column: Center-aligned logo, heading, and description */
   .hero-section {
     display: flex;
     flex-direction: column;
@@ -980,6 +1314,13 @@
     align-items: center;
     text-align: center;
     width: 100%;
+    background: transparent;
+    border: none;
+    padding: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-radius: 0;
   }
 
   .hero-header {
@@ -997,23 +1338,29 @@
     width: 100%;
   }
 
-  /* 1. HireD Brand Logo Pill Badge */
+  /* 1. HireD Brand Logo: Center aligned without container */
   .brand-logo-card {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 6px 16px;
-    margin: 0 auto clamp(10px, 2.4vw, 14px) auto;
-    background: #FFFFFF;
-    border-radius: 9999px;
-    border: 1px solid rgba(226, 232, 240, 0.9);
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    padding: 0 !important;
+    margin: 0 auto 14px auto;
+    background: transparent !important;
+    border-radius: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .brand-logo-img {
+    height: 32px;
   }
 
   .brand-logo-text {
     font-size: 18px;
     font-weight: 800;
     letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
   }
 
   .logo-text-hire {
@@ -1024,82 +1371,81 @@
     color: #6F2794;
   }
 
-  /* 2. Hero Headline */
+  /* 2. Hero Headline: Center-aligned directly below logo */
   .hero-heading {
     font-family: var(--font-heading);
-    font-size: clamp(23px, 6.8vw, 30px);
+    font-size: clamp(26px, 7.2vw, 34px);
     font-weight: 800;
-    line-height: 1.15;
+    line-height: 1.18;
     letter-spacing: -0.025em;
     color: #0F172A;
     text-align: center;
-    margin: 0 0 clamp(6px, 1.8vw, 10px) 0;
-    max-width: 100%;
+    margin: 0 auto 8px auto;
+    max-width: 420px;
+    align-self: center;
   }
 
   .hero-heading-highlight {
     color: #6F2794;
+    background: none;
+    -webkit-background-clip: unset;
+    -webkit-text-fill-color: initial;
     font-weight: 800;
     display: inline;
   }
 
-  /* 3. Supporting Description */
+  /* 3. Supporting Description: Center-aligned below heading */
   .hero-subheading {
     font-size: clamp(12.5px, 3.4vw, 13.5px);
     line-height: 1.45;
     text-align: center;
-    color: #64748B;
+    color: #475569;
     max-width: 360px;
-    margin: 0 auto clamp(10px, 2.5vw, 14px) auto;
+    margin: 0 auto 16px auto;
+    align-self: center;
   }
 
-  /* 4. Chauffeur and Business Traveller Pickup Illustration Banner */
+  /* 4. Standalone Rounded Rectangular Airport Pickup Illustration Banner (Removed) */
   .mobile-hero-illustration {
-    display: flex !important;
-    justify-content: center;
-    align-items: center;
-    width: 100%;
-    margin: 0 auto clamp(10px, 2.5vw, 16px) auto;
-    position: static !important;
-    pointer-events: none;
+    display: none !important;
   }
 
-  .mobile-hero-fleet-img {
-    width: 100%;
-    max-width: 380px;
-    height: auto;
-    aspect-ratio: 12 / 7;
-    object-fit: cover;
-    object-position: center;
-    border-radius: 16px;
-    border: 1px solid rgba(226, 232, 240, 0.8);
-    box-shadow: 0 6px 20px -4px rgba(111, 39, 148, 0.08);
-    display: block;
-  }
-
-  /* 5. Three Compact Feature Highlights */
+  /* 5. Three Features Aligned in a Single Row */
   .hero-feature-badges {
     display: flex !important;
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    align-items: stretch;
     width: 100%;
-    max-width: 380px;
-    margin: 0 auto clamp(4px, 1.5vw, 8px) auto;
-    gap: clamp(8px, 2vw, 11px);
+    max-width: 440px;
+    margin: 0 auto 6px auto;
+    gap: 8px;
   }
 
   .feature-badge-row {
     display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
     align-items: center;
-    text-align: left;
-    gap: 12px;
+    text-align: center;
+    gap: 6px;
+    padding: 10px 6px;
+    background: rgba(255, 255, 255, 0.45);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    border-radius: 14px;
+    box-shadow: 0 4px 16px -2px rgba(111, 39, 148, 0.06);
   }
 
   .badge-icon-circle {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
     border-radius: 50%;
-    background: #F3E8FA;
+    background: rgba(243, 232, 250, 0.85);
     color: #6F2794;
     display: flex;
     align-items: center;
@@ -1110,21 +1456,25 @@
   .badge-text-box {
     display: flex;
     flex-direction: column;
+    align-items: center;
+    text-align: center;
+    width: 100%;
+    min-width: 0;
   }
 
   .badge-title {
-    font-size: 13px;
+    font-size: 11px;
     font-weight: 700;
     color: #0F172A;
-    margin: 0 0 1px 0;
-    line-height: 1.2;
+    margin: 0;
+    line-height: 1.25;
+    text-align: center;
+    white-space: normal;
+    word-break: break-word;
   }
 
   .badge-subtitle {
-    font-size: 11.5px;
-    color: #64748B;
-    margin: 0;
-    line-height: 1.3;
+    display: none !important;
   }
 
   /* 6. Login Card Container & Card */
@@ -1140,11 +1490,13 @@
   .activation-card {
     width: 100%;
     max-width: 100%;
-    background: #FFFFFF;
-    border: 1px solid rgba(226, 232, 240, 0.9);
+    background: rgba(255, 255, 255, 0.65);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.75);
     border-radius: 20px;
-    box-shadow: 0 10px 30px -4px rgba(15, 23, 42, 0.07), 0 4px 12px -2px rgba(15, 23, 42, 0.04);
-    padding: clamp(20px, 5.2vw, 26px) clamp(16px, 4.5vw, 22px) clamp(18px, 4.8vw, 24px);
+    box-shadow: 0 12px 36px -4px rgba(111, 39, 148, 0.08), 0 2px 10px -2px rgba(15, 23, 42, 0.03);
+    padding: clamp(20px, 5.2vw, 28px) clamp(16px, 4.5vw, 24px) clamp(20px, 4.8vw, 26px);
     box-sizing: border-box;
   }
 
@@ -1160,7 +1512,7 @@
 
   .card-title {
     font-family: var(--font-heading);
-    font-size: clamp(20px, 5.5vw, 23px);
+    font-size: clamp(20px, 5.5vw, 24px);
     font-weight: 800;
     color: #0F172A;
     letter-spacing: -0.025em;
@@ -1180,7 +1532,7 @@
   .activation-form {
     display: flex;
     flex-direction: column;
-    gap: clamp(12px, 3vw, 15px);
+    gap: clamp(12px, 3vw, 16px);
     width: 100%;
   }
 
@@ -1195,7 +1547,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 5px;
+    margin-bottom: 6px;
     width: 100%;
   }
 
@@ -1259,7 +1611,7 @@
     width: 100%;
     height: 100%;
     padding: 0 38px 0 38px;
-    font-size: 15px;
+    font-size: 14.5px;
     color: #0F172A;
     background: transparent;
     border: none !important;
@@ -1335,8 +1687,8 @@
     align-items: center;
     gap: 8px;
     width: 100%;
-    padding: 8px 12px;
-    margin: 12px 0 10px;
+    padding: 9px 12px;
+    margin: 14px 0 10px;
     border-radius: 10px;
     background: #FBF8FD;
     border: 1px solid #E9D5F5;
@@ -1349,13 +1701,13 @@
 
   /* 8. Terms of Service & Privacy Policy Links */
   .card-footer {
-    margin-top: 2px;
+    margin-top: 18px;
     text-align: center;
     width: 100%;
   }
 
   .legal-disclaimer {
-    font-size: 11px;
+    font-size: 11.5px;
     line-height: 1.45;
     color: #64748B;
     margin: 0;
@@ -1382,6 +1734,7 @@
     font-weight: 500;
     color: #94A3B8;
     margin-top: clamp(14px, 3vw, 20px);
+    margin-bottom: auto;
     letter-spacing: 0.02em;
     width: 100%;
   }
@@ -1392,7 +1745,7 @@
    ========================================================================== */
 @media (max-width: 360px) {
   .portal-app-wrapper {
-    padding: 12px 10px 20px;
+    padding: 12px 10px;
   }
 
   .portal-grid-container {
@@ -1400,33 +1753,32 @@
   }
 
   .hero-heading {
-    font-size: 21px;
+    font-size: 22px;
     line-height: 1.15;
+    max-width: 290px;
   }
 
   .hero-subheading {
-    font-size: 12px;
-  }
-
-  .mobile-hero-fleet-img {
-    border-radius: 12px;
+    font-size: 11.5px;
+    max-width: 250px;
   }
 
   .hero-feature-badges {
-    gap: 7px;
+    gap: 5px;
+  }
+
+  .feature-badge-row {
+    padding: 6px 2px;
+    border-radius: 10px;
   }
 
   .badge-icon-circle {
-    width: 26px;
-    height: 26px;
-    min-width: 26px;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
   }
 
   .badge-title {
-    font-size: 12px;
-  }
-
-  .badge-subtitle {
     font-size: 10.5px;
   }
 
@@ -1462,12 +1814,16 @@
 
   .partner-security-notice,
   .ui-info-notice {
-    padding: 6px 10px;
+    padding: 7px 10px;
     font-size: 10.5px;
   }
 
   .legal-disclaimer {
-    font-size: 10px;
+    font-size: 10.5px;
+  }
+
+  .card-footer {
+    margin-top: 14px;
   }
 }
 

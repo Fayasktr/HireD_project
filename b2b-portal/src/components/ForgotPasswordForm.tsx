@@ -10,14 +10,13 @@ import {
   ArrowLeft,
   CheckCircle2,
   AlertCircle,
-  KeyRound,
   ShieldCheck,
   RefreshCw,
   Clock,
   RotateCw,
   Loader2,
 } from 'lucide-react';
-import { InputField, Button, InfoNotice } from './ui';
+import { InputField, Button } from './ui';
 import { HeaderLogo } from './HeaderLogo';
 import {
   requestForgotPasswordApi,
@@ -333,12 +332,6 @@ export const ForgotPasswordForm: React.FC = () => {
               <div className="mobile-brand-logo">
                 <HeaderLogo />
               </div>
-              <div className="setup-badge-row">
-                <span className="setup-step-pill">
-                  <KeyRound size={12} className="inline mr-1" />
-                  Account Recovery
-                </span>
-              </div>
               <h2 className="card-title">Reset Password</h2>
               <p className="card-subtitle">
                 Enter your company account email address. We will send a secure single-use link to reset your credentials.
@@ -423,14 +416,6 @@ export const ForgotPasswordForm: React.FC = () => {
                 Return to Login
               </button>
             </div>
-
-            {/* Security Notice */}
-            <InfoNotice
-              icon={<ShieldCheck size={15} />}
-              className="partner-security-notice"
-            >
-              Zero-enumeration security: For your protection, confirmation is identical whether or not an active account exists.
-            </InfoNotice>
           </>
         )}
       </div>

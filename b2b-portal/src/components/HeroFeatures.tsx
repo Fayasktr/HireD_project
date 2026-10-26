@@ -33,28 +33,16 @@ export const HeroHeader: React.FC = () => {
         <HeaderLogo />
 
         <h1 className="hero-heading">
-          Powering <br className="hero-br-desktop" />
-          smarter <br className="hero-br-desktop" />
-          <span className="hero-heading-highlight">operations</span>{' '}
-          <br className="hero-br-desktop" />
-          together.
+          <span className="hero-heading-line">Powering smarter</span>
+          <br className="hero-br-line1" />
+          <span className="hero-heading-line">
+            <span className="hero-heading-highlight">operations</span> together.
+          </span>
         </h1>
 
         <p className="hero-subheading">
           Access real-time trips, manage your operations, and grow with HireD.
         </p>
-      </div>
-
-      {/* Mobile Illustration Banner (displayed on mobile viewport in natural document flow) */}
-      <div className="mobile-hero-illustration" aria-hidden="true">
-        <img
-          src="/mobile-chauffeur-pickup.webp"
-          alt="HireD executive chauffeur transport operations"
-          className="mobile-hero-fleet-img"
-          loading="eager"
-          width={720}
-          height={420}
-        />
       </div>
     </div>
   );

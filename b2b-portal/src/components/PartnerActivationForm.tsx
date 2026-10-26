@@ -12,10 +12,8 @@ import {
   ArrowRight,
   CheckCircle2,
   AlertCircle,
-  ShieldCheck,
 } from 'lucide-react';
-import { InputField, Button, InfoNotice } from './ui';
-import { HeaderLogo } from './HeaderLogo';
+import { InputField, Button } from './ui';
 import { useAuthStore } from '../store/useAuthStore';
 import { loginCompanyApi, AuthApiError } from '../services/authService';
 import { resolveCompanyName } from '../utils/companyName';
@@ -225,12 +223,11 @@ export const PartnerActivationForm: React.FC = () => {
         ) : (
           <>
             <header className="card-header">
-              <div className="mobile-brand-logo">
-                <HeaderLogo />
-              </div>
-              <h2 className="card-title">Welcome, HireD Partner</h2>
+              <h2 className="card-title">
+                Welcome, <img src="/logo.svg" alt="HireD" className="card-title-logo" /> Partner
+              </h2>
               <p className="card-subtitle">
-                Enter your credentials to access your B2B partner portal operations.
+                Enter your credentials to access your HireD partner portal operations.
               </p>
             </header>
 
@@ -295,14 +292,6 @@ export const PartnerActivationForm: React.FC = () => {
                 Sign In
               </Button>
             </form>
-
-            {/* Info Notice */}
-            <InfoNotice
-              icon={<ShieldCheck size={16} className="text-[#6F2794] shrink-0" />}
-              className="partner-security-notice"
-            >
-              Secure B2B Portal access. Authorized partner personnel only.
-            </InfoNotice>
 
             {/* Footer Legal */}
             <footer className="card-footer">

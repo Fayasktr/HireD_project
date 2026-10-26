@@ -5,10 +5,9 @@ import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
 import { SupportContactController } from '../controllers/support-contact.controller.js';
 import { supportContactSchema } from '../validations/support-contact.validation.js';
 
-export function createDriverSupportContactRouter(controller: SupportContactController): Router {
+export function createPublicSupportContactRouter(controller: SupportContactController): Router {
   const router = Router();
-  router.get('/me/support', asyncHandler(controller.getDriverSupportContact.bind(controller)));
-  router.get('/support-contact', asyncHandler(controller.getLegacySupportContact.bind(controller)));
+  router.get('/support', asyncHandler(controller.getPublicSupportContact.bind(controller)));
   return router;
 }
 

@@ -1,7 +1,7 @@
 import { env } from '../../config/env.config.js';
 import { SupportContactController } from './controllers/support-contact.controller.js';
 import { JsonSupportContactRepository } from './repositories/json-support-contact.repository.js';
-import { createAdminSupportContactRouter, createDriverSupportContactRouter } from './routes/support-contact.routes.js';
+import { createAdminSupportContactRouter, createPublicSupportContactRouter } from './routes/support-contact.routes.js';
 import { SupportContactService } from './services/support-contact.service.js';
 
 export function createSupportContactsModule() {
@@ -13,7 +13,7 @@ export function createSupportContactsModule() {
     repository,
     service,
     controller,
-    driverRouter: createDriverSupportContactRouter(controller),
+    publicRouter: createPublicSupportContactRouter(controller),
     adminRouter: createAdminSupportContactRouter(controller),
   };
 }

@@ -133,7 +133,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
 
   app.use('/api/v1/driver', createDriverAvailabilityModule().router);
   app.use('/api/v1/driver', createDriverOnlineStatusModule().router);
-  app.use('/api/v1/driver', supportContactsModule.driverRouter);
+  app.use('/api/v1', supportContactsModule.publicRouter);
   const driverTripsModule = createDriverTripsModule();
   app.use('/api/v1/driver/trips', driverTripsModule.router);
   app.use('/api/v1/drivers/me/trips', driverTripsModule.historyRouter);

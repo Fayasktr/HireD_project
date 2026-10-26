@@ -1,7 +1,8 @@
 # Driver Details API
 
-Endpoints use the signed-in driver's **access token** (not the onboarding token). They never accept a
-driver ID, so a driver cannot retrieve another driver's information.
+Driver-specific endpoints use the signed-in driver's **access token** (not the onboarding token).
+They never accept a driver ID, so a driver cannot retrieve another driver's information. The public
+company support endpoint documented below does not require authentication.
 
 Initial vehicle-capability **save during onboarding** remains
 `PUT /api/v1/driver-onboarding/profile/vehicle` with the onboarding token — see
@@ -10,7 +11,7 @@ Initial vehicle-capability **save during onboarding** remains
 Base URL: `/api/v1/driver`
 
 ```http
-Authorization: Bearer <driverAccessToken>
+Authorization: Bearer <driverAccessToken>  # protected driver endpoints only
 ```
 
 Successful responses use this envelope:
@@ -75,7 +76,7 @@ Authorization: Bearer <driverAccessToken>
 ## Help and support
 
 ```http
-GET /api/v1/driver/me/support
+GET /api/v1/support
 ```
 
 Returns the current phone, WhatsApp, and email contact channels for the driver app. No request body

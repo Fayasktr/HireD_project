@@ -227,22 +227,8 @@ the concern does not exist or is owned by a different driver.
 
 ## Get support contact
 
-Returns the configured contact details used by the app's Contact Support action. The phone number is
-configured with the backend `SUPPORT_PHONE` environment variable and is returned in E.164 format.
-
-```http
-GET /api/v1/driver/support-contact
-Authorization: Bearer <accessToken>
-```
-
-HTTP `200`:
-
-```json
-{
-  "phone": "+919847012345",
-  "email": "support@hired.example"
-}
-```
+The public company support details endpoint is `GET /api/v1/support`; it requires no access token.
+See [Driver Details API — Help and support](./driver-details.md#help-and-support) for the response.
 
 ## Start a trip
 

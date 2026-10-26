@@ -10,10 +10,10 @@ directly.
 | --- | --- | --- |
 | `GET` | `/api/v1/admin/support-contact` | Load current values into the form |
 | `PUT` | `/api/v1/admin/support-contact` | Replace all support contact values |
-| `GET` | `/api/v1/driver/me/support` | Driver app reads the current values |
+| `GET` | `/api/v1/support` | Any app reads the public company support details |
 
 Admin requests require `Authorization: Bearer <adminAccessToken>`. Only `ADMIN` and `SUPER_ADMIN`
-roles may read or update contacts. The driver support endpoint is public and does not require a token.
+roles may read or update contacts. `GET /api/v1/support` is public and does not require a token.
 
 The admin endpoints use the standard response envelope. On success, the contact values are in
 `data`:

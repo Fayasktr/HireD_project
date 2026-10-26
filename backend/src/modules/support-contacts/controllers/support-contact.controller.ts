@@ -6,7 +6,7 @@ import type { SupportContactInput } from '../validations/support-contact.validat
 export class SupportContactController {
   constructor(private readonly service: SupportContactService) {}
 
-  async getDriverSupportContact(_req: Request, res: Response): Promise<void> {
+  async getPublicSupportContact(_req: Request, res: Response): Promise<void> {
     res.status(200).json({
       success: true,
       message: 'OK',
@@ -24,8 +24,4 @@ export class SupportContactController {
     sendSuccess(res, await this.service.update(contact), 'Support contacts updated');
   }
 
-  async getLegacySupportContact(_req: Request, res: Response): Promise<void> {
-    const { phone, email } = await this.service.get();
-    res.status(200).json({ phone, email });
-  }
 }

@@ -20,6 +20,7 @@ import { createDriverOnlineStatusModule } from './modules/driver-online-status/i
 import { createDriverTripsModule } from './modules/driver-trips/index.js';
 import { createDriverWalletModule } from './modules/driver-wallet/index.js';
 import { createDriverDetailsModule } from './modules/driver-details/index.js';
+import { createSupportContactsModule } from './modules/support-contacts/index.js';
 import { createCompanyTripRequestsModule, CompanyTripRequestsModule } from './modules/company-trip-requests/index.js';
 import { createCompanyVehiclesModule, CompanyVehiclesModule } from './modules/company-vehicles/index.js';
 import { createCompanyDashboardModule, CompanyDashboardModule } from './modules/company-dashboard/index.js';
@@ -85,6 +86,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   // Request Correlation & Logging
   app.use(requestLoggerMiddleware);
   const driverDetailsModule = createDriverDetailsModule();
+  const supportContactsModule = createSupportContactsModule();
   const driverOnboardingModule = createDriverOnboardingModule(undefined, {
     profilePictureController: driverDetailsModule.controller,
   });
@@ -131,6 +133,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
 
   app.use('/api/v1/driver', createDriverAvailabilityModule().router);
   app.use('/api/v1/driver', createDriverOnlineStatusModule().router);
+  app.use('/api/v1/driver', supportContactsModule.driverRouter);
   const driverTripsModule = createDriverTripsModule();
   app.use('/api/v1/driver/trips', driverTripsModule.router);
   app.use('/api/v1/drivers/me/trips', driverTripsModule.historyRouter);
@@ -165,6 +168,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     '/api/v1/admin/admins',
     customModules.customSuperAdminManagementModule?.router ?? createSuperAdminManagementModule().router
   );
+  app.use('/api/v1/admin/support-contact', supportContactsModule.adminRouter);
 
   // Scaffolding Health Check Endpoint (Verifies Database Liveness)
   app.get('/health', async (_req: Request, res: Response) => {

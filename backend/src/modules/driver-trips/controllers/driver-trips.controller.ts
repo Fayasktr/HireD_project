@@ -1,6 +1,5 @@
 import { Request, Response } from 'express';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
-import { env } from '../../../config/env.config.js';
 import { IDriverTripsService } from '../services/driver-trips.service.js';
 import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseCreateDriverConcernRequest, parseExpenseReceiptUploadRequest, parseRaiseTripConcernRequest, parseStartSelfieUploadRequest, parseStartTripRequest, parseTripHistoryQuery, parseVerifyCloseSelfieRequest } from '../validations/driver-trips.validation.js';
 
@@ -49,10 +48,6 @@ export class DriverTripsController {
   async getConcern(req: Request, res: Response): Promise<void> {
     const concern = await this.service.getConcern(res.locals.driverId as string, parseConcernId(req.params.concernId));
     sendSuccess(res, concern, 'Concern retrieved successfully');
-  }
-
-  async getSupportContact(_req: Request, res: Response): Promise<void> {
-    res.status(200).json({ phone: env.SUPPORT_PHONE, ...(env.SUPPORT_EMAIL ? { email: env.SUPPORT_EMAIL } : {}) });
   }
 
   async requestStartSelfieUpload(req: Request, res: Response): Promise<void> {

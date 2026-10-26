@@ -101,9 +101,9 @@ ProfilePictureController _controllerWith({
   final profile = _FakeProfileRepository()
     ..uploadResult = uploadResult ?? const Right(unit);
   return ProfilePictureController(
-    pickProfilePicture: PickProfilePictureUseCase(images, profile),
-    uploadProfilePicture: UploadProfilePictureUseCase(profile),
-    resolveDriverName: ResolveProfileDriverNameUseCase(profile),
+    PickProfilePictureUseCase(images, profile),
+    UploadProfilePictureUseCase(profile),
+    ResolveProfileDriverNameUseCase(profile),
     initialDriverName: initialDriverName ?? 'Arjun',
   );
 }

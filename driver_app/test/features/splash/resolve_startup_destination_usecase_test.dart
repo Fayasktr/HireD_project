@@ -18,21 +18,19 @@ class _FakeLocal implements OnboardingLocalDataSource {
     this.loggedIn = false,
     this.onboardingToken,
     this.accessToken,
-    this.onboardingCompleted = false,
     this.profilePictureUploaded = false,
     this.vehicleSaved = false,
     this.locationSaved = false,
-    this.bankSaved = false,
   });
 
   bool loggedIn;
   String? onboardingToken;
   String? accessToken;
-  bool onboardingCompleted;
+  bool onboardingCompleted = false;
   bool profilePictureUploaded;
   bool vehicleSaved;
   bool locationSaved;
-  bool bankSaved;
+  bool bankSaved = false;
   final Map<DocumentType, bool> documents = {
     for (final type in DocumentType.values) type: false,
   };

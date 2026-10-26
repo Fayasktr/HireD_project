@@ -341,16 +341,6 @@ class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
     return token;
   }
 
-  Future<String> _requireAccessToken() async {
-    final token = await _local.readAccessToken();
-    if (token == null || token.isEmpty) {
-      throw const UnauthorizedException(
-        'Session missing. Please sign in again',
-      );
-    }
-    return token;
-  }
-
   static bool _isAllowedProfilePictureContentType(String contentType) {
     return contentType == 'image/jpeg' ||
         contentType == 'image/png' ||

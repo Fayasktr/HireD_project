@@ -93,12 +93,12 @@ class OnboardingInjector {
     );
     final profileRepository = createProfileRepository();
     return ProfilePictureController(
-      pickProfilePicture: PickProfilePictureUseCase(
+      PickProfilePictureUseCase(
         imageRepository,
         profileRepository,
       ),
-      uploadProfilePicture: UploadProfilePictureUseCase(profileRepository),
-      resolveDriverName: ResolveProfileDriverNameUseCase(profileRepository),
+      UploadProfilePictureUseCase(profileRepository),
+      ResolveProfileDriverNameUseCase(profileRepository),
       initialDriverName: initialDriverName,
     );
   }

@@ -8,15 +8,12 @@ import 'package:flutter/foundation.dart';
 
 /// Presentation state for the mandatory onboarding profile-picture step.
 class ProfilePictureController extends ChangeNotifier {
-  ProfilePictureController({
-    required PickProfilePictureUseCase pickProfilePicture,
-    required UploadProfilePictureUseCase uploadProfilePicture,
-    required ResolveProfileDriverNameUseCase resolveDriverName,
+  ProfilePictureController(
+    this._pickProfilePicture,
+    this._uploadProfilePicture,
+    this._resolveDriverName, {
     String? initialDriverName,
-  })  : _pickProfilePicture = pickProfilePicture,
-        _uploadProfilePicture = uploadProfilePicture,
-        _resolveDriverName = resolveDriverName,
-        _driverName = initialDriverName?.trim() ?? '';
+  }) : _driverName = initialDriverName?.trim() ?? '';
 
   final PickProfilePictureUseCase _pickProfilePicture;
   final UploadProfilePictureUseCase _uploadProfilePicture;

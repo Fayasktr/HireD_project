@@ -20,7 +20,6 @@ class _FakeLocal implements OnboardingLocalDataSource {
     this.accessToken,
     this.onboardingCompleted = false,
     this.bankDetailsSaved = false,
-    this.profilePictureUploaded = true,
   });
 
   bool loggedIn;
@@ -28,7 +27,7 @@ class _FakeLocal implements OnboardingLocalDataSource {
   String? accessToken;
   bool onboardingCompleted;
   bool bankDetailsSaved;
-  bool profilePictureUploaded;
+  bool profilePictureUploaded = true;
   bool vehicleSaved = false;
   bool locationSaved = false;
   final Map<DocumentType, bool> documents = {

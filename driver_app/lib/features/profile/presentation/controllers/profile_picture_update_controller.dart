@@ -7,8 +7,8 @@ import 'package:flutter/foundation.dart';
 /// Picks a selfie and uploads it via `/driver/me/profile-picture/*`.
 class ProfilePictureUpdateController extends ChangeNotifier {
   ProfilePictureUpdateController({
-    required DocumentImageRepository this._images,
-    required UpdateDriverProfilePicture this._updateProfilePicture,
+    required this._images,
+    required this._updateProfilePicture,
   });
 
   final DocumentImageRepository _images;

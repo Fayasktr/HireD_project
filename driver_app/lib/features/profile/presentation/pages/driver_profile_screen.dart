@@ -28,7 +28,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class DriverProfileScreen extends ConsumerStatefulWidget {
   const DriverProfileScreen({
     super.key,
-    ProfilePictureUpdateController? this._profilePictureController,
+    this._profilePictureController,
   });
 
   final ProfilePictureUpdateController? _profilePictureController;

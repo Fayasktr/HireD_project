@@ -30,21 +30,21 @@ const ToastMessage: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void
       aria-live="polite"
       className={`toast-card-item toast-${toast.type}`}
       style={{
-        padding: '10px 14px',
+        padding: '12px 16px',
         display: 'flex',
         alignItems: 'flex-start',
-        gap: '10px',
+        gap: '12px',
         backgroundColor: '#FFFFFF',
-        borderRadius: '10px',
+        borderRadius: '12px',
         boxShadow:
-          '0 8px 20px -4px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.05), 0 0 0 1px rgba(15, 23, 42, 0.06)',
+          '0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 4px 6px -2px rgba(15, 23, 42, 0.04), 0 0 0 1px rgba(15, 23, 42, 0.08)',
         position: 'relative',
         overflow: 'hidden',
         pointerEvents: 'auto',
       }}
     >
       <div className="toast-icon-wrap">
-        <Icon size={14} strokeWidth={2.2} />
+        <Icon size={16} strokeWidth={2.2} />
       </div>
 
       <div className="toast-body">
@@ -115,28 +115,28 @@ export const ToastContainer: React.FC = () => {
         }
         .toast-overlay-container {
           position: fixed;
-          top: 20px;
-          right: 20px;
+          top: 24px;
+          right: 24px;
           z-index: 99999;
           display: flex;
           flex-direction: column;
-          gap: 8px;
-          max-width: 360px;
+          gap: 10px;
+          max-width: 380px;
           width: calc(100vw - 32px);
           pointer-events: none;
         }
         .toast-card-item {
           animation: toast-slide-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
-        .toast-card-item.toast-success { border-left: 3.5px solid #10B981 !important; }
-        .toast-card-item.toast-error { border-left: 3.5px solid #EF4444 !important; }
-        .toast-card-item.toast-info { border-left: 3.5px solid #3B82F6 !important; }
-        .toast-card-item.toast-warning { border-left: 3.5px solid #F59E0B !important; }
+        .toast-card-item.toast-success { border-left: 4px solid #10B981 !important; }
+        .toast-card-item.toast-error { border-left: 4px solid #EF4444 !important; }
+        .toast-card-item.toast-info { border-left: 4px solid #3B82F6 !important; }
+        .toast-card-item.toast-warning { border-left: 4px solid #F59E0B !important; }
         .toast-icon-wrap {
-          width: 24px;
-          height: 24px;
-          min-width: 24px;
-          border-radius: 6px;
+          width: 26px;
+          height: 26px;
+          min-width: 26px;
+          border-radius: 7px;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -153,18 +153,18 @@ export const ToastContainer: React.FC = () => {
           padding-right: 4px;
         }
         .toast-title {
-          font-size: 12.5px;
+          font-size: 13.5px;
           font-weight: 600;
           letter-spacing: -0.1px;
           color: #0F172A;
-          margin: 0 0 1px 0;
+          margin: 0 0 2px 0;
           line-height: 1.35;
         }
         .toast-message {
-          font-size: 11.5px;
-          line-height: 1.4;
-          color: #475569;
-          font-weight: 450;
+          font-size: 12.5px;
+          line-height: 1.45;
+          color: #334155;
+          font-weight: 400;
           word-break: break-word;
           max-height: 160px;
           overflow-y: auto;

@@ -130,4 +130,30 @@ describe('Universal Toast Notification & Trimming Suite', () => {
     expect(screen.queryByText('Expiring Toast')).not.toBeInTheDocument()
     vi.useRealTimers()
   })
+
+  it('7. transforms technical error codes and HTTP errors into human-readable messages', () => {
+    render(<ToastContainer />)
+
+    act(() => {
+      // Known error code mapping
+      toast.error('CANNOT_DEACTIVATE_LAST_SUPER_ADMIN')
+    })
+    expect(
+      screen.getByText('Cannot deactivate the only remaining active Super Administrator.')
+    ).toBeInTheDocument()
+
+    act(() => {
+      // Axios status code error message
+      toast.error(new Error('Request failed with status code 400'))
+    })
+    expect(
+      screen.getByText('Invalid request. Please check the entered details and try again.')
+    ).toBeInTheDocument()
+
+    act(() => {
+      // Screaming snake case unknown error
+      toast.error('DISBURSEMENT_GATE_LOCKED')
+    })
+    expect(screen.getByText('Disbursement gate locked')).toBeInTheDocument()
+  })
 })

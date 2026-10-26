@@ -47,7 +47,10 @@ const ReassignDriverForm: React.FC<ReassignDriverFormProps> = ({ order, onClose,
       hasError = true
     }
 
-    if (hasError) return
+    if (hasError) {
+      toast.warning('Please select a replacement driver and provide a valid reason.')
+      return
+    }
 
     setDriverError(null)
     setReasonError(null)
@@ -61,7 +64,7 @@ const ReassignDriverForm: React.FC<ReassignDriverFormProps> = ({ order, onClose,
           reason: reason.trim(),
         },
       })
-      toast.success(`Driver reassigned for trip successfully`)
+      toast.edit(`Driver reassigned for trip successfully`)
       onClose()
       onSuccess?.()
     } catch (err) {

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Modal, Button, Textarea } from '@/Components/Ui'
 import { CheckCircle2, ShieldCheck } from 'lucide-react'
+import { toast } from '@/Store/UseToastStore'
 import type { DriverSettlementItem } from '../Types'
 
 interface SettleBatchModalProps {
@@ -35,9 +36,13 @@ function SettleBatchModalContent({
     e.preventDefault()
     if (!idempotencyKey.trim()) {
       setKeyError('Network idempotency key is required.')
+      toast.warning('Network idempotency key is required.')
       return
     }
-    if (selectedDrivers.length === 0) return
+    if (selectedDrivers.length === 0) {
+      toast.warning('No eligible drivers selected for disbursement.')
+      return
+    }
     setKeyError(null)
 
     await onConfirm({

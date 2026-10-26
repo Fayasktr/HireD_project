@@ -71,7 +71,10 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
       hasError = true
     }
 
-    if (hasError) return
+    if (hasError) {
+      toast.warning('Please review and correct the highlighted fields before submitting.')
+      return
+    }
 
     createAdminMutation.mutate(
       {

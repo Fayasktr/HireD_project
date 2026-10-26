@@ -37,6 +37,7 @@ const SuspendDriverForm: React.FC<SuspendDriverFormProps> = ({
 
     if (!reason.trim() || reason.trim().length < 10) {
       setReasonError('A mandatory suspension audit reason of at least 10 characters is required.')
+      toast.warning('A mandatory suspension audit reason of at least 10 characters is required.')
       return
     }
 
@@ -47,7 +48,7 @@ const SuspendDriverForm: React.FC<SuspendDriverFormProps> = ({
         driverId: driver.id,
         payload: { reason: reason.trim() },
       })
-      toast.success(`Driver ${driver.fullName || driver.driverCode} suspended successfully`)
+      toast.delete(`Driver ${driver.fullName || driver.driverCode} suspended successfully`)
       onSuccess?.(updated)
       onClose()
     } catch (err) {

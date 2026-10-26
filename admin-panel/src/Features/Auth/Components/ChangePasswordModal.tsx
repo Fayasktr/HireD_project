@@ -78,12 +78,15 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
       hasError = true
     }
 
-    if (hasError) return
+    if (hasError) {
+      toast.warning('Please review and correct the highlighted fields before submitting.')
+      return
+    }
 
     try {
       setIsSubmitting(true)
       const res = await authApi.changePassword({ currentPassword, newPassword })
-      toast.success(res.message || 'Password changed successfully.')
+      toast.edit(res.message || 'Password changed successfully.')
       setSuccessMessage(res.message || 'Password changed successfully.')
     } catch (err) {
       const apiErr = err as ApiError

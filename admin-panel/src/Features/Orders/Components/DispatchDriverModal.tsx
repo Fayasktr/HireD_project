@@ -38,6 +38,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
     e.preventDefault()
     if (!driverId) {
       setErrorMessage('Please select a driver for dispatch.')
+      toast.warning('Please select a driver for dispatch.')
       return
     }
 

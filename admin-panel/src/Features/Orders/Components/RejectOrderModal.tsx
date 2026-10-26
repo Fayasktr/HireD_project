@@ -32,6 +32,7 @@ const RejectOrderForm: React.FC<RejectOrderFormProps> = ({ order, onClose, onSuc
     e.preventDefault()
     if (!reason.trim() || reason.trim().length < 5) {
       setReasonError('Please provide a mandatory decline reason of at least 5 characters.')
+      toast.warning('Please provide a mandatory decline reason of at least 5 characters.')
       return
     }
 
@@ -42,7 +43,7 @@ const RejectOrderForm: React.FC<RejectOrderFormProps> = ({ order, onClose, onSuc
         id: order.id,
         payload: { reason: reason.trim() },
       })
-      toast.success(`Order ${order.orderCode || order.id} declined`)
+      toast.delete(`Order ${order.orderCode || order.id} declined`)
       onClose()
       onSuccess?.()
     } catch (err) {

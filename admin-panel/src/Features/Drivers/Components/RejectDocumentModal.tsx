@@ -42,6 +42,7 @@ const RejectDocumentForm: React.FC<RejectDocumentFormProps> = ({
 
     if (!reason.trim() || reason.trim().length < 5) {
       setReasonError('Please provide a mandatory rejection reason of at least 5 characters.')
+      toast.warning('Please provide a mandatory rejection reason of at least 5 characters.')
       return
     }
 
@@ -54,7 +55,7 @@ const RejectDocumentForm: React.FC<RejectDocumentFormProps> = ({
         side: documentItem.side,
         rejectionReason: reason.trim(),
       })
-      toast.success(`Document ${documentLabel} rejected`)
+      toast.delete(`Document ${documentLabel} rejected`)
       onSuccess?.()
       onClose()
     } catch (err) {

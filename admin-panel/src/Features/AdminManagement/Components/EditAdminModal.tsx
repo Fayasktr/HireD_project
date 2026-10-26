@@ -38,11 +38,13 @@ function EditAdminForm({ admin, onClose }: EditAdminFormProps) {
 
     if (!trimmedName) {
       setNameError('Full name is required')
+      toast.warning('Full name is required before saving changes.')
       return
     }
 
     if (trimmedPhone && !/^[+0-9\s\-()]{7,20}$/.test(trimmedPhone)) {
       setPhoneError('Please enter a valid phone number')
+      toast.warning('Please enter a valid phone number.')
       return
     }
 
@@ -56,7 +58,7 @@ function EditAdminForm({ admin, onClose }: EditAdminFormProps) {
       },
       {
         onSuccess: () => {
-          toast.success(`Admin ${trimmedName} updated successfully`)
+          toast.edit(`Admin ${trimmedName} updated successfully`)
           onClose()
         },
         onError: (err) => {

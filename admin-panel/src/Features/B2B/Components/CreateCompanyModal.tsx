@@ -101,6 +101,8 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
     setApiError(null)
     if (validateStep1()) {
       setStep(2)
+    } else {
+      toast.warning('Please review and correct the highlighted fields before proceeding.')
     }
   }
 
@@ -117,6 +119,7 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
         if (path) fieldErrors[path] = issue.message
       })
       setErrors(fieldErrors)
+      toast.warning('Please review and correct the highlighted fields before submitting.')
       if (
         fieldErrors.name ||
         fieldErrors.billingAddress ||

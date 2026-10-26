@@ -110,6 +110,7 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
+      toast.warning('Please review and correct the highlighted fields before submitting.')
       return
     }
 
@@ -143,7 +144,7 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
 
     try {
       await updateMutation.mutateAsync({ id: order.id, payload })
-      toast.success(`Order ${order.orderCode || order.id} updated successfully`)
+      toast.edit(`Order ${order.orderCode || order.id} updated successfully`)
       onSuccess?.()
       onClose()
     } catch (err: unknown) {

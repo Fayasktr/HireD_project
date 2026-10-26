@@ -97,7 +97,10 @@ function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) 
     e.preventDefault()
     setApiError(null)
 
-    if (!validateForm()) return
+    if (!validateForm()) {
+      toast.warning('Please review and correct the highlighted fields before submitting.')
+      return
+    }
 
     try {
       await updateCompanyMutation.mutateAsync({
@@ -110,7 +113,7 @@ function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) 
         notes: formData.notes.trim() || undefined,
         auditReason: formData.auditReason.trim() || undefined,
       })
-      toast.success(`Corporate account "${formData.name.trim()}" updated successfully`)
+      toast.edit(`Corporate account "${formData.name.trim()}" updated successfully`)
       onClose()
       onSuccess?.()
     } catch (err: unknown) {

@@ -93,7 +93,10 @@ function CommissionConfigContent({
     e.preventDefault()
     setApiError(null)
 
-    if (!validate()) return
+    if (!validate()) {
+      toast.warning('Please review and correct the split configuration fields.')
+      return
+    }
 
     try {
       await scheduleMutation.mutateAsync({
@@ -102,7 +105,7 @@ function CommissionConfigContent({
         effectiveFrom: new Date(effectiveFrom).toISOString(),
         rationale: rationale.trim(),
       })
-      toast.success(`Commercial split for "${company.name}" scheduled successfully`)
+      toast.edit(`Commercial split for "${company.name}" scheduled successfully`)
       onClose()
       onSuccess?.()
     } catch (err: unknown) {

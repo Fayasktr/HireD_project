@@ -47,6 +47,7 @@ export const SuspendCompanyModal: React.FC<SuspendCompanyModalProps> = ({
 
     if (reason.trim().length < 10) {
       setError('Please provide a mandatory justification of at least 10 characters')
+      toast.warning('Please provide a mandatory justification of at least 10 characters.')
       return
     }
 
@@ -55,11 +56,11 @@ export const SuspendCompanyModal: React.FC<SuspendCompanyModalProps> = ({
         status: targetStatus,
         reason: reason.trim(),
       })
-      toast.success(
-        isSuspending
-          ? `Corporate partner "${company.name}" suspended`
-          : `Corporate partner "${company.name}" reactivated`
-      )
+      if (isSuspending) {
+        toast.delete(`Corporate partner "${company.name}" suspended`)
+      } else {
+        toast.success(`Corporate partner "${company.name}" reactivated`)
+      }
       handleClose()
       onSuccess?.()
     } catch (err: unknown) {

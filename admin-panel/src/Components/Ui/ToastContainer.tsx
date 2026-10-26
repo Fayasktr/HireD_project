@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from 'lucide-react'
+import { CheckCircle2, AlertCircle, Info, AlertTriangle, Edit3, Trash2, X } from 'lucide-react'
 import { useToastStore, type ToastItem } from '@/Store/UseToastStore'
 
 const TOAST_ICONS = {
@@ -7,6 +7,8 @@ const TOAST_ICONS = {
   error: AlertCircle,
   info: Info,
   warning: AlertTriangle,
+  edit: Edit3,
+  delete: Trash2,
 }
 
 const ToastMessage: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }> = ({
@@ -132,6 +134,8 @@ export const ToastContainer: React.FC = () => {
         .toast-card-item.toast-error { border-left: 4px solid #EF4444 !important; }
         .toast-card-item.toast-info { border-left: 4px solid #3B82F6 !important; }
         .toast-card-item.toast-warning { border-left: 4px solid #F59E0B !important; }
+        .toast-card-item.toast-edit { border-left: 4px solid #6366F1 !important; }
+        .toast-card-item.toast-delete { border-left: 4px solid #E11D48 !important; }
         .toast-icon-wrap {
           width: 26px;
           height: 26px;
@@ -147,6 +151,8 @@ export const ToastContainer: React.FC = () => {
         .toast-error .toast-icon-wrap { background-color: #FEF2F2; color: #DC2626; }
         .toast-info .toast-icon-wrap { background-color: #EFF6FF; color: #2563EB; }
         .toast-warning .toast-icon-wrap { background-color: #FFFBEB; color: #D97706; }
+        .toast-edit .toast-icon-wrap { background-color: #EEF2FF; color: #4F46E5; }
+        .toast-delete .toast-icon-wrap { background-color: #FFF1F2; color: #BE123C; }
         .toast-body {
           flex: 1;
           min-width: 0;
@@ -202,6 +208,8 @@ export const ToastContainer: React.FC = () => {
         .toast-error .toast-progress-bar { background-color: #EF4444; }
         .toast-info .toast-progress-bar { background-color: #3B82F6; }
         .toast-warning .toast-progress-bar { background-color: #F59E0B; }
+        .toast-edit .toast-progress-bar { background-color: #6366F1; }
+        .toast-delete .toast-progress-bar { background-color: #E11D48; }
       `}</style>
       <div className="toast-overlay-container" aria-label="Notifications">
         {toasts.map((t) => (

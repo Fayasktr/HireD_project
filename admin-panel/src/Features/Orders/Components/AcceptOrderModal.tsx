@@ -50,6 +50,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
     const validationError = validateAmount(amount)
     if (validationError) {
       setAmountError(validationError)
+      toast.warning(validationError)
       return
     }
 

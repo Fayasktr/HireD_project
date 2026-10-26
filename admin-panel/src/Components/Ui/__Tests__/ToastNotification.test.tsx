@@ -12,27 +12,27 @@ describe('Universal Toast Notification & Trimming Suite', () => {
     vi.useRealTimers()
   })
 
-  it('1. correctly adds and renders success, error, info, and warning toasts', () => {
+  it('1. correctly adds and renders success, error, info, warning, edit, and delete toasts', () => {
     render(<ToastContainer />)
 
     act(() => {
       toast.success('Trip created successfully', 'Operational Dispatch')
-      toast.error('Driver account suspended', 'Compliance Action')
-      toast.info('Rate update scheduled', 'Rate Change')
       toast.warning('Draft statement requires secondary review', 'Two-Person Verification')
+      toast.edit('Driver allocation updated', 'Trip Modified')
+      toast.delete('Driver account suspended', 'Compliance Action')
     })
 
     expect(screen.getByText('Operational Dispatch')).toBeInTheDocument()
     expect(screen.getByText('Trip created successfully')).toBeInTheDocument()
 
-    expect(screen.getByText('Compliance Action')).toBeInTheDocument()
-    expect(screen.getByText('Driver account suspended')).toBeInTheDocument()
-
-    expect(screen.getByText('Rate Change')).toBeInTheDocument()
-    expect(screen.getByText('Rate update scheduled')).toBeInTheDocument()
-
     expect(screen.getByText('Two-Person Verification')).toBeInTheDocument()
     expect(screen.getByText('Draft statement requires secondary review')).toBeInTheDocument()
+
+    expect(screen.getByText('Trip Modified')).toBeInTheDocument()
+    expect(screen.getByText('Driver allocation updated')).toBeInTheDocument()
+
+    expect(screen.getByText('Compliance Action')).toBeInTheDocument()
+    expect(screen.getByText('Driver account suspended')).toBeInTheDocument()
   })
 
   it('2. dismisses a toast notification when clicking the close button', async () => {

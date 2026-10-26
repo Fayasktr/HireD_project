@@ -29,6 +29,7 @@ function DeactivateAdminForm({ admin, onClose }: DeactivateAdminFormProps) {
     e.preventDefault()
     if (!reason.trim()) {
       setReasonError('Please provide a mandatory deactivation reason.')
+      toast.warning('Please provide a mandatory deactivation reason.')
       return
     }
     if (statusMutation.isPending) return
@@ -45,7 +46,7 @@ function DeactivateAdminForm({ admin, onClose }: DeactivateAdminFormProps) {
       },
       {
         onSuccess: () => {
-          toast.success(`Admin ${admin.fullName} deactivated successfully`)
+          toast.delete(`Admin ${admin.fullName} deactivated successfully`)
           onClose()
         },
         onError: (err) => {

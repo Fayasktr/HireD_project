@@ -35,14 +35,16 @@ export function VerifyStatementModal({ isOpen, onClose, statement }: VerifyState
     setErrorMessage(null)
 
     if (action === 'APPROVE' && isCreator) {
-      setErrorMessage(
-        'Dual-admin governance violation: Creator cannot verify own statement. Two-person rule enforced.'
-      )
+      const msg = 'Dual-admin governance violation: Creator cannot verify own statement. Two-person rule enforced.'
+      setErrorMessage(msg)
+      toast.warning(msg)
       return
     }
 
     if (action === 'REJECT' && !notes.trim()) {
-      setNotesError('Please provide an audit rejection reason explaining what needs revision.')
+      const msg = 'Please provide an audit rejection reason explaining what needs revision.'
+      setNotesError(msg)
+      toast.warning(msg)
       return
     }
     setNotesError(null)
@@ -54,11 +56,11 @@ export function VerifyStatementModal({ isOpen, onClose, statement }: VerifyState
       },
       {
         onSuccess: () => {
-          toast.success(
-            action === 'APPROVE'
-              ? `Statement ${statement.statementNumber} approved and verified`
-              : `Statement ${statement.statementNumber} rejected back to draft`
-          )
+          if (action === 'APPROVE') {
+            toast.success(`Statement ${statement.statementNumber} approved and verified`)
+          } else {
+            toast.delete(`Statement ${statement.statementNumber} rejected back to draft`)
+          }
           onClose()
         },
         onError: (err: Error) => {

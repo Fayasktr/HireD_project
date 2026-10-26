@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export type ToastType = 'success' | 'error' | 'info' | 'warning'
+export type ToastType = 'success' | 'error' | 'info' | 'warning' | 'edit' | 'delete'
 
 export interface ToastItem {
   id: string
@@ -305,6 +305,38 @@ export const toast = {
 
     return useToastStore.getState().addToast({
       type: 'warning',
+      title,
+      message,
+      details,
+      duration,
+    })
+  },
+
+  edit(primary: string, secondary?: string, third?: number | Partial<ToastItem>): string {
+    const isDuration = typeof third === 'number'
+    const duration = isDuration ? third : (third as Partial<ToastItem>)?.duration ?? 5000
+    const details = typeof third === 'object' ? third?.details : undefined
+
+    const { title, message } = resolveToastContent(primary, secondary, 'Updated')
+
+    return useToastStore.getState().addToast({
+      type: 'edit',
+      title,
+      message,
+      details,
+      duration,
+    })
+  },
+
+  delete(primary: string, secondary?: string, third?: number | Partial<ToastItem>): string {
+    const isDuration = typeof third === 'number'
+    const duration = isDuration ? third : (third as Partial<ToastItem>)?.duration ?? 5000
+    const details = typeof third === 'object' ? third?.details : undefined
+
+    const { title, message } = resolveToastContent(primary, secondary, 'Deleted')
+
+    return useToastStore.getState().addToast({
+      type: 'delete',
       title,
       message,
       details,

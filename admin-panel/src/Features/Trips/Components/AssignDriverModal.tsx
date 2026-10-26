@@ -74,12 +74,14 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
 
     if (!selectedDriverId) {
       setErrorMessage('Please select a driver from the eligible roster.')
+      toast.warning('Please select a driver from the eligible roster.')
       return
     }
 
     const driver = activeDrivers.find((d) => d.id === selectedDriverId)
     if (!driver) {
       setErrorMessage('Selected driver is no longer available.')
+      toast.warning('Selected driver is no longer available.')
       return
     }
 
@@ -92,7 +94,11 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
         driverVehicleNumber: driver.vehicleNumber || undefined,
       })
 
-      toast.success(`Driver ${driver.fullName} assigned to trip successfully`)
+      if (trip.driverId) {
+        toast.edit(`Driver ${driver.fullName} reassigned to trip successfully`)
+      } else {
+        toast.success(`Driver ${driver.fullName} assigned to trip successfully`)
+      }
       onSuccess?.()
       onClose()
     } catch (err) {

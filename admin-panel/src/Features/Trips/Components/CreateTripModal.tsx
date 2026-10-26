@@ -124,6 +124,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
+      toast.warning('Please review and correct the highlighted fields before submitting.')
       return
     }
 

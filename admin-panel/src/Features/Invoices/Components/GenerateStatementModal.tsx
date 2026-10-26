@@ -46,6 +46,7 @@ export function GenerateStatementModal({
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
+      toast.warning('Please select a valid partner company and target billing month.')
       return
     }
 

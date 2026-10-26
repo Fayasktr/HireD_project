@@ -133,6 +133,7 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
       setErrorMessage('Please fill in all required fields accurately.')
+      toast.warning('Please review and correct the highlighted fields before submitting.')
       return
     }
 

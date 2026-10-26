@@ -44,6 +44,7 @@ const AdjustFareForm: React.FC<AdjustFareFormProps> = ({ order, onClose, onSucce
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
+      toast.warning('Please provide a valid adjusted fare and audit reason.')
       return
     }
 
@@ -57,7 +58,7 @@ const AdjustFareForm: React.FC<AdjustFareFormProps> = ({ order, onClose, onSucce
           reason: reason.trim(),
         },
       })
-      toast.success(`Fare for order ${order.orderCode || order.id} adjusted to ₹${numericAmount.toLocaleString('en-IN')}`)
+      toast.edit(`Fare for order ${order.orderCode || order.id} adjusted to ₹${numericAmount.toLocaleString('en-IN')}`)
       onClose()
       onSuccess?.()
     } catch (err) {

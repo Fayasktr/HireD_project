@@ -56,7 +56,7 @@ class AppDimensions {
   static const double dashLength = 6;
   static const double dashGap = 4;
   static const double removeButtonSize = 32;
-  static const double vehicleTypeTileHeight = 92;
+  static const double vehicleTypeTileHeight = 76;
   static const double vehicleTypeTileGap = 8;
   static const double vehicleTypeIconBadge = 12.8;
   static const double locationHeroSize = 56;

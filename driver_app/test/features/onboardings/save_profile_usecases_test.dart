@@ -1,8 +1,10 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_bank_details.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
+import 'package:driver_app/features/onboardings/domain/entities/fuel_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/gear_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
-import 'package:driver_app/features/onboardings/domain/entities/vehicle_details.dart';
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_profile_repository.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_operating_location_usecase.dart';
@@ -11,7 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 
 class _FakeProfileRepository implements OnboardingProfileRepository {
-  VehicleDetails? lastVehicle;
+  DriverVehicleCapabilities? lastVehicle;
   OperatingLocation? lastLocation;
   Either<Failure, Unit> vehicleResult = const Right(unit);
   Either<Failure, Unit> locationResult = const Right(unit);
@@ -43,9 +45,9 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
 
   @override
   Future<Either<Failure, Unit>> saveVehicleDetails(
-    VehicleDetails details,
+    DriverVehicleCapabilities capabilities,
   ) async {
-    lastVehicle = details;
+    lastVehicle = capabilities;
     return vehicleResult;
   }
 
@@ -92,26 +94,33 @@ void main() {
       useCase = SaveVehicleDetailsUseCase(repository);
     });
 
-    test('trims fields and omits empty vehicleModel', () async {
+    test('saves complete multi-select capabilities', () async {
       final result = await useCase(
-        const VehicleDetails(
-          vehicleType: VehicleType.suvXl,
-          vehicleNumber: '  KL-07-AB-1234  ',
-          vehicleModel: '   ',
+        const DriverVehicleCapabilities(
+          vehicleTypes: {VehicleType.car, VehicleType.traveller},
+          fuelTypes: {FuelType.electric, FuelType.fuel},
+          gearTypes: {GearType.automatic},
         ),
       );
 
       expect(result.isRight(), isTrue);
-      expect(repository.lastVehicle?.vehicleNumber, 'KL-07-AB-1234');
-      expect(repository.lastVehicle?.vehicleModel, isNull);
-      expect(repository.lastVehicle?.vehicleType.apiValue, 'SUV_XL');
+      expect(repository.lastVehicle?.vehicleTypes, {
+        VehicleType.car,
+        VehicleType.traveller,
+      });
+      expect(repository.lastVehicle?.fuelTypes, {
+        FuelType.electric,
+        FuelType.fuel,
+      });
+      expect(repository.lastVehicle?.gearTypes, {GearType.automatic});
     });
 
-    test('rejects empty vehicle number', () async {
+    test('rejects Car selections missing fuel or gear', () async {
       final result = await useCase(
-        const VehicleDetails(
-          vehicleType: VehicleType.sedan,
-          vehicleNumber: '   ',
+        const DriverVehicleCapabilities(
+          vehicleTypes: {VehicleType.car},
+          fuelTypes: {},
+          gearTypes: {GearType.manual},
         ),
       );
 
@@ -121,6 +130,20 @@ void main() {
         isA<ValidationFailure>(),
       );
       expect(repository.lastVehicle, isNull);
+    });
+
+    test('allows non-car selections without fuel or gear', () async {
+      final result = await useCase(
+        const DriverVehicleCapabilities(
+          vehicleTypes: {VehicleType.pickup},
+          fuelTypes: {},
+          gearTypes: {},
+        ),
+      );
+
+      expect(result.isRight(), isTrue);
+      expect(repository.lastVehicle?.fuelTypeApiValues, ['FUEL']);
+      expect(repository.lastVehicle?.gearTypeApiValues, ['MANUAL']);
     });
   });
 

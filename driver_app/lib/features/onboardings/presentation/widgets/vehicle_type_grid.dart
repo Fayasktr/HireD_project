@@ -3,33 +3,33 @@ import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dar
 import 'package:driver_app/features/onboardings/presentation/widgets/vehicle_type_tile.dart';
 import 'package:flutter/material.dart';
 
-/// 3-column grid of [VehicleTypeTile]s.
+/// Single-row multi-select of [VehicleTypeTile]s (Car / Pickup / Van / Traveller).
 class VehicleTypeGrid extends StatelessWidget {
   const VehicleTypeGrid({
     super.key,
     required this.selected,
-    required this.onSelected,
+    required this.onToggle,
   });
 
-  final VehicleType? selected;
-  final ValueChanged<VehicleType> onSelected;
+  final Set<VehicleType> selected;
+  final ValueChanged<VehicleType> onToggle;
 
   @override
   Widget build(BuildContext context) {
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: AppDimensions.vehicleTypeTileGap,
-      crossAxisSpacing: AppDimensions.vehicleTypeTileGap,
-      childAspectRatio: 108 / 92,
+    final types = VehicleType.selectableOnboardingTypes;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final type in VehicleType.values)
-          VehicleTypeTile(
-            type: type,
-            isSelected: selected == type,
-            onTap: () => onSelected(type),
+        for (var i = 0; i < types.length; i++) ...[
+          if (i > 0) const SizedBox(width: AppDimensions.vehicleTypeTileGap),
+          Expanded(
+            child: VehicleTypeTile(
+              type: types[i],
+              isSelected: selected.contains(types[i]),
+              onTap: () => onToggle(types[i]),
+            ),
           ),
+        ],
       ],
     );
   }

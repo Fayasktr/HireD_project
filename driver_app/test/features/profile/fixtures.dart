@@ -42,7 +42,7 @@ DriverVehicleProfile sampleVehicleProfile({
       locality: 'Kakkanad',
     ),
     vehicle: ProfileVehicle(
-      vehicleType: VehicleType.suvXl,
+      vehicleType: VehicleType.car,
       vehicleNumber: 'KL-07-AB-1234',
       vehicleModel: 'Toyota Innova Crysta',
     ),

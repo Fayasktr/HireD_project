@@ -8,9 +8,9 @@ import 'package:driver_app/features/onboardings/data/datasources/onboarding_remo
 import 'package:driver_app/features/onboardings/data/models/driver_bank_account_model.dart';
 import 'package:driver_app/features/onboardings/data/utils/document_content_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_bank_details.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
-import 'package:driver_app/features/onboardings/domain/entities/vehicle_details.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_profile_repository.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:path/path.dart' as p;
@@ -133,15 +133,15 @@ class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
 
   @override
   Future<Either<Failure, Unit>> saveVehicleDetails(
-    VehicleDetails details,
+    DriverVehicleCapabilities capabilities,
   ) async {
     try {
       final token = await _requireOnboardingToken();
       await _remote.saveVehicleDetails(
         token: token,
-        vehicleType: details.vehicleType.apiValue,
-        vehicleNumber: details.vehicleNumber,
-        vehicleModel: details.vehicleModel,
+        vehicleTypes: capabilities.vehicleTypeApiValues,
+        fuelTypes: capabilities.fuelTypeApiValues,
+        gearTypes: capabilities.gearTypeApiValues,
       );
       await _local.setVehicleDetailsSaved(value: true);
       return const Right(unit);

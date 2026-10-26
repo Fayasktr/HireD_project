@@ -2,9 +2,10 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
+import 'package:driver_app/features/onboardings/presentation/navigation/cancel_onboarding.dart';
 import 'package:flutter/material.dart';
 
-/// App bar used by early onboarding steps: back chevron + "Step n of N".
+/// App bar used by early onboarding steps: back, cancel, and "Step n of N".
 class OnboardingStepAppBar extends StatelessWidget
     implements PreferredSizeWidget {
   const OnboardingStepAppBar({
@@ -32,6 +33,16 @@ class OnboardingStepAppBar extends StatelessWidget
         ),
       ),
       actions: [
+        TextButton(
+          onPressed: () => confirmCancelOnboarding(context),
+          child: Text(
+            OnboardingStrings.cancelLabel,
+            style: AppTextStyles.bodySmall(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.only(right: AppDimensions.screenPaddingH),
           child: Center(

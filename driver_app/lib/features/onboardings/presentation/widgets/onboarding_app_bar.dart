@@ -2,10 +2,12 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_assets.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
+import 'package:driver_app/features/onboardings/presentation/navigation/cancel_onboarding.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-/// App bar shared by all onboarding screens: tonal back button + [title].
+/// App bar shared by document/consent/bank screens: back, [title], cancel.
 class OnboardingAppBar extends StatelessWidget implements PreferredSizeWidget {
   const OnboardingAppBar({super.key, required this.title});
 
@@ -35,6 +37,18 @@ class OnboardingAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
         ],
       ),
+      actions: [
+        TextButton(
+          onPressed: () => confirmCancelOnboarding(context),
+          child: Text(
+            OnboardingStrings.cancelLabel,
+            style: AppTextStyles.bodySmall(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

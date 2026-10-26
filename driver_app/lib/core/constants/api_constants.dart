@@ -30,7 +30,13 @@ class ApiConstants {
 
   static const String driverOnboarding = '/driver-onboarding';
 
-  /// `PUT /driver-onboarding/profile/vehicle`
+  /// Vehicle capabilities under `/driver-onboarding/profile/vehicle`.
+  ///
+  /// - `PUT` — save full capability set (implemented)
+  /// - `GET` — read capabilities for prefill (documented, not wired yet)
+  /// - `PATCH` — partial update (documented, not wired yet)
+  ///
+  /// See `lib/features/onboardings/vehicle_capabilities_api_doc.md`.
   static const String onboardingVehicle = '$driverOnboarding/profile/vehicle';
 
   /// `PUT /driver-onboarding/profile/location`

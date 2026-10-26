@@ -37,11 +37,12 @@ abstract class OnboardingRemoteDataSource {
 
   Future<void> submitOnboarding({required String token});
 
+  /// `PUT /driver-onboarding/profile/vehicle` — full vehicle-capabilities save.
   Future<void> saveVehicleDetails({
     required String token,
-    required String vehicleType,
-    required String vehicleNumber,
-    String? vehicleModel,
+    required List<String> vehicleTypes,
+    required List<String> fuelTypes,
+    required List<String> gearTypes,
   });
 
   Future<void> saveOperatingLocation({
@@ -204,22 +205,20 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
   @override
   Future<void> saveVehicleDetails({
     required String token,
-    required String vehicleType,
-    required String vehicleNumber,
-    String? vehicleModel,
+    required List<String> vehicleTypes,
+    required List<String> fuelTypes,
+    required List<String> gearTypes,
   }) async {
-    final body = <String, dynamic>{
-      'vehicleType': vehicleType,
-      'vehicleNumber': vehicleNumber,
-    };
-    if (vehicleModel != null) body['vehicleModel'] = vehicleModel;
-
     await _sendJson(
       method: 'PUT',
       path: ApiConstants.onboardingVehicle,
       token: token,
-      body: body,
-      fallbackMessage: 'Failed to save vehicle details',
+      body: {
+        'vehicleTypes': vehicleTypes,
+        'fuelTypes': fuelTypes,
+        'gearTypes': gearTypes,
+      },
+      fallbackMessage: 'Failed to save vehicle capabilities',
     );
   }
 

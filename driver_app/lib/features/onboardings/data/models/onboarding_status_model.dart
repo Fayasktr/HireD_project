@@ -80,9 +80,30 @@ class OnboardingStatusModel {
 
   static VehicleType _parseVehicleType(String? raw) {
     final value = (raw ?? '').toUpperCase();
-    return VehicleType.values.firstWhere(
-      (t) => t.apiValue == value,
-      orElse: () => VehicleType.sedan,
-    );
+    // Legacy body-style values map onto the new business categories.
+    switch (value) {
+      case 'HATCHBACK':
+      case 'SEDAN':
+      case 'SUV_XL':
+      case 'LUXURY':
+      case 'CAR':
+        return VehicleType.car;
+      case 'PICKUP':
+        return VehicleType.pickup;
+      case 'VAN':
+        return VehicleType.van;
+      case 'TRAVELLER':
+        return VehicleType.traveller;
+      case 'LORRY':
+      case 'TRUCK':
+        return VehicleType.lorry;
+      case 'BUS':
+        return VehicleType.bus;
+      default:
+        return VehicleType.values.firstWhere(
+          (t) => t.apiValue == value,
+          orElse: () => VehicleType.car,
+        );
+    }
   }
 }

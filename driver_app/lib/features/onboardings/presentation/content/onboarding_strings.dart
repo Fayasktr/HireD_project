@@ -18,13 +18,31 @@ class OnboardingStrings {
   static const String doneLabel = 'Done';
   static const String optionalLabel = '(optional)';
 
+  static const String cancelLabel = 'Cancel';
+  static const String cancelOnboardingTitle = 'Cancel onboarding?';
+  static const String cancelOnboardingMessage =
+      'Your progress on this device will be cleared and you will return to '
+      'sign in. You can continue later by signing in again.';
+  static const String cancelKeepGoing = 'Keep going';
+  static const String cancelConfirm = 'Yes, cancel';
+
   static String stepLabel(int step, int total) => 'Step $step of $total';
 
-  // Vehicle details
-  static const String vehicleTitle = 'Your vehicle';
+  // Vehicle capabilities (what the driver can drive)
+  static const String vehicleTitle = 'What can you drive?';
   static const String vehicleSubtitle =
-      'Tell us which vehicle you drive so HireD can assign suitable trips.';
-  static const String vehicleTypeLabel = 'Vehicle type';
+      'Select every vehicle type you can drive. If you choose Car, tell us '
+      'which fuel and gear options you handle — HireD uses this to match trips.';
+
+  static const String vehicleTypeLabel = 'Vehicle types';
+  static const String vehicleTypeHint =
+      'You can select more than one.';
+  static const String fuelTypeLabel = 'Fuel type';
+  static const String fuelTypeHint =
+      'Select electric, fuel, or both.';
+  static const String gearTypeLabel = 'Gear type';
+  static const String gearTypeHint =
+      'Select manual, automatic, or both.';
   static const String vehicleNumberLabel = 'Vehicle number';
   static const String vehicleNumberHint = 'KL-07-AB-1234';
   static const String vehicleNumberHelper =
@@ -33,8 +51,10 @@ class OnboardingStrings {
   static const String vehicleModelHint = 'Toyota Innova Crysta';
   static const String vehicleWhyTitle = 'Why do we need this?';
   static const String vehicleWhyMessage =
-      'Vehicle information helps administrators assign suitable trips to the '
-      'correct drivers.';
+      'HireD owns the fleet. Knowing what you can drive lets admins assign '
+      'the right trips to you.';
+  static const String vehicleCapabilitiesRequired =
+      'Please select at least one option in every section before continuing.';
 
   // Operating location
   static const String locationTitle = 'Where do you want to drive?';

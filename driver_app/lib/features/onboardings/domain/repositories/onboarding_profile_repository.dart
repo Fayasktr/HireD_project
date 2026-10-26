@@ -1,11 +1,11 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_bank_details.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
-import 'package:driver_app/features/onboardings/domain/entities/vehicle_details.dart';
 import 'package:fpdart/fpdart.dart';
 
-/// Saves early onboarding profile steps (photo, vehicle, location, then bank).
+/// Saves early onboarding profile steps (photo, vehicle capabilities, location, then bank).
 abstract class OnboardingProfileRepository {
   /// Compresses [image] to JPEG before it is stored for preview / upload.
   Future<Either<Failure, PickedDocumentImage>> compressProfilePicture(
@@ -22,7 +22,9 @@ abstract class OnboardingProfileRepository {
   /// Best-effort name for avatar initials (status API / local cache).
   Future<String?> readDriverName();
 
-  Future<Either<Failure, Unit>> saveVehicleDetails(VehicleDetails details);
+  Future<Either<Failure, Unit>> saveVehicleDetails(
+    DriverVehicleCapabilities capabilities,
+  );
 
   Future<Either<Failure, Unit>> saveOperatingLocation(OperatingLocation location);
 

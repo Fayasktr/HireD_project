@@ -2,7 +2,7 @@ import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_bank_details.dart';
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
-import 'package:driver_app/features/onboardings/domain/entities/vehicle_details.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_profile_repository.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/upload_profile_picture_usecase.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,7 +42,9 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
   Future<String?> readDriverName() async => 'Driver';
 
   @override
-  Future<Either<Failure, Unit>> saveVehicleDetails(VehicleDetails details) =>
+  Future<Either<Failure, Unit>> saveVehicleDetails(
+    DriverVehicleCapabilities capabilities,
+  ) =>
       Future.value(const Right(unit));
 
   @override

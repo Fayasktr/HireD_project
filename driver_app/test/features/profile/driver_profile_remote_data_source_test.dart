@@ -197,7 +197,7 @@ void main() {
                 'locality': 'Kakkanad',
               },
               'vehicle': {
-                'vehicleType': 'SUV_XL',
+                'vehicleType': 'CAR',
                 'vehicleNumber': 'KL-07-AB-1234',
                 'vehicleModel': 'Toyota Innova Crysta',
               },
@@ -212,7 +212,7 @@ void main() {
           .getVehicleProfile(accessToken: 'token-1');
 
       expect(profile.location.district, 'Ernakulam');
-      expect(profile.vehicle.vehicleType, VehicleType.suvXl);
+      expect(profile.vehicle.vehicleType, VehicleType.car);
       expect(profile.vehicle.vehicleNumber, 'KL-07-AB-1234');
       expect(captured!.url.path, endsWith('/driver/me/vehicle'));
     });

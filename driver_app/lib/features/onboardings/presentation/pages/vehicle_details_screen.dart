@@ -1,7 +1,9 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
-import 'package:driver_app/features/onboardings/domain/entities/vehicle_details.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
+import 'package:driver_app/features/onboardings/domain/entities/fuel_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/gear_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_vehicle_details_usecase.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
@@ -14,17 +16,24 @@ import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:driver_app/shared/widgets/step_progress_bar.dart';
 import 'package:flutter/material.dart';
 
-/// Vehicle types + plate/model form — after the profile selfie step.
+/// Multi-select vehicle capabilities — after the profile selfie step.
+///
+/// Fuel and gear choices appear only when Car is selected (alone or with
+/// other types). Non-car selections default to fuel + manual for the API.
 class VehicleDetailsScreen extends StatefulWidget {
   const VehicleDetailsScreen({
     super.key,
     this.currentStep = 3,
     this.totalSteps = AppDimensions.onboardingTotalSteps,
+    this.saveVehicleDetails,
     this.skipProfilePictureGate = false,
   });
 
   final int currentStep;
   final int totalSteps;
+
+  /// Injectable for widget tests; production uses [OnboardingInjector].
+  final SaveVehicleDetailsUseCase? saveVehicleDetails;
 
   /// When false (default), redirects to [ProfilePictureScreen] if the selfie
   /// flag is not set — keeps OTP → profile without editing authentication.
@@ -36,26 +45,28 @@ class VehicleDetailsScreen extends StatefulWidget {
 
 class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
   late final SaveVehicleDetailsUseCase _saveVehicleDetails;
-  VehicleType? _selectedType;
-  final _numberController = TextEditingController();
-  final _modelController = TextEditingController();
+  final Set<VehicleType> _vehicleTypes = {};
+  final Set<FuelType> _fuelTypes = {};
+  final Set<GearType> _gearTypes = {};
   bool _isSaving = false;
   bool _checkingProfileGate = true;
 
   double get _progress =>
       widget.currentStep.clamp(1, widget.totalSteps) / widget.totalSteps;
 
-  bool get _canContinue =>
-      !_isSaving &&
-      _selectedType != null &&
-      _numberController.text.trim().length >= 4;
+  DriverVehicleCapabilities get _capabilities => DriverVehicleCapabilities(
+        vehicleTypes: Set.unmodifiable(_vehicleTypes),
+        fuelTypes: Set.unmodifiable(_fuelTypes),
+        gearTypes: Set.unmodifiable(_gearTypes),
+      );
+
+  bool get _canContinue => !_isSaving && _capabilities.isComplete;
 
   @override
   void initState() {
     super.initState();
-    _saveVehicleDetails = OnboardingInjector.createSaveVehicleDetailsUseCase();
-    _numberController.addListener(_onFieldChanged);
-    _modelController.addListener(_onFieldChanged);
+    _saveVehicleDetails = widget.saveVehicleDetails ??
+        OnboardingInjector.createSaveVehicleDetailsUseCase();
     WidgetsBinding.instance.addPostFrameCallback((_) => _ensureProfilePicture());
   }
 
@@ -82,28 +93,47 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
     setState(() => _checkingProfileGate = false);
   }
 
-  @override
-  void dispose() {
-    _numberController.dispose();
-    _modelController.dispose();
-    super.dispose();
+  void _toggleVehicleType(VehicleType type) {
+    setState(() {
+      if (!_vehicleTypes.add(type)) {
+        _vehicleTypes.remove(type);
+      }
+      // Fuel / gear only apply to Car — drop stale picks when Car is off.
+      if (!_vehicleTypes.contains(VehicleType.car)) {
+        _fuelTypes.clear();
+        _gearTypes.clear();
+      }
+    });
   }
 
-  void _onFieldChanged() => setState(() {});
+  void _toggleFuelType(FuelType type) {
+    setState(() {
+      if (!_fuelTypes.add(type)) {
+        _fuelTypes.remove(type);
+      }
+    });
+  }
+
+  void _toggleGearType(GearType type) {
+    setState(() {
+      if (!_gearTypes.add(type)) {
+        _gearTypes.remove(type);
+      }
+    });
+  }
 
   Future<void> _onContinue() async {
-    final type = _selectedType;
-    if (type == null || _isSaving) return;
+    if (!_canContinue) {
+      AppSnackBar.error(
+        context,
+        OnboardingStrings.vehicleCapabilitiesRequired,
+      );
+      return;
+    }
 
     setState(() => _isSaving = true);
 
-    final outcome = await _saveVehicleDetails(
-      VehicleDetails(
-        vehicleType: type,
-        vehicleNumber: _numberController.text,
-        vehicleModel: _modelController.text,
-      ),
-    );
+    final outcome = await _saveVehicleDetails(_capabilities);
 
     if (!mounted) return;
     setState(() => _isSaving = false);
@@ -144,11 +174,12 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
           StepProgressBar(progress: _progress),
           Expanded(
             child: VehicleDetailsBody(
-              selectedType: _selectedType,
-              onTypeSelected: (type) => setState(() => _selectedType = type),
-              numberController: _numberController,
-              modelController: _modelController,
-              onChanged: _onFieldChanged,
+              selectedVehicleTypes: _vehicleTypes,
+              selectedFuelTypes: _fuelTypes,
+              selectedGearTypes: _gearTypes,
+              onToggleVehicleType: _toggleVehicleType,
+              onToggleFuelType: _toggleFuelType,
+              onToggleGearType: _toggleGearType,
             ),
           ),
           PrimaryBottomBar(

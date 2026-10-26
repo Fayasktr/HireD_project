@@ -13,7 +13,7 @@ directly.
 | `GET` | `/api/v1/driver/me/support` | Driver app reads the current values |
 
 Admin requests require `Authorization: Bearer <adminAccessToken>`. Only `ADMIN` and `SUPER_ADMIN`
-roles may read or update contacts. Driver requests use the driver's access token.
+roles may read or update contacts. The driver support endpoint is public and does not require a token.
 
 The admin endpoints use the standard response envelope. On success, the contact values are in
 `data`:

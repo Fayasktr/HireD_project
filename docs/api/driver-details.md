@@ -76,11 +76,11 @@ Authorization: Bearer <driverAccessToken>
 
 ```http
 GET /api/v1/driver/me/support
-Authorization: Bearer <driverAccessToken>
 ```
 
 Returns the current phone, WhatsApp, and email contact channels for the driver app. No request body
-or query parameters are used.
+or query parameters are used. This company support information is public and does not require an
+access token.
 
 ```json
 {
@@ -95,8 +95,7 @@ or query parameters are used.
 }
 ```
 
-Returns `401` when the access token is missing or invalid and `404` when the JSON configuration file
-is missing.
+Returns `404` when the JSON configuration file is missing.
 
 ### Admin portal integration
 

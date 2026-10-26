@@ -1,4 +1,4 @@
-// ==============================================================================
+﻿// ==============================================================================
 // Shared Development Database Seeder
 // Seeds idempotent realistic data for local development & manual endpoint verification
 // ==============================================================================
@@ -50,7 +50,10 @@ function orderCode(n: number): string {
 async function ensureDriver(
   input: {
     driverCode: string; name: string; phone: string; district: string;
-    vehicleType: string; vehicleNumber: string; vehicleModel: string; status: DriverStatus;
+    vehicleTypes: Array<'CAR' | 'PICKUP' | 'VAN' | 'TRAVELLER'>;
+    fuelTypes: Array<'ELECTRIC' | 'FUEL'>;
+    gearTypes: Array<'MANUAL' | 'AUTOMATIC'>;
+    status: DriverStatus;
   },
   passwordHash: string
 ) {
@@ -83,9 +86,9 @@ async function ensureDriver(
       phone: input.phone,
       passwordHash,
       district: input.district,
-      vehicleType: input.vehicleType,
-      vehicleNumber: input.vehicleNumber,
-      vehicleModel: input.vehicleModel,
+      vehicleTypes: input.vehicleTypes,
+      fuelTypes: input.fuelTypes,
+      gearTypes: input.gearTypes,
       status: input.status,
     },
   });
@@ -220,12 +223,12 @@ async function main() {
   })));
 
   const demoDrivers = [
-    { driverCode: driverCode(1), name: 'Aarav Sharma', phone: '+919900000001', district: 'Bengaluru Urban', vehicleType: 'Sedan', vehicleNumber: 'KA-01-AB-1001', vehicleModel: 'Maruti Dzire', status: DriverStatus.ACTIVE },
-    { driverCode: driverCode(2), name: 'Vihaan Verma', phone: '+919900000002', district: 'Bengaluru Urban', vehicleType: 'SUV', vehicleNumber: 'KA-01-AB-1002', vehicleModel: 'Toyota Innova', status: DriverStatus.ACTIVE },
-    { driverCode: driverCode(3), name: 'Aditya Nair', phone: '+919900000003', district: 'Bengaluru Urban', vehicleType: 'Mini Truck', vehicleNumber: 'KA-01-AB-1003', vehicleModel: 'Tata Ace', status: DriverStatus.ACTIVE },
-    { driverCode: driverCode(4), name: 'Sai Krishna', phone: '+919900000004', district: 'Bengaluru Rural', vehicleType: 'Sedan', vehicleNumber: 'KA-01-AB-1004', vehicleModel: 'Hyundai Aura', status: DriverStatus.ACTIVE },
-    { driverCode: driverCode(5), name: 'Mohammed Riyas', phone: '+919900000005', district: 'Bengaluru Urban', vehicleType: 'Hatchback', vehicleNumber: 'KA-01-AB-1005', vehicleModel: 'Maruti WagonR', status: DriverStatus.PENDING_ONBOARDING },
-    { driverCode: driverCode(6), name: 'Rohan Joshi', phone: '+919900000006', district: 'Bengaluru Urban', vehicleType: 'SUV', vehicleNumber: 'KA-01-AB-1006', vehicleModel: 'Mahindra XUV700', status: DriverStatus.SUSPENDED },
+    { driverCode: driverCode(1), name: 'Aarav Sharma', phone: '+919900000001', district: 'Bengaluru Urban', vehicleTypes: ['CAR'], fuelTypes: ['FUEL'], gearTypes: ['MANUAL'], status: DriverStatus.ACTIVE },
+    { driverCode: driverCode(2), name: 'Vihaan Verma', phone: '+919900000002', district: 'Bengaluru Urban', vehicleTypes: ['CAR'], fuelTypes: ['FUEL'], gearTypes: ['AUTOMATIC'], status: DriverStatus.ACTIVE },
+    { driverCode: driverCode(3), name: 'Aditya Nair', phone: '+919900000003', district: 'Bengaluru Urban', vehicleTypes: ['PICKUP'], fuelTypes: ['FUEL'], gearTypes: ['MANUAL'], status: DriverStatus.ACTIVE },
+    { driverCode: driverCode(4), name: 'Sai Krishna', phone: '+919900000004', district: 'Bengaluru Rural', vehicleTypes: ['CAR'], fuelTypes: ['FUEL'], gearTypes: ['MANUAL'], status: DriverStatus.ACTIVE },
+    { driverCode: driverCode(5), name: 'Mohammed Riyas', phone: '+919900000005', district: 'Bengaluru Urban', vehicleTypes: ['VAN'], fuelTypes: ['FUEL'], gearTypes: ['MANUAL'], status: DriverStatus.PENDING_ONBOARDING },
+    { driverCode: driverCode(6), name: 'Rohan Joshi', phone: '+919900000006', district: 'Bengaluru Urban', vehicleTypes: ['CAR'], fuelTypes: ['FUEL'], gearTypes: ['MANUAL'], status: DriverStatus.SUSPENDED },
   ];
 
   const [driver1, driver2, driver3] = await Promise.all(demoDrivers.map((driver) => ensureDriver(driver, passwordHash)));
@@ -308,7 +311,7 @@ async function main() {
     scheduledAt: new Date(now.getTime() + 10 * 60 * 60_000),
     pickupAddress: 'Koramangala 5th Block, Bengaluru', pickupLatitude: 12.9352, pickupLongitude: 77.6245,
     dropAddress: 'Electronic City Phase 1, Bengaluru', dropLatitude: 12.8399, dropLongitude: 77.677,
-    vehicleNeeded: driver2.vehicleType ?? 'CAR', contactName: 'B2B Assigned Contact', contactPhone: '+919900000103',
+    vehicleNeeded: 'SUV', contactName: 'B2B Assigned Contact', contactPhone: '+919900000103',
     notes: 'Accepted and assigned for B2B assignment-response testing.', distanceKm: 21.8, etaMinutes: 55,
   });
   await prisma.trip.upsert({
@@ -318,7 +321,7 @@ async function main() {
       status: TripStatus.ASSIGNED, scheduledAt: b2bAssignedOrder.scheduledAt ?? new Date(now.getTime() + 10 * 60 * 60_000),
       pickupLatitude: 12.9352, pickupLongitude: 77.6245, destinationLatitude: 12.8399, destinationLongitude: 77.677,
       pickupAddress: 'Koramangala 5th Block, Bengaluru', dropAddress: 'Electronic City Phase 1, Bengaluru',
-      routeShortLabel: 'Koramangala → Electronic City', company: company.companyName, vehicleNeeded: driver2.vehicleType ?? 'CAR',
+      routeShortLabel: 'Koramangala → Electronic City', company: company.companyName, vehicleNeeded: 'SUV',
       distanceKm: 21.8, etaMinutes: 55, contactName: 'B2B Assigned Contact', contactPhone: '+919900000103',
       contactCompanyLabel: company.companyName, notes: 'B2B assignment seed trip.', dropOtp: '246810',
     },

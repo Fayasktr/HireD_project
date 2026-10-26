@@ -58,8 +58,11 @@ export class PrismaAdminExpensesRepository implements IAdminExpensesRepository {
             driverCode: record.driver.driverCode,
             fullName: record.driver.fullName,
             phone: record.driver.phone,
-            vehicleType: record.driver.vehicleType ?? null,
-            vehicleNumber: record.driver.vehicleNumber ?? null,
+            vehicleType:
+              record.driver.vehicleTypes?.length > 0
+                ? record.driver.vehicleTypes.join(', ')
+                : null,
+            vehicleNumber: null,
           }
         : undefined,
       reviewer: record.reviewer
@@ -95,8 +98,9 @@ export class PrismaAdminExpensesRepository implements IAdminExpensesRepository {
             driverCode: true,
             fullName: true,
             phone: true,
-            vehicleType: true,
-            vehicleNumber: true,
+            vehicleTypes: true,
+            fuelTypes: true,
+            gearTypes: true,
           },
         },
         reviewer: {
@@ -165,8 +169,9 @@ export class PrismaAdminExpensesRepository implements IAdminExpensesRepository {
               driverCode: true,
               fullName: true,
               phone: true,
-              vehicleType: true,
-              vehicleNumber: true,
+              vehicleTypes: true,
+              fuelTypes: true,
+              gearTypes: true,
             },
           },
           reviewer: {
@@ -224,8 +229,9 @@ export class PrismaAdminExpensesRepository implements IAdminExpensesRepository {
             driverCode: true,
             fullName: true,
             phone: true,
-            vehicleType: true,
-            vehicleNumber: true,
+            vehicleTypes: true,
+            fuelTypes: true,
+            gearTypes: true,
           },
         },
         reviewer: {

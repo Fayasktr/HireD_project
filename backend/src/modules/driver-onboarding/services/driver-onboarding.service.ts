@@ -12,6 +12,7 @@ const PASSBOOK_DOCUMENT_TYPE = 'PASSBOOK' as const;
 
 export interface IDriverOnboardingService {
   updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void>;
+  /** Initial full replace of vehicle capabilities during onboarding (onboarding token). */
   updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<void>;
   updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<void>;
   requestPassbookUploadUrl(driverId: string, contentType: 'image/jpeg' | 'image/png'): Promise<UploadUrlResult>;
@@ -30,13 +31,14 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   ) {}
 
   async updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void> {
-    await this.ensureProfileCanBeChanged(driverId);
+    const driver = await this.ensureProfileCanBeChanged(driverId);
+    if (!this.hasVehicle(driver)) throw new BadRequestError('Vehicle details must be completed before location details');
     await this.repository.updateLocation(driverId, { ...dto, locality: dto.locality || undefined });
   }
 
   async updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<void> {
     await this.ensureProfileCanBeChanged(driverId);
-    await this.repository.updateVehicle(driverId, { ...dto, vehicleModel: dto.vehicleModel || undefined });
+    await this.repository.updateVehicle(driverId, dto);
   }
 
   async updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<void> {
@@ -131,7 +133,11 @@ export class DriverOnboardingService implements IDriverOnboardingService {
       status,
       nextStep: this.getNextStep(activated ? { ...driver, status: 'ACTIVE' } : driver),
       location: { district: driver.district, pincode: driver.pincode, locality: driver.locality },
-      vehicle: { vehicleType: driver.vehicleType, vehicleNumber: driver.vehicleNumber, vehicleModel: driver.vehicleModel },
+      vehicle: {
+        vehicleTypes: driver.vehicleTypes,
+        fuelTypes: driver.fuelTypes,
+        gearTypes: driver.gearTypes,
+      },
       documents: REQUIRED_DOCUMENTS.map(({ documentType, side }) => {
         const document = documents.find((item) => item.documentType === documentType && item.side === side);
         return document
@@ -165,8 +171,8 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     if (driver.status !== 'PENDING_ONBOARDING' && driver.status !== 'PENDING_REVIEW') {
       throw new ConflictError('Documents cannot be changed after onboarding is complete or suspended');
     }
-    if (!this.hasLocation(driver)) {
-      throw new ConflictError('Location details must be completed before uploading documents');
+    if (!this.hasLocation(driver) || !this.hasVehicle(driver)) {
+      throw new ConflictError('Vehicle and location details must be completed before uploading documents');
     }
   }
 
@@ -187,9 +193,14 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     return Boolean(driver.district && driver.pincode);
   }
 
+  private hasVehicle(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): boolean {
+    return driver.vehicleTypes.length > 0 && driver.fuelTypes.length > 0 && driver.gearTypes.length > 0;
+  }
+
   private getNextStep(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): DriverOnboardingStatus['nextStep'] {
     if (driver.status === 'PENDING_REVIEW') return 'UNDER_REVIEW';
     if (driver.status !== 'PENDING_ONBOARDING') return 'COMPLETE';
+    if (!this.hasVehicle(driver)) return 'VEHICLE';
     if (!this.hasLocation(driver)) return 'LOCATION';
     return 'UPLOAD_DOCUMENTS';
   }

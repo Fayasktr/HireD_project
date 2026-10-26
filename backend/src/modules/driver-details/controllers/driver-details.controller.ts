@@ -1,11 +1,16 @@
 import { Request, Response } from 'express';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
-import { IDriverDetailsService } from '../services/driver-details.service.js';
 import { completePassbookUploadSchema, documentTypeSchema, passbookUploadUrlSchema } from '../../../shared/driver-documents/index.js';
+import { patchVehicleSchema } from '../../driver-onboarding/validations/driver-onboarding.validation.js';
+import { IDriverDetailsService } from '../services/driver-details.service.js';
+import { IDriverVehicleCapabilitiesService } from '../services/driver-vehicle-capabilities.service.js';
 import { completeProfilePictureUploadSchema, requestProfilePictureUploadSchema, updateBankDetailsSchema } from '../validations/driver-details.validation.js';
 
 export class DriverDetailsController {
-  constructor(private readonly service: IDriverDetailsService) {}
+  constructor(
+    private readonly service: IDriverDetailsService,
+    private readonly vehicleCapabilities: IDriverVehicleCapabilitiesService,
+  ) {}
 
   async getPersonalInfo(_req: Request, res: Response): Promise<void> {
     sendSuccess(res, await this.service.getPersonalInfo(res.locals.driverId as string), 'Driver personal information retrieved');
@@ -13,6 +18,19 @@ export class DriverDetailsController {
 
   async getVehicleInfo(_req: Request, res: Response): Promise<void> {
     sendSuccess(res, await this.service.getVehicleInfo(res.locals.driverId as string), 'Driver vehicle information retrieved');
+  }
+
+  async getVehicleCapabilities(_req: Request, res: Response): Promise<void> {
+    const capabilities = await this.vehicleCapabilities.get(res.locals.driverId as string);
+    sendSuccess(res, capabilities, 'Vehicle capabilities retrieved');
+  }
+
+  async patchVehicleCapabilities(req: Request, res: Response): Promise<void> {
+    await this.vehicleCapabilities.patch(
+      res.locals.driverId as string,
+      patchVehicleSchema.parse(req.body),
+    );
+    sendSuccess(res, null, 'Vehicle capabilities updated');
   }
 
   async getBankDetails(_req: Request, res: Response): Promise<void> {

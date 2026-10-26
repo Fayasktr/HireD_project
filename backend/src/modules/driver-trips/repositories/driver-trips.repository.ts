@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
-import { CreateDriverConcernDto, DriverConcern, DriverConcernType, RaiseTripConcernDto, TripHistoryQuery } from '../types/driver-trips.types.js';
+import { CreateDriverConcernDto, DriverConcern, DriverConcernReason, DriverConcernType, RaiseTripConcernDto, TripHistoryQuery } from '../types/driver-trips.types.js';
+import { ConflictError } from '../../../shared/errors/app.error.js';
 
 type DecimalLike = number | string | { toString(): string };
 
@@ -28,8 +29,7 @@ export interface TripRecord {
   latestConcern: DriverConcern | null;
   dropOtp?: string | null;
   pendingStartSelfiePath: string | null;
-  pendingCloseSelfiePath: string | null;
-  verifiedCloseSelfiePath: string | null;
+  closeSelfiePath: string | null;
   startedAt: Date | null;
   completedAt: Date | null;
   walletCreditAmount: DecimalLike | null;
@@ -40,8 +40,7 @@ export interface IDriverTripsRepository {
   findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null>;
   markConcernPending(tripId: string, driverId: string, concern: RaiseTripConcernDto): Promise<boolean>;
   setPendingStartSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
-  setPendingCloseSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
-  verifyPendingCloseSelfie(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
+  setCloseSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
   startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null>;
   closeOngoingTrip(input: CloseOngoingTripInput): Promise<TripRecord | null>;
   createExpenseReceiptUpload(tripId: string, driverId: string, objectKey: string, contentType: string): Promise<void>;
@@ -164,13 +163,32 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
 
   async createDriverConcern(tripId: string, driverId: string, concern: CreateDriverConcernDto): Promise<DriverConcern> {
     const db = this.prisma as any;
-    const created = await db.concern.create({
-      data: {
-        tripId, driverId, type: concern.type, reason: concern.reason, description: concern.description,
-        latitude: concern.location?.latitude ?? null, longitude: concern.location?.longitude ?? null,
-      },
+    const expectedTripStatus = concern.type === 'PRE_TRIP' ? 'ASSIGNED' : 'ONGOING';
+
+    return db.$transaction(async (tx: any) => {
+      // These Trip fields remain the lightweight projection used by the existing
+      // telemetry API. Keep them in the same transaction as the Concern audit record.
+      const updatedTrip = await tx.trip.updateMany({
+        where: { id: tripId, driverId, status: expectedTripStatus },
+        data: {
+          concernPending: true,
+          concernReason: this.toTripConcernReason(concern.reason),
+          concernDescription: concern.description,
+          concernRaisedAt: new Date(),
+        },
+      });
+      if (updatedTrip.count !== 1) {
+        throw new ConflictError('Trip is no longer in a state that permits this concern');
+      }
+
+      const created = await tx.concern.create({
+        data: {
+          tripId, driverId, type: concern.type, reason: concern.reason, description: concern.description,
+          latitude: concern.location?.latitude ?? null, longitude: concern.location?.longitude ?? null,
+        },
+      });
+      return this.toDriverConcern(created);
     });
-    return this.toDriverConcern(created);
   }
 
   async hasPendingConcernOfType(tripId: string, driverId: string, type: DriverConcernType): Promise<boolean> {
@@ -199,6 +217,22 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
     };
   }
 
+  private toTripConcernReason(reason: DriverConcernReason): string {
+    const legacyReasons: Record<DriverConcernReason, string> = {
+      SCHEDULE_CONFLICT: 'scheduleConflict',
+      FAMILY_EMERGENCY: 'familyEmergency',
+      VEHICLE_ISSUE: 'vehicleIssue',
+      UNABLE_TO_REACH_PICKUP: 'unableToReachPickup',
+      ACCIDENT: 'accident',
+      FLAT_TIRE: 'flatTire',
+      VEHICLE_BREAKDOWN: 'vehicleBreakdown',
+      MEDICAL_EMERGENCY: 'medicalEmergency',
+      POLICE_ISSUE: 'policeIssue',
+      OTHER: 'other',
+    };
+    return legacyReasons[reason];
+  }
+
   async markConcernPending(tripId: string, driverId: string, concern: RaiseTripConcernDto): Promise<boolean> {
     const db = this.prisma as any;
     const result = await db.trip.updateMany({
@@ -222,20 +256,11 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
     return result.count === 1;
   }
 
-  async setPendingCloseSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean> {
+  async setCloseSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean> {
     const db = this.prisma as any;
     const result = await db.trip.updateMany({
       where: { id: tripId, driverId, status: 'ONGOING' },
-      data: { pendingCloseSelfiePath: objectKey, verifiedCloseSelfiePath: null },
-    });
-    return result.count === 1;
-  }
-
-  async verifyPendingCloseSelfie(tripId: string, driverId: string, objectKey: string): Promise<boolean> {
-    const db = this.prisma as any;
-    const result = await db.trip.updateMany({
-      where: { id: tripId, driverId, status: 'ONGOING', pendingCloseSelfiePath: objectKey },
-      data: { pendingCloseSelfiePath: null, verifiedCloseSelfiePath: objectKey },
+      data: { closeSelfiePath: objectKey },
     });
     return result.count === 1;
   }
@@ -274,12 +299,10 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           driverId: input.driverId,
           status: 'ONGOING',
           dropOtp: input.otp,
-          verifiedCloseSelfiePath: input.selfiePath,
+          closeSelfiePath: input.selfiePath,
         },
         data: {
           status: 'CLOSED',
-          verifiedCloseSelfiePath: null,
-          closeSelfiePath: input.selfiePath,
           endLatitude: input.location?.latitude ?? null,
           endLongitude: input.location?.longitude ?? null,
           completedAt: input.completedAt,

@@ -1,7 +1,11 @@
 # Driver Details API
 
-All endpoints are read-only and use the signed-in driver's access token. They never accept a
+Endpoints use the signed-in driver's **access token** (not the onboarding token). They never accept a
 driver ID, so a driver cannot retrieve another driver's information.
+
+Initial vehicle-capability **save during onboarding** remains
+`PUT /api/v1/driver-onboarding/profile/vehicle` with the onboarding token — see
+[Driver Onboarding API — Save vehicle capabilities](./driver-onboarding.md#save-vehicle-capabilities).
 
 Base URL: `/api/v1/driver`
 
@@ -113,8 +117,9 @@ URL is included in both this personal-information API and `GET /api/v1/driver-au
 GET /api/v1/driver/me/vehicle
 ```
 
-Returns the saved `vehicleType`, `vehicleNumber`, and `vehicleModel`, plus the driver's preferred
-`district`, `pincode`, and `locality`.
+Returns the driver's preferred driving location together with saved capability arrays. Prefer
+[Vehicle capabilities](#vehicle-capabilities) when the client only needs `vehicleTypes` /
+`fuelTypes` / `gearTypes`.
 
 ### Request
 
@@ -132,13 +137,101 @@ Authorization: Bearer <driverAccessToken>
   "message": "Driver vehicle information retrieved",
   "data": {
     "location": { "district": "Ernakulam", "pincode": "682030", "locality": "Kakkanad" },
-    "vehicle": { "vehicleType": "SUV_XL", "vehicleNumber": "KL-07-AB-1234", "vehicleModel": "Toyota Innova Crysta" }
+    "vehicle": {
+      "vehicleTypes": ["CAR", "TRAVELLER"],
+      "fuelTypes": ["FUEL"],
+      "gearTypes": ["MANUAL"]
+    }
   },
   "meta": { "timestamp": "2026-10-18T10:00:00.000Z", "requestId": "request-123" }
 }
 ```
 
-Every `location` and `vehicle` field can be `null` until it has been saved during onboarding.
+Location fields can be `null` until saved during onboarding. Capability arrays are empty until the
+onboarding vehicle step (or a later capabilities update) has been saved.
+
+## Vehicle capabilities
+
+Use these after the driver is **ACTIVE** and logged in (profile editing). Both require the **driver
+access token**. Drivers that are not yet approved receive HTTP `409`.
+
+Allowed constants match onboarding:
+
+- `vehicleTypes`: `CAR`, `PICKUP`, `VAN`, `TRAVELLER`
+- `fuelTypes`: `ELECTRIC`, `FUEL`
+- `gearTypes`: `MANUAL`, `AUTOMATIC`
+
+### Read vehicle capabilities
+
+```http
+GET /api/v1/driver/me/vehicle-capabilities
+Authorization: Bearer <driverAccessToken>
+```
+
+#### Success response — HTTP `200`
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Vehicle capabilities retrieved",
+  "data": {
+    "vehicleTypes": ["CAR", "TRAVELLER"],
+    "fuelTypes": ["ELECTRIC", "FUEL"],
+    "gearTypes": ["MANUAL", "AUTOMATIC"]
+  },
+  "meta": { "timestamp": "2026-10-23T10:00:00.000Z", "requestId": "request-123" }
+}
+```
+
+Empty arrays mean that capability group was never saved.
+
+### Partially update vehicle capabilities
+
+```http
+PATCH /api/v1/driver/me/vehicle-capabilities
+Authorization: Bearer <driverAccessToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "fuelTypes": ["FUEL"]
+}
+```
+
+#### Request fields
+
+| Field | Required | Type | Rules |
+| --- | --- | --- | --- |
+| `vehicleTypes` | No* | string[] | If present, non-empty; values from the allowed vehicle constants |
+| `fuelTypes` | No* | string[] | If present, non-empty; `ELECTRIC` and/or `FUEL` |
+| `gearTypes` | No* | string[] | If present, non-empty; `MANUAL` and/or `AUTOMATIC` |
+
+\*Supply **at least one** of the three fields. Omitted arrays keep their saved values. Repeated
+values in a supplied array are stored once. Legacy singular fields (`vehicleType`,
+`vehicleNumber`, `vehicleModel`) are not accepted.
+
+#### Success response — HTTP `200`
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Vehicle capabilities updated",
+  "data": null,
+  "meta": { "timestamp": "2026-10-23T10:00:00.000Z", "requestId": "request-123" }
+}
+```
+
+#### Errors
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid, or expired access token |
+| `404` | Authenticated driver no longer exists |
+| `409` | Driver is not `ACTIVE` (still onboarding or under review) |
+| `422` | Empty body, empty array for a supplied field, or unknown enum values |
 
 ## Payout bank details
 
@@ -327,7 +420,9 @@ return `422`.
 | Field | Allowed values |
 | --- | --- |
 | Personal-information `status` | `PENDING_ONBOARDING`, `PENDING_REVIEW`, `ACTIVE`, `SUSPENDED` |
-| `vehicleType` | `HATCHBACK`, `SEDAN`, `SUV_XL`, `VAN`, `TRAVELLER`, `LUXURY`, or `null` |
+| `vehicleTypes` | One or more of `CAR`, `PICKUP`, `VAN`, `TRAVELLER` |
+| `fuelTypes` | One or more of `ELECTRIC`, `FUEL` |
+| `gearTypes` | One or more of `MANUAL`, `AUTOMATIC` |
 | `:type` and `documentType` | `PCC`, `PAN`, `AADHAAR`, `DRIVING_LICENCE` |
 | Document `side` | `SINGLE`, `FRONT`, `BACK` |
 | Document `status` | `MISSING`, `PENDING_UPLOAD`, `UPLOADED`, `PENDING_REVIEW`, `APPROVED`, `REJECTED` |
@@ -343,5 +438,6 @@ metadata fields are `null` for a missing slot; `rejectionReason` is populated on
 | --- | --- |
 | `401` | Access token is missing, invalid, or expired. |
 | `404` | The authenticated driver no longer exists. |
-| `422` | `:type` is not a supported document type. |
+| `409` | Vehicle-capabilities GET/PATCH called when the driver is not `ACTIVE`. |
+| `422` | `:type` is not a supported document type, or a vehicle-capabilities body is invalid. |
 | `500` | An unexpected server or storage error occurs. |

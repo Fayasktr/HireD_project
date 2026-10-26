@@ -7,6 +7,7 @@ export function createDriverOnboardingRouter(controller: DriverOnboardingControl
   const router = Router();
   router.use(createOnboardingTokenMiddleware());
   router.put('/profile/location', asyncHandler(controller.updateLocation.bind(controller)));
+  // Initial save during onboarding only — post-login GET/PATCH live under /api/v1/driver/me/*.
   router.put('/profile/vehicle', asyncHandler(controller.updateVehicle.bind(controller)));
   router.post('/profile/bank/passbook/upload-url', asyncHandler(controller.requestPassbookUploadUrl.bind(controller)));
   router.post('/profile/bank/passbook/complete', asyncHandler(controller.completePassbookUpload.bind(controller)));

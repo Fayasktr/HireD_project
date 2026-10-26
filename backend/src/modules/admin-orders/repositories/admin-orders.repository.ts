@@ -419,7 +419,9 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
                 id: true,
                 fullName: true,
                 phone: true,
-                vehicleNumber: true,
+                vehicleTypes: true,
+                fuelTypes: true,
+                gearTypes: true,
               },
             },
           },
@@ -449,7 +451,7 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
           driverId: record.trip.driverId,
           driverName: record.trip.driver?.fullName ?? '',
           driverPhone: record.trip.driver?.phone ?? '',
-          vehicleNumber: record.trip.driver?.vehicleNumber ?? null,
+          vehicleNumber: record.vehicle?.registrationNumber ?? null,
           scheduledAt: record.trip.scheduledAt.toISOString(),
           startedAt: record.trip.startedAt ? record.trip.startedAt.toISOString() : null,
           completedAt: record.trip.completedAt ? record.trip.completedAt.toISOString() : null,
@@ -611,12 +613,16 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
 
     for (const driver of drivers) {
       // 1. Vehicle matching
-      const driverVehicle = (driver.vehicleType || '').trim().toLowerCase();
       const orderVehicle = (params.vehicleNeeded || '').trim().toLowerCase();
       const vehicleMatches =
-        driverVehicle.length > 0 &&
         orderVehicle.length > 0 &&
-        (driverVehicle.includes(orderVehicle) || orderVehicle.includes(driverVehicle));
+        driver.vehicleTypes.some((capability) => {
+          const driverVehicle = capability.trim().toLowerCase();
+          return (
+            driverVehicle.length > 0 &&
+            (driverVehicle.includes(orderVehicle) || orderVehicle.includes(driverVehicle))
+          );
+        });
 
       if (!vehicleMatches) {
         continue;
@@ -658,9 +664,10 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         phone: driver.phone,
         district: driver.district ?? null,
         locality: driver.locality ?? null,
-        vehicleType: driver.vehicleType ?? null,
-        vehicleNumber: driver.vehicleNumber ?? null,
-        vehicleModel: driver.vehicleModel ?? null,
+        vehicleType:
+          driver.vehicleTypes.length > 0 ? driver.vehicleTypes.join(', ') : null,
+        vehicleNumber: null,
+        vehicleModel: null,
         activeTripsCount,
       });
     }
@@ -687,7 +694,9 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         driverCode: true,
         fullName: true,
         phone: true,
-        vehicleNumber: true,
+        vehicleTypes: true,
+        fuelTypes: true,
+        gearTypes: true,
         status: true,
         unavailableDates: {
           select: {
@@ -716,7 +725,7 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       driverCode: driver.driverCode,
       fullName: driver.fullName,
       phone: driver.phone,
-      vehicleNumber: driver.vehicleNumber,
+      vehicleNumber: null,
       status: driver.status,
       unavailableDates: driver.unavailableDates,
       activeTrips: driver.trips,
@@ -868,7 +877,7 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         driverCode: updated.driver.driverCode,
         fullName: updated.driver.fullName,
         phone: updated.driver.phone,
-        vehicleNumber: updated.driver.vehicleNumber,
+        vehicleNumber: null,
       },
     };
   }
@@ -901,7 +910,9 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
                 driverCode: true,
                 fullName: true,
                 phone: true,
-                vehicleNumber: true,
+                vehicleTypes: true,
+                fuelTypes: true,
+                gearTypes: true,
               },
             },
             concerns: {
@@ -956,7 +967,7 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
               driverCode: order.trip.driver.driverCode,
               fullName: order.trip.driver.fullName,
               phone: order.trip.driver.phone,
-              vehicleNumber: order.trip.driver.vehicleNumber,
+              vehicleNumber: order.vehicle?.registrationNumber ?? null,
             },
             scheduledAt: order.trip.scheduledAt,
             startedAt: order.trip.startedAt,
@@ -1020,7 +1031,9 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
             driverCode: true,
             fullName: true,
             phone: true,
-            vehicleNumber: true,
+            vehicleTypes: true,
+            fuelTypes: true,
+            gearTypes: true,
           },
         },
         concerns: {
@@ -1031,7 +1044,12 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       },
     });
 
-    const mapTripRecord = (raw: any): OrderRecoveryTreeDbTripRecord => ({
+    const orderVehicleRegistration = order.vehicle?.registrationNumber ?? null;
+
+    const mapTripRecord = (
+      raw: any,
+      vehicleNumberDisplay: string | null = null
+    ): OrderRecoveryTreeDbTripRecord => ({
       id: raw.id,
       code: raw.code,
       status: raw.status,
@@ -1060,7 +1078,7 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         driverCode: raw.driver.driverCode,
         fullName: raw.driver.fullName,
         phone: raw.driver.phone,
-        vehicleNumber: raw.driver.vehicleNumber ?? null,
+        vehicleNumber: vehicleNumberDisplay,
       },
       concerns: raw.concerns
         ? raw.concerns.map((c: any) => ({
@@ -1107,7 +1125,7 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       };
     }
 
-    const rootTrip = mapTripRecord(rootTripRaw);
+    const rootTrip = mapTripRecord(rootTripRaw, orderVehicleRegistration);
     const allTrips: OrderRecoveryTreeDbTripRecord[] = [rootTrip];
     const visitedTripIds = new Set<string>([rootTrip.id]);
     let currentParentIds = [rootTrip.id];
@@ -1125,7 +1143,9 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
               driverCode: true,
               fullName: true,
               phone: true,
-              vehicleNumber: true,
+              vehicleTypes: true,
+              fuelTypes: true,
+              gearTypes: true,
             },
           },
           concerns: {

@@ -54,7 +54,7 @@ export class DriverTripLifecycleService {
     const trip = await this.repository.findByIdForDriver(tripId, driverId);
     if (!trip) throw new NotFoundError('Trip', tripId);
     this.policy.requireOngoing(trip.status, 'Only an ongoing trip can be closed');
-    if (!trip.verifiedCloseSelfiePath) throw new BadRequestError('Close selfie must be verified before closing the trip');
+    if (!trip.closeSelfiePath) throw new BadRequestError('Close selfie must be uploaded before closing the trip');
     if (trip.dropOtp !== dto.otp) throw new BadRequestError('Invalid drop-off OTP');
 
     const completedAt = this.now();
@@ -62,7 +62,7 @@ export class DriverTripLifecycleService {
       tripId,
       driverId,
       otp: dto.otp,
-      selfiePath: trip.verifiedCloseSelfiePath,
+      selfiePath: trip.closeSelfiePath,
       completedAt,
       location: dto.location,
       outcome: 'COMPLETED',

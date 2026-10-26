@@ -1,5 +1,13 @@
 import { PrismaClient } from '@prisma/client';
-import { DriverDocumentRecord, DriverDocumentSide, DriverOnboardingRecord, StoredDriverDocumentType, UpdateDriverBankAccountDto, UpdateDriverLocationDto, UpdateDriverVehicleDto } from '../types/driver-onboarding.types.js';
+import {
+  DriverDocumentRecord,
+  DriverDocumentSide,
+  DriverOnboardingRecord,
+  StoredDriverDocumentType,
+  UpdateDriverBankAccountDto,
+  UpdateDriverLocationDto,
+  UpdateDriverVehicleDto,
+} from '../types/driver-onboarding.types.js';
 
 export interface IDriverOnboardingRepository {
   findDriver(driverId: string): Promise<DriverOnboardingRecord | null>;
@@ -33,7 +41,15 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
 
   async updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<DriverOnboardingRecord> {
     const { accountHolderName, accountNumber, ifscCode } = dto;
-    return this.db.driver.update({ where: { id: driverId }, data: { bankAccountHolderName: accountHolderName, bankAccountNumber: accountNumber, bankIfscCode: ifscCode }, select: this.driverSelect });
+    return this.db.driver.update({
+      where: { id: driverId },
+      data: {
+        bankAccountHolderName: accountHolderName,
+        bankAccountNumber: accountNumber,
+        bankIfscCode: ifscCode,
+      },
+      select: this.driverSelect,
+    });
   }
 
   async findDocuments(driverId: string): Promise<DriverDocumentRecord[]> {
@@ -75,6 +91,19 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
   }
 
   private get driverSelect() {
-    return { id: true, fullName: true, status: true, district: true, pincode: true, locality: true, vehicleType: true, vehicleNumber: true, vehicleModel: true, bankAccountHolderName: true, bankAccountNumber: true, bankIfscCode: true };
+    return {
+      id: true,
+      fullName: true,
+      status: true,
+      district: true,
+      pincode: true,
+      locality: true,
+      vehicleTypes: true,
+      fuelTypes: true,
+      gearTypes: true,
+      bankAccountHolderName: true,
+      bankAccountNumber: true,
+      bankIfscCode: true,
+    };
   }
 }

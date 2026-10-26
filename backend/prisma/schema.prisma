@@ -232,9 +232,9 @@ model Driver {
   district      String?      @db.VarChar(100)
   pincode       String?      @db.VarChar(6)
   locality      String?      @db.VarChar(150)
-  vehicleType   String?      @map("vehicle_type") @db.VarChar(30)
-  vehicleNumber String?      @map("vehicle_number") @db.VarChar(20)
-  vehicleModel  String?      @map("vehicle_model") @db.VarChar(150)
+  vehicleTypes  DriverVehicleCapability[] @default([]) @map("vehicle_types")
+  fuelTypes     DriverFuelCapability[]    @default([]) @map("fuel_types")
+  gearTypes     DriverGearCapability[]    @default([]) @map("gear_types")
   bankAccountHolderName String? @map("bank_account_holder_name") @db.VarChar(150)
   bankAccountNumber     String? @map("bank_account_number") @db.VarChar(34)
   bankIfscCode          String? @map("bank_ifsc_code") @db.VarChar(11)
@@ -257,6 +257,23 @@ model Driver {
   payoutBatchItems      DriverPayoutBatchItem[]
 
   @@map("drivers")
+}
+
+enum DriverVehicleCapability {
+  CAR
+  PICKUP
+  VAN
+  TRAVELLER
+}
+
+enum DriverFuelCapability {
+  ELECTRIC
+  FUEL
+}
+
+enum DriverGearCapability {
+  MANUAL
+  AUTOMATIC
 }
 
 model DriverAvailability {
@@ -300,8 +317,6 @@ model Trip {
   concernRaisedAt         DateTime?         @map("concern_raised_at") @db.Timestamptz(6)
   pendingStartSelfiePath  String?           @map("pending_start_selfie_path") @db.VarChar(512)
   startSelfiePath         String?           @map("start_selfie_path") @db.VarChar(512)
-  pendingCloseSelfiePath  String?           @map("pending_close_selfie_path") @db.VarChar(512)
-  verifiedCloseSelfiePath String?           @map("verified_close_selfie_path") @db.VarChar(512)
   closeSelfiePath         String?           @map("close_selfie_path") @db.VarChar(512)
   dropOtp                 String?           @map("drop_otp") @db.VarChar(6)
   startClientTimestamp    DateTime?         @map("start_client_timestamp") @db.Timestamptz(6)

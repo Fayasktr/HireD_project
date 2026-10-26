@@ -66,9 +66,9 @@ describe('AdminTelemetryService Unit Tests (ADM-020 / US-047)', () => {
         driverCode: 'DRV-7701',
         fullName: 'Manoj Varma',
         phone: '+919876543210',
-        vehicleType: 'MINI_TRUCK',
-        vehicleNumber: 'KL-07-CD-4512',
-        vehicleModel: 'Tata Ace Gold 2024',
+        vehicleTypes: ['PICKUP'],
+        fuelTypes: ['FUEL'],
+        gearTypes: ['MANUAL'],
         status: 'ACTIVE',
       },
       order: {

@@ -2,7 +2,6 @@ import type {
   DriverDocumentSide,
   DriverDocumentStatus,
   DriverDocumentType,
-  DriverVehicleType,
 } from '../../../shared/driver-documents/index.js';
 
 export {
@@ -28,13 +27,22 @@ export interface DriverOnboardingRecord {
   district: string | null;
   pincode: string | null;
   locality: string | null;
-  vehicleType: DriverVehicleType | null;
-  vehicleNumber: string | null;
-  vehicleModel: string | null;
+  vehicleTypes: DriverVehicleCapability[];
+  fuelTypes: DriverFuelCapability[];
+  gearTypes: DriverGearCapability[];
   bankAccountHolderName: string | null;
   bankAccountNumber: string | null;
   bankIfscCode: string | null;
 }
+
+export const DRIVER_VEHICLE_CAPABILITIES = ['CAR', 'PICKUP', 'VAN', 'TRAVELLER'] as const;
+export type DriverVehicleCapability = (typeof DRIVER_VEHICLE_CAPABILITIES)[number];
+
+export const DRIVER_FUEL_CAPABILITIES = ['ELECTRIC', 'FUEL'] as const;
+export type DriverFuelCapability = (typeof DRIVER_FUEL_CAPABILITIES)[number];
+
+export const DRIVER_GEAR_CAPABILITIES = ['MANUAL', 'AUTOMATIC'] as const;
+export type DriverGearCapability = (typeof DRIVER_GEAR_CAPABILITIES)[number];
 
 export interface UpdateDriverLocationDto {
   district: string;
@@ -43,10 +51,14 @@ export interface UpdateDriverLocationDto {
 }
 
 export interface UpdateDriverVehicleDto {
-  vehicleType: DriverVehicleType;
-  vehicleNumber: string;
-  vehicleModel?: string;
+  vehicleTypes: DriverVehicleCapability[];
+  fuelTypes: DriverFuelCapability[];
+  gearTypes: DriverGearCapability[];
 }
+
+export type PatchDriverVehicleDto = Partial<UpdateDriverVehicleDto>;
+
+export type DriverVehicleCapabilities = Pick<DriverOnboardingRecord, 'vehicleTypes' | 'fuelTypes' | 'gearTypes'>;
 
 export interface UpdateDriverBankAccountDto {
   accountHolderName: string;
@@ -74,9 +86,9 @@ export interface DriverOnboardingStatus {
   driverId: string;
   name: string;
   status: DriverOnboardingRecord['status'] | 'REJECTED';
-  nextStep: 'LOCATION' | 'UPLOAD_DOCUMENTS' | 'UNDER_REVIEW' | 'COMPLETE';
+  nextStep: 'LOCATION' | 'VEHICLE' | 'UPLOAD_DOCUMENTS' | 'UNDER_REVIEW' | 'COMPLETE';
   location: Pick<DriverOnboardingRecord, 'district' | 'pincode' | 'locality'>;
-  vehicle: Pick<DriverOnboardingRecord, 'vehicleType' | 'vehicleNumber' | 'vehicleModel'>;
+  vehicle: DriverVehicleCapabilities;
   documents: Array<{
     documentType: DriverDocumentType;
     side: DriverDocumentSide;

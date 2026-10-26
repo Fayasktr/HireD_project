@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { DRIVER_DOCUMENT_SIDES, DRIVER_VEHICLE_TYPES } from '../types/driver-onboarding.types.js';
+import {
+  DRIVER_DOCUMENT_SIDES,
+  DRIVER_FUEL_CAPABILITIES,
+  DRIVER_GEAR_CAPABILITIES,
+  DRIVER_VEHICLE_CAPABILITIES,
+} from '../types/driver-onboarding.types.js';
 import {
   completePassbookUploadSchema,
   documentTypeSchema,
@@ -7,10 +12,6 @@ import {
 } from '../../../shared/driver-documents/index.js';
 
 export { completePassbookUploadSchema, documentTypeSchema, passbookUploadUrlSchema };
-
-const driverVehicleTypeSchema = z.enum(DRIVER_VEHICLE_TYPES, {
-  errorMap: () => ({ message: 'Choose a vehicle type: CAR, PICKUP, VAN, or TRAVELLER.' }),
-});
 
 const documentSideSchema = z.enum(DRIVER_DOCUMENT_SIDES);
 export const uploadUrlSchema = z.object({
@@ -31,11 +32,17 @@ export const updateLocationSchema = z.object({
   locality: z.string().trim().min(1).max(150).optional(),
 });
 
-export const updateVehicleSchema = z.object({
-  vehicleType: driverVehicleTypeSchema,
-  vehicleNumber: z.string().trim().toUpperCase().regex(/^[A-Z]{2}-?\d{1,2}-?[A-Z]{1,3}-?\d{1,4}$/, 'Vehicle number must be a valid Indian registration number'),
-  vehicleModel: z.string().trim().min(1).max(150).optional(),
+const vehicleCapabilitiesSchema = z.object({
+  vehicleTypes: z.array(z.enum(DRIVER_VEHICLE_CAPABILITIES)).min(1).transform((values) => [...new Set(values)]),
+  fuelTypes: z.array(z.enum(DRIVER_FUEL_CAPABILITIES)).min(1).transform((values) => [...new Set(values)]),
+  gearTypes: z.array(z.enum(DRIVER_GEAR_CAPABILITIES)).min(1).transform((values) => [...new Set(values)]),
 });
+
+export const updateVehicleSchema = vehicleCapabilitiesSchema;
+export const patchVehicleSchema = vehicleCapabilitiesSchema.partial().refine(
+  (values) => Object.values(values).some((value) => value !== undefined),
+  'Provide at least one vehicle capability field',
+);
 
 export const updateBankAccountSchema = z.object({
   accountHolderName: z.string().trim().min(1).max(150),

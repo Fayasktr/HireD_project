@@ -93,9 +93,9 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
         driverCode: 'DRV-1001',
         fullName: 'Rajesh Nair',
         phone: '+919876500001',
-        vehicleType: 'MINI_TRUCK',
-        vehicleNumber: 'KL-07-BB-1122',
-        vehicleModel: 'Tata Ace 2024',
+        vehicleTypes: ['PICKUP'],
+        fuelTypes: ['FUEL'],
+        gearTypes: ['MANUAL'],
         status: 'ACTIVE',
       },
       order: {

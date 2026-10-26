@@ -521,8 +521,9 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         id: 'driver-internal-id',
         fullName: 'Alex Driver',
         phone: '+919876543210',
-        vehicleType: 'car',
-        vehicleNumber: 'KL-01-AB-1234',
+        vehicleTypes: ['CAR'],
+        fuelTypes: ['FUEL'],
+        gearTypes: ['MANUAL'],
       },
     };
 

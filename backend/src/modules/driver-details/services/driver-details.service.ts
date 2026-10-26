@@ -42,7 +42,11 @@ export class DriverDetailsService implements IDriverDetailsService {
     const driver = await this.requireDriver(driverId);
     return {
       location: { district: driver.district, pincode: driver.pincode, locality: driver.locality },
-      vehicle: { vehicleType: driver.vehicleType, vehicleNumber: driver.vehicleNumber, vehicleModel: driver.vehicleModel },
+      vehicle: {
+        vehicleTypes: driver.vehicleTypes,
+        fuelTypes: driver.fuelTypes,
+        gearTypes: driver.gearTypes,
+      },
     };
   }
 

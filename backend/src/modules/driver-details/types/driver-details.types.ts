@@ -3,8 +3,12 @@ import {
   DriverDocumentStatus,
   DriverDocumentType,
   DriverDocumentSide,
-  DriverVehicleType,
 } from '../../../shared/driver-documents/index.js';
+import {
+  DriverFuelCapability,
+  DriverGearCapability,
+  DriverVehicleCapability,
+} from '../../driver-onboarding/types/driver-onboarding.types.js';
 
 export interface DriverDetailsRecord {
   id: string;
@@ -16,9 +20,9 @@ export interface DriverDetailsRecord {
   district: string | null;
   pincode: string | null;
   locality: string | null;
-  vehicleType: DriverVehicleType | null;
-  vehicleNumber: string | null;
-  vehicleModel: string | null;
+  vehicleTypes: DriverVehicleCapability[];
+  fuelTypes: DriverFuelCapability[];
+  gearTypes: DriverGearCapability[];
   bankAccountHolderName: string | null;
   bankAccountNumber: string | null;
   bankIfscCode: string | null;
@@ -29,11 +33,14 @@ export interface DriverDetailsRecord {
   updatedAt: Date;
 }
 
-export type DriverPersonalInfo = Pick<DriverDetailsRecord, 'id' | 'driverCode' | 'fullName' | 'email' | 'phone' | 'status' | 'profileImageUrl' | 'createdAt' | 'updatedAt'>;
+export type DriverPersonalInfo = Pick<
+  DriverDetailsRecord,
+  'id' | 'driverCode' | 'fullName' | 'email' | 'phone' | 'status' | 'profileImageUrl' | 'createdAt' | 'updatedAt'
+>;
 
 export interface DriverVehicleInfo {
   location: Pick<DriverDetailsRecord, 'district' | 'pincode' | 'locality'>;
-  vehicle: Pick<DriverDetailsRecord, 'vehicleType' | 'vehicleNumber' | 'vehicleModel'>;
+  vehicle: Pick<DriverDetailsRecord, 'vehicleTypes' | 'fuelTypes' | 'gearTypes'>;
 }
 
 export interface DriverBankDetails {
@@ -77,6 +84,16 @@ export interface DriverDocumentDetails {
   viewUrlExpiresAt: string | null;
 }
 
-export type DriverDetailsDocument = Pick<DriverDocumentRecord,
-  'documentType' | 'side' | 'status' | 'objectKey' | 'originalFileName' | 'contentType' | 'sizeBytes' | 'submittedAt' | 'reviewedAt' | 'rejectionReason'
+export type DriverDetailsDocument = Pick<
+  DriverDocumentRecord,
+  | 'documentType'
+  | 'side'
+  | 'status'
+  | 'objectKey'
+  | 'originalFileName'
+  | 'contentType'
+  | 'sizeBytes'
+  | 'submittedAt'
+  | 'reviewedAt'
+  | 'rejectionReason'
 >;

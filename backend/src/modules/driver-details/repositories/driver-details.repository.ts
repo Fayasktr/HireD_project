@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
-import { DriverDetailsDocument, DriverDetailsRecord, UpdateDriverBankDetailsDto } from '../types/driver-details.types.js';
 import { CompletePassbookUploadDto } from '../../../shared/driver-documents/index.js';
+import { DriverDetailsDocument, DriverDetailsRecord, UpdateDriverBankDetailsDto } from '../types/driver-details.types.js';
 
 export interface IDriverDetailsRepository {
   findById(driverId: string): Promise<DriverDetailsRecord | null>;
@@ -22,7 +22,7 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
       select: {
         id: true, driverCode: true, fullName: true, email: true, phone: true, status: true,
         district: true, pincode: true, locality: true,
-        vehicleType: true, vehicleNumber: true, vehicleModel: true,
+        vehicleTypes: true, fuelTypes: true, gearTypes: true,
         bankAccountHolderName: true, bankAccountNumber: true, bankIfscCode: true,
         profileImageObjectKey: true, profileImageUrl: true, pendingProfileImageObjectKey: true,
         createdAt: true, updatedAt: true,
@@ -45,7 +45,11 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
   async updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsDto): Promise<void> {
     await this.db.driver.update({
       where: { id: driverId },
-      data: { bankAccountHolderName: dto.accountHolderName, bankAccountNumber: dto.accountNumber, bankIfscCode: dto.ifscCode },
+      data: {
+        bankAccountHolderName: dto.accountHolderName,
+        bankAccountNumber: dto.accountNumber,
+        bankIfscCode: dto.ifscCode,
+      },
     });
   }
 

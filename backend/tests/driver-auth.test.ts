@@ -88,7 +88,7 @@ describe('Driver authentication', () => {
       name: 'Driver Name', email: 'DRIVER@example.com', phone: '+91XXXXXXXXXX', password: 'password123', otp: '123456',
     });
 
-    expect(result).toMatchObject({ driverId: 'driver-1', status: 'PENDING', nextStep: 'LOCATION' });
+    expect(result).toMatchObject({ driverId: 'driver-1', status: 'PENDING', nextStep: 'VEHICLE' });
     expect(result.onboardingToken).toEqual(expect.any(String));
     await expect(onboardingTokenService.verify(result.onboardingToken)).resolves.toBe('driver-1');
     expect(repository.createDriver).toHaveBeenCalledWith(expect.objectContaining({ email: 'driver@example.com', passwordHash: expect.stringContaining('$argon2id$') }));
@@ -181,7 +181,7 @@ describe('Driver authentication', () => {
   it('returns the authenticated driver profile without authentication secrets', async () => {
     const profile: DriverProfile = {
       id: 'driver-1', driverCode: 'DRV-12345678', fullName: 'Driver Name', email: 'driver@example.com', phone: '+919999999999', status: 'ACTIVE',
-      district: 'Pune', pincode: '411001', locality: 'Shivajinagar', vehicleType: 'TRUCK', vehicleNumber: 'MH12AB1234', vehicleModel: 'Tata Ace',
+      district: 'Pune', pincode: '411001', locality: 'Shivajinagar', vehicleTypes: ['PICKUP'], fuelTypes: ['FUEL'], gearTypes: ['MANUAL'],
     };
     const repository = makeRepository();
     repository.findProfileById = vi.fn().mockResolvedValue(profile);

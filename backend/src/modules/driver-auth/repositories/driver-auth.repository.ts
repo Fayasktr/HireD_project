@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+﻿import { PrismaClient } from '@prisma/client';
 import { DriverAuthStatus, DriverProfile, RegisterDriverDto } from '../types/driver-auth.types.js';
 
 export interface DriverRecord { id: string; email: string | null; phone: string; passwordHash: string; status: DriverAuthStatus; }
@@ -47,7 +47,7 @@ export class PrismaDriverAuthRepository implements IDriverAuthRepository {
       where: { id: driverId },
       select: {
         id: true, driverCode: true, fullName: true, email: true, phone: true, status: true,
-        district: true, pincode: true, locality: true, vehicleType: true, vehicleNumber: true, vehicleModel: true,
+        district: true, pincode: true, locality: true, vehicleTypes: true, fuelTypes: true, gearTypes: true,
         profileImageUrl: true,
       },
     });

@@ -38,8 +38,9 @@ const tripAssignmentInclude = {
           id: true,
           fullName: true,
           phone: true,
-          vehicleType: true,
-          vehicleNumber: true,
+          vehicleTypes: true,
+          fuelTypes: true,
+          gearTypes: true,
         },
       },
     },
@@ -133,8 +134,9 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
               id: record.trip.driver.id,
               fullName: record.trip.driver.fullName,
               phone: record.trip.driver.phone,
-              vehicleType: record.trip.driver.vehicleType,
-              vehicleNumber: record.trip.driver.vehicleNumber,
+              vehicleTypes: record.trip.driver.vehicleTypes,
+              fuelTypes: record.trip.driver.fuelTypes,
+              gearTypes: record.trip.driver.gearTypes,
             },
           }
         : null,
@@ -245,6 +247,12 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     const record = await this.prisma.order.findFirst({
       where: { id, companyId },
       include: {
+        vehicle: {
+          select: {
+            makeAndModel: true,
+            registrationNumber: true,
+          },
+        },
         trip: {
           include: {
             driver: {
@@ -252,9 +260,9 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
                 id: true,
                 fullName: true,
                 phone: true,
-                vehicleModel: true,
-                vehicleNumber: true,
-                vehicleType: true,
+                vehicleTypes: true,
+                fuelTypes: true,
+                gearTypes: true,
               },
             },
           },
@@ -325,8 +333,8 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       driverInfo = {
         name: driver.fullName,
         phone: maskedPhone,
-        vehicleModel: driver.vehicleModel ?? null,
-        vehicleNumber: driver.vehicleNumber ?? null,
+        vehicleModel: record.vehicle?.makeAndModel ?? null,
+        vehicleNumber: record.vehicle?.registrationNumber ?? null,
       };
     }
 

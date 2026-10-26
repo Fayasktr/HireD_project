@@ -49,7 +49,7 @@ export class TripSelfieService {
 
     const objectKey = `trip-end-selfies/${driverId}/${tripId}/${randomUUID()}`;
     const upload = await this.storage.createUploadUrl(objectKey, dto.contentType);
-    if (!(await this.repository.setPendingCloseSelfiePath(tripId, driverId, objectKey))) {
+    if (!(await this.repository.setCloseSelfiePath(tripId, driverId, objectKey))) {
       throw new ConflictError('Trip is no longer available to close');
     }
     return { objectKey, ...upload };
@@ -59,13 +59,10 @@ export class TripSelfieService {
     const trip = await this.repository.findByIdForDriver(tripId, driverId);
     if (!trip) throw new NotFoundError('Trip', tripId);
     this.policy.requireOngoing(trip.status, 'Only an ongoing trip can verify a close selfie');
-    if (trip.pendingCloseSelfiePath !== dto.selfiePath) {
+    if (trip.closeSelfiePath !== dto.selfiePath) {
       throw new BadRequestError('Selfie upload does not match the pending trip upload');
     }
     await this.verifySelfieObject(dto.selfiePath);
-    if (!(await this.repository.verifyPendingCloseSelfie(tripId, driverId, dto.selfiePath))) {
-      throw new ConflictError('Trip selfie is no longer available to verify');
-    }
   }
 
   async verifySelfieObject(objectKey: string): Promise<void> {

@@ -26,10 +26,19 @@ onboarding-token lifetime. Complete the following steps in order:
 PCC and PAN each need one upload. Aadhaar and driving licence each need a separate `FRONT` and
 `BACK` upload. Passbook photos are uploaded through their dedicated private-image endpoints.
 
-## Optional vehicle details
+## Save vehicle capabilities
 
-Vehicle details are optional and can be saved while onboarding is pending. They are not required for
-location, document, or bank-detail onboarding steps.
+HireD supplies drivers to businesses that already own vehicles. During onboarding the driver does
+**not** register a personal plate or model. They declare **what they can drive**: vehicle types,
+fuel systems, and gear types (all multi-select).
+
+Use this endpoint **only during onboarding**, before the location step, with the **onboarding
+token**. Path and method stay `PUT /profile/vehicle`; only the body shape is capability arrays.
+
+After the driver is approved and logged in, reading or partially updating capabilities uses the
+**driver access token** on the [Driver Details API](./driver-details.md#vehicle-capabilities)
+(`GET` / `PATCH /api/v1/driver/me/vehicle-capabilities`). There is no onboarding `GET` or `PATCH`
+for vehicle capabilities.
 
 ```http
 PUT /api/v1/driver-onboarding/profile/vehicle
@@ -39,22 +48,52 @@ Content-Type: application/json
 
 ```json
 {
-  "vehicleType": "SUV_XL",
-  "vehicleNumber": "KL-07-AB-1234",
-  "vehicleModel": "Toyota Innova Crysta"
+  "vehicleTypes": ["CAR", "TRAVELLER"],
+  "fuelTypes": ["ELECTRIC", "FUEL"],
+  "gearTypes": ["MANUAL", "AUTOMATIC"]
 }
 ```
 
-`vehicleType` must be one of `HATCHBACK`, `SEDAN`, `SUV_XL`, `VAN`, `TRAVELLER`, or `LUXURY`.
-`vehicleNumber` must be a valid Indian registration number. `vehicleModel` is optional.
+Each array must contain at least one supported constant. Repeated values are stored once.
 
 ### Request fields
 
 | Field | Required | Type | Rules |
 | --- | --- | --- | --- |
-| `vehicleType` | Yes | string | `HATCHBACK`, `SEDAN`, `SUV_XL`, `VAN`, `TRAVELLER`, or `LUXURY` |
-| `vehicleNumber` | Yes | string | Valid Indian registration number, for example `KL-07-AB-1234` |
-| `vehicleModel` | No | string | 1–150 characters |
+| `vehicleTypes` | Yes | string[] | Non-empty. One or more of `CAR`, `PICKUP`, `VAN`, `TRAVELLER` |
+| `fuelTypes` | Yes | string[] | Non-empty. One or more of `ELECTRIC`, `FUEL` |
+| `gearTypes` | Yes | string[] | Non-empty. One or more of `MANUAL`, `AUTOMATIC` |
+
+**Removed from this request** (not accepted):
+
+- `vehicleType` (singular string)
+- `vehicleNumber`
+- `vehicleModel`
+
+### Capability constants
+
+Vehicle types are **business vehicle groups** — not car body styles. Hatchback, sedan, and SUV all
+count as `CAR`.
+
+| UI label | API constant | Meaning |
+| --- | --- | --- |
+| Car | `CAR` | Passenger car of any size (hatchback, sedan, SUV, etc.) |
+| Pickup | `PICKUP` | Open-bed pickup for light goods or equipment |
+| Van | `VAN` | Closed van for cargo or a small group |
+| Traveller | `TRAVELLER` | Tempo Traveller–style multi-seat van |
+
+| UI label | API constant |
+| --- | --- |
+| Electric | `ELECTRIC` |
+| Fuel | `FUEL` |
+| Manual | `MANUAL` |
+| Automatic | `AUTOMATIC` |
+
+```text
+vehicleTypes: CAR | PICKUP | VAN | TRAVELLER
+fuelTypes:    ELECTRIC | FUEL
+gearTypes:    MANUAL | AUTOMATIC
+```
 
 ### Success response — HTTP `200`
 
@@ -67,9 +106,13 @@ Content-Type: application/json
 }
 ```
 
-Invalid request fields return HTTP `422`. Updating a vehicle while the application is under review
-or otherwise no longer pending returns HTTP `409`.
+### Errors
 
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid, or expired onboarding token |
+| `409` | Driver is no longer pending onboarding (for example under review) |
+| `422` | Empty arrays, unknown enum values, wrong field types, or legacy singular fields only |
 ## Save preferred driving location
 
 Save this before document upload.
@@ -260,9 +303,9 @@ image not yet uploaded is returned with status `MISSING`.
       "locality": "Kakkanad"
     },
     "vehicle": {
-      "vehicleType": "SUV_XL",
-      "vehicleNumber": "KL-07-AB-1234",
-      "vehicleModel": "Toyota Innova Crysta"
+      "vehicleTypes": ["CAR", "TRAVELLER"],
+      "fuelTypes": ["FUEL"],
+      "gearTypes": ["MANUAL"]
     },
     "documents": [
       {
@@ -343,9 +386,9 @@ includes the rejection message. The rejected document retains its document-level
       "locality": "Kakkanad"
     },
     "vehicle": {
-      "vehicleType": "SUV_XL",
-      "vehicleNumber": "KL-07-AB-1234",
-      "vehicleModel": "Toyota Innova Crysta"
+      "vehicleTypes": ["CAR", "TRAVELLER"],
+      "fuelTypes": ["FUEL"],
+      "gearTypes": ["MANUAL"]
     },
     "documents": [
       {
@@ -433,9 +476,9 @@ normal driver session. The tokens are returned only in this activation response.
       "locality": "Kakkanad"
     },
     "vehicle": {
-      "vehicleType": "SUV_XL",
-      "vehicleNumber": "KL-07-AB-1234",
-      "vehicleModel": "Toyota Innova Crysta"
+      "vehicleTypes": ["CAR", "TRAVELLER"],
+      "fuelTypes": ["FUEL"],
+      "gearTypes": ["MANUAL"]
     },
     "documents": [
       { "documentType": "PCC", "side": "SINGLE", "status": "APPROVED", "originalFileName": "pcc.pdf", "submittedAt": "2026-10-10T10:00:00.000Z", "rejectionReason": null },

@@ -42,8 +42,10 @@ Every path below is relative to this origin. The currently available driver rout
 | Start a trip | `POST /api/v1/driver/trips/:tripId/start` | Access token |
 | Request expense-receipt upload | `POST /api/v1/driver/trips/:tripId/expenses/receipt/upload-url` | Access token |
 | Add trip expense | `POST /api/v1/driver/trips/:tripId/expenses` | Access token |
-| Save vehicle | `PUT /api/v1/driver-onboarding/profile/vehicle` | Onboarding token |
+| Save vehicle capabilities (onboarding) | `PUT /api/v1/driver-onboarding/profile/vehicle` | Onboarding token |
 | Save driving location | `PUT /api/v1/driver-onboarding/profile/location` | Onboarding token |
+| Load vehicle capabilities (active) | `GET /api/v1/driver/me/vehicle-capabilities` | Access token |
+| Partially update vehicle capabilities (active) | `PATCH /api/v1/driver/me/vehicle-capabilities` | Access token |
 | Request passbook upload | `POST /api/v1/driver-onboarding/profile/bank/passbook/upload-url` | Onboarding token |
 | Confirm passbook upload | `POST /api/v1/driver-onboarding/profile/bank/passbook/complete` | Onboarding token |
 | Save bank account | `PUT /api/v1/driver-onboarding/profile/bank` | Onboarding token |
@@ -315,16 +317,17 @@ It returns the currently authenticated driver, never a driver ID provided by the
     "district": "Ernakulam",
     "pincode": "682030",
     "locality": "Kakkanad",
-    "vehicleType": "SUV_XL",
-    "vehicleNumber": "KL-07-AB-1234",
-    "vehicleModel": "Toyota Innova Crysta"
+    "vehicleTypes": ["CAR", "TRAVELLER"],
+    "fuelTypes": ["FUEL"],
+    "gearTypes": ["MANUAL"]
   }
 }
 ```
 
-Location, vehicle, and `profileImageUrl` fields are `null` until saved. This endpoint rejects
-missing, invalid, or expired access tokens with `401`; it returns `403` if the driver has since
-been suspended. For the profile-picture direct-upload flow, see
+Location fields are `null` until saved; capability arrays are empty until saved. `profileImageUrl` is
+`null` until a profile picture upload completes. This endpoint rejects missing, invalid, or expired
+access tokens with `401`; it returns `403` if the driver has since been suspended. For the
+profile-picture direct-upload flow, see
 [`driver-details.md`](./driver-details.md#profile-picture).
 
 ## 6. Onboarding flow
@@ -333,6 +336,7 @@ Onboarding uses `onboardingToken`, not the normal access token. Follow this orde
 
 ```text
 register or login
+  → save vehicle capabilities
   → save location
   → upload six required document entries
   → upload passbook and save bank account
@@ -341,9 +345,9 @@ register or login
   → approved: save returned session tokens and enter active app
 ```
 
-### 6.1 Location and optional vehicle details
+### 6.1 Vehicle capabilities and location
 
-Vehicle details are optional and may be saved while onboarding is pending:
+Save vehicle capabilities first while onboarding is pending:
 
 ```http
 PUT /api/v1/driver-onboarding/profile/vehicle
@@ -353,14 +357,26 @@ Content-Type: application/json
 
 ```json
 {
-  "vehicleType": "SUV_XL",
-  "vehicleNumber": "KL-07-AB-1234",
-  "vehicleModel": "Toyota Innova Crysta"
+  "vehicleTypes": ["CAR", "TRAVELLER"],
+  "fuelTypes": ["ELECTRIC", "FUEL"],
+  "gearTypes": ["MANUAL", "AUTOMATIC"]
 }
 ```
 
-Allowed `vehicleType` values are `HATCHBACK`, `SEDAN`, `SUV_XL`, `VAN`, `TRAVELLER`, and `LUXURY`.
-`vehicleNumber` must be a valid Indian registration format. `vehicleModel` is optional.
+All three arrays are required and must be non-empty. Allowed values are:
+
+- `vehicleTypes`: `CAR`, `PICKUP`, `VAN`, `TRAVELLER`
+- `fuelTypes`: `ELECTRIC`, `FUEL`
+- `gearTypes`: `MANUAL`, `AUTOMATIC`
+
+Repeated selections are stored once. The driver does not submit a registration number or model,
+because vehicles belong to the business. Full field rules:
+[Driver Onboarding API — Save vehicle capabilities](./driver-onboarding.md#save-vehicle-capabilities).
+
+After the driver is **ACTIVE**, read or partially update capabilities with the access token on
+`GET` / `PATCH /api/v1/driver/me/vehicle-capabilities` — see
+[Driver Details API — Vehicle capabilities](./driver-details.md#vehicle-capabilities). There is no
+onboarding `GET` or `PATCH` for vehicle capabilities.
 
 Save location before starting document uploads:
 

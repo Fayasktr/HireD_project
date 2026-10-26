@@ -12,9 +12,9 @@ const driver = {
   district: 'Ernakulam',
   pincode: '682030',
   locality: 'Kakkanad',
-  vehicleType: 'TRAVELLER' as const,
-  vehicleNumber: 'KL-07-AB-1234',
-  vehicleModel: 'Toyota Innova Crysta',
+  vehicleTypes: ['CAR', 'TRAVELLER'] as const,
+  fuelTypes: ['ELECTRIC', 'FUEL'] as const,
+  gearTypes: ['MANUAL', 'AUTOMATIC'] as const,
   bankAccountHolderName: 'Driver Name',
   bankAccountNumber: '123456789012',
   bankIfscCode: 'TEST0123456',
@@ -44,15 +44,35 @@ function makeStorage(): DriverDocumentStorage {
 }
 
 describe('Driver onboarding', () => {
-  it('saves location details while onboarding is pending without vehicle details', async () => {
+  it('saves vehicle capabilities while onboarding is pending', async () => {
     const repository = makeRepository();
-    (repository.findDriver as ReturnType<typeof vi.fn>).mockResolvedValue({ ...driver, vehicleType: null, vehicleNumber: null });
+    const capabilities = {
+      vehicleTypes: ['CAR', 'TRAVELLER'] as const,
+      fuelTypes: ['ELECTRIC', 'FUEL'] as const,
+      gearTypes: ['MANUAL', 'AUTOMATIC'] as const,
+    };
+
+    await new DriverOnboardingService(repository, makeStorage()).updateVehicle('driver-1', capabilities);
+
+    expect(repository.updateVehicle).toHaveBeenCalledWith('driver-1', capabilities);
+  });
+
+  it('saves location details after vehicle details while onboarding is pending', async () => {
+    const repository = makeRepository();
     await new DriverOnboardingService(repository, makeStorage()).updateLocation('driver-1', {
       district: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
     });
     expect(repository.updateLocation).toHaveBeenCalledWith('driver-1', {
       district: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
     });
+  });
+
+  it('requires vehicle details before location details can be saved', async () => {
+    const repository = makeRepository();
+    (repository.findDriver as ReturnType<typeof vi.fn>).mockResolvedValue({ ...driver, vehicleTypes: [] });
+    await expect(new DriverOnboardingService(repository, makeStorage()).updateLocation('driver-1', {
+      district: 'Ernakulam', pincode: '682030',
+    })).rejects.toBeInstanceOf(BadRequestError);
   });
 
   it('saves bank account details after a completed passbook upload', async () => {

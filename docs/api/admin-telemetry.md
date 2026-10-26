@@ -96,10 +96,10 @@ Retrieves a paginated list of all ongoing commercial freight trips with real-tim
           "driverCode": "DRV-20261015-0012",
           "fullName": "Suresh Kumar",
           "phone": "+919847012345",
-          "district": "Ernakulam",
-          "vehicleType": "TATA_ACE",
-          "vehicleNumber": "KL-07-CD-5678",
-          "vehicleModel": "Tata Ace Gold BS6"
+          "vehicleTypes": ["PICKUP"],
+          "fuelTypes": ["FUEL"],
+          "gearTypes": ["MANUAL"],
+          "status": "ACTIVE"
         },
         "telemetry": {
           "lastKnownLatitude": 10.015200,
@@ -194,10 +194,10 @@ Retrieves real-time telemetry, location trail, route details, and driver metrics
       "driverCode": "DRV-20261015-0012",
       "fullName": "Suresh Kumar",
       "phone": "+919847012345",
-      "district": "Ernakulam",
-      "vehicleType": "TATA_ACE",
-      "vehicleNumber": "KL-07-CD-5678",
-      "vehicleModel": "Tata Ace Gold BS6"
+      "vehicleTypes": ["PICKUP"],
+      "fuelTypes": ["FUEL"],
+      "gearTypes": ["MANUAL"],
+      "status": "ACTIVE"
     },
     "telemetry": {
       "lastKnownLatitude": 10.015200,

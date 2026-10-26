@@ -79,8 +79,9 @@ export interface TripAssignment {
     id: string;
     fullName: string;
     phone: string;
-    vehicleType: string | null;
-    vehicleNumber: string | null;
+    vehicleTypes: string[];
+    fuelTypes: string[];
+    gearTypes: string[];
   };
 }
 

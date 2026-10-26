@@ -36,7 +36,6 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
             fullName: true,
             phone: true,
             driverCode: true,
-            vehicleNumber: true,
           },
         },
         order: {
@@ -70,12 +69,14 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
         fullName: true,
         phone: true,
         driverCode: true,
-        vehicleNumber: true,
         status: true,
       },
     });
 
-    return driver ?? null;
+    if (!driver) {
+      return null;
+    }
+    return { ...driver, vehicleNumber: null };
   }
 
   /**
@@ -142,7 +143,6 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
               fullName: true,
               phone: true,
               driverCode: true,
-              vehicleNumber: true,
             },
           },
           order: {
@@ -200,7 +200,6 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
               fullName: true,
               phone: true,
               driverCode: true,
-              vehicleNumber: true,
             },
           },
           order: {
@@ -257,7 +256,6 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
               fullName: true,
               phone: true,
               driverCode: true,
-              vehicleNumber: true,
             },
           },
           order: {
@@ -328,7 +326,6 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
               fullName: true,
               phone: true,
               driverCode: true,
-              vehicleNumber: true,
             },
           },
           order: {
@@ -362,7 +359,6 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
               fullName: true,
               phone: true,
               driverCode: true,
-              vehicleNumber: true,
             },
           },
           order: {
@@ -414,7 +410,15 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
       closureNote: raw.closureNote ?? null,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
-      driver: raw.driver ?? null,
+      driver: raw.driver
+        ? {
+            id: raw.driver.id,
+            fullName: raw.driver.fullName,
+            phone: raw.driver.phone,
+            driverCode: raw.driver.driverCode,
+            vehicleNumber: null,
+          }
+        : null,
       order: raw.order ?? null,
     };
   }

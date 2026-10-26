@@ -4,8 +4,10 @@ import type { DriverDocumentStorage } from '../../shared/storage/private-object-
 import { S3DriverDocumentStorage } from '../../infrastructure/storage/s3-private-object-storage.js';
 import { DriverDetailsController } from './controllers/driver-details.controller.js';
 import { PrismaDriverDetailsRepository } from './repositories/driver-details.repository.js';
+import { PrismaDriverVehicleCapabilitiesRepository } from './repositories/driver-vehicle-capabilities.repository.js';
 import { createDriverDetailsRouter } from './routes/driver-details.routes.js';
 import { DriverDetailsService } from './services/driver-details.service.js';
+import { DriverVehicleCapabilitiesService } from './services/driver-vehicle-capabilities.service.js';
 import { DriverProfileImageStorage, S3DriverProfileImageStorage } from './services/s3-profile-image-storage.service.js';
 
 export type DriverDetailsModuleDeps = {
@@ -21,6 +23,15 @@ export function createDriverDetailsModule(
   const documentStorage = deps.documentStorage ?? new S3DriverDocumentStorage();
   const profileImageStorage = deps.profileImageStorage ?? new S3DriverProfileImageStorage();
   const service = new DriverDetailsService(repository, documentStorage, profileImageStorage);
-  const controller = new DriverDetailsController(service);
-  return { repository, service, controller, router: createDriverDetailsRouter(controller) };
+  const vehicleCapabilities = new DriverVehicleCapabilitiesService(
+    new PrismaDriverVehicleCapabilitiesRepository(db),
+  );
+  const controller = new DriverDetailsController(service, vehicleCapabilities);
+  return {
+    repository,
+    service,
+    vehicleCapabilities,
+    controller,
+    router: createDriverDetailsRouter(controller),
+  };
 }

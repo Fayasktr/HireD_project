@@ -132,8 +132,9 @@ describe('CompanyTripRequestsService Unit Tests', () => {
           id: 'driver-1',
           fullName: 'Alex Driver',
           phone: '9888888888',
-          vehicleType: 'car',
-          vehicleNumber: 'KL-07-AB-1234',
+          vehicleTypes: ['CAR'],
+          fuelTypes: ['FUEL'],
+          gearTypes: ['MANUAL'],
         },
       },
       createdAt: now,
@@ -148,8 +149,9 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         id: 'driver-1',
         fullName: 'Alex Driver',
         phone: '9888888888',
-        vehicleType: 'car',
-        vehicleNumber: 'KL-07-AB-1234',
+        vehicleTypes: ['CAR'],
+        fuelTypes: ['FUEL'],
+        gearTypes: ['MANUAL'],
       },
     });
     expect(request.toJSON()).toMatchObject({

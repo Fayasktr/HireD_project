@@ -30,9 +30,9 @@ export interface LiveTripDriverDto {
   driverCode: string;
   fullName: string;
   phone: string;
-  vehicleType: string | null;
-  vehicleNumber: string | null;
-  vehicleModel: string | null;
+  vehicleTypes: string[];
+  fuelTypes: string[];
+  gearTypes: string[];
   status: string;
 }
 
@@ -215,9 +215,9 @@ export interface LiveTripRecord {
     driverCode: string;
     fullName: string;
     phone: string;
-    vehicleType: string | null;
-    vehicleNumber: string | null;
-    vehicleModel: string | null;
+    vehicleTypes: string[];
+    fuelTypes: string[];
+    gearTypes: string[];
     status: string;
   };
   order: {

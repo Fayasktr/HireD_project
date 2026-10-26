@@ -13,6 +13,25 @@ function makeResponse(): Response {
 }
 
 describe('Driver onboarding status controller', () => {
+  it('saves vehicle capabilities during onboarding', async () => {
+    const service = { updateVehicle: vi.fn() } as unknown as IDriverOnboardingService;
+    const response = makeResponse();
+    const controller = new DriverOnboardingController(service);
+    const body = {
+      vehicleTypes: ['CAR'],
+      fuelTypes: ['FUEL'],
+      gearTypes: ['MANUAL'],
+    };
+
+    await controller.updateVehicle({ body } as Request, response);
+
+    expect(service.updateVehicle).toHaveBeenCalledWith('driver-1', body);
+    expect(response.json).toHaveBeenCalledWith(expect.objectContaining({
+      success: true,
+      message: 'Vehicle details saved',
+    }));
+  });
+
   it.each([
     ['PENDING_ONBOARDING', 'PENDING', 'Complete your onboarding details and upload all required documents.'],
     ['PENDING_REVIEW', 'PENDING', 'Your documents are pending review.'],

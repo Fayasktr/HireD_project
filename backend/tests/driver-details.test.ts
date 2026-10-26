@@ -10,7 +10,7 @@ function makeRepository(): IDriverDetailsRepository {
     findById: vi.fn().mockResolvedValue({
       id: 'driver-1', driverCode: 'DRV-1001', fullName: 'Driver Name', email: 'driver@example.test', phone: '+919876543210',
       status: 'ACTIVE', district: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
-      vehicleType: 'TRAVELLER', vehicleNumber: 'KL-07-AB-1234', vehicleModel: 'Toyota Innova Crysta',
+      vehicleTypes: ['CAR', 'TRAVELLER'], fuelTypes: ['FUEL'], gearTypes: ['MANUAL'],
       bankAccountHolderName: 'Driver Name', bankAccountNumber: '123456789012', bankIfscCode: 'TEST0123456',
       profileImageObjectKey: null, profileImageUrl: null, pendingProfileImageObjectKey: null,
       createdAt: new Date('2026-10-01T00:00:00.000Z'), updatedAt: new Date('2026-10-10T00:00:00.000Z'),
@@ -53,7 +53,11 @@ describe('Driver details', () => {
     const vehicle = await service.getVehicleInfo('driver-1');
 
     expect(personal).toMatchObject({ id: 'driver-1', fullName: 'Driver Name', email: 'driver@example.test', phone: '+919876543210', status: 'ACTIVE' });
-    expect(vehicle.vehicle).toEqual({ vehicleType: 'TRAVELLER', vehicleNumber: 'KL-07-AB-1234', vehicleModel: 'Toyota Innova Crysta' });
+    expect(vehicle.vehicle).toEqual({
+      vehicleTypes: ['CAR', 'TRAVELLER'],
+      fuelTypes: ['FUEL'],
+      gearTypes: ['MANUAL'],
+    });
   });
 
   it('returns all required document slots and fresh signed URLs for every stored document', async () => {

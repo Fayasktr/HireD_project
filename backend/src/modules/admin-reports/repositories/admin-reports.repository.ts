@@ -10,7 +10,14 @@
  * ==============================================================================
  */
 
-import { PrismaClient, TripStatus, OrderStatus, DriverStatus, OrderSource } from '@prisma/client';
+import {
+  PrismaClient,
+  TripStatus,
+  OrderStatus,
+  DriverStatus,
+  OrderSource,
+  DriverVehicleCapability,
+} from '@prisma/client';
 import {
   IAdminReportsRepository,
   RawTripReportEntity,
@@ -48,7 +55,18 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
     const records = await this.prisma.trip.findMany({
       where,
       include: {
-        driver: true,
+        driver: {
+          select: {
+            id: true,
+            driverCode: true,
+            fullName: true,
+            phone: true,
+            vehicleTypes: true,
+            fuelTypes: true,
+            gearTypes: true,
+            status: true,
+          },
+        },
         order: {
           include: {
             company: true,
@@ -90,8 +108,8 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
         driverCode: t.driver.driverCode,
         fullName: t.driver.fullName,
         phone: t.driver.phone,
-        vehicleType: t.driver.vehicleType,
-        vehicleNumber: t.driver.vehicleNumber,
+        vehicleType: t.driver.vehicleTypes.length > 0 ? t.driver.vehicleTypes.join(', ') : null,
+        vehicleNumber: null,
         status: t.driver.status,
       },
       order: t.order
@@ -197,7 +215,9 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
   }): Promise<RawDriverReportEntity[]> {
     const where: Record<string, any> = {};
     if (filters.driverId) where.id = filters.driverId;
-    if (filters.vehicleType) where.vehicleType = filters.vehicleType;
+    if (filters.vehicleType) {
+      where.vehicleTypes = { has: filters.vehicleType as DriverVehicleCapability };
+    }
     if (filters.status) where.status = filters.status;
 
     const tripWhere: Record<string, any> = {};
@@ -213,7 +233,18 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
         trips: {
           where: tripWhere,
           include: {
-            driver: true,
+            driver: {
+              select: {
+                id: true,
+                driverCode: true,
+                fullName: true,
+                phone: true,
+                vehicleTypes: true,
+                fuelTypes: true,
+                gearTypes: true,
+                status: true,
+              },
+            },
             order: { include: { company: true } },
             expenses: true,
             concerns: true,
@@ -230,8 +261,8 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
       fullName: d.fullName,
       phone: d.phone,
       status: d.status,
-      vehicleType: d.vehicleType,
-      vehicleNumber: d.vehicleNumber,
+      vehicleType: d.vehicleTypes.length > 0 ? d.vehicleTypes.join(', ') : null,
+      vehicleNumber: null,
       createdAt: d.createdAt,
       tripExpenses: d.tripExpenses.map((e) => ({
         id: e.id,
@@ -269,8 +300,8 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
           driverCode: d.driverCode,
           fullName: d.fullName,
           phone: d.phone,
-          vehicleType: d.vehicleType,
-          vehicleNumber: d.vehicleNumber,
+          vehicleType: d.vehicleTypes.length > 0 ? d.vehicleTypes.join(', ') : null,
+          vehicleNumber: null,
           status: d.status,
         },
         order: t.order

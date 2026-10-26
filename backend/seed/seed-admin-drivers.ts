@@ -23,7 +23,31 @@ import {
   TripStatus,
   Role,
   UserStatus,
+  DriverVehicleCapability,
+  DriverFuelCapability,
+  DriverGearCapability,
 } from '@prisma/client';
+
+function driverCapabilitiesFromLabel(vehicleLabel: string): {
+  vehicleTypes: DriverVehicleCapability[];
+  fuelTypes: DriverFuelCapability[];
+  gearTypes: DriverGearCapability[];
+} {
+  const lower = vehicleLabel.toLowerCase();
+  let vehicleTypes: DriverVehicleCapability[] = [DriverVehicleCapability.PICKUP];
+  if (lower.includes('sedan') || lower.includes('car')) {
+    vehicleTypes = [DriverVehicleCapability.CAR];
+  } else if (lower.includes('van') || lower.includes('3 wheeler')) {
+    vehicleTypes = [DriverVehicleCapability.VAN];
+  } else if (lower.includes('traveller')) {
+    vehicleTypes = [DriverVehicleCapability.TRAVELLER];
+  }
+  return {
+    vehicleTypes,
+    fuelTypes: [DriverFuelCapability.FUEL],
+    gearTypes: [DriverGearCapability.MANUAL],
+  };
+}
 
 dotenv.config({ path: new URL('../.env', import.meta.url) });
 
@@ -74,9 +98,7 @@ async function main() {
       district: 'Ernakulam',
       pincode: '682001',
       locality: 'Marine Drive',
-      vehicleType: 'Tata Ace',
-      vehicleNumber: 'KL07AA1001',
-      vehicleModel: '2023 Ace HT',
+      ...driverCapabilitiesFromLabel('Tata Ace'),
       status: DriverStatus.PENDING_ONBOARDING,
     },
   });
@@ -94,9 +116,7 @@ async function main() {
       district: 'Ernakulam',
       pincode: '682030',
       locality: 'Kaloor',
-      vehicleType: 'Tata Ace',
-      vehicleNumber: 'KL07AB2002',
-      vehicleModel: '2022 Ace Gold Diesel',
+      ...driverCapabilitiesFromLabel('Tata Ace'),
       status: DriverStatus.PENDING_REVIEW,
     },
   });
@@ -150,9 +170,7 @@ async function main() {
       district: 'Bengaluru Urban',
       pincode: '560001',
       locality: 'Shivajinagar',
-      vehicleType: 'Pickup',
-      vehicleNumber: 'KA01CD3003',
-      vehicleModel: 'Mahindra Bolero Maxi Truck',
+      ...driverCapabilitiesFromLabel('Pickup'),
       status: DriverStatus.ACTIVE,
     },
   });
@@ -265,9 +283,7 @@ async function main() {
       district: 'Kozhikode',
       pincode: '673001',
       locality: 'Mananchira',
-      vehicleType: 'Sedan',
-      vehicleNumber: 'KL11EF4004',
-      vehicleModel: 'Maruti Suzuki Dzire',
+      ...driverCapabilitiesFromLabel('Sedan'),
       status: DriverStatus.ACTIVE,
     },
   });
@@ -333,9 +349,7 @@ async function main() {
       district: 'Thiruvananthapuram',
       pincode: '695001',
       locality: 'Pattom',
-      vehicleType: 'Mini Truck',
-      vehicleNumber: 'KL01GH5005',
-      vehicleModel: 'Tata Ace Mega',
+      ...driverCapabilitiesFromLabel('Mini Truck'),
       status: DriverStatus.SUSPENDED,
     },
   });
@@ -409,9 +423,7 @@ async function main() {
         district: c.district,
         pincode: '682001',
         locality: 'Central Hub',
-        vehicleType: c.vehicleType,
-        vehicleNumber: c.vehicleNumber,
-        vehicleModel: '2023 Standard Model',
+        ...driverCapabilitiesFromLabel(c.vehicleType),
         status: c.status,
       },
     });

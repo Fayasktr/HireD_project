@@ -7,6 +7,7 @@ import { Alert } from '@/Components/Ui/Alert'
 import { useCreateManualOrder } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import { Phone, Building2, MapPin, Calendar, Clock, User, Car, IndianRupee } from 'lucide-react'
 import { MapLocationPicker } from '@/Features/Trips/Components/MapLocationPicker'
 import type { CreateManualOrderInput } from '@/Features/Orders/Types'
@@ -170,10 +171,13 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
       }
 
       await createMutation.mutateAsync(payload)
+      toast.success('Manual phone/WhatsApp order created successfully')
       onClose()
       onSuccess?.()
     } catch (err) {
-      setErrorMessage(getApiErrorMessage(err, 'Failed to create phone order.'))
+      const msg = getApiErrorMessage(err, 'Failed to create phone order.')
+      setErrorMessage(msg)
+      toast.error(msg)
     }
   }
 

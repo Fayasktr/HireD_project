@@ -31,7 +31,7 @@ export function B2BAccountsPage() {
 
   // Query Companies
   const { data, isLoading, refetch } = useCompanies({
-    search: debouncedSearch || undefined,
+    search: debouncedSearch.trim() || undefined,
     status: statusFilter === 'ALL' ? undefined : statusFilter,
     page,
     limit,

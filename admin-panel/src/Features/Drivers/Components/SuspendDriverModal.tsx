@@ -5,6 +5,7 @@ import { Textarea } from '@/Components/Ui/Textarea'
 import { Alert } from '@/Components/Ui/Alert'
 import { useSuspendDriver } from '../Hooks/UseDriverQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import { ShieldAlert } from 'lucide-react'
 import type { Driver } from '../Types'
 
@@ -44,10 +45,13 @@ const SuspendDriverForm: React.FC<SuspendDriverFormProps> = ({
         driverId: driver.id,
         payload: { reason: reason.trim() },
       })
+      toast.success(`Driver ${driver.fullName || driver.driverCode} suspended successfully`)
       onSuccess?.(updated)
       onClose()
     } catch (err) {
-      setErrorMessage(getApiErrorMessage(err, 'Failed to suspend driver account.'))
+      const msg = getApiErrorMessage(err, 'Failed to suspend driver account.')
+      setErrorMessage(msg)
+      toast.error(msg)
     }
   }
 

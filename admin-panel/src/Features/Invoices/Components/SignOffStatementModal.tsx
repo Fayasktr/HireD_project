@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { AlertCircle, ShieldCheck } from 'lucide-react'
 import { Modal, Button, Alert } from '@/Components/Ui'
+import { toast } from '@/Store/UseToastStore'
 import { useSignOffStatement } from '../Hooks/UseStatementQueries'
 import type { Statement } from '../Types'
 
@@ -28,10 +29,13 @@ export function SignOffStatementModal({ isOpen, onClose, statement }: SignOffSta
       },
       {
         onSuccess: () => {
+          toast.success(`Statement ${statement.statementNumber} signed off and locked for 2nd verification`)
           onClose()
         },
         onError: (err: Error) => {
-          setErrorMessage(err.message || 'Failed to sign off statement.')
+          const msg = err.message || 'Failed to sign off statement.'
+          setErrorMessage(msg)
+          toast.error(msg)
         },
       }
     )

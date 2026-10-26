@@ -5,6 +5,7 @@ import { Textarea } from '@/Components/Ui/Textarea'
 import { Alert } from '@/Components/Ui/Alert'
 import { useRejectDocument } from '../Hooks/UseDriverQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import { AlertTriangle } from 'lucide-react'
 import type { Driver, DriverDocumentItem } from '../Types'
 
@@ -51,10 +52,13 @@ const RejectDocumentForm: React.FC<RejectDocumentFormProps> = ({
         side: documentItem.side,
         rejectionReason: reason.trim(),
       })
+      toast.success(`Document ${documentLabel} rejected`)
       onSuccess?.()
       onClose()
     } catch (err) {
-      setErrorMessage(getApiErrorMessage(err, 'Failed to reject document.'))
+      const msg = getApiErrorMessage(err, 'Failed to reject document.')
+      setErrorMessage(msg)
+      toast.error(msg)
     }
   }
 

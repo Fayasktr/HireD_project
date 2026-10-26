@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { Modal, Button, Alert } from '@/Components/Ui'
+import { toast } from '@/Store/UseToastStore'
 import { useGenerateStatement } from '../Hooks/UseStatementQueries'
 
 interface GenerateStatementModalProps {
@@ -47,10 +48,13 @@ export function GenerateStatementModal({
       { companyId, month, notes: notes.trim() || undefined },
       {
         onSuccess: () => {
+          toast.success(`Statement draft for ${month} generated successfully`)
           onClose()
         },
         onError: (err: Error) => {
-          setErrorMessage(err.message || 'Failed to generate statement batch.')
+          const msg = err.message || 'Failed to generate statement batch.'
+          setErrorMessage(msg)
+          toast.error(msg)
         },
       }
     )

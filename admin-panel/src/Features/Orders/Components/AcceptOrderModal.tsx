@@ -5,6 +5,7 @@ import { Input } from '@/Components/Ui/Input'
 import { Alert } from '@/Components/Ui/Alert'
 import { useAcceptOrder, useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import { CheckCircle2, ShieldCheck, UserCheck } from 'lucide-react'
 import type { Order } from '@/Features/Orders/Types'
 
@@ -64,10 +65,13 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
           driverId: selectedDriverId || undefined,
         },
       })
+      toast.success(`Order ${order.orderCode || order.id} accepted and approved`)
       onClose()
       onSuccess?.()
     } catch (err) {
-      setErrorMessage(getApiErrorMessage(err, 'Failed to approve trip request.'))
+      const msg = getApiErrorMessage(err, 'Failed to approve trip request.')
+      setErrorMessage(msg)
+      toast.error(msg)
     }
   }
 

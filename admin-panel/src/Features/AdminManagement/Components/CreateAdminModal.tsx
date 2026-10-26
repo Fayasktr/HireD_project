@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Modal, Button, Input, Alert } from '@/Components/Ui'
 import { useCreateAdmin } from '@/Features/AdminManagement/Hooks/UseAdmins'
+import { toast } from '@/Store/UseToastStore'
 import type { ApiError } from '@/Lib/Http/Errors'
 
 export interface CreateAdminModalProps {
@@ -80,6 +81,7 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
       },
       {
         onSuccess: (data) => {
+          toast.success(`Invitation sent to ${data.admin.email}`)
           setSuccessInfo(
             `Invitation sent to ${data.admin.email}. A temporary password has been emailed to them.`
           )
@@ -89,7 +91,9 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
           if (apiErr.code === 'EMAIL_ALREADY_EXISTS') {
             setEmailError('An admin with this email already exists.')
           } else {
-            setGeneralError(apiErr.message || 'Failed to create admin.')
+            const msg = apiErr.message || 'Failed to create admin.'
+            setGeneralError(msg)
+            toast.error(msg)
           }
         },
       }

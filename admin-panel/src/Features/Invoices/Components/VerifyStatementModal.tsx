@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ShieldCheck, ShieldAlert, AlertCircle, CheckCircle2, XCircle } from 'lucide-react'
 import { Modal, Button, Alert } from '@/Components/Ui'
+import { toast } from '@/Store/UseToastStore'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { useVerifyStatement } from '../Hooks/UseStatementQueries'
 import type { Statement } from '../Types'
@@ -51,10 +52,17 @@ export function VerifyStatementModal({ isOpen, onClose, statement }: VerifyState
       },
       {
         onSuccess: () => {
+          toast.success(
+            action === 'APPROVE'
+              ? `Statement ${statement.statementNumber} approved and verified`
+              : `Statement ${statement.statementNumber} rejected back to draft`
+          )
           onClose()
         },
         onError: (err: Error) => {
-          setErrorMessage(err.message || 'Verification failed.')
+          const msg = err.message || 'Verification failed.'
+          setErrorMessage(msg)
+          toast.error(msg)
         },
       }
     )

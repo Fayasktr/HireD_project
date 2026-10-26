@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Lock, Eye, EyeOff, Check, X } from 'lucide-react'
 import { Modal, Button, Input, Alert } from '@/Components/Ui'
 import { authApi } from '@/Features/Auth/Api/AuthApi'
+import { toast } from '@/Store/UseToastStore'
 import { validatePasswordRules } from '@/Features/Auth/Utils/PasswordRules'
 import type { ApiError } from '@/Lib/Http/Errors'
 
@@ -82,13 +83,17 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
     try {
       setIsSubmitting(true)
       const res = await authApi.changePassword({ currentPassword, newPassword })
+      toast.success(res.message || 'Password changed successfully.')
       setSuccessMessage(res.message || 'Password changed successfully.')
     } catch (err) {
       const apiErr = err as ApiError
       if (apiErr.code === 'INVALID_CURRENT_PASSWORD') {
         setCurrentError('Current password is incorrect.')
+        toast.error('Current password is incorrect.')
       } else {
-        setApiError(apiErr.message || 'Failed to change password. Please try again.')
+        const msg = apiErr.message || 'Failed to change password. Please try again.'
+        setApiError(msg)
+        toast.error(msg)
       }
     } finally {
       setIsSubmitting(false)

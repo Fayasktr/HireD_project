@@ -5,6 +5,7 @@ import { Textarea } from '@/Components/Ui/Textarea'
 import { Alert } from '@/Components/Ui/Alert'
 import { useRejectOrder } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import { Mail } from 'lucide-react'
 import type { Order } from '@/Features/Orders/Types'
 
@@ -39,10 +40,13 @@ const RejectOrderForm: React.FC<RejectOrderFormProps> = ({ order, onClose, onSuc
         id: order.id,
         payload: { reason: reason.trim() },
       })
+      toast.success(`Order ${order.orderCode || order.id} declined`)
       onClose()
       onSuccess?.()
     } catch (err) {
-      setErrorMessage(getApiErrorMessage(err, 'Failed to decline order.'))
+      const msg = getApiErrorMessage(err, 'Failed to decline order.')
+      setErrorMessage(msg)
+      toast.error(msg)
     }
   }
 

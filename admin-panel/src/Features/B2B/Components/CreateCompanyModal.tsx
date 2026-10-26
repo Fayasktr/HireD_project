@@ -8,6 +8,7 @@ import { Alert } from '@/Components/Ui/Alert'
 import { createCompanySchema, type CreateCompanyFormValues } from '@/Features/B2B/Schemas/CompanySchemas'
 import { useCreateCompany } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 
 interface CreateCompanyModalProps {
   isOpen: boolean
@@ -131,13 +132,20 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
     try {
       await createCompanyMutation.mutateAsync({
         ...formData,
+        name: formData.name.trim(),
+        billingAddress: formData.billingAddress.trim(),
+        spocName: formData.spocName.trim(),
+        spocEmail: formData.spocEmail.trim(),
+        spocPhone: formData.spocPhone.trim(),
         notes: formData.notes?.trim() || undefined,
       })
+      toast.success(`Corporate account for "${formData.name.trim()}" onboarded successfully`)
       handleClose()
       onSuccess?.()
     } catch (err: unknown) {
       const msg = getApiErrorMessage(err, 'Failed to onboard corporate partner.')
       setApiError(msg)
+      toast.error(msg)
     }
   }
 

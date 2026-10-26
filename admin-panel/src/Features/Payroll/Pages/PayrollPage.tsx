@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { RefreshCw, CreditCard } from 'lucide-react'
 import { Button } from '@/Components/Ui'
+import { toast } from '@/Store/UseToastStore'
 import {
   usePayrollMetrics,
   usePayrollSettings,
@@ -92,7 +93,13 @@ export function PayrollPage() {
             settlements={settlements}
             isLoading={isSettlementsLoading}
             onSettleBatch={async (payload) => {
-              await settlePayoutsMutation.mutateAsync(payload)
+              try {
+                await settlePayoutsMutation.mutateAsync(payload)
+                toast.success('Disbursement batch settled successfully')
+              } catch (err: unknown) {
+                toast.error(err instanceof Error ? err.message : 'Failed to settle disbursement batch')
+                throw err
+              }
             }}
             isSettling={settlePayoutsMutation.isPending}
           />
@@ -103,7 +110,17 @@ export function PayrollPage() {
             expenses={expenses}
             isLoading={isExpensesLoading}
             onReviewExpense={async (id, payload) => {
-              await reviewExpenseMutation.mutateAsync({ id, payload })
+              try {
+                await reviewExpenseMutation.mutateAsync({ id, payload })
+                toast.success(
+                  payload.status === 'APPROVED'
+                    ? 'Driver expense claim approved'
+                    : 'Driver expense claim rejected'
+                )
+              } catch (err: unknown) {
+                toast.error(err instanceof Error ? err.message : 'Failed to review expense')
+                throw err
+              }
             }}
             isReviewing={reviewExpenseMutation.isPending}
           />
@@ -114,7 +131,13 @@ export function PayrollPage() {
             config={settings}
             isLoading={isSettingsLoading}
             onSave={async (payload) => {
-              await updateSettingsMutation.mutateAsync(payload)
+              try {
+                await updateSettingsMutation.mutateAsync(payload)
+                toast.success('Payroll configuration updated successfully')
+              } catch (err: unknown) {
+                toast.error(err instanceof Error ? err.message : 'Failed to update payroll configuration')
+                throw err
+              }
             }}
             isSaving={updateSettingsMutation.isPending}
           />
@@ -123,11 +146,18 @@ export function PayrollPage() {
         {activeTab === 'split-allocations' && (
           <MultiDriverSplitDesk
             onFreezeOrder={async (orderId, notes) => {
+              toast.success('Order driver share frozen for split adjustment')
               const res = await freezeOrderMutation.mutateAsync({ orderId, notes })
               return { frozenDriverShare: res.frozenDriverShare }
             }}
             onSplitPayout={async (payload) => {
-              await splitPayoutMutation.mutateAsync(payload)
+              try {
+                await splitPayoutMutation.mutateAsync(payload)
+                toast.success('Multi-driver split allocation settled')
+              } catch (err: unknown) {
+                toast.error(err instanceof Error ? err.message : 'Failed to settle split payout')
+                throw err
+              }
             }}
             isSubmitting={freezeOrderMutation.isPending || splitPayoutMutation.isPending}
           />

@@ -5,6 +5,7 @@ import { Textarea } from '@/Components/Ui/Textarea'
 import { Alert } from '@/Components/Ui/Alert'
 import { useReassignDriver, useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import { Truck, CheckCircle2 } from 'lucide-react'
 import type { Order } from '@/Features/Orders/Types'
 
@@ -53,10 +54,13 @@ const ReassignDriverForm: React.FC<ReassignDriverFormProps> = ({ order, onClose,
           reason: reason.trim(),
         },
       })
+      toast.success(`Driver reassigned for trip successfully`)
       onClose()
       onSuccess?.()
     } catch (err) {
-      setErrorMessage(getApiErrorMessage(err, 'Failed to reassign trip driver.'))
+      const msg = getApiErrorMessage(err, 'Failed to reassign trip driver.')
+      setErrorMessage(msg)
+      toast.error(msg)
     }
   }
 

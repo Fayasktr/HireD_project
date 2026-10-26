@@ -6,6 +6,7 @@ import { useSessionRestore } from '@/Features/Auth/Hooks/UseSessionRestore'
 import { SessionExpirationBanner } from '@/Features/Auth/Components/SessionExpirationBanner'
 import { setSessionExpirationNavigateHandler } from '@/Features/Auth/Services/SessionExpirationManager'
 import { ErrorBoundary } from '@/Components/Error'
+import { ToastContainer } from '@/Components/Ui'
 
 function AppContent() {
   useSessionRestore()
@@ -22,6 +23,7 @@ function AppContent() {
   return (
     <>
       <SessionExpirationBanner />
+      <ToastContainer />
       <RouterProvider router={router} />
     </>
   )

@@ -12,6 +12,7 @@ import { Alert } from '@/Components/Ui/Alert'
 import { Badge } from '@/Components/Ui/Badge'
 import { useScheduleCommissionUpdate } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import type { Company } from '@/Features/B2B/Types'
 
 interface CommissionConfigModalProps {
@@ -101,10 +102,13 @@ function CommissionConfigContent({
         effectiveFrom: new Date(effectiveFrom).toISOString(),
         rationale: rationale.trim(),
       })
+      toast.success(`Commercial split for "${company.name}" scheduled successfully`)
       onClose()
       onSuccess?.()
     } catch (err: unknown) {
-      setApiError(getApiErrorMessage(err, 'Failed to schedule rate update.'))
+      const msg = getApiErrorMessage(err, 'Failed to schedule rate update.')
+      setApiError(msg)
+      toast.error(msg)
     }
   }
 

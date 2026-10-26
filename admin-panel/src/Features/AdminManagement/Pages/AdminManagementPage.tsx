@@ -13,6 +13,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { Button, Input, Badge, ConfirmDialog, Alert } from '@/Components/Ui'
+import { toast } from '@/Store/UseToastStore'
 import {
   useAdmins,
   useAdminStats,
@@ -96,10 +97,13 @@ export function AdminManagementPage() {
         id: reactivatingAdmin.id,
         payload: { isActive: true },
       })
+      toast.success(`${reactivatingAdmin.fullName} has been reactivated.`)
       setToastMessage(`${reactivatingAdmin.fullName} has been reactivated.`)
       setReactivatingAdmin(null)
     } catch (err) {
-      setToastMessage((err as ApiError).message || 'Failed to reactivate admin.')
+      const msg = (err as ApiError).message || 'Failed to reactivate admin.'
+      setToastMessage(msg)
+      toast.error(msg)
     }
   }
 

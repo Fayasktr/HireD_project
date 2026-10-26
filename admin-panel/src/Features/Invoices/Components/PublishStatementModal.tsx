@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Send, AlertCircle, Mail } from 'lucide-react'
 import { Modal, Button, Alert } from '@/Components/Ui'
+import { toast } from '@/Store/UseToastStore'
 import { usePublishStatement } from '../Hooks/UseStatementQueries'
 import type { Statement } from '../Types'
 
@@ -28,10 +29,13 @@ export function PublishStatementModal({ isOpen, onClose, statement }: PublishSta
       },
       {
         onSuccess: () => {
+          toast.success(`Statement ${statement.statementNumber} published to client portal`)
           onClose()
         },
         onError: (err: Error) => {
-          setErrorMessage(err.message || 'Failed to publish statement.')
+          const msg = err.message || 'Failed to publish statement.'
+          setErrorMessage(msg)
+          toast.error(msg)
         },
       }
     )

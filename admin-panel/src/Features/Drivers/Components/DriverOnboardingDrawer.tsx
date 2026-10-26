@@ -17,6 +17,7 @@ import { useApproveDocument, useActivateDriver } from '../Hooks/UseDriverQueries
 import { RejectDocumentModal } from './RejectDocumentModal'
 import { DocumentViewerModal } from './DocumentViewerModal'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import type { Driver, DriverDocumentItem, DriverDocumentType, DriverDocumentSide } from '../Types'
 
 interface DriverOnboardingDrawerProps {
@@ -110,7 +111,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
       })
       onSuccess?.()
     } catch (err) {
-      setActionError(getApiErrorMessage(err, 'Failed to approve document.'))
+      const msg = getApiErrorMessage(err, 'Failed to approve document.'); setActionError(msg); toast.error(msg);
     }
   }
 
@@ -118,10 +119,11 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
     setActionError(null)
     try {
       await activateMutation.mutateAsync(driver.id)
+      toast.success(`Driver ${driver.fullName || driver.driverCode} activated into fleet`)
       onSuccess?.()
       onClose()
     } catch (err) {
-      setActionError(getApiErrorMessage(err, 'Failed to activate driver account.'))
+      const msg = getApiErrorMessage(err, 'Failed to activate driver account.'); setActionError(msg); toast.error(msg);
     }
   }
 

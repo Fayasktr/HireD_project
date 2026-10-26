@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Modal, Button, Input, Alert } from '@/Components/Ui'
 import { useUpdateAdmin } from '@/Features/AdminManagement/Hooks/UseAdmins'
+import { toast } from '@/Store/UseToastStore'
 import type { AdminUser } from '@/Features/AdminManagement/Types'
 import type { ApiError } from '@/Lib/Http/Errors'
 
@@ -55,10 +56,13 @@ function EditAdminForm({ admin, onClose }: EditAdminFormProps) {
       },
       {
         onSuccess: () => {
+          toast.success(`Admin ${trimmedName} updated successfully`)
           onClose()
         },
         onError: (err) => {
-          setGeneralError((err as ApiError).message || 'Failed to update admin.')
+          const msg = (err as ApiError).message || 'Failed to update admin.'
+          setGeneralError(msg)
+          toast.error(msg)
         },
       }
     )

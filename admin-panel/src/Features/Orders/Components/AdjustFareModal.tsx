@@ -6,6 +6,7 @@ import { Textarea } from '@/Components/Ui/Textarea'
 import { Alert } from '@/Components/Ui/Alert'
 import { useAdjustFare } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import { AlertCircle } from 'lucide-react'
 import type { Order } from '@/Features/Orders/Types'
 
@@ -50,10 +51,13 @@ const AdjustFareForm: React.FC<AdjustFareFormProps> = ({ order, onClose, onSucce
           reason: reason.trim(),
         },
       })
+      toast.success(`Fare for order ${order.orderCode || order.id} adjusted to ₹${numericAmount.toLocaleString('en-IN')}`)
       onClose()
       onSuccess?.()
     } catch (err) {
-      setErrorMessage(getApiErrorMessage(err, 'Failed to adjust commercial fare.'))
+      const msg = getApiErrorMessage(err, 'Failed to adjust commercial fare.')
+      setErrorMessage(msg)
+      toast.error(msg)
     }
   }
 

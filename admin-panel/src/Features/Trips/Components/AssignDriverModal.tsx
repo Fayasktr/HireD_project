@@ -5,6 +5,7 @@ import { Alert } from '@/Components/Ui/Alert'
 import { useAssignTripDriver } from '../Hooks/UseTripQueries'
 import { useDrivers } from '@/Features/Drivers/Hooks/UseDriverQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import {
   evaluateDriverEligibility,
   filterEligibleDrivers,
@@ -91,10 +92,13 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
         driverVehicleNumber: driver.vehicleNumber || undefined,
       })
 
+      toast.success(`Driver ${driver.fullName} assigned to trip successfully`)
       onSuccess?.()
       onClose()
     } catch (err) {
-      setErrorMessage(getApiErrorMessage(err, 'Failed to assign driver to trip.'))
+      const msg = getApiErrorMessage(err, 'Failed to assign driver to trip.')
+      setErrorMessage(msg)
+      toast.error(msg)
     }
   }
 

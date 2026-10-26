@@ -6,6 +6,7 @@ import { Textarea } from '@/Components/Ui/Textarea'
 import { Alert } from '@/Components/Ui/Alert'
 import { useUpdateOrder } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import { Building2, MapPin, Calendar, Clock, User, Phone, Car, IndianRupee } from 'lucide-react'
 import { MapLocationPicker } from '@/Features/Trips/Components/MapLocationPicker'
 import type { Order, UpdateManualOrderInput } from '@/Features/Orders/Types'
@@ -138,10 +139,13 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
 
     try {
       await updateMutation.mutateAsync({ id: order.id, payload })
+      toast.success(`Order ${order.orderCode || order.id} updated successfully`)
       onSuccess?.()
       onClose()
     } catch (err: unknown) {
-      setErrorMessage(getApiErrorMessage(err, 'Failed to update order. Please check the inputs and try again.'))
+      const msg = getApiErrorMessage(err, 'Failed to update order. Please check the inputs and try again.')
+      setErrorMessage(msg)
+      toast.error(msg)
     }
   }
 

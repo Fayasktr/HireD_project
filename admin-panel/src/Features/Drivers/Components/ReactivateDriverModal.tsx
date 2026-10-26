@@ -4,6 +4,7 @@ import { Button } from '@/Components/Ui/Button'
 import { Alert } from '@/Components/Ui/Alert'
 import { useReactivateDriver } from '../Hooks/UseDriverQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import { UserCheck } from 'lucide-react'
 import type { Driver } from '../Types'
 
@@ -32,10 +33,13 @@ const ReactivateDriverForm: React.FC<ReactivateDriverFormProps> = ({
     setErrorMessage(null)
     try {
       const updated = await reactivateMutation.mutateAsync(driver.id)
+      toast.success(`Driver ${driver.fullName || driver.driverCode} reactivated successfully`)
       onSuccess?.(updated)
       onClose()
     } catch (err) {
-      setErrorMessage(getApiErrorMessage(err, 'Failed to reactivate driver.'))
+      const msg = getApiErrorMessage(err, 'Failed to reactivate driver.')
+      setErrorMessage(msg)
+      toast.error(msg)
     }
   }
 

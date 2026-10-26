@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Modal, Button, Textarea, Alert } from '@/Components/Ui'
 import { useUpdateAdminStatus } from '@/Features/AdminManagement/Hooks/UseAdmins'
+import { toast } from '@/Store/UseToastStore'
 import type { AdminUser } from '@/Features/AdminManagement/Types'
 import type { ApiError } from '@/Lib/Http/Errors'
 
@@ -38,11 +39,14 @@ function DeactivateAdminForm({ admin, onClose }: DeactivateAdminFormProps) {
       },
       {
         onSuccess: () => {
+          toast.success(`Admin ${admin.fullName} deactivated successfully`)
           onClose()
         },
         onError: (err) => {
           const apiErr = err as ApiError
-          setError(apiErr.message || 'Failed to deactivate admin.')
+          const msg = apiErr.message || 'Failed to deactivate admin.'
+          setError(msg)
+          toast.error(msg)
         },
       }
     )

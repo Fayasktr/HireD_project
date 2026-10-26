@@ -4,6 +4,7 @@ import { Button } from '@/Components/Ui/Button'
 import { Alert } from '@/Components/Ui/Alert'
 import { useDispatchOrder, useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import { Truck, Sparkles, CheckCircle2 } from 'lucide-react'
 import type { Order, DriverSuggestion } from '@/Features/Orders/Types'
 
@@ -55,10 +56,13 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
           scheduledAt: scheduledIso,
         },
       })
+      toast.success(`Driver dispatched to order ${order.orderCode || order.id}`)
       onClose()
       onSuccess?.()
     } catch (err) {
-      setErrorMessage(getApiErrorMessage(err, 'Failed to dispatch order.'))
+      const msg = getApiErrorMessage(err, 'Failed to dispatch order.')
+      setErrorMessage(msg)
+      toast.error(msg)
     }
   }
 

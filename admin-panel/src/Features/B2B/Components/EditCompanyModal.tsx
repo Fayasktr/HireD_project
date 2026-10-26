@@ -8,6 +8,7 @@ import { Alert } from '@/Components/Ui/Alert'
 import { GSTIN_REGEX, PHONE_REGEX } from '@/Features/B2B/Schemas/CompanySchemas'
 import { useUpdateCompany } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import type { Company } from '@/Features/B2B/Types'
 
 interface EditCompanyModalProps {
@@ -109,10 +110,13 @@ function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) 
         notes: formData.notes.trim() || undefined,
         auditReason: formData.auditReason.trim() || undefined,
       })
+      toast.success(`Corporate account "${formData.name.trim()}" updated successfully`)
       onClose()
       onSuccess?.()
     } catch (err: unknown) {
-      setApiError(getApiErrorMessage(err, 'Failed to update corporate profile.'))
+      const msg = getApiErrorMessage(err, 'Failed to update corporate profile.')
+      setApiError(msg)
+      toast.error(msg)
     }
   }
 

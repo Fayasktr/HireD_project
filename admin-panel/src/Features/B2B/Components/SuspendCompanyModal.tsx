@@ -6,6 +6,7 @@ import { Textarea } from '@/Components/Ui/Textarea'
 import { Alert } from '@/Components/Ui/Alert'
 import { useToggleCompanyStatus } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import type { Company, CompanyStatus } from '@/Features/B2B/Types'
 
 interface SuspendCompanyModalProps {
@@ -54,10 +55,17 @@ export const SuspendCompanyModal: React.FC<SuspendCompanyModalProps> = ({
         status: targetStatus,
         reason: reason.trim(),
       })
+      toast.success(
+        isSuspending
+          ? `Corporate partner "${company.name}" suspended`
+          : `Corporate partner "${company.name}" reactivated`
+      )
       handleClose()
       onSuccess?.()
     } catch (err: unknown) {
-      setApiError(getApiErrorMessage(err, 'Failed to update company account status.'))
+      const msg = getApiErrorMessage(err, 'Failed to update company account status.')
+      setApiError(msg)
+      toast.error(msg)
     }
   }
 

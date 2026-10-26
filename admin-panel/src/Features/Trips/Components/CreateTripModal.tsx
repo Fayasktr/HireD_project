@@ -8,6 +8,7 @@ import { useCreateTrip } from '../Hooks/UseTripQueries'
 import { useDrivers } from '@/Features/Drivers/Hooks/UseDriverQueries'
 import { filterEligibleDrivers } from '../Utils/DriverEligibility'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import { MapPin, User, Car } from 'lucide-react'
 import type { VehicleRequirementType } from '../Types'
 
@@ -99,10 +100,10 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
         contactPersonName: contactPersonName.trim() || clientName.trim(),
         contactPersonPhone: contactPersonPhone.trim(),
         billingReference: billingReference.trim() || undefined,
-        pickupAddress: pickupLocation.address,
+        pickupAddress: pickupLocation.address.trim(),
         pickupLatitude: pickupLocation.latitude,
         pickupLongitude: pickupLocation.longitude,
-        dropAddress: dropLocation.address,
+        dropAddress: dropLocation.address.trim(),
         dropLatitude: dropLocation.latitude,
         dropLongitude: dropLocation.longitude,
         scheduledDatetime: new Date(scheduledDatetime).toISOString(),
@@ -112,10 +113,13 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
         driverId: selectedDriverId || undefined,
       })
 
+      toast.success('Trip created and dispatched successfully')
       onSuccess?.()
       onClose()
     } catch (err) {
-      setErrorMessage(getApiErrorMessage(err, 'Failed to create and dispatch trip.'))
+      const msg = getApiErrorMessage(err, 'Failed to create and dispatch trip.')
+      setErrorMessage(msg)
+      toast.error(msg)
     }
   }
 

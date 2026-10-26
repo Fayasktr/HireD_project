@@ -1,13 +1,14 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { authApi } from '@/Features/Auth/Api/AuthApi'
 import { useAuthStore, setExplicitLogout } from '@/Features/Auth/Store/AuthStore'
 import { cancelSessionExpiration } from '@/Features/Auth/Services/SessionExpirationManager'
-import { queryClient } from '@/App/QueryClient'
+import { queryClient as globalQueryClient } from '@/App/QueryClient'
 import { LOGIN } from '@/Lib/Constants'
 
 export function useLogout() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const clearSession = useAuthStore((state) => state.clearSession)
   const setSessionExpired = useAuthStore((state) => state.setSessionExpired)
 
@@ -24,7 +25,9 @@ export function useLogout() {
       setExplicitLogout(true)
       setSessionExpired(false)
       clearSession()
+      queryClient.cancelQueries()
       queryClient.clear()
+      globalQueryClient.clear()
       navigate(LOGIN, { replace: true })
     },
   })

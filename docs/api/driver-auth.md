@@ -87,16 +87,19 @@ Content-Type: application/json
   "data": {
     "driverId": "driver-id",
     "status": "PENDING",
-    "nextStep": "LOCATION",
-    "onboardingToken": "eyJ..."
+    "nextStep": "VEHICLE",
+    "onboardingToken": "eyJ...",
+    "refreshToken": "eyJ..."
   },
   "message": "Driver registration submitted",
   "timestamp": "2026-10-08T00:00:00.000Z"
 }
 ```
 
-Use the returned onboarding token to save the preferred driving location,
-before uploading documents. See the [Driver Onboarding API](./driver-onboarding.md).
+Store the onboarding and refresh tokens securely. Use the onboarding token for onboarding requests.
+If it expires, send the refresh token to `/api/v1/driver-auth/refresh` to receive a rotated refresh
+token and a replacement onboarding token while the driver is pending. See the
+[Driver Onboarding API](./driver-onboarding.md).
 
 ### Validation errors
 

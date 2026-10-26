@@ -53,7 +53,8 @@ dotenv.config({ path: new URL('../.env', import.meta.url) });
 
 const prisma = new PrismaClient();
 
-const defaultSeedPassword = 'DummySeed@2026';
+const defaultDriverSeedPassword = 'DummySeed@20226';
+const defaultAdminSeedPassword = 'DummySeed@2026';
 
 async function main() {
   if (process.env.NODE_ENV !== 'development') {
@@ -64,7 +65,13 @@ async function main() {
   console.log('Seeding Admin Driver Governance Test Fixtures (ADM-007 to ADM-011)...');
   console.log('========================================================================');
 
-  const passwordHash = await argon2.hash(process.env.SEED_ADMIN_PASSWORD ?? defaultSeedPassword, {
+  const adminPasswordHash = await argon2.hash(process.env.SEED_ADMIN_PASSWORD ?? defaultAdminSeedPassword, {
+    type: argon2.argon2id,
+    memoryCost: 65536,
+    timeCost: 3,
+    parallelism: 4,
+  });
+  const driverPasswordHash = await argon2.hash(process.env.SEED_DRIVER_PASSWORD ?? defaultDriverSeedPassword, {
     type: argon2.argon2id,
     memoryCost: 65536,
     timeCost: 3,
@@ -78,7 +85,7 @@ async function main() {
     update: {},
     create: {
       email: adminEmail,
-      passwordHash,
+      passwordHash: adminPasswordHash,
       role: Role.SUPER_ADMIN,
       status: UserStatus.ACTIVE,
     },
@@ -88,13 +95,13 @@ async function main() {
   // 2. Scenario 1: Walk-In Driver (PENDING_ONBOARDING, 0 documents)
   const walkInDriver = await prisma.driver.upsert({
     where: { driverCode: 'DRV-WALKIN-001' },
-    update: { status: DriverStatus.PENDING_ONBOARDING },
+    update: { status: DriverStatus.PENDING_ONBOARDING, passwordHash: driverPasswordHash },
     create: {
       driverCode: 'DRV-WALKIN-001',
       fullName: 'Vikramaditya Varma',
       email: 'vikram.varma@seed.hired.local',
       phone: '+919876500001',
-      passwordHash,
+      passwordHash: driverPasswordHash,
       district: 'Ernakulam',
       pincode: '682001',
       locality: 'Marine Drive',
@@ -106,13 +113,13 @@ async function main() {
   // 3. Scenario 2: KYC Review Candidate (PENDING_REVIEW, all 6 slots uploaded & ready for admin review)
   const kycReviewDriver = await prisma.driver.upsert({
     where: { driverCode: 'DRV-KYC-REVIEW-001' },
-    update: { status: DriverStatus.PENDING_REVIEW },
+    update: { status: DriverStatus.PENDING_REVIEW, passwordHash: driverPasswordHash },
     create: {
       driverCode: 'DRV-KYC-REVIEW-001',
       fullName: 'Aarav Nair',
       email: 'aarav.nair@seed.hired.local',
       phone: '+919876500002',
-      passwordHash,
+      passwordHash: driverPasswordHash,
       district: 'Ernakulam',
       pincode: '682030',
       locality: 'Kaloor',
@@ -160,13 +167,13 @@ async function main() {
   // 4. Scenario 3: Suspension & Trip Reassignment Alert Candidate (ACTIVE with upcoming ASSIGNED trips)
   const alertDriver = await prisma.driver.upsert({
     where: { driverCode: 'DRV-SUSPEND-ALERT-001' },
-    update: { status: DriverStatus.ACTIVE },
+    update: { status: DriverStatus.ACTIVE, passwordHash: driverPasswordHash },
     create: {
       driverCode: 'DRV-SUSPEND-ALERT-001',
       fullName: 'Mohammed Faisal',
       email: 'faisal.m@seed.hired.local',
       phone: '+919876500003',
-      passwordHash,
+      passwordHash: driverPasswordHash,
       district: 'Bengaluru Urban',
       pincode: '560001',
       locality: 'Shivajinagar',
@@ -273,13 +280,13 @@ async function main() {
   // 5. Scenario 4: Ongoing Trip Immunity Guard (ACTIVE with in-transit ONGOING trip)
   const inTransitDriver = await prisma.driver.upsert({
     where: { driverCode: 'DRV-INTRANSIT-001' },
-    update: { status: DriverStatus.ACTIVE },
+    update: { status: DriverStatus.ACTIVE, passwordHash: driverPasswordHash },
     create: {
       driverCode: 'DRV-INTRANSIT-001',
       fullName: 'Pradeep Chacko',
       email: 'pradeep.c@seed.hired.local',
       phone: '+919876500004',
-      passwordHash,
+      passwordHash: driverPasswordHash,
       district: 'Kozhikode',
       pincode: '673001',
       locality: 'Mananchira',
@@ -339,13 +346,13 @@ async function main() {
   // 6. Scenario 5: Reactivation Candidate (SUSPENDED with 6 approved KYC slots)
   const suspendedDriver = await prisma.driver.upsert({
     where: { driverCode: 'DRV-SUSPENDED-001' },
-    update: { status: DriverStatus.SUSPENDED },
+    update: { status: DriverStatus.SUSPENDED, passwordHash: driverPasswordHash },
     create: {
       driverCode: 'DRV-SUSPENDED-001',
       fullName: 'Manoj Pillai',
       email: 'manoj.p@seed.hired.local',
       phone: '+919876500005',
-      passwordHash,
+      passwordHash: driverPasswordHash,
       district: 'Thiruvananthapuram',
       pincode: '695001',
       locality: 'Pattom',
@@ -413,13 +420,13 @@ async function main() {
   for (const c of directoryCandidates) {
     await prisma.driver.upsert({
       where: { driverCode: c.code },
-      update: { status: c.status },
+      update: { status: c.status, passwordHash: driverPasswordHash },
       create: {
         driverCode: c.code,
         fullName: c.name,
         email: c.email,
         phone: c.phone,
-        passwordHash,
+        passwordHash: driverPasswordHash,
         district: c.district,
         pincode: '682001',
         locality: 'Central Hub',

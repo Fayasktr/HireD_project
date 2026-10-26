@@ -6,7 +6,7 @@ import { DriverLoginDto, DriverProfile, DriverRegistrationResult, DriverSessionR
 import { OnboardingTokenIssuer, onboardingTokenService } from '../../driver-onboarding/services/onboarding-token.service.js';
 import { DriverTokenService, driverTokenService } from './driver-token.service.js';
 import { DriverPasswordResetService, IDriverPasswordResetService } from './driver-password-reset.service.js';
-import { DriverSessionIssuer, DriverSessionService } from './driver-session.service.js';
+import { DriverRefreshTokenIssuer, DriverSessionIssuer, DriverSessionService } from './driver-session.service.js';
 import { createPhoneOtpVerifier, IPhoneOtpVerifier } from './phone-otp.verifier.js';
 
 export interface IDriverAuthService {
@@ -23,7 +23,7 @@ export interface IDriverAuthService {
 }
 
 export class DriverAuthService implements IDriverAuthService {
-  private readonly sessionIssuer: DriverSessionIssuer;
+  private readonly sessionIssuer: DriverSessionIssuer & DriverRefreshTokenIssuer;
   private readonly passwordResetService: IDriverPasswordResetService;
 
   constructor(
@@ -32,7 +32,7 @@ export class DriverAuthService implements IDriverAuthService {
     private readonly tokenService: DriverTokenService = driverTokenService,
     private readonly otpVerifier: IPhoneOtpVerifier = createPhoneOtpVerifier(),
     private readonly passwordHasher: IPasswordHasher = argon2PasswordHasher,
-    sessionIssuer?: DriverSessionIssuer,
+    sessionIssuer?: DriverSessionIssuer & DriverRefreshTokenIssuer,
     passwordResetService?: IDriverPasswordResetService,
   ) {
     this.sessionIssuer = sessionIssuer ?? new DriverSessionService(repository, tokenService);
@@ -76,7 +76,14 @@ export class DriverAuthService implements IDriverAuthService {
     // Argon2id protects passwords against modern cracking hardware.
     const passwordHash = await this.passwordHasher.hash(dto.password);
     const driver = await this.repository.createDriver({ ...dto, email, phone, passwordHash, driverCode: `DRV-${randomUUID().slice(0, 8).toUpperCase()}` });
-    return { driverId: driver.id, status: 'PENDING', nextStep: 'VEHICLE', onboardingToken: await this.tokenIssuer.issue(driver.id) };
+    const refreshToken = await this.sessionIssuer.issueRefreshToken(driver.id);
+    return {
+      driverId: driver.id,
+      status: 'PENDING',
+      nextStep: 'VEHICLE',
+      onboardingToken: await this.tokenIssuer.issue(driver.id),
+      refreshToken,
+    };
   }
 
   async login(dto: DriverLoginDto, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult> {

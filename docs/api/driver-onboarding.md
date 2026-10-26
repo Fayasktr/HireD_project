@@ -26,6 +26,33 @@ onboarding-token lifetime. Complete the following steps in order:
 PCC and PAN each need one upload. Aadhaar and driving licence each need a separate `FRONT` and
 `BACK` upload. Passbook photos are uploaded through their dedicated private-image endpoints.
 
+## Upload a profile picture during onboarding
+
+During onboarding, profile picture changes use the driver's **onboarding token**. Request a new
+onboarding token by refreshing the driver's session if the current one expires.
+
+```http
+POST /api/v1/driver-onboarding/profile-picture/upload-url
+Authorization: Bearer <onboardingToken>
+Content-Type: application/json
+
+{ "contentType": "image/jpeg" }
+```
+
+```http
+POST /api/v1/driver-onboarding/profile-picture/complete
+Authorization: Bearer <onboardingToken>
+Content-Type: application/json
+
+{ "objectKey": "driver-profile-images/<driver-id>/<upload-id>" }
+```
+
+After approval and login, use the **driver access token** on the canonical routes in the
+[Driver Details API — Profile picture](./driver-details.md#profile-picture).
+To refresh an expired onboarding token, send the session refresh token to
+`POST /api/v1/driver-auth/refresh`; pending drivers receive a replacement onboarding token in the
+response. See [Driver Auth API — Refresh a session](./driver-auth.md#refresh-a-session).
+
 ## Save vehicle capabilities
 
 HireD supplies drivers to businesses that already own vehicles. During onboarding the driver does

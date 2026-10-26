@@ -83,14 +83,20 @@ describe('Driver authentication', () => {
   });
 
   it('registers a driver after Firebase phone verification', async () => {
-    const repository = makeRepository();
-    const result = await new DriverAuthService(repository).register({
+    const repository = makeSessionRepository({ id: 'driver-1', email: 'driver@example.com', phone: '+91XXXXXXXXXX', passwordHash: 'hash', status: 'PENDING_ONBOARDING' });
+    const service = new DriverAuthService(repository);
+    const result = await service.register({
       name: 'Driver Name', email: 'DRIVER@example.com', phone: '+91XXXXXXXXXX', password: 'password123', otp: '123456',
     });
 
     expect(result).toMatchObject({ driverId: 'driver-1', status: 'PENDING', nextStep: 'VEHICLE' });
     expect(result.onboardingToken).toEqual(expect.any(String));
+    expect(result.refreshToken).toEqual(expect.any(String));
     await expect(onboardingTokenService.verify(result.onboardingToken)).resolves.toBe('driver-1');
+    const refreshed = await service.refresh({ refreshToken: result.refreshToken });
+    expect(refreshed.onboardingToken).toEqual(expect.any(String));
+    await expect(onboardingTokenService.verify(refreshed.onboardingToken!)).resolves.toBe('driver-1');
+    expect(refreshed.refreshToken).not.toBe(result.refreshToken);
     expect(repository.createDriver).toHaveBeenCalledWith(expect.objectContaining({ email: 'driver@example.com', passwordHash: expect.stringContaining('$argon2id$') }));
   });
 
@@ -168,6 +174,17 @@ describe('Driver authentication', () => {
 
     expect(refreshed.refreshToken).not.toBe(session.refreshToken);
     await expect(service.refresh({ refreshToken: session.refreshToken })).rejects.toBeInstanceOf(UnauthorizedError);
+  });
+
+  it('returns a renewed onboarding token when a pending driver refreshes their session', async () => {
+    const passwordHash = await argon2.hash('password123', { type: argon2.argon2id });
+    const service = new DriverAuthService(makeSessionRepository({ id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash, status: 'PENDING_ONBOARDING' }));
+    const session = await service.login({ email: 'driver@example.com', password: 'password123' });
+    const refreshed = await service.refresh({ refreshToken: session.refreshToken });
+
+    expect(refreshed.onboardingToken).toEqual(expect.any(String));
+    await expect(onboardingTokenService.verify(refreshed.onboardingToken!)).resolves.toBe('driver-1');
+    expect(refreshed.refreshToken).not.toBe(session.refreshToken);
   });
 
   it('revokes refresh tokens on logout', async () => {

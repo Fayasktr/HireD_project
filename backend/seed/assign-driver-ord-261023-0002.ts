@@ -104,7 +104,10 @@ async function main() {
   let createdSeedDriver = false;
 
   if (!driver) {
-    const passwordHash = await argon2.hash(crypto.randomUUID(), { type: argon2.argon2id });
+    const passwordHash = await argon2.hash(
+      process.env.SEED_DRIVER_PASSWORD ?? 'DummySeed@20226',
+      { type: argon2.argon2id },
+    );
     driver = await prisma.driver.upsert({
       where: { driverCode: seedDriverCode },
       update: {},

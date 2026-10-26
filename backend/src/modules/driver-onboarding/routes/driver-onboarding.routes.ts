@@ -2,13 +2,19 @@ import { Router } from 'express';
 import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
 import { DriverOnboardingController } from '../controllers/driver-onboarding.controller.js';
 import { createOnboardingTokenMiddleware } from '../middlewares/driver-onboarding.middleware.js';
+import { DriverDetailsController } from '../../driver-details/controllers/driver-details.controller.js';
 
-export function createDriverOnboardingRouter(controller: DriverOnboardingController): Router {
+export function createDriverOnboardingRouter(
+  controller: DriverOnboardingController,
+  driverDetailsController: DriverDetailsController,
+): Router {
   const router = Router();
   router.use(createOnboardingTokenMiddleware());
   router.put('/profile/location', asyncHandler(controller.updateLocation.bind(controller)));
   // Initial save during onboarding only — post-login GET/PATCH live under /api/v1/driver/me/*.
   router.put('/profile/vehicle', asyncHandler(controller.updateVehicle.bind(controller)));
+  router.post('/profile-picture/upload-url', asyncHandler(driverDetailsController.requestProfilePictureUpload.bind(driverDetailsController)));
+  router.post('/profile-picture/complete', asyncHandler(driverDetailsController.completeProfilePictureUpload.bind(driverDetailsController)));
   router.post('/profile/bank/passbook/upload-url', asyncHandler(controller.requestPassbookUploadUrl.bind(controller)));
   router.post('/profile/bank/passbook/complete', asyncHandler(controller.completePassbookUpload.bind(controller)));
   router.put('/profile/bank', asyncHandler(controller.updateBankAccount.bind(controller)));

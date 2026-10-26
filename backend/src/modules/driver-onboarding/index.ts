@@ -8,9 +8,12 @@ import { createDriverOnboardingRouter } from './routes/driver-onboarding.routes.
 import { DriverOnboardingService } from './services/driver-onboarding.service.js';
 import { PrismaDriverAuthRepository } from '../driver-auth/repositories/driver-auth.repository.js';
 import { DriverSessionService } from '../driver-auth/services/driver-session.service.js';
+import type { DriverDetailsController } from '../driver-details/controllers/driver-details.controller.js';
+import { createDriverDetailsModule } from '../driver-details/index.js';
 
 export type DriverOnboardingModuleDeps = {
   storage?: DriverDocumentStorage;
+  profilePictureController?: DriverDetailsController;
 };
 
 export function createDriverOnboardingModule(
@@ -22,5 +25,11 @@ export function createDriverOnboardingModule(
   const storage = deps.storage ?? new S3DriverDocumentStorage();
   const service = new DriverOnboardingService(repository, storage, sessionIssuer);
   const controller = new DriverOnboardingController(service);
-  return { repository, service, controller, router: createDriverOnboardingRouter(controller) };
+  const profilePictureController = deps.profilePictureController ?? createDriverDetailsModule(db).controller;
+  return {
+    repository,
+    service,
+    controller,
+    router: createDriverOnboardingRouter(controller, profilePictureController),
+  };
 }

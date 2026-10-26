@@ -32,7 +32,8 @@ const prisma = new PrismaClient();
 const demoDomain = 'seed.hired.local';
 const demoCompanyName = 'Apex Freight Logistics';
 const seedCompanyEmail = 'venkiteshns2001@gmail.com';
-const defaultSeedPassword = 'DummySeed@2026';
+const defaultDriverSeedPassword = 'DummySeed@20226';
+const defaultAdminSeedPassword = 'DummySeed@2026';
 const defaultCompanyPassword = 'DummyCompany@2026';
 
 function driverCode(n: number): string {
@@ -74,6 +75,7 @@ async function ensureDriver(
         driverCode: input.driverCode,
         fullName: input.name,
         status: input.status,
+        passwordHash,
       },
     });
   }
@@ -162,8 +164,8 @@ async function main() {
     throw new Error('Demo seed requires NODE_ENV=development.');
   }
   // Development-only fallback credentials. Set variables before the first run to override them.
-  const password = process.env.SEED_DRIVER_PASSWORD ?? defaultSeedPassword;
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? defaultSeedPassword;
+  const password = process.env.SEED_DRIVER_PASSWORD ?? defaultDriverSeedPassword;
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? defaultAdminSeedPassword;
   const companyPassword = process.env.SEED_COMPANY_PASSWORD ?? defaultCompanyPassword;
 
   const passwordHash = await argon2.hash(password, { type: argon2.argon2id });

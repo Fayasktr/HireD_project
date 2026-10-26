@@ -106,7 +106,7 @@ The backend has three different JWTs. They are not interchangeable.
 | Token | Returned by | Send it to | Lifetime / behavior |
 | --- | --- | --- | --- |
 | `accessToken` | Login, refresh, first approved onboarding status | Driver authenticated endpoints, including `/driver-auth/me` and `/driver/trips` | Short-lived (default: 15 minutes) |
-| `refreshToken` | Login, refresh, first approved onboarding status | Only `/driver-auth/refresh` and `/driver-auth/logout`, in JSON body | Default: 7 days; rotated after a successful refresh |
+| `refreshToken` | Registration, login, refresh, first approved onboarding status | Only `/driver-auth/refresh` and `/driver-auth/logout`, in JSON body | Default: 7 days; rotated after a successful refresh |
 | `onboardingToken` | Registration, login/refresh while pending | Only `/driver-onboarding/*` as a bearer token | Default: 7 days |
 
 For bearer endpoints use the exact header:
@@ -184,14 +184,16 @@ Successful registration returns:
   "data": {
     "driverId": "driver-id",
     "status": "PENDING",
-    "nextStep": "LOCATION",
-    "onboardingToken": "eyJ..."
+    "nextStep": "VEHICLE",
+    "onboardingToken": "eyJ...",
+    "refreshToken": "eyJ..."
   }
 }
 ```
 
-Persist the `onboardingToken` and immediately open the vehicle step. Registration does **not**
-return an access or refresh token; those are issued after login or the first approved status poll.
+Persist the `onboardingToken` and `refreshToken` in secure storage, then open the first onboarding
+step. Registration does not return an access token. Use the refresh token to obtain a new session
+and onboarding token if the onboarding token expires.
 
 Common registration errors:
 

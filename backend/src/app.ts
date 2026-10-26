@@ -84,8 +84,12 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
 
   // Request Correlation & Logging
   app.use(requestLoggerMiddleware);
+  const driverDetailsModule = createDriverDetailsModule();
+  const driverOnboardingModule = createDriverOnboardingModule(undefined, {
+    profilePictureController: driverDetailsModule.controller,
+  });
   app.use('/api/v1/driver-auth', createDriverAuthModule().router);
-  app.use('/api/v1/driver-onboarding', createDriverOnboardingModule().router);
+  app.use('/api/v1/driver-onboarding', driverOnboardingModule.router);
   app.use(
     '/api/v1/admin/companies',
     customModules.customAdminCompanyModule?.router ?? createAdminCompanyManagementModule().router
@@ -124,7 +128,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/drivers/me/trips', driverTripsModule.historyRouter);
   app.use('/api/v1/driver', driverTripsModule.driverRouter);
   app.use('/api/v1/driver/wallet', createDriverWalletModule().router);
-  app.use('/api/v1/driver', createDriverDetailsModule().router);
+  app.use('/api/v1/driver', driverDetailsModule.router);
 
   // Administrative Telemetry and Operations (Mount telemetry first so /live takes precedence over :id)
   app.use(

@@ -194,6 +194,7 @@ export interface AdminDriverDocumentProps {
   rejectionReason: string | null;
   createdAt: Date;
   updatedAt: Date;
+  viewUrl?: string | null;
 }
 
 export interface AdminDriverDocumentResponseDto {
@@ -584,6 +585,21 @@ export interface DriverDirectoryQueryDto {
 /**
  * Dispatcher-enriched item in the Driver Directory listing
  */
+
+export interface DriverDocumentItemDto {
+  id: string;
+  documentType: DriverDocumentType;
+  side: DriverDocumentSide;
+  status: DriverDocumentStatus;
+  originalFileName: string | null;
+  contentType: string | null;
+  sizeBytes: number | null;
+  submittedAt: Date | null;
+  reviewedAt: Date | null;
+  rejectionReason: string | null;
+  viewUrl?: string | null;
+}
+
 export interface AdminDriverListItemDto {
   id: string;
   driverCode: string;
@@ -599,6 +615,7 @@ export interface AdminDriverListItemDto {
   vehicleModel: string | null;
   createdAt: Date;
   updatedAt: Date;
+  documents?: DriverDocumentItemDto[];
   kycSummary: {
     totalRequired: number;
     approvedCount: number;
@@ -626,9 +643,59 @@ export interface DriverDirectoryPaginationDto {
 /**
  * Outbound response payload for GET /api/v1/admin/drivers
  */
+
+export interface DriverOnboardingSummaryDto {
+  totalOnboarding: number;
+  pendingReview: number;
+  pendingOnboarding: number;
+  correctionsNeeded: number;
+  activatedCount: number;
+}
+
+export interface DriverOnboardingDocumentsResponseDto {
+  driver: AdminDriverListItemDto;
+  documents: DriverDocumentItemDto[];
+  slots: AdminDriverKYCSlotDto[];
+  compliance: AdminDriverKYCComplianceDto;
+}
+
+export interface BatchReviewOnboardingSlotDto {
+  documentType: DriverDocumentType;
+  side: DriverDocumentSide;
+  status: DriverDocumentStatus.APPROVED | DriverDocumentStatus.REJECTED;
+  rejectionReason?: string | null;
+}
+
+export interface BatchReviewOnboardingDocumentsDto {
+  reviews: BatchReviewOnboardingSlotDto[];
+  autoActivate?: boolean;
+}
+
+export interface BatchReviewOnboardingResponseDto {
+  driver: AdminDriverListItemDto;
+  activated: boolean;
+  reviewsAppliedCount: number;
+  approvedSlotsCount: number;
+  rejectedSlotsCount: number;
+  compliance: AdminDriverKYCComplianceDto;
+  message: string;
+}
+
+export interface BatchReviewPersistenceResult {
+  driver: AdminDriverEntity;
+  documents: AdminDriverDocumentEntity[];
+  activated: boolean;
+  reviewsAppliedCount: number;
+  approvedSlotsCount: number;
+  rejectedSlotsCount: number;
+  isFullyCompliant: boolean;
+}
+
 export interface DriverDirectoryResponseDto {
+  items?: AdminDriverListItemDto[];
   drivers: AdminDriverListItemDto[];
   pagination: DriverDirectoryPaginationDto;
+  summary?: DriverOnboardingSummaryDto;
 }
 
 // ==============================================================================
@@ -844,7 +911,15 @@ export interface IAdminDriversRepository {
   // ==============================================================================
   findDriversDirectory(
     query: DriverDirectoryQueryDto
-  ): Promise<{ drivers: AdminDriverListItemDto[]; total: number }>;
+  ): Promise<{ drivers: AdminDriverListItemDto[]; total: number; summary?: DriverOnboardingSummaryDto }>;
+  findDriverWithAllDocuments(
+    driverId: string
+  ): Promise<{ driver: AdminDriverEntity; documents: AdminDriverDocumentEntity[] } | null>;
+  batchReviewDocumentsWithAutoActivation(
+    driverId: string,
+    reviews: BatchReviewOnboardingSlotDto[],
+    autoActivate: boolean
+  ): Promise<BatchReviewPersistenceResult>;
 
   // ==============================================================================
   // ADM-034 (US-077): Driver Wallet Settlement & Payout Dispersal Desk
@@ -889,6 +964,11 @@ export interface IAdminDriversService {
   getDriversDirectory(
     query: DriverDirectoryQueryDto
   ): Promise<DriverDirectoryResponseDto>;
+  getOnboardingDocuments(driverId: string): Promise<DriverOnboardingDocumentsResponseDto>;
+  batchReviewOnboardingDocuments(
+    driverId: string,
+    dto: BatchReviewOnboardingDocumentsDto
+  ): Promise<BatchReviewOnboardingResponseDto>;
 
   // ADM-034: Driver Wallet Settlement & Payout Dispersal Desk
   settleDriverPayouts(
@@ -911,5 +991,7 @@ export interface IAdminDriversController {
   reactivateDriver(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getDriverProfile(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getDriversDirectory(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  getOnboardingDocuments(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  batchReviewOnboardingDocuments(req: Request, res: Response, next?: NextFunction): Promise<void>;
   settleDriverPayouts(req: Request, res: Response, next?: NextFunction): Promise<void>;
 }

@@ -3,7 +3,9 @@ class ProfileStrings {
   ProfileStrings._();
 
   static const String screenTitle = 'Profile';
+  static const String brandTitle = 'HireD';
   static const String onlineBadge = 'Online';
+  static const String offlineBadge = 'Offline';
   static const String activeBadge = 'Active';
   static const String pendingBadge = 'Pending';
   static const String driverIdLabel = 'Driver ID';
@@ -17,6 +19,8 @@ class ProfileStrings {
   static const String personalInformation = 'Personal information';
   static const String documents = 'Documents';
   static const String vehicleDetails = 'Vehicle details';
+  static const String vehicleDetailsAndLocation =
+      'Vehicle details and operational location';
   static const String bankDetails = 'Bank details';
   static const String helpSupport = 'Help and support';
   static const String privacyConsent = 'Privacy and consent';
@@ -30,6 +34,53 @@ class ProfileStrings {
 
   static const String personalInfoTitle = 'Personal info';
   static const String personalInfoAccountDetails = 'Account details';
+  static const String personalInfoSecurity = 'Security';
+  static const String labelPassword = 'Password';
+  static const String passwordMasked = '••••••••';
+  static const String changePassword = 'Change password';
+  static const String editPhoneTitle = 'Update phone';
+  static const String editEmailTitle = 'Update email';
+  static const String editPhoneSubtitle =
+      'We will send an OTP to verify your new number.';
+  static const String editEmailSubtitle =
+      'We will send an OTP to verify your new email.';
+  static const String sendOtpCta = 'Send OTP';
+  static const String phoneUnchanged =
+      'Enter a different phone number to update.';
+  static const String emailUnchanged = 'Enter a different email to update.';
+  static const String emailUnverifiedBadge = 'Unverified';
+  static const String emailVerifiedBadge = 'Verified';
+  static const String verifyEmailCta = 'Verify';
+  static const String verifyEmailDialogTitle = 'Verify email?';
+  static String verifyEmailDialogBody(String email) =>
+      'Send a one-time code to $email?\n\n'
+      'Tap Change if you want to use a different email first.';
+  static const String verifyEmailSendCta = 'No, send OTP';
+  static const String verifyEmailChangeCta = 'Change';
+  static const String emailVerifiedSuccess = 'Email verified successfully';
+  static const String otpSendFailed =
+      'Could not send the OTP. Please try again.';
+  static const String otpVerifyFailed =
+      'Could not verify the OTP. Check the code and try again.';
+  static const String changePasswordTitle = 'Change password';
+  static const String changePasswordSubtitle =
+      'Enter your current password, then choose a new one.';
+  static const String labelCurrentPassword = 'Current password';
+  static const String labelNewPassword = 'New password';
+  static const String labelConfirmNewPassword = 'Confirm new password';
+  static const String saveNewPasswordCta = 'Update password';
+  static const String forgotPasswordLink = 'Forgot password?';
+  static const String passwordChanged = 'Password updated successfully';
+  static const String passwordChangeFailed =
+      'Could not update your password. Please try again.';
+  static const String passwordMismatch =
+      'New passwords do not match. Please check and try again.';
+  static const String phoneUpdated = 'Phone number updated';
+  static const String emailUpdated = 'Email updated';
+  static const String phoneUpdateFailed =
+      'Could not update your phone number. Please try again.';
+  static const String emailUpdateFailed =
+      'Could not update your email. Please try again.';
   static const String statusActive = 'Active';
   static const String statusPendingOnboarding = 'Pending onboarding';
   static const String statusPendingReview = 'Pending review';

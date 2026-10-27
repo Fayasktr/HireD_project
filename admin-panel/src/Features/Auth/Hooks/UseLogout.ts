@@ -22,7 +22,6 @@ export function useLogout() {
       } catch {
         // If the network request fails, clear local credentials to prevent continued UI access,
         // but do not claim the server session was definitely revoked.
-        serverRevoked = false
       }
       setExplicitLogout(true)
       setSessionExpired(false)

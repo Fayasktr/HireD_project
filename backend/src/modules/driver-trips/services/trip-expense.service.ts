@@ -24,17 +24,15 @@ export class TripExpenseService {
     tripId: string,
     dto: RequestExpenseReceiptUploadDto,
   ): Promise<ExpenseReceiptUploadResult> {
-    const trip = await this.requireOngoingTrip(driverId, tripId);
-    const objectKey = `trip-expense-receipts/${driverId}/${trip.id}/${randomUUID()}`;
+    const objectKey = `trip-expense-receipts/${driverId}/${tripId}/${randomUUID()}`;
     const upload = await this.storage.createUploadUrl(objectKey, dto.contentType);
-    await this.repository.createExpenseReceiptUpload(trip.id, driverId, objectKey, dto.contentType);
     return { objectKey, ...upload };
   }
 
   async addExpense(driverId: string, tripId: string, dto: AddTripExpenseDto): Promise<void> {
     await this.requireOngoingTrip(driverId, tripId);
     const receiptPath = dto.receiptPath ?? null;
-    if (receiptPath) await this.verifyReceipt(receiptPath);
+    const receiptContentType = receiptPath ? await this.verifyReceipt(driverId, tripId, receiptPath) : null;
     const created = await this.repository.createTripExpense({
       tripId,
       driverId,
@@ -42,6 +40,7 @@ export class TripExpenseService {
       amount: dto.amount,
       description: dto.description ?? null,
       receiptPath,
+      receiptContentType,
     });
     if (!created) throw new ConflictError('Trip is no longer ongoing or the receipt upload has already been used');
   }
@@ -53,7 +52,12 @@ export class TripExpenseService {
     return trip;
   }
 
-  private async verifyReceipt(objectKey: string): Promise<void> {
+  private async verifyReceipt(driverId: string, tripId: string, objectKey: string): Promise<string> {
+    const prefix = `trip-expense-receipts/${driverId}/${tripId}/`;
+    const uploadId = objectKey.startsWith(prefix) ? objectKey.slice(prefix.length) : '';
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uploadId)) {
+      throw new BadRequestError('Receipt object key does not belong to this driver and trip');
+    }
     let metadata: Awaited<ReturnType<PrivateObjectStorage['getObjectMetadata']>>;
     try {
       metadata = await this.storage.getObjectMetadata(objectKey);
@@ -66,5 +70,6 @@ export class TripExpenseService {
     if (!metadata.sizeBytes || metadata.sizeBytes > MAX_RECEIPT_SIZE_BYTES) {
       throw new BadRequestError('Receipt must be between 1 byte and 10 MiB');
     }
+    return metadata.contentType;
   }
 }

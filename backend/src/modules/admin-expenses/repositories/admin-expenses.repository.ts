@@ -5,6 +5,7 @@
  *
  * Implements data persistence and retrieval for trip expenses with Prisma ORM.
  * Adheres strictly to GEMINI.md Commandment 2 (Clean Architecture & SOLID).
+ * Identity/route/execution live on nested relations; entity shape stays flat for DTOs.
  * ==============================================================================
  */
 
@@ -16,10 +17,60 @@ import {
   UpdateExpenseReviewInput,
 } from '../types/admin-expenses.types.js';
 
+const expenseDetailInclude = {
+  trip: {
+    select: {
+      id: true,
+      code: true,
+      status: true,
+      company: true,
+      route: {
+        select: {
+          routeShortLabel: true,
+          pickupAddress: true,
+          dropAddress: true,
+        },
+      },
+      execution: {
+        select: {
+          startedAt: true,
+          completedAt: true,
+        },
+      },
+    },
+  },
+  driver: {
+    select: {
+      id: true,
+      driverCode: true,
+      vehicleTypes: true,
+      user: {
+        select: {
+          fullName: true,
+          phone: true,
+        },
+      },
+    },
+  },
+  reviewer: {
+    select: {
+      userId: true,
+      role: true,
+      user: {
+        select: {
+          email: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.TripExpenseInclude;
+
+type ExpenseDetailRow = Prisma.TripExpenseGetPayload<{ include: typeof expenseDetailInclude }>;
+
 export class PrismaAdminExpensesRepository implements IAdminExpensesRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  private mapRecordToEntity(record: any): AdminExpenseEntity {
+  private mapRecordToEntity(record: ExpenseDetailRow): AdminExpenseEntity {
     return {
       id: record.id,
       tripId: record.tripId,
@@ -44,20 +95,20 @@ export class PrismaAdminExpensesRepository implements IAdminExpensesRepository {
             id: record.trip.id,
             code: record.trip.code,
             status: record.trip.status,
-            routeShortLabel: record.trip.routeShortLabel ?? null,
+            routeShortLabel: record.trip.route?.routeShortLabel ?? null,
             company: record.trip.company ?? null,
-            pickupAddress: record.trip.pickupAddress ?? null,
-            dropAddress: record.trip.dropAddress ?? null,
-            startedAt: record.trip.startedAt ?? null,
-            completedAt: record.trip.completedAt ?? null,
+            pickupAddress: record.trip.route?.pickupAddress ?? null,
+            dropAddress: record.trip.route?.dropAddress ?? null,
+            startedAt: record.trip.execution?.startedAt ?? null,
+            completedAt: record.trip.execution?.completedAt ?? null,
           }
         : undefined,
       driver: record.driver
         ? {
             id: record.driver.id,
             driverCode: record.driver.driverCode,
-            fullName: record.driver.fullName,
-            phone: record.driver.phone,
+            fullName: record.driver.user?.fullName ?? '',
+            phone: record.driver.user?.phone ?? '',
             vehicleType:
               record.driver.vehicleTypes?.length > 0
                 ? record.driver.vehicleTypes.join(', ')
@@ -67,8 +118,8 @@ export class PrismaAdminExpensesRepository implements IAdminExpensesRepository {
         : undefined,
       reviewer: record.reviewer
         ? {
-            id: record.reviewer.id,
-            email: record.reviewer.email,
+            id: record.reviewer.userId,
+            email: record.reviewer.user?.email ?? '',
             role: record.reviewer.role,
           }
         : null,
@@ -78,39 +129,7 @@ export class PrismaAdminExpensesRepository implements IAdminExpensesRepository {
   public async findById(id: string): Promise<AdminExpenseEntity | null> {
     const record = await this.prisma.tripExpense.findUnique({
       where: { id },
-      include: {
-        trip: {
-          select: {
-            id: true,
-            code: true,
-            status: true,
-            routeShortLabel: true,
-            company: true,
-            pickupAddress: true,
-            dropAddress: true,
-            startedAt: true,
-            completedAt: true,
-          },
-        },
-        driver: {
-          select: {
-            id: true,
-            driverCode: true,
-            fullName: true,
-            phone: true,
-            vehicleTypes: true,
-            fuelTypes: true,
-            gearTypes: true,
-          },
-        },
-        reviewer: {
-          select: {
-            id: true,
-            email: true,
-            role: true,
-          },
-        },
-      },
+      include: expenseDetailInclude,
     });
 
     if (!record) return null;
@@ -149,39 +168,7 @@ export class PrismaAdminExpensesRepository implements IAdminExpensesRepository {
         skip,
         take: limit,
         orderBy,
-        include: {
-          trip: {
-            select: {
-              id: true,
-              code: true,
-              status: true,
-              routeShortLabel: true,
-              company: true,
-              pickupAddress: true,
-              dropAddress: true,
-              startedAt: true,
-              completedAt: true,
-            },
-          },
-          driver: {
-            select: {
-              id: true,
-              driverCode: true,
-              fullName: true,
-              phone: true,
-              vehicleTypes: true,
-              fuelTypes: true,
-              gearTypes: true,
-            },
-          },
-          reviewer: {
-            select: {
-              id: true,
-              email: true,
-              role: true,
-            },
-          },
-        },
+        include: expenseDetailInclude,
       }),
       this.prisma.tripExpense.count({ where }),
     ]);
@@ -209,39 +196,7 @@ export class PrismaAdminExpensesRepository implements IAdminExpensesRepository {
         reviewedAt: input.reviewedAt,
         auditNotes: input.auditNotes,
       },
-      include: {
-        trip: {
-          select: {
-            id: true,
-            code: true,
-            status: true,
-            routeShortLabel: true,
-            company: true,
-            pickupAddress: true,
-            dropAddress: true,
-            startedAt: true,
-            completedAt: true,
-          },
-        },
-        driver: {
-          select: {
-            id: true,
-            driverCode: true,
-            fullName: true,
-            phone: true,
-            vehicleTypes: true,
-            fuelTypes: true,
-            gearTypes: true,
-          },
-        },
-        reviewer: {
-          select: {
-            id: true,
-            email: true,
-            role: true,
-          },
-        },
-      },
+      include: expenseDetailInclude,
     });
 
     return this.mapRecordToEntity(record);

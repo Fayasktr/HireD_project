@@ -12,6 +12,7 @@
 import crypto from 'node:crypto';
 import {
   AcceptAdminOrderDto,
+  AcceptOrderRepoInput,
   AcceptedOrderResponseDto,
   AdjustAdminOrderFareDto,
   AdjustedFareResponseDto,
@@ -256,10 +257,11 @@ export class AdminOrdersService implements IAdminOrdersService {
    * Accepts an order, locks commercial fare, and generates delivery OTP (ADM-015 / US-035)
    * - Validates order existence (404 Not Found)
    * - Checks order status:
-   *   - If already ACCEPTED, throws BadRequestError('Order is already accepted')
+   *   - If already ACCEPTED, permits driver assignment when driverId is supplied without changing the confirmed fare
    *   - If CANCELLED, REJECTED, DRAFT, or any other non-RECEIVED status, throws BadRequestError('Order cannot be accepted in its current state')
    * - Generates secure 4-digit Delivery OTP (1000-9999)
-   * - Atomically updates order status to ACCEPTED with amount, otp, timestamp, and optional note
+   * - Without driverId, atomically accepts the order with fare and delivery OTP
+   * - With driverId, validates the driver and atomically accepts and dispatches the order
    */
   public async acceptOrder(
     orderId: string,
@@ -270,6 +272,24 @@ export class AdminOrdersService implements IAdminOrdersService {
       throw new NotFoundError('Order not found');
     }
 
+    if (order.status === OrderStatus.ACCEPTED && dto.driverId) {
+      if (order.amount === null) {
+        throw new BadRequestError('Accepted order has no confirmed fare and cannot be assigned');
+      }
+
+      const dispatched = await this.dispatchOrderInternal(orderId, { driverId: dto.driverId });
+      return {
+        id: order.id,
+        code: order.code,
+        status: dispatched.orderStatus,
+        amount: order.amount,
+        deliveryOtp: dispatched.trip.dropOtp,
+        fareConfirmedAt: order.fareConfirmedAt?.toISOString() ?? '',
+        fareAdjustmentNote: order.fareAdjustmentNote,
+        trip: dispatched.trip,
+      };
+    }
+
     if (order.status === OrderStatus.ACCEPTED) {
       throw new BadRequestError('Order is already accepted');
     }
@@ -278,16 +298,36 @@ export class AdminOrdersService implements IAdminOrdersService {
       throw new BadRequestError('Order cannot be accepted in its current state');
     }
 
-    const deliveryOtp = crypto.randomInt(1000, 10000).toString();
-
-    const updatedOrder = await this.repo.acceptOrder(orderId, {
-      status: OrderStatus.ACCEPTED,
+    const acceptance: AcceptOrderRepoInput = {
+      status: dto.driverId ? OrderStatus.ASSIGNED : OrderStatus.ACCEPTED,
       amount: dto.amount,
-      deliveryOtp,
+      deliveryOtp: dto.driverId
+        ? crypto.randomInt(100000, 1000000).toString()
+        : crypto.randomInt(1000, 10000).toString(),
       fareConfirmedAt: new Date(),
       fareAdjustmentNote: dto.note ?? null,
-    });
+    };
 
+    if (dto.driverId) {
+      const dispatched = await this.dispatchOrderInternal(
+        orderId,
+        { driverId: dto.driverId },
+        acceptance
+      );
+
+      return {
+        id: order.id,
+        code: order.code,
+        status: dispatched.orderStatus,
+        amount: dto.amount,
+        deliveryOtp: acceptance.deliveryOtp,
+        fareConfirmedAt: acceptance.fareConfirmedAt.toISOString(),
+        fareAdjustmentNote: acceptance.fareAdjustmentNote,
+        trip: dispatched.trip,
+      };
+    }
+
+    const updatedOrder = await this.repo.acceptOrder(orderId, acceptance);
     return updatedOrder.toAcceptedJSON();
   }
 
@@ -429,7 +469,7 @@ export class AdminOrdersService implements IAdminOrdersService {
   }
 
   /**
-   * Directly assigns an active, eligible driver and atomically initializes a Trip (ADM-018 / US-041)
+   * Directly assigns an active, eligible driver, initializes a Trip, and marks its Order ASSIGNED (ADM-018 / US-041)
    * - Validates order existence (404 Not Found)
    * - Enforces status invariants:
    *   - If RECEIVED, throws BadRequestError('Order must be accepted before dispatching; accept order first')
@@ -448,6 +488,14 @@ export class AdminOrdersService implements IAdminOrdersService {
     orderId: string,
     dto: DispatchAdminOrderDto
   ): Promise<DispatchOrderResponseDto> {
+    return this.dispatchOrderInternal(orderId, dto);
+  }
+
+  private async dispatchOrderInternal(
+    orderId: string,
+    dto: DispatchAdminOrderDto,
+    acceptance?: AcceptOrderRepoInput
+  ): Promise<DispatchOrderResponseDto> {
     // 1. Retrieve order with company and trip
     const order = await this.repo.findOrderDetailsById(orderId);
     if (!order) {
@@ -455,11 +503,11 @@ export class AdminOrdersService implements IAdminOrdersService {
     }
 
     // 2. Enforce status invariants
-    if (order.status === OrderStatus.RECEIVED) {
+    if (order.status === OrderStatus.RECEIVED && !acceptance) {
       throw new BadRequestError('Order must be accepted before dispatching; accept order first');
     }
 
-    if (order.status !== OrderStatus.ACCEPTED) {
+    if (order.status !== OrderStatus.ACCEPTED && !(order.status === OrderStatus.RECEIVED && acceptance)) {
       throw new BadRequestError('Order cannot be dispatched in its current state');
     }
 
@@ -508,8 +556,12 @@ export class AdminOrdersService implements IAdminOrdersService {
       throw new BadRequestError('Driver has a conflicting scheduled trip within the 3-hour window');
     }
 
-    // 6. Ensure OTP assurance
-    const deliveryOtp = order.deliveryOtp || crypto.randomInt(1000, 10000).toString();
+    // Trip drop OTPs are constrained to six digits in the database. Orders
+    // accepted before assignment may still hold a four-digit OTP, so pad it
+    // the same way the migration padded existing trip OTPs.
+    const deliveryOtp = order.deliveryOtp
+      ? order.deliveryOtp.padStart(6, '0')
+      : crypto.randomInt(100000, 1000000).toString();
 
     // 7. Atomically create Trip and bind to Order
     const result = await this.repo.atomicDispatchOrder(orderId, {
@@ -518,15 +570,22 @@ export class AdminOrdersService implements IAdminOrdersService {
       driverPhone: driver.phone,
       vehicleNumber: driver.vehicleNumber ?? '',
       scheduledAt: effectiveScheduledAt,
-      deliveryOtp,
+      deliveryOtp: acceptance?.deliveryOtp ?? deliveryOtp,
       updateOrderScheduledAt: Boolean(dto.scheduledAt),
+      ...(acceptance && {
+        acceptance: {
+          amount: acceptance.amount,
+          fareConfirmedAt: acceptance.fareConfirmedAt,
+          fareAdjustmentNote: acceptance.fareAdjustmentNote,
+        },
+      }),
     });
 
     // 8. Return standardized response DTO
     return {
       orderId: order.id,
       orderCode: order.code,
-      orderStatus: order.status,
+      orderStatus: OrderStatus.ASSIGNED,
       trip: result.trip,
     };
   }

@@ -16,42 +16,12 @@ import {
   CancelOrderRepoInput,
   OrderCancellationResult,
 } from '../types/company-trip-requests.types.js';
-
-const tripAssignmentInclude = {
-  company: {
-    select: {
-      companyName: true,
-    },
-  },
-  vehicle: {
-    select: {
-      makeAndModel: true,
-      registrationNumber: true,
-      transmission: true,
-      fuelType: true,
-    },
-  },
-  trip: {
-    include: {
-      driver: {
-        select: {
-          id: true,
-          fullName: true,
-          phone: true,
-          vehicleTypes: true,
-          fuelTypes: true,
-          gearTypes: true,
-        },
-      },
-    },
-  },
-} satisfies Prisma.OrderInclude;
+import { num, tripAssignmentInclude } from './order-nested.helpers.js';
 
 type OrderWithTripAssignment = Prisma.OrderGetPayload<{
   include: typeof tripAssignmentInclude;
 }>;
 
-// repository interface
 export interface ICompanyTripRequestsRepository {
   create(data: CreateOrderRepoInput): Promise<CompanyTripRequestEntity>;
   findById(id: string): Promise<CompanyTripRequestEntity | null>;
@@ -91,12 +61,17 @@ export interface ICompanyTripRequestsRepository {
   ): Promise<CompanyTripRequestEntity | null>;
 }
 
-// prisma repository implementation
 export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequestsRepository {
   constructor(private readonly prisma: PrismaClient = prismaService.client) {}
 
-  // map prisma model to domain entity
   private toDomain(record: OrderWithTripAssignment): CompanyTripRequestEntity {
+    const route = record.route;
+    const vr = record.vehicleRequirement;
+    const contact = record.contact;
+    const cancellation = record.cancellation;
+    const trip = record.trip;
+    const driver = trip?.driver;
+
     return new CompanyTripRequestEntity({
       id: record.id,
       code: record.code,
@@ -105,83 +80,89 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       companyId: record.companyId,
       companyName: record.company?.companyName ?? null,
       tripType: record.tripType,
-      pickupAddress: record.pickupAddress,
-      pickupLatitude: record.pickupLatitude !== null && record.pickupLatitude !== undefined ? Number(record.pickupLatitude) : null,
-      pickupLongitude: record.pickupLongitude !== null && record.pickupLongitude !== undefined ? Number(record.pickupLongitude) : null,
-      dropAddress: record.dropAddress,
-      dropLatitude: record.dropLatitude !== null && record.dropLatitude !== undefined ? Number(record.dropLatitude) : null,
-      dropLongitude: record.dropLongitude !== null && record.dropLongitude !== undefined ? Number(record.dropLongitude) : null,
-      scheduledAt: record.scheduledAt,
-      vehicleId: record.vehicleId,
-      vehicleMakeAndModel: record.vehicle?.makeAndModel ?? null,
-      vehicleRegistrationNumber: record.vehicle?.registrationNumber ?? null,
-      vehicleNeeded: record.vehicleNeeded,
-      transmission: record.vehicle?.transmission ?? null,
-      fuelType: record.vehicle?.fuelType ?? null,
-      automatic: record.automatic,
-      isElectric: record.isElectric,
-      contactName: record.contactName,
-      contactPhone: record.contactPhone,
+      pickupAddress: route?.pickupAddress ?? null,
+      pickupLatitude: num(route?.pickupLatitude),
+      pickupLongitude: num(route?.pickupLongitude),
+      dropAddress: route?.dropAddress ?? null,
+      dropLatitude: num(route?.dropLatitude),
+      dropLongitude: num(route?.dropLongitude),
+      scheduledAt: route?.scheduledAt ?? null,
+      vehicleId: vr?.vehicleId ?? null,
+      vehicleMakeAndModel: vr?.vehicle?.makeAndModel ?? null,
+      vehicleRegistrationNumber: vr?.vehicle?.registrationNumber ?? null,
+      vehicleNeeded: vr?.vehicleNeeded ?? null,
+      transmission: vr?.vehicle?.transmission ?? null,
+      fuelType: vr?.vehicle?.fuelType ?? null,
+      automatic: vr?.automatic ?? false,
+      isElectric: vr?.isElectric ?? false,
+      contactName: contact?.contactName ?? null,
+      contactPhone: contact?.contactPhone ?? null,
       notes: record.notes,
-      distanceKm: record.distanceKm !== null ? Number(record.distanceKm) : null,
-      etaMinutes: record.etaMinutes,
-      assignment: record.trip
+      distanceKm: num(route?.distanceKm),
+      etaMinutes: route?.etaMinutes ?? null,
+      assignment: trip
         ? {
-            tripId: record.trip.id,
-            tripCode: record.trip.code,
-            status: record.trip.status,
+            tripId: trip.id,
+            tripCode: trip.code,
+            status: trip.status,
             driver: {
-              id: record.trip.driver.id,
-              fullName: record.trip.driver.fullName,
-              phone: record.trip.driver.phone,
-              vehicleTypes: record.trip.driver.vehicleTypes,
-              fuelTypes: record.trip.driver.fuelTypes,
-              gearTypes: record.trip.driver.gearTypes,
+              id: driver!.id,
+              fullName: driver!.user?.fullName ?? '',
+              phone: driver!.user?.phone ?? '',
+              vehicleTypes: driver!.vehicleTypes,
+              fuelTypes: driver!.fuelTypes,
+              gearTypes: driver!.gearTypes,
             },
           }
         : null,
-      cancellationFee:
-        record.cancellationFee !== null && record.cancellationFee !== undefined
-          ? Number(record.cancellationFee)
-          : null,
-      cancellationReason: record.cancellationReason ?? null,
-      cancelledAt: record.cancelledAt ?? null,
-      cancelledBy: record.cancelledBy ?? null,
+      cancellationFee: num(cancellation?.cancellationFee),
+      cancellationReason: cancellation?.cancellationReason ?? null,
+      cancelledAt: cancellation?.cancelledAt ?? null,
+      cancelledBy: cancellation?.cancelledBy ?? null,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
     });
   }
 
-  // create order request
   public async create(data: CreateOrderRepoInput): Promise<CompanyTripRequestEntity> {
-    const createData: Prisma.OrderUncheckedCreateInput = {
-      code: data.code,
-      status: data.status as Prisma.OrderUncheckedCreateInput['status'],
-      source: data.source as Prisma.OrderUncheckedCreateInput['source'],
-      companyId: data.companyId,
-      tripType: data.tripType,
-      pickupAddress: data.pickupAddress ?? null,
-      pickupLatitude: data.pickupLatitude ?? null,
-      pickupLongitude: data.pickupLongitude ?? null,
-      dropAddress: data.dropAddress ?? null,
-      dropLatitude: data.dropLatitude ?? null,
-      dropLongitude: data.dropLongitude ?? null,
-      scheduledAt: data.scheduledAt ?? null,
-      vehicleId: data.vehicleId ?? null,
-      vehicleNeeded: data.vehicleNeeded ?? null,
-      automatic: data.automatic ?? false,
-      isElectric: data.isElectric ?? false,
-      contactName: data.contactName ?? null,
-      contactPhone: data.contactPhone ?? null,
-      notes: data.notes ?? null,
-      distanceKm: data.distanceKm !== undefined && data.distanceKm !== null ? data.distanceKm : null,
-      etaMinutes: data.etaMinutes !== undefined && data.etaMinutes !== null ? data.etaMinutes : null,
-    };
-
     let created: OrderWithTripAssignment;
     try {
       created = await this.prisma.order.create({
-        data: createData,
+        data: {
+          code: data.code,
+          status: data.status as Prisma.OrderCreateInput['status'],
+          source: data.source as Prisma.OrderCreateInput['source'],
+          companyId: data.companyId,
+          tripType: data.tripType,
+          notes: data.notes ?? null,
+          route: {
+            create: {
+              pickupAddress: data.pickupAddress ?? null,
+              pickupLatitude: data.pickupLatitude ?? null,
+              pickupLongitude: data.pickupLongitude ?? null,
+              dropAddress: data.dropAddress ?? null,
+              dropLatitude: data.dropLatitude ?? null,
+              dropLongitude: data.dropLongitude ?? null,
+              scheduledAt: data.scheduledAt ?? null,
+              distanceKm: data.distanceKm ?? null,
+              etaMinutes: data.etaMinutes ?? null,
+            },
+          },
+          vehicleRequirement: {
+            create: {
+              vehicleId: data.vehicleId ?? null,
+              vehicleNeeded: data.vehicleNeeded ?? null,
+              automatic: data.automatic ?? false,
+              isElectric: data.isElectric ?? false,
+            },
+          },
+          contact: {
+            create: {
+              contactName: data.contactName ?? null,
+              contactPhone: data.contactPhone ?? null,
+            },
+          },
+        },
         include: tripAssignmentInclude,
       });
     } catch (error) {
@@ -205,41 +186,25 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     return this.toDomain(created);
   }
 
-  // find order by id
   public async findById(id: string): Promise<CompanyTripRequestEntity | null> {
     const record = await this.prisma.order.findUnique({
       where: { id },
       include: tripAssignmentInclude,
     });
-
-    if (!record) {
-      return null;
-    }
-
-    return this.toDomain(record);
+    return record ? this.toDomain(record) : null;
   }
 
-  // find order by id strictly scoped to company id (OWASP ASVS IDOR defense)
   public async findByIdAndCompanyId(
     id: string,
     companyId: string
   ): Promise<CompanyTripRequestEntity | null> {
     const record = await this.prisma.order.findFirst({
-      where: {
-        id,
-        companyId,
-      },
+      where: { id, companyId },
       include: tripAssignmentInclude,
     });
-
-    if (!record) {
-      return null;
-    }
-
-    return this.toDomain(record);
+    return record ? this.toDomain(record) : null;
   }
 
-  // retrieve complete order live tracking stepper and driver telemetry
   public async findOrderTracking(
     id: string,
     companyId: string
@@ -247,22 +212,25 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     const record = await this.prisma.order.findFirst({
       where: { id, companyId },
       include: {
-        vehicle: {
-          select: {
-            makeAndModel: true,
-            registrationNumber: true,
+        route: true,
+        vehicleRequirement: {
+          include: {
+            vehicle: {
+              select: {
+                makeAndModel: true,
+                registrationNumber: true,
+              },
+            },
           },
         },
         trip: {
           include: {
+            execution: true,
+            closure: true,
             driver: {
               select: {
                 id: true,
-                fullName: true,
-                phone: true,
-                vehicleTypes: true,
-                fuelTypes: true,
-                gearTypes: true,
+                user: { select: { fullName: true, phone: true } },
               },
             },
           },
@@ -270,17 +238,23 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       },
     });
 
-    if (!record) {
-      return null;
-    }
+    if (!record) return null;
 
     const trip = record.trip;
+    const execution = trip?.execution;
+    const closure = trip?.closure;
     const driver = trip?.driver;
+    const route = record.route;
 
     const isPlaced = true;
     const isDispatched = !!trip;
-    const isInTransit = !!trip && (trip.status === 'ONGOING' || !!trip.startedAt || trip.status === 'CLOSED');
-    const isDelivered = trip?.status === 'CLOSED' || trip?.outcome === 'COMPLETED' || record.status === 'COMPLETED';
+    const isInTransit =
+      !!trip &&
+      (trip.status === 'ONGOING' || !!execution?.startedAt || trip.status === 'CLOSED');
+    const isDelivered =
+      trip?.status === 'CLOSED' ||
+      closure?.outcome === 'COMPLETED' ||
+      record.status === 'COMPLETED';
 
     let currentStep = 'ORDER_PLACED';
     if (record.status === 'CANCELLED') {
@@ -309,50 +283,50 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       {
         name: 'IN_TRANSIT',
         completed: isInTransit,
-        timestamp: trip?.startedAt ? trip.startedAt.toISOString() : null,
+        timestamp: execution?.startedAt ? execution.startedAt.toISOString() : null,
       },
       {
         name: 'DELIVERED',
         completed: isDelivered,
-        timestamp: trip?.completedAt
-          ? trip.completedAt.toISOString()
-          : trip?.endedAt
-          ? trip.endedAt.toISOString()
-          : null,
+        timestamp: execution?.completedAt
+          ? execution.completedAt.toISOString()
+          : execution?.endedAt
+            ? execution.endedAt.toISOString()
+            : null,
       },
     ];
 
     let driverInfo: OrderDriverInfo | null = null;
     if (driver) {
-      const rawPhone = driver.phone;
+      const rawPhone = driver.user?.phone ?? '';
       const maskedPhone =
         rawPhone.length > 5
           ? rawPhone.slice(0, 3) + '***' + rawPhone.slice(-3)
           : rawPhone;
 
       driverInfo = {
-        name: driver.fullName,
+        name: driver.user?.fullName ?? '',
         phone: maskedPhone,
-        vehicleModel: record.vehicle?.makeAndModel ?? null,
-        vehicleNumber: record.vehicle?.registrationNumber ?? null,
+        vehicleModel: record.vehicleRequirement?.vehicle?.makeAndModel ?? null,
+        vehicleNumber: record.vehicleRequirement?.vehicle?.registrationNumber ?? null,
       };
     }
 
     let telemetryInfo: OrderTelemetryInfo | null = null;
     if (trip && isInTransit) {
       telemetryInfo = {
-        currentLatitude: trip.startLatitude
-          ? Number(trip.startLatitude)
-          : record.pickupLatitude
-          ? Number(record.pickupLatitude)
-          : null,
-        currentLongitude: trip.startLongitude
-          ? Number(trip.startLongitude)
-          : record.pickupLongitude
-          ? Number(record.pickupLongitude)
-          : null,
-        etaMinutesRemaining: record.etaMinutes ?? 15,
-        distanceRemainingKm: record.distanceKm ? Number(record.distanceKm) : null,
+        currentLatitude: execution?.startLatitude
+          ? Number(execution.startLatitude)
+          : route?.pickupLatitude
+            ? Number(route.pickupLatitude)
+            : null,
+        currentLongitude: execution?.startLongitude
+          ? Number(execution.startLongitude)
+          : route?.pickupLongitude
+            ? Number(route.pickupLongitude)
+            : null,
+        etaMinutesRemaining: route?.etaMinutes ?? 15,
+        distanceRemainingKm: route?.distanceKm ? Number(route.distanceKm) : null,
       };
     }
 
@@ -367,7 +341,6 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     };
   }
 
-  // retrieve order with associated trip details for delivery OTP and status validation
   public async findOrderWithTrip(
     id: string,
     companyId: string
@@ -393,15 +366,13 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
           select: {
             id: true,
             status: true,
-            dropOtp: true,
+            execution: { select: { dropOtp: true } },
           },
         },
       },
     });
 
-    if (!record) {
-      return null;
-    }
+    if (!record) return null;
 
     return {
       id: record.id,
@@ -412,21 +383,26 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
         ? {
             id: record.trip.id,
             status: record.trip.status,
-            dropOtp: record.trip.dropOtp,
+            dropOtp: record.trip.execution?.dropOtp ?? null,
           }
         : null,
     };
   }
 
-  // update drop OTP on trip
   public async updateTripDropOtp(tripId: string, dropOtp: string): Promise<void> {
     await this.prisma.trip.update({
       where: { id: tripId },
-      data: { dropOtp },
+      data: {
+        execution: {
+          upsert: {
+            create: { dropOtp },
+            update: { dropOtp },
+          },
+        },
+      },
     });
   }
 
-  // execute atomic cancellation with tiered fee and trip cancellation (CMP-008 / US-064)
   public async cancelOrder(
     orderId: string,
     _companyId: string,
@@ -438,11 +414,24 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
         where: { id: orderId },
         data: {
           status: input.status,
-          cancellationFee: input.cancellationFee,
-          cancellationReason: input.cancellationReason,
-          cancelledAt: input.cancelledAt,
-          cancelledBy: input.cancelledBy,
+          cancellation: {
+            upsert: {
+              create: {
+                cancellationFee: input.cancellationFee,
+                cancellationReason: input.cancellationReason,
+                cancelledAt: input.cancelledAt,
+                cancelledBy: input.cancelledBy,
+              },
+              update: {
+                cancellationFee: input.cancellationFee,
+                cancellationReason: input.cancellationReason,
+                cancelledAt: input.cancelledAt,
+                cancelledBy: input.cancelledBy,
+              },
+            },
+          },
         },
+        include: { cancellation: true },
       });
 
       if (tripId) {
@@ -450,7 +439,12 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
           where: { id: tripId },
           data: {
             status: 'CANCELLED',
-            outcome: 'CANCELLED',
+            closure: {
+              upsert: {
+                create: { outcome: 'CANCELLED' },
+                update: { outcome: 'CANCELLED' },
+              },
+            },
           },
         });
       }
@@ -459,14 +453,16 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
         orderId: updatedOrder.id,
         orderCode: updatedOrder.code,
         status: updatedOrder.status,
-        cancellationFee: Number(updatedOrder.cancellationFee ?? 0),
-        cancellationReason: updatedOrder.cancellationReason ?? input.cancellationReason,
-        cancelledAt: (updatedOrder.cancelledAt ?? input.cancelledAt).toISOString(),
+        cancellationFee: Number(updatedOrder.cancellation?.cancellationFee ?? input.cancellationFee ?? 0),
+        cancellationReason:
+          updatedOrder.cancellation?.cancellationReason ?? input.cancellationReason,
+        cancelledAt: (
+          updatedOrder.cancellation?.cancelledAt ?? input.cancelledAt
+        ).toISOString(),
       };
     });
   }
 
-  // list active trips owned by a company
   public async findActiveByCompanyId(companyId: string): Promise<CompanyTripRequestEntity[]> {
     const records = await this.prisma.order.findMany({
       where: {
@@ -477,14 +473,13 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
           },
         },
       },
-      orderBy: { scheduledAt: 'desc' },
+      orderBy: { route: { scheduledAt: 'desc' } },
       include: tripAssignmentInclude,
     });
 
     return records.map((record) => this.toDomain(record));
   }
 
-  // list orders for company
   public async findByCompanyId(
     companyId: string,
     options: ListCompanyTripRequestsQuery = {}
@@ -502,27 +497,27 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     };
 
     if (options.vehicleId) {
-      statusCountsWhere.vehicleId = options.vehicleId;
+      statusCountsWhere.vehicleRequirement = { is: { vehicleId: options.vehicleId } };
     }
     if (options.date) {
       const { start, end } = getLocalDateRange(options.date);
-      statusCountsWhere.scheduledAt = { gte: start, lt: end };
+      statusCountsWhere.route = { is: { scheduledAt: { gte: start, lt: end } } };
     }
 
     const where: Prisma.OrderWhereInput = {
       ...statusCountsWhere,
       ...(isCompletedQuery
-        ? { trip: { is: { outcome: 'COMPLETED' } } }
-        : (options.status && !isDraftQuery && { status: options.status as Prisma.OrderWhereInput['status'] })),
+        ? { trip: { is: { closure: { is: { outcome: 'COMPLETED' } } } } }
+        : (options.status && !isDraftQuery && { status: options.status as Prisma.EnumOrderStatusFilter })),
     };
 
     if (options.search) {
       const term = options.search.trim();
       where.OR = [
         { code: { contains: term, mode: 'insensitive' } },
-        { pickupAddress: { contains: term, mode: 'insensitive' } },
-        { dropAddress: { contains: term, mode: 'insensitive' } },
-        { contactName: { contains: term, mode: 'insensitive' } },
+        { route: { is: { pickupAddress: { contains: term, mode: 'insensitive' } } } },
+        { route: { is: { dropAddress: { contains: term, mode: 'insensitive' } } } },
+        { contact: { is: { contactName: { contains: term, mode: 'insensitive' } } } },
       ];
     }
 
@@ -531,7 +526,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
         where,
         skip,
         take: limit,
-        orderBy: { scheduledAt: 'desc' },
+        orderBy: { route: { scheduledAt: 'desc' } },
         include: tripAssignmentInclude,
       }),
       this.prisma.order.count({ where: statusCountsWhere }),
@@ -543,7 +538,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       this.prisma.order.count({
         where: {
           ...statusCountsWhere,
-          trip: { is: { outcome: 'COMPLETED' } },
+          trip: { is: { closure: { is: { outcome: 'COMPLETED' } } } },
         },
       }),
     ]);
@@ -579,9 +574,16 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     const record = await this.prisma.order.findFirst({
       where: {
         companyId,
-        vehicleId,
-        scheduledAt,
-        status: { in: [OrderStatus.RECEIVED, OrderStatus.ACCEPTED, OrderStatus.DRIVER_ASSIGNED, OrderStatus.ONGOING] },
+        vehicleRequirement: { is: { vehicleId } },
+        route: { is: { scheduledAt } },
+        status: {
+          in: [
+            OrderStatus.RECEIVED,
+            OrderStatus.ACCEPTED,
+            OrderStatus.DRIVER_ASSIGNED,
+            OrderStatus.ONGOING,
+          ],
+        },
         ...(excludeId ? { id: { not: excludeId } } : {}),
       },
       include: tripAssignmentInclude,
@@ -590,41 +592,109 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     return record ? this.toDomain(record) : null;
   }
 
-  // update order request
   public async update(
     id: string,
     data: Partial<CreateOrderRepoInput>
   ): Promise<CompanyTripRequestEntity> {
-    const updateData: Prisma.OrderUncheckedUpdateInput = {
+    const coreData: Prisma.OrderUpdateInput = {
       ...(data.code !== undefined && { code: data.code }),
       ...(data.status !== undefined && { status: data.status }),
       ...(data.tripType !== undefined && { tripType: data.tripType }),
-      ...(data.pickupAddress !== undefined && { pickupAddress: data.pickupAddress }),
-      ...(data.pickupLatitude !== undefined && { pickupLatitude: data.pickupLatitude }),
-      ...(data.pickupLongitude !== undefined && { pickupLongitude: data.pickupLongitude }),
-      ...(data.dropAddress !== undefined && { dropAddress: data.dropAddress }),
-      ...(data.dropLatitude !== undefined && { dropLatitude: data.dropLatitude }),
-      ...(data.dropLongitude !== undefined && { dropLongitude: data.dropLongitude }),
-      ...(data.scheduledAt !== undefined && { scheduledAt: data.scheduledAt }),
-      ...(data.vehicleId !== undefined && { vehicleId: data.vehicleId }),
-      ...(data.vehicleNeeded !== undefined && { vehicleNeeded: data.vehicleNeeded }),
-      ...(data.automatic !== undefined && { automatic: data.automatic }),
-      ...(data.isElectric !== undefined && { isElectric: data.isElectric }),
-      ...(data.contactName !== undefined && { contactName: data.contactName }),
-      ...(data.contactPhone !== undefined && { contactPhone: data.contactPhone }),
       ...(data.notes !== undefined && { notes: data.notes }),
     };
 
+    const hasRouteUpdate =
+      data.pickupAddress !== undefined ||
+      data.pickupLatitude !== undefined ||
+      data.pickupLongitude !== undefined ||
+      data.dropAddress !== undefined ||
+      data.dropLatitude !== undefined ||
+      data.dropLongitude !== undefined ||
+      data.scheduledAt !== undefined ||
+      data.distanceKm !== undefined ||
+      data.etaMinutes !== undefined;
+
+    const hasVehicleUpdate =
+      data.vehicleId !== undefined ||
+      data.vehicleNeeded !== undefined ||
+      data.automatic !== undefined ||
+      data.isElectric !== undefined;
+
+    const hasContactUpdate =
+      data.contactName !== undefined || data.contactPhone !== undefined;
+
+    if (hasRouteUpdate) {
+      coreData.route = {
+        upsert: {
+          create: {
+            pickupAddress: data.pickupAddress ?? null,
+            pickupLatitude: data.pickupLatitude ?? null,
+            pickupLongitude: data.pickupLongitude ?? null,
+            dropAddress: data.dropAddress ?? null,
+            dropLatitude: data.dropLatitude ?? null,
+            dropLongitude: data.dropLongitude ?? null,
+            scheduledAt: data.scheduledAt ?? null,
+            distanceKm: data.distanceKm ?? null,
+            etaMinutes: data.etaMinutes ?? null,
+          },
+          update: {
+            ...(data.pickupAddress !== undefined && { pickupAddress: data.pickupAddress }),
+            ...(data.pickupLatitude !== undefined && { pickupLatitude: data.pickupLatitude }),
+            ...(data.pickupLongitude !== undefined && { pickupLongitude: data.pickupLongitude }),
+            ...(data.dropAddress !== undefined && { dropAddress: data.dropAddress }),
+            ...(data.dropLatitude !== undefined && { dropLatitude: data.dropLatitude }),
+            ...(data.dropLongitude !== undefined && { dropLongitude: data.dropLongitude }),
+            ...(data.scheduledAt !== undefined && { scheduledAt: data.scheduledAt }),
+            ...(data.distanceKm !== undefined && { distanceKm: data.distanceKm }),
+            ...(data.etaMinutes !== undefined && { etaMinutes: data.etaMinutes }),
+          },
+        },
+      };
+    }
+
+    if (hasVehicleUpdate) {
+      coreData.vehicleRequirement = {
+        upsert: {
+          create: {
+            vehicleId: data.vehicleId ?? null,
+            vehicleNeeded: data.vehicleNeeded ?? null,
+            automatic: data.automatic ?? false,
+            isElectric: data.isElectric ?? false,
+          },
+          update: {
+            ...(data.vehicleId !== undefined && { vehicleId: data.vehicleId }),
+            ...(data.vehicleNeeded !== undefined && { vehicleNeeded: data.vehicleNeeded }),
+            ...(data.automatic !== undefined && { automatic: data.automatic }),
+            ...(data.isElectric !== undefined && { isElectric: data.isElectric }),
+          },
+        },
+      };
+    }
+
+    if (hasContactUpdate) {
+      coreData.contact = {
+        upsert: {
+          create: {
+            contactName: data.contactName ?? null,
+            contactPhone: data.contactPhone ?? null,
+          },
+          update: {
+            ...(data.contactName !== undefined && { contactName: data.contactName }),
+            ...(data.contactPhone !== undefined && { contactPhone: data.contactPhone }),
+          },
+        },
+      };
+    }
+
     const updated = await this.prisma.order.update({
       where: { id },
-      data: updateData,
+      data: coreData,
       include: tripAssignmentInclude,
     });
 
     return this.toDomain(updated);
   }
 
-  // delete order (scoped to company when provided)
   public async delete(id: string, companyId?: string): Promise<boolean> {
     if (companyId) {
       const result = await this.prisma.order.deleteMany({
@@ -633,28 +703,16 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       return result.count > 0;
     }
 
-    await this.prisma.order.delete({
-      where: { id },
-    });
+    await this.prisma.order.delete({ where: { id } });
     return true;
   }
 
-  // find latest code by prefix
   public async findLatestCodeByPrefix(prefix: string): Promise<string | null> {
     const record = await this.prisma.order.findFirst({
-      where: {
-        code: {
-          startsWith: prefix,
-        },
-      },
-      orderBy: {
-        code: 'desc',
-      },
-      select: {
-        code: true,
-      },
+      where: { code: { startsWith: prefix } },
+      orderBy: { code: 'desc' },
+      select: { code: true },
     });
-
     return record ? record.code : null;
   }
 }

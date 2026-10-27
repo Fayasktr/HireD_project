@@ -157,7 +157,7 @@ export class AuthService implements IAuthService {
       user: {
         id: user.id,
         email: user.email,
-        name: user.email.split('@')[0],
+        name: user.fullName || user.email.split('@')[0],
         role: user.role,
         isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
       },
@@ -182,12 +182,20 @@ export class AuthService implements IAuthService {
     return { normalizedEmail, password: input.password };
   }
 
-  public async register(dto: CreateUserDto): Promise<UserEntity> {
+  public async register(dto: CreateUserDto & { password?: string }): Promise<UserEntity> {
     const existing = await this.authRepository.findByEmail(dto.email);
     if (existing) {
       throw new Error(`User with email ${dto.email} already exists`);
     }
-    return this.authRepository.create(dto);
+
+    const passwordHash =
+      dto.passwordHash ||
+      (typeof dto.password === 'string' ? await this.passwordHasher.hash(dto.password) : undefined);
+    if (!passwordHash) {
+      throw new Error('Password is required to create a user');
+    }
+
+    return this.authRepository.create({ ...dto, passwordHash });
   }
 
   public async login(

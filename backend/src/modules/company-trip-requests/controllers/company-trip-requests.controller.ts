@@ -122,7 +122,6 @@ export class CompanyTripRequestsController {
         res,
         {
           tripRequests: result.items.map((item) => this.toListItem(item)),
-          orders: result.items.map((item) => item.toJSON()),
           pagination: {
             total: result.total,
             page: result.page,
@@ -185,7 +184,6 @@ export class CompanyTripRequestsController {
         res,
         {
           drafts: result.items.map((item) => item.toJSON()),
-          orders: result.items.map((item) => item.toJSON()),
           tripRequests: result.items.map((item) => item.toJSON()),
           pagination: {
             total: result.total,

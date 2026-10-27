@@ -759,14 +759,15 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     const dateStr = `${yyyy}${mm}${dd}`;
     const tripCode = `TRP-${dateStr}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    const deliveryOtp = existing.deliveryOtp || input.deliveryOtp;
+    // Match Prisma atomicDispatch: trip.dropOtp / order OTP come from service input (may be padStart'd)
+    const deliveryOtp = input.deliveryOtp;
     const scheduledAt = input.updateOrderScheduledAt ? input.scheduledAt : existing.scheduledAt;
 
     // Update order with deliveryOtp and scheduledAt if needed
     const updatedOrder = new AdminOrderEntity({
       id: existing.id,
       code: existing.code,
-      status: existing.status,
+      status: OrderStatus.ASSIGNED,
       source: existing.source,
       companyId: existing.companyId,
       tripType: existing.tripType,

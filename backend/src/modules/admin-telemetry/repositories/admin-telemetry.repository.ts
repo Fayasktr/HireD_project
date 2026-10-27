@@ -14,6 +14,76 @@ import {
   LiveTripsQueryDto,
 } from '../types/admin-telemetry.types.js';
 
+const liveTripInclude = {
+  driver: {
+    select: {
+      id: true,
+      driverCode: true,
+      vehicleTypes: true,
+      fuelTypes: true,
+      gearTypes: true,
+      status: true,
+      user: {
+        select: {
+          fullName: true,
+          phone: true,
+        },
+      },
+    },
+  },
+  route: true,
+  contact: true,
+  execution: true,
+  order: {
+    select: {
+      id: true,
+      code: true,
+      status: true,
+      companyId: true,
+      company: {
+        select: {
+          id: true,
+          companyName: true,
+          contactPerson: true,
+          user: {
+            select: {
+              phone: true,
+            },
+          },
+        },
+      },
+      vehicleRequirement: {
+        select: {
+          vehicle: {
+            select: {
+              id: true,
+              makeAndModel: true,
+              registrationNumber: true,
+              vehicleType: true,
+              fuelType: true,
+              transmission: true,
+            },
+          },
+        },
+      },
+    },
+  },
+  concerns: {
+    orderBy: { createdAt: 'desc' as const },
+    take: 1,
+    select: {
+      id: true,
+      type: true,
+      reason: true,
+      description: true,
+      status: true,
+      createdAt: true,
+    },
+  },
+} satisfies Prisma.TripInclude;
+
+type LiveTripPrismaRow = Prisma.TripGetPayload<{ include: typeof liveTripInclude }>;
+
 export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -45,9 +115,11 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       where.driverId = query.driverId;
     }
 
-    // In-transit concern filter
+    // In-transit concern filter (concernPending column removed — use Concern rows)
     if (typeof query.hasConcern === 'boolean') {
-      where.concernPending = query.hasConcern;
+      where.concerns = query.hasConcern
+        ? { some: { status: 'PENDING_REVIEW' } }
+        : { none: { status: 'PENDING_REVIEW' } };
     }
 
     // Full-text search across relevant identifiers and text fields
@@ -55,17 +127,123 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       const term = query.search.trim();
       where.OR = [
         { code: { contains: term, mode: 'insensitive' } },
-        { pickupAddress: { contains: term, mode: 'insensitive' } },
-        { dropAddress: { contains: term, mode: 'insensitive' } },
+        { route: { pickupAddress: { contains: term, mode: 'insensitive' } } },
+        { route: { dropAddress: { contains: term, mode: 'insensitive' } } },
         { company: { contains: term, mode: 'insensitive' } },
-        { driver: { fullName: { contains: term, mode: 'insensitive' } } },
+        { driver: { user: { fullName: { contains: term, mode: 'insensitive' } } } },
         { driver: { driverCode: { contains: term, mode: 'insensitive' } } },
         { order: { code: { contains: term, mode: 'insensitive' } } },
-        { order: { vehicle: { registrationNumber: { contains: term, mode: 'insensitive' } } } },
+        {
+          order: {
+            vehicleRequirement: {
+              vehicle: { registrationNumber: { contains: term, mode: 'insensitive' } },
+            },
+          },
+        },
       ];
     }
 
     return where;
+  }
+
+  private buildOrderBy(
+    sortBy: LiveTripsQueryDto['sortBy'],
+    sortOrder: 'asc' | 'desc'
+  ): Prisma.TripOrderByWithRelationInput {
+    if (sortBy === 'startedAt') {
+      return { execution: { startedAt: sortOrder } };
+    }
+    if (sortBy === 'etaMinutes') {
+      return { route: { etaMinutes: sortOrder } };
+    }
+    return { [sortBy ?? 'scheduledAt']: sortOrder };
+  }
+
+  private mapToLiveTripRecord(row: LiveTripPrismaRow): LiveTripRecord {
+    const route = row.route;
+    const execution = row.execution;
+    const latestConcern = row.concerns?.[0] ?? null;
+    const vehicle = row.order?.vehicleRequirement?.vehicle ?? null;
+
+    return {
+      id: row.id,
+      code: row.code,
+      orderId: row.orderId,
+      driverId: row.driverId,
+      status: row.status as LiveTripRecord['status'],
+      scheduledAt: row.scheduledAt,
+      pickupLatitude: route?.pickupLatitude ?? 0,
+      pickupLongitude: route?.pickupLongitude ?? 0,
+      destinationLatitude: route?.destinationLatitude ?? 0,
+      destinationLongitude: route?.destinationLongitude ?? 0,
+      pickupAddress: route?.pickupAddress ?? '',
+      dropAddress: route?.dropAddress ?? '',
+      routeShortLabel: route?.routeShortLabel ?? null,
+      company: row.company,
+      vehicleNeeded: route?.vehicleNeeded ?? '',
+      distanceKm: route?.distanceKm ?? 0,
+      etaMinutes: route?.etaMinutes ?? 0,
+      contactName: row.contact?.contactName ?? '',
+      contactPhone: row.contact?.contactPhone ?? '',
+      contactCompanyLabel: row.contact?.contactCompanyLabel ?? '',
+      notes: row.notes,
+      concernPending: latestConcern?.status === 'PENDING_REVIEW',
+      concernReason: latestConcern?.reason ?? null,
+      concernDescription: latestConcern?.description ?? null,
+      concernRaisedAt: latestConcern?.createdAt ?? null,
+      startSelfiePath: execution?.startSelfiePath ?? null,
+      dropOtp: execution?.dropOtp ?? null,
+      startLatitude: execution?.startLatitude ?? null,
+      startLongitude: execution?.startLongitude ?? null,
+      startedAt: execution?.startedAt ?? null,
+      completedAt: execution?.completedAt ?? null,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      driver: {
+        id: row.driver.id,
+        driverCode: row.driver.driverCode,
+        fullName: row.driver.user?.fullName ?? '',
+        phone: row.driver.user?.phone ?? '',
+        vehicleTypes: row.driver.vehicleTypes,
+        fuelTypes: row.driver.fuelTypes,
+        gearTypes: row.driver.gearTypes,
+        status: row.driver.status,
+      },
+      order: row.order
+        ? {
+            id: row.order.id,
+            code: row.order.code,
+            status: row.order.status,
+            companyId: row.order.companyId,
+            company: row.order.company
+              ? {
+                  id: row.order.company.id,
+                  companyName: row.order.company.companyName,
+                  contactPerson: row.order.company.contactPerson,
+                  contactPhone: row.order.company.user?.phone ?? null,
+                }
+              : null,
+            vehicle: vehicle
+              ? {
+                  id: vehicle.id,
+                  makeAndModel: vehicle.makeAndModel,
+                  registrationNumber: vehicle.registrationNumber,
+                  vehicleType: vehicle.vehicleType,
+                  fuelType: vehicle.fuelType,
+                  transmission: vehicle.transmission,
+                }
+              : null,
+          }
+        : null,
+      concerns: row.concerns?.map((c) => ({
+        id: c.id,
+        type: c.type,
+        reason: c.reason,
+        description: c.description,
+        status: c.status,
+        createdAt: c.createdAt,
+      })),
+    };
   }
 
   /**
@@ -84,94 +262,47 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
 
     const sortBy = query.sortBy ?? 'scheduledAt';
     const sortOrder = query.sortOrder ?? 'desc';
-    const orderBy: Prisma.TripOrderByWithRelationInput = {
-      [sortBy]: sortOrder,
-    };
-
-    const includeRelations = {
-      driver: {
-        select: {
-          id: true,
-          driverCode: true,
-          fullName: true,
-          phone: true,
-          vehicleTypes: true,
-          fuelTypes: true,
-          gearTypes: true,
-          status: true,
-        },
-      },
-      order: {
-        select: {
-          id: true,
-          code: true,
-          status: true,
-          companyId: true,
-          company: {
-            select: {
-              id: true,
-              companyName: true,
-              contactPerson: true,
-              contactPhone: true,
-            },
-          },
-          vehicle: {
-            select: {
-              id: true,
-              makeAndModel: true,
-              registrationNumber: true,
-              vehicleType: true,
-              fuelType: true,
-              transmission: true,
-            },
-          },
-        },
-      },
-      concerns: {
-        orderBy: { createdAt: 'desc' as const },
-        take: 1,
-        select: {
-          id: true,
-          type: true,
-          reason: true,
-          description: true,
-          status: true,
-          createdAt: true,
-        },
-      },
-    };
+    const orderBy = this.buildOrderBy(sortBy, sortOrder);
 
     // Execute queries in parallel — delayInputs are unpaginated so summary.totalDelayed is accurate
-    const [records, total, totalOngoing, totalAssigned, totalWithConcerns, delayInputs] = await Promise.all([
-      this.prisma.trip.findMany({
-        where,
-        orderBy,
-        skip,
-        take: limit,
-        include: includeRelations,
-      }),
-      this.prisma.trip.count({ where }),
-      this.prisma.trip.count({ where: { status: 'ONGOING' } }),
-      this.prisma.trip.count({ where: { status: 'ASSIGNED' } }),
-      this.prisma.trip.count({
-        where: {
-          status: { in: ['ONGOING', 'ASSIGNED'] },
-          concernPending: true,
-        },
-      }),
-      this.prisma.trip.findMany({
-        where: { status: { in: ['ONGOING', 'ASSIGNED'] } },
-        select: {
-          status: true,
-          startedAt: true,
-          scheduledAt: true,
-          etaMinutes: true,
-        },
-      }),
-    ]);
+    const [records, total, totalOngoing, totalAssigned, totalWithConcerns, delayRows] =
+      await Promise.all([
+        this.prisma.trip.findMany({
+          where,
+          orderBy,
+          skip,
+          take: limit,
+          include: liveTripInclude,
+        }),
+        this.prisma.trip.count({ where }),
+        this.prisma.trip.count({ where: { status: 'ONGOING' } }),
+        this.prisma.trip.count({ where: { status: 'ASSIGNED' } }),
+        this.prisma.trip.count({
+          where: {
+            status: { in: ['ONGOING', 'ASSIGNED'] },
+            concerns: { some: { status: 'PENDING_REVIEW' } },
+          },
+        }),
+        this.prisma.trip.findMany({
+          where: { status: { in: ['ONGOING', 'ASSIGNED'] } },
+          select: {
+            status: true,
+            scheduledAt: true,
+            execution: { select: { startedAt: true } },
+            route: { select: { etaMinutes: true } },
+          },
+        }),
+      ]);
+
+    const delayInputs: LiveTripDelayInput[] = delayRows.map((row) => ({
+      status: row.status,
+      startedAt: row.execution?.startedAt ?? null,
+      scheduledAt: row.scheduledAt,
+      etaMinutes: row.route?.etaMinutes ?? 0,
+    }));
 
     return {
-      records: records as unknown as LiveTripRecord[],
+      records: records.map((row) => this.mapToLiveTripRecord(row)),
       total,
       summary: {
         totalOngoing,
@@ -188,60 +319,13 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
   public async findLiveTripById(tripId: string): Promise<LiveTripRecord | null> {
     const record = await this.prisma.trip.findUnique({
       where: { id: tripId },
-      include: {
-        driver: {
-          select: {
-            id: true,
-            driverCode: true,
-            fullName: true,
-            phone: true,
-            vehicleTypes: true,
-            fuelTypes: true,
-            gearTypes: true,
-            status: true,
-          },
-        },
-        order: {
-          select: {
-            id: true,
-            code: true,
-            status: true,
-            companyId: true,
-            company: {
-              select: {
-                id: true,
-                companyName: true,
-                contactPerson: true,
-                contactPhone: true,
-              },
-            },
-            vehicle: {
-              select: {
-                id: true,
-                makeAndModel: true,
-                registrationNumber: true,
-                vehicleType: true,
-                fuelType: true,
-                transmission: true,
-              },
-            },
-          },
-        },
-        concerns: {
-          orderBy: { createdAt: 'desc' as const },
-          take: 1,
-          select: {
-            id: true,
-            type: true,
-            reason: true,
-            description: true,
-            status: true,
-            createdAt: true,
-          },
-        },
-      },
+      include: liveTripInclude,
     });
 
-    return record as unknown as LiveTripRecord | null;
+    if (!record) {
+      return null;
+    }
+
+    return this.mapToLiveTripRecord(record);
   }
 }

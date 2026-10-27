@@ -30,7 +30,7 @@ export const DashboardPage: React.FC = () => {
       : `Range: ${filters.startDate} → ${filters.endDate}`
 
   return (
-    <div className="p-6 sm:p-8 space-y-6 max-w-7xl mx-auto">
+    <div className="space-y-6">
       {/* 1. Header with Day / Month / Custom Range Filter Controls */}
       <DashboardHeader
         filters={filters}

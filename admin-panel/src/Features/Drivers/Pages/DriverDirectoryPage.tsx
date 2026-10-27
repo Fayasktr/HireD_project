@@ -57,15 +57,7 @@ export const DriverDirectoryPage: React.FC = () => {
   ]
 
   return (
-    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-8">
-      {/* Page Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-text">Driver Fleet Directory</h1>
-        <p className="text-xs text-text-muted mt-1">
-          Monitor active fleet drivers, inspect performance profiles, check availability calendars, and manage account governance.
-        </p>
-      </div>
-
+    <div className="space-y-6">
       {/* KPI Metrics */}
       <DriversMetricsCards summary={summary} />
 

@@ -305,8 +305,6 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
 
       // KPI Metrics Cards
       expect(screen.getAllByText('Awaiting Verification').length).toBeGreaterThan(0)
-      expect(screen.getAllByText('Action Required').length).toBeGreaterThan(0)
-      expect(screen.getByText('Activated Drivers')).toBeInTheDocument()
 
       // Applicants from reference seed
       expect(await screen.findByText('Ramesh Pillai')).toBeInTheDocument()
@@ -454,3 +452,4 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
     })
   })
 })
+

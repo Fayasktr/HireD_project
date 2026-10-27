@@ -144,7 +144,7 @@ export function ReportsPage() {
     (activeTab === 'DRIVER_WORK' && driverWorkActivityQuery.isLoading)
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
+    <div className="space-y-6">
       {/* Header with Global Date Range Filter & Export */}
       <ReportsHeader
         startDate={startDate}
@@ -229,3 +229,4 @@ export function ReportsPage() {
     </div>
   )
 }
+

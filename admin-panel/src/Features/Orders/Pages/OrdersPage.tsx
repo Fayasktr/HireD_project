@@ -73,11 +73,7 @@ export const OrdersPage: React.FC = () => {
   }
 
   return (
-    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Top Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-text tracking-tight">Orders Inbox</h1>
-      </div>
+    <div className="space-y-6">
 
       {/* Metrics Summary Cards */}
       <OrdersMetricsCards summary={summary} />
@@ -274,3 +270,4 @@ export const OrdersPage: React.FC = () => {
     </div>
   )
 }
+

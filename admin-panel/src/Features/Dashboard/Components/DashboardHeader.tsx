@@ -23,15 +23,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   isRefreshing = false,
 }) => {
   return (
-    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border">
-      {/* Title & Subtitle */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-text">Dashboard</h1>
-        <p className="text-xs text-text-muted mt-1">
-          Real-time order throughput, platform revenue metrics, and corporate account analytics.
-        </p>
-      </div>
-
+    <div className="flex flex-col md:flex-row md:items-center justify-end gap-4 pb-6 border-b border-border">
       {/* Filter Controls Bar */}
       <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
         {/* Time Filter Segmented Switch */}

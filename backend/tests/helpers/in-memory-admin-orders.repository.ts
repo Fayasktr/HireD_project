@@ -25,6 +25,9 @@ import {
   DispatchedOrderResult,
   FindTriageOrdersParams,
   IAdminOrdersRepository,
+  OrderAnalyticsBucketRecord,
+  OrderAnalyticsCounts,
+  OrderAnalyticsRange,
   OrderAttemptTreeDbRecord,
   OrderRecoveryTreeDbRecord,
   OrderRecoveryTreeDbTripRecord,
@@ -91,6 +94,40 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
 
   public seedOrder(order: AdminOrderEntity): void {
     this.orders.set(order.id, order);
+  }
+
+  private analyticsCounts(orders: AdminOrderEntity[]): OrderAnalyticsCounts {
+    return orders.reduce<OrderAnalyticsCounts>((counts, order) => {
+      if (order.status === OrderStatus.RECEIVED) counts.pending += 1;
+      else if ([OrderStatus.ACCEPTED, OrderStatus.ASSIGNED, OrderStatus.ONGOING].includes(order.status)) counts.confirmed += 1;
+      else if ([OrderStatus.COMPLETED, OrderStatus.DELIVERED, OrderStatus.CLOSED].includes(order.status)) counts.completed += 1;
+      return counts;
+    }, { pending: 0, confirmed: 0, completed: 0 });
+  }
+
+  public async getOrderAnalyticsBuckets(range: OrderAnalyticsRange): Promise<OrderAnalyticsBucketRecord[]> {
+    const grouped = new Map<number, AdminOrderEntity[]>();
+    for (const order of this.orders.values()) {
+      if (order.createdAt < range.startDate || order.createdAt > range.endDate) continue;
+      if (range.companyId && order.companyId !== range.companyId) continue;
+      const date = order.createdAt;
+      const bucketTime = range.timeframe === 'YEAR'
+        ? Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)
+        : range.timeframe === 'DAY'
+          ? Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), date.getUTCHours())
+          : Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+      const bucketOrders = grouped.get(bucketTime) ?? [];
+      bucketOrders.push(order);
+      grouped.set(bucketTime, bucketOrders);
+    }
+    return [...grouped.entries()].map(([bucketTime, orders]) => ({ bucketTime: new Date(bucketTime), ...this.analyticsCounts(orders) }));
+  }
+
+  public async getOrderAnalyticsCounts(startDate: Date, endDate: Date, companyId?: string): Promise<OrderAnalyticsCounts> {
+    const orders = [...this.orders.values()].filter((order) =>
+      order.createdAt >= startDate && order.createdAt <= endDate && (!companyId || order.companyId === companyId)
+    );
+    return this.analyticsCounts(orders);
   }
 
   public assignTrip(orderId: string, status: string = 'ASSIGNED'): void {

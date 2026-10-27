@@ -22,6 +22,9 @@ import {
   DispatchOrderResponseDto,
   IAdminOrdersRepository,
   IAdminOrdersService,
+  OrderAnalyticsQueryDto,
+  OrderAnalyticsResponseDto,
+  OrderAnalyticsTimeframe,
   ListTriageOrdersQueryDto,
   OrderAttemptEventDto,
   OrderAttemptTreeResponseDto,
@@ -56,6 +59,41 @@ import { estimateTransit } from '../../../shared/utils/distance.util.js';
 import { emailUtil, IEmailService } from '../../../shared/utils/email.util.js';
 import { logger } from '../../../shared/utils/logger.util.js';
 
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+function utcDayStart(date: Date): Date {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+}
+
+function defaultAnalyticsStart(timeframe: OrderAnalyticsTimeframe, endDate: Date): Date {
+  if (timeframe === 'DAY') return new Date(endDate.getTime() - DAY_MS);
+  if (timeframe === 'WEEK') return new Date(utcDayStart(endDate).getTime() - 6 * DAY_MS);
+  if (timeframe === 'MONTH') return new Date(utcDayStart(endDate).getTime() - 29 * DAY_MS);
+  return new Date(Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth() - 11, 1));
+}
+
+function bucketStartFor(date: Date, timeframe: OrderAnalyticsTimeframe, anchor: Date): Date {
+  if (timeframe === 'DAY') {
+    const hourStart = Math.floor(date.getTime() / HOUR_MS) * HOUR_MS;
+    return new Date(Math.floor(hourStart / (3 * HOUR_MS)) * (3 * HOUR_MS));
+  }
+  if (timeframe === 'YEAR') return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
+  if (timeframe === 'MONTH') {
+    const anchorMidnight = utcDayStart(anchor).getTime();
+    const bucket = Math.floor((utcDayStart(date).getTime() - anchorMidnight) / (5 * DAY_MS));
+    return new Date(anchorMidnight + bucket * 5 * DAY_MS);
+  }
+  return utcDayStart(date);
+}
+
+function analyticsLabel(date: Date, timeframe: OrderAnalyticsTimeframe): string {
+  if (timeframe === 'DAY') return `${String(date.getUTCHours()).padStart(2, '0')}:00`;
+  if (timeframe === 'WEEK') return new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' }).format(date);
+  if (timeframe === 'MONTH') return new Intl.DateTimeFormat('en', { month: 'short', day: '2-digit', timeZone: 'UTC' }).format(date);
+  return new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(date);
+}
+
 /**
  * Service orchestrating manual order intake, pricing desk assignments, and validation
  */
@@ -64,6 +102,85 @@ export class AdminOrdersService implements IAdminOrdersService {
     private readonly repo: IAdminOrdersRepository,
     private readonly emailService: IEmailService = emailUtil
   ) {}
+
+  public async getOrderAnalytics(
+    query: OrderAnalyticsQueryDto,
+    now: Date = new Date()
+  ): Promise<OrderAnalyticsResponseDto> {
+    const timeframe = query.timeframe ?? 'WEEK';
+    const endDate = query.endDate ? new Date(query.endDate) : now;
+    const startDate = query.startDate ? new Date(query.startDate) : defaultAnalyticsStart(timeframe, endDate);
+    const rangeDuration = endDate.getTime() - startDate.getTime() + 1;
+    const precedingEndDate = new Date(startDate.getTime() - 1);
+    const precedingStartDate = new Date(precedingEndDate.getTime() - rangeDuration + 1);
+
+    const [records, precedingCounts] = await Promise.all([
+      this.repo.getOrderAnalyticsBuckets({
+        startDate,
+        endDate,
+        precedingStartDate,
+        precedingEndDate,
+        companyId: query.companyId,
+        timeframe,
+      }),
+      this.repo.getOrderAnalyticsCounts(precedingStartDate, precedingEndDate, query.companyId),
+    ]);
+
+    const anchor = timeframe === 'YEAR'
+      ? new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), 1))
+      : utcDayStart(startDate);
+    const bucketStarts: Date[] = [];
+    let cursor = bucketStartFor(startDate, timeframe, anchor);
+    const step = timeframe === 'DAY' ? 3 * HOUR_MS : timeframe === 'MONTH' ? 5 * DAY_MS : DAY_MS;
+    while (cursor.getTime() <= endDate.getTime()) {
+      bucketStarts.push(cursor);
+      if (timeframe === 'YEAR') {
+        cursor = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 1));
+      } else {
+        cursor = new Date(cursor.getTime() + step);
+      }
+    }
+
+    const countsByBucket = new Map<number, { pending: number; confirmed: number; completed: number }>();
+    for (const record of records) {
+      const bucketStart = bucketStartFor(record.bucketTime, timeframe, anchor).getTime();
+      const counts = countsByBucket.get(bucketStart) ?? { pending: 0, confirmed: 0, completed: 0 };
+      counts.pending += record.pending;
+      counts.confirmed += record.confirmed;
+      counts.completed += record.completed;
+      countsByBucket.set(bucketStart, counts);
+    }
+
+    const points = bucketStarts.map((bucketStart) => {
+      const counts = countsByBucket.get(bucketStart.getTime()) ?? { pending: 0, confirmed: 0, completed: 0 };
+      return {
+        label: analyticsLabel(bucketStart, timeframe),
+        timestamp: bucketStart.toISOString(),
+        ...counts,
+        total: counts.pending + counts.confirmed + counts.completed,
+      };
+    });
+    const pendingOrders = points.reduce((sum, point) => sum + point.pending, 0);
+    const confirmedOrders = points.reduce((sum, point) => sum + point.confirmed, 0);
+    const completedOrders = points.reduce((sum, point) => sum + point.completed, 0);
+    const totalOrders = pendingOrders + confirmedOrders + completedOrders;
+    const precedingTotal = precedingCounts.pending + precedingCounts.confirmed + precedingCounts.completed;
+    const peak = points.reduce((best, point) => point.total > best.total ? point : best, points[0]);
+
+    return {
+      timeframe,
+      summary: {
+        totalOrders,
+        pendingOrders,
+        confirmedOrders,
+        completedOrders,
+        fulfillmentRate: Number(((completedOrders / Math.max(confirmedOrders + completedOrders, 1)) * 100).toFixed(1)),
+        trendPercentage: Number((((totalOrders - precedingTotal) / Math.max(precedingTotal, 1)) * 100).toFixed(1)),
+        peakPeriod: { label: peak.label, count: peak.total },
+      },
+      points,
+    };
+  }
 
   /**
    * Generates a unique, collisions-checked order code formatted as ORD-YYYYMMDD-XXXX

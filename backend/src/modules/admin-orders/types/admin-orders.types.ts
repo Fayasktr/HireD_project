@@ -72,6 +72,57 @@ export interface CreateAdminOrderDto {
   amount?: number | null;
 }
 
+export type OrderAnalyticsTimeframe = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR';
+
+export interface OrderAnalyticsQueryDto {
+  timeframe?: OrderAnalyticsTimeframe;
+  companyId?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface OrderAnalyticsBucketRecord {
+  bucketTime: Date;
+  pending: number;
+  confirmed: number;
+  completed: number;
+}
+
+export interface OrderAnalyticsCounts {
+  pending: number;
+  confirmed: number;
+  completed: number;
+}
+
+export interface OrderAnalyticsPointDto extends OrderAnalyticsCounts {
+  label: string;
+  timestamp: string;
+  total: number;
+}
+
+export interface OrderAnalyticsResponseDto {
+  timeframe: OrderAnalyticsTimeframe;
+  summary: {
+    totalOrders: number;
+    pendingOrders: number;
+    confirmedOrders: number;
+    completedOrders: number;
+    fulfillmentRate: number;
+    trendPercentage: number;
+    peakPeriod: { label: string; count: number };
+  };
+  points: OrderAnalyticsPointDto[];
+}
+
+export interface OrderAnalyticsRange {
+  startDate: Date;
+  endDate: Date;
+  precedingStartDate: Date;
+  precedingEndDate: Date;
+  companyId?: string;
+  timeframe: OrderAnalyticsTimeframe;
+}
+
 /**
  * Serialized HTTP JSON Response DTO for an Admin Order
  */
@@ -903,6 +954,8 @@ export class AdminTripEntity {
  * Abstract Repository interface for Admin Orders (Dependency Inversion)
  */
 export interface IAdminOrdersRepository {
+  getOrderAnalyticsBuckets(range: OrderAnalyticsRange): Promise<OrderAnalyticsBucketRecord[]>;
+  getOrderAnalyticsCounts(startDate: Date, endDate: Date, companyId?: string): Promise<OrderAnalyticsCounts>;
   findCompanyById(companyId: string): Promise<AdminCompanySummaryDto | null>;
   createOrder(data: CreateAdminOrderRepoInput): Promise<AdminOrderEntity>;
   existsByCode(code: string): Promise<boolean>;
@@ -1118,6 +1171,7 @@ export interface OrderAttemptTreeDbRecord {
  * Abstract Service interface for Admin Orders (Dependency Inversion)
  */
 export interface IAdminOrdersService {
+  getOrderAnalytics(query: OrderAnalyticsQueryDto, now?: Date): Promise<OrderAnalyticsResponseDto>;
   createOrder(dto: CreateAdminOrderDto): Promise<AdminOrderResponseDto>;
   getTriageOrders(query: ListTriageOrdersQueryDto, now?: Date): Promise<TriageOrdersResponseDto>;
   getOrderDetailsWithSuggestions(orderId: string): Promise<OrderDetailsWithSuggestionsDto>;
@@ -1138,6 +1192,7 @@ export interface IAdminOrdersService {
  * Abstract Controller interface for Admin Orders (Dependency Inversion)
  */
 export interface IAdminOrdersController {
+  getOrderAnalytics(req: Request, res: Response, next: NextFunction): Promise<void>;
   createOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   getTriageOrders(req: Request, res: Response, next: NextFunction): Promise<void>;
   getOrderDetails(req: Request, res: Response, next: NextFunction): Promise<void>;

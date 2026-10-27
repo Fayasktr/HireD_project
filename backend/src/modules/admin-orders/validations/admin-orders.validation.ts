@@ -142,6 +142,26 @@ export const listTriageOrdersQuerySchema = z
 
 export type ListTriageOrdersQueryInput = z.infer<typeof listTriageOrdersQuerySchema>;
 
+export const orderAnalyticsQuerySchema = z
+  .object({
+    timeframe: z.enum(['DAY', 'WEEK', 'MONTH', 'YEAR']).optional().default('WEEK'),
+    companyId: z.string().uuid('companyId must be a valid UUID').optional(),
+    startDate: z.string().datetime({ offset: true, message: 'startDate must be an ISO-8601 datetime' }).optional(),
+    endDate: z.string().datetime({ offset: true, message: 'endDate must be an ISO-8601 datetime' }).optional(),
+  })
+  .strict()
+  .superRefine((query, ctx) => {
+    if (query.startDate && query.endDate && new Date(query.startDate) > new Date(query.endDate)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['endDate'],
+        message: 'endDate must be greater than or equal to startDate',
+      });
+    }
+  });
+
+export type OrderAnalyticsQueryInput = z.infer<typeof orderAnalyticsQuerySchema>;
+
 /**
  * Zod validation schema for order ID path parameter (RFC 4122 UUID)
  * Enforces defensive boundary validation with .strict() per GEMINI.md.

@@ -31,6 +31,9 @@ import {
   DispatchedOrderResult,
   FindTriageOrdersParams,
   IAdminOrdersRepository,
+  OrderAnalyticsBucketRecord,
+  OrderAnalyticsCounts,
+  OrderAnalyticsRange,
   OrderAttemptTreeDbRecord,
   OrderRecoveryTreeDbRecord,
   OrderRecoveryTreeDbTripRecord,
@@ -88,6 +91,66 @@ type TriageRecord = Prisma.OrderGetPayload<{ include: typeof triageInclude }>;
 
 export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
   constructor(private readonly prisma: PrismaClient = prismaService.client) {}
+
+  public async getOrderAnalyticsBuckets(range: OrderAnalyticsRange): Promise<OrderAnalyticsBucketRecord[]> {
+    const bucketExpression = range.timeframe === 'YEAR'
+      ? Prisma.sql`date_trunc('month', o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
+      : range.timeframe === 'DAY'
+        ? Prisma.sql`date_trunc('hour', o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
+        : Prisma.sql`date_trunc('day', o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`;
+
+    const rows = await this.prisma.$queryRaw<Array<{
+      bucket_time: Date;
+      pending_count: number | bigint;
+      confirmed_count: number | bigint;
+      completed_count: number | bigint;
+    }>>(Prisma.sql`
+      SELECT ${bucketExpression} AS bucket_time,
+        COUNT(*) FILTER (WHERE o.status::text = 'RECEIVED')::int AS pending_count,
+        COUNT(*) FILTER (WHERE o.status::text IN ('ACCEPTED', 'DRIVER_ASSIGNED', 'ONGOING'))::int AS confirmed_count,
+        COUNT(*) FILTER (WHERE o.status::text = 'COMPLETED')::int AS completed_count
+      FROM orders o
+      WHERE o.created_at >= ${range.startDate}
+        AND o.created_at <= ${range.endDate}
+        AND (${range.companyId ?? null}::uuid IS NULL OR o.company_id = ${range.companyId ?? null}::uuid)
+      GROUP BY bucket_time
+      ORDER BY bucket_time ASC
+    `);
+
+    return rows.map((row) => ({
+      bucketTime: row.bucket_time,
+      pending: Number(row.pending_count),
+      confirmed: Number(row.confirmed_count),
+      completed: Number(row.completed_count),
+    }));
+  }
+
+  public async getOrderAnalyticsCounts(
+    startDate: Date,
+    endDate: Date,
+    companyId?: string
+  ): Promise<OrderAnalyticsCounts> {
+    const [row] = await this.prisma.$queryRaw<Array<{
+      pending_count: number | bigint;
+      confirmed_count: number | bigint;
+      completed_count: number | bigint;
+    }>>(Prisma.sql`
+      SELECT
+        COUNT(*) FILTER (WHERE o.status::text = 'RECEIVED')::int AS pending_count,
+        COUNT(*) FILTER (WHERE o.status::text IN ('ACCEPTED', 'DRIVER_ASSIGNED', 'ONGOING'))::int AS confirmed_count,
+        COUNT(*) FILTER (WHERE o.status::text = 'COMPLETED')::int AS completed_count
+      FROM orders o
+      WHERE o.created_at >= ${startDate}
+        AND o.created_at <= ${endDate}
+        AND (${companyId ?? null}::uuid IS NULL OR o.company_id = ${companyId ?? null}::uuid)
+    `);
+
+    return {
+      pending: Number(row?.pending_count ?? 0),
+      confirmed: Number(row?.confirmed_count ?? 0),
+      completed: Number(row?.completed_count ?? 0),
+    };
+  }
 
   private toPrismaOrderStatus(status: OrderStatus): PrismaOrderStatus {
     switch (status) {

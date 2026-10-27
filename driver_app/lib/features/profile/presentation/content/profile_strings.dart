@@ -29,6 +29,12 @@ class ProfileStrings {
       '$uploaded of $total uploaded';
 
   static const String personalInfoTitle = 'Personal info';
+  static const String personalInfoAccountDetails = 'Account details';
+  static const String statusActive = 'Active';
+  static const String statusPendingOnboarding = 'Pending onboarding';
+  static const String statusPendingReview = 'Pending review';
+  static const String statusSuspended = 'Suspended';
+  static const String statusUnknown = 'Unknown';
   static const String vehicleDetailsTitle = 'Vehicle details';
   static const String bankDetailsTitle = 'Bank details';
   static const String documentsTitle = 'Driver Documents';

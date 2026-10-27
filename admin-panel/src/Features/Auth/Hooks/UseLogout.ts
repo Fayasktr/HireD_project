@@ -15,10 +15,19 @@ export function useLogout() {
   return useMutation({
     mutationFn: async () => {
       cancelSessionExpiration()
+      let serverRevoked = false
+      try {
+        await authApi.logout()
+        serverRevoked = true
+      } catch {
+        // If the network request fails, clear local credentials to prevent continued UI access,
+        // but do not claim the server session was definitely revoked.
+        serverRevoked = false
+      }
       setExplicitLogout(true)
       setSessionExpired(false)
       clearSession()
-      return authApi.logout()
+      return { serverRevoked }
     },
     onSettled: () => {
       cancelSessionExpiration()

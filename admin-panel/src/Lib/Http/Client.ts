@@ -46,22 +46,22 @@ async function doSilentRefresh(): Promise<string> {
   let adminData = data?.admin || data?.user
 
   if (!adminData) {
-    const decoded = decodeJwtAdmin(accessToken)
-    if (decoded) {
-      adminData = decoded
-    } else {
-      try {
-        const meRes = await httpClient.get(AUTH_ENDPOINTS.ME, {
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-          },
-          _retry: true,
-        } as unknown as InternalAxiosRequestConfig)
-        const meData = meRes.data?.data || meRes.data
-        adminData = meData?.admin || meData?.user || meData
-      } catch {
-        // Fallback gracefully if /me endpoint is not mounted or fails
+    try {
+      const meRes = await httpClient.get(AUTH_ENDPOINTS.ME, {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        _retry: true,
+      } as unknown as InternalAxiosRequestConfig)
+      const meData = meRes.data?.data || meRes.data
+      adminData = meData?.admin || meData?.user || meData
+    } catch (meErr) {
+      if (axios.isAxiosError(meErr) && meErr.response?.status === 401) {
+        // Subsequent /me returned 401: clear the unusable session and require sign-in
+        throw meErr
       }
+      // If /me endpoint is not available or returns transient issue, fallback to JWT or existing store admin
+      adminData = decodeJwtAdmin(accessToken) || useAuthStore.getState().admin
     }
   }
 

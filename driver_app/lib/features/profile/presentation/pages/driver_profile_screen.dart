@@ -161,6 +161,7 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                             builder: (_) => PersonalInfoScreen(
                               controller: ProfileInjector
                                   .createPersonalInfoController(),
+                              profileImageUrl: driver?.profileImageUrl,
                             ),
                           ),
                         );

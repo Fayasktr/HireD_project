@@ -1,21 +1,26 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/controllers/personal_info_controller.dart';
 import 'package:driver_app/features/profile/presentation/controllers/profile_load_phase.dart';
+import 'package:driver_app/features/profile/presentation/widgets/personal_info_detail_row.dart';
+import 'package:driver_app/features/profile/presentation/widgets/personal_info_identity_header.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_state_views.dart';
 import 'package:flutter/material.dart';
 
-/// Profile → Personal info.
+/// Profile → Personal info (read-only identity + contact).
 class PersonalInfoScreen extends StatefulWidget {
   const PersonalInfoScreen({
     super.key,
     required this.controller,
+    this.profileImageUrl,
   });
 
   final PersonalInfoController controller;
+
+  /// From `AuthUserBloc` / `/driver-auth/me` — not returned by personal-info API.
+  final String? profileImageUrl;
 
   @override
   State<PersonalInfoScreen> createState() => _PersonalInfoScreenState();
@@ -67,6 +72,7 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
               ),
             ProfileLoadPhase.loaded => _LoadedPersonalInfo(
                 controller: controller,
+                profileImageUrl: widget.profileImageUrl,
               ),
           };
         },
@@ -76,9 +82,13 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
 }
 
 class _LoadedPersonalInfo extends StatelessWidget {
-  const _LoadedPersonalInfo({required this.controller});
+  const _LoadedPersonalInfo({
+    required this.controller,
+    this.profileImageUrl,
+  });
 
   final PersonalInfoController controller;
+  final String? profileImageUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -97,11 +107,26 @@ class _LoadedPersonalInfo extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
           AppDimensions.screenPaddingH,
-          AppDimensions.space8,
+          AppDimensions.space16,
           AppDimensions.screenPaddingH,
           AppDimensions.screenPaddingBottom,
         ),
         children: [
+          PersonalInfoIdentityHeader(
+            fullName: info.fullName,
+            driverCode: info.driverCode,
+            status: info.status,
+            profileImageUrl: profileImageUrl,
+          ),
+          const SizedBox(height: AppDimensions.space24),
+          Text(
+            ProfileStrings.personalInfoAccountDetails,
+            style: AppTextStyles.caption(
+              color: AppColors.textMuted,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppDimensions.space8),
           DecoratedBox(
             decoration: BoxDecoration(
               color: AppColors.surfaceCard,
@@ -109,32 +134,26 @@ class _LoadedPersonalInfo extends StatelessWidget {
               border: Border.all(color: AppColors.borderDefault),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(AppDimensions.space16),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.space16,
+              ),
               child: Column(
                 children: [
-                  ProfileFieldRow(
-                    label: ProfileStrings.labelFullName,
-                    value: info.fullName,
-                  ),
-                  ProfileFieldRow(
-                    label: ProfileStrings.labelDriverCode,
-                    value: info.driverCode,
-                  ),
-                  ProfileFieldRow(
-                    label: ProfileStrings.labelEmail,
-                    value: info.email,
-                  ),
-                  ProfileFieldRow(
+                  PersonalInfoDetailRow(
+                    icon: Icons.phone_outlined,
                     label: ProfileStrings.labelPhone,
                     value: info.phone,
                   ),
-                  ProfileFieldRow(
-                    label: ProfileStrings.labelStatus,
-                    value: _statusLabel(info.status),
+                  PersonalInfoDetailRow(
+                    icon: Icons.mail_outline_rounded,
+                    label: ProfileStrings.labelEmail,
+                    value: info.email,
                   ),
-                  ProfileFieldRow(
+                  PersonalInfoDetailRow(
+                    icon: Icons.calendar_today_outlined,
                     label: ProfileStrings.labelMemberSince,
                     value: _formatLocalDate(info.createdAt),
+                    showDivider: false,
                   ),
                 ],
               ),
@@ -143,16 +162,6 @@ class _LoadedPersonalInfo extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  String _statusLabel(DriverAccountStatus status) {
-    return switch (status) {
-      DriverAccountStatus.pendingOnboarding => 'Pending onboarding',
-      DriverAccountStatus.pendingReview => 'Pending review',
-      DriverAccountStatus.active => 'Active',
-      DriverAccountStatus.suspended => 'Suspended',
-      DriverAccountStatus.unknown => ProfileStrings.notProvided,
-    };
   }
 
   String _formatLocalDate(DateTime utc) {

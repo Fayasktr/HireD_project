@@ -111,10 +111,8 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       if (order.createdAt < range.startDate || order.createdAt > range.endDate) continue;
       const date = order.createdAt;
       const bucketTime = range.timeframe === 'YEAR'
-        ? Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)
-        : range.timeframe === 'DAY'
-          ? Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), date.getUTCHours())
-          : Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+        ? Date.UTC(date.getUTCFullYear(), 0, 1)
+        : Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
       const bucketOrders = grouped.get(bucketTime) ?? [];
       bucketOrders.push(order);
       grouped.set(bucketTime, bucketOrders);

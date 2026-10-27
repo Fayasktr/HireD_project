@@ -66,32 +66,31 @@ function utcDayStart(date: Date): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 }
 
-function defaultAnalyticsStart(timeframe: OrderAnalyticsTimeframe, endDate: Date): Date {
-  if (timeframe === 'DAY') return new Date(endDate.getTime() - DAY_MS);
-  if (timeframe === 'WEEK') return new Date(utcDayStart(endDate).getTime() - 6 * DAY_MS);
-  if (timeframe === 'MONTH') return new Date(utcDayStart(endDate).getTime() - 29 * DAY_MS);
-  return new Date(Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth() - 11, 1));
+function utcWeekStart(date: Date): Date {
+  const start = utcDayStart(date);
+  start.setUTCDate(start.getUTCDate() - start.getUTCDay());
+  return start;
 }
 
-function bucketStartFor(date: Date, timeframe: OrderAnalyticsTimeframe, anchor: Date): Date {
-  if (timeframe === 'DAY') {
-    const hourStart = Math.floor(date.getTime() / HOUR_MS) * HOUR_MS;
-    return new Date(Math.floor(hourStart / (3 * HOUR_MS)) * (3 * HOUR_MS));
-  }
-  if (timeframe === 'YEAR') return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
-  if (timeframe === 'MONTH') {
-    const anchorMidnight = utcDayStart(anchor).getTime();
-    const bucket = Math.floor((utcDayStart(date).getTime() - anchorMidnight) / (5 * DAY_MS));
-    return new Date(anchorMidnight + bucket * 5 * DAY_MS);
-  }
-  return utcDayStart(date);
+function defaultAnalyticsStart(timeframe: OrderAnalyticsTimeframe, endDate: Date): Date {
+  if (timeframe === 'DAY') return utcWeekStart(endDate);
+  if (timeframe === 'WEEK') return new Date(utcWeekStart(endDate).getTime() - 7 * 7 * DAY_MS);
+  if (timeframe === 'MONTH') return new Date(Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth() - 11, 1));
+  return new Date(Date.UTC(endDate.getUTCFullYear() - 4, 0, 1));
+}
+
+function bucketStartFor(date: Date, timeframe: OrderAnalyticsTimeframe): Date {
+  if (timeframe === 'DAY') return utcDayStart(date);
+  if (timeframe === 'WEEK') return utcWeekStart(date);
+  if (timeframe === 'MONTH') return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
+  return new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
 }
 
 function analyticsLabel(date: Date, timeframe: OrderAnalyticsTimeframe): string {
-  if (timeframe === 'DAY') return `${String(date.getUTCHours()).padStart(2, '0')}:00`;
-  if (timeframe === 'WEEK') return new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' }).format(date);
-  if (timeframe === 'MONTH') return new Intl.DateTimeFormat('en', { month: 'short', day: '2-digit', timeZone: 'UTC' }).format(date);
-  return new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(date);
+  if (timeframe === 'DAY') return new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' }).format(date);
+  if (timeframe === 'WEEK') return new Intl.DateTimeFormat('en', { month: 'short', day: '2-digit', timeZone: 'UTC' }).format(date);
+  if (timeframe === 'MONTH') return new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(date);
+  return String(date.getUTCFullYear());
 }
 
 /**
@@ -125,24 +124,21 @@ export class AdminOrdersService implements IAdminOrdersService {
       this.repo.getOrderAnalyticsCounts(precedingStartDate, precedingEndDate),
     ]);
 
-    const anchor = timeframe === 'YEAR'
-      ? new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), 1))
-      : utcDayStart(startDate);
     const bucketStarts: Date[] = [];
-    let cursor = bucketStartFor(startDate, timeframe, anchor);
-    const step = timeframe === 'DAY' ? 3 * HOUR_MS : timeframe === 'MONTH' ? 5 * DAY_MS : DAY_MS;
-    while (cursor.getTime() <= endDate.getTime()) {
+    let cursor = bucketStartFor(startDate, timeframe);
+    const displayEndDate = timeframe === 'DAY' && !query.startDate && !query.endDate
+      ? new Date(utcWeekStart(startDate).getTime() + 7 * DAY_MS - 1)
+      : endDate;
+    while (cursor.getTime() <= displayEndDate.getTime()) {
       bucketStarts.push(cursor);
-      if (timeframe === 'YEAR') {
-        cursor = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 1));
-      } else {
-        cursor = new Date(cursor.getTime() + step);
-      }
+      if (timeframe === 'MONTH') cursor = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 1));
+      else if (timeframe === 'YEAR') cursor = new Date(Date.UTC(cursor.getUTCFullYear() + 1, 0, 1));
+      else cursor = new Date(cursor.getTime() + (timeframe === 'WEEK' ? 7 : 1) * DAY_MS);
     }
 
     const countsByBucket = new Map<number, { pending: number; confirmed: number; completed: number }>();
     for (const record of records) {
-      const bucketStart = bucketStartFor(record.bucketTime, timeframe, anchor).getTime();
+      const bucketStart = bucketStartFor(record.bucketTime, timeframe).getTime();
       const counts = countsByBucket.get(bucketStart) ?? { pending: 0, confirmed: 0, completed: 0 };
       counts.pending += record.pending;
       counts.confirmed += record.confirmed;

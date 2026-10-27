@@ -94,9 +94,9 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
 
   public async getOrderAnalyticsBuckets(range: OrderAnalyticsRange): Promise<OrderAnalyticsBucketRecord[]> {
     const bucketExpression = range.timeframe === 'YEAR'
-      ? Prisma.sql`date_trunc('month', o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
+      ? Prisma.sql`date_trunc('year', o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
       : range.timeframe === 'DAY'
-        ? Prisma.sql`date_trunc('hour', o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
+        ? Prisma.sql`date_trunc('day', o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
         : Prisma.sql`date_trunc('day', o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`;
 
     const rows = await this.prisma.$queryRaw<Array<{

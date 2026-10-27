@@ -43,8 +43,8 @@ The endpoint returns `200 OK` in the standard `{ "status": "success", "data": ..
     },
     "points": [
       {
-        "label": "Mon",
-        "timestamp": "2026-10-26T00:00:00.000Z",
+        "label": "Oct 25",
+        "timestamp": "2026-10-25T00:00:00.000Z",
         "pending": 2,
         "confirmed": 6,
         "completed": 10,
@@ -69,12 +69,12 @@ The `points` array contains one item per bucket, in chronological order. Empty b
 
 | Timeframe | Default window | Bucket granularity | Labels |
 | --- | --- | --- | --- |
-| `DAY` | Previous 24 hours | 3 hours | `00:00`, `03:00`, ... |
-| `WEEK` | Current UTC day and preceding six days | 1 day | `Mon`, `Tue`, ... |
-| `MONTH` | Current UTC day and preceding 29 days | 5 days | `Oct 01`, `Oct 06`, ... |
-| `YEAR` | Current month and preceding 11 months | 1 calendar month | `Jan`, `Feb`, ... |
+| `DAY` | Current Sunday–Saturday week | 1 day | `Sun`, `Mon`, ... |
+| `WEEK` | Current week and preceding 7 weeks | 1 week | Week start date, e.g. `Oct 04` |
+| `MONTH` | Current month and preceding 11 months | 1 calendar month | `Jan`, `Feb`, ... |
+| `YEAR` | Current year and preceding 4 years | 1 calendar year | `2022`, `2023`, ... |
 
-When custom dates are provided, they define the inclusive query window and the timeframe still controls bucket granularity.
+When custom dates are provided, they define the inclusive query window and the timeframe still controls bucket granularity. Default windows are based on UTC calendar boundaries; the `DAY` chart includes all seven weekday labels, with future days in the current week set to zero.
 
 ## Status mapping
 

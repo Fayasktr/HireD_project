@@ -23,7 +23,7 @@ import { isVehicleTypeMatching } from '@/Features/Trips/Utils/DriverEligibility'
 import type { Driver } from '@/Features/Drivers/Types'
 import type { Company, UpdateCompanyPayload, UpdateCompanyStatusPayload, ScheduleCommissionPayload } from '@/Features/B2B/Types'
 import type { Order } from '@/Features/Orders/Types'
-import type { Trip } from '@/Features/Trips/Types'
+import type { Trip, VehicleRequirementType } from '@/Features/Trips/Types'
 import type { Statement } from '@/Features/Invoices/Types'
 
 export interface MockAdminRecord {
@@ -885,7 +885,10 @@ export const handlers = [
       dropLatitude: number
       dropLongitude: number
       scheduledDatetime: string
-      vehicleType: 'Car' | 'Auto' | 'Motorcycle'
+      vehicleType?: VehicleRequirementType
+      vehicleName?: string
+      vehicleNumber?: string
+      transmission?: 'MANUAL' | 'AUTOMATIC'
       billingReference?: string
       driverId?: string
     }
@@ -904,7 +907,10 @@ export const handlers = [
       dropLatitude: body.dropLatitude,
       dropLongitude: body.dropLongitude,
       scheduledDatetime: body.scheduledDatetime,
-      vehicleType: body.vehicleType,
+      vehicleType: body.vehicleType || 'Car',
+      vehicleName: body.vehicleName || null,
+      vehicleNumber: body.vehicleNumber || null,
+      transmission: body.transmission || null,
       tripAmount: body.tripAmount,
       driverSplitPercent: body.driverSplitPercent,
       driverShareAmount: Number(((body.tripAmount * body.driverSplitPercent) / 100).toFixed(2)),

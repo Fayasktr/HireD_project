@@ -4,6 +4,9 @@ import type { DriverConcernItem } from '@/Features/Telemetry/Types'
 import { REFERENCE_LIVE_TRIPS, REFERENCE_CONCERNS } from '@/Features/Telemetry/Api/ReferenceTelemetry'
 import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
 import { ADMIN_ENDPOINTS } from '@/Features/AdminManagement/Api/Endpoints'
+import { PROFILE_ENDPOINTS } from '@/Features/Profile/Api/Endpoints'
+import { REFERENCE_LOCATIONS, REFERENCE_POINT_OF_CONTACT } from '@/Features/Profile/Api/ReferenceProfile'
+import type { OperatingLocation, PointOfContactConfig, CreateLocationPayload, UpdateLocationPayload, UpdatePointOfContactPayload } from '@/Features/Profile/Types'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
 import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
 import { REFERENCE_ONBOARDING_DRIVERS, REFERENCE_ROSTER_DRIVERS } from '@/Features/Drivers/Api/ReferenceDrivers'
@@ -216,6 +219,8 @@ let inMemoryRosterDrivers: Driver[] = JSON.parse(JSON.stringify(REFERENCE_ROSTER
 let inMemoryOrders: Order[] = JSON.parse(JSON.stringify(REFERENCE_ORDERS))
 let inMemoryTrips: Trip[] = JSON.parse(JSON.stringify(REFERENCE_TRIPS))
 let inMemoryStatements: Statement[] = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
+let inMemoryLocations: OperatingLocation[] = JSON.parse(JSON.stringify(REFERENCE_LOCATIONS))
+let inMemoryPointOfContact: PointOfContactConfig = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
 let inMemoryConcerns: DriverConcernItem[] = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
 let currentActiveAdmin: MockAdminRecord | null = null
 
@@ -227,6 +232,8 @@ export function resetTestDatabase(): void {
   inMemoryOrders = JSON.parse(JSON.stringify(REFERENCE_ORDERS))
   inMemoryTrips = JSON.parse(JSON.stringify(REFERENCE_TRIPS))
   inMemoryStatements = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
+  inMemoryLocations = JSON.parse(JSON.stringify(REFERENCE_LOCATIONS))
+  inMemoryPointOfContact = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
   inMemoryConcerns = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
   currentActiveAdmin = null
 }
@@ -2571,6 +2578,87 @@ export const handlers = [
       },
     })
   }),
+  // Super Admin Profile & Configuration Endpoints
+  http.get(PROFILE_ENDPOINTS.LOCATIONS, () => {
+    return HttpResponse.json({
+      status: 'success',
+      data: inMemoryLocations,
+    })
+  }),
+
+  http.post(PROFILE_ENDPOINTS.LOCATIONS, async ({ request }) => {
+    const body = (await request.json()) as CreateLocationPayload
+    const newLoc: OperatingLocation = {
+      id: `loc-${Date.now()}`,
+      name: body.name,
+      region: body.region,
+      hubAddress: body.hubAddress,
+      operatingRadiusKm: Number(body.operatingRadiusKm) || 25,
+      contactPhone: body.contactPhone,
+      status: body.status || 'ACTIVE',
+      fleetCount: 0,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryLocations.unshift(newLoc)
+    return HttpResponse.json(
+      {
+        status: 'success',
+        data: newLoc,
+      },
+      { status: 201 }
+    )
+  }),
+
+  http.put(`${PROFILE_ENDPOINTS.LOCATIONS}/:id`, async ({ params, request }) => {
+    const id = params.id as string
+    const body = (await request.json()) as UpdateLocationPayload
+    const idx = inMemoryLocations.findIndex((l) => l.id === id)
+    if (idx === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Location not found' }, { status: 404 })
+    }
+    const updated: OperatingLocation = {
+      ...inMemoryLocations[idx],
+      ...body,
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryLocations[idx] = updated
+    return HttpResponse.json({
+      status: 'success',
+      data: updated,
+    })
+  }),
+
+  http.delete(`${PROFILE_ENDPOINTS.LOCATIONS}/:id`, ({ params }) => {
+    const id = params.id as string
+    inMemoryLocations = inMemoryLocations.filter((l) => l.id !== id)
+    return HttpResponse.json({
+      status: 'success',
+      data: { id },
+    })
+  }),
+
+  http.get(PROFILE_ENDPOINTS.CONTACT, () => {
+    return HttpResponse.json({
+      status: 'success',
+      data: inMemoryPointOfContact,
+    })
+  }),
+
+  http.put(PROFILE_ENDPOINTS.CONTACT, async ({ request }) => {
+    const body = (await request.json()) as UpdatePointOfContactPayload
+    inMemoryPointOfContact = {
+      ...inMemoryPointOfContact,
+      ...body,
+      updatedAt: new Date().toISOString(),
+      updatedBy: 'Super Admin',
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: inMemoryPointOfContact,
+    })
+  }),
+
   http.get('/api/v1/admin/reports/driver-work-activity', ({ request }) => {
     const url = new URL(request.url)
     const vehicleType = url.searchParams.get('vehicleType')?.toLowerCase()

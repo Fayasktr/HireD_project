@@ -15,6 +15,7 @@ import {
   FORGOT_PASSWORD,
   ADMINS,
   PAYROLL,
+  PROFILE,
   LANDING_ROUTE,
 } from '@/Lib/Constants'
 import { LoginPage } from '@/Features/Auth/Pages/LoginPage'
@@ -28,6 +29,7 @@ import { OrdersPage } from '@/Components/Layout/OrdersPage'
 import { TripsPage } from '@/Features/Trips/Pages/TripsPage'
 import { LiveMonitorPage } from '@/Features/Telemetry/Pages/LiveMonitorPage'
 import { AdminManagementPage } from '@/Features/AdminManagement/Pages/AdminManagementPage'
+import { SuperAdminProfilePage } from '@/Features/Profile/Pages/SuperAdminProfilePage'
 import { B2BAccountsPage } from '@/Features/B2B/Pages/B2BAccountsPage'
 import { DriverDirectoryPage } from '@/Features/Drivers/Pages/DriverDirectoryPage'
 import { DriverOnboardingPage } from '@/Features/Drivers/Pages/DriverOnboardingPage'
@@ -121,6 +123,10 @@ export const routes: RouteObject[] = [
               {
                 path: ADMINS,
                 element: <AdminManagementPage />,
+              },
+              {
+                path: PROFILE,
+                element: <SuperAdminProfilePage />,
               },
             ],
           },

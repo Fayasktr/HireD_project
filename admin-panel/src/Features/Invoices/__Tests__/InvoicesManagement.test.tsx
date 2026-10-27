@@ -61,8 +61,6 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
     // 2. Verify KPI Metric Cards
     expect(screen.getByText('Verified & Billed')).toBeInTheDocument()
     expect(screen.getByText('Pending 2nd Verification')).toBeInTheDocument()
-    expect(screen.getByText('Verified (Ready to Publish)')).toBeInTheDocument()
-    expect(screen.getByText('Published to Clients')).toBeInTheDocument()
 
     // 3. Verify Reference Statement Rows in table
     expect(await screen.findByText('STMT-202610-DF01')).toBeInTheDocument()
@@ -379,3 +377,4 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
     })
   })
 })
+

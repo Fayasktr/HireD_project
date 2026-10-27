@@ -26,15 +26,8 @@ export class TripSelfieService {
     tripId: string,
     dto: RequestStartSelfieUploadDto,
   ): Promise<StartSelfieUploadResult> {
-    const trip = await this.repository.findByIdForDriver(tripId, driverId);
-    if (!trip) throw new NotFoundError('Trip', tripId);
-    this.policy.requireAssigned(trip.status, 'Only an assigned trip can receive a start selfie');
-
     const objectKey = `trip-start-selfies/${driverId}/${tripId}/${randomUUID()}`;
     const upload = await this.storage.createUploadUrl(objectKey, dto.contentType);
-    if (!(await this.repository.setPendingStartSelfiePath(tripId, driverId, objectKey))) {
-      throw new ConflictError('Trip is no longer available to start');
-    }
     return { objectKey, ...upload };
   }
 
@@ -43,15 +36,8 @@ export class TripSelfieService {
     tripId: string,
     dto: RequestCloseSelfieUploadDto,
   ): Promise<CloseSelfieUploadResult> {
-    const trip = await this.repository.findByIdForDriver(tripId, driverId);
-    if (!trip) throw new NotFoundError('Trip', tripId);
-    this.policy.requireOngoing(trip.status, 'Only an ongoing trip can receive a close selfie');
-
     const objectKey = `trip-end-selfies/${driverId}/${tripId}/${randomUUID()}`;
     const upload = await this.storage.createUploadUrl(objectKey, dto.contentType);
-    if (!(await this.repository.setCloseSelfiePath(tripId, driverId, objectKey))) {
-      throw new ConflictError('Trip is no longer available to close');
-    }
     return { objectKey, ...upload };
   }
 
@@ -59,10 +45,14 @@ export class TripSelfieService {
     const trip = await this.repository.findByIdForDriver(tripId, driverId);
     if (!trip) throw new NotFoundError('Trip', tripId);
     this.policy.requireOngoing(trip.status, 'Only an ongoing trip can verify a close selfie');
-    if (trip.closeSelfiePath !== dto.selfiePath) {
-      throw new BadRequestError('Selfie upload does not match the pending trip upload');
+    const uploadId = dto.selfiePath.split('/').at(-1) ?? '';
+    if (dto.selfiePath !== `trip-end-selfies/${driverId}/${tripId}/${uploadId}` || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uploadId)) {
+      throw new BadRequestError('End selfie object key does not belong to this driver and trip');
     }
     await this.verifySelfieObject(dto.selfiePath);
+    if (!(await this.repository.setCloseSelfiePath(tripId, driverId, dto.selfiePath))) {
+      throw new ConflictError('Trip is no longer available to close');
+    }
   }
 
   async verifySelfieObject(objectKey: string): Promise<void> {

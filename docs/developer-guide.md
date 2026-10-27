@@ -216,12 +216,49 @@ Never commit `.env`, AWS credentials, Twilio credentials, service-account JSON, 
 
 ### Private driver-document bucket
 
-Create the configured bucket in `AWS_REGION` and keep S3 Block Public Access enabled. The backend
-IAM role requires `s3:PutObject`, `s3:GetObject`, and `s3:HeadObject` on
-`arn:aws:s3:::<bucket>/driver-documents/*`; the bucket must not grant public reads. The API issues
-short-lived signed URLs for direct uploads and document viewing, including passbook images. For a
-web driver client, limit bucket CORS to that app's origin with `GET` and `PUT` methods and the
-`content-type` header.
+Create `S3_DRIVER_DOCUMENTS_BUCKET` in `AWS_REGION` and keep S3 Block Public Access enabled. The
+backend IAM role needs `s3:PutObject` and `s3:GetObject` on the object prefixes
+`driver-documents/*`, `drivers/*`, `trip-start-selfies/*`, `trip-end-selfies/*`, and
+`trip-expense-receipts/*`. `HeadObject` uses the `s3:GetObject` permission. The bucket must not
+grant public reads. For a web driver client, limit bucket CORS to that app's origin with `GET` and
+`PUT` methods, the `content-type` request header, and expose `x-amz-request-id` and `x-amz-id-2`
+response headers so the app can include S3 request identifiers in a failure report. The app can
+also parse the S3 XML error body when the browser makes it available.
+
+Profile pictures use the separate `S3_DRIVER_PROFILE_BUCKET` configured in `backend/.env.example`.
+It serves the public profile-image URL, so configure its access and CORS policy separately from the
+private documents bucket. Do not make the documents bucket public.
+
+### S3 upload lifecycle
+
+All upload-URL endpoints return a fresh `objectKey`, a short-lived signed `uploadUrl`, and its
+expiry. They do not access or write to the database. The object key includes the authenticated
+driver ID and, for trip uploads, the trip ID. The signed URL restricts the direct S3 `PUT` to that
+key and requested content type.
+
+The client uploads the raw file bytes directly to S3 with the exact requested `Content-Type`. If
+the upload fails, it reports the object key, HTTP status, S3 error code, and request ID to the
+authenticated failure callback; the server logs the report without creating a pending row or
+changing upload records. The client requests a fresh signed URL and key before retrying and makes no
+completion call for the failed key. If S3 accepts the file but the client never reports success,
+the object can remain in S3 without a database record pointing to it.
+
+After a successful upload, the client sends the returned key through the relevant success endpoint.
+The API checks the key belongs to that driver and slot, reads S3 metadata with `HeadObject`,
+validates the actual content type and size, then saves the key and metadata:
+
+- Driver documents and passbooks use their `/complete` endpoints. A completed replacement gets a
+  new key; the existing document record changes only after verification succeeds.
+- A profile-picture `/complete` call updates the driver's profile image after verification.
+- Starting a trip saves the start-selfie key with the trip transition. End-selfie verification saves
+  its key only after verification. Expense submission validates and saves a receipt key with the
+  expense.
+
+The upload request does not create a `PENDING_UPLOAD` row or a pending key on the driver or trip.
+The migration removes the old pending-key columns and changes the document status default to
+`UPLOADED`. The `PENDING_UPLOAD` enum value remains for compatibility with older document rows.
+Endpoint request and response examples are in the [driver onboarding](./api/driver-onboarding.md),
+[driver details](./api/driver-details.md), and [driver trips](./api/driver-trips.md) API guides.
 
 ### 3. Install, generate Prisma, and migrate
 
@@ -315,7 +352,9 @@ S3, and the backend performs a metadata check before marking an upload complete.
 the S3 object key and document metadata—not public URLs or document numbers.
 
 For browser clients, the S3 bucket must allow CORS for the driver's frontend origin and permit `PUT`
-with the `Content-Type` header. This is AWS bucket configuration, not Express CORS configuration.
+with the `Content-Type` header. Expose `x-amz-request-id` and `x-amz-id-2` so JavaScript can read
+the S3 request identifiers for failure reports. This is AWS bucket configuration, not Express CORS
+configuration.
 
 ### Logging
 

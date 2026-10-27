@@ -1,4 +1,8 @@
-import { TripRecord } from '../repositories/driver-trips.repository.js';
+import {
+  HistoryTripDetailsRecord,
+  HistoryTripRecord,
+  TripRecord,
+} from '../repositories/driver-trips.repository.js';
 import {
   DriverTrip,
   TripHistoryDetails,
@@ -46,7 +50,7 @@ export class TripPresentationMapper {
     };
   }
 
-  toHistoryItem(record: any): TripHistoryItem {
+  toHistoryItem(record: HistoryTripRecord): TripHistoryItem {
     return {
       id: record.id,
       trip_code: record.code,
@@ -68,10 +72,10 @@ export class TripPresentationMapper {
     };
   }
 
-  toHistoryDetails(record: any): TripHistoryDetails {
+  toHistoryDetails(record: HistoryTripDetailsRecord): TripHistoryDetails {
     const item = this.toHistoryItem(record);
     const issue = this.toHistoryIssue(record.concerns?.[0], true);
-    const expenses = (record.expenses ?? []).map((expense: any) => ({
+    const expenses = (record.expenses ?? []).map((expense) => ({
       id: expense.id,
       type: String(expense.type).toLowerCase(),
       amount: this.toWholeRupees(expense.amount),
@@ -93,20 +97,24 @@ export class TripPresentationMapper {
     };
   }
 
-  toHistoryIssue(concern: any, details: boolean): any {
+  toHistoryIssue(concern: HistoryTripRecord['concerns'][number] | undefined, details: boolean): any {
     if (!concern) return null;
     const type = concern.type === 'EMERGENCY' ? 'emergency' : 'concern';
     const status = concern.status === 'APPROVED' ? 'accepted'
       : concern.status === 'REJECTED' ? 'declined' : 'closed_by_admin';
     const summary = { type, status, admin_note: concern.remark ?? null };
     if (!details) return summary;
+    const createdAt = concern.createdAt instanceof Date
+      ? concern.createdAt.toISOString()
+      : String(concern.createdAt);
     return {
       ...summary,
       reason: String(concern.reason).toLowerCase(),
       message: concern.description,
       admin_response: concern.remark ?? null,
-      sent_at: concern.createdAt.toISOString(),
-      reviewed_at: concern.updatedAt?.toISOString() ?? null,
+      sent_at: createdAt,
+      // Concern has no updatedAt column; keep field for API contract.
+      reviewed_at: concern.updatedAt instanceof Date ? concern.updatedAt.toISOString() : null,
     };
   }
 

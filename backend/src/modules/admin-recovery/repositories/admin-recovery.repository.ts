@@ -4,11 +4,12 @@
  * File: src/modules/admin-recovery/repositories/admin-recovery.repository.ts
  *
  * Implements database queries and atomic transactions for Breakdown, Interruption & Recovery Lifecycle.
- * Adheres strictly to GEMINI.md Commandment 2 (Clean Architecture & Data Access Encapsulation).
+ * Removed recovery columns (parentTripId, interruption*, stranded*, requiresRescueDriver,
+ * dispositionCode, cargoStatus) are not read or written — entity fields return null/false stubs.
  * ==============================================================================
  */
 
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Prisma } from '@prisma/client';
 import {
   AdminTripRecoveryEntity,
   IAdminRecoveryRepository,
@@ -20,6 +21,40 @@ import {
   TripRecoveryStatus,
 } from '../types/admin-recovery.types.js';
 
+const tripRecoveryInclude = {
+  driver: {
+    select: {
+      id: true,
+      driverCode: true,
+      user: {
+        select: {
+          fullName: true,
+          phone: true,
+        },
+      },
+    },
+  },
+  route: true,
+  execution: true,
+  closure: true,
+  order: {
+    select: {
+      id: true,
+      code: true,
+      companyId: true,
+      status: true,
+      contact: {
+        select: {
+          contactName: true,
+          contactPhone: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.TripInclude;
+
+type TripRecoveryRow = Prisma.TripGetPayload<{ include: typeof tripRecoveryInclude }>;
+
 export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -29,26 +64,7 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
   async findTripById(tripId: string): Promise<AdminTripRecoveryEntity | null> {
     const trip = await this.prisma.trip.findUnique({
       where: { id: tripId },
-      include: {
-        driver: {
-          select: {
-            id: true,
-            fullName: true,
-            phone: true,
-            driverCode: true,
-          },
-        },
-        order: {
-          select: {
-            id: true,
-            code: true,
-            companyId: true,
-            status: true,
-            contactName: true,
-            contactPhone: true,
-          },
-        },
-      },
+      include: tripRecoveryInclude,
     });
 
     if (!trip) {
@@ -66,17 +82,29 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
       where: { id: driverId },
       select: {
         id: true,
-        fullName: true,
-        phone: true,
         driverCode: true,
         status: true,
+        user: {
+          select: {
+            fullName: true,
+            phone: true,
+          },
+        },
       },
     });
 
     if (!driver) {
       return null;
     }
-    return { ...driver, vehicleNumber: null };
+
+    return {
+      id: driver.id,
+      fullName: driver.user?.fullName ?? '',
+      phone: driver.user?.phone ?? '',
+      driverCode: driver.driverCode,
+      status: driver.status,
+      vehicleNumber: null,
+    };
   }
 
   /**
@@ -86,7 +114,7 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
     const activeCount = await this.prisma.trip.count({
       where: {
         driverId,
-        status: { in: ['ASSIGNED', 'ONGOING'] as any },
+        status: { in: ['ASSIGNED', 'ONGOING'] },
       },
     });
 
@@ -94,7 +122,8 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
   }
 
   /**
-   * Executes atomic trip interruption and appends audit note
+   * Executes atomic trip interruption and appends audit note.
+   * Does not write removed interruption/stranded/rescue columns.
    */
   async interruptTrip(
     tripId: string,
@@ -103,6 +132,7 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
     return this.prisma.$transaction(async (tx) => {
       const existingTrip = await tx.trip.findUnique({
         where: { id: tripId },
+        include: { route: true },
       });
 
       if (!existingTrip) {
@@ -114,56 +144,53 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
         ? `${existingNotes}\n${input.auditEntry}`
         : input.auditEntry;
 
-      const strandedLat =
-        input.latitude !== undefined && input.latitude !== null
-          ? input.latitude
-          : existingTrip.pickupLatitude;
-
-      const strandedLng =
-        input.longitude !== undefined && input.longitude !== null
-          ? input.longitude
-          : existingTrip.pickupLongitude;
-
       const updated = await tx.trip.update({
         where: { id: tripId },
         data: {
-          status: 'INTERRUPTED' as any,
-          outcome: 'INTERRUPTED' as any,
-          interruptedAt: input.interruptedAt,
-          interruptionReason: input.reason,
-          requiresRescueDriver: input.requiresRescueDriver,
-          strandedLatitude: strandedLat,
-          strandedLongitude: strandedLng,
+          status: 'INTERRUPTED',
           notes: combinedNotes,
-        },
-        include: {
-          driver: {
-            select: {
-              id: true,
-              fullName: true,
-              phone: true,
-              driverCode: true,
-            },
-          },
-          order: {
-            select: {
-              id: true,
-              code: true,
-              companyId: true,
-              status: true,
-              contactName: true,
-              contactPhone: true,
+          closure: {
+            upsert: {
+              create: {
+                outcome: 'INTERRUPTED',
+                closureNote: input.reason,
+                closureNotedAt: input.interruptedAt,
+              },
+              update: {
+                outcome: 'INTERRUPTED',
+                closureNote: input.reason,
+                closureNotedAt: input.interruptedAt,
+              },
             },
           },
         },
+        include: tripRecoveryInclude,
       });
 
-      return this.mapPrismaToEntity(updated);
+      // Soft-map removed fields for API stability (not persisted)
+      return this.mapPrismaToEntity(updated, {
+        interruptionReason: input.reason,
+        interruptedAt: input.interruptedAt,
+        requiresRescueDriver: input.requiresRescueDriver,
+        strandedLatitude:
+          input.latitude !== undefined && input.latitude !== null
+            ? input.latitude
+            : existingTrip.route
+              ? Number(existingTrip.route.pickupLatitude)
+              : null,
+        strandedLongitude:
+          input.longitude !== undefined && input.longitude !== null
+            ? input.longitude
+            : existingTrip.route
+              ? Number(existingTrip.route.pickupLongitude)
+              : null,
+      });
     });
   }
 
   /**
-   * Executes atomic trip failure, sets cargo status, and appends audit note
+   * Executes atomic trip failure and appends audit note.
+   * cargoStatus / interruptionReason columns removed — echoed via soft-map only.
    */
   async failTrip(
     tripId: string,
@@ -186,41 +213,46 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
       const updated = await tx.trip.update({
         where: { id: tripId },
         data: {
-          status: 'FAILED' as any,
-          outcome: 'FAILED' as any,
-          cargoStatus: input.cargoStatus,
-          interruptionReason: input.reason,
-          endedAt: input.failedAt,
+          status: 'FAILED',
           notes: combinedNotes,
-        },
-        include: {
-          driver: {
-            select: {
-              id: true,
-              fullName: true,
-              phone: true,
-              driverCode: true,
+          execution: {
+            upsert: {
+              create: {
+                endedAt: input.failedAt,
+              },
+              update: {
+                endedAt: input.failedAt,
+              },
             },
           },
-          order: {
-            select: {
-              id: true,
-              code: true,
-              companyId: true,
-              status: true,
-              contactName: true,
-              contactPhone: true,
+          closure: {
+            upsert: {
+              create: {
+                outcome: 'FAILED',
+                closureNote: input.reason,
+                closureNotedAt: input.failedAt,
+              },
+              update: {
+                outcome: 'FAILED',
+                closureNote: input.reason,
+                closureNotedAt: input.failedAt,
+              },
             },
           },
         },
+        include: tripRecoveryInclude,
       });
 
-      return this.mapPrismaToEntity(updated);
+      return this.mapPrismaToEntity(updated, {
+        interruptionReason: input.reason,
+        cargoStatus: input.cargoStatus,
+      });
     });
   }
 
   /**
-   * Executes atomic trip cancellation, sets operational disposition code, and appends audit note
+   * Executes atomic trip cancellation and appends audit note.
+   * dispositionCode column removed — echoed via soft-map only.
    */
   async cancelTrip(
     tripId: string,
@@ -243,145 +275,72 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
       const updated = await tx.trip.update({
         where: { id: tripId },
         data: {
-          status: 'CANCELLED' as any,
-          outcome: 'CANCELLED' as any,
-          dispositionCode: input.dispositionCode,
-          endedAt: input.cancelledAt,
+          status: 'CANCELLED',
           notes: combinedNotes,
-        },
-        include: {
-          driver: {
-            select: {
-              id: true,
-              fullName: true,
-              phone: true,
-              driverCode: true,
+          execution: {
+            upsert: {
+              create: {
+                endedAt: input.cancelledAt,
+              },
+              update: {
+                endedAt: input.cancelledAt,
+              },
             },
           },
-          order: {
-            select: {
-              id: true,
-              code: true,
-              companyId: true,
-              status: true,
-              contactName: true,
-              contactPhone: true,
+          closure: {
+            upsert: {
+              create: {
+                outcome: 'CANCELLED',
+                closureNote: input.dispositionCode,
+                closureNotedAt: input.cancelledAt,
+              },
+              update: {
+                outcome: 'CANCELLED',
+                closureNote: input.dispositionCode,
+                closureNotedAt: input.cancelledAt,
+              },
             },
           },
         },
+        include: tripRecoveryInclude,
       });
 
-      return this.mapPrismaToEntity(updated);
+      return this.mapPrismaToEntity(updated, {
+        dispositionCode: input.dispositionCode,
+      });
     });
   }
 
   /**
-   * Atomically spawns a child rescue trip and updates parent interrupted trip
+   * Soft-disabled: parentTripId / rescue linkage columns removed from schema.
+   * Does not create child trips or write removed columns.
    */
   async spawnRescueTrip(
-    parentTripId: string,
-    input: RecoverTripRepoInput
+    _parentTripId: string,
+    _input: RecoverTripRepoInput
   ): Promise<{ rescueTrip: AdminTripRecoveryEntity; parentTrip: AdminTripRecoveryEntity }> {
-    return this.prisma.$transaction(async (tx) => {
-      const parent = await tx.trip.findUnique({
-        where: { id: parentTripId },
-      });
-
-      if (!parent) {
-        throw new Error(`Parent trip ${parentTripId} not found during rescue spawn transaction`);
-      }
-
-      const pickupLat = parent.strandedLatitude ?? parent.pickupLatitude;
-      const pickupLng = parent.strandedLongitude ?? parent.pickupLongitude;
-
-      const rescue = await tx.trip.create({
-        data: {
-          code: input.rescueTripCode,
-          parentTripId: parentTripId,
-          driverId: input.rescueDriverId,
-          orderId: null,
-          status: 'ASSIGNED' as any,
-          outcome: 'ONGOING' as any,
-          company: parent.company,
-          vehicleNeeded: parent.vehicleNeeded,
-          distanceKm: parent.distanceKm,
-          etaMinutes: parent.etaMinutes,
-          contactName: parent.contactName,
-          contactPhone: parent.contactPhone,
-          contactCompanyLabel: parent.contactCompanyLabel,
-          scheduledAt: input.spawnedAt,
-          pickupLatitude: pickupLat,
-          pickupLongitude: pickupLng,
-          destinationLatitude: parent.destinationLatitude,
-          destinationLongitude: parent.destinationLongitude,
-          pickupAddress: `[RESCUE] ${parent.pickupAddress} (Stranded Location)`,
-          dropAddress: parent.dropAddress,
-          dropOtp: parent.dropOtp,
-          notes: input.rescueNotes,
-        },
-        include: {
-          driver: {
-            select: {
-              id: true,
-              fullName: true,
-              phone: true,
-              driverCode: true,
-            },
-          },
-          order: {
-            select: {
-              id: true,
-              code: true,
-              companyId: true,
-              status: true,
-              contactName: true,
-              contactPhone: true,
-            },
-          },
-        },
-      });
-
-      const parentExistingNotes = parent.notes ? parent.notes.trim() : '';
-      const parentCombinedNotes = parentExistingNotes
-        ? `${parentExistingNotes}\n${input.parentAuditEntry}`
-        : input.parentAuditEntry;
-
-      const updatedParent = await tx.trip.update({
-        where: { id: parentTripId },
-        data: {
-          requiresRescueDriver: false,
-          notes: parentCombinedNotes,
-        },
-        include: {
-          driver: {
-            select: {
-              id: true,
-              fullName: true,
-              phone: true,
-              driverCode: true,
-            },
-          },
-          order: {
-            select: {
-              id: true,
-              code: true,
-              companyId: true,
-              status: true,
-              contactName: true,
-              contactPhone: true,
-            },
-          },
-        },
-      });
-
-      return {
-        rescueTrip: this.mapPrismaToEntity(rescue),
-        parentTrip: this.mapPrismaToEntity(updatedParent),
-      };
-    });
+    throw new Error(
+      'Rescue recovery trip spawning is disabled: parentTripId and rescue linkage columns have been removed'
+    );
   }
 
-  private mapPrismaToEntity(raw: any): AdminTripRecoveryEntity {
+  private mapPrismaToEntity(
+    raw: TripRecoveryRow,
+    soft?: {
+      interruptionReason?: string | null;
+      interruptedAt?: Date | null;
+      requiresRescueDriver?: boolean;
+      strandedLatitude?: number | null;
+      strandedLongitude?: number | null;
+      dispositionCode?: string | null;
+      cargoStatus?: string | null;
+      parentTripId?: string | null;
+    }
+  ): AdminTripRecoveryEntity {
+    const route = raw.route;
+    const execution = raw.execution;
+    const closure = raw.closure;
+
     return {
       id: raw.id,
       code: raw.code,
@@ -389,37 +348,47 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
       driverId: raw.driverId,
       status: raw.status as TripRecoveryStatus,
       scheduledAt: raw.scheduledAt,
-      startedAt: raw.startedAt,
-      endedAt: raw.endedAt,
-      pickupLatitude: raw.pickupLatitude,
-      pickupLongitude: raw.pickupLongitude,
-      destinationLatitude: raw.destinationLatitude,
-      destinationLongitude: raw.destinationLongitude,
-      pickupAddress: raw.pickupAddress,
-      dropAddress: raw.dropAddress,
-      strandedLatitude: raw.strandedLatitude ?? null,
-      strandedLongitude: raw.strandedLongitude ?? null,
-      requiresRescueDriver: Boolean(raw.requiresRescueDriver),
-      interruptionReason: raw.interruptionReason ?? null,
-      interruptedAt: raw.interruptedAt ?? null,
-      dispositionCode: raw.dispositionCode ?? null,
-      cargoStatus: raw.cargoStatus ?? null,
-      parentTripId: raw.parentTripId ?? null,
-      dropOtp: raw.dropOtp ?? null,
+      startedAt: execution?.startedAt ?? null,
+      endedAt: execution?.endedAt ?? null,
+      pickupLatitude: route ? Number(route.pickupLatitude) : 0,
+      pickupLongitude: route ? Number(route.pickupLongitude) : 0,
+      destinationLatitude: route ? Number(route.destinationLatitude) : 0,
+      destinationLongitude: route ? Number(route.destinationLongitude) : 0,
+      pickupAddress: route?.pickupAddress ?? '',
+      dropAddress: route?.dropAddress ?? '',
+      // Removed recovery columns — null/false unless soft-mapped from request for response stability
+      strandedLatitude: soft?.strandedLatitude ?? null,
+      strandedLongitude: soft?.strandedLongitude ?? null,
+      requiresRescueDriver: soft?.requiresRescueDriver ?? false,
+      interruptionReason: soft?.interruptionReason ?? closure?.closureNote ?? null,
+      interruptedAt: soft?.interruptedAt ?? null,
+      dispositionCode: soft?.dispositionCode ?? null,
+      cargoStatus: soft?.cargoStatus ?? null,
+      parentTripId: soft?.parentTripId ?? null,
+      dropOtp: execution?.dropOtp ?? null,
       notes: raw.notes ?? null,
-      closureNote: raw.closureNote ?? null,
+      closureNote: closure?.closureNote ?? null,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
       driver: raw.driver
         ? {
             id: raw.driver.id,
-            fullName: raw.driver.fullName,
-            phone: raw.driver.phone,
+            fullName: raw.driver.user?.fullName ?? '',
+            phone: raw.driver.user?.phone ?? '',
             driverCode: raw.driver.driverCode,
             vehicleNumber: null,
           }
         : null,
-      order: raw.order ?? null,
+      order: raw.order
+        ? {
+            id: raw.order.id,
+            code: raw.order.code,
+            companyId: raw.order.companyId,
+            status: raw.order.status,
+            contactName: raw.order.contact?.contactName ?? null,
+            contactPhone: raw.order.contact?.contactPhone ?? null,
+          }
+        : null,
     };
   }
 }

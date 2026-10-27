@@ -12,19 +12,31 @@ export interface IDriverWalletRepository {
 
 const creditSelect = {
   code: true,
-  pickupAddress: true,
-  dropAddress: true,
-  routeShortLabel: true,
-  completedAt: true,
-  walletCreditAmount: true,
+  route: {
+    select: {
+      pickupAddress: true,
+      dropAddress: true,
+      routeShortLabel: true,
+    },
+  },
+  execution: {
+    select: {
+      completedAt: true,
+    },
+  },
+  commercial: {
+    select: {
+      walletCreditAmount: true,
+    },
+  },
 } as const;
 
 function creditWhere(driverId: string): Prisma.TripWhereInput {
   return {
     driverId,
     status: 'CLOSED',
-    completedAt: { not: null },
-    walletCreditAmount: { gt: 0 },
+    execution: { completedAt: { not: null } },
+    commercial: { walletCreditAmount: { gt: 0 } },
   };
 }
 
@@ -32,43 +44,69 @@ function toNumber(value: unknown): number {
   return Number(value);
 }
 
+function mapCredit(record: any): WalletCreditRecord {
+  return {
+    code: record.code,
+    pickupAddress: record.route?.pickupAddress ?? '',
+    dropAddress: record.route?.dropAddress ?? '',
+    routeShortLabel: record.route?.routeShortLabel ?? null,
+    completedAt: record.execution?.completedAt,
+    walletCreditAmount: record.commercial?.walletCreditAmount ?? 0,
+  };
+}
+
 export class PrismaDriverWalletRepository implements IDriverWalletRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findCredits(driverId: string): Promise<WalletCreditRecord[]> {
     const db = this.prisma as any;
-    return db.trip.findMany({
+    const records = await db.trip.findMany({
       where: creditWhere(driverId),
       select: creditSelect,
-      orderBy: [{ completedAt: 'asc' }, { code: 'asc' }],
+      orderBy: [{ execution: { completedAt: 'asc' } }, { code: 'asc' }],
     });
+    return records.map(mapCredit);
   }
 
   async findCreditsInRange(driverId: string, range: { from: Date; to: Date }): Promise<WalletCreditRecord[]> {
     const db = this.prisma as any;
-    return db.trip.findMany({
+    const records = await db.trip.findMany({
       where: {
         ...creditWhere(driverId),
-        completedAt: { gte: range.from, lt: range.to },
+        execution: { completedAt: { gte: range.from, lt: range.to } },
       },
       select: creditSelect,
-      orderBy: [{ completedAt: 'asc' }, { code: 'asc' }],
+      orderBy: [{ execution: { completedAt: 'asc' } }, { code: 'asc' }],
     });
+    return records.map(mapCredit);
   }
 
   async sumCredits(driverId: string): Promise<number> {
-    const result = await this.prisma.trip.aggregate({
-      where: creditWhere(driverId),
+    const db = this.prisma as any;
+    const result = await db.tripCommercial.aggregate({
+      where: {
+        walletCreditAmount: { gt: 0 },
+        trip: {
+          driverId,
+          status: 'CLOSED',
+          execution: { completedAt: { not: null } },
+        },
+      },
       _sum: { walletCreditAmount: true },
     });
     return toNumber(result._sum.walletCreditAmount ?? 0);
   }
 
   async sumCreditsBefore(driverId: string, before: Date): Promise<number> {
-    const result = await this.prisma.trip.aggregate({
+    const db = this.prisma as any;
+    const result = await db.tripCommercial.aggregate({
       where: {
-        ...creditWhere(driverId),
-        completedAt: { lt: before },
+        walletCreditAmount: { gt: 0 },
+        trip: {
+          driverId,
+          status: 'CLOSED',
+          execution: { completedAt: { lt: before } },
+        },
       },
       _sum: { walletCreditAmount: true },
     });
@@ -76,11 +114,12 @@ export class PrismaDriverWalletRepository implements IDriverWalletRepository {
   }
 
   async findLastCreditedAt(driverId: string): Promise<Date | null> {
-    const last = await this.prisma.trip.findFirst({
+    const db = this.prisma as any;
+    const last = await db.trip.findFirst({
       where: creditWhere(driverId),
-      orderBy: [{ completedAt: 'desc' }, { code: 'desc' }],
-      select: { completedAt: true },
+      orderBy: [{ execution: { completedAt: 'desc' } }, { code: 'desc' }],
+      select: { execution: { select: { completedAt: true } } },
     });
-    return last?.completedAt ?? null;
+    return last?.execution?.completedAt ?? null;
   }
 }

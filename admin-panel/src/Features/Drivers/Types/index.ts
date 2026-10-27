@@ -28,6 +28,7 @@ export interface DriverDocumentItem {
   documentType: DriverDocumentType
   side: DriverDocumentSide
   status: DriverDocumentStatus
+  objectKey?: string | null
   originalFileName?: string | null
   contentType?: string | null
   sizeBytes?: number | null
@@ -111,6 +112,7 @@ export interface DriverListParams {
   vehicleType?: string
   district?: string
   sort?: string
+  availableDate?: string
 }
 
 export interface DriverListResponse {
@@ -144,4 +146,54 @@ export interface ActivateDriverInput {
 
 export interface SuspendDriverInput {
   reason: string
+}
+
+export interface BatchReviewSlot {
+  documentType: DriverDocumentType
+  side: DriverDocumentSide
+  status: 'APPROVED' | 'REJECTED'
+  rejectionReason?: string | null
+}
+
+export interface BatchReviewSubmitInput {
+  driverId: string
+  reviews: BatchReviewSlot[]
+  autoActivate?: boolean
+}
+
+export interface BatchReviewResponse {
+  driver: Driver
+  activated: boolean
+  reviewsAppliedCount: number
+  approvedSlotsCount: number
+  rejectedSlotsCount: number
+  compliance: {
+    totalRequired: number
+    approvedCount: number
+    pendingCount: number
+    rejectedCount: number
+    missingCount: number
+    isFullyCompliant: boolean
+  }
+  message: string
+}
+
+export interface DriverOnboardingDocumentsResponse {
+  driver: Driver
+  documents: DriverDocumentItem[]
+  slots: Array<{
+    documentType: DriverDocumentType
+    side: DriverDocumentSide
+    status: string
+    isApproved: boolean
+    document: DriverDocumentItem | null
+  }>
+  compliance: {
+    totalRequired: number
+    approvedCount: number
+    pendingCount: number
+    rejectedCount: number
+    missingCount: number
+    isFullyCompliant: boolean
+  }
 }

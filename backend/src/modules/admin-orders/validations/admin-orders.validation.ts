@@ -171,6 +171,11 @@ export const acceptAdminOrderSchema = z
       .max(500, 'note must not exceed 500 characters')
       .optional()
       .nullable(),
+    driverId: z
+      .string()
+      .uuid('driverId must be a valid UUID')
+      .optional()
+      .nullable(),
   })
   .strict();
 

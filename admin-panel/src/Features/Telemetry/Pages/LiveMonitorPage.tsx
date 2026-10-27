@@ -53,33 +53,20 @@ export function LiveMonitorPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header & View Mode Switcher */}
+      {/* Header Controls: Live Indicator & View Mode Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <Radio className="w-6 h-6 text-primary animate-pulse" />
-            <h1 className="text-xl font-bold text-text">
-              Live Fleet Telemetry & Tracking Desk
-            </h1>
-          </div>
-          <p className="text-xs text-text-muted mt-1">
-            Real-time GPS coordinate stream, en-route delay alerts, and centralized driver concerns desk (leave & emergency).
-          </p>
+        {/* Real-time GPS stream active indicator */}
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 text-xs font-semibold self-start sm:self-auto">
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+          <span>Real-time GPS Stream Active</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
-          {/* Real-time GPS stream active indicator */}
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 text-xs font-semibold">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-            <span>Real-time GPS Stream Active</span>
-          </div>
-
-          {/* View Switcher Tabs */}
-          <div
-            role="tablist"
-            aria-label="Tracking Desk Views"
-            className="bg-surface border border-border p-1 rounded-2xl flex items-center shadow-2xs"
-          >
+        {/* View Switcher Tabs */}
+        <div
+          role="tablist"
+          aria-label="Tracking Desk Views"
+          className="bg-surface border border-border p-1 rounded-2xl flex items-center shadow-2xs self-start sm:self-auto"
+        >
           <button
             type="button"
             role="tab"
@@ -114,7 +101,6 @@ export function LiveMonitorPage() {
               </span>
             )}
           </button>
-        </div>
         </div>
       </div>
 

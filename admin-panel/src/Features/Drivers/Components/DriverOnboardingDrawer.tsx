@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Alert } from '@/Components/Ui/Alert'
-import { useApproveDocument, useActivateDriver } from '../Hooks/UseDriverQueries'
+import { useApproveDocument, useActivateDriver, useOnboardingDocuments } from '../Hooks/UseDriverQueries'
 import { RejectDocumentModal } from './RejectDocumentModal'
 import { DocumentViewerModal } from './DocumentViewerModal'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
@@ -82,14 +82,21 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
   const [viewingDoc, setViewingDoc] = useState<DriverDocumentItem | null>(null)
   const [isDocModalOpen, setIsDocModalOpen] = useState(false)
 
-  const approveMutation = useApproveDocument()
+    const approveMutation = useApproveDocument()
   const activateMutation = useActivateDriver()
+
+  const { data: onboardingData } = useOnboardingDocuments(driver?.id || '', {
+    enabled: isOpen && Boolean(driver?.id),
+  })
 
   if (!isOpen || !driver) return null
 
+  const activeDriver = onboardingData?.driver ?? driver
+  const activeDocuments = onboardingData?.documents ?? activeDriver.documents ?? []
+
   // Find document item matching required slot
   const getDocSlot = (type: DriverDocumentType, side: DriverDocumentSide): DriverDocumentItem | undefined => {
-    return driver.documents?.find((d) => d.documentType === type && d.side === side)
+    return activeDocuments.find((d) => d.documentType === type && d.side === side)
   }
 
   // Count approved documents out of 6

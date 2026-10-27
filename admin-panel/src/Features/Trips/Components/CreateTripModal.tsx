@@ -44,7 +44,6 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   const [vehicleName, setVehicleName] = useState('')
   const [vehicleNumber, setVehicleNumber] = useState('')
   const [transmission, setTransmission] = useState<'MANUAL' | 'AUTOMATIC'>('MANUAL')
-
   const [scheduledDatetime, setScheduledDatetime] = useState(() => {
     const d = new Date(Date.now() + 2 * 60 * 60 * 1000)
     return d.toISOString().slice(0, 16)

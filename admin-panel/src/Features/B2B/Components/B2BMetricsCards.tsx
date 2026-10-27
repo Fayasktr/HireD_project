@@ -21,35 +21,35 @@ export const B2BMetricsCards: React.FC<B2BMetricsCardsProps> = ({
       value: totalCompanies,
       subtitle: 'Registered B2B partner companies',
       icon: Folder,
-      iconBg: 'bg-indigo-50 text-indigo-600',
+      iconBg: 'bg-primary/10 text-primary',
     },
     {
       label: 'ACTIVE',
       value: activeCompanies,
       subtitle: 'Able to place orders',
       icon: CheckCircle2,
-      iconBg: 'bg-emerald-50 text-emerald-600',
+      iconBg: 'bg-emerald-500/10 text-emerald-600',
     },
     {
       label: 'INACTIVE',
       value: suspendedCompanies,
       subtitle: 'Cannot place new orders',
       icon: Ban,
-      iconBg: 'bg-gray-100 text-gray-400',
+      iconBg: 'bg-surface-muted text-text-muted',
     },
   ]
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
       {cards.map((card, idx) => {
         const Icon = card.icon
         return (
           <div
             key={idx}
-            className="bg-white rounded-2xl p-6 border border-gray-100 shadow-[0_1px_3px_rgba(0,0,0,0.04)] transition-all hover:shadow-[0_4px_12px_rgba(0,0,0,0.05)]"
+            className="bg-surface rounded-2xl p-5 border border-border shadow-2xs transition-all hover:shadow-xs"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-gray-400">
+              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
                 {card.label}
               </span>
               <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${card.iconBg}`}>
@@ -57,12 +57,10 @@ export const B2BMetricsCards: React.FC<B2BMetricsCardsProps> = ({
               </div>
             </div>
             <div className="mt-3">
-              <span className="text-3xl font-extrabold tracking-tight text-gray-900">
+              <span className="text-2xl font-bold tracking-tight text-text">
                 {isLoading ? '...' : card.value}
               </span>
-              <p className="text-xs text-gray-400 mt-1 font-normal">
-                {card.subtitle}
-              </p>
+              <p className="text-xs text-text-muted mt-1">{card.subtitle}</p>
             </div>
           </div>
         )

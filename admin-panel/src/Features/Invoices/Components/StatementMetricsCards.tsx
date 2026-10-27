@@ -1,4 +1,4 @@
-import { FileCheck2, Clock, CheckCircle2, Send, FileEdit } from 'lucide-react'
+import { FileCheck2, Clock } from 'lucide-react'
 import type { StatementsSummary } from '../Types'
 
 interface StatementMetricsCardsProps {
@@ -22,31 +22,10 @@ export function StatementMetricsCards({ summary, isLoading }: StatementMetricsCa
       icon: Clock,
       color: 'text-amber-600 bg-amber-50 border-amber-200',
     },
-    {
-      label: 'Verified (Ready to Publish)',
-      value: summary ? summary.verifiedCount : 0,
-      sublabel: 'Dual verification complete',
-      icon: CheckCircle2,
-      color: 'text-emerald-600 bg-emerald-50 border-emerald-200',
-    },
-    {
-      label: 'Published to Clients',
-      value: summary ? summary.publishedCount : 0,
-      sublabel: 'Active in B2B partner portal',
-      icon: Send,
-      color: 'text-blue-600 bg-blue-50 border-blue-200',
-    },
-    {
-      label: 'Draft Statements',
-      value: summary ? summary.draftCount : 0,
-      sublabel: 'Awaiting initial sign-off',
-      icon: FileEdit,
-      color: 'text-gray-600 bg-gray-50 border-gray-200',
-    },
   ]
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       {cards.map((card, idx) => {
         const Icon = card.icon
         return (

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { RefreshCw, CreditCard } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { Button } from '@/Components/Ui'
 import { toast } from '@/Store/UseToastStore'
 import {
@@ -47,23 +47,9 @@ export function PayrollPage() {
   const pendingExpensesCount = expenses.filter((e) => e.status === 'PENDING').length
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-primary/10 rounded-lg text-primary">
-              <CreditCard className="w-5 h-5" />
-            </div>
-            <h1 className="text-xl font-bold text-foreground">
-              Commercial Payroll & Driver Settlement Desk
-            </h1>
-          </div>
-          <p className="text-xs text-foreground-muted mt-1">
-            Manage driver split commission rules, batch payout disbursements, in-flight expense audits, and multi-driver recovery splits.
-          </p>
-        </div>
-
+    <div className="space-y-6">
+      {/* Action Header */}
+      <div className="flex items-center justify-end">
         <Button
           type="button"
           variant="secondary"

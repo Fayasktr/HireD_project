@@ -5,15 +5,15 @@ import 'package:driver_app/features/profile/presentation/content/profile_strings
 import 'package:driver_app/features/profile/presentation/widgets/profile_avatar.dart';
 import 'package:flutter/material.dart';
 
-/// Profile summary card — avatar (with optional edit), name, id, status, contact.
+/// Profile hub identity card — avatar (with optional edit), name, id, status.
+///
+/// Contact details live on [PersonalInfoScreen], not here.
 class ProfileHeaderCard extends StatelessWidget {
   const ProfileHeaderCard({
     super.key,
     required this.driverName,
     required this.driverId,
     required this.isActive,
-    this.phone,
-    this.email,
     this.profileImageUrl,
     this.isUploadingPhoto = false,
     this.onEditPhoto,
@@ -22,8 +22,6 @@ class ProfileHeaderCard extends StatelessWidget {
   final String driverName;
   final String driverId;
   final bool isActive;
-  final String? phone;
-  final String? email;
   final String? profileImageUrl;
   final bool isUploadingPhoto;
   final VoidCallback? onEditPhoto;
@@ -38,78 +36,50 @@ class ProfileHeaderCard extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppDimensions.space20),
-        child: Column(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ProfileAvatar(
-                  driverName: driverName,
-                  profileImageUrl: profileImageUrl,
-                  isUploading: isUploadingPhoto,
-                  onEditPhoto: onEditPhoto,
-                ),
-                const SizedBox(width: AppDimensions.space16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            ProfileAvatar(
+              driverName: driverName,
+              profileImageUrl: profileImageUrl,
+              isUploading: isUploadingPhoto,
+              onEditPhoto: onEditPhoto,
+            ),
+            const SizedBox(width: AppDimensions.space16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    driverName,
+                    style: AppTextStyles.titleMedium(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppDimensions.space4),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppDimensions.space8,
+                    runSpacing: AppDimensions.space4,
                     children: [
                       Text(
-                        driverName,
-                        style: AppTextStyles.titleMedium(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w700,
+                        '${ProfileStrings.driverIdLabel}: $driverId',
+                        style: AppTextStyles.bodySmall(
+                          color: AppColors.textMuted,
                         ),
                       ),
-                      const SizedBox(height: AppDimensions.space4),
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: AppDimensions.space8,
-                        runSpacing: AppDimensions.space4,
-                        children: [
-                          Text(
-                            '${ProfileStrings.driverIdLabel}: $driverId',
-                            style: AppTextStyles.bodySmall(
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                          _AccountStatusChip(isActive: isActive),
-                        ],
-                      ),
+                      _AccountStatusChip(isActive: isActive),
                     ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-            if (_hasContact) ...[
-              const SizedBox(height: AppDimensions.space16),
-              const Divider(height: 1, color: AppColors.borderDefault),
-              const SizedBox(height: AppDimensions.space12),
-              if (_hasPhone)
-                _ContactRow(
-                  icon: Icons.phone_outlined,
-                  value: phone!.trim(),
-                ),
-              if (_hasPhone && _hasEmail)
-                const SizedBox(height: AppDimensions.space8),
-              if (_hasEmail)
-                _ContactRow(
-                  icon: Icons.mail_outline_rounded,
-                  value: email!.trim(),
-                ),
-            ],
           ],
         ),
       ),
     );
   }
-
-  bool get _hasPhone => phone != null && phone!.trim().isNotEmpty;
-
-  bool get _hasEmail => email != null && email!.trim().isNotEmpty;
-
-  bool get _hasContact => _hasPhone || _hasEmail;
 }
 
 class _AccountStatusChip extends StatelessWidget {
@@ -149,35 +119,6 @@ class _AccountStatusChip extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _ContactRow extends StatelessWidget {
-  const _ContactRow({
-    required this.icon,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: AppColors.textMuted),
-        const SizedBox(width: AppDimensions.space8),
-        Expanded(
-          child: Text(
-            value,
-            style: AppTextStyles.bodyMedium(
-              color: AppColors.textSecondary,
-            ),
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ],
     );
   }
 }

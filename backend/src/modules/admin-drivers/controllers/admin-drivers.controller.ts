@@ -97,6 +97,56 @@ export class AdminDriversController implements IAdminDriversController {
     }
   }
 
+
+  /**
+   * GET /api/v1/admin/driver-onboarding/:id/documents
+   * Fetches enriched KYC documents with presigned S3 URLs, slot states, and compliance summary.
+   */
+  public async getOnboardingDocuments(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.getOnboardingDocuments(id);
+      sendSuccess(res, result, 'Driver onboarding documents fetched successfully.', 200);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
+  /**
+   * POST /api/v1/admin/driver-onboarding/:id/submit
+   * Atomically submits checklist decisions (approve/reject) for document slots.
+   * Auto-activates the driver if all 6 slots are approved.
+   */
+  public async batchReviewOnboardingDocuments(
+    req: Request,
+    res: Response,
+    next?: NextFunction
+  ): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.batchReviewOnboardingDocuments(id, req.body);
+      sendSuccess(res, result, result.message, 200);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
   /**
    * PATCH /api/v1/admin/drivers/:id/status
    * Updates driver account status (e.g. SUSPENDED, ACTIVE) with safety invariants (ADM-009)

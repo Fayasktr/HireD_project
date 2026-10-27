@@ -154,13 +154,13 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         .expect(200);
 
       expect(res.body.success).toBe(true);
-      expect(res.body.data.orders).toBeDefined();
-      expect(Array.isArray(res.body.data.orders)).toBe(true);
+      expect(res.body.data.tripRequests).toBeDefined();
+      expect(Array.isArray(res.body.data.tripRequests)).toBe(true);
       expect(res.body.data.pagination).toBeDefined();
       expect(res.body.data.pagination.page).toBe(1);
 
       // Verify strict zero-trust tenant boundary: no foreign company order is ever present
-      for (const order of res.body.data.orders) {
+      for (const order of res.body.data.tripRequests) {
         expect(order.companyId).toBe(companyId);
         expect(order.companyId).not.toBe(foreignCompanyId);
       }
@@ -173,7 +173,7 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         .expect(200);
 
       expect(res.body.success).toBe(true);
-      for (const order of res.body.data.orders) {
+      for (const order of res.body.data.tripRequests) {
         expect(order.status).toBe('RECEIVED');
       }
     });
@@ -185,7 +185,7 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         .expect(200);
 
       expect(res.body.success).toBe(true);
-      for (const order of res.body.data.orders) {
+      for (const order of res.body.data.tripRequests) {
         const matches =
           order.pickupAddress.includes('KINFRA') ||
           order.dropAddress.includes('KINFRA') ||

@@ -21,6 +21,7 @@ import {
   activateDriverSchema,
   driverDirectoryQuerySchema,
   settleDriverPayoutsSchema,
+  batchReviewOnboardingDocumentsSchema,
 } from '../validations/admin-drivers.validation.js';
 import {
   authenticateAdmin,
@@ -141,11 +142,43 @@ export function createAdminDriverOnboardingRouter(
   const router = Router();
   const adminAuth = authMiddleware ?? authenticateAdmin();
 
+  // 1. GET / - List pending driver onboarding items with pagination & KPI summary
   router.get(
     '/',
     adminAuth,
     validateQuery(driverDirectoryQuerySchema),
     (req, res, next) => controller.getDriversDirectory(req, res, next)
+  );
+
+  // 2. GET /:id/documents - Fetch enriched KYC documents for a driver
+  router.get(
+    '/:id/documents',
+    adminAuth,
+    validateParams(driverIdParamSchema),
+    (req, res, next) => controller.getOnboardingDocuments(req, res, next)
+  );
+
+  // 3. POST /:id/submit - Batch review documents with auto-activation
+  const handleBatchReview = (req: any, res: any, next: any) =>
+    controller.batchReviewOnboardingDocuments(req, res, next);
+
+  router.post(
+    '/:id/submit',
+    adminAuth,
+    validateParams(driverIdParamSchema),
+    honeypotTrap,
+    validateBody(batchReviewOnboardingDocumentsSchema),
+    handleBatchReview
+  );
+
+  // Backward-compatible alias
+  router.post(
+    '/:id/review',
+    adminAuth,
+    validateParams(driverIdParamSchema),
+    honeypotTrap,
+    validateBody(batchReviewOnboardingDocumentsSchema),
+    handleBatchReview
   );
 
   return router;

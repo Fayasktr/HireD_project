@@ -270,4 +270,38 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     expect(await screen.findByText(/Route Details/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Edit Order/i })).not.toBeInTheDocument()
   })
+
+  it('creates a corresponding trip when an order is accepted, while retaining the order on the orders page', async () => {
+    const user = userEvent.setup()
+    renderApp('/orders')
+
+    // 1. Locate and accept an incoming order on New tab
+    const pendingTab = await screen.findByRole('button', { name: /^New$/i })
+    await user.click(pendingTab)
+
+    const approveButtons = await screen.findAllByRole('button', { name: /Approve Request/i })
+    await user.click(approveButtons[0])
+
+    const dialog = await screen.findByRole('dialog')
+    const amountInput = within(dialog).getByLabelText(/Approved Fare Amount/i)
+    await user.clear(amountInput)
+    await user.type(amountInput, '1850')
+
+    const submitBtn = within(dialog).getByRole('button', { name: /Approve Request/i })
+    await user.click(submitBtn)
+
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /Approve Trip Request/i })).not.toBeInTheDocument()
+    })
+
+    // 2. Verify order is STILL ON ORDERS PAGE under All tab
+    const allTab = await screen.findByRole('button', { name: /^All$/i })
+    await user.click(allTab)
+    expect(await screen.findByText(/₹1,850/i)).toBeInTheDocument()
+
+    // 3. Verify order is also present under Confirmed tab
+    const confirmedTab = await screen.findByRole('button', { name: /^Confirmed$/i })
+    await user.click(confirmedTab)
+    expect(await screen.findByText(/₹1,850/i)).toBeInTheDocument()
+  })
 });

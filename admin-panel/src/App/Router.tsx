@@ -4,6 +4,7 @@ import {
   DASHBOARD,
   ORDERS,
   TRIPS,
+  LIVE_MONITOR,
   COMPANIES,
   B2B_ACCOUNTS,
   DRIVERS,
@@ -11,19 +12,24 @@ import {
   INVOICES,
   REPORTS,
   SET_PASSWORD,
+  FORGOT_PASSWORD,
   ADMINS,
   PAYROLL,
+  PROFILE,
   LANDING_ROUTE,
 } from '@/Lib/Constants'
 import { LoginPage } from '@/Features/Auth/Pages/LoginPage'
 import { SetPasswordPage } from '@/Features/Auth/Pages/SetPasswordPage'
+import { ForgotPasswordPage } from '@/Features/Auth/Pages/ForgotPasswordPage'
 import { PublicRoute, PrivateRoute, RequireSuperAdmin } from '@/Features/Auth/Guards'
 import { ErrorFallback } from '@/Components/Error'
 import { AppShell } from '@/Components/Layout/AppShell'
 import { DashboardPage } from '@/Components/Layout/DashboardPage'
 import { OrdersPage } from '@/Components/Layout/OrdersPage'
 import { TripsPage } from '@/Features/Trips/Pages/TripsPage'
+import { LiveMonitorPage } from '@/Features/Telemetry/Pages/LiveMonitorPage'
 import { AdminManagementPage } from '@/Features/AdminManagement/Pages/AdminManagementPage'
+import { SuperAdminProfilePage } from '@/Features/Profile/Pages/SuperAdminProfilePage'
 import { B2BAccountsPage } from '@/Features/B2B/Pages/B2BAccountsPage'
 import { DriverDirectoryPage } from '@/Features/Drivers/Pages/DriverDirectoryPage'
 import { DriverOnboardingPage } from '@/Features/Drivers/Pages/DriverOnboardingPage'
@@ -45,6 +51,10 @@ export const routes: RouteObject[] = [
       {
         path: LOGIN,
         element: <LoginPage />,
+      },
+      {
+        path: FORGOT_PASSWORD,
+        element: <ForgotPasswordPage />,
       },
       {
         path: SET_PASSWORD,
@@ -70,6 +80,14 @@ export const routes: RouteObject[] = [
           {
             path: TRIPS,
             element: <TripsPage />,
+          },
+          {
+            path: LIVE_MONITOR,
+            element: <LiveMonitorPage />,
+          },
+          {
+            path: '/live-monitor',
+            element: <LiveMonitorPage />,
           },
           {
             path: DRIVERS,
@@ -105,6 +123,10 @@ export const routes: RouteObject[] = [
               {
                 path: ADMINS,
                 element: <AdminManagementPage />,
+              },
+              {
+                path: PROFILE,
+                element: <SuperAdminProfilePage />,
               },
             ],
           },

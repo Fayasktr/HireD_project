@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -162,8 +162,10 @@ describe('Auth Gaps Verification Suite', () => {
     expect(useAuthStore.getState().status).toBe('unauthenticated')
     expect(useAuthStore.getState().sessionExpired).toBe(false)
 
-    // Navigate to protected route /orders
-    await router.navigate('/orders')
+    // Navigate to protected route /orders wrapped in act
+    await act(async () => {
+      await router.navigate('/orders')
+    })
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/login')

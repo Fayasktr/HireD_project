@@ -1,9 +1,10 @@
-import { useLocation } from 'react-router-dom'
+import { useLocation, Link } from 'react-router-dom'
 import { useState, useRef, useEffect, type FormEvent, type ChangeEvent } from 'react'
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react'
 import { Button, Input, Alert } from '@/Components/Ui'
 import { useLogin } from '@/Features/Auth/Hooks/UseLogin'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { FORGOT_PASSWORD } from '@/Lib/Constants'
 import type { ApiError } from '@/Lib/Http/Errors'
 
 export function LoginPage() {
@@ -206,27 +207,43 @@ export function LoginPage() {
               leftIcon={<Mail className="h-4 w-4" />}
             />
 
-            <Input
-              ref={passwordInputRef}
-              label="Password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="current-password"
-              placeholder="Enter your password"
-              value={password}
-              onChange={handlePasswordChange}
-              error={passwordError || undefined}
-              leftIcon={<Lock className="h-4 w-4" />}
-              rightElement={
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="text-text-muted hover:text-text cursor-pointer p-1"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label
+                  htmlFor="login-password-input"
+                  className="block text-xs font-semibold uppercase tracking-wider text-text-muted"
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              }
-            />
+                  Password
+                </label>
+                <Link
+                  to={FORGOT_PASSWORD}
+                  className="text-xs font-medium text-primary hover:text-primary-hover hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              </div>
+              <Input
+                id="login-password-input"
+                ref={passwordInputRef}
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={handlePasswordChange}
+                error={passwordError || undefined}
+                leftIcon={<Lock className="h-4 w-4" />}
+                rightElement={
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="text-text-muted hover:text-text cursor-pointer p-1"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                }
+              />
+            </div>
 
             {activeError && (
               <Alert variant="error" className="py-3">

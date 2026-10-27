@@ -112,15 +112,9 @@ export function AdminManagementPage() {
   const totalPages = Math.max(1, Math.ceil(total / limit))
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-8 font-sans">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-text">Admin Management</h1>
-          <p className="text-sm text-text-muted mt-1">
-            Create and manage administrator accounts and platform permissions.
-          </p>
-        </div>
+    <div className="space-y-6 font-sans">
+      {/* Action Header */}
+      <div className="flex items-center justify-end">
         <Button
           variant="primary"
           size="md"
@@ -437,3 +431,4 @@ export function AdminManagementPage() {
     </div>
   )
 }
+

@@ -146,6 +146,19 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     const contactNameInput = screen.getByLabelText(/Contact Person Name/i)
     await user.type(contactNameInput, 'Anand Varma')
 
+    // Confirm GSTIN / Billing reference input has been removed
+    expect(screen.queryByLabelText(/Billing \/ GSTIN Reference/i)).not.toBeInTheDocument()
+
+    // 2. Vehicle details (Vehicle Name, Number, Transmission)
+    const vehicleNameInput = screen.getByLabelText(/Vehicle Name/i)
+    await user.type(vehicleNameInput, 'Innova Crysta')
+
+    const vehicleNumberInput = screen.getByLabelText(/Vehicle Number/i)
+    await user.type(vehicleNumberInput, 'KL-07-CD-5678')
+
+    const manualBtn = screen.getByRole('button', { name: /^Manual$/i })
+    await user.click(manualBtn)
+
     // 2. Open Pickup Location Picker Modal (Matching B2B portal)
     const pickupInput = screen.getByLabelText(/Pickup Location/i)
     await user.click(pickupInput)
@@ -157,7 +170,7 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     const confirmLocBtn = screen.getByRole('button', { name: /Confirm Location/i })
     await user.click(confirmLocBtn)
 
-    // 3. Set fare
+    // 4. Set fare
     const fareInput = screen.getByLabelText(/Agreed Fare \(₹ INR\)/i)
     await user.clear(fareInput)
     await user.type(fareInput, '3200')

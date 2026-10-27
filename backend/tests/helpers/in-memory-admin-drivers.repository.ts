@@ -27,6 +27,10 @@ import {
   DriverDirectoryQueryDto,
   AdminDriverListItemDto,
   REQUIRED_KYC_SLOTS,
+  DriverDocumentItemDto,
+  DriverOnboardingSummaryDto,
+  BatchReviewOnboardingSlotDto,
+  BatchReviewPersistenceResult,
   PendingCreditedTripDto,
   CreatePayoutBatchPersistenceInput,
   DriverPayoutBatchWithRelations,
@@ -532,15 +536,13 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
 
   public async findDriversDirectory(
     query: DriverDirectoryQueryDto
-  ): Promise<{ drivers: AdminDriverListItemDto[]; total: number }> {
+  ): Promise<{ drivers: AdminDriverListItemDto[]; total: number; summary: DriverOnboardingSummaryDto }> {
     let list = Array.from(this.drivers.values());
 
-    // 1. Status Filter
     if (query.status) {
       list = list.filter((d) => d.status === query.status);
     }
 
-    // 2. VehicleType Filter (case-insensitive exact match)
     if (query.vehicleType) {
       const targetType = query.vehicleType.toLowerCase().trim();
       list = list.filter(
@@ -548,7 +550,6 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
       );
     }
 
-    // 3. District Filter (case-insensitive exact match)
     if (query.district) {
       const targetDist = query.district.toLowerCase().trim();
       list = list.filter(
@@ -556,7 +557,6 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
       );
     }
 
-    // 4. Search Filter (matches fullName, phone, email, driverCode, vehicleNumber)
     if (query.search && query.search.trim().length > 0) {
       const term = query.search.toLowerCase().trim();
       list = list.filter((d) => {
@@ -571,11 +571,10 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
 
     const total = list.length;
 
-    // 5. Sorting
     const { sortBy, sortOrder } = query;
     list.sort((a, b) => {
-      let valA: any = a[sortBy];
-      let valB: any = b[sortBy];
+      let valA: any = (a as any)[sortBy];
+      let valB: any = (b as any)[sortBy];
 
       if (valA instanceof Date) valA = valA.getTime();
       if (valB instanceof Date) valB = valB.getTime();
@@ -588,23 +587,19 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
       return 0;
     });
 
-    // 6. Pagination Slice
     const skip = (query.page - 1) * query.limit;
     const sliced = list.slice(skip, skip + query.limit);
 
-    // 7. Aggregate KYC & Fleet stats mapping
     const drivers: AdminDriverListItemDto[] = sliced.map((driver) => {
-      // KYC Summary
       const docs = Array.from(this.documents.values()).filter(
         (doc) => doc.driverId === driver.id && doc.status === DriverDocumentStatus.APPROVED
       );
-      const approvedSlotKeys = new Set(docs.map((d) => `${d.documentType}_${d.side}`));
+      const approvedSlotKeys = new Set(docs.map((d) => d.documentType + '_' + d.side));
       const approvedCount = approvedSlotKeys.size;
       const isFullyCompliant = REQUIRED_KYC_SLOTS.every((s) =>
-        approvedSlotKeys.has(`${s.documentType}_${s.side}`)
+        approvedSlotKeys.has(s.documentType + '_' + s.side)
       );
 
-      // Fleet Stats from seededTrips
       let hasOngoingTrip = false;
       let activeTripsCount = 0;
       let completedTripsCount = 0;
@@ -622,6 +617,21 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
         }
       }
 
+      const driverDocEntities = Array.from(this.documents.values()).filter((d) => d.driverId === driver.id);
+      const documents: DriverDocumentItemDto[] = driverDocEntities.map((doc) => ({
+        id: doc.id,
+        documentType: doc.documentType,
+        side: doc.side,
+        status: doc.status,
+        originalFileName: doc.originalFileName,
+        contentType: doc.contentType,
+        sizeBytes: doc.sizeBytes,
+        submittedAt: doc.submittedAt,
+        reviewedAt: doc.reviewedAt,
+        rejectionReason: doc.rejectionReason,
+        viewUrl: null,
+      }));
+
       return {
         id: driver.id,
         driverCode: driver.driverCode,
@@ -637,6 +647,7 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
         vehicleModel: driver.vehicleModel,
         createdAt: driver.createdAt,
         updatedAt: driver.updatedAt,
+        documents,
         kycSummary: {
           totalRequired: REQUIRED_KYC_SLOTS.length,
           approvedCount,
@@ -650,7 +661,172 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
       };
     });
 
-    return { drivers, total };
+    const allDrivers = Array.from(this.drivers.values());
+    const totalOnboarding = allDrivers.filter(
+      (d) => d.status === DriverStatus.PENDING_ONBOARDING || d.status === DriverStatus.PENDING_REVIEW
+    ).length;
+    const pendingReview = allDrivers.filter((d) => d.status === DriverStatus.PENDING_REVIEW).length;
+    const pendingOnboarding = allDrivers.filter((d) => d.status === DriverStatus.PENDING_ONBOARDING).length;
+    const activatedCount = allDrivers.filter((d) => d.status === DriverStatus.ACTIVE).length;
+
+    const allDocs = Array.from(this.documents.values());
+    const rejectedDriversSet = new Set(
+      allDocs.filter((d) => d.status === DriverDocumentStatus.REJECTED).map((d) => d.driverId)
+    );
+    const correctionsNeeded = rejectedDriversSet.size;
+
+    const summary: DriverOnboardingSummaryDto = {
+      totalOnboarding,
+      pendingReview,
+      pendingOnboarding,
+      correctionsNeeded,
+      activatedCount,
+    };
+
+    return { drivers, total, summary };
+  }
+
+  public async findDriverWithAllDocuments(
+    driverId: string
+  ): Promise<{ driver: AdminDriverEntity; documents: AdminDriverDocumentEntity[] } | null> {
+    const driver = this.drivers.get(driverId);
+    if (!driver) return null;
+    const documents = Array.from(this.documents.values()).filter((d) => d.driverId === driverId);
+    documents.sort((a, b) => a.documentType.localeCompare(b.documentType) || a.side.localeCompare(b.side));
+    return { driver, documents };
+  }
+
+  public async batchReviewDocumentsWithAutoActivation(
+    driverId: string,
+    reviews: BatchReviewOnboardingSlotDto[],
+    autoActivate: boolean
+  ): Promise<BatchReviewPersistenceResult> {
+    const driver = this.drivers.get(driverId);
+    if (!driver) {
+      throw new NotFoundError('Driver', driverId);
+    }
+
+    const driverDocs = Array.from(this.documents.values()).filter((d) => d.driverId === driverId);
+
+    // Invariant: Cannot approve documents that have never been uploaded
+    for (const r of reviews) {
+      if (r.status === DriverDocumentStatus.APPROVED) {
+        const existingDoc = driverDocs.find(
+          (d) => d.documentType === r.documentType && d.side === r.side
+        );
+        if (!existingDoc || !existingDoc.objectKey || existingDoc.status === DriverDocumentStatus.PENDING_UPLOAD) {
+          throw new BadRequestError(
+            'Cannot approve document ' + r.documentType + ' (' + r.side + ') because it has not been uploaded yet.'
+          );
+        }
+      }
+    }
+
+    const now = new Date();
+    let reviewsAppliedCount = 0;
+
+    for (const r of reviews) {
+      const key = driverId + '/' + r.documentType + '/' + r.side;
+      const existing = this.documents.get(key);
+      const updated = new AdminDriverDocumentEntity({
+        id: existing ? existing.id : randomUUID(),
+        driverId,
+        documentType: r.documentType,
+        side: r.side,
+        objectKey: existing ? existing.objectKey : 'kyc/' + driverId + '/' + r.documentType + '_' + r.side + '.jpg',
+        originalFileName: existing ? existing.originalFileName : r.documentType + '_' + r.side + '.jpg',
+        contentType: existing ? existing.contentType : 'image/jpeg',
+        sizeBytes: existing ? existing.sizeBytes : 102400,
+        status: r.status,
+        submittedAt: existing ? existing.submittedAt : now,
+        reviewedAt: now,
+        rejectionReason: r.status === DriverDocumentStatus.REJECTED ? (r.rejectionReason ?? null) : null,
+        createdAt: existing ? existing.createdAt : now,
+        updatedAt: now,
+      });
+      this.documents.set(key, updated);
+      reviewsAppliedCount++;
+    }
+
+    const refreshedDocs = Array.from(this.documents.values()).filter((d) => d.driverId === driverId);
+    const approvedSlotKeys = new Set<string>();
+    let rejectedSlotsCount = 0;
+
+    for (const doc of refreshedDocs) {
+      if (doc.status === DriverDocumentStatus.APPROVED) {
+        approvedSlotKeys.add(doc.documentType + '_' + doc.side);
+      } else if (doc.status === DriverDocumentStatus.REJECTED) {
+        rejectedSlotsCount++;
+      }
+    }
+
+    const approvedSlotsCount = approvedSlotKeys.size;
+    const isFullyCompliant = REQUIRED_KYC_SLOTS.every((slot) =>
+      approvedSlotKeys.has(slot.documentType + '_' + slot.side)
+    );
+
+    let activated = false;
+    let updatedDriver = driver;
+
+    // Invariant: Auto-activate ONLY if driver is in PENDING_ONBOARDING or PENDING_REVIEW (never SUSPENDED)
+    if (
+      autoActivate &&
+      isFullyCompliant &&
+      (driver.status === DriverStatus.PENDING_ONBOARDING ||
+        driver.status === DriverStatus.PENDING_REVIEW)
+    ) {
+      updatedDriver = new AdminDriverEntity({
+        id: driver.id,
+        driverCode: driver.driverCode,
+        fullName: driver.fullName,
+        email: driver.email,
+        phone: driver.phone,
+        passwordHash: driver.passwordHash,
+        status: DriverStatus.ACTIVE,
+        district: driver.district,
+        pincode: driver.pincode,
+        locality: driver.locality,
+        vehicleType: driver.vehicleType,
+        vehicleNumber: driver.vehicleNumber,
+        vehicleModel: driver.vehicleModel,
+        createdAt: driver.createdAt,
+        updatedAt: now,
+      });
+      this.drivers.set(driverId, updatedDriver);
+      activated = true;
+    } else if (
+      driver.status === DriverStatus.PENDING_ONBOARDING &&
+      (approvedSlotsCount > 0 || rejectedSlotsCount > 0)
+    ) {
+      updatedDriver = new AdminDriverEntity({
+        id: driver.id,
+        driverCode: driver.driverCode,
+        fullName: driver.fullName,
+        email: driver.email,
+        phone: driver.phone,
+        passwordHash: driver.passwordHash,
+        status: DriverStatus.PENDING_REVIEW,
+        district: driver.district,
+        pincode: driver.pincode,
+        locality: driver.locality,
+        vehicleType: driver.vehicleType,
+        vehicleNumber: driver.vehicleNumber,
+        vehicleModel: driver.vehicleModel,
+        createdAt: driver.createdAt,
+        updatedAt: now,
+      });
+      this.drivers.set(driverId, updatedDriver);
+    }
+
+    return {
+      driver: updatedDriver,
+      documents: refreshedDocs,
+      activated,
+      reviewsAppliedCount,
+      approvedSlotsCount,
+      rejectedSlotsCount,
+      isFullyCompliant,
+    };
   }
 
   // ==============================================================================

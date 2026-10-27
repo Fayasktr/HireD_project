@@ -1,0 +1,197 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { routes } from '@/App/Router'
+import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { resetTestDatabase } from '@/Test/Handlers'
+
+function renderApp(initialPath = '/trips/live') {
+  const testQueryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  })
+
+  const memoryRouter = createMemoryRouter(routes, {
+    initialEntries: [initialPath],
+  })
+
+  const renderResult = render(
+    <QueryClientProvider client={testQueryClient}>
+      <RouterProvider router={memoryRouter} />
+    </QueryClientProvider>
+  )
+
+  return {
+    ...renderResult,
+    user: userEvent.setup(),
+    queryClient: testQueryClient,
+  }
+}
+
+describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
+  beforeEach(() => {
+    resetTestDatabase()
+
+    useAuthStore.setState({
+      status: 'authenticated',
+      admin: {
+        id: 'adm-00000000-0000-0000-0000-000000000001',
+        name: 'Operations Dispatcher',
+        email: 'dispatcher@hired.com',
+        isSuperAdmin: false,
+        role: 'DISPATCHER',
+      },
+      accessToken: 'test-token',
+    })
+  })
+
+  it('1. renders Live Fleet Telemetry desk with KPI summary metrics and en-route hauls table', async () => {
+    renderApp('/trips/live')
+
+    // Page Heading & Stream Indicator
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: /Live Fleet Telemetry & Tracking Desk/i,
+      })
+    ).toBeInTheDocument()
+
+    expect(screen.getByText(/Real-time GPS Stream Active/i)).toBeInTheDocument()
+
+    // KPI Cards
+    expect(screen.getByText(/Active Hauls En Route/i)).toBeInTheDocument()
+    expect(screen.getByText(/En Route \(On Time\)/i)).toBeInTheDocument()
+    expect(screen.getByText(/Moderate Delays/i)).toBeInTheDocument()
+    expect(screen.getByText(/Critical Delays/i)).toBeInTheDocument()
+    expect(screen.getByText(/Active Distress Alerts/i)).toBeInTheDocument()
+
+    // Table Rows
+    expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
+    expect(screen.getByText('TRP-20261022-0045')).toBeInTheDocument()
+    expect(screen.getByText('TRP-20261022-0051')).toBeInTheDocument()
+    expect(screen.getByText('TRP-20261022-0056')).toBeInTheDocument()
+
+    // Drivers & Clients
+    expect(screen.getByText('Kochi Cold Storage Private Limited')).toBeInTheDocument()
+    expect(screen.getByText('Suresh Kumar')).toBeInTheDocument()
+    expect(screen.getByText('KL-07-CD-5678')).toBeInTheDocument()
+  })
+
+  it('2. filters live fleet by delay severity tabs (Critical Delay)', async () => {
+    const { user } = renderApp('/trips/live')
+
+    expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
+
+    // Click Critical Delay tab
+    const criticalTab = screen.getByRole('button', { name: /^Critical Delay$/i })
+    await user.click(criticalTab)
+
+    // Only critically delayed trip should be visible
+    await waitFor(() => {
+      expect(screen.getByText('TRP-20261022-0051')).toBeInTheDocument()
+      expect(screen.queryByText('TRP-20261022-0045')).not.toBeInTheDocument()
+      expect(screen.queryByText('TRP-20261022-0056')).not.toBeInTheDocument()
+    })
+
+    expect(screen.getByText(/Critical Delay \(\+60m\)/i)).toBeInTheDocument()
+  })
+
+  it('3. filters live fleet by Emergency Distress toggle (hasConcern)', async () => {
+    const { user } = renderApp('/trips/live')
+
+    expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
+
+    // Click Emergency Distress Only toggle
+    const distressToggle = screen.getByRole('button', { name: /Emergency Distress Only/i })
+    await user.click(distressToggle)
+
+    // Should only show trips with active concerns (0042 with flat tire, 0051 with road block)
+    await waitFor(() => {
+      expect(screen.getByText('TRP-20261022-0042')).toBeInTheDocument()
+      expect(screen.getByText('TRP-20261022-0051')).toBeInTheDocument()
+      expect(screen.queryByText('TRP-20261022-0045')).not.toBeInTheDocument()
+      expect(screen.queryByText('TRP-20261022-0056')).not.toBeInTheDocument()
+    })
+
+    expect(screen.getByText(/Distress Alert: FLAT_TIRE/i)).toBeInTheDocument()
+    expect(screen.getByText(/Distress Alert: ROAD_BLOCK/i)).toBeInTheDocument()
+  })
+
+  it('4. filters en-route hauls by search query', async () => {
+    const { user } = renderApp('/trips/live')
+
+    expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
+
+    const searchInput = screen.getByPlaceholderText(/Search trip code, driver, phone/i)
+    await user.type(searchInput, 'Urbania')
+
+    // Should match Force Urbania Van (TRP-20261022-0045) or driver Rajesh Varma
+    await user.clear(searchInput)
+    await user.type(searchInput, 'Rajesh Varma')
+
+    await waitFor(() => {
+      expect(screen.getByText('TRP-20261022-0045')).toBeInTheDocument()
+      expect(screen.queryByText('TRP-20261022-0042')).not.toBeInTheDocument()
+      expect(screen.queryByText('TRP-20261022-0051')).not.toBeInTheDocument()
+    })
+  })
+
+  it('5. opens deep telemetry inspection slide-over drawer and inspects GPS cascade and emergency concern', async () => {
+    const { user } = renderApp('/trips/live')
+
+    expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
+
+    // Find the inspect button for the first trip
+    const inspectButtons = screen.getAllByRole('button', { name: /Inspect/i })
+    await user.click(inspectButtons[0])
+
+    // Drawer should open with title
+    const drawerTitle = await screen.findByRole('heading', {
+      level: 2,
+      name: /Live Telemetry: TRP-20261022-0042/i,
+    })
+    expect(drawerTitle).toBeInTheDocument()
+
+    // Distress incident alert
+    expect(screen.getByText(/Distress Incident Alert: FLAT_TIRE/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Rear right tire punctured near Edappally toll plaza/i)
+    ).toBeInTheDocument()
+
+    // GPS Cascade Waypoints
+    expect(screen.getByText(/Route Waypoints & GPS Coordinates Cascade/i)).toBeInTheDocument()
+    expect(screen.getByText(/Last Reported GPS Telemetry/i)).toBeInTheDocument()
+    expect(screen.getByText(/GPS: 10.015200, 76.312400/i)).toBeInTheDocument()
+    expect(screen.getAllByText(/Warehouse 4, Port Road/i).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText(/Distribution Center 8, Industrial Estate/i).length).toBeGreaterThanOrEqual(1)
+
+    // Driver Dossier
+    expect(screen.getByText(/Assigned Driver & Vehicle Dossier/i)).toBeInTheDocument()
+    expect(screen.getAllByText('KL-07-CD-5678').length).toBeGreaterThanOrEqual(1)
+
+    // Close drawer
+    const closeBtn = screen.getByRole('button', { name: /Close drawer/i })
+    await user.click(closeBtn)
+
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { level: 2, name: /Live Telemetry: TRP-20261022-0042/i })).not.toBeInTheDocument()
+    })
+  })
+
+  it('6. displays empty state when search produces no matching en-route trips', async () => {
+    const { user } = renderApp('/trips/live')
+
+    expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
+
+    const searchInput = screen.getByPlaceholderText(/Search trip code, driver, phone/i)
+    await user.type(searchInput, 'NON_EXISTENT_TRIP_XYZ')
+
+    expect(
+      await screen.findByText(/No active en-route hauls matching criteria/i)
+    ).toBeInTheDocument()
+  })
+})

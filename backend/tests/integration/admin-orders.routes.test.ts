@@ -2045,7 +2045,7 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     const { orderId, orderCode, orderStatus, trip } = res.body.data;
     expect(orderId).toBe(acceptedOrderId);
     expect(orderCode).toBe('ORD-20261025-4001');
-    expect(orderStatus).toBe('ACCEPTED');
+    expect(orderStatus).toBe('ASSIGNED');
 
     expect(trip.id).toBeDefined();
     expect(trip.code).toMatch(/^TRP-\d{8}-\d{4}$/);
@@ -2055,7 +2055,8 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     expect(trip.driverPhone).toBe('+919876543220');
     expect(trip.vehicleNumber).toBe('KL-07-EF-1234');
     expect(trip.scheduledAt).toBe(defaultScheduledAt.toISOString());
-    expect(trip.dropOtp).toBe('7890');
+    expect(trip.dropOtp).toBe('007890');
+    expect(trip.dropOtp).toMatch(/^\d{6}$/);
   });
 
   it('POST /api/v1/admin/orders/:id/dispatch - supports explicit scheduledAt override', async () => {

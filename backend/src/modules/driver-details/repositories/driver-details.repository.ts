@@ -6,9 +6,7 @@ export interface IDriverDetailsRepository {
   findById(driverId: string): Promise<DriverDetailsRecord | null>;
   findDocuments(driverId: string): Promise<DriverDetailsDocument[]>;
   updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsDto): Promise<void>;
-  setPendingProfileImageObjectKey(driverId: string, objectKey: string): Promise<void>;
   completeProfileImageUpload(driverId: string, objectKey: string, imageUrl: string): Promise<void>;
-  startPassbookUpload(driverId: string, objectKey: string): Promise<void>;
   completePassbookUpload(driverId: string, dto: CompletePassbookUploadDto, sizeBytes: number): Promise<void>;
 }
 
@@ -17,17 +15,39 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
   private get db(): any { return this.prisma as any; }
 
   async findById(driverId: string): Promise<DriverDetailsRecord | null> {
-    return this.db.driver.findUnique({
+    const record = await this.db.driver.findUnique({
       where: { id: driverId },
       select: {
-        id: true, driverCode: true, fullName: true, email: true, phone: true, status: true,
-        district: true, pincode: true, locality: true,
-        vehicleTypes: true, fuelTypes: true, gearTypes: true,
-        bankAccountHolderName: true, bankAccountNumber: true, bankIfscCode: true,
-        profileImageObjectKey: true, profileImageUrl: true, pendingProfileImageObjectKey: true,
-        createdAt: true, updatedAt: true,
+        id: true,
+        driverCode: true,
+        status: true,
+        district: true,
+        pincode: true,
+        locality: true,
+        vehicleTypes: true,
+        fuelTypes: true,
+        gearTypes: true,
+        profileImageObjectKey: true,
+        profileImageUrl: true,
+        createdAt: true,
+        updatedAt: true,
+        user: {
+          select: {
+            fullName: true,
+            email: true,
+            phone: true,
+          },
+        },
+        bankAccount: {
+          select: {
+            accountHolderName: true,
+            accountNumber: true,
+            ifscCode: true,
+          },
+        },
       },
     });
+    return record ? this.mapDriver(record) : null;
   }
 
   async findDocuments(driverId: string): Promise<DriverDetailsDocument[]> {
@@ -43,41 +63,59 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
   }
 
   async updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsDto): Promise<void> {
-    await this.db.driver.update({
-      where: { id: driverId },
-      data: {
-        bankAccountHolderName: dto.accountHolderName,
-        bankAccountNumber: dto.accountNumber,
-        bankIfscCode: dto.ifscCode,
+    await this.db.driverBankAccount.upsert({
+      where: { driverId },
+      create: {
+        driverId,
+        accountHolderName: dto.accountHolderName,
+        accountNumber: dto.accountNumber,
+        ifscCode: dto.ifscCode,
+      },
+      update: {
+        accountHolderName: dto.accountHolderName,
+        accountNumber: dto.accountNumber,
+        ifscCode: dto.ifscCode,
       },
     });
   }
 
-  async setPendingProfileImageObjectKey(driverId: string, objectKey: string): Promise<void> {
-    await this.db.driver.update({ where: { id: driverId }, data: { pendingProfileImageObjectKey: objectKey } });
-  }
-
   async completeProfileImageUpload(driverId: string, objectKey: string, imageUrl: string): Promise<void> {
-    const result = await this.db.driver.updateMany({
-      where: { id: driverId, pendingProfileImageObjectKey: objectKey },
-      data: { profileImageObjectKey: objectKey, profileImageUrl: imageUrl, pendingProfileImageObjectKey: null },
-    });
-    if (result.count !== 1) throw new Error('Profile picture upload is no longer pending');
-  }
-
-  async startPassbookUpload(driverId: string, objectKey: string): Promise<void> {
-    await this.db.driverDocument.upsert({
-      where: { driverId_documentType_side: { driverId, documentType: 'PASSBOOK', side: 'SINGLE' } },
-      create: { driverId, documentType: 'PASSBOOK', side: 'SINGLE', objectKey, status: 'PENDING_UPLOAD' },
-      update: { objectKey, originalFileName: null, contentType: null, sizeBytes: null, status: 'PENDING_UPLOAD', submittedAt: null, reviewedAt: null, rejectionReason: null },
-    });
+    await this.db.driver.update({ where: { id: driverId }, data: { profileImageObjectKey: objectKey, profileImageUrl: imageUrl } });
   }
 
   async completePassbookUpload(driverId: string, dto: CompletePassbookUploadDto, sizeBytes: number): Promise<void> {
-    const result = await this.db.driverDocument.updateMany({
-      where: { driverId, documentType: 'PASSBOOK', side: 'SINGLE', status: 'PENDING_UPLOAD', objectKey: dto.objectKey },
-      data: { originalFileName: dto.originalFileName, contentType: dto.contentType, sizeBytes, status: 'UPLOADED' },
+    await this.db.driverDocument.upsert({
+      where: { driverId_documentType_side: { driverId, documentType: 'PASSBOOK', side: 'SINGLE' } },
+      create: { driverId, documentType: 'PASSBOOK', side: 'SINGLE', objectKey: dto.objectKey, originalFileName: dto.originalFileName, contentType: dto.contentType, sizeBytes, status: 'UPLOADED' },
+      update: { objectKey: dto.objectKey, originalFileName: dto.originalFileName, contentType: dto.contentType, sizeBytes, status: 'UPLOADED', submittedAt: null, reviewedAt: null, rejectionReason: null },
     });
-    if (result.count !== 1) throw new Error('Passbook upload is no longer pending');
+  }
+
+  private mapDriver(record: any): DriverDetailsRecord {
+    const rawEmail: string | null = record.user?.email ?? null;
+    const email =
+      rawEmail && rawEmail.endsWith('@noemail.hired.internal') ? null : rawEmail;
+
+    return {
+      id: record.id,
+      driverCode: record.driverCode,
+      fullName: record.user?.fullName ?? '',
+      email,
+      phone: record.user?.phone ?? '',
+      status: record.status,
+      district: record.district,
+      pincode: record.pincode,
+      locality: record.locality,
+      vehicleTypes: record.vehicleTypes ?? [],
+      fuelTypes: record.fuelTypes ?? [],
+      gearTypes: record.gearTypes ?? [],
+      bankAccountHolderName: record.bankAccount?.accountHolderName ?? null,
+      bankAccountNumber: record.bankAccount?.accountNumber ?? null,
+      bankIfscCode: record.bankAccount?.ifscCode ?? null,
+      profileImageObjectKey: record.profileImageObjectKey,
+      profileImageUrl: record.profileImageUrl,
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
+    };
   }
 }

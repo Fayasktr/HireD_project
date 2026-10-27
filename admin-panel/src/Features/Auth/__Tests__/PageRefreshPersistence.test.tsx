@@ -522,5 +522,77 @@ describe('Admin Login Redirect & Page Refresh Authentication Persistence (10 Tes
     expect(useAuthStore.getState().accessToken).toBe('valid_live_token_777')
     expect(window.localStorage.getItem(ACCESS_TOKEN_KEY)).toBe('valid_live_token_777')
   })
+
+  // Test 12: Page refresh on protected route with zero tokens in browser storage seamlessly restores session via HttpOnly cookie
+  it('12. page refresh on protected route with zero tokens in browser storage seamlessly restores session via HttpOnly cookie', async () => {
+    // 1. Admin logs in
+    useAuthStore.getState().setSession({
+      accessToken: 'temp_login_token',
+      expiresIn: 900,
+      admin: {
+        id: 'adm_refresh_test',
+        email: 'admin.refresh@hired.com',
+        name: 'Refresh Admin',
+        isSuperAdmin: true,
+      },
+    })
+    expect(useAuthStore.getState().status).toBe('authenticated')
+
+    // Zero tokens in localStorage (OWASP ASVS compliant)
+    expect(window.localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull()
+    expect(window.localStorage.getItem(ADMIN_STORAGE_KEY)).toBeNull()
+    // But session indicator is active
+    expect(window.localStorage.getItem(SESSION_ACTIVE_KEY)).toBe('true')
+
+    // 2. Simulate browser page refresh (F5): in-memory Zustand store wiped completely
+    useAuthStore.setState({
+      accessToken: null,
+      admin: null,
+      status: 'unauthenticated',
+      sessionExpired: false,
+      sessionExpiredWarning: false,
+    })
+    resetRestorePromise()
+    rehydrateAuthStore()
+
+    // Status is checking because of active session indicator
+    expect(useAuthStore.getState().status).toBe('checking')
+    expect(useAuthStore.getState().accessToken).toBeNull()
+
+    let refreshCalled = false
+    server.use(
+      http.post(AUTH_ENDPOINTS.REFRESH, () => {
+        refreshCalled = true
+        return HttpResponse.json({
+          status: 'success',
+          data: {
+            accessToken: 'token_restored_via_cookie_999',
+            expiresIn: 900,
+            admin: {
+              id: 'adm_refresh_test',
+              email: 'admin.refresh@hired.com',
+              name: 'Refresh Admin',
+              isSuperAdmin: true,
+            },
+          },
+        })
+      })
+    )
+
+    // 3. Render directly on a protected route: /orders
+    const { router } = renderApp('/orders')
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Orders Inbox' })).toBeInTheDocument()
+    })
+
+    // 4. Assertions: stayed on /orders, did NOT redirect to /login, authenticated with new token
+    expect(router.state.location.pathname).toBe('/orders')
+    expect(refreshCalled).toBe(true)
+    expect(useAuthStore.getState().status).toBe('authenticated')
+    expect(useAuthStore.getState().accessToken).toBe('token_restored_via_cookie_999')
+    expect(useAuthStore.getState().admin?.email).toBe('admin.refresh@hired.com')
+    expect(screen.queryByRole('heading', { level: 1, name: 'Admin Sign In' })).not.toBeInTheDocument()
+  })
 })
 

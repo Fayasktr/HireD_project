@@ -1,4 +1,4 @@
-import { Clock, Navigation } from 'lucide-react'
+import { Clock, Navigation, Search, User, Car } from 'lucide-react'
 import type { DriverWorkActivityReportResponse } from '../Types'
 
 interface DriverWorkActivityReportViewProps {
@@ -16,15 +16,18 @@ export function DriverWorkActivityReportView({
 }: DriverWorkActivityReportViewProps) {
   if (isLoading) {
     return (
-      <div className="py-16 text-center text-text-muted text-sm">
-        Auditing driver duty shifts and productivity metrics...
+      <div className="py-20 flex flex-col items-center justify-center text-center">
+        <div className="w-8 h-8 border-3 border-primary/20 border-t-primary rounded-full animate-spin mb-3" />
+        <span className="text-sm font-medium text-text-muted">
+          Auditing driver duty shifts and productivity metrics...
+        </span>
       </div>
     )
   }
 
   if (!data) {
     return (
-      <div className="py-16 text-center text-text-muted text-sm">
+      <div className="py-16 text-center text-text-muted text-sm bg-surface rounded-2xl border border-border p-8">
         No staff productivity data found.
       </div>
     )
@@ -36,70 +39,76 @@ export function DriverWorkActivityReportView({
     <div className="space-y-6">
       {/* Productivity KPI Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
-        <div className="p-4 rounded-2xl bg-surface border border-border">
-          <span className="text-[11px] font-medium text-text-muted block mb-1">Drivers Audited</span>
+        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
+          <span className="text-xs font-semibold text-text-muted block mb-1">Drivers Audited</span>
           <span className="text-2xl font-bold text-text tracking-tight">
             {summary.totalDriversCount}
           </span>
-          <p className="text-[10px] text-text-muted mt-0.5">Active haulers on duty</p>
+          <p className="text-[11px] text-text-muted mt-1">Active haulers on duty</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border">
-          <span className="text-[11px] font-medium text-text-muted block mb-1">Logged Duty Hours</span>
-          <span className="text-2xl font-bold text-text tracking-tight flex items-center gap-1">
+        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
+          <span className="text-xs font-semibold text-text-muted block mb-1">Logged Duty Hours</span>
+          <span className="text-2xl font-bold text-text tracking-tight flex items-center gap-1.5">
             <Clock className="w-4 h-4 text-text-muted" />
             {summary.totalLoggedDutyHours} hrs
           </span>
-          <p className="text-[10px] text-text-muted mt-0.5">Across recorded shift logs</p>
+          <p className="text-[11px] text-text-muted mt-1">Across recorded shift logs</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border">
-          <span className="text-[11px] font-medium text-text-muted block mb-1">Total Distance Hauled</span>
-          <span className="text-2xl font-bold text-primary tracking-tight flex items-center gap-1">
+        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
+          <span className="text-xs font-semibold text-text-muted block mb-1">Total Distance Hauled</span>
+          <span className="text-2xl font-bold text-primary tracking-tight flex items-center gap-1.5">
             <Navigation className="w-4 h-4 text-primary/70" />
             {summary.totalKmDriven.toLocaleString('en-IN')} km
           </span>
-          <p className="text-[10px] text-text-muted mt-0.5">Cumulative fleet travel</p>
+          <p className="text-[11px] text-text-muted mt-1">Cumulative fleet travel</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border">
-          <span className="text-[11px] font-medium text-text-muted block mb-1">Trip Success Rate</span>
+        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
+          <span className="text-xs font-semibold text-text-muted block mb-1">Trip Success Rate</span>
           <span className="text-2xl font-bold text-emerald-600 tracking-tight">
             {summary.averageSuccessRate}%
           </span>
-          <p className="text-[10px] text-text-muted mt-0.5">Completion without cancellation</p>
+          <p className="text-[11px] text-text-muted mt-1">Completion without cancellation</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border">
-          <span className="text-[11px] font-medium text-text-muted block mb-1">On-Time Arrival Rate</span>
+        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
+          <span className="text-xs font-semibold text-text-muted block mb-1">On-Time Arrival Rate</span>
           <span className="text-2xl font-bold text-blue-600 tracking-tight">
             {summary.averageOnTimeRate}%
           </span>
-          <p className="text-[10px] text-text-muted mt-0.5">SLA punctuality threshold</p>
+          <p className="text-[11px] text-text-muted mt-1">SLA punctuality threshold</p>
         </div>
       </div>
 
       {/* Driver Productivity Table */}
-      <div className="bg-surface rounded-2xl border border-border overflow-hidden">
+      <div className="bg-surface rounded-2xl border border-border shadow-2xs overflow-hidden">
         {/* Table Filters */}
-        <div className="p-4 border-b border-border flex items-center justify-between gap-3 text-xs">
-          <span className="font-semibold text-text">Driver Shift Work & Fleet Mileage Ledger</span>
+        <div className="p-4 border-b border-border flex flex-wrap items-center justify-between gap-3 text-xs bg-surface">
+          <div>
+            <span className="font-bold text-text text-sm">Driver Shift Work & Fleet Mileage Ledger</span>
+            <p className="text-xs text-text-muted mt-0.5">Duty shift auditing, mileage logs, and individual fulfillment rates</p>
+          </div>
           <div className="flex items-center gap-2">
-            <span className="text-text-muted">Filter Vehicle Category:</span>
-            <input
-              type="text"
-              placeholder="e.g. Sedan, SUV, Van..."
-              value={vehicleFilter}
-              onChange={(e) => onVehicleFilterChange(e.target.value)}
-              className="w-48 py-1 px-2.5 bg-page border border-border rounded-lg text-xs text-text focus:outline-none focus:ring-1 focus:ring-primary"
-            />
+            <span className="text-text-muted font-medium">Filter Vehicle Category:</span>
+            <div className="flex items-center bg-page border border-border px-3 py-1.5 rounded-xl shadow-2xs">
+              <Search className="w-3.5 h-3.5 text-text-muted mr-2" />
+              <input
+                type="text"
+                placeholder="e.g. Sedan, SUV, Van..."
+                value={vehicleFilter}
+                onChange={(e) => onVehicleFilterChange(e.target.value)}
+                className="w-44 bg-transparent text-xs text-text font-semibold focus:outline-none placeholder:text-text-muted/60"
+              />
+            </div>
           </div>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-border bg-page/50 text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+              <tr className="border-b border-border bg-page/70 text-[11px] font-bold text-text-muted uppercase tracking-wider">
                 <th className="py-3 px-4">Driver Code & Name</th>
                 <th className="py-3 px-4">Vehicle Category</th>
                 <th className="py-3 px-4 text-center">Duty Hours</th>
@@ -114,8 +123,14 @@ export function DriverWorkActivityReportView({
             <tbody className="divide-y divide-border text-text">
               {items.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="text-center py-12 text-text-muted">
-                    No drivers match the vehicle category filter.
+                  <td colSpan={9} className="text-center py-16 text-text-muted">
+                    <div className="flex flex-col items-center justify-center">
+                      <Car className="w-8 h-8 text-text-muted/40 mb-2" />
+                      <p className="font-semibold text-text">No drivers match the vehicle filter</p>
+                      <p className="text-[11px] text-text-muted mt-0.5">
+                        Try clearing or modifying your vehicle category query.
+                      </p>
+                    </div>
                   </td>
                 </tr>
               ) : (
@@ -126,33 +141,53 @@ export function DriverWorkActivityReportView({
                     className="hover:bg-page/40 transition-colors"
                   >
                     <td className="py-3 px-4">
-                      <span className="font-bold text-text block">{item.driverName}</span>
-                      <span className="font-mono text-[10px] text-text-muted block">{item.driverCode}</span>
+                      <div className="flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-page border border-border text-text-muted">
+                          <User className="w-3.5 h-3.5" />
+                        </div>
+                        <div>
+                          <span className="font-bold text-text text-xs block">{item.driverName}</span>
+                          <span className="font-mono text-[10px] text-text-muted block">{item.driverCode}</span>
+                        </div>
+                      </div>
                     </td>
                     <td className="py-3 px-4">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-page border border-border text-text">
-                        {item.vehicleType}
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-page border border-border text-text">
+                        <Car className="w-3 h-3 text-text-muted" />
+                        <span>{item.vehicleType}</span>
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-center font-mono font-bold text-text">
+                    <td className="py-3 px-4 text-center font-mono font-bold text-text text-xs">
                       {item.totalDutyHours}h
                     </td>
-                    <td className="py-3 px-4 text-center font-bold text-emerald-600">
-                      {item.tripsExecuted}
+                    <td className="py-3 px-4 text-center">
+                      <span className="inline-flex items-center justify-center min-w-7 px-2 py-0.5 rounded-md font-bold text-xs bg-emerald-500/10 text-emerald-600">
+                        {item.tripsExecuted}
+                      </span>
                     </td>
-                    <td className="py-3 px-4 text-center font-bold text-rose-600">
-                      {item.tripsCancelled}
+                    <td className="py-3 px-4 text-center">
+                      <span className="inline-flex items-center justify-center min-w-7 px-2 py-0.5 rounded-md font-bold text-xs bg-rose-500/10 text-rose-600">
+                        {item.tripsCancelled}
+                      </span>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono font-medium text-text">
+                    <td className="py-3 px-4 text-right font-mono font-semibold text-text text-xs">
                       {item.totalKmDriven} km
                     </td>
-                    <td className="py-3 px-4 text-right font-mono font-bold text-emerald-600">
-                      {item.successRate}%
+                    <td className="py-3 px-4 text-right">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <span className="font-mono font-bold text-emerald-600 text-xs">
+                          {item.successRate}%
+                        </span>
+                      </div>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono font-bold text-blue-600">
-                      {item.onTimeRate}%
+                    <td className="py-3 px-4 text-right">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <span className="font-mono font-bold text-blue-600 text-xs">
+                          {item.onTimeRate}%
+                        </span>
+                      </div>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono text-text-muted">
+                    <td className="py-3 px-4 text-right font-mono text-text-muted text-xs">
                       {item.averageTripDurationMinutes}m
                     </td>
                   </tr>

@@ -388,10 +388,11 @@ describe('Companies API Routes Integration Tests', () => {
     expect(conflictRes.body.error.code).toBe('DUPLICATE_ENTITY');
   });
 
+  // Two Argon2 hashes under parallel vitest forks can exceed the default 15s budget.
   it('PATCH /api/v1/admin/companies/:id - rejects a phone number already used by another company', async () => {
     const timestamp = Date.now();
-    const firstPhone = '+919447111222';
-    const secondPhone = '+919447333444';
+    const firstPhone = `+919447${String(timestamp).slice(-6)}`;
+    const secondPhone = `+919448${String(timestamp).slice(-6)}`;
 
     await request(app)
       .post('/api/v1/admin/companies')
@@ -420,7 +421,7 @@ describe('Companies API Routes Integration Tests', () => {
 
     expect(res.body.error.code).toBe('DUPLICATE_ENTITY');
     expect(res.body.error.message).toBe('A company with this phone number already exists.');
-  });
+  }, 30000);
 
   it('PATCH /api/v1/admin/companies/:id - returns 404 NOT_FOUND for non-existent UUID', async () => {
     const fakeId = '00000000-0000-0000-0000-000000000000';

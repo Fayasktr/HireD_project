@@ -6,7 +6,7 @@ import { Alert } from '@/Components/Ui/Alert'
 import { MapLocationPicker } from './MapLocationPicker'
 import { useCreateTrip } from '../Hooks/UseTripQueries'
 import { useDrivers } from '@/Features/Drivers/Hooks/UseDriverQueries'
-import { filterEligibleDrivers } from '../Utils/DriverEligibility'
+import { filterEligibleDrivers, normalizeVehicleCategory } from '../Utils/DriverEligibility'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
 import { MapPin, User, Car } from 'lucide-react'
@@ -27,7 +27,6 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   const [clientName, setClientName] = useState('')
   const [contactPersonName, setContactPersonName] = useState('')
   const [contactPersonPhone, setContactPersonPhone] = useState('')
-  const [billingReference, setBillingReference] = useState('')
 
   const [pickupLocation, setPickupLocation] = useState({
     address: 'Willingdon Island Wharf 4, Kochi Port',
@@ -41,7 +40,10 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
     longitude: 76.4019,
   })
 
-  const [vehicleType, setVehicleType] = useState<VehicleRequirementType>('Car')
+  // Vehicle Details: Vehicle Name, Vehicle Number, Transmission (Manual / Automatic)
+  const [vehicleName, setVehicleName] = useState('')
+  const [vehicleNumber, setVehicleNumber] = useState('')
+  const [transmission, setTransmission] = useState<'MANUAL' | 'AUTOMATIC'>('MANUAL')
   const [scheduledDatetime, setScheduledDatetime] = useState(() => {
     const d = new Date(Date.now() + 2 * 60 * 60 * 1000)
     return d.toISOString().slice(0, 16)
@@ -67,13 +69,22 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   const { data: driversData } = useDrivers({ status: 'ACTIVE' }, { enabled: isOpen })
   const activeDrivers = useMemo(() => driversData?.items || [], [driversData?.items])
 
+  // Derive broad category from vehicleName for driver matching
+  const derivedVehicleType = useMemo<VehicleRequirementType>(() => {
+    const category = normalizeVehicleCategory(vehicleName)
+    if (category === 'Traveller' || category === 'Pickup' || category === 'Van') {
+      return category
+    }
+    return 'Car'
+  }, [vehicleName])
+
   // Filter drivers matching required vehicle and schedule window
   const eligibleDrivers = useMemo(() => {
     return filterEligibleDrivers(activeDrivers, {
       scheduledDatetime,
-      vehicleType,
+      vehicleType: derivedVehicleType,
     })
-  }, [activeDrivers, scheduledDatetime, vehicleType])
+  }, [activeDrivers, scheduledDatetime, derivedVehicleType])
 
   if (!isOpen) return null
 
@@ -110,16 +121,17 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
       errors.dropAddress = 'Drop destination must be at least 5 characters.'
     }
 
+    const trimmedVehicleName = vehicleName.trim()
+    if (!trimmedVehicleName) {
+      errors.vehicleName = 'Please enter the vehicle name.'
+    }
+
     if (!tripAmount || tripAmount <= 0) {
       errors.tripAmount = 'Trip fare amount must be greater than zero.'
     }
 
     if (driverSplitPercent < 0 || driverSplitPercent > 100) {
       errors.driverSplitPercent = 'Driver split must be between 0% and 100%.'
-    }
-
-    if (billingReference.trim().length > 30) {
-      errors.billingReference = 'Billing reference must not exceed 30 characters.'
     }
 
     if (Object.keys(errors).length > 0) {
@@ -135,7 +147,6 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
         clientName: trimmedClient,
         contactPersonName: contactPersonName.trim() || trimmedClient,
         contactPersonPhone: contactPersonPhone.trim(),
-        billingReference: billingReference.trim() || undefined,
         pickupAddress: pickupLocation.address.trim(),
         pickupLatitude: pickupLocation.latitude,
         pickupLongitude: pickupLocation.longitude,
@@ -143,7 +154,10 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
         dropLatitude: dropLocation.latitude,
         dropLongitude: dropLocation.longitude,
         scheduledDatetime: new Date(scheduledDatetime).toISOString(),
-        vehicleType,
+        vehicleType: derivedVehicleType,
+        vehicleName: trimmedVehicleName,
+        vehicleNumber: vehicleNumber.trim() ? vehicleNumber.trim().toUpperCase() : undefined,
+        transmission,
         tripAmount,
         driverSplitPercent,
         driverId: selectedDriverId || undefined,
@@ -170,7 +184,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
       <form onSubmit={handleSubmit} className="space-y-6">
         {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
-        {/* 1. Client & Shipper Information (Free-form Text Inputs) */}
+        {/* 1. Client & Contact Information (Direct Intake) */}
         <div className="p-4 bg-gray-50/70 border border-border rounded-2xl space-y-4">
           <div className="flex items-center gap-2">
             <User className="w-4 h-4 text-primary" />
@@ -179,7 +193,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
             </h3>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label htmlFor="client-name" className="text-xs font-semibold text-text block mb-1">
                 Client / Company Name <span className="text-rose-500">*</span>
@@ -228,23 +242,6 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 onChange={(e) => setContactPersonName(e.target.value)}
               />
             </div>
-
-            <div>
-              <label htmlFor="billing-ref" className="text-xs font-semibold text-text block mb-1">
-                Billing / GSTIN Reference (Optional)
-              </label>
-              <Input
-                id="billing-ref"
-                type="text"
-                placeholder="e.g. 32AABCF1234F1Z5 or Cash on Delivery"
-                value={billingReference}
-                onChange={(e) => {
-                  setBillingReference(e.target.value)
-                  clearFieldError('billingReference')
-                }}
-                error={fieldErrors.billingReference}
-              />
-            </div>
           </div>
         </div>
 
@@ -275,33 +272,82 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
           />
         </div>
 
-        {/* 3. Vehicle Specifications, Schedule & Commercials */}
+        {/* 3. Vehicle Details, Schedule & Commercials */}
         <div className="p-4 bg-gray-50/70 border border-border rounded-2xl space-y-4">
           <div className="flex items-center gap-2">
             <Car className="w-4 h-4 text-primary" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-text">
-              3. Vehicle Class, Schedule & Commercial Split
+              3. Vehicle Details, Schedule & Commercials
             </h3>
           </div>
 
+          {/* Vehicle Details: Name, Number, Transmission */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label htmlFor="vehicle-type" className="text-xs font-semibold text-text block mb-1">
-                Vehicle Class Required <span className="text-rose-500">*</span>
+              <label htmlFor="vehicle-name" className="text-xs font-semibold text-text block mb-1">
+                Vehicle Name <span className="text-rose-500">*</span>
               </label>
-              <select
-                id="vehicle-type"
-                className="w-full h-10 px-3 text-xs bg-surface border border-border rounded-xl text-text font-medium focus:outline-hidden focus:border-primary"
-                value={vehicleType}
-                onChange={(e) => setVehicleType(e.target.value as VehicleRequirementType)}
-              >
-                <option value="Car">Car</option>
-                <option value="Pickup">Pickup</option>
-                <option value="Van">Van</option>
-                <option value="Traveller">Traveller</option>
-              </select>
+              <Input
+                id="vehicle-name"
+                type="text"
+                required
+                placeholder="e.g. Innova Crysta / Swift Dzire"
+                value={vehicleName}
+                onChange={(e) => {
+                  setVehicleName(e.target.value)
+                  clearFieldError('vehicleName')
+                }}
+                error={fieldErrors.vehicleName}
+              />
             </div>
 
+            <div>
+              <label htmlFor="vehicle-number" className="text-xs font-semibold text-text block mb-1">
+                Vehicle Number
+              </label>
+              <Input
+                id="vehicle-number"
+                type="text"
+                placeholder="e.g. KL-07-AB-1234"
+                value={vehicleNumber}
+                onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())}
+                className="uppercase font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-text block mb-1">
+                Transmission <span className="text-rose-500">*</span>
+              </label>
+              <div className="grid grid-cols-2 gap-1 bg-gray-100 p-1 rounded-xl border border-gray-200 h-10 items-center">
+                <button
+                  type="button"
+                  onClick={() => setTransmission('MANUAL')}
+                  className={`h-8 text-xs font-semibold rounded-lg transition-all text-center cursor-pointer flex items-center justify-center ${
+                    transmission === 'MANUAL'
+                      ? 'bg-white text-primary shadow-2xs'
+                      : 'text-text-muted hover:text-text'
+                  }`}
+                >
+                  Manual
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTransmission('AUTOMATIC')}
+                  className={`h-8 text-xs font-semibold rounded-lg transition-all text-center cursor-pointer flex items-center justify-center ${
+                    transmission === 'AUTOMATIC'
+                      ? 'bg-white text-primary shadow-2xs'
+                      : 'text-text-muted hover:text-text'
+                  }`}
+                >
+                  Automatic
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Schedule & Agreed Fare */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-gray-200">
             <div>
               <label htmlFor="scheduled-time" className="text-xs font-semibold text-text block mb-1">
                 Scheduled Pickup Time <span className="text-rose-500">*</span>
@@ -384,7 +430,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
               </select>
               {eligibleDrivers.length === 0 && (
                 <span className="text-[10px] text-amber-700 mt-1 block">
-                  No drivers currently available for {vehicleType} at this scheduled slot.
+                  No drivers currently available for {derivedVehicleType} at this scheduled slot.
                 </span>
               )}
             </div>

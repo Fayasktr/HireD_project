@@ -280,6 +280,7 @@ export class AdminOrderEntity {
 export interface AcceptAdminOrderDto {
   amount: number;
   note?: string | null;
+  driverId?: string | null;
 }
 
 /**
@@ -304,6 +305,7 @@ export interface AcceptedOrderResponseDto {
   deliveryOtp: string;
   fareConfirmedAt: string;
   fareAdjustmentNote: string | null;
+  trip?: DispatchedTripDetailsDto;
 }
 
 /**
@@ -423,6 +425,7 @@ export interface CreateTripFromOrderRepoInput {
   deliveryOtp: string;
   routeShortLabel?: string | null;
   updateOrderScheduledAt?: boolean;
+  acceptance?: Pick<AcceptOrderRepoInput, 'amount' | 'fareConfirmedAt' | 'fareAdjustmentNote'>;
 }
 
 /**

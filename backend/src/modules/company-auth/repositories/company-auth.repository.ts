@@ -30,6 +30,25 @@ import {
   ICompanyRefreshTokenRepository,
 } from '../types/company-auth.types.js';
 
+/** Company row + linked user credentials (email/phone/password live on users). */
+type CompanyWithUser = PrismaCompany & {
+  user: {
+    email: string;
+    phone: string | null;
+    passwordHash: string;
+  };
+};
+
+const companyWithUserInclude = {
+  user: {
+    select: {
+      email: true,
+      phone: true,
+      passwordHash: true,
+    },
+  },
+} as const;
+
 export class PrismaCompanyAuthRepository
   implements
     ICompanyAuthRepository,
@@ -41,16 +60,16 @@ export class PrismaCompanyAuthRepository
 {
   constructor(private readonly prisma: PrismaClient) {}
 
-  private toCompanyDomain(raw: PrismaCompany): CompanyEntity {
+  private toCompanyDomain(raw: CompanyWithUser): CompanyEntity {
     return new CompanyEntity({
       id: raw.id,
       companyName: raw.companyName,
       contactPerson: raw.contactPerson,
-      contactEmail: raw.contactEmail,
-      contactPhone: raw.contactPhone,
+      contactEmail: raw.user.email,
+      contactPhone: raw.user.phone ?? '',
       address: raw.address,
       notes: raw.notes,
-      passwordHash: raw.passwordHash,
+      passwordHash: raw.user.passwordHash,
       driverSplitPercent: Number(raw.driverSplitPercent),
       companySplitPercent: Number(raw.companySplitPercent),
       isActive: raw.isActive,
@@ -95,8 +114,9 @@ export class PrismaCompanyAuthRepository
   }
 
   public async findCompanyByEmail(email: string): Promise<CompanyEntity | null> {
-    const record = await this.prisma.company.findUnique({
-      where: { contactEmail: email.toLowerCase().trim() },
+    const record = await this.prisma.company.findFirst({
+      where: { user: { email: email.toLowerCase().trim() } },
+      include: companyWithUserInclude,
     });
     return record ? this.toCompanyDomain(record) : null;
   }
@@ -104,6 +124,7 @@ export class PrismaCompanyAuthRepository
   public async findCompanyById(id: string): Promise<CompanyEntity | null> {
     const record = await this.prisma.company.findUnique({
       where: { id },
+      include: companyWithUserInclude,
     });
     return record ? this.toCompanyDomain(record) : null;
   }
@@ -112,13 +133,28 @@ export class PrismaCompanyAuthRepository
     companyId: string,
     newPasswordHash: string
   ): Promise<CompanyEntity> {
-    const record = await this.prisma.company.update({
-      where: { id: companyId },
-      data: {
-        passwordHash: newPasswordHash,
-        mustChangePassword: false,
-        isActive: true,
-      },
+    const record = await this.prisma.$transaction(async (tx) => {
+      const company = await tx.company.findUnique({
+        where: { id: companyId },
+        select: { userId: true },
+      });
+      if (!company) {
+        throw new BadRequestError('Company not found');
+      }
+
+      await tx.user.update({
+        where: { id: company.userId },
+        data: { passwordHash: newPasswordHash },
+      });
+
+      return tx.company.update({
+        where: { id: companyId },
+        data: {
+          mustChangePassword: false,
+          isActive: true,
+        },
+        include: companyWithUserInclude,
+      });
     });
     return this.toCompanyDomain(record);
   }
@@ -329,13 +365,26 @@ export class PrismaCompanyAuthRepository
         },
       });
 
+      const company = await tx.company.findUnique({
+        where: { id: tokenRecord.companyId },
+        select: { userId: true },
+      });
+      if (!company) {
+        throw new BadRequestError('Invalid or expired password reset link');
+      }
+
+      await tx.user.update({
+        where: { id: company.userId },
+        data: { passwordHash: input.newPasswordHash },
+      });
+
       const updatedCompany = await tx.company.update({
         where: { id: tokenRecord.companyId },
         data: {
-          passwordHash: input.newPasswordHash,
           mustChangePassword: input.mustChangePassword,
           isActive: input.isActive,
         },
+        include: companyWithUserInclude,
       });
 
       await tx.companyRefreshToken.updateMany({

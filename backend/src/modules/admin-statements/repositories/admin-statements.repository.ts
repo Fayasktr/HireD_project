@@ -20,6 +20,49 @@ import {
   ListStatementsQueryDto,
 } from '../types/admin-statements.types.js';
 
+const statementDetailInclude = {
+  company: {
+    include: {
+      user: {
+        select: {
+          email: true,
+          phone: true,
+        },
+      },
+    },
+  },
+  creatorAdmin: {
+    include: {
+      user: {
+        select: {
+          email: true,
+        },
+      },
+    },
+  },
+  verifierAdmin: {
+    include: {
+      user: {
+        select: {
+          email: true,
+        },
+      },
+    },
+  },
+  settledByAdmin: {
+    include: {
+      user: {
+        select: {
+          email: true,
+        },
+      },
+    },
+  },
+  lineItems: {
+    orderBy: { completedAt: 'asc' as const },
+  },
+} satisfies Prisma.StatementInclude;
+
 export class PrismaAdminStatementsRepository implements IAdminStatementsRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -40,15 +83,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
   public async findById(id: string): Promise<StatementDetailWithRelations | null> {
     const record = await this.prisma.statement.findUnique({
       where: { id },
-      include: {
-        company: true,
-        creatorAdmin: true,
-        verifierAdmin: true,
-        settledByAdmin: true,
-        lineItems: {
-          orderBy: { completedAt: 'asc' },
-        },
-      },
+      include: statementDetailInclude,
     });
 
     if (!record) return null;
@@ -72,6 +107,14 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
   public async findCompanyById(companyId: string): Promise<CompanyBillingInfoEntity | null> {
     const company = await this.prisma.company.findUnique({
       where: { id: companyId },
+      include: {
+        user: {
+          select: {
+            email: true,
+            phone: true,
+          },
+        },
+      },
     });
 
     if (!company) return null;
@@ -80,8 +123,8 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
       id: company.id,
       companyName: company.companyName,
       contactPerson: company.contactPerson,
-      contactEmail: company.contactEmail,
-      contactPhone: company.contactPhone,
+      contactEmail: company.user?.email ?? '',
+      contactPhone: company.user?.phone ?? '',
       driverSplitPercent: company.driverSplitPercent ? company.driverSplitPercent.toString() : '80.00',
       companySplitPercent: company.companySplitPercent ? company.companySplitPercent.toString() : '20.00',
     };
@@ -100,41 +143,56 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
           { order: { companyId } },
           { company: companyName },
         ],
-        completedAt: {
-          gte: startDate,
-          lte: endDate,
+        execution: {
+          completedAt: {
+            gte: startDate,
+            lte: endDate,
+          },
         },
         statementLineItems: {
           none: {},
         },
       },
       include: {
-        driver: true,
+        driver: {
+          include: {
+            user: {
+              select: {
+                fullName: true,
+              },
+            },
+          },
+        },
+        commercial: true,
+        execution: true,
       },
       orderBy: {
-        completedAt: 'asc',
+        execution: {
+          completedAt: 'asc',
+        },
       },
     });
 
     return trips.map((trip) => {
       const driver = trip.driver;
+      const commercial = trip.commercial;
 
       return {
         id: trip.id,
         code: trip.code,
         driverId: driver?.id || trip.driverId || '',
-        driverName: driver?.fullName || 'Unknown Driver',
+        driverName: driver?.user?.fullName || 'Unknown Driver',
         driverCode: driver?.driverCode || 'DRV-UNKNOWN',
-        tripAmount: trip.tripAmount != null ? trip.tripAmount.toString() : null,
+        tripAmount: commercial?.tripAmount != null ? commercial.tripAmount.toString() : null,
         driverSplitPercent:
-          trip.driverSplitPercent != null ? trip.driverSplitPercent.toString() : null,
+          commercial?.driverSplitPercent != null ? commercial.driverSplitPercent.toString() : null,
         companySplitPercent:
-          trip.companySplitPercent != null ? trip.companySplitPercent.toString() : null,
+          commercial?.companySplitPercent != null ? commercial.companySplitPercent.toString() : null,
         companyShareAmount:
-          trip.companyShareAmount != null ? trip.companyShareAmount.toString() : null,
+          commercial?.companyShareAmount != null ? commercial.companyShareAmount.toString() : null,
         walletCreditAmount:
-          trip.walletCreditAmount != null ? trip.walletCreditAmount.toString() : null,
-        completedAt: trip.completedAt || new Date(),
+          commercial?.walletCreditAmount != null ? commercial.walletCreditAmount.toString() : null,
+        completedAt: trip.execution?.completedAt || new Date(),
       };
     });
   }
@@ -171,15 +229,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
             })),
           },
         },
-        include: {
-          company: true,
-          creatorAdmin: true,
-          verifierAdmin: true,
-          settledByAdmin: true,
-          lineItems: {
-            orderBy: { completedAt: 'asc' },
-          },
-        },
+        include: statementDetailInclude,
       });
     });
 
@@ -202,7 +252,8 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
       if (input.verifierAdminId === null) {
         data.verifierAdmin = { disconnect: true };
       } else {
-        data.verifierAdmin = { connect: { id: input.verifierAdminId } };
+        // Statement FKs reference Admin.userId
+        data.verifierAdmin = { connect: { userId: input.verifierAdminId } };
       }
     }
 
@@ -221,15 +272,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
     const updated = await this.prisma.statement.update({
       where: { id },
       data,
-      include: {
-        company: true,
-        creatorAdmin: true,
-        verifierAdmin: true,
-        settledByAdmin: true,
-        lineItems: {
-          orderBy: { completedAt: 'asc' },
-        },
-      },
+      include: statementDetailInclude,
     });
 
     return this.mapToDetailWithRelations(updated);
@@ -250,19 +293,11 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
           amountPaid: input.amountPaid,
           settledAt: input.settledAt,
           settledByAdmin: {
-            connect: { id: input.settledByAdminId },
+            connect: { userId: input.settledByAdminId },
           },
           ...(input.notes !== undefined ? { notes: input.notes } : {}),
         },
-        include: {
-          company: true,
-          creatorAdmin: true,
-          verifierAdmin: true,
-          settledByAdmin: true,
-          lineItems: {
-            orderBy: { completedAt: 'asc' },
-          },
-        },
+        include: statementDetailInclude,
       });
     });
 
@@ -297,15 +332,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
         skip,
         take: limit,
         orderBy: { createdAt: 'desc' },
-        include: {
-          company: true,
-          creatorAdmin: true,
-          verifierAdmin: true,
-          settledByAdmin: true,
-          lineItems: {
-            orderBy: { completedAt: 'asc' },
-          },
-        },
+        include: statementDetailInclude,
       }),
       this.prisma.statement.count({ where }),
     ]);
@@ -397,23 +424,23 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
         id: s.company.id,
         companyName: s.company.companyName,
         contactPerson: s.company.contactPerson,
-        contactEmail: s.company.contactEmail,
-        contactPhone: s.company.contactPhone,
+        contactEmail: s.company.user?.email ?? '',
+        contactPhone: s.company.user?.phone ?? '',
       },
       creatorAdmin: {
-        id: s.creatorAdmin.id,
-        email: s.creatorAdmin.email,
+        id: s.creatorAdmin.userId,
+        email: s.creatorAdmin.user?.email ?? '',
       },
       verifierAdmin: s.verifierAdmin
         ? {
-            id: s.verifierAdmin.id,
-            email: s.verifierAdmin.email,
+            id: s.verifierAdmin.userId,
+            email: s.verifierAdmin.user?.email ?? '',
           }
         : null,
       settledByAdmin: s.settledByAdmin
         ? {
-            id: s.settledByAdmin.id,
-            email: s.settledByAdmin.email,
+            id: s.settledByAdmin.userId,
+            email: s.settledByAdmin.user?.email ?? '',
           }
         : null,
       lineItems: (s.lineItems || []).map((li: any) => this.mapToLineItemEntity(li)),

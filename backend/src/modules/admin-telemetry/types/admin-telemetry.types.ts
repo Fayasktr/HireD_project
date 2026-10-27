@@ -201,7 +201,6 @@ export interface LiveTripRecord {
   concernReason: string | null;
   concernDescription: string | null;
   concernRaisedAt: Date | null;
-  pendingStartSelfiePath: string | null;
   startSelfiePath: string | null;
   dropOtp: string | null;
   startLatitude: DecimalLike | null;

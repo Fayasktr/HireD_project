@@ -15,8 +15,12 @@ import { SpendingTrendGraph } from '../components/dashboard/SpendingTrendGraph';
 import { ActiveJourneysSection } from '../components/dashboard/ActiveJourneysSection';
 import { RequestsTable } from '../components/dashboard/RequestsTable';
 import { ScheduleCard } from '../components/dashboard/ScheduleCard';
-import { LiveTrackingModal } from '../components/dashboard/LiveTrackingModal';
 import { DriverCallModal } from '../components/dashboard/DriverCallModal';
+
+// Lazily load heavy map-dependent modal to prevent Leaflet/Google Maps from blocking initial dashboard refresh
+const LiveTrackingModal = React.lazy(() =>
+  import('../components/dashboard/LiveTrackingModal').then((m) => ({ default: m.LiveTrackingModal }))
+);
 import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDrawer';
 import type { TransportationRequestItem } from '../components/my-requests/myRequestsTypes';
 import {
@@ -194,6 +198,7 @@ export const CompanyDashboardPage: React.FC = () => {
                   error={isOverviewError ? overviewError?.message || 'Failed to load transport requests.' : null}
                   onRetry={() => refetchOverview()}
                   searchQuery={searchQuery}
+                  onCallDriver={(name, phone) => setCallDriverData({ name, phone })}
                   onViewDetails={(req) => {
                     setActiveDrawerRequestId(req.id || req.code.replace(/^#/, ''));
                     setActiveDrawerRequest(mapTransportRequestToItem(req));
@@ -209,15 +214,19 @@ export const CompanyDashboardPage: React.FC = () => {
       </div>
 
       {/* Modals & Overlays */}
-      <LiveTrackingModal
-        tripId={activeTrackingTripId}
-        journey={activeTrackingJourney}
-        onClose={() => setActiveTrackingTripId(null)}
-        onCallDriver={(name, phone) => {
-          setActiveTrackingTripId(null);
-          setCallDriverData({ name, phone });
-        }}
-      />
+      <React.Suspense fallback={null}>
+        {activeTrackingTripId && (
+          <LiveTrackingModal
+            tripId={activeTrackingTripId}
+            journey={activeTrackingJourney}
+            onClose={() => setActiveTrackingTripId(null)}
+            onCallDriver={(name, phone) => {
+              setActiveTrackingTripId(null);
+              setCallDriverData({ name, phone });
+            }}
+          />
+        )}
+      </React.Suspense>
 
       <DriverCallModal
         driverData={callDriverData}

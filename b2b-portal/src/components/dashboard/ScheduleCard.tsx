@@ -4,12 +4,13 @@ import {
   Calendar,
   Car,
   User,
-  Loader2,
+  Phone,
   AlertCircle,
 } from 'lucide-react';
 import { ROUTES } from '../../routes/paths';
 import { SectionHeader } from './SectionHeader';
 import { StatusBadge, RouteDisplay, type StatusVariant } from './shared/DashboardPrimitives';
+import { DriverAvatar, isDriverAssignedStatus } from './shared/DriverBadge';
 import { MOCK_SCHEDULED_DEPARTURES } from './__fixtures__/dashboardTestData';
 
 /**
@@ -35,13 +36,22 @@ export interface ScheduledDeparture {
   pickupLocation: string;
   pickupSub: string;
   dropLocation: string;
+  destination?: string;
+  dropAddress?: string;
   dropSub: string;
   driver?: {
+    id?: string;
     name: string;
     phone?: string;
     avatarUrl?: string;
     vehicleModel?: string;
     plateNumber?: string;
+  } | null;
+  vehicle?: {
+    id?: string;
+    model?: string;
+    plateNumber?: string;
+    category?: string;
   } | null;
   status: ScheduledDepartureStatus;
   statusLabel: string;
@@ -106,16 +116,41 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
       <SectionHeader
         icon={<Calendar size={18} />}
         title="Today's Scheduled Departures"
-        count={departures.length}
-        countLabel="Bookings"
         actionLabel="View all requests"
         onAction={() => navigate(ROUTES.MY_REQUESTS)}
       />
 
       {isLoading ? (
-        <div className="flex h-44 w-full flex-col items-center justify-center gap-2 rounded-xl bg-slate-50/60 text-slate-500">
-          <Loader2 size={24} className="animate-spin text-[#6F2794]" />
-          <p className="text-xs font-medium">Checking today's scheduled departures...</p>
+        <div className="departure-cards-grid">
+          {Array.from({ length: 2 }).map((_, idx) => (
+            <div key={idx} className="departure-card pointer-events-none" aria-hidden="true">
+              <div className="departure-card__header flex items-center justify-between">
+                <div className="departure-card__time-block">
+                  <div className="dashboard-shimmer h-4 w-16 rounded" />
+                  <div className="dashboard-shimmer h-3 w-12 rounded mt-1.5" />
+                </div>
+                <div className="dashboard-shimmer h-5 w-24 rounded-full" />
+              </div>
+              <div className="departure-card__route mt-3">
+                <div className="flex items-center gap-2">
+                  <div className="dashboard-shimmer h-3.5 w-3.5 rounded-full shrink-0" />
+                  <div className="dashboard-shimmer h-3.5 w-3/4 rounded" />
+                </div>
+                <div className="h-3 ml-1.5 border-l-2 border-dashed border-slate-200" />
+                <div className="flex items-center gap-2">
+                  <div className="dashboard-shimmer h-3.5 w-3.5 rounded-full shrink-0" />
+                  <div className="dashboard-shimmer h-3.5 w-2/3 rounded" />
+                </div>
+              </div>
+              <div className="departure-card__footer pt-2.5 mt-3 border-t border-slate-100 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="dashboard-shimmer h-7 w-7 rounded-full" />
+                  <div className="dashboard-shimmer h-3.5 w-24 rounded" />
+                </div>
+                <div className="dashboard-shimmer h-6 w-16 rounded-md" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : error ? (
         <div className="flex h-36 w-full flex-col items-center justify-center gap-2 rounded-xl bg-rose-50/40 p-4 text-center text-rose-700 border border-rose-100">
@@ -133,8 +168,20 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
         </div>
       ) : departures.length === 0 ? (
         <div className="card-section-empty">
-          <Calendar size={28} className="text-slate-300" />
-          <p className="card-section-empty__text">No scheduled departures for today</p>
+          <div className="card-section-empty__icon-wrapper">
+            <Calendar size={22} />
+          </div>
+          <h4 className="card-section-empty__title">No Scheduled Departures Today</h4>
+          <p className="card-section-empty__desc">
+            Accepted trips scheduled for today will appear here with assigned driver details and route timing.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate(ROUTES.BOOK_DRIVER)}
+            className="card-section-empty__cta"
+          >
+            Book a Driver
+          </button>
         </div>
       ) : (
         <div className="departure-cards-grid">
@@ -174,30 +221,78 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
               <RouteDisplay
                 pickupLocation={item.pickupLocation}
                 pickupSub={item.pickupSub}
-                dropLocation={item.dropLocation}
+                dropLocation={item.dropLocation || item.destination || (item as any).dropAddress || ''}
                 dropSub={item.dropSub}
               />
 
-              {/* Vehicle Category */}
+              {/* Vehicle Number & Name */}
               <div className="departure-card__vehicle">
-                <Car size={14} className="text-slate-400" />
-                <span>{item.vehicleCategory}</span>
+                <Car size={14} className="text-slate-400 shrink-0" />
+                <span>
+                  {(() => {
+                    const vehicleModel = item.vehicle?.model || (item.vehicle as any)?.makeModel || item.driver?.vehicleModel;
+                    const plateNumber = item.vehicle?.plateNumber || (item.vehicle as any)?.registrationNumber || item.driver?.plateNumber;
+
+                    if (plateNumber && vehicleModel) {
+                      return `${plateNumber} • ${vehicleModel}`;
+                    }
+                    if (plateNumber) return plateNumber;
+                    if (vehicleModel) return vehicleModel;
+                    return item.vehicleCategory
+                      ? item.vehicleCategory.charAt(0).toUpperCase() + item.vehicleCategory.slice(1).toLowerCase()
+                      : 'Corporate Vehicle';
+                  })()}
+                </span>
               </div>
 
               {/* Driver Assignment */}
               <div className="departure-card__driver">
-                {item.driver ? (
+                {item.driver && (item.driver.name || item.driver.avatarUrl) ? (
                   <>
-                    <div className="departure-card__driver-icon">
+                    <DriverAvatar avatarUrl={item.driver.avatarUrl} name={item.driver.name} />
+                    <div className="departure-card__driver-info">
+                      <div className="departure-card__driver-name-row">
+                        <span className="departure-card__driver-name">{item.driver.name}</span>
+                        {item.driver.phone && onCallDriver && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onCallDriver(item.driver!.name, item.driver!.phone!);
+                            }}
+                            className="departure-card__driver-call"
+                            title={`Call ${item.driver.name}`}
+                            aria-label={`Call ${item.driver.name}`}
+                          >
+                            <Phone size={12} />
+                          </button>
+                        )}
+                      </div>
+                      {(() => {
+                        const vehicleModel = item.driver.vehicleModel || item.vehicle?.model;
+                        const plateNumber = item.driver.plateNumber || item.vehicle?.plateNumber;
+                        const driverPhone = item.driver.phone;
+                        const driverSubtitle = driverPhone
+                          ? `Chauffeur · ${driverPhone}`
+                          : vehicleModel && plateNumber
+                          ? `${plateNumber} · ${vehicleModel}`
+                          : 'Assigned Driver';
+                        return (
+                          <span className="departure-card__driver-vehicle">
+                            {driverSubtitle}
+                          </span>
+                        );
+                      })()}
+                    </div>
+                  </>
+                ) : isDriverAssignedStatus(item.status) ? (
+                  <>
+                    <div className="departure-card__driver-icon departure-card__driver-icon--assigned">
                       <User size={14} />
                     </div>
                     <div className="departure-card__driver-info">
-                      <span className="departure-card__driver-name">{item.driver.name}</span>
-                      {item.driver.vehicleModel && item.driver.plateNumber && (
-                        <span className="departure-card__driver-vehicle">
-                          {item.driver.vehicleModel} · {item.driver.plateNumber}
-                        </span>
-                      )}
+                      <span className="departure-card__driver-name">Driver Assigned</span>
+                      <span className="departure-card__driver-vehicle text-slate-400">Details arriving shortly</span>
                     </div>
                   </>
                 ) : (

@@ -3,8 +3,7 @@
  * Layer-by-layer SOLID implementation: communicates with backend API endpoint
  * and computes real spending trends from actual company trip requests without dummy mock data.
  */
-import { API_ENDPOINTS } from '../constants/apiEndpoints';
-import { apiClient } from './api/apiClient';
+import { getDashboardAnalyticsApi, type DashboardAnalyticsBucket } from './dashboardService';
 import { getTripRequestsApi, type TripRequestData } from './tripRequestService';
 import type {
   SpendingTimeframe,
@@ -12,6 +11,7 @@ import type {
   SpendingAnalyticsSummary,
   SpendingAnalyticsResponse,
 } from '../types/spendingAnalytics.types';
+import { formatDayMonthYear } from '../utils/spendingFormatters';
 
 /**
  * Builds real date-interval points for the given timeframe,
@@ -257,6 +257,73 @@ export function buildRealSpendingData(
 }
 
 /**
+ * Maps the official backend Dashboard Analytics buckets (from GET /api/v1/company/dashboard/analytics)
+ * into the frontend SpendingAnalyticsResponse structure.
+ *
+ * Backend returns:
+ * - buckets: array of { key, label, startDate, endDate, spending, tripsScheduled, tripsCompleted, avgCostPerTrip }
+ * - spending and avgCostPerTrip are 2-decimal strings (e.g. "0.00")
+ */
+export function mapBucketsToSpendingResponse(
+  timeframe: SpendingTimeframe,
+  buckets: DashboardAnalyticsBucket[] = []
+): SpendingAnalyticsResponse {
+  const points: SpendingDataPoint[] = buckets.map((b) => {
+    const spending = parseFloat(b.spending) || 0;
+    const avgCostPerTrip = parseFloat(b.avgCostPerTrip) || 0;
+    const rawFullDate =
+      b.startDate && b.endDate
+        ? b.startDate === b.endDate
+          ? b.startDate
+          : `${b.startDate} to ${b.endDate}`
+        : b.label;
+    const fullDate = formatDayMonthYear(rawFullDate);
+
+    return {
+      label: b.label,
+      fullDate,
+      spending,
+      tripsScheduled: b.tripsScheduled ?? 0,
+      tripsCompleted: b.tripsCompleted ?? 0,
+      avgCostPerTrip,
+    };
+  });
+
+  const totalSpending = points.reduce((sum, p) => sum + p.spending, 0);
+  const totalTripsScheduled = points.reduce((sum, p) => sum + p.tripsScheduled, 0);
+  const totalTripsCompleted = points.reduce((sum, p) => sum + p.tripsCompleted, 0);
+  const averageCostPerTrip =
+    totalTripsCompleted > 0 ? Math.round(totalSpending / totalTripsCompleted) : 0;
+
+  // Identify peak expenditure interval
+  const peakPoint = points.reduce(
+    (max, p) => (p.spending > max.spending ? p : max),
+    points[0] || { label: 'None', spending: 0 }
+  );
+
+  const summary: SpendingAnalyticsSummary = {
+    totalSpending,
+    totalTripsScheduled,
+    totalTripsCompleted,
+    averageCostPerTrip,
+    trendPercentage: 0,
+    isTrendPositive: false,
+    peakPeriod: {
+      label: peakPoint && peakPoint.spending > 0 ? peakPoint.label : 'None',
+      amount: peakPoint && peakPoint.spending > 0 ? peakPoint.spending : 0,
+    },
+  };
+
+  return {
+    success: true,
+    timeframe,
+    currency: 'INR',
+    points,
+    summary,
+  };
+}
+
+/**
  * Backwards-compatibility alias for tests and consumers
  */
 export const generateDeterministicSpendingData = (timeframe: SpendingTimeframe) =>
@@ -264,36 +331,43 @@ export const generateDeterministicSpendingData = (timeframe: SpendingTimeframe) 
 
 /**
  * Fetches corporate spending and scheduled trip analytics.
- * Checks backend API endpoint first; falls back cleanly to real company trip requests.
+ * 1. Queries the official GET /api/v1/company/dashboard/analytics?period=:period endpoint.
+ * 2. Parses buckets with exact monetary and trip counts.
+ * 3. Falls back gracefully to real company trip requests or clean zero baseline if pending deployment.
  * Completely free of hardcoded dummy data.
  */
 export async function getCompanySpendingAnalyticsApi(
-  timeframe: SpendingTimeframe
+  timeframe: SpendingTimeframe,
+  date?: string
 ): Promise<SpendingAnalyticsResponse> {
-  const url = API_ENDPOINTS.ANALYTICS.SPENDING(timeframe);
-
   try {
-    const json = await apiClient.get<any>(url, {
-      requiresAuth: true,
-      signal: typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(3000) : undefined,
-    });
-
-    if (json && (json.data?.points || json.points)) {
-      const rawPoints = json.data?.points || json.points;
-      const rawSummary = json.data?.summary || json.summary;
+    const res = await getDashboardAnalyticsApi(timeframe, date);
+    if (res?.data?.buckets && Array.isArray(res.data.buckets) && res.data.buckets.length > 0) {
+      return mapBucketsToSpendingResponse(timeframe, res.data.buckets);
+    }
+    // Support alternative backend schema with direct points array
+    if (res?.data?.points && Array.isArray(res.data.points) && res.data.points.length > 0) {
       return {
         success: true,
         timeframe,
-        currency: json.data?.currency || json.currency || 'INR',
-        points: rawPoints,
-        summary: rawSummary,
+        currency: res.data.currency || 'INR',
+        points: res.data.points as SpendingDataPoint[],
+        summary: res.data.summary || {
+          totalSpending: 0,
+          totalTripsScheduled: 0,
+          totalTripsCompleted: 0,
+          averageCostPerTrip: 0,
+          trendPercentage: 0,
+          isTrendPositive: false,
+          peakPeriod: { label: 'None', amount: 0 },
+        },
       };
     }
   } catch {
     // Backend analytics endpoint is pending deployment or unreachable.
   }
 
-  // Derive real analytics from actual corporate trip requests
+  // Derive real analytics from actual corporate trip requests as secondary source
   try {
     const tripRequestsRes = await getTripRequestsApi({ limit: 100 });
     const realTrips = tripRequestsRes.data?.tripRequests || [];

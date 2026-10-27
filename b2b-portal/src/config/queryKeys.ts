@@ -36,6 +36,7 @@ export const QUERY_KEYS = {
       ['analytics', 'spending', timeframe, token] as const,
   },
   dashboard: {
+    counts: (token?: string | null) => ['dashboardCounts', token] as const,
     overview: (token?: string | null) => ['companyDashboard', 'overview', token] as const,
     analytics: (period: string, date?: string, token?: string | null) =>
       ['companyDashboard', 'analytics', period, date, token] as const,

@@ -8,9 +8,10 @@ import type { TransportRequest } from '../components/dashboard/RequestsTable';
  * Shape returned by GET /api/v1/company/badge-counts
  */
 export interface DashboardCountsData {
+  fleetCount: number;
   pendingRequestsCount: number;
   activeTripsCount: number;
-  fleetCount: number;
+  totalRequestsCount?: number;
 }
 
 export interface DashboardCountsResponse {
@@ -18,6 +19,9 @@ export interface DashboardCountsResponse {
   statusCode: number;
   message: string;
   data: DashboardCountsData;
+  meta?: {
+    timestamp: string;
+  };
 }
 
 /**
@@ -57,6 +61,21 @@ export interface DashboardOverviewResponse {
 }
 
 /**
+ * Bucket shape returned by GET /api/v1/company/dashboard/analytics
+ * spending and avgCostPerTrip are two-decimal strings (e.g. "0.00")
+ */
+export interface DashboardAnalyticsBucket {
+  key: string;
+  label: string;
+  startDate: string;
+  endDate: string;
+  spending: string;
+  tripsScheduled: number;
+  tripsCompleted: number;
+  avgCostPerTrip: string;
+}
+
+/**
  * Data shapes for GET /api/v1/company/dashboard/analytics
  */
 export interface DashboardAnalyticsPoint {
@@ -83,14 +102,16 @@ export interface DashboardAnalyticsSummary {
 
 export interface DashboardAnalyticsData {
   period: 'day' | 'week' | 'month' | 'year' | string;
-  timezone: string;
+  date?: string;
+  buckets?: DashboardAnalyticsBucket[];
+  timezone?: string;
   currency?: string;
   range?: {
     start: string;
     end: string;
   };
-  points: DashboardAnalyticsPoint[];
-  summary: DashboardAnalyticsSummary;
+  points?: DashboardAnalyticsPoint[];
+  summary?: DashboardAnalyticsSummary;
 }
 
 export interface DashboardAnalyticsResponse {
@@ -98,6 +119,9 @@ export interface DashboardAnalyticsResponse {
   statusCode?: number;
   message?: string;
   data: DashboardAnalyticsData;
+  meta?: {
+    timestamp: string;
+  };
   timestamp?: string;
 }
 

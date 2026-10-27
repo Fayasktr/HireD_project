@@ -6,7 +6,6 @@ import {
   Check,
   CheckCircle2,
   MapPin,
-  Loader2,
   AlertCircle,
 } from 'lucide-react';
 import { ROUTES } from '../../routes/paths';
@@ -51,6 +50,8 @@ export interface ActiveJourneyItem {
   plateNumber: string;
   pickupLocation: string;
   dropLocation: string;
+  destination?: string;
+  dropAddress?: string;
   estimatedArrival: string;
   distanceLeft: string;
   currentSpeed: string;
@@ -216,8 +217,6 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
       <SectionHeader
         icon={<Car size={18} />}
         title="Live Active Journeys"
-        count={journeys.length}
-        countLabel="Active"
         actionLabel="View all active trips"
         onAction={() => {
           if (onOpenLiveTracking && journeys.length > 0) {
@@ -229,9 +228,67 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
       />
 
       {isLoading ? (
-        <div className="flex h-44 w-full flex-col items-center justify-center gap-2 rounded-xl bg-slate-50/60 text-slate-500">
-          <Loader2 size={24} className="animate-spin text-[#6F2794]" />
-          <p className="text-xs font-medium">Monitoring active journeys in transit...</p>
+        <div className="journey-cards-container">
+          <div className="journey-card pointer-events-none" aria-hidden="true">
+            {/* Identity */}
+            <div className="journey-card__identity">
+              <div className="journey-card__identity-top">
+                <div className="dashboard-shimmer h-4 w-28 rounded" />
+                <div className="dashboard-shimmer h-5 w-24 rounded-full" />
+              </div>
+              <div className="journey-card__vehicle-info mt-1.5 flex items-center gap-2">
+                <div className="dashboard-shimmer h-3.5 w-24 rounded" />
+                <span className="text-slate-300">|</span>
+                <div className="dashboard-shimmer h-3.5 w-20 rounded" />
+              </div>
+            </div>
+
+            {/* Body */}
+            <div className="journey-card__body">
+              <div className="journey-card__route-stepper">
+                <div className="journey-card__route">
+                  <div className="flex items-center gap-2">
+                    <div className="dashboard-shimmer h-3.5 w-3.5 rounded-full shrink-0" />
+                    <div className="dashboard-shimmer h-3.5 w-44 rounded" />
+                  </div>
+                  <div className="h-4 ml-1.5 border-l-2 border-dashed border-slate-200" />
+                  <div className="flex items-center gap-2">
+                    <div className="dashboard-shimmer h-3.5 w-3.5 rounded-full shrink-0" />
+                    <div className="dashboard-shimmer h-3.5 w-40 rounded" />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between mt-3 px-2">
+                  <div className="dashboard-shimmer h-3 w-16 rounded" />
+                  <div className="dashboard-shimmer h-3 w-16 rounded" />
+                  <div className="dashboard-shimmer h-3 w-16 rounded" />
+                  <div className="dashboard-shimmer h-3 w-16 rounded" />
+                </div>
+              </div>
+              <div className="journey-card__metrics">
+                <div className="dashboard-shimmer h-12 w-full rounded-lg" />
+                <div className="dashboard-shimmer h-12 w-full rounded-lg" />
+                <div className="dashboard-shimmer h-12 w-full rounded-lg" />
+              </div>
+            </div>
+
+            {/* Driver Profile Bar */}
+            <div className="driver-profile-bar mt-2 flex items-center justify-between p-3 rounded-xl bg-slate-50">
+              <div className="flex items-center gap-2.5">
+                <div className="dashboard-shimmer h-9 w-9 rounded-full shrink-0" />
+                <div>
+                  <div className="dashboard-shimmer h-3.5 w-28 rounded" />
+                  <div className="dashboard-shimmer h-3 w-36 rounded mt-1.5" />
+                </div>
+              </div>
+              <div className="dashboard-shimmer h-7 w-20 rounded-lg" />
+            </div>
+
+            {/* Footer */}
+            <div className="journey-card__footer mt-3 flex items-center justify-between">
+              <div className="dashboard-shimmer h-9 w-40 rounded-lg" />
+              <div className="dashboard-shimmer h-9 w-24 rounded-lg" />
+            </div>
+          </div>
         </div>
       ) : error ? (
         <div className="flex h-36 w-full flex-col items-center justify-center gap-2 rounded-xl bg-rose-50/40 p-4 text-center text-rose-700 border border-rose-100">
@@ -249,8 +306,20 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
         </div>
       ) : journeys.length === 0 ? (
         <div className="card-section-empty">
-          <Car size={28} className="text-slate-300" />
-          <p className="card-section-empty__text">No active journeys right now</p>
+          <div className="card-section-empty__icon-wrapper">
+            <Car size={22} />
+          </div>
+          <h4 className="card-section-empty__title">No Active Journeys in Transit</h4>
+          <p className="card-section-empty__desc">
+            When a driver begins a scheduled trip, live journey telemetry, transit milestones, and drop-off verification OTP will appear here in real time.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate(ROUTES.BOOK_DRIVER)}
+            className="card-section-empty__cta"
+          >
+            Book a Driver
+          </button>
         </div>
       ) : (
         <div className="journey-cards-container">
@@ -302,7 +371,9 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
                       <MapPin size={14} className="text-[#9D4EDD] shrink-0" />
                       <div className="journey-card__route-text">
                         <span className="journey-card__route-label">Destination</span>
-                        <span className="journey-card__route-name">{journey.dropLocation}</span>
+                        <span className="journey-card__route-name">
+                          {journey.dropLocation || journey.destination || (journey as any).dropAddress || ''}
+                        </span>
                       </div>
                     </div>
                   </div>

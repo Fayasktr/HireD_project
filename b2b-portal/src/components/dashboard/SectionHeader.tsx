@@ -14,7 +14,7 @@ export interface SectionHeaderProps {
 
 /**
  * SectionHeader — Shared header for all three dashboard sections.
- * Displays icon, title, count badge, and optional navigation action.
+ * Displays icon, title, and optional navigation action.
  * Follows SRP: purely presentational, no data fetching or navigation logic.
  */
 export const SectionHeader: React.FC<SectionHeaderProps> = ({

@@ -7,6 +7,7 @@ import {
   buildRealSpendingData,
   generateDeterministicSpendingData,
   getCompanySpendingAnalyticsApi,
+  mapBucketsToSpendingResponse,
 } from '../../services/spendingAnalyticsService';
 import { apiClient } from '../../services/api/apiClient';
 import type { SpendingTimeframe } from '../../types/spendingAnalytics.types';
@@ -219,31 +220,68 @@ export async function runSpendingAnalyticsTests(): Promise<{ allPassed: boolean;
   try {
     const originalGet = apiClient.get;
 
-    // A. Verify server payload mapping
+    // A. Verify official server bucket payload mapping (GET /api/v1/company/dashboard/analytics)
     (apiClient as any).get = async () => ({
       success: true,
+      statusCode: 200,
+      message: 'Dashboard analytics retrieved successfully.',
       data: {
-        points: [
-          { label: 'Day 1', fullDate: '01 Oct 2026', spending: 10000, tripsScheduled: 5, tripsCompleted: 5, avgCostPerTrip: 2000 },
+        period: 'month',
+        date: '2026-10-15',
+        buckets: [
+          {
+            key: '2025-11',
+            label: 'Nov 2025',
+            startDate: '2025-11-01',
+            endDate: '2025-11-30',
+            spending: '12500.50',
+            tripsScheduled: 8,
+            tripsCompleted: 6,
+            avgCostPerTrip: '2083.42',
+          },
+          {
+            key: '2025-12',
+            label: 'Dec 2025',
+            startDate: '2025-12-01',
+            endDate: '2025-12-31',
+            spending: '0.00',
+            tripsScheduled: 0,
+            tripsCompleted: 0,
+            avgCostPerTrip: '0.00',
+          },
         ],
-        summary: {
-          totalSpending: 10000,
-          totalTripsScheduled: 5,
-          totalTripsCompleted: 5,
-          averageCostPerTrip: 2000,
-          trendPercentage: 5,
-          isTrendPositive: true,
-          peakPeriod: { label: 'Day 1', amount: 10000 },
-        },
       },
     });
 
-    const mapped = await getCompanySpendingAnalyticsApi('day');
-    if (mapped.points.length !== 1 || mapped.points[0].spending !== 10000) {
-      throw new Error('Failed to map server response payload');
+    const mapped = await getCompanySpendingAnalyticsApi('month');
+    if (mapped.points.length !== 2 || mapped.points[0].spending !== 12500.5) {
+      throw new Error(`Failed to map official server bucket payload: spending=${mapped.points[0]?.spending}`);
+    }
+    if (mapped.points[1].spending !== 0 || mapped.points[1].tripsScheduled !== 0) {
+      throw new Error('Failed to parse empty bucket properly');
+    }
+    if (mapped.summary.totalSpending !== 12500.5 || mapped.summary.peakPeriod.amount !== 12500.5) {
+      throw new Error(`Summary aggregation error: totalSpending=${mapped.summary.totalSpending}`);
     }
 
-    // B. Verify fallback on network error/unreachable server (returns clean real baseline, no crash)
+    // B. Verify direct mapBucketsToSpendingResponse with empty buckets
+    const emptyMapped = mapBucketsToSpendingResponse('day', [
+      {
+        key: '2026-10-27',
+        label: 'Today',
+        startDate: '2026-10-27',
+        endDate: '2026-10-27',
+        spending: '0.00',
+        tripsScheduled: 0,
+        tripsCompleted: 0,
+        avgCostPerTrip: '0.00',
+      },
+    ]);
+    if (emptyMapped.summary.totalSpending !== 0 || emptyMapped.summary.peakPeriod.label !== 'None') {
+      throw new Error('Empty bucket mapper produced non-zero peak or total');
+    }
+
+    // C. Verify fallback on network error/unreachable server (returns clean real baseline, no crash)
     (apiClient as any).get = async () => {
       throw new Error('Connection refused (mocked network failure)');
     };

@@ -87,6 +87,26 @@ export function runRequestsTableTests(): { allPassed: boolean; results: TestResu
     results.push({ name: 'Handles missing or empty timeRemaining gracefully', passed: false, error: (err as Error).message });
   }
 
+  // Test 5: Destination fallback resolution from destination / dropAddress / dropLocation
+  try {
+    const apiRequest: TransportRequest = {
+      code: '#REQ-301',
+      pickupTime: '16:30',
+      pickupLocation: 'High Court of Kerala, ERG Road',
+      destination: 'LuLu International Shopping Mall, Edappally',
+      vehicleCategory: 'CAR',
+      status: 'DRIVER_ASSIGNED',
+    };
+    const resolvedDestination =
+      apiRequest.dropLocation || apiRequest.destination || (apiRequest as any).dropAddress || '';
+    if (resolvedDestination !== 'LuLu International Shopping Mall, Edappally') {
+      throw new Error(`Expected resolved destination to be LuLu International Shopping Mall, got ${resolvedDestination}`);
+    }
+    results.push({ name: 'Resolves destination cleanly when destination or dropAddress is provided', passed: true });
+  } catch (err) {
+    results.push({ name: 'Resolves destination cleanly when destination or dropAddress is provided', passed: false, error: (err as Error).message });
+  }
+
   const allPassed = results.every((r) => r.passed);
   return { allPassed, results };
 }

@@ -54,6 +54,31 @@ export const SpendingKpiCards: React.FC<SpendingKpiCardsProps> = ({
     ? 'text-[10px] text-emerald-600 font-medium'
     : 'mt-2 text-xs font-semibold text-emerald-600 flex items-center gap-1';
 
+  if (isLoading && !summary) {
+    return (
+      <div
+        data-testid="spending-kpi-cards-loading"
+        aria-label="Loading Corporate Metrics"
+        className={containerClass}
+      >
+        {Array.from({ length: 4 }).map((_, idx) => (
+          <div key={idx} className={cardClass}>
+            <div className={labelClass}>
+              <div className="dashboard-shimmer h-3.5 w-3.5 rounded-full shrink-0" />
+              <div className="dashboard-shimmer h-3 w-24 rounded" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-1.5">
+              <div className="dashboard-shimmer h-6 w-28 rounded sm:h-7" />
+            </div>
+            <div className="mt-2">
+              <div className="dashboard-shimmer h-3 w-20 rounded" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div
       data-testid="spending-kpi-cards"
@@ -73,15 +98,15 @@ export const SpendingKpiCards: React.FC<SpendingKpiCardsProps> = ({
               : formatCurrencyINR(summary?.totalSpending ?? 0)}
           </span>
         </div>
-        <div className={trendClass}>
-          <span>
-            {summary && summary.trendPercentage > 0
-              ? `↑ +${summary.trendPercentage}% vs prior period`
-              : summary && summary.trendPercentage < 0
-              ? `↓ ${summary.trendPercentage}% vs prior period`
-              : '— vs prior period'}
-          </span>
-        </div>
+        {summary && summary.trendPercentage !== 0 ? (
+          <div className={trendClass}>
+            <span>
+              {summary.trendPercentage > 0
+                ? `↑ +${summary.trendPercentage}% vs prior period`
+                : `↓ ${Math.abs(summary.trendPercentage)}% vs prior period`}
+            </span>
+          </div>
+        ) : null}
       </div>
 
       {/* Metric 2: Trips Scheduled */}

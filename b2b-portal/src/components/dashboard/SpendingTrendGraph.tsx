@@ -8,6 +8,7 @@
  * - Open/Closed Principle (OCP): Easily extensible to other timeframes and currencies.
  */
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -24,9 +25,10 @@ import {
   RefreshCw,
   Sparkles,
 } from 'lucide-react';
+import { ROUTES } from '../../routes/paths';
 import { useSpendingAnalytics } from '../../hooks/useSpendingAnalytics';
 import { SpendingKpiCards } from './SpendingKpiCards';
-import { formatCurrencyAxis, formatCurrencyINR } from '../../utils/spendingFormatters';
+import { formatCurrencyAxis, formatCurrencyINR, formatDayMonthYear } from '../../utils/spendingFormatters';
 import type { SpendingTimeframe, SpendingDataPoint } from '../../types/spendingAnalytics.types';
 
 const TIMEFRAME_OPTIONS: { id: SpendingTimeframe; label: string; subtext: string }[] = [
@@ -47,46 +49,35 @@ const CustomSpendingTooltip: React.FC<any> = ({ active, payload, label }) => {
   const point = payload[0]?.payload as SpendingDataPoint;
   if (!point) return null;
 
+  const displayDate = formatDayMonthYear(point.fullDate || label);
+
   return (
     <div
       style={{
-        background: 'linear-gradient(145deg, #2D0B44 0%, #1A0529 100%)',
-        color: '#FFFFFF',
+        background: 'linear-gradient(145deg, #FAF5FF 0%, #F5E8FB 100%)',
+        color: '#1E293B',
         borderRadius: '0.75rem',
         padding: '0.85rem 1.1rem',
-        boxShadow: '0 20px 30px -5px rgba(45, 11, 68, 0.5), 0 8px 12px -6px rgba(45, 11, 68, 0.4), 0 0 0 1px rgba(111, 39, 148, 0.3)',
-        border: '1px solid rgba(147, 51, 234, 0.4)',
+        boxShadow: '0 12px 28px -4px rgba(111, 39, 148, 0.16), 0 4px 12px -2px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(111, 39, 148, 0.12)',
+        border: '1px solid rgba(111, 39, 148, 0.22)',
         fontSize: '0.75rem',
-        minWidth: '13.5rem',
+        minWidth: '14rem',
         zIndex: 50,
       }}
     >
+      {/* Header: Date formatted in Day - Month - Year */}
       <div
         style={{
           fontWeight: 700,
-          color: '#FAF5FF',
-          borderBottom: '1px solid rgba(147, 51, 234, 0.25)',
+          color: '#4A1566',
+          fontSize: '0.8125rem',
+          borderBottom: '1px solid rgba(111, 39, 148, 0.15)',
           paddingBottom: '0.45rem',
           marginBottom: '0.55rem',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
+          letterSpacing: '-0.01em',
         }}
       >
-        <span>{point.fullDate || label}</span>
-        <span
-          style={{
-            fontSize: '0.625rem',
-            padding: '0.15rem 0.45rem',
-            borderRadius: '0.35rem',
-            backgroundColor: 'rgba(111, 39, 148, 0.55)',
-            color: '#E9D5FF',
-            border: '1px solid rgba(168, 85, 247, 0.35)',
-            fontWeight: 600,
-          }}
-        >
-          {point.tripsScheduled > 0 ? 'Recorded' : 'No Activity'}
-        </span>
+        <span>{displayDate}</span>
       </div>
 
       {/* Metric 1: Total Spending / Bills */}
@@ -99,20 +90,20 @@ const CustomSpendingTooltip: React.FC<any> = ({ active, payload, label }) => {
           marginBottom: '0.4rem',
         }}
       >
-        <span style={{ color: '#E9D5FF', display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
+        <span style={{ color: '#475569', display: 'flex', alignItems: 'center', gap: '0.375rem', fontWeight: 500 }}>
           <span
             style={{
               width: '0.5rem',
               height: '0.5rem',
               borderRadius: '9999px',
-              backgroundColor: '#A855F7',
-              boxShadow: '0 0 8px rgba(168, 85, 247, 0.6)',
+              backgroundColor: '#6F2794',
+              boxShadow: '0 0 0 2px rgba(111, 39, 148, 0.2)',
               display: 'inline-block',
             }}
           />
           Billed Spending:
         </span>
-        <strong style={{ color: '#FFFFFF', fontWeight: 700 }}>
+        <strong style={{ color: '#4A1566', fontWeight: 800, fontSize: '0.8125rem' }}>
           {formatCurrencyINR(point.spending)}
         </strong>
       </div>
@@ -127,20 +118,20 @@ const CustomSpendingTooltip: React.FC<any> = ({ active, payload, label }) => {
           marginBottom: '0.4rem',
         }}
       >
-        <span style={{ color: '#BFDBFE', display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
+        <span style={{ color: '#475569', display: 'flex', alignItems: 'center', gap: '0.375rem', fontWeight: 500 }}>
           <span
             style={{
               width: '0.5rem',
               height: '0.5rem',
               borderRadius: '9999px',
-              backgroundColor: '#3B82F6',
-              boxShadow: '0 0 8px rgba(59, 130, 246, 0.6)',
+              backgroundColor: '#2563EB',
+              boxShadow: '0 0 0 2px rgba(37, 99, 235, 0.2)',
               display: 'inline-block',
             }}
           />
           Trips Scheduled:
         </span>
-        <strong style={{ color: '#FFFFFF', fontWeight: 700 }}>
+        <strong style={{ color: '#0F172A', fontWeight: 800, fontSize: '0.8125rem' }}>
           {point.tripsScheduled}
         </strong>
       </div>
@@ -153,14 +144,14 @@ const CustomSpendingTooltip: React.FC<any> = ({ active, payload, label }) => {
           alignItems: 'center',
           gap: '1rem',
           fontSize: '0.6875rem',
-          color: '#DDD6FE',
-          borderTop: '1px dashed rgba(147, 51, 234, 0.25)',
+          color: '#64748B',
+          borderTop: '1px dashed rgba(111, 39, 148, 0.18)',
           paddingTop: '0.4rem',
           marginTop: '0.4rem',
         }}
       >
         <span>Completed Fulfillment:</span>
-        <span style={{ color: '#34D399', fontWeight: 600 }}>
+        <span style={{ color: '#047857', fontWeight: 700 }}>
           {point.tripsCompleted} / {point.tripsScheduled}
         </span>
       </div>
@@ -173,12 +164,12 @@ const CustomSpendingTooltip: React.FC<any> = ({ active, payload, label }) => {
           alignItems: 'center',
           gap: '1rem',
           fontSize: '0.6875rem',
-          color: '#DDD6FE',
+          color: '#64748B',
           marginTop: '0.3rem',
         }}
       >
         <span>Avg Cost per Trip:</span>
-        <span style={{ color: '#FCD34D', fontWeight: 600 }}>
+        <span style={{ color: '#92400E', fontWeight: 700 }}>
           {formatCurrencyINR(point.avgCostPerTrip)}
         </span>
       </div>
@@ -195,6 +186,7 @@ export const SpendingTrendGraph: React.FC<SpendingTrendGraphProps> = ({
   timeframe: propTimeframe,
   onTimeframeChange,
 }) => {
+  const navigate = useNavigate();
   const [internalTimeframe, setInternalTimeframe] = useState<SpendingTimeframe>('day');
   const activeTimeframe = propTimeframe ?? internalTimeframe;
 
@@ -227,10 +219,6 @@ export const SpendingTrendGraph: React.FC<SpendingTrendGraphProps> = ({
             <h2 className="text-sm font-bold tracking-tight text-slate-900 sm:text-base">
               Corporate Spend &amp; Scheduled Trips Overview
             </h2>
-            <span className="hidden items-center gap-1 rounded-full bg-purple-50 px-2 py-0.5 text-[11px] font-semibold text-purple-700 sm:inline-flex">
-              <Sparkles size={11} />
-              Live Ledger Analytics
-            </span>
           </div>
           <p className="mt-1 text-xs text-slate-500">
             Real-time breakdown of trip bills, total expenditure, and passenger dispatch volume.
@@ -277,10 +265,23 @@ export const SpendingTrendGraph: React.FC<SpendingTrendGraphProps> = ({
       {/* 3. Recharts Graph Canvas */}
       <div className="relative mt-2 w-full pt-1">
         {isLoading && points.length === 0 ? (
-          <div className="flex h-72 w-full items-center justify-center rounded-xl bg-slate-50/50">
-            <div className="flex flex-col items-center gap-2 text-slate-400">
-              <RefreshCw size={24} className="animate-spin text-purple-600" />
-              <span className="text-xs font-medium">Loading ledger spending curves...</span>
+          <div className="flex h-72 w-full flex-col justify-between rounded-xl border border-slate-100 bg-slate-50/50 p-4 sm:h-80">
+            <div className="flex items-center justify-between">
+              <div className="dashboard-shimmer h-3.5 w-32 rounded" />
+              <div className="flex items-center gap-3">
+                <div className="dashboard-shimmer h-3 w-24 rounded" />
+                <div className="dashboard-shimmer h-3 w-20 rounded" />
+              </div>
+            </div>
+            <div className="my-auto flex flex-col items-center justify-center gap-2">
+              <RefreshCw size={22} className="animate-spin text-purple-600" />
+              <span className="text-xs font-semibold text-slate-500">Loading ledger spending curves...</span>
+              <span className="text-[11px] text-slate-400">Aggregating trip costs and dispatch volumes</span>
+            </div>
+            <div className="flex items-center justify-between border-t border-slate-200/60 pt-2">
+              {Array.from({ length: 7 }).map((_, idx) => (
+                <div key={idx} className="dashboard-shimmer h-2.5 w-10 rounded" />
+              ))}
             </div>
           </div>
         ) : isError ? (
@@ -419,6 +420,32 @@ export const SpendingTrendGraph: React.FC<SpendingTrendGraphProps> = ({
                 />
               </AreaChart>
             </ResponsiveContainer>
+          </div>
+        )}
+
+        {/* 4. Contextual Empty Banner when all points are zero */}
+        {!isLoading && !isError && summary && summary.totalSpending === 0 && summary.totalTripsScheduled === 0 && (
+          <div className="mt-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl border border-purple-100 bg-purple-50/70 p-3 sm:p-3.5">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-100 text-purple-700 shrink-0">
+                <Sparkles size={16} />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-purple-950">
+                  No spending recorded for this timeframe
+                </p>
+                <p className="text-[11px] text-purple-700/80">
+                  As trips are completed, your operational bills and scheduled dispatch volume curves will automatically appear here.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate(ROUTES.BOOK_DRIVER)}
+              className="shrink-0 rounded-lg bg-[#6F2794] hover:bg-[#5B1F7A] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
+            >
+              Book a Driver
+            </button>
           </div>
         )}
       </div>

@@ -29,3 +29,44 @@ export function formatNumberINR(val: number): string {
   if (typeof val !== 'number' || isNaN(val)) return '0';
   return val.toLocaleString('en-IN');
 }
+
+/**
+ * Formats a date or date-range string into Day-Month-Year (DD-MM-YYYY) format.
+ * Examples:
+ * - "2026-01-01 to 2026-12-31" => "01-01-2026 to 31-12-2026"
+ * - "2026-10-27" => "27-10-2026"
+ * - "2026-10-27T00:00:00.000Z" => "27-10-2026"
+ */
+export function formatDayMonthYear(dateStr: string): string {
+  if (!dateStr) return '';
+
+  if (dateStr.includes(' to ')) {
+    return dateStr
+      .split(' to ')
+      .map((part) => formatDayMonthYear(part.trim()))
+      .join(' to ');
+  }
+
+  if (dateStr.includes(' - ') && /^\d{4}/.test(dateStr)) {
+    return dateStr
+      .split(' - ')
+      .map((part) => formatDayMonthYear(part.trim()))
+      .join(' - ');
+  }
+
+  const isoMatch = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    const [, yyyy, mm, dd] = isoMatch;
+    return `${dd}-${mm}-${yyyy}`;
+  }
+
+  const parsed = new Date(dateStr);
+  if (!isNaN(parsed.getTime())) {
+    const dd = String(parsed.getDate()).padStart(2, '0');
+    const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+    const yyyy = parsed.getFullYear();
+    return `${dd}-${mm}-${yyyy}`;
+  }
+
+  return dateStr;
+}

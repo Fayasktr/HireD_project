@@ -130,7 +130,7 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                       <span className="truncate">{trip.driverName}</span>
                     </div>
                     <span className="font-mono text-text-muted text-xs block mt-0.5">
-                      {trip.driverVehicleNumber || trip.vehicleType}
+                      {trip.driverVehicleNumber || trip.vehicleNumber || trip.vehicleName || trip.vehicleType}
                     </span>
                   </div>
                 ) : (
@@ -139,7 +139,7 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                       Awaiting Driver
                     </span>
                     <span className="text-text-muted text-[11px] block mt-0.5">
-                      Req: {trip.vehicleType}
+                      Req: {trip.vehicleName ? `${trip.vehicleName} (${trip.vehicleType})` : trip.vehicleType}
                     </span>
                   </div>
                 )}

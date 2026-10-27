@@ -8,6 +8,9 @@ import type {
   DriverOnboardingListResponse,
   RejectDocumentInput,
   SuspendDriverInput,
+  BatchReviewSubmitInput,
+  DriverOnboardingDocumentsResponse,
+  BatchReviewResponse,
 } from '../Types'
 
 export function resetDriverTestStore(): void {
@@ -152,6 +155,24 @@ export const driverApi = {
     try {
       const res = await httpClient.post(DRIVER_ENDPOINTS.REACTIVATE_DRIVER(driverId))
       return normalizeDriver(res.data?.data || res.data)
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  getOnboardingDocuments: async (driverId: string): Promise<DriverOnboardingDocumentsResponse> => {
+    try {
+      const res = await httpClient.get(DRIVER_ENDPOINTS.DOCUMENTS(driverId))
+      return res.data?.data || res.data
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  submitBatchReview: async (payload: BatchReviewSubmitInput): Promise<BatchReviewResponse> => {
+    try {
+      const res = await httpClient.post(DRIVER_ENDPOINTS.SUBMIT_REVIEW(payload.driverId), payload)
+      return res.data?.data || res.data
     } catch (err) {
       throw toApiError(err)
     }

@@ -127,6 +127,50 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       })
     })
 
+    it('filters fleet by availability date, excluding off-duty, busy, and suspended drivers', async () => {
+      const user = userEvent.setup()
+      renderApp('/drivers')
+
+      expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
+      expect(screen.getByText('Anjali Nair')).toBeInTheDocument()
+      expect(screen.getByText('Rajesh Varma')).toBeInTheDocument()
+
+      // Select date 2026-10-28 (Sunil is off-duty on 2026-10-28 & 2026-10-29, Rajesh is SUSPENDED)
+      const dateInput = screen.getByLabelText(/Filter by available date/i)
+      await user.type(dateInput, '2026-10-28')
+
+      await waitFor(() => {
+        expect(screen.getByTestId('availability-date-banner')).toBeInTheDocument()
+        expect(screen.getByText('Anjali Nair')).toBeInTheDocument()
+        expect(screen.queryByText('Sunil Kulkarni')).not.toBeInTheDocument()
+        expect(screen.queryByText('Rajesh Varma')).not.toBeInTheDocument()
+      })
+    })
+
+    it('clears date filter and restores all fleet drivers', async () => {
+      const user = userEvent.setup()
+      renderApp('/drivers')
+
+      expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
+
+      const dateInput = screen.getByLabelText(/Filter by available date/i)
+      await user.type(dateInput, '2026-10-28')
+
+      await waitFor(() => {
+        expect(screen.queryByText('Sunil Kulkarni')).not.toBeInTheDocument()
+      })
+
+      // Click reset date button
+      const clearBtn = screen.getByRole('button', { name: /Reset date/i })
+      await user.click(clearBtn)
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('availability-date-banner')).not.toBeInTheDocument()
+        expect(screen.getByText('Sunil Kulkarni')).toBeInTheDocument()
+        expect(screen.getByText('Anjali Nair')).toBeInTheDocument()
+      })
+    })
+
     it('does not open drawer when clicking on the driver card body itself', async () => {
       const user = userEvent.setup()
       renderApp('/drivers')

@@ -17,25 +17,40 @@ import type { ScheduledDeparture } from '../components/dashboard/ScheduleCard';
  * Maps a Recent Transportation Request to a full TransportationRequestItem
  */
 export function mapTransportRequestToItem(req: TransportRequest): TransportationRequestItem {
-  const isReceived = req.status === 'Received';
-  const isAccepted = req.status === 'Accepted';
-  const isCancelled = req.status === 'Cancelled';
+  const upperStatus = (req.status || '').toUpperCase();
+  const isCancelled = upperStatus === 'CANCELLED';
+  const isRejected = upperStatus === 'REJECTED';
+  const isAccepted = upperStatus === 'ACCEPTED';
+  const isReceived = upperStatus === 'RECEIVED';
+  const isDriverAssigned = upperStatus === 'DRIVER_ASSIGNED';
+  const isOngoing = upperStatus === 'ONGOING';
+  const isCompleted = upperStatus === 'COMPLETED';
 
   const normalizedStatus: RequestStatus = isCancelled
     ? 'CANCELLED'
-    : isAccepted
-      ? 'ACCEPTED'
-      : isReceived
-        ? 'RECEIVED'
-        : 'PENDING_REVIEW';
+    : isRejected
+      ? 'REJECTED'
+      : isCompleted
+        ? 'COMPLETED'
+        : isOngoing
+          ? 'ONGOING'
+          : isDriverAssigned
+            ? 'DRIVER_ASSIGNED'
+            : isAccepted
+              ? 'ACCEPTED'
+              : isReceived
+                ? 'RECEIVED'
+                : 'PENDING_REVIEW';
 
-  const statusColor: TransportationRequestItem['statusColor'] = isCancelled
-    ? 'slate'
-    : isAccepted
-      ? 'green'
-      : isReceived
-        ? 'blue'
-        : 'amber';
+  const statusColor: TransportationRequestItem['statusColor'] = isCancelled || isRejected
+    ? 'rose'
+    : isCompleted
+      ? 'purple'
+      : isOngoing || isDriverAssigned || isAccepted
+        ? 'green'
+        : isReceived
+          ? 'blue'
+          : 'amber';
 
   const cleanCode = req.code.replace(/^#/, '');
 
@@ -215,8 +230,9 @@ export function mapActiveJourneyToItem(journey: ActiveJourneyItem): Transportati
  * Maps a Scheduled Departure to a full TransportationRequestItem
  */
 export function mapScheduledDepartureToItem(dep: ScheduledDeparture): TransportationRequestItem {
-  const isAssigned = dep.status === 'DRIVER_ASSIGNED';
-  const isPending = dep.status === 'PENDING_ASSIGNMENT';
+  const upperStatus = (dep.status || '').toUpperCase();
+  const isAssigned = upperStatus === 'DRIVER_ASSIGNED' || upperStatus === 'ASSIGNED';
+  const isPending = upperStatus === 'PENDING_ASSIGNMENT' || upperStatus === 'RECEIVED';
 
   const normalizedStatus: RequestStatus = isAssigned
     ? 'DRIVER_ASSIGNED'

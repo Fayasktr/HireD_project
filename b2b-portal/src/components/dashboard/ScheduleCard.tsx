@@ -4,10 +4,27 @@ import {
   Calendar,
   Car,
   User,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import { ROUTES } from '../../routes/paths';
 import { SectionHeader } from './SectionHeader';
 import { StatusBadge, RouteDisplay, type StatusVariant } from './shared/DashboardPrimitives';
+import { MOCK_SCHEDULED_DEPARTURES } from './__fixtures__/dashboardTestData';
+
+/**
+ * Authoritative trip and order status enums from backend schema:
+ * OrderStatus: DRAFT, RECEIVED, ACCEPTED, DRIVER_ASSIGNED, ONGOING, REJECTED, CANCELLED, COMPLETED
+ * TripStatus: ASSIGNED, DRIVER_REACHED_PICKUP, ONGOING, DRIVER_REACHED_DESTINATION, ISSUE_IN_BETWEEN_TRIP, CLOSED, etc.
+ */
+export type ScheduledDepartureStatus =
+  | 'DRIVER_ASSIGNED'
+  | 'ASSIGNED'
+  | 'ACCEPTED'
+  | 'SCHEDULED'
+  | 'PENDING_ASSIGNMENT'
+  | 'RECEIVED'
+  | string;
 
 export interface ScheduledDeparture {
   id: string;
@@ -26,94 +43,47 @@ export interface ScheduledDeparture {
     vehicleModel?: string;
     plateNumber?: string;
   } | null;
-  status: 'DRIVER_ASSIGNED' | 'PENDING_ASSIGNMENT' | 'SCHEDULED';
+  status: ScheduledDepartureStatus;
   statusLabel: string;
 }
 
 export interface ScheduleCardProps {
+  departures?: ScheduledDeparture[];
+  isLoading?: boolean;
+  error?: string | null;
   onCallDriver?: (name: string, phone: string) => void;
   onViewDetails?: (departure: ScheduledDeparture) => void;
+  onRetry?: () => void;
 }
 
-export const SCHEDULED_DEPARTURES: ScheduledDeparture[] = [
-  {
-    id: 'SCH-001',
-    time: '08:30',
-    timeSub: 'Today',
-    orderCode: 'ORD-261025-0001',
-    vehicleCategory: 'Executive Sedan',
-    pickupLocation: 'HQ Campus, Gate 3',
-    pickupSub: 'Outer Ring Road, Bangalore',
-    dropLocation: 'Whitefield Tech Hub',
-    dropSub: 'Whitefield, Bangalore',
-    driver: {
-      name: 'Rajesh Kumar',
-      phone: '+91 98451 22345',
-      vehicleModel: 'Toyota Innova',
-      plateNumber: 'KA 01 MJ 4920',
-    },
-    status: 'DRIVER_ASSIGNED',
-    statusLabel: 'Driver Assigned',
-  },
-  {
-    id: 'SCH-002',
-    time: '11:00',
-    timeSub: 'Today',
-    orderCode: 'ORD-261025-0002',
-    vehicleCategory: 'Premium SUV',
-    pickupLocation: 'Tech Vista HQ',
-    pickupSub: 'Kadubeesanahalli, Bangalore',
-    dropLocation: 'BLR Airport - Terminal 1',
-    dropSub: 'Devanahalli, Bangalore',
-    driver: null,
-    status: 'PENDING_ASSIGNMENT',
-    statusLabel: 'Pending Assignment',
-  },
-  {
-    id: 'SCH-003',
-    time: '14:30',
-    timeSub: 'Today',
-    orderCode: 'ORD-261025-0003',
-    vehicleCategory: 'Executive Sedan',
-    pickupLocation: 'Main Office',
-    pickupSub: 'Koramangala, Bangalore',
-    dropLocation: 'Central Business District',
-    dropSub: 'MG Road, Bangalore',
-    driver: {
-      name: 'Amit Sharma',
-      phone: '+91 98452 33456',
-      vehicleModel: 'Toyota Camry',
-      plateNumber: 'KA 04 EA 1102',
-    },
-    status: 'DRIVER_ASSIGNED',
-    statusLabel: 'Driver Assigned',
-  },
-  {
-    id: 'SCH-004',
-    time: '18:00',
-    timeSub: 'Today',
-    orderCode: 'ORD-261025-0004',
-    vehicleCategory: 'Premium SUV',
-    pickupLocation: 'HQ Campus, Gate 2',
-    pickupSub: 'Outer Ring Road, Bangalore',
-    dropLocation: 'Kempegowda International',
-    dropSub: 'Devanahalli, Bangalore',
-    driver: null,
-    status: 'SCHEDULED',
-    statusLabel: 'Scheduled',
-  },
-];
+/**
+ * Retained for backwards-compatible test imports.
+ * Production components must receive live records via props.
+ */
+export const SCHEDULED_DEPARTURES = MOCK_SCHEDULED_DEPARTURES;
 
 /** Maps departure status to the shared StatusBadge variant */
-const STATUS_MAP: Record<ScheduledDeparture['status'], StatusVariant> = {
+const STATUS_MAP: Record<string, StatusVariant> = {
+  // Authoritative Prisma TripStatus and OrderStatus enums
   DRIVER_ASSIGNED: 'assigned',
-  PENDING_ASSIGNMENT: 'pending',
+  ASSIGNED: 'assigned',
+  ACCEPTED: 'accepted',
   SCHEDULED: 'scheduled',
+  PENDING_ASSIGNMENT: 'pending',
+  RECEIVED: 'received',
+  ONGOING: 'in-transit',
+  COMPLETED: 'completed',
+  CLOSED: 'completed',
+  CANCELLED: 'cancelled',
 };
 
 export const ScheduleCard: React.FC<ScheduleCardProps> = ({
+  departures = [],
+  isLoading = false,
+  error = null,
   onCallDriver,
   onViewDetails,
+  onRetry,
 }) => {
   const navigate = useNavigate();
 
@@ -136,20 +106,39 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
       <SectionHeader
         icon={<Calendar size={18} />}
         title="Today's Scheduled Departures"
-        count={SCHEDULED_DEPARTURES.length}
+        count={departures.length}
         countLabel="Bookings"
         actionLabel="View all requests"
         onAction={() => navigate(ROUTES.MY_REQUESTS)}
       />
 
-      {SCHEDULED_DEPARTURES.length === 0 ? (
+      {isLoading ? (
+        <div className="flex h-44 w-full flex-col items-center justify-center gap-2 rounded-xl bg-slate-50/60 text-slate-500">
+          <Loader2 size={24} className="animate-spin text-[#6F2794]" />
+          <p className="text-xs font-medium">Checking today's scheduled departures...</p>
+        </div>
+      ) : error ? (
+        <div className="flex h-36 w-full flex-col items-center justify-center gap-2 rounded-xl bg-rose-50/40 p-4 text-center text-rose-700 border border-rose-100">
+          <AlertCircle size={22} className="text-rose-500" />
+          <p className="text-xs font-semibold">{error}</p>
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-1 rounded-lg bg-white px-3 py-1 text-xs font-semibold text-rose-700 shadow-xs border border-rose-200 hover:bg-rose-50 cursor-pointer"
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      ) : departures.length === 0 ? (
         <div className="card-section-empty">
           <Calendar size={28} className="text-slate-300" />
           <p className="card-section-empty__text">No scheduled departures for today</p>
         </div>
       ) : (
         <div className="departure-cards-grid">
-          {SCHEDULED_DEPARTURES.map((item) => (
+          {departures.map((item) => (
             <article
               key={item.id}
               className="departure-card cursor-pointer"
@@ -171,8 +160,8 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
                   <span className="departure-card__time-sub">{item.timeSub}</span>
                 </div>
                 <StatusBadge
-                  status={STATUS_MAP[item.status]}
-                  label={item.statusLabel}
+                  status={STATUS_MAP[item.status] || 'scheduled'}
+                  label={item.statusLabel || item.status}
                 />
               </div>
 

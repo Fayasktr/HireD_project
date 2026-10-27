@@ -3,78 +3,94 @@ import { useNavigate } from 'react-router-dom';
 import {
   Layers,
   Car,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import { ROUTES } from '../../routes/paths';
 import { SectionHeader } from './SectionHeader';
 import { StatusBadge, RouteDisplay, type StatusVariant } from './shared/DashboardPrimitives';
 import { Button } from '../ui';
+import { MOCK_RECENT_REQUESTS } from './__fixtures__/dashboardTestData';
+
+/**
+ * Authoritative OrderStatus Enum values from backend/prisma/schema.prisma:
+ * DRAFT, RECEIVED, ACCEPTED, DRIVER_ASSIGNED, ONGOING, REJECTED, CANCELLED, COMPLETED
+ */
+export type BackendOrderStatus =
+  | 'DRAFT'
+  | 'RECEIVED'
+  | 'ACCEPTED'
+  | 'DRIVER_ASSIGNED'
+  | 'ONGOING'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'COMPLETED'
+  | string;
 
 export interface TransportRequest {
+  id?: string;
   code: string;
   pickupTime: string;
   timeRemaining: string;
   pickupLocation: string;
   dropLocation: string;
   vehicleCategory: string;
-  status: 'Received' | 'Accepted' | 'Pending' | 'Cancelled';
+  status: BackendOrderStatus;
   canCancel?: boolean;
 }
 
 export interface RequestsTableProps {
+  requests?: TransportRequest[];
+  isLoading?: boolean;
+  error?: string | null;
   searchQuery?: string;
   onViewDetails?: (request: TransportRequest) => void;
   onViewAllRequests?: () => void;
+  onRetry?: () => void;
 }
 
-export const RECENT_REQUESTS: TransportRequest[] = [
-  {
-    code: '#REQ-302',
-    pickupTime: 'Today, 16:30',
-    timeRemaining: 'In 1 hr 20 min',
-    pickupLocation: 'HQ Campus, Gate 3',
-    dropLocation: 'Whitefield Tech Hub',
-    vehicleCategory: 'Executive Sedan',
-    status: 'Received',
-    canCancel: true,
-  },
-  {
-    code: '#REQ-301',
-    pickupTime: 'Today, 18:00',
-    timeRemaining: 'In 2 hrs 50 min',
-    pickupLocation: 'Tech Vista HQ',
-    dropLocation: 'BLR Airport - Terminal 1',
-    vehicleCategory: 'Premium SUV',
-    status: 'Accepted',
-    canCancel: false,
-  },
-  {
-    code: '#REQ-298',
-    pickupTime: 'Tomorrow, 08:30',
-    timeRemaining: 'Next Morning',
-    pickupLocation: 'Main Office',
-    dropLocation: 'Central Business District',
-    vehicleCategory: 'Executive Sedan',
-    status: 'Pending',
-    canCancel: false,
-  },
-];
+/**
+ * Retained for backwards-compatible test imports.
+ * Production components must receive live records via props.
+ */
+export const RECENT_REQUESTS = MOCK_RECENT_REQUESTS;
 
-/** Maps request status to the shared StatusBadge variant */
-export const STATUS_MAP: Record<TransportRequest['status'], { variant: StatusVariant; label: string }> = {
+/**
+ * Maps authoritative Prisma OrderStatus enum values to StatusBadge variants and human labels.
+ */
+export const STATUS_MAP: Record<string, { variant: StatusVariant; label: string }> = {
+  // Authoritative Prisma OrderStatus enums
+  DRAFT: { variant: 'pending', label: 'Draft' },
+  RECEIVED: { variant: 'received', label: 'Received' },
+  ACCEPTED: { variant: 'accepted', label: 'Accepted' },
+  DRIVER_ASSIGNED: { variant: 'assigned', label: 'Driver Assigned' },
+  ONGOING: { variant: 'in-transit', label: 'In Transit' },
+  REJECTED: { variant: 'cancelled', label: 'Rejected' },
+  CANCELLED: { variant: 'cancelled', label: 'Cancelled' },
+  COMPLETED: { variant: 'completed', label: 'Completed' },
+  PENDING_REVIEW: { variant: 'pending', label: 'Under Review' },
+
+  // Title-case aliases for resilient legacy/mock fallback support
   Received: { variant: 'received', label: 'Received' },
   Accepted: { variant: 'accepted', label: 'Accepted' },
   Pending: { variant: 'pending', label: 'Pending' },
   Cancelled: { variant: 'cancelled', label: 'Cancelled' },
+  Ongoing: { variant: 'in-transit', label: 'In Transit' },
+  Completed: { variant: 'completed', label: 'Completed' },
 };
 
 export const RequestsTable: React.FC<RequestsTableProps> = ({
+  requests = [],
+  isLoading = false,
+  error = null,
   searchQuery = '',
   onViewDetails,
   onViewAllRequests,
+  onRetry,
 }) => {
   const navigate = useNavigate();
 
-  const filteredRequests = RECENT_REQUESTS.filter((req) => {
+  const filteredRequests = requests.filter((req) => {
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
     return (
@@ -109,8 +125,26 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
         onAction={onViewAllRequests || (() => navigate(ROUTES.MY_REQUESTS))}
       />
 
-      {/* Card Grid */}
-      {filteredRequests.length === 0 ? (
+      {isLoading ? (
+        <div className="flex h-44 w-full flex-col items-center justify-center gap-2 rounded-xl bg-slate-50/60 text-slate-500">
+          <Loader2 size={24} className="animate-spin text-[#6F2794]" />
+          <p className="text-xs font-medium">Fetching recent transport requests...</p>
+        </div>
+      ) : error ? (
+        <div className="flex h-36 w-full flex-col items-center justify-center gap-2 rounded-xl bg-rose-50/40 p-4 text-center text-rose-700 border border-rose-100">
+          <AlertCircle size={22} className="text-rose-500" />
+          <p className="text-xs font-semibold">{error}</p>
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-1 rounded-lg bg-white px-3 py-1 text-xs font-semibold text-rose-700 shadow-xs border border-rose-200 hover:bg-rose-50 cursor-pointer"
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      ) : filteredRequests.length === 0 ? (
         <div className="card-section-empty">
           <Layers size={28} className="text-slate-300" />
           <p className="card-section-empty__text">No recent transportation requests</p>
@@ -118,10 +152,10 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       ) : (
         <div className="request-cards-grid recent-requests-grid">
           {filteredRequests.map((req) => {
-            const statusInfo = STATUS_MAP[req.status];
+            const statusInfo = STATUS_MAP[req.status] || { variant: 'pending', label: req.status };
             return (
               <article
-                key={req.code}
+                key={req.id || req.code}
                 className="request-card recent-request-card cursor-pointer"
                 aria-label={`Transportation Request ${req.code}`}
                 onClick={() => handleViewDetails(req)}

@@ -30,4 +30,14 @@ export const QUERY_KEYS = {
     all: ['activeTrips'] as const,
     byToken: (token?: string | null) => ['activeTrips', token] as const,
   },
+  analytics: {
+    spendingRoot: ['analytics', 'spending'] as const,
+    spending: (timeframe: string, token?: string | null) =>
+      ['analytics', 'spending', timeframe, token] as const,
+  },
+  dashboard: {
+    overview: (token?: string | null) => ['companyDashboard', 'overview', token] as const,
+    analytics: (period: string, date?: string, token?: string | null) =>
+      ['companyDashboard', 'analytics', period, date, token] as const,
+  },
 } as const;

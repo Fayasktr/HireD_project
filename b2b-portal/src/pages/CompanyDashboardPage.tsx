@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useAuthStore } from '../store/useAuthStore';
-import { getCompanyProfileApi } from '../services/authService';
 import { defaultStorageProvider } from '../services/storage/storageProvider';
-import { tokenStorage } from '../services/tokenStorage';
-import { resolveCompanyName } from '../utils/companyName';
+import { useCompanyProfile } from '../hooks/useCompanyProfile';
+import { useVehicleMutations } from '../hooks/useVehicles';
+import { useDashboardOverview } from '../hooks/useDashboardOverview';
 import { useLogout } from '../hooks/useLogout';
 import { ROUTES } from '../routes/paths';
 
@@ -13,7 +11,7 @@ import { ROUTES } from '../routes/paths';
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
 import { DashboardTopbar } from '../components/dashboard/DashboardTopbar';
 import { WelcomeBanner } from '../components/dashboard/WelcomeBanner';
-import { KpiSummaryCards } from '../components/dashboard/KpiSummaryCards';
+import { SpendingTrendGraph } from '../components/dashboard/SpendingTrendGraph';
 import { ActiveJourneysSection } from '../components/dashboard/ActiveJourneysSection';
 import { RequestsTable } from '../components/dashboard/RequestsTable';
 import { ScheduleCard } from '../components/dashboard/ScheduleCard';
@@ -28,10 +26,6 @@ import {
 } from '../utils/dashboardTripMappers';
 import { toast } from '../store/useToastStore';
 import { FleetManagementSection } from '../components/dashboard/FleetManagementSection';
-import {
-  deleteCompanyVehicleApi,
-} from '../services/vehicleService';
-import { QUERY_KEYS } from '../config/queryKeys';
 
 // Dedicated Dashboard Styles
 import '../components/dashboard/dashboard.css';
@@ -40,67 +34,9 @@ import '../components/my-requests/myRequests.css';
 export const CompanyDashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const user = useAuthStore((state) => state.user);
-  const company = useAuthStore((state) => state.company);
-  const accessToken = useAuthStore((state) => state.accessToken);
   const { logout: handleSignOut, isLoggingOut } = useLogout();
-  const queryClient = useQueryClient();
-
-  // Profile Query for live company metadata
-  const profileQuery = useQuery({
-    queryKey: QUERY_KEYS.profile.byToken(accessToken),
-    queryFn: () => getCompanyProfileApi(accessToken!),
-    enabled: Boolean(accessToken),
-    retry: false,
-    staleTime: 60 * 1000,
-    refetchOnWindowFocus: true,
-  });
-
-  const rawProfile = profileQuery.data?.data as any;
-  const liveCompanyName =
-    rawProfile?.company?.companyName ||
-    rawProfile?.companyName;
-
-  const companyName = React.useMemo(() => {
-    return resolveCompanyName(
-      liveCompanyName ||
-      company?.companyName ||
-      user?.companyName
-    );
-  }, [liveCompanyName, company?.companyName, user?.companyName]);
-
-  const userRole = user?.role || 'Transport Admin';
-
-  // Automatically sync resolved real company name to authStore and storage
-  React.useEffect(() => {
-    if (liveCompanyName && typeof liveCompanyName === 'string' && liveCompanyName.trim()) {
-      const resolved = resolveCompanyName(liveCompanyName);
-      if (user?.companyName !== resolved || company?.companyName !== resolved) {
-        const updatedUser = {
-          ...(user || { email: '', role: userRole }),
-          name: resolved,
-          companyName: resolved,
-        };
-        tokenStorage.setUserProfile(updatedUser);
-        tokenStorage.setCompanyDetails({
-          id: rawProfile?.company?.id || company?.id || '',
-          companyName: resolved,
-          contactEmail: rawProfile?.company?.contactEmail || company?.contactEmail || user?.email || '',
-          isActive: true,
-        });
-        useAuthStore.setState((prev) => ({
-          ...prev,
-          user: updatedUser,
-          company: {
-            id: rawProfile?.company?.id || company?.id || '',
-            companyName: resolved,
-            contactEmail: rawProfile?.company?.contactEmail || company?.contactEmail || user?.email || '',
-            isActive: true,
-          },
-        }));
-      }
-    }
-  }, [liveCompanyName, user, company, rawProfile, userRole]);
+  const { companyName, userRole } = useCompanyProfile();
+  const { deleteVehicleMutation } = useVehicleMutations();
 
   // Clean up any legacy fallback data from storage provider
   React.useEffect(() => {
@@ -108,6 +44,19 @@ export const CompanyDashboardPage: React.FC = () => {
       defaultStorageProvider.removeItem('hired_b2b_fleet');
     } catch { }
   }, []);
+
+  // Real-time authoritative dashboard overview (Today's departures, live journeys, recent requests)
+  const {
+    data: overview,
+    isLoading: isOverviewLoading,
+    isError: isOverviewError,
+    error: overviewError,
+    refetch: refetchOverview,
+  } = useDashboardOverview();
+
+  const scheduledDepartures = overview?.scheduledDepartures?.items ?? [];
+  const activeJourneys = overview?.activeJourneys?.items ?? [];
+  const recentTransportRequests = overview?.recentTransportRequests?.items ?? [];
 
   // Interactive UI State (Route-driven tab synchronization)
   const isFleetRoute =
@@ -125,6 +74,10 @@ export const CompanyDashboardPage: React.FC = () => {
   const [activeDrawerRequestId, setActiveDrawerRequestId] = useState<string | null>(null);
   const [helpNoticeModal, setHelpNoticeModal] = useState<boolean>(false);
 
+  // Active tracking journey object for live modal
+  const activeTrackingJourney =
+    activeJourneys.find((j) => j.id === activeTrackingTripId) || null;
+
   const handleAddVehicle = () => {
     // Cache invalidation and refetch is already handled by AddVehicleModal
   };
@@ -133,18 +86,8 @@ export const CompanyDashboardPage: React.FC = () => {
     // Cache invalidation and refetch is already handled by AddVehicleModal
   };
 
-  const handleDeleteVehicle = async (vehicleId: string) => {
-    try {
-      if (accessToken) {
-        await deleteCompanyVehicleApi(vehicleId, accessToken);
-      }
-    } finally {
-      await queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.vehicles.searchRoot,
-        exact: false,
-        refetchType: 'active',
-      });
-    }
+  const handleDeleteVehicle = (vehicleId: string) => {
+    deleteVehicleMutation.mutate(vehicleId);
   };
 
   const handleSelectTab = (tabId: string) => {
@@ -212,22 +155,30 @@ export const CompanyDashboardPage: React.FC = () => {
                 onBookDriverClick={openBookDriverPage}
               />
 
-              {/* 4 KPI Summary Cards */}
-              <KpiSummaryCards />
+              {/* Corporate Spending & Scheduled Trips Analytics Graph with integrated KPI stats cards */}
+              <SpendingTrendGraph />
 
               {/* Main Operational Feed: 1. Today's Schedule, 2. Live Active Journeys, 3. Transportation Requests */}
               <div className="flex flex-col gap-6">
                 {/* 1. Today's Schedule */}
                 <ScheduleCard
+                  departures={scheduledDepartures}
+                  isLoading={isOverviewLoading}
+                  error={isOverviewError ? overviewError?.message || 'Failed to load scheduled departures.' : null}
+                  onRetry={() => refetchOverview()}
                   onCallDriver={(name, phone) => setCallDriverData({ name, phone })}
                   onViewDetails={(dep) => {
-                    setActiveDrawerRequestId(dep.orderCode);
+                    setActiveDrawerRequestId(dep.id || dep.orderCode);
                     setActiveDrawerRequest(mapScheduledDepartureToItem(dep));
                   }}
                 />
 
                 {/* 2. Live Active Journeys */}
                 <ActiveJourneysSection
+                  journeys={activeJourneys}
+                  isLoading={isOverviewLoading}
+                  error={isOverviewError ? overviewError?.message || 'Failed to load active journeys.' : null}
+                  onRetry={() => refetchOverview()}
                   onOpenLiveTracking={(tripId) => setActiveTrackingTripId(tripId)}
                   onCallDriver={(name, phone) => setCallDriverData({ name, phone })}
                   onViewDetails={(journey) => {
@@ -236,11 +187,15 @@ export const CompanyDashboardPage: React.FC = () => {
                   }}
                 />
 
-                {/* 3. Recent Transportation Requests of Today */}
+                {/* 3. Recent Transportation Requests */}
                 <RequestsTable
+                  requests={recentTransportRequests}
+                  isLoading={isOverviewLoading}
+                  error={isOverviewError ? overviewError?.message || 'Failed to load transport requests.' : null}
+                  onRetry={() => refetchOverview()}
                   searchQuery={searchQuery}
                   onViewDetails={(req) => {
-                    setActiveDrawerRequestId(req.code.replace(/^#/, ''));
+                    setActiveDrawerRequestId(req.id || req.code.replace(/^#/, ''));
                     setActiveDrawerRequest(mapTransportRequestToItem(req));
                   }}
                   onViewAllRequests={() => {
@@ -256,6 +211,7 @@ export const CompanyDashboardPage: React.FC = () => {
       {/* Modals & Overlays */}
       <LiveTrackingModal
         tripId={activeTrackingTripId}
+        journey={activeTrackingJourney}
         onClose={() => setActiveTrackingTripId(null)}
         onCallDriver={(name, phone) => {
           setActiveTrackingTripId(null);

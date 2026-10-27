@@ -58,6 +58,34 @@ abstract class DriverProfileRemoteDataSource {
     required String accessToken,
     required String objectKey,
   });
+
+  Future<void> sendEmailUpdateOtp({
+    required String accessToken,
+    required String email,
+  });
+
+  Future<void> verifyEmailUpdateOtp({
+    required String accessToken,
+    required String email,
+    required String otp,
+  });
+
+  Future<void> sendPhoneUpdateOtp({
+    required String accessToken,
+    required String phone,
+  });
+
+  Future<void> verifyPhoneUpdateOtp({
+    required String accessToken,
+    required String phone,
+    required String otp,
+  });
+
+  Future<void> changePassword({
+    required String accessToken,
+    required String currentPassword,
+    required String newPassword,
+  });
 }
 
 class DriverProfileRemoteDataSourceImpl
@@ -218,6 +246,82 @@ class DriverProfileRemoteDataSourceImpl
       throw const ServerException('Profile picture URL missing from response');
     }
     return url;
+  }
+
+  @override
+  Future<void> sendEmailUpdateOtp({
+    required String accessToken,
+    required String email,
+  }) async {
+    await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverEmailSendOtp,
+      accessToken: accessToken,
+      body: {'email': email},
+      fallbackMessage: 'Failed to send email OTP',
+    );
+  }
+
+  @override
+  Future<void> verifyEmailUpdateOtp({
+    required String accessToken,
+    required String email,
+    required String otp,
+  }) async {
+    await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverEmailVerifyOtp,
+      accessToken: accessToken,
+      body: {'email': email, 'otp': otp},
+      fallbackMessage: 'Failed to verify email OTP',
+    );
+  }
+
+  @override
+  Future<void> sendPhoneUpdateOtp({
+    required String accessToken,
+    required String phone,
+  }) async {
+    await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverPhoneSendOtp,
+      accessToken: accessToken,
+      body: {'phone': phone},
+      fallbackMessage: 'Failed to send phone OTP',
+    );
+  }
+
+  @override
+  Future<void> verifyPhoneUpdateOtp({
+    required String accessToken,
+    required String phone,
+    required String otp,
+  }) async {
+    await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverPhoneVerifyOtp,
+      accessToken: accessToken,
+      body: {'phone': phone, 'otp': otp},
+      fallbackMessage: 'Failed to verify phone OTP',
+    );
+  }
+
+  @override
+  Future<void> changePassword({
+    required String accessToken,
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverChangePassword,
+      accessToken: accessToken,
+      body: {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      },
+      fallbackMessage: 'Failed to change password',
+    );
   }
 
   Future<Map<String, dynamic>> _sendJson({

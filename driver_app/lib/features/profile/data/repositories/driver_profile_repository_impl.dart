@@ -214,6 +214,132 @@ class DriverProfileRepositoryImpl implements DriverProfileRepository {
     }
   }
 
+  @override
+  Future<Either<Failure, Unit>> sendEmailUpdateOtp(String email) async {
+    try {
+      final accessToken = await _requireAccessToken();
+      await remote.sendEmailUpdateOtp(
+        accessToken: accessToken,
+        email: email,
+      );
+      return const Right(unit);
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on NotFoundException catch (e) {
+      return Left(NotFoundFailure(e.message));
+    } on ConflictException catch (e) {
+      return Left(ConflictFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, Unit>> verifyEmailUpdateOtp({
+    required String email,
+    required String otp,
+  }) async {
+    try {
+      final accessToken = await _requireAccessToken();
+      await remote.verifyEmailUpdateOtp(
+        accessToken: accessToken,
+        email: email,
+        otp: otp,
+      );
+      return const Right(unit);
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on NotFoundException catch (e) {
+      return Left(NotFoundFailure(e.message));
+    } on ConflictException catch (e) {
+      return Left(ConflictFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, Unit>> sendPhoneUpdateOtp(String phone) async {
+    try {
+      final accessToken = await _requireAccessToken();
+      await remote.sendPhoneUpdateOtp(
+        accessToken: accessToken,
+        phone: phone,
+      );
+      return const Right(unit);
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on ConflictException catch (e) {
+      return Left(ConflictFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, Unit>> verifyPhoneUpdateOtp({
+    required String phone,
+    required String otp,
+  }) async {
+    try {
+      final accessToken = await _requireAccessToken();
+      await remote.verifyPhoneUpdateOtp(
+        accessToken: accessToken,
+        phone: phone,
+        otp: otp,
+      );
+      return const Right(unit);
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on ConflictException catch (e) {
+      return Left(ConflictFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, Unit>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    try {
+      final accessToken = await _requireAccessToken();
+      await remote.changePassword(
+        accessToken: accessToken,
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+      return const Right(unit);
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on ConflictException catch (e) {
+      return Left(ConflictFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
   Future<String> _requireAccessToken() async {
     final token = await tokens.readAccessToken();
     if (token == null || token.isEmpty) {

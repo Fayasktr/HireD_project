@@ -7,6 +7,7 @@ import {
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
 import { OrdersMetricsCards } from '@/Features/Orders/Components/OrdersMetricsCards'
+import { OrderTrendsGraph } from '@/Features/Orders/Components/OrderTrendsGraph'
 import { OrdersTable } from '@/Features/Orders/Components/OrdersTable'
 import { OrderDetailDrawer } from '@/Features/Orders/Components/OrderDetailDrawer'
 import { AcceptOrderModal } from '@/Features/Orders/Components/AcceptOrderModal'
@@ -77,6 +78,9 @@ export const OrdersPage: React.FC = () => {
 
       {/* Metrics Summary Cards */}
       <OrdersMetricsCards summary={summary} />
+
+      {/* Orders Intake & Fulfillment Trends Chart with Stats Cards */}
+      <OrderTrendsGraph />
 
       {/* Search & Filter Controls Card */}
       <div className="bg-surface rounded-2xl border border-border p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xs">

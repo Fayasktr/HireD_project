@@ -9,6 +9,7 @@ import type {
   RejectOrderInput,
   DispatchOrderInput,
   ReassignDriverInput,
+  OrderAnalyticsTimeframe,
 } from '@/Features/Orders/Types'
 
 export const ORDER_QUERY_KEYS = {
@@ -18,6 +19,7 @@ export const ORDER_QUERY_KEYS = {
   details: () => [...ORDER_QUERY_KEYS.all, 'detail'] as const,
   detail: (id: string) => [...ORDER_QUERY_KEYS.details(), id] as const,
   drivers: () => [...ORDER_QUERY_KEYS.all, 'drivers'] as const,
+  analytics: (timeframe?: OrderAnalyticsTimeframe) => [...ORDER_QUERY_KEYS.all, 'analytics', timeframe] as const,
 }
 
 export function useOrders(params?: OrderListParams) {
@@ -40,6 +42,14 @@ export function useSuggestedDrivers() {
   return useQuery({
     queryKey: ORDER_QUERY_KEYS.drivers(),
     queryFn: () => orderApi.getSuggestedDrivers(),
+  })
+}
+
+export function useOrderAnalytics(timeframe: OrderAnalyticsTimeframe = 'WEEK') {
+  return useQuery({
+    queryKey: ORDER_QUERY_KEYS.analytics(timeframe),
+    queryFn: () => orderApi.getOrderAnalytics(timeframe),
+    staleTime: 60 * 1000,
   })
 }
 

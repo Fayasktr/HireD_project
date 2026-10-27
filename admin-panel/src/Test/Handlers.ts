@@ -22,6 +22,8 @@ import {
   REFERENCE_ORDERS_SUMMARY,
   REFERENCE_DRIVER_WORK_ACTIVITY,
 } from '@/Features/Reports/Api/ReferenceReports'
+import { getMockOrderAnalytics } from '@/Test/Fixtures/ReferenceOrderAnalytics'
+import type { OrderAnalyticsTimeframe } from '@/Features/Orders/Types'
 import { isVehicleTypeMatching } from '@/Features/Trips/Utils/DriverEligibility'
 import type { Driver, DriverDocumentStatus } from '@/Features/Drivers/Types'
 import type { Company, UpdateCompanyPayload, UpdateCompanyStatusPayload, ScheduleCommissionPayload } from '@/Features/B2B/Types'
@@ -576,6 +578,18 @@ export const handlers = [
         pagination: { page: 1, limit: filtered.length, total: filtered.length, totalPages: 1 },
         summary,
       },
+    })
+  }),
+
+  http.get('/api/v1/admin/orders/analytics', ({ request }) => {
+    const url = new URL(request.url)
+    const timeframeParam = (url.searchParams.get('timeframe') || 'WEEK').toUpperCase() as OrderAnalyticsTimeframe
+    const validTimeframes: OrderAnalyticsTimeframe[] = ['DAY', 'WEEK', 'MONTH', 'YEAR']
+    const timeframe = validTimeframes.includes(timeframeParam) ? timeframeParam : 'WEEK'
+    const data = getMockOrderAnalytics(timeframe)
+    return HttpResponse.json({
+      status: 'success',
+      data,
     })
   }),
 

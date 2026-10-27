@@ -247,3 +247,5 @@ export interface ReassignedTripResult {
   reassignmentReason: string
   reassignedAt: string
 }
+
+export * from './analytics.types'

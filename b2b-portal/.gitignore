@@ -23,7 +23,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-SOLID_RULES.md
+RULES.md
 
 # Testing and scratch artifacts
 test-screenshots/

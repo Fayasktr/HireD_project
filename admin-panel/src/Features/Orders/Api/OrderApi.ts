@@ -19,6 +19,8 @@ import type {
   RejectedOrderResult,
   DispatchOrderResult,
   ReassignedTripResult,
+  OrderAnalyticsResponse,
+  OrderAnalyticsTimeframe,
 } from '@/Features/Orders/Types'
 
 interface RawOrderDto {
@@ -405,6 +407,16 @@ export const orderApi = {
       }))
     } catch {
       return []
+    }
+  },
+
+  getOrderAnalytics: async (timeframe: OrderAnalyticsTimeframe = 'WEEK'): Promise<OrderAnalyticsResponse> => {
+    try {
+      const res = await httpClient.get(ORDER_ENDPOINTS.ANALYTICS, { params: { timeframe } })
+      const data = res.data?.data || res.data
+      return data as OrderAnalyticsResponse
+    } catch (err) {
+      throw toApiError(err)
     }
   },
 }

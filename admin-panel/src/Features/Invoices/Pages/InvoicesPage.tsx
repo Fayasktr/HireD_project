@@ -38,23 +38,12 @@ export function InvoicesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-text">
-              Invoices & Statements Desk
-            </h1>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase tracking-wider">
-              Two-Person Rule
-            </span>
-          </div>
-          <p className="text-sm text-text-muted mt-1">
-            Audit, verify, and publish consolidated month-end freight statements for B2B logistics partners.
-          </p>
-        </div>
+      {/* Action Controls Header */}
+      <div className="flex items-center justify-between gap-4">
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase tracking-wider">
+          Two-Person Rule
+        </span>
 
-        {/* Action Controls */}
         <div className="flex items-center gap-2.5">
           <Button
             variant="secondary"

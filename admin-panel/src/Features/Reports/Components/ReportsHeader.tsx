@@ -38,18 +38,10 @@ export function ReportsHeader({
   return (
     <div className="flex flex-col gap-4 bg-surface p-4 rounded-2xl border border-border">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-text">
-              Operational Reports & Analytics
-            </h1>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 uppercase tracking-wider">
-              PRD A-13
-            </span>
-          </div>
-          <p className="text-sm text-text-muted mt-1">
-            Real-time fleet telemetry, SLA compliance, channel intake attribution, driver settlements, and billing discrepancies.
-          </p>
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 uppercase tracking-wider">
+            PRD A-13
+          </span>
         </div>
 
         <div className="flex items-center gap-2.5 self-start sm:self-auto">

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Radio } from 'lucide-react'
 import { useLiveTrips } from '../Hooks/UseTelemetryQueries'
 import { LiveTelemetryMetricsCards } from '../Components/LiveTelemetryMetricsCards'
 import { LiveTelemetryFilters } from '../Components/LiveTelemetryFilters'
@@ -44,22 +43,10 @@ export function LiveMonitorPage() {
   }
 
   return (
-    <div className="p-6 sm:p-8 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <Radio className="w-6 h-6 text-primary animate-pulse" />
-            <h1 className="text-xl font-bold text-text">
-              Live Fleet Telemetry & Tracking Desk
-            </h1>
-          </div>
-          <p className="text-xs text-text-muted mt-1">
-            Real-time GPS coordinate stream, dynamic delay status alerts, and en-route emergency concerns (Epic 09).
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 text-xs font-semibold self-start sm:self-auto">
+    <div className="space-y-6">
+      {/* Live Stream Status Badge */}
+      <div className="flex items-center justify-end">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 text-xs font-semibold">
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
           <span>Real-time GPS Stream Active</span>
         </div>

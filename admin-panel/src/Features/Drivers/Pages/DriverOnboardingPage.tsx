@@ -1,7 +1,6 @@
 import React, { useState } from 'react'
 import { Search } from 'lucide-react'
 import { Input } from '@/Components/Ui/Input'
-import { DriverOnboardingMetricsCards } from '../Components/DriverOnboardingMetricsCards'
 import { DriverOnboardingTable } from '../Components/DriverOnboardingTable'
 import { DriverOnboardingDrawer } from '../Components/DriverOnboardingDrawer'
 import { useOnboardingApplications } from '../Hooks/UseDriverQueries'
@@ -20,13 +19,6 @@ export const DriverOnboardingPage: React.FC = () => {
 
   const applications = data?.items || []
   const activeDriver = applications.find((d) => d.id === selectedDriver?.id) || selectedDriver
-  const summary = data?.summary || {
-    totalOnboarding: 0,
-    pendingReview: 0,
-    pendingOnboarding: 0,
-    correctionsNeeded: 0,
-    activatedCount: 0,
-  }
 
   const handleSelectDriver = (driver: Driver) => {
     setSelectedDriver(driver)
@@ -45,18 +37,7 @@ export const DriverOnboardingPage: React.FC = () => {
   ]
 
   return (
-    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-8">
-      {/* Page Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-text">Driver Onboarding Desk</h1>
-        <p className="text-xs text-text-muted mt-1">
-          Review KYC document submissions, verify vehicle registrations, and approve driver partners into active fleet service.
-        </p>
-      </div>
-
-      {/* KPI Metrics */}
-      <DriverOnboardingMetricsCards summary={summary} />
-
+    <div className="space-y-6">
       {/* Filter Tabs & Search Bar */}
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface p-3.5 rounded-2xl border border-border shadow-2xs">

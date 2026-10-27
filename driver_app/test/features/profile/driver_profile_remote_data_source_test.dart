@@ -52,9 +52,37 @@ void main() {
       expect(info.driverCode, 'DRV-1001');
       expect(info.fullName, 'Anjali Nair');
       expect(info.email, 'anjali@example.com');
+      expect(info.emailVerified, isFalse);
       expect(info.status, DriverAccountStatus.active);
       expect(captured!.url.path, endsWith('/driver/me/personal-info'));
       expect(captured!.headers['Authorization'], 'Bearer token-1');
+    });
+
+    test('should parse emailVerified when present', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'data': {
+              'id': 'id-1',
+              'driverCode': 'DRV-1',
+              'fullName': 'Test',
+              'email': 'test@example.com',
+              'emailVerified': true,
+              'phone': '+910000000000',
+              'status': 'ACTIVE',
+              'createdAt': '2026-10-01T08:00:00.000Z',
+              'updatedAt': '2026-10-01T08:00:00.000Z',
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      final info = await DriverProfileRemoteDataSourceImpl(client: client)
+          .getPersonalInfo(accessToken: 't');
+
+      expect(info.emailVerified, isTrue);
     });
 
     test('should allow null email', () async {

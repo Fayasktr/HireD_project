@@ -129,6 +129,61 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
     return uploadProfilePictureResult;
   }
 
+  Either<Failure, Unit> sendEmailOtpResult = const Right(unit);
+  Either<Failure, Unit> verifyEmailOtpResult = const Right(unit);
+  Either<Failure, Unit> sendPhoneOtpResult = const Right(unit);
+  Either<Failure, Unit> verifyPhoneOtpResult = const Right(unit);
+  int sendEmailOtpCalls = 0;
+  int verifyEmailOtpCalls = 0;
+  String? lastEmailOtpEmail;
+  String? lastVerifyEmailOtp;
+
+  @override
+  Future<Either<Failure, Unit>> sendEmailUpdateOtp(String email) async {
+    sendEmailOtpCalls++;
+    lastEmailOtpEmail = email;
+    await _wait();
+    return sendEmailOtpResult;
+  }
+
+  @override
+  Future<Either<Failure, Unit>> verifyEmailUpdateOtp({
+    required String email,
+    required String otp,
+  }) async {
+    verifyEmailOtpCalls++;
+    lastEmailOtpEmail = email;
+    lastVerifyEmailOtp = otp;
+    await _wait();
+    return verifyEmailOtpResult;
+  }
+
+  @override
+  Future<Either<Failure, Unit>> sendPhoneUpdateOtp(String phone) async {
+    await _wait();
+    return sendPhoneOtpResult;
+  }
+
+  @override
+  Future<Either<Failure, Unit>> verifyPhoneUpdateOtp({
+    required String phone,
+    required String otp,
+  }) async {
+    await _wait();
+    return verifyPhoneOtpResult;
+  }
+
+  Either<Failure, Unit> changePasswordResult = const Right(unit);
+
+  @override
+  Future<Either<Failure, Unit>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _wait();
+    return changePasswordResult;
+  }
+
   Future<void> _wait() async {
     final g = gate;
     if (g != null) await g();
@@ -321,6 +376,54 @@ class FakeDriverProfileRemoteDataSource
     lastObjectKey = objectKey;
     _throwIfNeeded();
     return completedProfileImageUrl;
+  }
+
+  @override
+  Future<void> sendEmailUpdateOtp({
+    required String accessToken,
+    required String email,
+  }) async {
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
+  }
+
+  @override
+  Future<void> verifyEmailUpdateOtp({
+    required String accessToken,
+    required String email,
+    required String otp,
+  }) async {
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
+  }
+
+  @override
+  Future<void> sendPhoneUpdateOtp({
+    required String accessToken,
+    required String phone,
+  }) async {
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
+  }
+
+  @override
+  Future<void> verifyPhoneUpdateOtp({
+    required String accessToken,
+    required String phone,
+    required String otp,
+  }) async {
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
+  }
+
+  @override
+  Future<void> changePassword({
+    required String accessToken,
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
   }
 
   void _throwIfNeeded() {

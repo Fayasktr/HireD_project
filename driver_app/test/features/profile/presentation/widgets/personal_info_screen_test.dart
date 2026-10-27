@@ -2,9 +2,12 @@ import 'dart:async';
 
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_personal_info.dart';
+import 'package:driver_app/features/profile/domain/usecases/update_driver_contact.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/controllers/personal_info_controller.dart';
+import 'package:driver_app/features/profile/presentation/pages/edit_email_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/personal_info_screen.dart';
+import 'package:driver_app/features/profile/presentation/pages/verify_contact_otp_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -15,10 +18,12 @@ import '../../fixtures.dart';
 void main() {
   late FakeDriverProfileRepository repository;
   late PersonalInfoController controller;
+  late UpdateDriverContact updateContact;
 
   setUp(() {
     repository = FakeDriverProfileRepository();
     controller = PersonalInfoController(GetDriverPersonalInfo(repository));
+    updateContact = UpdateDriverContact(repository);
   });
 
   tearDown(() => controller.dispose());
@@ -32,6 +37,7 @@ void main() {
         home: PersonalInfoScreen(
           controller: controller,
           profileImageUrl: profileImageUrl,
+          updateContact: updateContact,
         ),
       ),
     );
@@ -71,7 +77,23 @@ void main() {
       expect(find.text(ProfileStrings.labelEmail), findsOneWidget);
       expect(find.text(ProfileStrings.labelPhone), findsOneWidget);
       expect(find.text(ProfileStrings.labelMemberSince), findsOneWidget);
+      expect(find.text(ProfileStrings.labelPassword), findsOneWidget);
+      expect(find.text(ProfileStrings.passwordMasked), findsOneWidget);
+      expect(find.text(ProfileStrings.emailUnverifiedBadge), findsOneWidget);
+      expect(find.text(ProfileStrings.verifyEmailCta), findsOneWidget);
       expect(find.text(ProfileStrings.editProfilePhoto), findsNothing);
+    });
+
+    testWidgets('should show Verified badge when emailVerified is true',
+        (tester) async {
+      repository.personalInfoResult =
+          Right(samplePersonalInfo(emailVerified: true));
+
+      await pumpScreen(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text(ProfileStrings.emailVerifiedBadge), findsOneWidget);
+      expect(find.text(ProfileStrings.verifyEmailCta), findsNothing);
     });
 
     testWidgets('should show Not provided when email is null', (tester) async {
@@ -82,6 +104,67 @@ void main() {
 
       expect(find.text(ProfileStrings.notProvided), findsWidgets);
       expect(find.text('anjali@example.com'), findsNothing);
+      expect(find.text(ProfileStrings.emailUnverifiedBadge), findsNothing);
+      expect(find.text(ProfileStrings.verifyEmailCta), findsOneWidget);
+    });
+
+    testWidgets('should open verify dialog then send OTP to current email',
+        (tester) async {
+      await pumpScreen(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(ProfileStrings.verifyEmailCta));
+      await tester.pumpAndSettle();
+
+      expect(find.text(ProfileStrings.verifyEmailDialogTitle), findsOneWidget);
+      expect(
+        find.text(ProfileStrings.verifyEmailDialogBody('anjali@example.com')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text(ProfileStrings.verifyEmailSendCta));
+      // OTP screen starts a resend timer — avoid pumpAndSettle.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(repository.sendEmailOtpCalls, 1);
+      expect(repository.lastEmailOtpEmail, 'anjali@example.com');
+      expect(find.byType(VerifyContactOtpScreen), findsOneWidget);
+    });
+
+    testWidgets('should open edit email when Change is chosen in verify dialog',
+        (tester) async {
+      await pumpScreen(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(ProfileStrings.verifyEmailCta));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(ProfileStrings.verifyEmailChangeCta));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EditEmailScreen), findsOneWidget);
+      expect(repository.sendEmailOtpCalls, 0);
+    });
+
+    testWidgets('should show send-OTP error from API without leaving screen',
+        (tester) async {
+      repository.sendEmailOtpResult =
+          const Left(ConflictFailure('A driver with this email already exists'));
+
+      await pumpScreen(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(ProfileStrings.verifyEmailCta));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(ProfileStrings.verifyEmailSendCta));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('A driver with this email already exists'),
+        findsOneWidget,
+      );
+      expect(find.byType(VerifyContactOtpScreen), findsNothing);
+      expect(find.text(ProfileStrings.personalInfoTitle), findsOneWidget);
     });
 
     testWidgets('should show no-internet state with retry when offline',

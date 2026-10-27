@@ -26,14 +26,9 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border">
       {/* Title & Subtitle */}
       <div>
-        <div className="flex items-center gap-2.5">
-          <h1 className="text-2xl font-bold tracking-tight text-text">Dashboard</h1>
-          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 uppercase tracking-wide">
-            Live Telemetry
-          </span>
-        </div>
+        <h1 className="text-2xl font-bold tracking-tight text-text">Dashboard</h1>
         <p className="text-xs text-text-muted mt-1">
-          Real-time order throughput, platform revenue metrics, and enterprise fleet tracking.
+          Real-time order throughput, platform revenue metrics, and corporate account analytics.
         </p>
       </div>
 

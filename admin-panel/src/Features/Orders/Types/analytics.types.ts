@@ -1,5 +1,12 @@
 export type OrderAnalyticsTimeframe = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR'
 
+export interface OrderAnalyticsQueryParams {
+  timeframe?: OrderAnalyticsTimeframe
+  companyId?: string
+  startDate?: string
+  endDate?: string
+}
+
 export interface OrderAnalyticsPoint {
   label: string
   timestamp: string

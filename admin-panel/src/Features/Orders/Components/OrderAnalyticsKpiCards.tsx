@@ -22,20 +22,14 @@ export const OrderAnalyticsKpiCards: React.FC<OrderAnalyticsKpiCardsProps> = ({
       className="my-3 grid grid-cols-2 gap-3 sm:grid-cols-4 w-full"
     >
       {/* Metric 1: Pending Orders */}
-      <div className={`rounded-xl border p-3 sm:p-3.5 transition-all duration-200 ${
-        isError && !summary
-          ? 'border-rose-200/70 bg-rose-50/20'
-          : 'border-slate-200/90 bg-slate-50/80 hover:border-amber-300 hover:bg-amber-50/20'
-      }`}>
+      <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-3 sm:p-3.5 transition-all duration-200 hover:border-amber-300 hover:bg-amber-50/20">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
             <Clock size={13} className="text-amber-500 shrink-0" />
             <span>Pending Orders</span>
           </div>
-          <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
-            isError && !summary ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'
-          }`}>
-            {isError && !summary ? 'Sync Error' : 'Pending'}
+          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800">
+            Pending
           </span>
         </div>
         <div className="mt-2 flex items-baseline gap-1.5">
@@ -46,7 +40,7 @@ export const OrderAnalyticsKpiCards: React.FC<OrderAnalyticsKpiCardsProps> = ({
         </div>
         <div className="mt-1 text-[10px] font-medium text-slate-500 truncate">
           {isError && !summary ? (
-            <span className="text-rose-600">Unavailable</span>
+            <span className="text-slate-400">Unavailable</span>
           ) : (
             'Awaiting intake & triage'
           )}
@@ -54,20 +48,14 @@ export const OrderAnalyticsKpiCards: React.FC<OrderAnalyticsKpiCardsProps> = ({
       </div>
 
       {/* Metric 2: Confirmed Orders */}
-      <div className={`rounded-xl border p-3 sm:p-3.5 transition-all duration-200 ${
-        isError && !summary
-          ? 'border-rose-200/70 bg-rose-50/20'
-          : 'border-slate-200/90 bg-slate-50/80 hover:border-purple-300 hover:bg-purple-50/20'
-      }`}>
+      <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-3 sm:p-3.5 transition-all duration-200 hover:border-purple-300 hover:bg-purple-50/20">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
             <CheckCircle2 size={13} className="text-[#6F2794] shrink-0" />
             <span>Confirmed Orders</span>
           </div>
-          <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
-            isError && !summary ? 'bg-rose-100 text-rose-700' : 'bg-purple-100 text-purple-800'
-          }`}>
-            {isError && !summary ? 'Sync Error' : 'Approved'}
+          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-purple-100 text-purple-800">
+            Approved
           </span>
         </div>
         <div className="mt-2 flex items-baseline gap-1.5">
@@ -78,7 +66,7 @@ export const OrderAnalyticsKpiCards: React.FC<OrderAnalyticsKpiCardsProps> = ({
         </div>
         <div className="mt-1 text-[10px] font-medium text-purple-700 font-semibold truncate">
           {isError && !summary ? (
-            <span className="text-rose-600 font-normal">Unavailable</span>
+            <span className="text-slate-400 font-normal">Unavailable</span>
           ) : summary && summary.trendPercentage > 0 ? (
             `↑ +${summary.trendPercentage}% volume surge`
           ) : (
@@ -88,20 +76,14 @@ export const OrderAnalyticsKpiCards: React.FC<OrderAnalyticsKpiCardsProps> = ({
       </div>
 
       {/* Metric 3: Completed Orders */}
-      <div className={`rounded-xl border p-3 sm:p-3.5 transition-all duration-200 ${
-        isError && !summary
-          ? 'border-rose-200/70 bg-rose-50/20'
-          : 'border-slate-200/90 bg-slate-50/80 hover:border-emerald-300 hover:bg-emerald-50/20'
-      }`}>
+      <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-3 sm:p-3.5 transition-all duration-200 hover:border-emerald-300 hover:bg-emerald-50/20">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
             <CheckCheck size={13} className="text-emerald-600 shrink-0" />
             <span>Completed Orders</span>
           </div>
-          <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
-            isError && !summary ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'
-          }`}>
-            {isError && !summary ? 'Sync Error' : 'Fulfilled'}
+          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800">
+            Fulfilled
           </span>
         </div>
         <div className="mt-2 flex items-baseline gap-1.5">
@@ -112,7 +94,7 @@ export const OrderAnalyticsKpiCards: React.FC<OrderAnalyticsKpiCardsProps> = ({
         </div>
         <div className="mt-1 text-[10px] font-medium text-emerald-700 font-semibold truncate">
           {isError && !summary ? (
-            <span className="text-rose-600 font-normal">Unavailable</span>
+            <span className="text-slate-400 font-normal">Unavailable</span>
           ) : (
             'Dispatched & closed out'
           )}
@@ -120,20 +102,14 @@ export const OrderAnalyticsKpiCards: React.FC<OrderAnalyticsKpiCardsProps> = ({
       </div>
 
       {/* Metric 4: Fulfillment Rate */}
-      <div className={`rounded-xl border p-3 sm:p-3.5 transition-all duration-200 ${
-        isError && !summary
-          ? 'border-rose-200/70 bg-rose-50/20'
-          : 'border-slate-200/90 bg-slate-50/80 hover:border-blue-300 hover:bg-blue-50/20'
-      }`}>
+      <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-3 sm:p-3.5 transition-all duration-200 hover:border-blue-300 hover:bg-blue-50/20">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
             <Sparkles size={13} className="text-blue-600 shrink-0" />
             <span>Fulfillment Rate</span>
           </div>
-          <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
-            isError && !summary ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-800'
-          }`}>
-            {isError && !summary ? 'Sync Error' : 'Efficiency'}
+          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800">
+            Efficiency
           </span>
         </div>
         <div className="mt-2 flex items-baseline gap-1.5">
@@ -143,7 +119,7 @@ export const OrderAnalyticsKpiCards: React.FC<OrderAnalyticsKpiCardsProps> = ({
         </div>
         <div className="mt-1 text-[10px] font-medium text-slate-500 truncate">
           {isError && !summary ? (
-            <span className="text-rose-600">Unavailable</span>
+            <span className="text-slate-400">Unavailable</span>
           ) : (
             `Peak: ${summary?.peakPeriod ? summary.peakPeriod.label : '—'}`
           )}

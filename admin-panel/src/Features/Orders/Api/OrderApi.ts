@@ -21,6 +21,7 @@ import type {
   ReassignedTripResult,
   OrderAnalyticsResponse,
   OrderAnalyticsTimeframe,
+  OrderAnalyticsQueryParams,
 } from '@/Features/Orders/Types'
 
 interface RawOrderDto {
@@ -410,9 +411,23 @@ export const orderApi = {
     }
   },
 
-  getOrderAnalytics: async (timeframe: OrderAnalyticsTimeframe = 'WEEK'): Promise<OrderAnalyticsResponse> => {
+  getOrderAnalytics: async (
+    params?: OrderAnalyticsTimeframe | OrderAnalyticsQueryParams
+  ): Promise<OrderAnalyticsResponse> => {
     try {
-      const res = await httpClient.get(ORDER_ENDPOINTS.ANALYTICS, { params: { timeframe } })
+      const queryParams: Record<string, string> = {}
+      if (typeof params === 'string') {
+        queryParams.timeframe = params
+      } else if (params) {
+        if (params.timeframe) queryParams.timeframe = params.timeframe
+        if (params.companyId) queryParams.companyId = params.companyId
+        if (params.startDate) queryParams.startDate = params.startDate
+        if (params.endDate) queryParams.endDate = params.endDate
+      } else {
+        queryParams.timeframe = 'WEEK'
+      }
+
+      const res = await httpClient.get(ORDER_ENDPOINTS.ANALYTICS, { params: queryParams })
       const data = res.data?.data || res.data
       return data as OrderAnalyticsResponse
     } catch (err) {

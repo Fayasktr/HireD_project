@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import {
   ResponsiveContainer,
   AreaChart,
@@ -9,10 +9,10 @@ import {
   Tooltip,
   Legend,
 } from 'recharts'
-import { Sparkles, RefreshCw, Layers, AlertTriangle } from 'lucide-react'
+import { Sparkles, RefreshCw, Layers, AlertCircle } from 'lucide-react'
 import { useOrderAnalytics } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { OrderAnalyticsKpiCards } from './OrderAnalyticsKpiCards'
-import type { OrderAnalyticsTimeframe, OrderAnalyticsPoint } from '@/Features/Orders/Types'
+import type { OrderAnalyticsTimeframe, OrderAnalyticsPoint, OrderAnalyticsQueryParams } from '@/Features/Orders/Types'
 
 const TIMEFRAME_OPTIONS: { id: OrderAnalyticsTimeframe; label: string; subtext: string }[] = [
   { id: 'DAY', label: 'Day', subtext: 'Hourly 24-hr breakdown' },
@@ -83,10 +83,28 @@ const CustomOrderTooltip: React.FC<CustomTooltipProps> = ({ active, payload, lab
   )
 }
 
-export const OrderTrendsGraph: React.FC = () => {
+export interface OrderTrendsGraphProps {
+  companyId?: string
+  startDate?: string
+  endDate?: string
+}
+
+export const OrderTrendsGraph: React.FC<OrderTrendsGraphProps> = ({
+  companyId,
+  startDate,
+  endDate,
+}) => {
   const [activeTimeframe, setActiveTimeframe] = useState<OrderAnalyticsTimeframe>('WEEK')
 
-  const { data, isLoading, isError, refetch, isFetching } = useOrderAnalytics(activeTimeframe)
+  const queryParams: OrderAnalyticsQueryParams = useMemo(() => {
+    const params: OrderAnalyticsQueryParams = { timeframe: activeTimeframe }
+    if (companyId) params.companyId = companyId
+    if (startDate) params.startDate = startDate
+    if (endDate) params.endDate = endDate
+    return params
+  }, [activeTimeframe, companyId, startDate, endDate])
+
+  const { data, isLoading, isError, refetch, isFetching } = useOrderAnalytics(queryParams)
 
   const summary = data?.summary
   const points = data?.points || []
@@ -165,56 +183,31 @@ export const OrderTrendsGraph: React.FC = () => {
         ) : isError ? (
           <div
             data-testid="order-analytics-error-state"
-            className="flex h-72 w-full flex-col items-center justify-center rounded-2xl border border-dashed border-rose-200/90 bg-gradient-to-b from-rose-50/40 via-slate-50/50 to-purple-50/30 p-6 text-center sm:h-80 shadow-xs transition-all duration-200"
+            className="flex h-72 w-full sm:h-80 flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50/60 p-6 text-center"
           >
-            {/* Visual Icon Badge with Status Pulse */}
-            <div className="relative mb-3 flex items-center justify-center">
-              <div className="absolute -inset-1.5 rounded-2xl bg-rose-200/40 blur-xs" />
-              <div className="relative flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-200 bg-white shadow-xs">
-                <AlertTriangle className="h-6 w-6 text-rose-600" />
-              </div>
-              <span className="absolute -top-1 -right-1 flex h-3 w-3">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
-                <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-white bg-rose-500" />
-              </span>
+            {/* Simple, standard error indicator */}
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-rose-50 text-rose-600 border border-rose-200">
+              <AlertCircle className="h-5 w-5" />
             </div>
 
-            {/* Error Pill Badge */}
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200/80 bg-rose-100/70 px-2.5 py-0.5 text-[11px] font-semibold text-rose-800">
-              <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
-              Telemetry Sync Roadblock
-            </span>
-
-            {/* Title and Contextual Message */}
-            <h4 className="mt-2 text-sm sm:text-base font-bold text-slate-900 tracking-tight">
-              Unable to Load Order Trend Curves
+            {/* Clear, standard error messaging */}
+            <h4 className="text-sm font-semibold text-slate-900 sm:text-base">
+              Unable to load order trends
             </h4>
-            <p className="mt-1 max-w-sm text-xs text-slate-500 leading-relaxed font-normal">
-              An unexpected roadblock occurred while synchronizing fleet order progression curves for this timeframe. Check your network or retry.
+            <p className="mt-1 max-w-sm text-xs text-slate-500 leading-relaxed">
+              An error occurred while fetching order analytics data. Please check your network connection and try again.
             </p>
 
-            {/* Themed Action Controls */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => refetch()}
-                disabled={isFetching}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#6F2794] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#5E207E] active:scale-95 transition-all duration-150 disabled:opacity-60 cursor-pointer"
-              >
-                <RefreshCw size={13} className={isFetching ? 'animate-spin' : ''} />
-                <span>{isFetching ? 'Retrying Connection...' : 'Retry Analytics'}</span>
-              </button>
-
-              {activeTimeframe !== 'DAY' && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTimeframe('DAY')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 hover:border-slate-300 transition-all cursor-pointer"
-                >
-                  <span>Switch to Day View</span>
-                </button>
-              )}
-            </div>
+            {/* Standard retry action */}
+            <button
+              type="button"
+              onClick={() => refetch()}
+              disabled={isFetching}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#6F2794] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#5E207E] active:scale-95 transition-all duration-150 disabled:opacity-60 cursor-pointer"
+            >
+              <RefreshCw size={13} className={isFetching ? 'animate-spin' : ''} />
+              <span>{isFetching ? 'Retrying...' : 'Retry'}</span>
+            </button>
           </div>
         ) : (
           <div className="h-72 w-full sm:h-80">

@@ -6,7 +6,7 @@ import { OrderTrendsGraph } from '../Components/OrderTrendsGraph'
 import { OrderAnalyticsKpiCards } from '../Components/OrderAnalyticsKpiCards'
 import type { OrderAnalyticsSummary } from '@/Features/Orders/Types'
 
-function renderComponent() {
+function renderComponent(props?: React.ComponentProps<typeof OrderTrendsGraph>) {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
@@ -15,7 +15,7 @@ function renderComponent() {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <OrderTrendsGraph />
+      <OrderTrendsGraph {...props} />
     </QueryClientProvider>
   )
 }
@@ -108,7 +108,7 @@ describe('OrderTrendsGraph & OrderAnalyticsKpiCards (Recharts Royal Violet Theme
     expect(screen.getByText(/↑ \+12.5% volume surge/i)).toBeInTheDocument()
   })
 
-  it('renders redesigned fetch error UI with themed alert styling and retry action on network failure', async () => {
+  it('renders standard fetch error UI with alert indicator and retry action on network failure', async () => {
     const { server } = await import('@/Test/Setup')
     const { http, HttpResponse } = await import('msw')
 
@@ -123,21 +123,61 @@ describe('OrderTrendsGraph & OrderAnalyticsKpiCards (Recharts Royal Violet Theme
 
     renderComponent()
 
-    // Expect the redesigned error state card to be displayed
+    // Expect the standard error state card to be displayed
     const errorContainer = await screen.findByTestId('order-analytics-error-state')
     expect(errorContainer).toBeInTheDocument()
 
-    // Assert on badge and error messaging
-    expect(screen.getByText(/Telemetry Sync Roadblock/i)).toBeInTheDocument()
-    expect(screen.getByText(/Unable to Load Order Trend Curves/i)).toBeInTheDocument()
-    expect(screen.getByText(/An unexpected roadblock occurred/i)).toBeInTheDocument()
+    // Assert clean, standard error messaging
+    expect(screen.getByText(/Unable to load order trends/i)).toBeInTheDocument()
+    expect(screen.getByText(/An error occurred while fetching order analytics data/i)).toBeInTheDocument()
 
-    // Assert themed retry button
-    const retryBtn = screen.getByRole('button', { name: /Retry Analytics/i })
+    // Assert retry button
+    const retryBtn = screen.getByRole('button', { name: /Retry/i })
     expect(retryBtn).toBeInTheDocument()
 
     // Assert KPI cards show unavailable state
-    expect(screen.getAllByText('Sync Error').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Unavailable').length).toBeGreaterThan(0)
+  })
+
+  it('forwards companyId and date range filter parameters to the analytics API', async () => {
+    const { server } = await import('@/Test/Setup')
+    const { http, HttpResponse } = await import('msw')
+
+    let capturedUrl: URL | null = null
+    server.use(
+      http.get('/api/v1/admin/orders/analytics', ({ request }) => {
+        capturedUrl = new URL(request.url)
+        return HttpResponse.json({
+          status: 'success',
+          data: {
+            timeframe: 'WEEK',
+            summary: {
+              totalOrders: 10,
+              pendingOrders: 2,
+              confirmedOrders: 3,
+              completedOrders: 5,
+              fulfillmentRate: 62.5,
+              trendPercentage: 5.0,
+              peakPeriod: { label: 'Tue', count: 4 },
+            },
+            points: [],
+          },
+        })
+      })
+    )
+
+    renderComponent({
+      companyId: '16c96d5a-50b6-4e29-b49e-aea2fdde0732',
+      startDate: '2026-10-20T00:00:00.000Z',
+      endDate: '2026-10-26T23:59:59.000Z',
+    })
+
+    await waitFor(() => {
+      expect(capturedUrl).not.toBeNull()
+      expect(capturedUrl?.searchParams.get('companyId')).toBe('16c96d5a-50b6-4e29-b49e-aea2fdde0732')
+      expect(capturedUrl?.searchParams.get('timeframe')).toBe('WEEK')
+      expect(capturedUrl?.searchParams.get('startDate')).toBe('2026-10-20T00:00:00.000Z')
+      expect(capturedUrl?.searchParams.get('endDate')).toBe('2026-10-26T23:59:59.000Z')
+    })
   })
 })

@@ -293,6 +293,15 @@ Retrieves paginated company records with optional filtering by search terms and 
 
 ---
 
+### Company details overview
+
+* **Method:** `GET`
+* **Path:** `/api/v1/admin/companies/:id/details`
+* **Response:** `data.company` contains the company profile, billing/contact details, payout split, order status counts, total/average recorded trip amounts, and vehicle names/registration numbers.
+* **Documentation:** [Admin company details](admin-company-details.md) includes the full response example, calculation rules, and errors.
+
+---
+
 ### 4.3. Get Company by ID
 Fetches complete details for a specific company, including its active revenue split and passkey inventory.
 

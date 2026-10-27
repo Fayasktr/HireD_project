@@ -52,6 +52,12 @@ export function createCompaniesRouter(
     (req, res, next) => controller.createCompany(req, res, next)
   );
 
+  router.get(
+    '/:id/details',
+    validateParams(companyIdParamSchema),
+    (req, res, next) => controller.getCompanyDetails(req, res, next)
+  );
+
   /**
    * GET /api/v1/admin/companies/:id
    * Fetch company by ID

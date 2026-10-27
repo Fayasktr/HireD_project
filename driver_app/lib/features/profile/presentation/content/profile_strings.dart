@@ -51,11 +51,11 @@ class ProfileStrings {
   static const String emailUnverifiedBadge = 'Unverified';
   static const String emailVerifiedBadge = 'Verified';
   static const String verifyEmailCta = 'Verify';
-  static const String verifyEmailDialogTitle = 'Verify email?';
+  static const String verifyEmailDialogTitle = 'Verify email';
   static String verifyEmailDialogBody(String email) =>
-      'Send a one-time code to $email?\n\n'
-      'Tap Change if you want to use a different email first.';
-  static const String verifyEmailSendCta = 'No, send OTP';
+      'We will send a one-time code to $email. '
+      'Choose Change if you want to use a different address first.';
+  static const String verifyEmailSendCta = 'Send OTP';
   static const String verifyEmailChangeCta = 'Change';
   static const String emailVerifiedSuccess = 'Email verified successfully';
   static const String otpSendFailed =

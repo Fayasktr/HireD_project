@@ -16,6 +16,7 @@ import 'package:driver_app/features/profile/presentation/widgets/profile_state_v
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_selectors.dart';
+import 'package:driver_app/shared/widgets/app_alert_dialog.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -162,35 +163,19 @@ class _LoadedPersonalInfo extends StatelessWidget {
       return;
     }
 
-    final choice = await showDialog<_VerifyEmailChoice>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: Text(ProfileStrings.verifyEmailDialogTitle),
-          content: Text(ProfileStrings.verifyEmailDialogBody(email)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(
-                dialogContext,
-                _VerifyEmailChoice.change,
-              ),
-              child: Text(ProfileStrings.verifyEmailChangeCta),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(
-                dialogContext,
-                _VerifyEmailChoice.sendToCurrent,
-              ),
-              child: Text(ProfileStrings.verifyEmailSendCta),
-            ),
-          ],
-        );
-      },
+    final sendOtp = await AppAlertDialog.show(
+      context,
+      title: ProfileStrings.verifyEmailDialogTitle,
+      description: ProfileStrings.verifyEmailDialogBody(email),
+      cancelText: ProfileStrings.verifyEmailChangeCta,
+      confirmText: ProfileStrings.verifyEmailSendCta,
+      priority: AppAlertPriority.normal,
+      icon: Icons.mark_email_unread_outlined,
     );
 
-    if (!context.mounted || choice == null) return;
+    if (!context.mounted || sendOtp == null) return;
 
-    if (choice == _VerifyEmailChoice.change) {
+    if (!sendOtp) {
       await _editEmail(context);
       return;
     }
@@ -421,5 +406,3 @@ class _LoadedPersonalInfo extends StatelessWidget {
     return '$day/$month/${local.year}';
   }
 }
-
-enum _VerifyEmailChoice { change, sendToCurrent }

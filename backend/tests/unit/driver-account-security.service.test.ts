@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestError,
   ConflictError,
-  UnauthorizedError,
 } from '../../src/shared/errors/app.error.js';
 import { IDriverAccountSecurityRepository } from '../../src/modules/driver-details/repositories/driver-account-security.repository.js';
 import { DriverAccountSecurityService } from '../../src/modules/driver-details/services/driver-account-security.service.js';
@@ -110,7 +109,7 @@ describe('DriverAccountSecurityService', () => {
     };
     const service = new DriverAccountSecurityService(makeRepo(), phoneOtp, emailOtp, badHasher);
     await expect(service.changePassword('driver-1', 'wrong', 'new-pass-1')).rejects.toBeInstanceOf(
-      UnauthorizedError,
+      BadRequestError,
     );
   });
 });

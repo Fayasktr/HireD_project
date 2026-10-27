@@ -358,7 +358,7 @@ class DriverProfileRemoteDataSourceImpl
       }
 
       final decoded = _decodeBody(response.body);
-      final message = decoded['message'] as String? ?? fallbackMessage;
+      final message = _errorMessage(decoded) ?? fallbackMessage;
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return decoded;
@@ -373,7 +373,7 @@ class DriverProfileRemoteDataSourceImpl
         throw ConflictException(message);
       }
       if (response.statusCode == 422 || response.statusCode == 400) {
-        throw ServerException(message);
+        throw ValidationException(message);
       }
       throw ServerException(message);
     } on UnauthorizedException {
@@ -381,6 +381,8 @@ class DriverProfileRemoteDataSourceImpl
     } on NotFoundException {
       rethrow;
     } on ConflictException {
+      rethrow;
+    } on ValidationException {
       rethrow;
     } on ServerException {
       rethrow;
@@ -402,5 +404,21 @@ class DriverProfileRemoteDataSourceImpl
     final decoded = jsonDecode(body);
     if (decoded is Map<String, dynamic>) return decoded;
     throw const FormatException('Expected a JSON object');
+  }
+
+  /// Reads `error.message` from the standard API error envelope.
+  String? _errorMessage(Map<String, dynamic> decoded) {
+    final error = decoded['error'];
+    if (error is Map<String, dynamic>) {
+      final nested = error['message'];
+      if (nested is String && nested.trim().isNotEmpty) {
+        return nested.trim();
+      }
+    }
+    final topLevel = decoded['message'];
+    if (topLevel is String && topLevel.trim().isNotEmpty) {
+      return topLevel.trim();
+    }
+    return null;
   }
 }

@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/core/utils/validator.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_contact.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
@@ -29,12 +30,19 @@ class _EditEmailScreenState extends State<EditEmailScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _emailController;
   bool _isSubmitting = false;
+  String? _emailFieldError;
 
   @override
   void initState() {
     super.initState();
     _emailController = TextEditingController(text: widget.currentEmail ?? '');
-    _emailController.addListener(() => setState(() {}));
+    _emailController.addListener(() {
+      if (_emailFieldError != null) {
+        setState(() => _emailFieldError = null);
+      } else {
+        setState(() {});
+      }
+    });
   }
 
   @override
@@ -47,6 +55,7 @@ class _EditEmailScreenState extends State<EditEmailScreen> {
       _emailController.text.trim().isNotEmpty && !_isSubmitting;
 
   Future<void> _onSendOtp() async {
+    setState(() => _emailFieldError = null);
     if (!_formKey.currentState!.validate() || _isSubmitting) return;
     FocusScope.of(context).unfocus();
 
@@ -55,7 +64,8 @@ class _EditEmailScreenState extends State<EditEmailScreen> {
     if (current != null &&
         current.isNotEmpty &&
         current == email.toLowerCase()) {
-      AppSnackBar.error(context, ProfileStrings.emailUnchanged);
+      setState(() => _emailFieldError = ProfileStrings.emailUnchanged);
+      _formKey.currentState?.validate();
       return;
     }
 
@@ -69,12 +79,17 @@ class _EditEmailScreenState extends State<EditEmailScreen> {
 
     await outcome.fold(
       (failure) async {
-        AppSnackBar.error(
-          context,
-          failure.message.isNotEmpty
-              ? failure.message
-              : ProfileStrings.otpSendFailed,
-        );
+        final message = failure.message.isNotEmpty
+            ? failure.message
+            : ProfileStrings.otpSendFailed;
+        if (failure is ValidationFailure ||
+            failure is ConflictFailure ||
+            message.toLowerCase().contains('email')) {
+          setState(() => _emailFieldError = message);
+          _formKey.currentState?.validate();
+          return;
+        }
+        AppSnackBar.error(context, message);
       },
       (_) async {
         final verified = await Navigator.push<bool>(
@@ -134,7 +149,10 @@ class _EditEmailScreenState extends State<EditEmailScreen> {
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.done,
                         autofillHints: const [AutofillHints.email],
-                        validator: Validator.validateEmail,
+                        validator: (value) {
+                          if (_emailFieldError != null) return _emailFieldError;
+                          return Validator.validateEmail(value);
+                        },
                         decoration: const InputDecoration(
                           hintText: 'name@example.com',
                         ),

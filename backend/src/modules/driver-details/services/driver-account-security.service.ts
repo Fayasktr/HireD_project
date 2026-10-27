@@ -2,7 +2,6 @@ import {
   BadRequestError,
   ConflictError,
   NotFoundError,
-  UnauthorizedError,
 } from '../../../shared/errors/app.error.js';
 import { argon2PasswordHasher, IPasswordHasher } from '../../../shared/security/index.js';
 import { IPhoneOtpVerifier, createPhoneOtpVerifier } from '../../driver-auth/services/phone-otp.verifier.js';
@@ -89,7 +88,7 @@ export class DriverAccountSecurityService implements IDriverAccountSecurityServi
     const account = await this.requireAccount(driverId);
     const matches = await this.passwordHasher.verify(account.passwordHash, currentPassword);
     if (!matches) {
-      throw new UnauthorizedError('Current password is incorrect');
+      throw new BadRequestError('Current password is incorrect');
     }
     if (currentPassword === newPassword) {
       throw new BadRequestError('New password must be different from your current password.');

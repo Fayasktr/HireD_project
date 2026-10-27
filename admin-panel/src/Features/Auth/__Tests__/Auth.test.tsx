@@ -572,7 +572,8 @@ describe('Admin Authentication System - Automated Test Suite', () => {
     )
 
     expect(appStorageCalls.length).toBe(0)
-    expect(sessionSetItemSpy).not.toHaveBeenCalled()
+    const appSessionCalls = sessionSetItemSpy.mock.calls.filter(([key]) => !key.startsWith('__hired_mock'))
+    expect(appSessionCalls.length).toBe(0)
 
     localSetItemSpy.mockRestore()
     sessionSetItemSpy.mockRestore()

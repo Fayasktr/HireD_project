@@ -262,7 +262,7 @@ export function isPasswordStrong(pw: string): boolean {
 }
 
 export const handlers = [
-// Live Telemetry & Tracking Desk (Epic 09)
+  // Live Telemetry & Tracking Desk (Epic 09)
   http.get(TELEMETRY_ENDPOINTS.LIVE_TRIPS, ({ request }) => {
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase()
@@ -331,7 +331,7 @@ export const handlers = [
     })
   }),
 
-  
+
   http.get('/api/v1/admin/trips/concerns', ({ request }) => {
     const url = new URL(request.url)
     const type = url.searchParams.get('type')
@@ -644,11 +644,11 @@ export const handlers = [
     const ord = inMemoryOrders[orderIndex]
     const driver = body.driverId
       ? ORDER_REFERENCE_DRIVERS.find((d) => d.id === body.driverId) || {
-          id: body.driverId,
-          fullName: 'Assigned Driver',
-          phone: '9876543210',
-          vehiclePlate: 'KL-07-CC-8821',
-        }
+        id: body.driverId,
+        fullName: 'Assigned Driver',
+        phone: '9876543210',
+        vehiclePlate: 'KL-07-CC-8821',
+      }
       : null
 
     const scheduledDatetime =
@@ -1024,7 +1024,7 @@ export const handlers = [
       dropLatitude: number
       dropLongitude: number
       scheduledDatetime: string
-      vehicleType: 'Car' | 'Auto' | 'Motorcycle'
+      vehicleType?: VehicleRequirementType
       vehicleName?: string
       vehicleNumber?: string
       transmission?: 'MANUAL' | 'AUTOMATIC'
@@ -1046,7 +1046,7 @@ export const handlers = [
       dropLatitude: body.dropLatitude,
       dropLongitude: body.dropLongitude,
       scheduledDatetime: body.scheduledDatetime,
-      vehicleType: body.vehicleType,
+      vehicleType: body.vehicleType || 'Car',
       vehicleName: body.vehicleName || null,
       vehicleNumber: body.vehicleNumber || null,
       transmission: body.transmission || null,
@@ -1327,7 +1327,7 @@ export const handlers = [
     const driver = inMemoryOnboardingDrivers[driverIndex]
     const updatedDocs = (driver.documents || []).map((doc) =>
       (body.documentId && doc.id === body.documentId) ||
-      (body.documentType && doc.documentType === body.documentType && (!body.side || doc.side === body.side))
+        (body.documentType && doc.documentType === body.documentType && (!body.side || doc.side === body.side))
         ? { ...doc, status: 'APPROVED' as const, reviewedAt: new Date().toISOString(), rejectionReason: null }
         : doc
     )
@@ -1348,13 +1348,13 @@ export const handlers = [
     const driver = inMemoryOnboardingDrivers[driverIndex]
     const updatedDocs = (driver.documents || []).map((doc) =>
       (body.documentId && doc.id === body.documentId) ||
-      (body.documentType && doc.documentType === body.documentType && (!body.side || doc.side === body.side))
+        (body.documentType && doc.documentType === body.documentType && (!body.side || doc.side === body.side))
         ? {
-            ...doc,
-            status: 'REJECTED' as const,
-            reviewedAt: new Date().toISOString(),
-            rejectionReason: body.rejectionReason || 'Document rejected',
-          }
+          ...doc,
+          status: 'REJECTED' as const,
+          reviewedAt: new Date().toISOString(),
+          rejectionReason: body.rejectionReason || 'Document rejected',
+        }
         : doc
     )
     const updatedDriver: Driver = { ...driver, documents: updatedDocs, updatedAt: new Date().toISOString() }
@@ -1882,13 +1882,13 @@ export const handlers = [
     const avgSplit =
       inMemoryCompanies.length > 0
         ? Math.round(
-            (inMemoryCompanies.reduce(
-              (acc, c) => acc + (c.activeCommissionConfig?.driverSharePct ?? 30),
-              0
-            ) /
-              inMemoryCompanies.length) *
-              10
-          ) / 10
+          (inMemoryCompanies.reduce(
+            (acc, c) => acc + (c.activeCommissionConfig?.driverSharePct ?? 30),
+            0
+          ) /
+            inMemoryCompanies.length) *
+          10
+        ) / 10
         : 30
 
     return HttpResponse.json({

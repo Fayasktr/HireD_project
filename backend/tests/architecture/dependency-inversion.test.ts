@@ -19,6 +19,7 @@ import { NotFoundError } from '../../src/shared/errors/app.error.js';
 class InMemoryAuthRepository implements IAuthRepository {
   private users = new Map<string, UserEntity>();
   private refreshTokens = new Map<string, RefreshTokenEntity>();
+  private resetTokens = new Map<string, { userId: string; expiresAt: Date; usedAt: Date | null }>();
 
   public async findById(id: string): Promise<UserEntity | null> {
     return this.users.get(id) ?? null;
@@ -92,6 +93,27 @@ class InMemoryAuthRepository implements IAuthRepository {
 
   public async updateStatus(id: string, status: UserStatus): Promise<UserEntity> {
     return this.update(id, { status });
+  }
+
+  public async invalidateAdminPasswordResetTokens(userId: string): Promise<void> {
+    for (const token of this.resetTokens.values()) {
+      if (token.userId === userId && !token.usedAt) token.usedAt = new Date();
+    }
+  }
+
+  public async createAdminPasswordResetToken(userId: string, tokenHash: string, expiresAt: Date): Promise<void> {
+    this.resetTokens.set(tokenHash, { userId, expiresAt, usedAt: null });
+  }
+
+  public async resetAdminPassword(tokenHash: string, passwordHash: string, now = new Date()): Promise<boolean> {
+    const token = this.resetTokens.get(tokenHash);
+    if (!token || token.usedAt || token.expiresAt <= now) return false;
+    token.usedAt = now;
+    if (!this.users.has(token.userId)) return false;
+    await this.update(token.userId, { passwordHash });
+    await this.revokeAllUserTokens(token.userId);
+    await this.invalidateAdminPasswordResetTokens(token.userId);
+    return true;
   }
 
   public async delete(id: string): Promise<boolean> {

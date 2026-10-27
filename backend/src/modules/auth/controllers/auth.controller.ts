@@ -20,6 +20,7 @@ export interface IAuthController {
   logout(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getProfile(req: Request, res: Response, next?: NextFunction): Promise<void>;
   forgotPassword(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  setPassword(req: Request, res: Response, next?: NextFunction): Promise<void>;
 }
 
 export class AuthController implements IAuthController {
@@ -238,6 +239,16 @@ export class AuthController implements IAuthController {
         'If an account is associated with this email, password reset instructions have been sent.',
         200
       );
+    } catch (error) {
+      if (next) next(error);
+      else sendError(res, 'BAD_REQUEST', (error as Error).message, 400);
+    }
+  }
+
+  public async setPassword(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      await this.authService.setPassword(req.body);
+      sendSuccess(res, { message: 'Password set successfully. You can now sign in.' }, 'Password set successfully. You can now sign in.', 200);
     } catch (error) {
       if (next) next(error);
       else sendError(res, 'BAD_REQUEST', (error as Error).message, 400);

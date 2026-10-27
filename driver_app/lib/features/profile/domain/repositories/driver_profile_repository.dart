@@ -38,4 +38,28 @@ abstract class DriverProfileRepository {
   Future<Either<Failure, String>> uploadProfilePicture(
     PickedDocumentImage image,
   );
+
+  /// `POST /driver/me/email/send-otp`
+  Future<Either<Failure, Unit>> sendEmailUpdateOtp(String email);
+
+  /// `POST /driver/me/email/verify-otp`
+  Future<Either<Failure, Unit>> verifyEmailUpdateOtp({
+    required String email,
+    required String otp,
+  });
+
+  /// `POST /driver/me/phone/send-otp`
+  Future<Either<Failure, Unit>> sendPhoneUpdateOtp(String phone);
+
+  /// `POST /driver/me/phone/verify-otp`
+  Future<Either<Failure, Unit>> verifyPhoneUpdateOtp({
+    required String phone,
+    required String otp,
+  });
+
+  /// `POST /driver/me/password` — verifies current password then sets new one.
+  Future<Either<Failure, Unit>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  });
 }

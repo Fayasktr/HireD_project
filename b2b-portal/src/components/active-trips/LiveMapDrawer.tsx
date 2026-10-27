@@ -31,12 +31,12 @@ export const LiveMapDrawer: React.FC<LiveMapDrawerProps> = ({
 }) => {
   // Retain cached trip for smooth exit slide-out animation
   const [cachedTrip, setCachedTrip] = useState<ActiveTripItem | null>(trip);
+  const [prevTrip, setPrevTrip] = useState<ActiveTripItem | null>(trip);
 
-  useEffect(() => {
-    if (trip) {
-      setCachedTrip(trip);
-    }
-  }, [trip]);
+  if (trip && trip !== prevTrip) {
+    setPrevTrip(trip);
+    setCachedTrip(trip);
+  }
 
   // ESC key listener to close drawer
   useEffect(() => {

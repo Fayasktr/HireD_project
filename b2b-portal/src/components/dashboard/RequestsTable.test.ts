@@ -1,5 +1,5 @@
 import type { TransportRequest } from './RequestsTable';
-import { RECENT_REQUESTS, STATUS_MAP } from './RequestsTable';
+import { RECENT_REQUESTS, STATUS_MAP } from '../../constants/statusMap';
 
 /**
  * Validation test suite for Recent Transportation Requests:

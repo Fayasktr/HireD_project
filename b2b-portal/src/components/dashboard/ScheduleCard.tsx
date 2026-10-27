@@ -10,7 +10,8 @@ import {
 import { ROUTES } from '../../routes/paths';
 import { SectionHeader } from './SectionHeader';
 import { StatusBadge, RouteDisplay, type StatusVariant } from './shared/DashboardPrimitives';
-import { DriverAvatar, isDriverAssignedStatus } from './shared/DriverBadge';
+import { DriverAvatar } from './shared/DriverBadge';
+import { isDriverAssignedStatus } from '../../utils/status';
 import { MOCK_SCHEDULED_DEPARTURES } from './__fixtures__/dashboardTestData';
 
 /**

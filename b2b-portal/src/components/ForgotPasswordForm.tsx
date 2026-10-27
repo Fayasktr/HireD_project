@@ -31,7 +31,7 @@ const EMAIL_REGEX =
 const RESEND_COOLDOWN_SECONDS = 60;
 const MAX_RESEND_RETRIES = 3;
 
-export const forgotPasswordSchema = z.object({
+const forgotPasswordSchema = z.object({
   email: z
     .string()
     .trim()

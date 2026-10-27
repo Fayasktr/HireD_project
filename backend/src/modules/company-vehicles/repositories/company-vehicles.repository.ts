@@ -134,9 +134,10 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
           "id",
           EXISTS (
             SELECT 1
-            FROM "orders"
+            FROM "order_vehicle_requirements"
+            INNER JOIN "orders" ON "orders"."id" = "order_vehicle_requirements"."order_id"
             INNER JOIN "trips" ON "trips"."order_id" = "orders"."id"
-            WHERE "orders"."vehicle_id" = "company_vehicles"."id"
+            WHERE "order_vehicle_requirements"."vehicle_id" = "company_vehicles"."id"
               AND "trips"."status" IN ('ASSIGNED'::"TripStatus", 'ONGOING'::"TripStatus")
           ) AS "hasActiveTrip"
         FROM "company_vehicles"

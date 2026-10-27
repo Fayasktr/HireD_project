@@ -1,4 +1,4 @@
-import { Building2, IndianRupee } from 'lucide-react'
+import { Building2, IndianRupee, Users } from 'lucide-react'
 import type { ClientPerformanceReportResponse } from '../Types'
 
 interface ClientPerformanceReportViewProps {
@@ -16,15 +16,18 @@ export function ClientPerformanceReportView({
 }: ClientPerformanceReportViewProps) {
   if (isLoading) {
     return (
-      <div className="py-16 text-center text-text-muted text-sm">
-        Aggregating corporate partner order volumes and account analytics...
+      <div className="py-20 flex flex-col items-center justify-center text-center">
+        <div className="w-8 h-8 border-3 border-primary/20 border-t-primary rounded-full animate-spin mb-3" />
+        <span className="text-sm font-medium text-text-muted">
+          Aggregating corporate partner order volumes and account analytics...
+        </span>
       </div>
     )
   }
 
   if (!data) {
     return (
-      <div className="py-16 text-center text-text-muted text-sm">
+      <div className="py-16 text-center text-text-muted text-sm bg-surface rounded-2xl border border-border p-8">
         No client performance data found.
       </div>
     )
@@ -36,70 +39,75 @@ export function ClientPerformanceReportView({
     <div className="space-y-6">
       {/* Platform Level Client KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
-        <div className="p-4 rounded-2xl bg-surface border border-border">
-          <span className="text-[11px] font-medium text-text-muted block mb-1">Corporate Partners</span>
+        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
+          <span className="text-xs font-semibold text-text-muted block mb-1">Corporate Partners</span>
           <span className="text-2xl font-bold text-text tracking-tight">
             {summary.totalClientsCount}
           </span>
-          <p className="text-[10px] text-text-muted mt-0.5">Active enterprise accounts</p>
+          <p className="text-[11px] text-text-muted mt-1">Active enterprise accounts</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border">
-          <span className="text-[11px] font-medium text-text-muted block mb-1">Total Platform Revenue</span>
+        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
+          <span className="text-xs font-semibold text-text-muted block mb-1">Total Platform Revenue</span>
           <span className="text-2xl font-bold text-text tracking-tight flex items-center">
             <IndianRupee className="w-4 h-4 text-text-muted mr-0.5" />
             {summary.totalPlatformRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </span>
-          <p className="text-[10px] text-text-muted mt-0.5">Gross client bookings</p>
+          <p className="text-[11px] text-text-muted mt-1">Gross client bookings</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border">
-          <span className="text-[11px] font-medium text-text-muted block mb-1">Orders Placed</span>
+        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
+          <span className="text-xs font-semibold text-text-muted block mb-1">Orders Placed</span>
           <span className="text-2xl font-bold text-primary tracking-tight">
             {summary.totalOrdersPlaced}
           </span>
-          <p className="text-[10px] text-text-muted mt-0.5">Total demand volume</p>
+          <p className="text-[11px] text-text-muted mt-1">Total demand volume</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border">
-          <span className="text-[11px] font-medium text-text-muted block mb-1">Completion Rate</span>
+        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
+          <span className="text-xs font-semibold text-text-muted block mb-1">Completion Rate</span>
           <span className="text-2xl font-bold text-emerald-600 tracking-tight">
             {summary.overallPlatformCompletionRate}%
           </span>
-          <p className="text-[10px] text-text-muted mt-0.5">On-time fulfillment ratio</p>
+          <p className="text-[11px] text-text-muted mt-1">On-time fulfillment ratio</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border">
-          <span className="text-[11px] font-medium text-text-muted block mb-1">Avg Order Value (AOV)</span>
+        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
+          <span className="text-xs font-semibold text-text-muted block mb-1">Avg Order Value (AOV)</span>
           <span className="text-2xl font-bold text-text tracking-tight flex items-center">
             <IndianRupee className="w-4 h-4 text-text-muted mr-0.5" />
             {summary.averageOrderValue.toFixed(2)}
           </span>
-          <p className="text-[10px] text-text-muted mt-0.5">Per-trip client spend</p>
+          <p className="text-[11px] text-text-muted mt-1">Per-trip client spend</p>
         </div>
       </div>
 
       {/* Corporate Clients Table */}
-      <div className="bg-surface rounded-2xl border border-border overflow-hidden">
+      <div className="bg-surface rounded-2xl border border-border shadow-2xs overflow-hidden">
         {/* Table Filters */}
-        <div className="p-4 border-b border-border flex items-center justify-between gap-3 text-xs">
-          <span className="font-semibold text-text">Corporate Accounts Volume & Spend Ledger</span>
+        <div className="p-4 border-b border-border flex flex-wrap items-center justify-between gap-3 text-xs bg-surface">
+          <div>
+            <span className="font-bold text-text text-sm">Corporate Accounts Volume & Spend Ledger</span>
+            <p className="text-xs text-text-muted mt-0.5">Enterprise partners ranked by booking frequency and revenue throughput</p>
+          </div>
           <div className="flex items-center gap-2">
-            <span className="text-text-muted">Min Orders Volume:</span>
-            <input
-              type="number"
-              placeholder="e.g. 5"
-              value={minOrders || ''}
-              onChange={(e) => onMinOrdersChange(e.target.value ? Number(e.target.value) : undefined)}
-              className="w-24 py-1 px-2 bg-page border border-border rounded-lg text-xs text-text focus:outline-none focus:ring-1 focus:ring-primary"
-            />
+            <span className="text-text-muted font-medium">Min Orders Volume:</span>
+            <div className="flex items-center bg-page border border-border px-2.5 py-1 rounded-xl shadow-2xs">
+              <input
+                type="number"
+                placeholder="e.g. 5"
+                value={minOrders || ''}
+                onChange={(e) => onMinOrdersChange(e.target.value ? Number(e.target.value) : undefined)}
+                className="w-20 bg-transparent text-xs text-text font-semibold focus:outline-none"
+              />
+            </div>
           </div>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-border bg-page/50 text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+              <tr className="border-b border-border bg-page/70 text-[11px] font-bold text-text-muted uppercase tracking-wider">
                 <th className="py-3 px-4">Corporate Client</th>
                 <th className="py-3 px-4 text-center">Total Orders</th>
                 <th className="py-3 px-4 text-center">Completed</th>
@@ -112,8 +120,14 @@ export function ClientPerformanceReportView({
             <tbody className="divide-y divide-border text-text">
               {items.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-12 text-text-muted">
-                    No clients meet the order volume criteria.
+                  <td colSpan={7} className="text-center py-16 text-text-muted">
+                    <div className="flex flex-col items-center justify-center">
+                      <Users className="w-8 h-8 text-text-muted/40 mb-2" />
+                      <p className="font-semibold text-text">No corporate partners found</p>
+                      <p className="text-[11px] text-text-muted mt-0.5">
+                        No clients meet the order volume criteria for this reporting window.
+                      </p>
+                    </div>
                   </td>
                 </tr>
               ) : (
@@ -124,27 +138,44 @@ export function ClientPerformanceReportView({
                     className="hover:bg-page/40 transition-colors"
                   >
                     <td className="py-3 px-4">
-                      <div className="flex items-center gap-2">
-                        <div className="p-1.5 rounded-lg bg-page border border-border">
-                          <Building2 className="w-3.5 h-3.5 text-text-muted" />
+                      <div className="flex items-center gap-2.5">
+                        <div className="p-2 rounded-xl bg-page border border-border text-primary shrink-0">
+                          <Building2 className="w-4 h-4" />
                         </div>
-                        <span className="font-semibold text-text">{item.companyName}</span>
+                        <div>
+                          <span className="font-bold text-text text-xs block">{item.companyName}</span>
+                          <span className="text-[10px] text-text-muted font-mono">{item.companyId}</span>
+                        </div>
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-center font-bold text-text">{item.totalOrders}</td>
-                    <td className="py-3 px-4 text-center font-bold text-emerald-600">
-                      {item.completedOrders}
+                    <td className="py-3 px-4 text-center font-bold text-text text-xs">{item.totalOrders}</td>
+                    <td className="py-3 px-4 text-center">
+                      <span className="inline-flex items-center justify-center min-w-7 px-2 py-0.5 rounded-md font-bold text-xs bg-emerald-500/10 text-emerald-600">
+                        {item.completedOrders}
+                      </span>
                     </td>
-                    <td className="py-3 px-4 text-center font-bold text-rose-600">
-                      {item.cancelledOrders}
+                    <td className="py-3 px-4 text-center">
+                      <span className="inline-flex items-center justify-center min-w-7 px-2 py-0.5 rounded-md font-bold text-xs bg-rose-500/10 text-rose-600">
+                        {item.cancelledOrders}
+                      </span>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono font-semibold text-emerald-600">
-                      {item.completionRate}%
+                    <td className="py-3 px-4 text-right">
+                      <div className="inline-flex items-center justify-end gap-2">
+                        <div className="w-16 h-1.5 bg-page rounded-full overflow-hidden border border-border/50">
+                          <div
+                            style={{ width: `${Math.min(100, item.completionRate)}%` }}
+                            className="bg-emerald-500 h-full rounded-full"
+                          />
+                        </div>
+                        <span className="font-mono font-bold text-emerald-600 text-xs">
+                          {item.completionRate}%
+                        </span>
+                      </div>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono font-bold text-text">
+                    <td className="py-3 px-4 text-right font-mono font-bold text-text text-xs">
                       ₹{item.totalSpend.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono text-text-muted">
+                    <td className="py-3 px-4 text-right font-mono text-text-muted text-xs">
                       ₹{item.averageOrderValue.toFixed(2)}
                     </td>
                   </tr>

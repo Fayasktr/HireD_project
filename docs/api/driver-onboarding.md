@@ -39,13 +39,69 @@ Content-Type: application/json
 { "contentType": "image/jpeg" }
 ```
 
+CodeCrew response (`200 OK`):
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Profile picture upload URL created",
+  "data": {
+    "objectKey": "driver-profile-images/3a15a7da-3dc1-4772-b218-150e6376fc88/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2",
+    "uploadUrl": "https://hired-driver-profile.s3.ap-south-1.amazonaws.com/...signed-query...",
+    "expiresAt": "2026-10-27T10:15:00.000Z"
+  },
+  "meta": { "timestamp": "2026-10-27T10:00:00.000Z" }
+}
+```
+
+The app sends the file bytes directly to S3 (no CodeCrew bearer token):
+
+```http
+PUT <uploadUrl>
+Content-Type: image/jpeg
+
+<raw image bytes>
+```
+
+S3 success response (`200 OK`):
+
+```http
+HTTP/1.1 200 OK
+ETag: "<opaque-etag>"
+Content-Length: 0
+```
+
+Only after this success does the app call the completion endpoint below. S3 returns an HTTP success
+with an ETag header; the ETag is not the object key and should not be sent as the completion value.
+See [AWS PutObject response details](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html).
+
 ```http
 POST /api/v1/driver-onboarding/profile-picture/complete
 Authorization: Bearer <onboardingToken>
 Content-Type: application/json
 
-{ "objectKey": "driver-profile-images/<driver-id>/<upload-id>" }
+{ "objectKey": "driver-profile-images/3a15a7da-3dc1-4772-b218-150e6376fc88/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2" }
 ```
+
+CodeCrew response (`200 OK`):
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Profile picture updated",
+  "data": {
+    "profileImageUrl": "https://hired-driver-profile.s3.ap-south-1.amazonaws.com/driver-profile-images/..."
+  },
+  "meta": { "timestamp": "2026-10-27T10:01:00.000Z" }
+}
+```
+
+The signed-URL request does not access the database. The completion request saves the key only after
+S3 confirms the upload and the server verifies the object. If the S3 upload fails, report it to
+`POST /api/v1/driver-onboarding/upload-failures` and do not call `/complete`. Then request a fresh
+URL and key to retry. See [the failure callback example](./driver-frontend-integration.md#64-report-a-failed-s3-upload).
 
 After approval and login, use the **driver access token** on the canonical routes in the
 [Driver Details API — Profile picture](./driver-details.md#profile-picture).
@@ -204,7 +260,33 @@ Content-Type: application/json
 | --- | --- | --- | --- |
 | `contentType` | Yes | string | `image/jpeg` or `image/png` |
 
-Upload the returned URL with the same content type, then confirm it:
+CodeCrew response (`200 OK`):
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Upload URL created",
+  "data": {
+    "objectKey": "drivers/3a15a7da-3dc1-4772-b218-150e6376fc88/passbook/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2.jpg",
+    "uploadUrl": "https://private-driver-documents.s3.ap-south-1.amazonaws.com/...signed-query...",
+    "expiresAt": "2026-10-27T10:15:00.000Z"
+  },
+  "meta": { "timestamp": "2026-10-27T10:00:00.000Z" }
+}
+```
+
+Upload raw file bytes to the returned URL with `PUT`, using the requested `Content-Type` and no
+CodeCrew bearer token. S3 success response:
+
+```http
+HTTP/1.1 200 OK
+ETag: "<opaque-etag>"
+Content-Length: 0
+```
+
+The response body is empty. If the PUT fails, report the S3 error to the failure callback and don't
+call `/complete`.
 
 ```http
 POST /api/v1/driver-onboarding/profile/bank/passbook/complete
@@ -214,14 +296,28 @@ Content-Type: application/json
 
 ```json
 {
-  "objectKey": "drivers/driver-id/passbook/uuid.jpg",
+  "objectKey": "drivers/3a15a7da-3dc1-4772-b218-150e6376fc88/passbook/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2.jpg",
   "originalFileName": "passbook.jpg",
   "contentType": "image/jpeg"
 }
 ```
 
+CodeCrew response (`200 OK`):
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Passbook upload completed",
+  "meta": { "timestamp": "2026-10-27T10:01:00.000Z" }
+}
+```
+
 The backend reads the uploaded object's size from storage and rejects a passbook image larger than
-10 MiB; clients do not send `sizeBytes` for this endpoint.
+10 MiB; clients do not send `sizeBytes` for this endpoint. Requesting the URL does not access the
+database or write a pending record. Call `/complete` only after the S3 PUT succeeds; that call
+verifies the object and saves its key. On failure, report the S3 error to the failure callback and
+request a fresh URL and key for another attempt.
 
 Finally save the payout account. The completed passbook key is required.
 
@@ -236,7 +332,7 @@ Content-Type: application/json
   "accountHolderName": "Driver Name",
   "accountNumber": "123456789012",
   "ifscCode": "EXAM0123456",
-  "passbookObjectKey": "drivers/driver-id/passbook/uuid.jpg"
+  "passbookObjectKey": "drivers/3a15a7da-3dc1-4772-b218-150e6376fc88/passbook/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2.jpg"
 }
 ```
 
@@ -268,17 +364,34 @@ Success response:
 ```json
 {
   "success": true,
+  "statusCode": 200,
   "message": "Upload URL created",
   "data": {
-    "objectKey": "driver-documents/driver-id/AADHAAR/FRONT/uuid",
-    "uploadUrl": "https://bucket.s3.amazonaws.com/...",
-    "expiresAt": "2026-10-09T10:00:00.000Z"
-  }
+    "objectKey": "driver-documents/3a15a7da-3dc1-4772-b218-150e6376fc88/AADHAAR/FRONT/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2",
+    "uploadUrl": "https://private-driver-documents.s3.ap-south-1.amazonaws.com/...signed-query...",
+    "expiresAt": "2026-10-27T10:15:00.000Z"
+  },
+  "meta": { "timestamp": "2026-10-27T10:00:00.000Z" }
 }
 ```
 
 Upload the file directly to `uploadUrl` with the exact content type used in the request. Do not
-change the object key or send AWS credentials to the client.
+change the object key or send AWS credentials to the client. Requesting the URL does not access the
+database. If the S3 upload fails, call `POST /api/v1/driver-onboarding/upload-failures`; after a
+successful PUT, call `/complete`
+to verify and save the object key. Every request receives a fresh key, including replacements.
+
+The S3 request is a raw `PUT` with the file bytes (not JSON or multipart form data):
+
+```http
+PUT <uploadUrl>
+Content-Type: application/pdf
+
+<raw document bytes>
+```
+
+S3 returns `HTTP/1.1 200 OK` and an `ETag` response header on success. The body is empty; an S3
+error response means the app should not call the CodeCrew completion endpoint.
 
 ## Confirm the direct upload
 
@@ -291,17 +404,28 @@ Content-Type: application/json
 ```json
 {
   "side": "FRONT",
-  "objectKey": "driver-documents/driver-id/AADHAAR/FRONT/uuid",
-  "originalFileName": "aadhaar-front.jpg",
+  "objectKey": "driver-documents/3a15a7da-3dc1-4772-b218-150e6376fc88/AADHAAR/FRONT/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2",
+  "originalFileName": "aadhaar-front.pdf",
   "contentType": "application/pdf",
   "sizeBytes": 123456
 }
 ```
 
+CodeCrew response (`200 OK`):
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Document upload completed",
+  "meta": { "timestamp": "2026-10-27T10:01:00.000Z" }
+}
+```
+
 The backend verifies the object exists in S3, its MIME type, and its size before recording it as
 uploaded. A driver can replace a document while onboarding is pending or under review, unless that
-specific document has already been approved. Replacing a document reuses its existing S3 object key,
-so the direct upload overwrites the previous file and only the new file is retained.
+specific document has already been approved. Replacements use a fresh S3 object key; the existing
+database record changes only after the new upload is confirmed successfully.
 
 ## Read onboarding status
 
@@ -389,8 +513,9 @@ image not yet uploaded is returned with status `MISSING`.
 }
 ```
 
-Document statuses are `MISSING`, `PENDING_UPLOAD`, `UPLOADED`, `PENDING_REVIEW`, `APPROVED`, and
-`REJECTED`. A rejected document includes a `rejectionReason`.
+Document statuses are `MISSING`, `UPLOADED`, `PENDING_REVIEW`, `APPROVED`, and `REJECTED`. Existing
+records may still report legacy `PENDING_UPLOAD` status; new upload URL requests do not create that
+status. A rejected document includes a `rejectionReason`.
 
 ### Rejected document response
 
@@ -610,7 +735,13 @@ S3_SIGNED_URL_EXPIRES_IN=900
 ```
 
 Create `S3_DRIVER_DOCUMENTS_BUCKET` as a private bucket in `AWS_REGION`, with Block Public Access
-enabled. The backend IAM identity needs `s3:PutObject`, `s3:GetObject`, and `s3:HeadObject` only on
-`driver-documents/*`. Use a workload IAM role in production; never provide AWS credentials to the
-driver app. For a web client, configure bucket CORS for the app origin with `GET` and `PUT` methods
-and the `content-type` request header.
+enabled. The backend IAM identity needs `s3:PutObject` and `s3:GetObject` on the required object
+prefixes: `driver-documents/*`, `drivers/*`, `trip-start-selfies/*`, `trip-end-selfies/*`, and
+`trip-expense-receipts/*`. S3 `HeadObject` uses `s3:GetObject` permission. Use a workload IAM role
+in production; never provide AWS credentials to the driver app. For a web client, configure bucket
+CORS for the app origin with `GET` and `PUT` methods, the `content-type` request header, and expose
+`x-amz-request-id` and `x-amz-id-2` response headers for upload failure reports.
+
+Profile pictures use the separate `S3_DRIVER_PROFILE_BUCKET`; see [Driver Details API — Profile
+picture](./driver-details.md#profile-picture). Keep that bucket's policy separate from the private
+documents bucket.

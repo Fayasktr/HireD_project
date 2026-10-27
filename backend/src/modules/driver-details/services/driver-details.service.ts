@@ -1,4 +1,4 @@
-import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/errors/app.error.js';
+import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error.js';
 import { randomUUID } from 'node:crypto';
 import type { DriverDocumentStorage } from '../../../shared/storage/private-object-storage.js';
 import {
@@ -76,21 +76,19 @@ export class DriverDetailsService implements IDriverDetailsService {
   }
 
   async requestPassbookUploadUrl(driverId: string, contentType: 'image/jpeg' | 'image/png'): Promise<UploadUrlResult> {
-    await this.getBankDetails(driverId);
-    const existing = (await this.repository.findDocuments(driverId)).find((document) => document.documentType === 'PASSBOOK' && document.side === 'SINGLE');
     const extension = contentType === 'image/png' ? 'png' : 'jpg';
-    const objectKey = existing?.objectKey ?? `drivers/${driverId}/passbook/${randomUUID()}.${extension}`;
+    const objectKey = `drivers/${driverId}/passbook/${randomUUID()}.${extension}`;
     const upload = await this.storage.createUploadUrl(objectKey, contentType);
-    await this.repository.startPassbookUpload(driverId, objectKey);
     return { objectKey, ...upload };
   }
 
   async completePassbookUpload(driverId: string, dto: CompletePassbookUploadDto): Promise<void> {
-    const passbook = (await this.repository.findDocuments(driverId)).find((document) =>
-      document.documentType === 'PASSBOOK' && document.side === 'SINGLE',
-    );
-    if (!passbook || passbook.status !== 'PENDING_UPLOAD' || passbook.objectKey !== dto.objectKey) {
-      throw new ConflictError('No pending passbook upload matches this object');
+    const driver = await this.requireDriver(driverId);
+    if (!driver.bankAccountHolderName || !driver.bankAccountNumber || !driver.bankIfscCode) {
+      throw new NotFoundError('Bank details', driverId);
+    }
+    if (!new RegExp(`^drivers/${driverId}/passbook/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\.(jpg|png)$`, 'i').test(dto.objectKey)) {
+      throw new BadRequestError('Passbook object key does not belong to this driver');
     }
     const metadata = await this.storage.getObjectMetadata(dto.objectKey);
     if (metadata.contentType !== dto.contentType) throw new BadRequestError('Uploaded file content type does not match the requested type');
@@ -100,17 +98,15 @@ export class DriverDetailsService implements IDriverDetailsService {
   }
 
   async requestProfilePictureUpload(driverId: string, dto: RequestProfilePictureUploadDto): Promise<ProfilePictureUploadUrl> {
-    await this.requireDriver(driverId);
     const objectKey = `driver-profile-images/${driverId}/${randomUUID()}`;
     const upload = await this.profileImageStorage.createUploadUrl(objectKey, dto.contentType);
-    await this.repository.setPendingProfileImageObjectKey(driverId, objectKey);
     return { objectKey, ...upload };
   }
 
   async completeProfilePictureUpload(driverId: string, dto: CompleteProfilePictureUploadDto): Promise<{ profileImageUrl: string }> {
-    const driver = await this.requireDriver(driverId);
-    if (driver.pendingProfileImageObjectKey !== dto.objectKey) {
-      throw new ConflictError('Profile picture upload is not pending for this driver');
+    await this.requireDriver(driverId);
+    if (!new RegExp(`^driver-profile-images/${driverId}/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`, 'i').test(dto.objectKey)) {
+      throw new BadRequestError('Profile picture object key does not belong to this driver');
     }
     const metadata = await this.profileImageStorage.getObjectMetadata(dto.objectKey);
     if (!metadata.contentType || !ALLOWED_PROFILE_IMAGE_CONTENT_TYPES.has(metadata.contentType.toLowerCase())) {
@@ -142,8 +138,6 @@ export class DriverDetailsService implements IDriverDetailsService {
 
   private async toDocumentDetails(documentType: DriverDocumentType, side: DriverDocumentDetails['side'], document?: DriverDetailsDocument): Promise<DriverDocumentDetails> {
     if (!document) return { documentType, side, status: 'MISSING', originalFileName: null, contentType: null, sizeBytes: null, submittedAt: null, reviewedAt: null, rejectionReason: null, viewUrl: null, viewUrlExpiresAt: null };
-    // A pending-upload record already has a driver-owned object key. Signing it lets a driver
-    // view a file that reached S3 before the client completed its metadata confirmation.
     const view = await this.storage.createDownloadUrl(document.objectKey);
     return {
       documentType, side, status: document.status, originalFileName: document.originalFileName,

@@ -42,6 +42,9 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   })
 
   const [vehicleType, setVehicleType] = useState<VehicleRequirementType>('Car')
+  const [vehicleName, setVehicleName] = useState('')
+  const [vehicleNumber, setVehicleNumber] = useState('')
+  const [transmission, setTransmission] = useState<'MANUAL' | 'AUTOMATIC'>('MANUAL')
   const [scheduledDatetime, setScheduledDatetime] = useState(() => {
     const d = new Date(Date.now() + 2 * 60 * 60 * 1000)
     return d.toISOString().slice(0, 16)
@@ -144,6 +147,9 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
         dropLongitude: dropLocation.longitude,
         scheduledDatetime: new Date(scheduledDatetime).toISOString(),
         vehicleType,
+        vehicleName: vehicleName.trim() || undefined,
+        vehicleNumber: vehicleNumber.trim() || undefined,
+        transmission,
         tripAmount,
         driverSplitPercent,
         driverId: selectedDriverId || undefined,
@@ -280,11 +286,54 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
           <div className="flex items-center gap-2">
             <Car className="w-4 h-4 text-primary" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-text">
-              3. Vehicle Class, Schedule & Commercial Split
+              3. Vehicle Details, Schedule & Commercial Split
             </h3>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {/* Vehicle Details Area: Vehicle Name, Vehicle Number, Transmission (Manual/Automatic), and Vehicle Class */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label htmlFor="vehicle-name" className="text-xs font-semibold text-text block mb-1">
+                Vehicle Name
+              </label>
+              <Input
+                id="vehicle-name"
+                type="text"
+                placeholder="e.g. Toyota Innova / Tata Ace"
+                value={vehicleName}
+                onChange={(e) => setVehicleName(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="vehicle-number" className="text-xs font-semibold text-text block mb-1">
+                Vehicle Number
+              </label>
+              <Input
+                id="vehicle-number"
+                type="text"
+                placeholder="e.g. KL-07-CC-8821"
+                className="font-mono uppercase"
+                value={vehicleNumber}
+                onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="vehicle-transmission" className="text-xs font-semibold text-text block mb-1">
+                Manual or Automatic
+              </label>
+              <select
+                id="vehicle-transmission"
+                className="w-full h-10 px-3 text-xs bg-surface border border-border rounded-xl text-text font-medium focus:outline-hidden focus:border-primary"
+                value={transmission}
+                onChange={(e) => setTransmission(e.target.value as 'MANUAL' | 'AUTOMATIC')}
+              >
+                <option value="MANUAL">Manual</option>
+                <option value="AUTOMATIC">Automatic</option>
+              </select>
+            </div>
+
             <div>
               <label htmlFor="vehicle-type" className="text-xs font-semibold text-text block mb-1">
                 Vehicle Class Required <span className="text-rose-500">*</span>
@@ -301,7 +350,10 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 <option value="Traveller">Traveller</option>
               </select>
             </div>
+          </div>
 
+          {/* Schedule & Commercial Fare */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-gray-200">
             <div>
               <label htmlFor="scheduled-time" className="text-xs font-semibold text-text block mb-1">
                 Scheduled Pickup Time <span className="text-rose-500">*</span>

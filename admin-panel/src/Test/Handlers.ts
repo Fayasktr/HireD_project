@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { TELEMETRY_ENDPOINTS } from '@/Features/Telemetry/Api/Endpoints'
-import { REFERENCE_LIVE_TRIPS } from '@/Features/Telemetry/Api/ReferenceTelemetry'
+import type { DriverConcernItem } from '@/Features/Telemetry/Types'
+import { REFERENCE_LIVE_TRIPS, REFERENCE_CONCERNS } from '@/Features/Telemetry/Api/ReferenceTelemetry'
 import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
 import { ADMIN_ENDPOINTS } from '@/Features/AdminManagement/Api/Endpoints'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
@@ -19,10 +20,10 @@ import {
   REFERENCE_DRIVER_WORK_ACTIVITY,
 } from '@/Features/Reports/Api/ReferenceReports'
 import { isVehicleTypeMatching } from '@/Features/Trips/Utils/DriverEligibility'
-import type { Driver } from '@/Features/Drivers/Types'
+import type { Driver, DriverDocumentStatus } from '@/Features/Drivers/Types'
 import type { Company, UpdateCompanyPayload, UpdateCompanyStatusPayload, ScheduleCommissionPayload } from '@/Features/B2B/Types'
 import type { Order } from '@/Features/Orders/Types'
-import type { Trip } from '@/Features/Trips/Types'
+import type { Trip, VehicleRequirementType } from '@/Features/Trips/Types'
 import type { Statement } from '@/Features/Invoices/Types'
 
 export interface MockAdminRecord {
@@ -215,6 +216,7 @@ let inMemoryRosterDrivers: Driver[] = JSON.parse(JSON.stringify(REFERENCE_ROSTER
 let inMemoryOrders: Order[] = JSON.parse(JSON.stringify(REFERENCE_ORDERS))
 let inMemoryTrips: Trip[] = JSON.parse(JSON.stringify(REFERENCE_TRIPS))
 let inMemoryStatements: Statement[] = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
+let inMemoryConcerns: DriverConcernItem[] = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
 let currentActiveAdmin: MockAdminRecord | null = null
 
 export function resetTestDatabase(): void {
@@ -225,6 +227,7 @@ export function resetTestDatabase(): void {
   inMemoryOrders = JSON.parse(JSON.stringify(REFERENCE_ORDERS))
   inMemoryTrips = JSON.parse(JSON.stringify(REFERENCE_TRIPS))
   inMemoryStatements = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
+  inMemoryConcerns = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
   currentActiveAdmin = null
 }
 
@@ -252,6 +255,224 @@ export function isPasswordStrong(pw: string): boolean {
 }
 
 export const handlers = [
+// Live Telemetry & Tracking Desk (Epic 09)
+  http.get(TELEMETRY_ENDPOINTS.LIVE_TRIPS, ({ request }) => {
+    const url = new URL(request.url)
+    const search = url.searchParams.get('search')?.toLowerCase()
+    const delayStatus = url.searchParams.get('delayStatus')
+    const hasConcern = url.searchParams.get('hasConcern')
+    const vehicleType = url.searchParams.get('vehicleType')
+    const district = url.searchParams.get('district')?.toLowerCase()
+
+    let items = [...REFERENCE_LIVE_TRIPS]
+
+    if (search) {
+      items = items.filter(
+        (t) =>
+          t.code.toLowerCase().includes(search) ||
+          t.orderCode.toLowerCase().includes(search) ||
+          t.company.toLowerCase().includes(search) ||
+          t.driver.fullName.toLowerCase().includes(search) ||
+          t.driver.vehicleNumber.toLowerCase().includes(search)
+      )
+    }
+
+    if (delayStatus && delayStatus !== 'ALL') {
+      items = items.filter((t) => t.telemetry.delaySeverity === delayStatus)
+    }
+
+    if (hasConcern === 'true' || hasConcern === '1') {
+      items = items.filter((t) => Boolean(t.concern?.hasConcern))
+    }
+
+    if (vehicleType && vehicleType !== 'ALL') {
+      items = items.filter((t) => t.driver.vehicleType === vehicleType || t.vehicleNeeded === vehicleType)
+    }
+
+    if (district) {
+      items = items.filter((t) => t.driver.district.toLowerCase().includes(district))
+    }
+
+    const onTimeCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'ON_TIME').length
+    const delayedCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'DELAYED').length
+    const criticalDelayCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'CRITICAL').length
+    const concernsCount = REFERENCE_LIVE_TRIPS.filter((t) => Boolean(t.concern?.hasConcern)).length
+
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      status: 'success',
+      message: 'Active ongoing trips retrieved successfully',
+      data: {
+        summary: {
+          totalOngoing: REFERENCE_LIVE_TRIPS.length,
+          onTimeCount,
+          delayedCount,
+          criticalDelayCount,
+          concernsCount,
+        },
+        trips: items,
+        pagination: {
+          page: 1,
+          limit: 10,
+          total: items.length,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      },
+    })
+  }),
+
+  
+  http.get('/api/v1/admin/trips/concerns', ({ request }) => {
+    const url = new URL(request.url)
+    const type = url.searchParams.get('type')
+    const status = url.searchParams.get('status')
+    const search = url.searchParams.get('search')?.toLowerCase()
+
+    let items = [...inMemoryConcerns]
+
+    if (type && type !== 'ALL') {
+      items = items.filter((c) => c.type === type)
+    }
+
+    if (status && status !== 'ALL') {
+      items = items.filter((c) => c.status === status)
+    }
+
+    if (search) {
+      items = items.filter(
+        (c) =>
+          c.tripCode.toLowerCase().includes(search) ||
+          c.driver.fullName.toLowerCase().includes(search) ||
+          c.driver.phone.includes(search) ||
+          c.driver.vehicleNumber.toLowerCase().includes(search) ||
+          c.description.toLowerCase().includes(search)
+      )
+    }
+
+    const summary = {
+      totalConcerns: inMemoryConcerns.length,
+      pendingCount: inMemoryConcerns.filter((c) => c.status === 'PENDING_REVIEW').length,
+      emergencyCount: inMemoryConcerns.filter((c) => c.type === 'EMERGENCY').length,
+      preTripCount: inMemoryConcerns.filter((c) => c.type === 'PRE_TRIP').length,
+      approvedCount: inMemoryConcerns.filter((c) => c.status === 'APPROVED').length,
+      rejectedCount: inMemoryConcerns.filter((c) => c.status === 'REJECTED').length,
+    }
+
+    return HttpResponse.json({
+      success: true,
+      concerns: items,
+      summary,
+      pagination: {
+        page: 1,
+        limit: 10,
+        total: items.length,
+        totalPages: 1,
+      },
+    })
+  }),
+
+  http.patch('/api/v1/admin/trips/concerns/:id/approve', async ({ params, request }) => {
+    const { id } = params
+    let body: { remark?: string } = {}
+    try {
+      body = (await request.json()) as { remark?: string }
+    } catch {
+      // safe fallback
+    }
+
+    const concern = inMemoryConcerns.find((c) => c.id === id)
+    if (!concern) {
+      return HttpResponse.json({ success: false, message: 'Concern not found' }, { status: 404 })
+    }
+
+    concern.status = 'APPROVED'
+    if (body.remark) {
+      concern.remark = body.remark
+    }
+
+    // Sync with live trip distress alert
+    const liveTrip = REFERENCE_LIVE_TRIPS.find((t) => t.id === concern.tripId || t.concern?.id === concern.id)
+    if (liveTrip && liveTrip.concern) {
+      liveTrip.concern.status = 'APPROVED'
+      liveTrip.concern.hasConcern = false
+    }
+
+    return HttpResponse.json({
+      success: true,
+      message: 'Concern approved successfully',
+      data: concern,
+      concern,
+    })
+  }),
+
+  http.patch('/api/v1/admin/trips/concerns/:id/reject', async ({ params, request }) => {
+    const { id } = params
+    let body: { reason?: string } = {}
+    try {
+      body = (await request.json()) as { reason?: string }
+    } catch {
+      // safe fallback
+    }
+
+    const reason = body?.reason?.trim()
+    if (!reason || reason.length < 3) {
+      return HttpResponse.json(
+        {
+          success: false,
+          message: 'A rejection reason of at least 3 characters is mandatory.',
+        },
+        { status: 400 }
+      )
+    }
+
+    const concern = inMemoryConcerns.find((c) => c.id === id)
+    if (!concern) {
+      return HttpResponse.json({ success: false, message: 'Concern not found' }, { status: 404 })
+    }
+
+    concern.status = 'REJECTED'
+    concern.remark = reason
+
+    // Sync with live trip distress alert
+    const liveTrip = REFERENCE_LIVE_TRIPS.find((t) => t.id === concern.tripId || t.concern?.id === concern.id)
+    if (liveTrip && liveTrip.concern) {
+      liveTrip.concern.status = 'REJECTED'
+      liveTrip.concern.hasConcern = false
+    }
+
+    return HttpResponse.json({
+      success: true,
+      message: 'Concern rejected successfully',
+      data: concern,
+      concern,
+    })
+  }),
+
+  http.get('/api/v1/admin/trips/live/:id', ({ params }) => {
+    const { id } = params
+    const trip = REFERENCE_LIVE_TRIPS.find((t) => t.id === id)
+    if (!trip) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 404,
+          error: { code: 'NOT_FOUND', message: 'Live trip not found' },
+        },
+        { status: 404 }
+      )
+    }
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      status: 'success',
+      data: trip,
+    })
+  }),
+
+
   // --- ORDERS DESK ---
   http.get('/api/v1/admin/orders/triage', ({ request }) => {
     const url = new URL(request.url)
@@ -265,7 +486,9 @@ export const handlers = [
     let filtered = [...inMemoryOrders]
     if (status) {
       if (status === 'ALL_TRIAGE') {
-        filtered = filtered.filter((o) => o.status === 'RECEIVED' || o.status === 'ACCEPTED')
+        filtered = filtered.filter((o) => o.status === 'RECEIVED' || o.status === 'ACCEPTED' || o.status === 'ASSIGNED')
+      } else if (status === 'ACCEPTED') {
+        filtered = filtered.filter((o) => o.status === 'ACCEPTED' || o.status === 'ASSIGNED')
       } else {
         filtered = filtered.filter((o) => o.status === status)
       }
@@ -320,9 +543,13 @@ export const handlers = [
     const status = url.searchParams.get('status')?.trim() || ''
     let filtered = [...inMemoryOrders]
     if (status && status !== 'ALL' && status !== 'ALL_TRIAGE') {
-      filtered = filtered.filter((o) => o.status === status)
+      if (status === 'ACCEPTED') {
+        filtered = filtered.filter((o) => o.status === 'ACCEPTED' || o.status === 'ASSIGNED')
+      } else {
+        filtered = filtered.filter((o) => o.status === status)
+      }
     } else if (status === 'ALL_TRIAGE') {
-      filtered = filtered.filter((o) => o.status === 'RECEIVED' || o.status === 'ACCEPTED')
+      filtered = filtered.filter((o) => o.status === 'RECEIVED' || o.status === 'ACCEPTED' || o.status === 'ASSIGNED')
     }
     if (search) {
       filtered = filtered.filter((o) => o.orderCode.toLowerCase().includes(search) || o.companyName.toLowerCase().includes(search))
@@ -360,7 +587,8 @@ export const handlers = [
   }),
 
   http.post('/api/v1/admin/orders', async ({ request }) => {
-    const body = (await request.json()) as Partial<Order> & { fare?: number; amount?: number; notes?: string }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const body = (await request.json()) as any as Partial<Order> & { fare?: number; amount?: number; notes?: string }
     const newOrder: Order = {
       id: `ord_${Date.now()}`,
       orderCode: `ORD-${Date.now().toString().slice(-6)}`,
@@ -399,18 +627,84 @@ export const handlers = [
       deliveryOtp?: string
       amount?: number
       fare?: number
+      driverId?: string
     }
     const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
     if (orderIndex === -1) {
       return HttpResponse.json({ status: 'error', message: 'Order not found' }, { status: 404 })
     }
-    const finalAmount = body.amount ?? body.fare ?? inMemoryOrders[orderIndex].fare ?? inMemoryOrders[orderIndex].amount
+    const finalAmount = Number(body.amount ?? body.fare ?? inMemoryOrders[orderIndex].fare ?? inMemoryOrders[orderIndex].amount ?? 1200)
+    const ord = inMemoryOrders[orderIndex]
+    const driver = body.driverId
+      ? ORDER_REFERENCE_DRIVERS.find((d) => d.id === body.driverId) || {
+          id: body.driverId,
+          fullName: 'Assigned Driver',
+          phone: '9876543210',
+          vehiclePlate: 'KL-07-CC-8821',
+        }
+      : null
+
+    const scheduledDatetime =
+      ord.scheduledAt ||
+      (ord.scheduledDate
+        ? `${ord.scheduledDate}T${ord.scheduledTime || '09:00'}:00.000Z`
+        : new Date().toISOString())
+    const tripId = `trip-${ord.id}`
+
+    // Synchronously create/update associated trip in inMemoryTrips so it moves into trips desk
+    const existingTripIndex = inMemoryTrips.findIndex(
+      (t) => t.id === tripId || t.orderCode === ord.orderCode || t.id === `trip-from-${ord.id}`
+    )
+    const tripToSave: Trip = {
+      id: existingTripIndex !== -1 ? inMemoryTrips[existingTripIndex].id : tripId,
+      tripCode:
+        existingTripIndex !== -1
+          ? inMemoryTrips[existingTripIndex].tripCode
+          : `TRP-${ord.orderCode || ord.id.slice(-6)}`,
+      orderCode: ord.orderCode,
+      clientName: ord.companyName,
+      contactPersonName: ord.contactName || '',
+      contactPersonPhone: ord.contactPhone || '',
+      billingReference: null,
+      pickupAddress: ord.pickupAddress,
+      pickupLatitude: ord.pickupLatitude || 9.9658,
+      pickupLongitude: ord.pickupLongitude || 76.2731,
+      dropAddress: ord.dropAddress,
+      dropLatitude: ord.dropLatitude || 10.1518,
+      dropLongitude: ord.dropLongitude || 76.4019,
+      scheduledDatetime,
+      vehicleType: (ord.vehicleNeeded as VehicleRequirementType) || 'Car',
+      tripAmount: finalAmount,
+      driverSplitPercent: 70,
+      driverShareAmount: Math.round(finalAmount * 0.7 * 100) / 100,
+      companyShareAmount: Math.round(finalAmount * 0.3 * 100) / 100,
+      status: driver ? 'ASSIGNED' : 'UNASSIGNED',
+      otpCode: body.deliveryOtp || ord.deliveryOtp || '4821',
+      driverId: driver ? driver.id : null,
+      driverName: driver ? driver.fullName : null,
+      driverPhone: driver ? driver.phone : null,
+      driverVehicleNumber: driver ? driver.vehiclePlate : null,
+      assignedAt: driver ? new Date().toISOString() : null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+
+    if (existingTripIndex !== -1) {
+      inMemoryTrips[existingTripIndex] = tripToSave
+    } else {
+      inMemoryTrips.unshift(tripToSave)
+    }
+
     inMemoryOrders[orderIndex] = {
       ...inMemoryOrders[orderIndex],
-      status: 'ACCEPTED',
+      status: driver ? 'ASSIGNED' : 'ACCEPTED',
       amount: finalAmount,
       fare: finalAmount,
-      deliveryOtp: body.deliveryOtp || '4821',
+      deliveryOtp: body.deliveryOtp || ord.deliveryOtp || '4821',
+      driverId: driver ? driver.id : inMemoryOrders[orderIndex].driverId,
+      driverName: driver ? driver.fullName : inMemoryOrders[orderIndex].driverName,
+      driverPhone: driver ? driver.phone : inMemoryOrders[orderIndex].driverPhone,
+      tripId: tripToSave.id,
       updatedAt: new Date().toISOString(),
     }
     return HttpResponse.json({
@@ -418,9 +712,12 @@ export const handlers = [
       data: {
         orderId: inMemoryOrders[orderIndex].id,
         orderCode: inMemoryOrders[orderIndex].orderCode,
-        status: 'ACCEPTED',
+        status: inMemoryOrders[orderIndex].status,
         amount: finalAmount,
         deliveryOtp: inMemoryOrders[orderIndex].deliveryOtp,
+        tripId: tripToSave.id,
+        tripCode: tripToSave.tripCode,
+        driverName: driver ? driver.fullName : null,
         acceptedAt: new Date().toISOString(),
       },
     })
@@ -483,12 +780,67 @@ export const handlers = [
       phone: '9876543210',
       vehiclePlate: 'KL-07-CC-8821',
     }
+    const ord = inMemoryOrders[orderIndex]
+    const tripId = `trip-${ord.id}`
+    const tripIndex = inMemoryTrips.findIndex(
+      (t) => t.id === tripId || t.orderCode === ord.orderCode || t.id === `trip-from-${ord.id}`
+    )
+    if (tripIndex !== -1) {
+      inMemoryTrips[tripIndex] = {
+        ...inMemoryTrips[tripIndex],
+        status: 'ASSIGNED',
+        driverId: driver.id,
+        driverName: driver.fullName,
+        driverPhone: driver.phone,
+        driverVehicleNumber: driver.vehiclePlate,
+        assignedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }
+    } else {
+      const scheduledDatetime =
+        ord.scheduledAt ||
+        (ord.scheduledDate
+          ? `${ord.scheduledDate}T${ord.scheduledTime || '09:00'}:00.000Z`
+          : new Date().toISOString())
+      inMemoryTrips.unshift({
+        id: tripId,
+        tripCode: `TRP-${ord.orderCode || ord.id.slice(-6)}`,
+        orderCode: ord.orderCode,
+        clientName: ord.companyName,
+        contactPersonName: ord.contactName || '',
+        contactPersonPhone: ord.contactPhone || '',
+        billingReference: null,
+        pickupAddress: ord.pickupAddress,
+        pickupLatitude: ord.pickupLatitude || 9.9658,
+        pickupLongitude: ord.pickupLongitude || 76.2731,
+        dropAddress: ord.dropAddress,
+        dropLatitude: ord.dropLatitude || 10.1518,
+        dropLongitude: ord.dropLongitude || 76.4019,
+        scheduledDatetime,
+        vehicleType: (ord.vehicleNeeded as VehicleRequirementType) || 'Car',
+        tripAmount: ord.fare || ord.amount || 1500,
+        driverSplitPercent: 70,
+        driverShareAmount: Math.round((ord.fare || ord.amount || 1500) * 0.7 * 100) / 100,
+        companyShareAmount: Math.round((ord.fare || ord.amount || 1500) * 0.3 * 100) / 100,
+        status: 'ASSIGNED',
+        otpCode: ord.deliveryOtp || '4821',
+        driverId: driver.id,
+        driverName: driver.fullName,
+        driverPhone: driver.phone,
+        driverVehicleNumber: driver.vehiclePlate,
+        assignedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      })
+    }
+
     inMemoryOrders[orderIndex] = {
       ...inMemoryOrders[orderIndex],
       status: 'ASSIGNED',
       driverId: driver.id,
       driverName: driver.fullName,
       driverPhone: driver.phone,
+      tripId,
       updatedAt: new Date().toISOString(),
     }
     return HttpResponse.json({
@@ -496,7 +848,7 @@ export const handlers = [
       data: {
         orderId: inMemoryOrders[orderIndex].id,
         status: 'ASSIGNED',
-        tripId: `trip-${inMemoryOrders[orderIndex].id}`,
+        tripId,
         tripCode: `TRP-${inMemoryOrders[orderIndex].orderCode}`,
         driverName: driver.fullName,
         driverVehicleNumber: driver.vehiclePlate,
@@ -651,7 +1003,8 @@ export const handlers = [
   }),
 
   http.post('/api/v1/admin/trips', async ({ request }) => {
-    const body = (await request.json()) as Partial<Trip> & {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const body = (await request.json()) as any as Partial<Trip> & {
       driverSplitPercent: number
       tripAmount: number
       clientName: string
@@ -665,6 +1018,9 @@ export const handlers = [
       dropLongitude: number
       scheduledDatetime: string
       vehicleType: 'Car' | 'Auto' | 'Motorcycle'
+      vehicleName?: string
+      vehicleNumber?: string
+      transmission?: 'MANUAL' | 'AUTOMATIC'
       billingReference?: string
       driverId?: string
     }
@@ -684,6 +1040,10 @@ export const handlers = [
       dropLongitude: body.dropLongitude,
       scheduledDatetime: body.scheduledDatetime,
       vehicleType: body.vehicleType,
+      vehicleName: body.vehicleName || null,
+      vehicleNumber: body.vehicleNumber || null,
+      transmission: body.transmission || null,
+      driverVehicleNumber: body.vehicleNumber || null,
       tripAmount: body.tripAmount,
       driverSplitPercent: body.driverSplitPercent,
       driverShareAmount: Number(((body.tripAmount * body.driverSplitPercent) / 100).toFixed(2)),
@@ -701,7 +1061,8 @@ export const handlers = [
   }),
 
   http.post('/api/v1/admin/trips/:id/assign', async ({ params, request }) => {
-    const body = (await request.json()) as {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const body = (await request.json()) as any as {
       driverId?: string
       driverName?: string
       driverPhone?: string
@@ -770,11 +1131,19 @@ export const handlers = [
     const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
     const status = url.searchParams.get('status')?.toUpperCase().trim() || ''
     const vehicleType = url.searchParams.get('vehicleType')?.toUpperCase().trim() || ''
+    const availableDate = url.searchParams.get('availableDate') || url.searchParams.get('date')
     const page = parseInt(url.searchParams.get('page') || '1', 10)
     const limit = parseInt(url.searchParams.get('limit') || '10', 10)
 
     let filtered = [...inMemoryRosterDrivers]
-    if (status && status !== 'ALL') {
+    if (availableDate) {
+      filtered = filtered.filter((d) => {
+        if (d.status !== 'ACTIVE') return false
+        const isUnavailable = (d.unavailableDates || []).includes(availableDate)
+        const isAssigned = (d.tripAssignedDates || []).includes(availableDate)
+        return !isUnavailable && !isAssigned
+      })
+    } else if (status && status !== 'ALL') {
       filtered = filtered.filter((d) => d.status === status)
     }
     if (vehicleType && vehicleType !== 'ALL') {
@@ -871,10 +1240,79 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: driver })
   }),
 
+  // --- ONBOARDING DOCUMENTS (DESK) ---
+  http.get('/api/v1/admin/driver-onboarding/:driverId/documents', ({ params }) => {
+    const { driverId } = params
+    const driver =
+      inMemoryOnboardingDrivers.find((d) => d.id === driverId) ||
+      inMemoryRosterDrivers.find((d) => d.id === driverId)
+    if (!driver) {
+      return HttpResponse.json({ status: 'error', message: 'Driver not found' }, { status: 404 })
+    }
+    const documents = (driver.documents || []).map((doc) => ({
+      ...doc,
+      viewUrl: doc.objectKey ? `https://mock-s3.amazonaws.com/${doc.objectKey}` : null,
+    }))
+    const approvedCount = documents.filter((d) => d.status === 'APPROVED').length
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        driver,
+        documents,
+        compliance: {
+          approvedCount,
+          totalRequired: 6,
+          isCompliant: approvedCount === 6,
+        },
+      },
+    })
+  }),
+
+  // --- SUBMIT BATCH REVIEW ---
+  http.post('/api/v1/admin/driver-onboarding/:driverId/submit', async ({ params, request }) => {
+    const { driverId } = params
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const body = (await request.json()) as any
+    const driverIndex = inMemoryOnboardingDrivers.findIndex((d) => d.id === driverId)
+    if (driverIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Driver not found' }, { status: 404 })
+    }
+    const driver = inMemoryOnboardingDrivers[driverIndex]
+    const updatedDocs = (driver.documents || []).map((doc) => {
+      const reviewDecisions = (body.reviews || body.decisions || []) as Array<{ documentType: string; side: string; status: string; rejectionReason?: string | null }>
+      const match = reviewDecisions.find((d) => d.documentType === doc.documentType && d.side === doc.side)
+      if (match) {
+        return {
+          ...doc,
+          status: match.status as DriverDocumentStatus,
+          rejectionReason: match.status === 'REJECTED' ? match.rejectionReason || 'Rejected' : null,
+          reviewedAt: new Date().toISOString(),
+        }
+      }
+      return doc
+    })
+    const allApproved = updatedDocs.filter((d) => d.status === 'APPROVED').length === 6
+    const updatedDriver = {
+      ...driver,
+      documents: updatedDocs,
+      status: allApproved ? 'ACTIVE' : driver.status,
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryOnboardingDrivers[driverIndex] = updatedDriver
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        driver: updatedDriver,
+        autoActivated: allApproved,
+      },
+    })
+  }),
+
   // --- APPROVE DOCUMENT ---
   http.post('/api/v1/admin/driver-onboarding/:driverId/documents/approve', async ({ params, request }) => {
     const { driverId } = params
-    const body = (await request.json()) as { documentId?: string; documentType?: string; side?: string }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const body = (await request.json()) as any as { documentId?: string; documentType?: string; side?: string }
     const driverIndex = inMemoryOnboardingDrivers.findIndex((d) => d.id === driverId)
     if (driverIndex === -1) {
       return HttpResponse.json({ status: 'error', message: 'Driver not found' }, { status: 404 })
@@ -894,7 +1332,8 @@ export const handlers = [
   // --- REJECT DOCUMENT ---
   http.post('/api/v1/admin/driver-onboarding/:driverId/documents/reject', async ({ params, request }) => {
     const { driverId } = params
-    const body = (await request.json()) as { documentId?: string; documentType?: string; side?: string; rejectionReason?: string }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const body = (await request.json()) as any as { documentId?: string; documentType?: string; side?: string; rejectionReason?: string }
     const driverIndex = inMemoryOnboardingDrivers.findIndex((d) => d.id === driverId)
     if (driverIndex === -1) {
       return HttpResponse.json({ status: 'error', message: 'Driver not found' }, { status: 404 })
@@ -936,7 +1375,8 @@ export const handlers = [
   // --- SUSPEND DRIVER ---
   http.post('/api/v1/admin/drivers/:id/suspend', async ({ params, request }) => {
     const { id } = params
-    const body = (await request.json()) as { reason?: string }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const body = (await request.json()) as any as { reason?: string }
     const driverIndex = inMemoryRosterDrivers.findIndex((d) => d.id === id)
     if (driverIndex === -1) {
       return HttpResponse.json({ status: 'error', message: 'Driver not found' }, { status: 404 })
@@ -1971,7 +2411,8 @@ export const handlers = [
   }),
 
   http.post('/api/v1/admin/statements/generate', async ({ request }) => {
-    const body = (await request.json()) as { companyId: string; month: string; notes?: string }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const body = (await request.json()) as any as { companyId: string; month: string; notes?: string }
     const duplicate = inMemoryStatements.find(
       (s) => s.companyId === body.companyId && s.month === body.month
     )

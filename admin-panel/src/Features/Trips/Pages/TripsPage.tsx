@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Plus, Search, Truck } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
 import { TripsMetricsCards } from '../Components/TripsMetricsCards'
@@ -26,19 +26,9 @@ export const TripsPage: React.FC = () => {
   const trips = tripsData?.data || []
 
   return (
-    <div className="p-6 sm:p-8 space-y-6 max-w-7xl mx-auto">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-text flex items-center gap-2.5">
-            <Truck className="w-7 h-7 text-primary" />
-            Trips Management
-          </h1>
-          <p className="text-xs text-text-muted mt-1">
-            Live operational dispatch, driver allocations, and OTP-verified delivery tracking
-          </p>
-        </div>
-
+    <div className="space-y-6">
+      {/* Action Header */}
+      <div className="flex items-center justify-end">
         <Button
           onClick={() => setIsCreateModalOpen(true)}
           className="bg-primary hover:bg-primary-dark text-white font-semibold px-4 py-2.5 rounded-xl flex items-center gap-2 shadow-xs cursor-pointer shrink-0"

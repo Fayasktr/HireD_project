@@ -15,11 +15,14 @@ describe('Prisma Repository Wiring & Scaffolding Validation', () => {
       id: 'a0000000-0000-0000-0000-000000000001',
       email: 'pilot@hired.com',
       phone: '+919999988888',
+      fullName: 'Pilot Driver',
       passwordHash: 'hashed_secret_pw',
-      role: 'DRIVER',
       status: 'ACTIVE',
       createdAt: new Date(),
       updatedAt: new Date(),
+      admin: null,
+      driver: { id: 'drv-00000000-0000-0000-0000-000000000001' },
+      company: null,
     };
 
     const mockPrismaClient = {
@@ -50,6 +53,11 @@ describe('Prisma Repository Wiring & Scaffolding Validation', () => {
     expect(result?.status).toBe(UserStatus.ACTIVE);
     expect(mockPrismaClient.user.findUnique).toHaveBeenCalledWith({
       where: { email: 'pilot@hired.com' },
+      include: {
+        admin: { select: { role: true } },
+        driver: { select: { id: true } },
+        company: { select: { id: true } },
+      },
     });
   });
 

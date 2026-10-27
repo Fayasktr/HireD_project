@@ -32,10 +32,30 @@ describe('Driver wallet transactions', () => {
       where: {
         driverId,
         status: 'CLOSED',
-        completedAt: { gte: from, lt: to },
-        walletCreditAmount: { gt: 0 },
+        execution: { completedAt: { gte: from, lt: to } },
+        commercial: { walletCreditAmount: { gt: 0 } },
       },
-      orderBy: [{ completedAt: 'asc' }, { code: 'asc' }],
+      select: {
+        code: true,
+        route: {
+          select: {
+            pickupAddress: true,
+            dropAddress: true,
+            routeShortLabel: true,
+          },
+        },
+        execution: {
+          select: {
+            completedAt: true,
+          },
+        },
+        commercial: {
+          select: {
+            walletCreditAmount: true,
+          },
+        },
+      },
+      orderBy: [{ execution: { completedAt: 'asc' } }, { code: 'asc' }],
     }));
   });
 

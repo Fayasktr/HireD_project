@@ -26,7 +26,7 @@ export function ReportsTabs({ activeTab, onSelectTab }: ReportsTabsProps) {
   ]
 
   return (
-    <div className="flex items-center gap-1 overflow-x-auto pb-1 border-b border-border text-xs scrollbar-none">
+    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs scrollbar-none">
       {tabs.map((tab) => {
         const Icon = tab.icon
         const isActive = activeTab === tab.id
@@ -35,20 +35,20 @@ export function ReportsTabs({ activeTab, onSelectTab }: ReportsTabsProps) {
             key={tab.id}
             type="button"
             onClick={() => onSelectTab(tab.id)}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl font-medium whitespace-nowrap cursor-pointer transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl font-semibold whitespace-nowrap cursor-pointer transition-all border ${
               isActive
-                ? 'bg-primary text-white shadow-xs font-semibold'
-                : 'text-text-muted hover:text-text hover:bg-page'
+                ? 'bg-primary text-white border-primary shadow-xs shadow-primary/20'
+                : 'bg-surface text-text-muted border-border hover:text-text hover:bg-page hover:border-border'
             }`}
           >
-            <Icon className="w-4 h-4 shrink-0" />
+            <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-white' : 'text-text-muted'}`} />
             <span>{tab.label}</span>
             {tab.badge && (
               <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold uppercase ${
+                className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
                   isActive
                     ? 'bg-white/20 text-white'
-                    : 'bg-amber-100 text-amber-800 border border-amber-200'
+                    : 'bg-amber-500/10 text-amber-600 border border-amber-500/20'
                 }`}
               >
                 {tab.badge}

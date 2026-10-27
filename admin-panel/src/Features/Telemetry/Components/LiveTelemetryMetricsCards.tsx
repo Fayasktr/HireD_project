@@ -4,11 +4,13 @@ import type { LiveTelemetrySummary } from '../Types'
 interface LiveTelemetryMetricsCardsProps {
   summary?: LiveTelemetrySummary
   isLoading?: boolean
+  onDistressClick?: () => void
 }
 
 export function LiveTelemetryMetricsCards({
   summary,
   isLoading,
+  onDistressClick,
 }: LiveTelemetryMetricsCardsProps) {
   const cards = [
     {
@@ -50,6 +52,7 @@ export function LiveTelemetryMetricsCards({
       color: 'text-red-600',
       bg: 'bg-red-500/10',
       badge: 'Emergency',
+      onClick: onDistressClick,
     },
   ]
 
@@ -57,10 +60,16 @@ export function LiveTelemetryMetricsCards({
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
       {cards.map((c) => {
         const Icon = c.icon
+        const isClickable = Boolean(c.onClick)
         return (
           <div
             key={c.title}
-            className="p-4 rounded-2xl bg-surface border border-border shadow-xs flex flex-col justify-between"
+            onClick={c.onClick}
+            role={isClickable ? 'button' : undefined}
+            tabIndex={isClickable ? 0 : undefined}
+            className={`p-4 rounded-2xl bg-surface border border-border shadow-xs flex flex-col justify-between transition-all ${
+              isClickable ? 'cursor-pointer hover:border-red-500/50 hover:shadow-md' : ''
+            }`}
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">

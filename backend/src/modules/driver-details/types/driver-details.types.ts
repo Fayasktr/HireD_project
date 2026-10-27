@@ -28,7 +28,6 @@ export interface DriverDetailsRecord {
   bankIfscCode: string | null;
   profileImageObjectKey: string | null;
   profileImageUrl: string | null;
-  pendingProfileImageObjectKey: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

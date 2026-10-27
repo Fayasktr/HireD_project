@@ -1,3 +1,5 @@
+import { S3DriverDocumentStorage } from '../../../infrastructure/storage/s3-private-object-storage.js';
+import type { DriverDocumentStorage } from '../../../shared/storage/private-object-storage.js';
 /**
  * ==============================================================================
  * Admin Drivers Service: Business Logic Layer (S in MVCS)
@@ -24,6 +26,12 @@ import {
   DriverDocumentSide,
   DriverDocumentStatus,
   REQUIRED_KYC_SLOTS,
+  AdminDriverListItemDto,
+  AdminDriverKYCComplianceDto,
+  DriverDocumentItemDto,
+  DriverOnboardingDocumentsResponseDto,
+  BatchReviewOnboardingDocumentsDto,
+  BatchReviewOnboardingResponseDto,
   AdminDriverKYCSlotDto,
   AdminDriverKYCOverviewDto,
   ReviewDriverDocumentDto,
@@ -51,7 +59,38 @@ import {
 import { logger } from '../../../shared/utils/logger.util.js';
 
 export class AdminDriversService implements IAdminDriversService {
-  constructor(private readonly repository: IAdminDriversRepository) {}
+  private readonly storage: DriverDocumentStorage;
+
+  constructor(
+    private readonly repository: IAdminDriversRepository,
+    storage?: DriverDocumentStorage
+  ) {
+    try {
+      this.storage = storage ?? new S3DriverDocumentStorage();
+    } catch {
+      this.storage = storage ?? {
+        createUploadUrl: async () => ({ uploadUrl: '', expiresAt: '' }),
+        createDownloadUrl: async () => ({ viewUrl: '', expiresAt: '' }),
+        getObjectMetadata: async () => ({ contentType: undefined, sizeBytes: undefined }),
+      };
+    }
+  }
+
+  private async safeGetDownloadUrl(objectKey: string | null): Promise<string | null> {
+    if (!objectKey) {
+      return null;
+    }
+    try {
+      const result = await this.storage.createDownloadUrl(objectKey);
+      return result?.viewUrl ?? null;
+    } catch (error) {
+      logger.warn(
+        { objectKey, err: error instanceof Error ? error.message : String(error) },
+        'Failed to generate presigned download URL for document objectKey; defaulting to null'
+      );
+      return null;
+    }
+  }
 
   // ==============================================================================
   // ADM-007: Walk-in Driver Manual Registration
@@ -358,6 +397,203 @@ export class AdminDriversService implements IAdminDriversService {
       driverStatus: updatedDriverStatus ?? driver.status,
       isFullyCompliant: willAllSlotsBeApproved,
       allSlotsApproved: willAllSlotsBeApproved,
+    };
+  }
+
+
+  // ==============================================================================
+  // Driver Onboarding Desk: KYC Inspection & Batch Review Handlers
+  // ==============================================================================
+
+  public async getOnboardingDocuments(
+    driverId: string
+  ): Promise<DriverOnboardingDocumentsResponseDto> {
+    const found = await this.repository.findDriverWithAllDocuments(driverId);
+    if (!found) {
+      throw new NotFoundError('Driver', driverId);
+    }
+
+    const { driver, documents } = found;
+
+    const documentItems: DriverDocumentItemDto[] = await Promise.all(
+      documents.map(async (doc) => {
+        const viewUrl = await this.safeGetDownloadUrl(doc.objectKey);
+        return {
+          id: doc.id,
+          documentType: doc.documentType,
+          side: doc.side,
+          status: doc.status,
+          originalFileName: doc.originalFileName,
+          contentType: doc.contentType,
+          sizeBytes: doc.sizeBytes,
+          submittedAt: doc.submittedAt,
+          reviewedAt: doc.reviewedAt,
+          rejectionReason: doc.rejectionReason,
+          viewUrl,
+        };
+      })
+    );
+
+    const docMap = new Map<string, AdminDriverDocumentEntity>();
+    for (const doc of documents) {
+      docMap.set(doc.documentType + '_' + doc.side, doc);
+    }
+
+    const docItemMap = new Map<string, DriverDocumentItemDto>();
+    for (const item of documentItems) {
+      docItemMap.set(item.documentType + '_' + item.side, item);
+    }
+
+    let approvedCount = 0;
+    let pendingCount = 0;
+    let rejectedCount = 0;
+    let missingCount = 0;
+
+    const slots: AdminDriverKYCSlotDto[] = REQUIRED_KYC_SLOTS.map((slot) => {
+      const key = slot.documentType + '_' + slot.side;
+      const doc = docMap.get(key);
+      const docItem = docItemMap.get(key);
+
+      if (!doc || doc.status === DriverDocumentStatus.PENDING_UPLOAD) {
+        missingCount++;
+        return {
+          documentType: slot.documentType,
+          side: slot.side,
+          status: 'NOT_UPLOADED',
+          isApproved: false,
+          document: doc ? { ...doc.toJSON(), viewUrl: null } : null,
+        };
+      }
+
+      if (doc.status === DriverDocumentStatus.APPROVED) {
+        approvedCount++;
+      } else if (doc.status === DriverDocumentStatus.REJECTED) {
+        rejectedCount++;
+      } else if (
+        doc.status === DriverDocumentStatus.PENDING_REVIEW ||
+        doc.status === DriverDocumentStatus.UPLOADED
+      ) {
+        pendingCount++;
+      }
+
+      return {
+        documentType: slot.documentType,
+        side: slot.side,
+        status: doc.status,
+        isApproved: doc.isApproved(),
+        document: {
+          ...doc.toJSON(),
+          viewUrl: docItem?.viewUrl ?? null,
+        },
+      };
+    });
+
+    const isFullyCompliant = approvedCount === REQUIRED_KYC_SLOTS.length;
+    const compliance: AdminDriverKYCComplianceDto = {
+      totalRequired: REQUIRED_KYC_SLOTS.length,
+      approvedCount,
+      pendingCount,
+      rejectedCount,
+      missingCount,
+      isFullyCompliant,
+    };
+
+    const [ongoingTrip, upcomingAssignedTrips, completedTripsCount] = await Promise.all([
+      this.repository.findOngoingTripByDriverId(driverId),
+      this.repository.findUpcomingAssignedTripsByDriverId(driverId),
+      this.repository.countCompletedTripsByDriverId(driverId),
+    ]);
+
+    const driverItem: AdminDriverListItemDto = {
+      id: driver.id,
+      driverCode: driver.driverCode,
+      fullName: driver.fullName,
+      phone: driver.phone,
+      email: driver.email,
+      status: driver.status,
+      district: driver.district,
+      pincode: driver.pincode,
+      locality: driver.locality,
+      vehicleType: driver.vehicleType,
+      vehicleNumber: driver.vehicleNumber,
+      vehicleModel: driver.vehicleModel,
+      createdAt: driver.createdAt,
+      updatedAt: driver.updatedAt,
+      documents: documentItems,
+      kycSummary: {
+        totalRequired: REQUIRED_KYC_SLOTS.length,
+        approvedCount,
+        isFullyCompliant,
+      },
+      fleetStats: {
+        hasOngoingTrip: ongoingTrip !== null,
+        activeTripsCount: (ongoingTrip ? 1 : 0) + upcomingAssignedTrips.length,
+        completedTripsCount,
+      },
+    };
+
+    return {
+      driver: driverItem,
+      documents: documentItems,
+      slots,
+      compliance,
+    };
+  }
+
+  public async batchReviewOnboardingDocuments(
+    driverId: string,
+    dto: BatchReviewOnboardingDocumentsDto
+  ): Promise<BatchReviewOnboardingResponseDto> {
+    const autoActivate = dto.autoActivate ?? true;
+
+    for (const r of dto.reviews) {
+      if (r.documentType === DriverDocumentType.PCC || r.documentType === DriverDocumentType.PAN) {
+        if (r.side && r.side !== DriverDocumentSide.SINGLE) {
+          throw new BadRequestError('Document type ' + r.documentType + ' only supports side SINGLE');
+        }
+      } else {
+        if (r.side === DriverDocumentSide.SINGLE) {
+          throw new BadRequestError('Document type ' + r.documentType + ' requires side FRONT or BACK');
+        }
+      }
+    }
+
+    const result = await this.repository.batchReviewDocumentsWithAutoActivation(
+      driverId,
+      dto.reviews,
+      autoActivate
+    );
+
+    const onboarding = await this.getOnboardingDocuments(driverId);
+
+    const message = result.activated
+      ? 'All KYC documents verified successfully. Driver activated!'
+      : result.rejectedSlotsCount > 0
+        ? 'Batch review completed with ' + result.rejectedSlotsCount + ' document(s) marked for correction.'
+        : 'Batch review completed with ' + result.approvedSlotsCount + ' document(s) approved.';
+
+    logger.info(
+      {
+        audit: true,
+        event: 'DRIVER_ONBOARDING_BATCH_REVIEW',
+        driverId,
+        reviewsCount: dto.reviews.length,
+        approvedSlotsCount: result.approvedSlotsCount,
+        rejectedSlotsCount: result.rejectedSlotsCount,
+        activated: result.activated,
+        isFullyCompliant: result.isFullyCompliant,
+      },
+      message
+    );
+
+    return {
+      driver: onboarding.driver,
+      activated: result.activated,
+      reviewsAppliedCount: result.reviewsAppliedCount,
+      approvedSlotsCount: result.approvedSlotsCount,
+      rejectedSlotsCount: result.rejectedSlotsCount,
+      compliance: onboarding.compliance,
+      message,
     };
   }
 
@@ -679,7 +915,7 @@ export class AdminDriversService implements IAdminDriversService {
   public async getDriversDirectory(
     query: DriverDirectoryQueryDto
   ): Promise<DriverDirectoryResponseDto> {
-    const { drivers, total } = await this.repository.findDriversDirectory(query);
+    const { drivers, total, summary } = await this.repository.findDriversDirectory(query);
 
     const totalPages = total === 0 ? 0 : Math.ceil(total / query.limit);
     const hasNextPage = query.page < totalPages;
@@ -698,6 +934,7 @@ export class AdminDriversService implements IAdminDriversService {
     );
 
     return {
+      items: drivers,
       drivers,
       pagination: {
         page: query.page,
@@ -707,6 +944,7 @@ export class AdminDriversService implements IAdminDriversService {
         hasNextPage,
         hasPrevPage,
       },
+      summary,
     };
   }
 

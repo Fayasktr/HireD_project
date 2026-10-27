@@ -9,7 +9,7 @@
  */
 
 import { z } from 'zod';
-import { DriverDocumentType, DriverDocumentSide, DriverStatus } from '../types/admin-drivers.types.js';
+import { DriverDocumentType, DriverDocumentSide, DriverStatus, DriverDocumentStatus } from '../types/admin-drivers.types.js';
 
 const INDIAN_MOBILE_REGEX = /^\+91[6-9]\d{9}$/;
 const PINCODE_REGEX = /^\d{6}$/;
@@ -176,6 +176,108 @@ export const reviewDriverDocumentSchema = z
   });
 
 export type ReviewDriverDocumentInput = z.infer<typeof reviewDriverDocumentSchema>;
+
+
+// ==============================================================================
+// Driver Onboarding Desk: Batch Review & Submit Schema (.strict())
+// POST /api/v1/admin/driver-onboarding/:id/submit
+// ==============================================================================
+
+export const batchReviewOnboardingSlotSchema = z
+  .object({
+    documentType: z.nativeEnum(DriverDocumentType, {
+      errorMap: () => ({
+        message: 'Invalid document type. Must be one of PCC, PAN, AADHAAR, DRIVING_LICENCE',
+      }),
+    }),
+    side: z.nativeEnum(DriverDocumentSide, {
+      errorMap: () => ({
+        message: 'Invalid side. Must be one of SINGLE, FRONT, BACK',
+      }),
+    }),
+    status: z.enum([DriverDocumentStatus.APPROVED, DriverDocumentStatus.REJECTED], {
+      errorMap: () => ({
+        message: 'Invalid review status. Must be APPROVED or REJECTED',
+      }),
+    }),
+    rejectionReason: z
+      .string()
+      .trim()
+      .max(1000, 'Rejection reason must not exceed 1000 characters')
+      .optional()
+      .nullable(),
+  })
+  .strict()
+  .refine(
+    (data) => {
+      if (data.status === DriverDocumentStatus.REJECTED) {
+        return (
+          typeof data.rejectionReason === 'string' &&
+          data.rejectionReason.trim().length >= 3
+        );
+      }
+      return true;
+    },
+    {
+      message: 'Rejection reason is required (minimum 3 characters) when status is REJECTED',
+      path: ['rejectionReason'],
+    }
+  );
+
+export type BatchReviewOnboardingSlotInput = z.infer<typeof batchReviewOnboardingSlotSchema>;
+
+export const batchReviewOnboardingDocumentsSchema = z
+  .object({
+    reviews: z
+      .array(batchReviewOnboardingSlotSchema, {
+        required_error: 'reviews array is required',
+        invalid_type_error: 'reviews must be an array of document slot review objects',
+      })
+      .min(1, 'reviews array must contain at least 1 document slot decision')
+      .max(6, 'reviews array cannot exceed 6 document slot decisions'),
+    autoActivate: z.boolean().default(true),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    const seen = new Set<string>();
+    for (let i = 0; i < data.reviews.length; i++) {
+      const r = data.reviews[i];
+      const slotKey = r.documentType + '_' + r.side;
+
+      // 1. Duplicate check
+      if (seen.has(slotKey)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['reviews', i],
+          message: 'Duplicate review entry for document slot ' + r.documentType + ' (' + r.side + ')',
+        });
+      }
+      seen.add(slotKey);
+
+      // 2. Side topology check
+      if (r.documentType === DriverDocumentType.PCC || r.documentType === DriverDocumentType.PAN) {
+        if (r.side !== DriverDocumentSide.SINGLE) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['reviews', i, 'side'],
+            message: 'Document type ' + r.documentType + ' only supports side SINGLE',
+          });
+        }
+      } else {
+        if (r.side === DriverDocumentSide.SINGLE) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['reviews', i, 'side'],
+            message: 'Document type ' + r.documentType + ' requires side FRONT or BACK',
+          });
+        }
+      }
+    }
+  });
+
+export type BatchReviewOnboardingDocumentsInput = z.infer<typeof batchReviewOnboardingDocumentsSchema>;
+export const submitOnboardingReviewSchema = batchReviewOnboardingDocumentsSchema;
+export type SubmitOnboardingReviewInput = BatchReviewOnboardingDocumentsInput;
 
 // ==============================================================================
 // ADM-009: Driver Status Transition Path Parameters Schema

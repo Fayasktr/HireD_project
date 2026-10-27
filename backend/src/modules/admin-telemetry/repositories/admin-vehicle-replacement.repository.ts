@@ -30,23 +30,35 @@ export class PrismaAdminVehicleReplacementRepository implements IAdminVehicleRep
         status: true,
         driverId: true,
         orderId: true,
-        vehicleNeeded: true,
         notes: true,
-        startLatitude: true,
-        startLongitude: true,
-        pickupLatitude: true,
-        pickupLongitude: true,
+        route: {
+          select: {
+            vehicleNeeded: true,
+            pickupLatitude: true,
+            pickupLongitude: true,
+          },
+        },
+        execution: {
+          select: {
+            startLatitude: true,
+            startLongitude: true,
+          },
+        },
         order: {
           select: {
             id: true,
             code: true,
             companyId: true,
-            vehicleId: true,
-            vehicle: {
+            vehicleRequirement: {
               select: {
-                id: true,
-                registrationNumber: true,
-                makeAndModel: true,
+                vehicleId: true,
+                vehicle: {
+                  select: {
+                    id: true,
+                    registrationNumber: true,
+                    makeAndModel: true,
+                  },
+                },
               },
             },
           },
@@ -54,7 +66,40 @@ export class PrismaAdminVehicleReplacementRepository implements IAdminVehicleRep
       },
     });
 
-    return record as TripForReplacementRecord | null;
+    if (!record) {
+      return null;
+    }
+
+    const vehicleReq = record.order?.vehicleRequirement ?? null;
+
+    return {
+      id: record.id,
+      code: record.code,
+      status: record.status,
+      driverId: record.driverId,
+      orderId: record.orderId,
+      vehicleNeeded: record.route?.vehicleNeeded ?? '',
+      notes: record.notes,
+      startLatitude: record.execution?.startLatitude ?? null,
+      startLongitude: record.execution?.startLongitude ?? null,
+      pickupLatitude: record.route?.pickupLatitude ?? 0,
+      pickupLongitude: record.route?.pickupLongitude ?? 0,
+      order: record.order
+        ? {
+            id: record.order.id,
+            code: record.order.code,
+            companyId: record.order.companyId,
+            vehicleId: vehicleReq?.vehicleId ?? null,
+            vehicle: vehicleReq?.vehicle
+              ? {
+                  id: vehicleReq.vehicle.id,
+                  registrationNumber: vehicleReq.vehicle.registrationNumber,
+                  makeAndModel: vehicleReq.vehicle.makeAndModel,
+                }
+              : null,
+          }
+        : null,
+    };
   }
 
   /**
@@ -87,7 +132,9 @@ export class PrismaAdminVehicleReplacementRepository implements IAdminVehicleRep
       where: {
         status: 'ONGOING',
         order: {
-          vehicleId,
+          vehicleRequirement: {
+            vehicleId,
+          },
         },
         ...(excludeTripId ? { id: { not: excludeTripId } } : {}),
       },
@@ -102,22 +149,33 @@ export class PrismaAdminVehicleReplacementRepository implements IAdminVehicleRep
    */
   public async executeVehicleReplacement(input: ReplaceVehicleTxInput): Promise<ReplaceVehicleTxResult> {
     return this.prisma.$transaction(async (tx) => {
-      const updatedOrder = await tx.order.update({
-        where: { id: input.orderId },
-        data: {
+      const updatedRequirement = await tx.orderVehicleRequirement.upsert({
+        where: { orderId: input.orderId },
+        create: {
+          orderId: input.orderId,
+          vehicleId: input.newVehicleId,
+          vehicleNeeded: input.newVehicleMakeAndModel,
+        },
+        update: {
           vehicleId: input.newVehicleId,
           vehicleNeeded: input.newVehicleMakeAndModel,
         },
         select: {
-          id: true,
+          orderId: true,
           vehicleId: true,
+        },
+      });
+
+      await tx.tripRoute.update({
+        where: { tripId: input.tripId },
+        data: {
+          vehicleNeeded: input.newVehicleMakeAndModel,
         },
       });
 
       const updatedTrip = await tx.trip.update({
         where: { id: input.tripId },
         data: {
-          vehicleNeeded: input.newVehicleMakeAndModel,
           notes: input.auditNote,
         },
         select: {
@@ -125,14 +183,28 @@ export class PrismaAdminVehicleReplacementRepository implements IAdminVehicleRep
           code: true,
           status: true,
           orderId: true,
-          vehicleNeeded: true,
           notes: true,
+          route: {
+            select: {
+              vehicleNeeded: true,
+            },
+          },
         },
       });
 
       return {
-        trip: updatedTrip,
-        order: updatedOrder,
+        trip: {
+          id: updatedTrip.id,
+          code: updatedTrip.code,
+          status: updatedTrip.status,
+          orderId: updatedTrip.orderId,
+          vehicleNeeded: updatedTrip.route?.vehicleNeeded ?? input.newVehicleMakeAndModel,
+          notes: updatedTrip.notes,
+        },
+        order: {
+          id: updatedRequirement.orderId,
+          vehicleId: updatedRequirement.vehicleId,
+        },
       };
     });
   }

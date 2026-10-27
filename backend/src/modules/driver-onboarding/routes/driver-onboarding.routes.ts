@@ -3,6 +3,7 @@ import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
 import { DriverOnboardingController } from '../controllers/driver-onboarding.controller.js';
 import { createOnboardingTokenMiddleware } from '../middlewares/driver-onboarding.middleware.js';
 import { DriverDetailsController } from '../../driver-details/controllers/driver-details.controller.js';
+import { reportDriverS3UploadFailure } from '../../../shared/storage/driver-s3-upload-failure.controller.js';
 
 export function createDriverOnboardingRouter(
   controller: DriverOnboardingController,
@@ -10,6 +11,7 @@ export function createDriverOnboardingRouter(
 ): Router {
   const router = Router();
   router.use(createOnboardingTokenMiddleware());
+  router.post('/upload-failures', asyncHandler(reportDriverS3UploadFailure));
   router.put('/profile/location', asyncHandler(controller.updateLocation.bind(controller)));
   // Initial save during onboarding only — post-login GET/PATCH live under /api/v1/driver/me/*.
   router.put('/profile/vehicle', asyncHandler(controller.updateVehicle.bind(controller)));

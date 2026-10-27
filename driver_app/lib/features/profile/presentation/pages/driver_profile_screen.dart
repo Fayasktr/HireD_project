@@ -141,8 +141,6 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                   driverName: state.displayName,
                   driverId: state.displayId,
                   isActive: state.isActiveDriver,
-                  phone: driver?.phone,
-                  email: driver?.email,
                   profileImageUrl: driver?.profileImageUrl,
                   isUploadingPhoto: _photoController.isBusy,
                   onEditPhoto: _onEditPhoto,

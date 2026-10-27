@@ -107,4 +107,37 @@ describe('OrderTrendsGraph & OrderAnalyticsKpiCards (Recharts Royal Violet Theme
     expect(screen.getByText(/Peak: Wednesday/i)).toBeInTheDocument()
     expect(screen.getByText(/↑ \+12.5% volume surge/i)).toBeInTheDocument()
   })
+
+  it('renders redesigned fetch error UI with themed alert styling and retry action on network failure', async () => {
+    const { server } = await import('@/Test/Setup')
+    const { http, HttpResponse } = await import('msw')
+
+    server.use(
+      http.get('/api/v1/admin/orders/analytics', () => {
+        return HttpResponse.json(
+          { status: 'error', message: 'Failed to fetch analytics' },
+          { status: 500 }
+        )
+      })
+    )
+
+    renderComponent()
+
+    // Expect the redesigned error state card to be displayed
+    const errorContainer = await screen.findByTestId('order-analytics-error-state')
+    expect(errorContainer).toBeInTheDocument()
+
+    // Assert on badge and error messaging
+    expect(screen.getByText(/Telemetry Sync Roadblock/i)).toBeInTheDocument()
+    expect(screen.getByText(/Unable to Load Order Trend Curves/i)).toBeInTheDocument()
+    expect(screen.getByText(/An unexpected roadblock occurred/i)).toBeInTheDocument()
+
+    // Assert themed retry button
+    const retryBtn = screen.getByRole('button', { name: /Retry Analytics/i })
+    expect(retryBtn).toBeInTheDocument()
+
+    // Assert KPI cards show unavailable state
+    expect(screen.getAllByText('Sync Error').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Unavailable').length).toBeGreaterThan(0)
+  })
 })

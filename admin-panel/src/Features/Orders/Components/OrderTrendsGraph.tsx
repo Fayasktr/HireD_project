@@ -9,7 +9,7 @@ import {
   Tooltip,
   Legend,
 } from 'recharts'
-import { Sparkles, RefreshCw, Layers } from 'lucide-react'
+import { Sparkles, RefreshCw, Layers, AlertTriangle } from 'lucide-react'
 import { useOrderAnalytics } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { OrderAnalyticsKpiCards } from './OrderAnalyticsKpiCards'
 import type { OrderAnalyticsTimeframe, OrderAnalyticsPoint } from '@/Features/Orders/Types'
@@ -151,7 +151,7 @@ export const OrderTrendsGraph: React.FC = () => {
       </div>
 
       {/* 2. Embedded Stats Cards for Active Timeframe */}
-      <OrderAnalyticsKpiCards summary={summary} isLoading={isLoading} />
+      <OrderAnalyticsKpiCards summary={summary} isLoading={isLoading} isError={isError} />
 
       {/* 3. Recharts Graph Canvas */}
       <div className="relative mt-2 w-full pt-1">
@@ -163,15 +163,58 @@ export const OrderTrendsGraph: React.FC = () => {
             </div>
           </div>
         ) : isError ? (
-          <div className="flex h-72 w-full flex-col items-center justify-center gap-2 rounded-xl bg-red-50/30 text-red-600">
-            <p className="text-xs font-semibold">Unable to load order trend curves.</p>
-            <button
-              type="button"
-              onClick={() => refetch()}
-              className="rounded-md bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-xs border border-slate-200 hover:bg-slate-50 cursor-pointer"
-            >
-              Retry
-            </button>
+          <div
+            data-testid="order-analytics-error-state"
+            className="flex h-72 w-full flex-col items-center justify-center rounded-2xl border border-dashed border-rose-200/90 bg-gradient-to-b from-rose-50/40 via-slate-50/50 to-purple-50/30 p-6 text-center sm:h-80 shadow-xs transition-all duration-200"
+          >
+            {/* Visual Icon Badge with Status Pulse */}
+            <div className="relative mb-3 flex items-center justify-center">
+              <div className="absolute -inset-1.5 rounded-2xl bg-rose-200/40 blur-xs" />
+              <div className="relative flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-200 bg-white shadow-xs">
+                <AlertTriangle className="h-6 w-6 text-rose-600" />
+              </div>
+              <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+                <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-white bg-rose-500" />
+              </span>
+            </div>
+
+            {/* Error Pill Badge */}
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200/80 bg-rose-100/70 px-2.5 py-0.5 text-[11px] font-semibold text-rose-800">
+              <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+              Telemetry Sync Roadblock
+            </span>
+
+            {/* Title and Contextual Message */}
+            <h4 className="mt-2 text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+              Unable to Load Order Trend Curves
+            </h4>
+            <p className="mt-1 max-w-sm text-xs text-slate-500 leading-relaxed font-normal">
+              An unexpected roadblock occurred while synchronizing fleet order progression curves for this timeframe. Check your network or retry.
+            </p>
+
+            {/* Themed Action Controls */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => refetch()}
+                disabled={isFetching}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#6F2794] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#5E207E] active:scale-95 transition-all duration-150 disabled:opacity-60 cursor-pointer"
+              >
+                <RefreshCw size={13} className={isFetching ? 'animate-spin' : ''} />
+                <span>{isFetching ? 'Retrying Connection...' : 'Retry Analytics'}</span>
+              </button>
+
+              {activeTimeframe !== 'DAY' && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTimeframe('DAY')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 hover:border-slate-300 transition-all cursor-pointer"
+                >
+                  <span>Switch to Day View</span>
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <div className="h-72 w-full sm:h-80">

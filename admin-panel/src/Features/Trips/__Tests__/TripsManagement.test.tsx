@@ -146,6 +146,19 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     const contactNameInput = screen.getByLabelText(/Contact Person Name/i)
     await user.type(contactNameInput, 'Anand Varma')
 
+    // Confirm GSTIN / Billing reference input has been removed
+    expect(screen.queryByLabelText(/Billing \/ GSTIN Reference/i)).not.toBeInTheDocument()
+
+    // 2. Vehicle details (Vehicle Name, Number, Transmission)
+    const vehicleNameInput = screen.getByLabelText(/Vehicle Name/i)
+    await user.type(vehicleNameInput, 'Innova Crysta')
+
+    const vehicleNumberInput = screen.getByLabelText(/Vehicle Number/i)
+    await user.type(vehicleNumberInput, 'KL-07-CD-5678')
+
+    const manualBtn = screen.getByRole('button', { name: /^Manual$/i })
+    await user.click(manualBtn)
+
     // 2. Open Pickup Location Picker Modal (Matching B2B portal)
     const pickupInput = screen.getByLabelText(/Pickup Location/i)
     await user.click(pickupInput)
@@ -156,16 +169,6 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     // Confirm location
     const confirmLocBtn = screen.getByRole('button', { name: /Confirm Location/i })
     await user.click(confirmLocBtn)
-
-    // 3. Vehicle Details Area: Vehicle Name, Vehicle Number, Manual or Automatic
-    const vehicleNameInput = screen.getByLabelText(/^Vehicle Name$/i)
-    await user.type(vehicleNameInput, 'Toyota Innova Crysta')
-
-    const vehicleNumberInput = screen.getByLabelText(/^Vehicle Number$/i)
-    await user.type(vehicleNumberInput, 'KL-07-CC-9900')
-
-    const transmissionSelect = screen.getByLabelText(/Manual or Automatic/i)
-    await user.selectOptions(transmissionSelect, 'AUTOMATIC')
 
     // 4. Set fare
     const fareInput = screen.getByLabelText(/Agreed Fare \(₹ INR\)/i)

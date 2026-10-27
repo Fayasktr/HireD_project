@@ -23,10 +23,16 @@ void main() {
 
   tearDown(() => controller.dispose());
 
-  Future<void> pumpScreen(WidgetTester tester) async {
+  Future<void> pumpScreen(
+    WidgetTester tester, {
+    String? profileImageUrl,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: PersonalInfoScreen(controller: controller),
+        home: PersonalInfoScreen(
+          controller: controller,
+          profileImageUrl: profileImageUrl,
+        ),
       ),
     );
   }
@@ -56,11 +62,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Anjali Nair'), findsOneWidget);
+      expect(find.text('AN'), findsOneWidget);
       expect(find.text('DRV-1001'), findsOneWidget);
+      expect(find.text(ProfileStrings.statusActive), findsOneWidget);
       expect(find.text('anjali@example.com'), findsOneWidget);
       expect(find.text('+919876543210'), findsOneWidget);
-      expect(find.text(ProfileStrings.labelFullName), findsOneWidget);
+      expect(find.text(ProfileStrings.personalInfoAccountDetails), findsOneWidget);
       expect(find.text(ProfileStrings.labelEmail), findsOneWidget);
+      expect(find.text(ProfileStrings.labelPhone), findsOneWidget);
+      expect(find.text(ProfileStrings.labelMemberSince), findsOneWidget);
+      expect(find.text(ProfileStrings.editProfilePhoto), findsNothing);
     });
 
     testWidgets('should show Not provided when email is null', (tester) async {

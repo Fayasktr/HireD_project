@@ -1,6 +1,8 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/core/utils/validator.dart';
 import 'package:driver_app/features/authentication/presentation/widgets/mobile_number_field.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_contact.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
@@ -29,6 +31,7 @@ class _EditPhoneScreenState extends State<EditPhoneScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _mobileController;
   bool _isSubmitting = false;
+  String? _phoneFieldError;
 
   @override
   void initState() {
@@ -36,7 +39,13 @@ class _EditPhoneScreenState extends State<EditPhoneScreen> {
     _mobileController = TextEditingController(
       text: _localDigits(widget.currentPhone),
     );
-    _mobileController.addListener(() => setState(() {}));
+    _mobileController.addListener(() {
+      if (_phoneFieldError != null) {
+        setState(() => _phoneFieldError = null);
+      } else {
+        setState(() {});
+      }
+    });
   }
 
   @override
@@ -62,6 +71,7 @@ class _EditPhoneScreenState extends State<EditPhoneScreen> {
       !_isSubmitting;
 
   Future<void> _onSendOtp() async {
+    setState(() => _phoneFieldError = null);
     if (!_formKey.currentState!.validate() || _isSubmitting) return;
     FocusScope.of(context).unfocus();
 
@@ -69,7 +79,8 @@ class _EditPhoneScreenState extends State<EditPhoneScreen> {
     final currentDigits = _localDigits(widget.currentPhone);
     final nextDigits = _mobileController.text.replaceAll(RegExp(r'\D'), '');
     if (currentDigits.isNotEmpty && currentDigits == nextDigits) {
-      AppSnackBar.error(context, ProfileStrings.phoneUnchanged);
+      setState(() => _phoneFieldError = ProfileStrings.phoneUnchanged);
+      _formKey.currentState?.validate();
       return;
     }
 
@@ -83,7 +94,17 @@ class _EditPhoneScreenState extends State<EditPhoneScreen> {
 
     await outcome.fold(
       (failure) async {
-        AppSnackBar.error(context, failure.message);
+        final message = failure.message.isNotEmpty
+            ? failure.message
+            : ProfileStrings.otpSendFailed;
+        if (failure is ValidationFailure ||
+            failure is ConflictFailure ||
+            message.toLowerCase().contains('phone')) {
+          setState(() => _phoneFieldError = message);
+          _formKey.currentState?.validate();
+          return;
+        }
+        AppSnackBar.error(context, message);
       },
       (_) async {
         final verified = await Navigator.push<bool>(
@@ -138,7 +159,13 @@ class _EditPhoneScreenState extends State<EditPhoneScreen> {
                     const SizedBox(height: AppDimensions.space24),
                     LabeledField(
                       label: ProfileStrings.labelPhone,
-                      child: MobileNumberField(controller: _mobileController),
+                      child: MobileNumberField(
+                        controller: _mobileController,
+                        validator: (value) {
+                          if (_phoneFieldError != null) return _phoneFieldError;
+                          return Validator.validatePhone(value);
+                        },
+                      ),
                     ),
                   ],
                 ),

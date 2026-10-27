@@ -229,6 +229,8 @@ class DriverProfileRepositoryImpl implements DriverProfileRepository {
       return Left(NotFoundFailure(e.message));
     } on ConflictException catch (e) {
       return Left(ConflictFailure(e.message));
+    } on ValidationException catch (e) {
+      return Left(ValidationFailure(e.message));
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
     } on NetworkException catch (e) {
@@ -257,6 +259,8 @@ class DriverProfileRepositoryImpl implements DriverProfileRepository {
       return Left(NotFoundFailure(e.message));
     } on ConflictException catch (e) {
       return Left(ConflictFailure(e.message));
+    } on ValidationException catch (e) {
+      return Left(ValidationFailure(e.message));
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
     } on NetworkException catch (e) {
@@ -279,6 +283,8 @@ class DriverProfileRepositoryImpl implements DriverProfileRepository {
       return Left(UnauthorizedFailure(e.message));
     } on ConflictException catch (e) {
       return Left(ConflictFailure(e.message));
+    } on ValidationException catch (e) {
+      return Left(ValidationFailure(e.message));
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
     } on NetworkException catch (e) {
@@ -305,6 +311,8 @@ class DriverProfileRepositoryImpl implements DriverProfileRepository {
       return Left(UnauthorizedFailure(e.message));
     } on ConflictException catch (e) {
       return Left(ConflictFailure(e.message));
+    } on ValidationException catch (e) {
+      return Left(ValidationFailure(e.message));
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
     } on NetworkException catch (e) {
@@ -331,6 +339,8 @@ class DriverProfileRepositoryImpl implements DriverProfileRepository {
       return Left(UnauthorizedFailure(e.message));
     } on ConflictException catch (e) {
       return Left(ConflictFailure(e.message));
+    } on ValidationException catch (e) {
+      return Left(ValidationFailure(e.message));
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
     } on NetworkException catch (e) {

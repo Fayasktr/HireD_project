@@ -21,7 +21,9 @@ Content-Type: application/json
 
 On success: `200` with message `Password updated successfully`.
 
-Wrong current password → `401`. Validation errors → `400`.
+Wrong current password → `400` with message `Current password is incorrect`
+(not `401`, so clients do not treat it as session expiry). Other validation
+errors → `400`.
 
 Forgot-password escape hatch stays on the existing unauthenticated
 `/driver-auth/password-reset-*` flow (not this endpoint).

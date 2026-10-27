@@ -75,6 +75,9 @@ class ProfileStrings {
       'Could not update your password. Please try again.';
   static const String passwordMismatch =
       'New passwords do not match. Please check and try again.';
+  static const String currentPasswordRequired = 'Current password is required';
+  static const String currentPasswordIncorrect =
+      'Current password is incorrect';
   static const String phoneUpdated = 'Phone number updated';
   static const String emailUpdated = 'Email updated';
   static const String phoneUpdateFailed =

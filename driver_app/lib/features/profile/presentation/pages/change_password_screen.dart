@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/core/utils/validator.dart';
 import 'package:driver_app/features/authentication/presentation/pages/forgot_password_phone_screen.dart';
 import 'package:driver_app/features/profile/domain/usecases/change_driver_password.dart';
@@ -36,13 +37,34 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   bool _obscureConfirm = true;
   bool _isSubmitting = false;
 
+  String? _currentFieldError;
+  String? _newFieldError;
+  String? _confirmFieldError;
+
   @override
   void initState() {
     super.initState();
-    void refresh() => setState(() {});
-    _currentController.addListener(refresh);
-    _newController.addListener(refresh);
-    _confirmController.addListener(refresh);
+    _currentController.addListener(() {
+      if (_currentFieldError != null) {
+        setState(() => _currentFieldError = null);
+      } else {
+        setState(() {});
+      }
+    });
+    _newController.addListener(() {
+      if (_newFieldError != null) {
+        setState(() => _newFieldError = null);
+      } else {
+        setState(() {});
+      }
+    });
+    _confirmController.addListener(() {
+      if (_confirmFieldError != null) {
+        setState(() => _confirmFieldError = null);
+      } else {
+        setState(() {});
+      }
+    });
   }
 
   @override
@@ -60,6 +82,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       !_isSubmitting;
 
   Future<void> _onSubmit() async {
+    setState(() {
+      _currentFieldError = null;
+      _newFieldError = null;
+      _confirmFieldError = null;
+    });
     if (!_formKey.currentState!.validate() || _isSubmitting) return;
     FocusScope.of(context).unfocus();
 
@@ -73,12 +100,55 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     setState(() => _isSubmitting = false);
 
     outcome.fold(
-      (failure) => AppSnackBar.error(context, failure.message),
+      _handleFailure,
       (_) {
         AppSnackBar.success(context, ProfileStrings.passwordChanged);
         Navigator.pop(context, true);
       },
     );
+  }
+
+  void _handleFailure(Failure failure) {
+    final message = failure.message.isNotEmpty
+        ? failure.message
+        : ProfileStrings.passwordChangeFailed;
+
+    if (failure is ValidationFailure && _assignFieldError(message)) {
+      _formKey.currentState?.validate();
+      return;
+    }
+
+    AppSnackBar.error(context, message);
+  }
+
+  /// Places [message] on the matching password field. Returns false when the
+  /// message should stay a snackbar.
+  bool _assignFieldError(String message) {
+    final lower = message.toLowerCase();
+
+    if (lower.contains('current password') ||
+        lower.contains('old password') ||
+        lower == 'current password is incorrect' ||
+        (lower.contains('incorrect') && lower.contains('password'))) {
+      setState(() => _currentFieldError = message);
+      return true;
+    }
+
+    if (lower.contains('do not match') || lower.contains("don't match")) {
+      setState(() => _confirmFieldError = message);
+      return true;
+    }
+
+    if (lower.contains('must be different') ||
+        lower.contains('new password') ||
+        lower.contains('at least') ||
+        lower.contains('have not used') ||
+        lower.contains('choose a password')) {
+      setState(() => _newFieldError = message);
+      return true;
+    }
+
+    return false;
   }
 
   void _openForgotPassword() {
@@ -132,8 +202,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         obscureText: _obscureCurrent,
                         textInputAction: TextInputAction.next,
                         validator: (value) {
+                          if (_currentFieldError != null) {
+                            return _currentFieldError;
+                          }
                           if (value == null || value.isEmpty) {
-                            return 'Current password is required';
+                            return ProfileStrings.currentPasswordRequired;
                           }
                           return null;
                         },
@@ -159,7 +232,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         controller: _newController,
                         obscureText: _obscureNew,
                         textInputAction: TextInputAction.next,
-                        validator: Validator.validatePassword,
+                        validator: (value) {
+                          if (_newFieldError != null) return _newFieldError;
+                          return Validator.validatePassword(value);
+                        },
                         decoration: InputDecoration(
                           hintText: 'At least 8 characters',
                           suffixIcon: IconButton(
@@ -183,6 +259,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         textInputAction: TextInputAction.done,
                         onFieldSubmitted: (_) => _onSubmit(),
                         validator: (value) {
+                          if (_confirmFieldError != null) {
+                            return _confirmFieldError;
+                          }
                           final base = Validator.validatePassword(value);
                           if (base != null) return base;
                           if (value != _newController.text) {

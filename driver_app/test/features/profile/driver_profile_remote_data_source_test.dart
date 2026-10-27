@@ -373,7 +373,7 @@ void main() {
       );
     });
 
-    test('should throw ServerException on 422', () async {
+    test('should throw ValidationException on 422', () async {
       final client = MockClient(
         (_) async => http.Response(
           jsonEncode({'message': 'Unsupported document type'}),
@@ -388,7 +388,39 @@ void main() {
           accessToken: 'token-1',
           documentType: 'UNKNOWN',
         ),
-        throwsA(isA<ServerException>()),
+        throwsA(isA<ValidationException>()),
+      );
+    });
+
+    test('should read nested error.message from API envelope', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'success': false,
+            'statusCode': 400,
+            'error': {
+              'code': 'BAD_REQUEST',
+              'message': 'Current password is incorrect',
+            },
+          }),
+          400,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      expect(
+        () => DriverProfileRemoteDataSourceImpl(client: client).changePassword(
+          accessToken: 'token-1',
+          currentPassword: 'wrong',
+          newPassword: 'new-pass-1',
+        ),
+        throwsA(
+          isA<ValidationException>().having(
+            (e) => e.message,
+            'message',
+            'Current password is incorrect',
+          ),
+        ),
       );
     });
 

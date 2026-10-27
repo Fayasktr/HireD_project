@@ -35,7 +35,18 @@ export class DriverDetailsService implements IDriverDetailsService {
 
   async getPersonalInfo(driverId: string): Promise<DriverPersonalInfo> {
     const driver = await this.requireDriver(driverId);
-    return { id: driver.id, driverCode: driver.driverCode, fullName: driver.fullName, email: driver.email, phone: driver.phone, status: driver.status, profileImageUrl: driver.profileImageUrl, createdAt: driver.createdAt, updatedAt: driver.updatedAt };
+    return {
+      id: driver.id,
+      driverCode: driver.driverCode,
+      fullName: driver.fullName,
+      email: driver.email,
+      emailVerified: driver.emailVerified,
+      phone: driver.phone,
+      status: driver.status,
+      profileImageUrl: driver.profileImageUrl,
+      createdAt: driver.createdAt,
+      updatedAt: driver.updatedAt,
+    };
   }
 
   async getVehicleInfo(driverId: string): Promise<DriverVehicleInfo> {

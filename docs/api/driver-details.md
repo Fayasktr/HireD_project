@@ -34,8 +34,11 @@ Successful responses use this envelope:
 GET /api/v1/driver/me/personal-info
 ```
 
-Returns `id`, `driverCode`, `fullName`, `email`, `phone`, account `status`, `profileImageUrl`, `createdAt`, and
-`updatedAt`.
+Returns `id`, `driverCode`, `fullName`, `email`, `emailVerified`, `phone`, account `status`,
+`profileImageUrl`, `createdAt`, and `updatedAt`.
+
+Registration does not verify email, so `emailVerified` is `false` until the driver completes
+`POST /me/email/send-otp` + `POST /me/email/verify-otp` (same address or a new one).
 
 ### Request
 
@@ -56,6 +59,7 @@ Authorization: Bearer <driverAccessToken>
     "driverCode": "DRV-1001",
     "fullName": "Anjali Nair",
     "email": "anjali@example.com",
+    "emailVerified": false,
     "phone": "+919876543210",
     "status": "ACTIVE",
     "profileImageUrl": "https://hired-driver-profile.s3.ap-south-1.amazonaws.com/driver-profile-images/...",
@@ -66,7 +70,7 @@ Authorization: Bearer <driverAccessToken>
 }
 ```
 
-`email` can be `null`.
+`email` can be `null`. When `email` is null, `emailVerified` is `false`.
 
 ## Profile picture
 

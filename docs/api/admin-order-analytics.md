@@ -69,7 +69,7 @@ The `points` array contains one item per bucket, in chronological order. Empty b
 
 | Timeframe | Default window | Bucket granularity | Labels |
 | --- | --- | --- | --- |
-| `DAY` | Current Sunday–Saturday week | 1 day | `Sun`, `Mon`, ... |
+| `DAY` | Current Sunday–Saturday week | 1 day | `Sunday`, `Monday`, ... |
 | `WEEK` | Current week and preceding 7 weeks | 1 week | Week start date, e.g. `Oct 04` |
 | `MONTH` | Current month and preceding 11 months | 1 calendar month | `Jan`, `Feb`, ... |
 | `YEAR` | Current year and preceding 4 years | 1 calendar year | `2022`, `2023`, ... |

@@ -87,7 +87,7 @@ function bucketStartFor(date: Date, timeframe: OrderAnalyticsTimeframe): Date {
 }
 
 function analyticsLabel(date: Date, timeframe: OrderAnalyticsTimeframe): string {
-  if (timeframe === 'DAY') return new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' }).format(date);
+  if (timeframe === 'DAY') return new Intl.DateTimeFormat('en', { weekday: 'long', timeZone: 'UTC' }).format(date);
   if (timeframe === 'WEEK') return new Intl.DateTimeFormat('en', { month: 'short', day: '2-digit', timeZone: 'UTC' }).format(date);
   if (timeframe === 'MONTH') return new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(date);
   return String(date.getUTCFullYear());

@@ -267,6 +267,7 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       dropLatitude: flat.dropLatitude ?? 0,
       dropLongitude: flat.dropLongitude ?? 0,
       scheduledAt: flat.scheduledAt ?? new Date(),
+      hasScheduledAt: flat.scheduledAt != null,
       vehicleNeeded: flat.vehicleNeeded || '',
       automatic: flat.automatic,
       isElectric: flat.isElectric,
@@ -376,17 +377,10 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
   }
 
   private buildTriageWhere(params: CountTriageOrdersParams): Prisma.OrderWhereInput {
-    const statusCondition =
-      !params.status || params.status === 'ALL_TRIAGE'
-        ? { in: [OrderStatus.RECEIVED, OrderStatus.ACCEPTED] as PrismaOrderStatus[] }
-        : this.toPrismaOrderStatus(params.status);
-
-    const andConditions: Prisma.OrderWhereInput[] = [
-      { status: statusCondition },
-      {
-        OR: [{ trip: null }, { trip: { status: TripStatus.CANCELLED } }],
-      },
-    ];
+    const andConditions: Prisma.OrderWhereInput[] = [];
+    if (params.status && params.status !== 'ALL_TRIAGE') {
+      andConditions.push({ status: this.toPrismaOrderStatus(params.status) });
+    }
 
     if (params.companyId) {
       andConditions.push({ companyId: params.companyId });

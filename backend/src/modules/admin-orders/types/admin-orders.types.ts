@@ -557,7 +557,7 @@ export interface TriageOrderItemDto {
   dropAddress: string;
   dropLatitude: number;
   dropLongitude: number;
-  scheduledAt: string;
+  scheduledAt: string | null;
   vehicleNeeded: string;
   automatic: boolean;
   isElectric: boolean;
@@ -569,7 +569,7 @@ export interface TriageOrderItemDto {
   amount: number | null;
   fareConfirmedAt: string | null;
   deliveryOtp: string | null;
-  slaBadge: TriageSlaBadge;
+  slaBadge: TriageSlaBadge | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -632,6 +632,7 @@ export interface FindTriageOrdersParams extends CountTriageOrdersParams {
 export interface TriageOrderProps extends AdminOrderProps {
   company: TriageCompanySummaryDto | null;
   vehicle?: TriageVehicleSummaryDto | null;
+  hasScheduledAt?: boolean;
 }
 
 /**
@@ -689,7 +690,7 @@ export class TriageOrderEntity extends AdminOrderEntity {
       dropAddress: base.dropAddress,
       dropLatitude: base.dropLatitude,
       dropLongitude: base.dropLongitude,
-      scheduledAt: base.scheduledAt,
+      scheduledAt: this.triageProps.hasScheduledAt === false ? null : base.scheduledAt,
       vehicleNeeded: base.vehicleNeeded,
       automatic: base.automatic,
       isElectric: base.isElectric,
@@ -701,7 +702,7 @@ export class TriageOrderEntity extends AdminOrderEntity {
       amount: base.amount,
       fareConfirmedAt: base.fareConfirmedAt,
       deliveryOtp: base.deliveryOtp,
-      slaBadge: this.computeSla(now),
+      slaBadge: this.triageProps.hasScheduledAt === false ? null : this.computeSla(now),
       createdAt: base.createdAt,
       updatedAt: base.updatedAt,
     };

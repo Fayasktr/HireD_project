@@ -259,9 +259,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
   }
 
   /**
-   * Filters in-memory orders based on triage invariants:
-   * - Status: in [RECEIVED, ACCEPTED] if ALL_TRIAGE or unset; else matches params.status
-   * - Exclusion: excludes orders with active assigned trips (trip exists and status !== 'CANCELLED')
+   * Filters in-memory orders by status when supplied, or returns all statuses.
    * - companyId, vehicleNeeded, date, search filters
    */
   private filterTriageOrders(params: CountTriageOrdersParams): TriageOrderEntity[] {
@@ -269,19 +267,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
 
     const filtered = allOrders.filter((order) => {
       // 1. Status filter
-      if (!params.status || params.status === 'ALL_TRIAGE') {
-        if (order.status !== OrderStatus.RECEIVED && order.status !== OrderStatus.ACCEPTED) {
-          return false;
-        }
-      } else {
-        if (order.status !== params.status) {
-          return false;
-        }
-      }
-
-      // 2. Trip assignment exclusion (exclude if trip exists and is not CANCELLED)
-      const trip = this.orderTrips.get(order.id);
-      if (trip && trip.status !== 'CANCELLED') {
+      if (params.status && params.status !== 'ALL_TRIAGE' && order.status !== params.status) {
         return false;
       }
 

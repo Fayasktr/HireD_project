@@ -9,7 +9,8 @@
  * ==============================================================================
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { PrismaClient, OrderStatus as PrismaOrderStatus } from '@prisma/client';
 import { listTriageOrdersQuerySchema } from '../../src/modules/admin-orders/validations/admin-orders.validation.js';
 import {
   OrderStatus,
@@ -20,6 +21,26 @@ import {
 } from '../../src/modules/admin-orders/types/admin-orders.types.js';
 import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+import { PrismaAdminOrdersRepository } from '../../src/modules/admin-orders/repositories/admin-orders.repository.js';
+
+describe('Admin orders list database filters', () => {
+  it('includes every status and trip by default while keeping status filters for both rows and counts', async () => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    const count = vi.fn().mockResolvedValue(0);
+    const repo = new PrismaAdminOrdersRepository({ order: { findMany, count } } as unknown as PrismaClient);
+
+    await repo.findTriageOrders({ skip: 0, take: 10 });
+    await repo.countTriageOrders({});
+    expect(findMany.mock.calls[0][0].where).toEqual({ AND: [] });
+    expect(count.mock.calls[0][0].where).toEqual({ AND: [] });
+
+    await repo.findTriageOrders({ skip: 0, take: 10, status: OrderStatus.ASSIGNED });
+    await repo.countTriageOrders({ status: OrderStatus.ASSIGNED });
+    const where = { AND: [{ status: PrismaOrderStatus.DRIVER_ASSIGNED }] };
+    expect(findMany.mock.calls[1][0].where).toEqual(where);
+    expect(count.mock.calls[1][0].where).toEqual(where);
+  });
+});
 
 describe('Admin Orders Triage Query Validation Unit Tests (ADM-013 / US-033)', () => {
   it('applies default parameters when query is empty', () => {
@@ -173,7 +194,12 @@ describe('Admin Order Detail Serialization', () => {
 describe('TriageOrderEntity SLA Urgency Computation Unit Tests (ADM-013 / US-033)', () => {
   const referenceNow = new Date('2026-10-21T10:00:00.000Z');
 
-  const createEntityWithSchedule = (scheduledAt: Date): TriageOrderEntity => {
+  const createEntityWithSchedule = (
+    scheduledAt: Date,
+    hasScheduledAt = true,
+    status: OrderStatus = OrderStatus.RECEIVED,
+    id = 'e1000000-0000-0000-0000-000000000001'
+  ): TriageOrderEntity => {
     const companySummary: TriageCompanySummaryDto = {
       id: 'b8720ec7-b998-479c-99d3-25c2c2426e9d',
       companyName: 'Acme Fleet Solutions',
@@ -182,9 +208,9 @@ describe('TriageOrderEntity SLA Urgency Computation Unit Tests (ADM-013 / US-033
     };
 
     return new TriageOrderEntity({
-      id: 'e1000000-0000-0000-0000-000000000001',
+      id,
       code: 'ORD-20261021-1234',
-      status: OrderStatus.RECEIVED,
+      status,
       source: OrderSource.PHONE_WHATSAPP,
       companyId: companySummary.id,
       company: companySummary,
@@ -202,6 +228,7 @@ describe('TriageOrderEntity SLA Urgency Computation Unit Tests (ADM-013 / US-033
       dropLatitude: 10.04,
       dropLongitude: 76.32,
       scheduledAt,
+      hasScheduledAt,
       vehicleNeeded: 'Tata Ace (1.5T)',
       automatic: false,
       isElectric: false,
@@ -279,6 +306,26 @@ describe('TriageOrderEntity SLA Urgency Computation Unit Tests (ADM-013 / US-033
     expect(json.slaBadge).toBe('URGENT');
     expect(typeof json.scheduledAt).toBe('string');
     expect(typeof json.createdAt).toBe('string');
+  });
+
+  it('returns null schedule and SLA when an order has no scheduled date', () => {
+    const json = createEntityWithSchedule(referenceNow, false).toTriageJSON(referenceNow);
+    expect(json.scheduledAt).toBeNull();
+    expect(json.slaBadge).toBeNull();
+  });
+
+  it('lists all lifecycle statuses, including orders with active trips', async () => {
+    const repo = new InMemoryAdminOrdersRepository();
+    const statuses = [OrderStatus.DRAFT, OrderStatus.RECEIVED, OrderStatus.ACCEPTED, OrderStatus.ASSIGNED,
+      OrderStatus.ONGOING, OrderStatus.COMPLETED, OrderStatus.CANCELLED, OrderStatus.REJECTED];
+    statuses.forEach((status, index) => {
+      const id = `order-${index}`;
+      repo.seedOrder(createEntityWithSchedule(referenceNow, true, status, id));
+      if (status === OrderStatus.ASSIGNED || status === OrderStatus.ONGOING) repo.assignTrip(id, 'ASSIGNED');
+    });
+    const result = await new AdminOrdersService(repo).getTriageOrders({ page: 1, limit: 20 }, referenceNow);
+    expect(result.pagination.total).toBe(statuses.length);
+    expect(result.items.map((item) => item.status)).toEqual(statuses);
   });
 });
 

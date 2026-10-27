@@ -2,7 +2,14 @@ import { httpClient } from '@/Lib/Http/Client'
 import { toApiError, ApiError } from '@/Lib/Http/Errors'
 import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
 import { decodeJwtAdmin } from '@/Features/Auth/Utils/Jwt'
-import type { AuthAdmin, LoginPayload, Session, SetPasswordPayload, ChangePasswordPayload } from '@/Features/Auth/Types'
+import type {
+  AuthAdmin,
+  LoginPayload,
+  Session,
+  SetPasswordPayload,
+  ChangePasswordPayload,
+  ForgotPasswordPayload,
+} from '@/Features/Auth/Types'
 
 interface RawAdminData {
   id?: string
@@ -156,6 +163,20 @@ export const authApi = {
     try {
       const res = await httpClient.post(AUTH_ENDPOINTS.CHANGE_PASSWORD, payload)
       return { message: (res.data as { message?: string })?.message || 'Password changed successfully.' }
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  async forgotPassword(payload: ForgotPasswordPayload | string): Promise<{ message: string }> {
+    const body = typeof payload === 'string' ? { email: payload } : payload
+    try {
+      const res = await httpClient.post(AUTH_ENDPOINTS.FORGOT_PASSWORD, body)
+      return {
+        message:
+          (res.data as { message?: string })?.message ||
+          'If an account is associated with this email, password reset instructions have been sent.',
+      }
     } catch (err) {
       throw toApiError(err)
     }

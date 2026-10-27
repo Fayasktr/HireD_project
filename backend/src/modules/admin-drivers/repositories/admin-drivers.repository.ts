@@ -28,6 +28,10 @@ import {
   DriverDirectoryQueryDto,
   AdminDriverListItemDto,
   REQUIRED_KYC_SLOTS,
+  DriverDocumentItemDto,
+  DriverOnboardingSummaryDto,
+  BatchReviewOnboardingSlotDto,
+  BatchReviewPersistenceResult,
   PendingCreditedTripDto,
   CreatePayoutBatchPersistenceInput,
   DriverPayoutBatchWithRelations,
@@ -509,11 +513,10 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
 
   public async findDriversDirectory(
     query: DriverDirectoryQueryDto
-  ): Promise<{ drivers: AdminDriverListItemDto[]; total: number }> {
+  ): Promise<{ drivers: AdminDriverListItemDto[]; total: number; summary: DriverOnboardingSummaryDto }> {
     const { page, limit, status, vehicleType, district, search, sortBy, sortOrder } = query;
     const skip = (page - 1) * limit;
 
-    // 1. Construct Prisma where clauses
     const where: any = {};
 
     if (status) {
@@ -545,8 +548,15 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
       ];
     }
 
-    // 2. Execute count and findMany in parallel
-    const [total, records] = await Promise.all([
+    const [
+      total,
+      records,
+      totalOnboarding,
+      pendingReview,
+      pendingOnboarding,
+      correctionsNeeded,
+      activatedCount,
+    ] = await Promise.all([
       this.db.driver.count({ where }),
       this.db.driver.findMany({
         where,
@@ -558,9 +568,17 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
         include: {
           documents: {
             select: {
+              id: true,
               documentType: true,
               side: true,
               status: true,
+              objectKey: true,
+              originalFileName: true,
+              contentType: true,
+              sizeBytes: true,
+              submittedAt: true,
+              reviewedAt: true,
+              rejectionReason: true,
             },
           },
           trips: {
@@ -573,24 +591,44 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
           },
         },
       }),
+      this.db.driver.count({
+        where: {
+          status: { in: [DriverStatus.PENDING_ONBOARDING, DriverStatus.PENDING_REVIEW] },
+        },
+      }),
+      this.db.driver.count({
+        where: { status: DriverStatus.PENDING_REVIEW },
+      }),
+      this.db.driver.count({
+        where: { status: DriverStatus.PENDING_ONBOARDING },
+      }),
+      this.db.driver.count({
+        where: {
+          documents: {
+            some: {
+              status: DriverDocumentStatus.REJECTED,
+            },
+          },
+        },
+      }),
+      this.db.driver.count({
+        where: { status: DriverStatus.ACTIVE },
+      }),
     ]);
 
-    // 3. Transform records into AdminDriverListItemDto
     const drivers: AdminDriverListItemDto[] = records.map((record: any) => {
-      // Compute KYC slots compliance
       const approvedSlots = new Set<string>();
       for (const doc of record.documents || []) {
         if (doc.status === DriverDocumentStatus.APPROVED) {
-          approvedSlots.add(`${doc.documentType}_${doc.side}`);
+          approvedSlots.add(doc.documentType + '_' + doc.side);
         }
       }
 
       const approvedCount = approvedSlots.size;
       const isFullyCompliant = REQUIRED_KYC_SLOTS.every((slot) =>
-        approvedSlots.has(`${slot.documentType}_${slot.side}`)
+        approvedSlots.has(slot.documentType + '_' + slot.side)
       );
 
-      // Compute fleet statistics
       const trips = record.trips || [];
       let hasOngoingTrip = false;
       let activeTripsCount = 0;
@@ -607,6 +645,20 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
         }
       }
 
+      const documents: DriverDocumentItemDto[] = (record.documents || []).map((doc: any) => ({
+        id: doc.id,
+        documentType: doc.documentType as DriverDocumentType,
+        side: doc.side as DriverDocumentSide,
+        status: doc.status as DriverDocumentStatus,
+        originalFileName: doc.originalFileName ?? null,
+        contentType: doc.contentType ?? null,
+        sizeBytes: doc.sizeBytes ?? null,
+        submittedAt: doc.submittedAt ?? null,
+        reviewedAt: doc.reviewedAt ?? null,
+        rejectionReason: doc.rejectionReason ?? null,
+        viewUrl: null,
+      }));
+
       return {
         id: record.id,
         driverCode: record.driverCode,
@@ -622,6 +674,7 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
         vehicleModel: record.vehicleModel,
         createdAt: record.createdAt,
         updatedAt: record.updatedAt,
+        documents,
         kycSummary: {
           totalRequired: REQUIRED_KYC_SLOTS.length,
           approvedCount,
@@ -635,7 +688,155 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
       };
     });
 
-    return { drivers, total };
+    const summary: DriverOnboardingSummaryDto = {
+      totalOnboarding,
+      pendingReview,
+      pendingOnboarding,
+      correctionsNeeded,
+      activatedCount,
+    };
+
+    return { drivers, total, summary };
+  }
+
+  public async findDriverWithAllDocuments(
+    driverId: string
+  ): Promise<{ driver: AdminDriverEntity; documents: AdminDriverDocumentEntity[] } | null> {
+    const record = await this.db.driver.findUnique({
+      where: { id: driverId },
+      include: {
+        documents: {
+          orderBy: [{ documentType: 'asc' }, { side: 'asc' }],
+        },
+      },
+    });
+
+    if (!record) {
+      return null;
+    }
+
+    const driver = this.mapToEntity(record);
+    const documents = (record.documents || []).map((doc: any) => this.mapDocumentToEntity(doc));
+
+    return { driver, documents };
+  }
+
+  public async batchReviewDocumentsWithAutoActivation(
+    driverId: string,
+    reviews: BatchReviewOnboardingSlotDto[],
+    autoActivate: boolean
+  ): Promise<BatchReviewPersistenceResult> {
+    return await this.prisma.$transaction(async (tx: any) => {
+      const driverRecord = await tx.driver.findUnique({
+        where: { id: driverId },
+        include: {
+          documents: true,
+        },
+      });
+
+      if (!driverRecord) {
+        throw new NotFoundError('Driver', driverId);
+      }
+
+      // Invariant: Cannot approve a document slot that has never been uploaded
+      for (const r of reviews) {
+        if (r.status === DriverDocumentStatus.APPROVED) {
+          const existingDoc = driverRecord.documents?.find(
+            (d: any) => d.documentType === r.documentType && d.side === r.side
+          );
+          if (!existingDoc || !existingDoc.objectKey || existingDoc.status === DriverDocumentStatus.PENDING_UPLOAD) {
+            throw new BadRequestError(
+              'Cannot approve document ' + r.documentType + ' (' + r.side + ') because it has not been uploaded yet.'
+            );
+          }
+        }
+      }
+
+      const now = new Date();
+      let reviewsAppliedCount = 0;
+
+      for (const r of reviews) {
+        await tx.driverDocument.upsert({
+          where: {
+            driverId_documentType_side: {
+              driverId,
+              documentType: r.documentType,
+              side: r.side,
+            },
+          },
+          update: {
+            status: r.status,
+            rejectionReason: r.status === DriverDocumentStatus.REJECTED ? (r.rejectionReason ?? null) : null,
+            reviewedAt: now,
+          },
+          create: {
+            driverId,
+            documentType: r.documentType,
+            side: r.side,
+            status: r.status,
+            rejectionReason: r.status === DriverDocumentStatus.REJECTED ? (r.rejectionReason ?? null) : null,
+            reviewedAt: now,
+          },
+        });
+        reviewsAppliedCount++;
+      }
+
+      const refreshedDocs = await tx.driverDocument.findMany({
+        where: { driverId },
+        orderBy: [{ documentType: 'asc' }, { side: 'asc' }],
+      });
+
+      const approvedSlotKeys = new Set<string>();
+      let rejectedSlotsCount = 0;
+
+      for (const doc of refreshedDocs) {
+        if (doc.status === DriverDocumentStatus.APPROVED) {
+          approvedSlotKeys.add(doc.documentType + '_' + doc.side);
+        } else if (doc.status === DriverDocumentStatus.REJECTED) {
+          rejectedSlotsCount++;
+        }
+      }
+
+      const approvedSlotsCount = approvedSlotKeys.size;
+      const isFullyCompliant = REQUIRED_KYC_SLOTS.every((slot) =>
+        approvedSlotKeys.has(slot.documentType + '_' + slot.side)
+      );
+
+      let activated = false;
+      let updatedDriverRecord = driverRecord;
+
+      // Invariant: Auto-activate ONLY if driver is in PENDING_ONBOARDING or PENDING_REVIEW (never SUSPENDED)
+      if (
+        autoActivate &&
+        isFullyCompliant &&
+        (driverRecord.status === DriverStatus.PENDING_ONBOARDING ||
+          driverRecord.status === DriverStatus.PENDING_REVIEW)
+      ) {
+        updatedDriverRecord = await tx.driver.update({
+          where: { id: driverId },
+          data: { status: DriverStatus.ACTIVE },
+        });
+        activated = true;
+      } else if (
+        driverRecord.status === DriverStatus.PENDING_ONBOARDING &&
+        (approvedSlotsCount > 0 || rejectedSlotsCount > 0)
+      ) {
+        updatedDriverRecord = await tx.driver.update({
+          where: { id: driverId },
+          data: { status: DriverStatus.PENDING_REVIEW },
+        });
+      }
+
+      return {
+        driver: this.mapToEntity(updatedDriverRecord),
+        documents: refreshedDocs.map((doc: any) => this.mapDocumentToEntity(doc)),
+        activated,
+        reviewsAppliedCount,
+        approvedSlotsCount,
+        rejectedSlotsCount,
+        isFullyCompliant,
+      };
+    });
   }
 
   // ==============================================================================

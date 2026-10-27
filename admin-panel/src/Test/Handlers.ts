@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { TELEMETRY_ENDPOINTS } from '@/Features/Telemetry/Api/Endpoints'
-import { REFERENCE_LIVE_TRIPS } from '@/Features/Telemetry/Api/ReferenceTelemetry'
+import type { DriverConcernItem } from '@/Features/Telemetry/Types'
+import { REFERENCE_LIVE_TRIPS, REFERENCE_CONCERNS } from '@/Features/Telemetry/Api/ReferenceTelemetry'
 import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
 import { ADMIN_ENDPOINTS } from '@/Features/AdminManagement/Api/Endpoints'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
@@ -215,6 +216,7 @@ let inMemoryRosterDrivers: Driver[] = JSON.parse(JSON.stringify(REFERENCE_ROSTER
 let inMemoryOrders: Order[] = JSON.parse(JSON.stringify(REFERENCE_ORDERS))
 let inMemoryTrips: Trip[] = JSON.parse(JSON.stringify(REFERENCE_TRIPS))
 let inMemoryStatements: Statement[] = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
+let inMemoryConcerns: DriverConcernItem[] = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
 let currentActiveAdmin: MockAdminRecord | null = null
 
 export function resetTestDatabase(): void {
@@ -225,6 +227,7 @@ export function resetTestDatabase(): void {
   inMemoryOrders = JSON.parse(JSON.stringify(REFERENCE_ORDERS))
   inMemoryTrips = JSON.parse(JSON.stringify(REFERENCE_TRIPS))
   inMemoryStatements = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
+  inMemoryConcerns = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
   currentActiveAdmin = null
 }
 
@@ -252,6 +255,224 @@ export function isPasswordStrong(pw: string): boolean {
 }
 
 export const handlers = [
+// Live Telemetry & Tracking Desk (Epic 09)
+  http.get(TELEMETRY_ENDPOINTS.LIVE_TRIPS, ({ request }) => {
+    const url = new URL(request.url)
+    const search = url.searchParams.get('search')?.toLowerCase()
+    const delayStatus = url.searchParams.get('delayStatus')
+    const hasConcern = url.searchParams.get('hasConcern')
+    const vehicleType = url.searchParams.get('vehicleType')
+    const district = url.searchParams.get('district')?.toLowerCase()
+
+    let items = [...REFERENCE_LIVE_TRIPS]
+
+    if (search) {
+      items = items.filter(
+        (t) =>
+          t.code.toLowerCase().includes(search) ||
+          t.orderCode.toLowerCase().includes(search) ||
+          t.company.toLowerCase().includes(search) ||
+          t.driver.fullName.toLowerCase().includes(search) ||
+          t.driver.vehicleNumber.toLowerCase().includes(search)
+      )
+    }
+
+    if (delayStatus && delayStatus !== 'ALL') {
+      items = items.filter((t) => t.telemetry.delaySeverity === delayStatus)
+    }
+
+    if (hasConcern === 'true' || hasConcern === '1') {
+      items = items.filter((t) => Boolean(t.concern?.hasConcern))
+    }
+
+    if (vehicleType && vehicleType !== 'ALL') {
+      items = items.filter((t) => t.driver.vehicleType === vehicleType || t.vehicleNeeded === vehicleType)
+    }
+
+    if (district) {
+      items = items.filter((t) => t.driver.district.toLowerCase().includes(district))
+    }
+
+    const onTimeCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'ON_TIME').length
+    const delayedCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'DELAYED').length
+    const criticalDelayCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'CRITICAL').length
+    const concernsCount = REFERENCE_LIVE_TRIPS.filter((t) => Boolean(t.concern?.hasConcern)).length
+
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      status: 'success',
+      message: 'Active ongoing trips retrieved successfully',
+      data: {
+        summary: {
+          totalOngoing: REFERENCE_LIVE_TRIPS.length,
+          onTimeCount,
+          delayedCount,
+          criticalDelayCount,
+          concernsCount,
+        },
+        trips: items,
+        pagination: {
+          page: 1,
+          limit: 10,
+          total: items.length,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      },
+    })
+  }),
+
+  
+  http.get('/api/v1/admin/trips/concerns', ({ request }) => {
+    const url = new URL(request.url)
+    const type = url.searchParams.get('type')
+    const status = url.searchParams.get('status')
+    const search = url.searchParams.get('search')?.toLowerCase()
+
+    let items = [...inMemoryConcerns]
+
+    if (type && type !== 'ALL') {
+      items = items.filter((c) => c.type === type)
+    }
+
+    if (status && status !== 'ALL') {
+      items = items.filter((c) => c.status === status)
+    }
+
+    if (search) {
+      items = items.filter(
+        (c) =>
+          c.tripCode.toLowerCase().includes(search) ||
+          c.driver.fullName.toLowerCase().includes(search) ||
+          c.driver.phone.includes(search) ||
+          c.driver.vehicleNumber.toLowerCase().includes(search) ||
+          c.description.toLowerCase().includes(search)
+      )
+    }
+
+    const summary = {
+      totalConcerns: inMemoryConcerns.length,
+      pendingCount: inMemoryConcerns.filter((c) => c.status === 'PENDING_REVIEW').length,
+      emergencyCount: inMemoryConcerns.filter((c) => c.type === 'EMERGENCY').length,
+      preTripCount: inMemoryConcerns.filter((c) => c.type === 'PRE_TRIP').length,
+      approvedCount: inMemoryConcerns.filter((c) => c.status === 'APPROVED').length,
+      rejectedCount: inMemoryConcerns.filter((c) => c.status === 'REJECTED').length,
+    }
+
+    return HttpResponse.json({
+      success: true,
+      concerns: items,
+      summary,
+      pagination: {
+        page: 1,
+        limit: 10,
+        total: items.length,
+        totalPages: 1,
+      },
+    })
+  }),
+
+  http.patch('/api/v1/admin/trips/concerns/:id/approve', async ({ params, request }) => {
+    const { id } = params
+    let body: { remark?: string } = {}
+    try {
+      body = (await request.json()) as { remark?: string }
+    } catch {
+      // safe fallback
+    }
+
+    const concern = inMemoryConcerns.find((c) => c.id === id)
+    if (!concern) {
+      return HttpResponse.json({ success: false, message: 'Concern not found' }, { status: 404 })
+    }
+
+    concern.status = 'APPROVED'
+    if (body.remark) {
+      concern.remark = body.remark
+    }
+
+    // Sync with live trip distress alert
+    const liveTrip = REFERENCE_LIVE_TRIPS.find((t) => t.id === concern.tripId || t.concern?.id === concern.id)
+    if (liveTrip && liveTrip.concern) {
+      liveTrip.concern.status = 'APPROVED'
+      liveTrip.concern.hasConcern = false
+    }
+
+    return HttpResponse.json({
+      success: true,
+      message: 'Concern approved successfully',
+      data: concern,
+      concern,
+    })
+  }),
+
+  http.patch('/api/v1/admin/trips/concerns/:id/reject', async ({ params, request }) => {
+    const { id } = params
+    let body: { reason?: string } = {}
+    try {
+      body = (await request.json()) as { reason?: string }
+    } catch {
+      // safe fallback
+    }
+
+    const reason = body?.reason?.trim()
+    if (!reason || reason.length < 3) {
+      return HttpResponse.json(
+        {
+          success: false,
+          message: 'A rejection reason of at least 3 characters is mandatory.',
+        },
+        { status: 400 }
+      )
+    }
+
+    const concern = inMemoryConcerns.find((c) => c.id === id)
+    if (!concern) {
+      return HttpResponse.json({ success: false, message: 'Concern not found' }, { status: 404 })
+    }
+
+    concern.status = 'REJECTED'
+    concern.remark = reason
+
+    // Sync with live trip distress alert
+    const liveTrip = REFERENCE_LIVE_TRIPS.find((t) => t.id === concern.tripId || t.concern?.id === concern.id)
+    if (liveTrip && liveTrip.concern) {
+      liveTrip.concern.status = 'REJECTED'
+      liveTrip.concern.hasConcern = false
+    }
+
+    return HttpResponse.json({
+      success: true,
+      message: 'Concern rejected successfully',
+      data: concern,
+      concern,
+    })
+  }),
+
+  http.get('/api/v1/admin/trips/live/:id', ({ params }) => {
+    const { id } = params
+    const trip = REFERENCE_LIVE_TRIPS.find((t) => t.id === id)
+    if (!trip) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 404,
+          error: { code: 'NOT_FOUND', message: 'Live trip not found' },
+        },
+        { status: 404 }
+      )
+    }
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      status: 'success',
+      data: trip,
+    })
+  }),
+
+
   // --- ORDERS DESK ---
   http.get('/api/v1/admin/orders/triage', ({ request }) => {
     const url = new URL(request.url)
@@ -1174,6 +1395,39 @@ export const handlers = [
     return HttpResponse.json({
       status: 'success',
       message: 'Password changed successfully.',
+    })
+  }),
+
+  http.post(AUTH_ENDPOINTS.FORGOT_PASSWORD, async ({ request }) => {
+    const body = (await request.clone().json().catch(() => ({}))) as {
+      email?: string
+      companyWebsite?: string
+      _hp_company_url?: string
+    }
+    const email = (body.email || '').trim().toLowerCase()
+    const honeypot = body.companyWebsite || body._hp_company_url
+
+    if (honeypot) {
+      return HttpResponse.json({
+        status: 'success',
+        message: 'If an account is associated with this email, password reset instructions have been sent.',
+      })
+    }
+
+    if (!email || !email.includes('@')) {
+      return HttpResponse.json(
+        {
+          status: 'error',
+          code: 'INVALID_EMAIL',
+          message: 'Please provide a valid corporate email address',
+        },
+        { status: 400 }
+      )
+    }
+
+    return HttpResponse.json({
+      status: 'success',
+      message: 'If an account is associated with this email, password reset instructions have been sent.',
     })
   }),
 

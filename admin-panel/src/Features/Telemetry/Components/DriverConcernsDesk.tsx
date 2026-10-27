@@ -1,0 +1,481 @@
+import React, { useState } from 'react'
+import {
+  AlertTriangle,
+  Calendar,
+  CheckCircle2,
+  XCircle,
+  Phone,
+  Search,
+  Clock,
+  MapPin,
+  RotateCw,
+  Check,
+  X,
+  ShieldAlert,
+} from 'lucide-react'
+import { Button } from '@/Components/Ui/Button'
+import { toast } from '@/Store/UseToastStore'
+import {
+  useDriverConcerns,
+  useApproveConcern,
+  useRejectConcern,
+} from '../Hooks/UseTelemetryQueries'
+import { RejectConcernModal } from './RejectConcernModal'
+import type {
+  DriverConcernItem,
+  ConcernType,
+  ConcernStatus,
+} from '../Types'
+
+interface DriverConcernsDeskProps {
+  onRefresh?: () => void
+}
+
+export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefresh }) => {
+  const [selectedType, setSelectedType] = useState<'ALL' | ConcernType>('ALL')
+  const [selectedStatus, setSelectedStatus] = useState<'ALL' | ConcernStatus>('PENDING_REVIEW')
+  const [search, setSearch] = useState('')
+
+  const [activeConcernToReject, setActiveConcernToReject] = useState<DriverConcernItem | null>(null)
+
+  const { data, isLoading, isFetching, refetch } = useDriverConcerns({
+    type: selectedType,
+    status: selectedStatus,
+    search: search.trim() || undefined,
+  })
+
+  const approveMutation = useApproveConcern()
+  const rejectMutation = useRejectConcern()
+
+  const summary = data?.summary
+  const concerns = data?.concerns || []
+
+  const handleApprove = async (concern: DriverConcernItem) => {
+    try {
+      await approveMutation.mutateAsync({
+        id: concern.id,
+        remark:
+          concern.type === 'EMERGENCY'
+            ? 'Emergency incident accepted and logged by operational dispatch.'
+            : 'Pre-trip leave request approved. Relief driver reassignment initiated.',
+      })
+      toast.success(
+        `Concern for trip ${concern.tripCode} approved successfully.`
+      )
+    } catch {
+      toast.error('Could not approve concern. Please try again.')
+    }
+  }
+
+  const handleRejectConfirm = async (id: string, reason: string) => {
+    await rejectMutation.mutateAsync({ id, reason })
+    toast.success('Concern rejection reason recorded successfully.')
+  }
+
+  const handleManualRefresh = () => {
+    refetch()
+    onRefresh?.()
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* 1. Header & Summary Overview Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Pending Review Card */}
+        <div className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs">
+          <div>
+            <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+              Pending Review
+            </p>
+            <p className="text-2xl font-bold text-amber-600 mt-1">
+              {summary?.pendingCount ?? 0}
+            </p>
+            <p className="text-[11px] text-text-muted mt-0.5">Awaiting admin review</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600">
+            <Clock className="w-5 h-5" />
+          </div>
+        </div>
+
+        {/* Emergency Incidents Card */}
+        <div className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs">
+          <div>
+            <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+              Emergency Incidents
+            </p>
+            <p className="text-2xl font-bold text-rose-600 mt-1">
+              {summary?.emergencyCount ?? 0}
+            </p>
+            <p className="text-[11px] text-text-muted mt-0.5">Active in-transit alerts</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-600">
+            <ShieldAlert className="w-5 h-5 animate-pulse" />
+          </div>
+        </div>
+
+        {/* Scheduled Trip / Leave Concerns Card */}
+        <div className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs">
+          <div>
+            <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+              Scheduled Trip Concerns
+            </p>
+            <p className="text-2xl font-bold text-indigo-600 mt-1">
+              {summary?.preTripCount ?? 0}
+            </p>
+            <p className="text-[11px] text-text-muted mt-0.5">Pre-trip leave & availability</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-600">
+            <Calendar className="w-5 h-5" />
+          </div>
+        </div>
+
+        {/* Resolved Total Card */}
+        <div className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs">
+          <div>
+            <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+              Reviewed / Closed
+            </p>
+            <p className="text-2xl font-bold text-emerald-600 mt-1">
+              {(summary?.approvedCount ?? 0) + (summary?.rejectedCount ?? 0)}
+            </p>
+            <p className="text-[11px] text-text-muted mt-0.5">
+              {summary?.approvedCount ?? 0} Accepted • {summary?.rejectedCount ?? 0} Rejected
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Filter Navigation Bar */}
+      <div className="p-4 rounded-2xl bg-surface border border-border space-y-4 shadow-2xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          {/* Left: Concern Type Switcher */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-text-muted mr-1">Concern Category:</span>
+            <button
+              type="button"
+              onClick={() => setSelectedType('ALL')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                selectedType === 'ALL'
+                  ? 'bg-primary text-white shadow-xs'
+                  : 'bg-page text-text-muted hover:text-text border border-border'
+              }`}
+            >
+              All Concerns ({summary?.totalConcerns ?? 0})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedType('EMERGENCY')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                selectedType === 'EMERGENCY'
+                  ? 'bg-rose-600 text-white shadow-xs'
+                  : 'bg-page text-text-muted hover:text-rose-600 border border-border'
+              }`}
+            >
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+              <span>Emergency Incidents ({summary?.emergencyCount ?? 0})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedType('PRE_TRIP')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                selectedType === 'PRE_TRIP'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'bg-page text-text-muted hover:text-indigo-600 border border-border'
+              }`}
+            >
+              <Calendar className="w-3.5 h-3.5 text-indigo-500" />
+              <span>Scheduled Trip / Leave ({summary?.preTripCount ?? 0})</span>
+            </button>
+          </div>
+
+          {/* Right: Search & Refresh */}
+          <div className="flex items-center gap-2.5">
+            <div className="relative flex-1 sm:w-64">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+              <input
+                type="text"
+                placeholder="Search trip, driver, vehicle..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full text-xs pl-9 pr-3 py-1.5 rounded-xl border border-border bg-page text-text focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleManualRefresh}
+              disabled={isFetching}
+              className="h-8 px-2.5 rounded-xl text-xs font-semibold"
+              title="Refresh concerns queue"
+            >
+              <RotateCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+            </Button>
+          </div>
+        </div>
+
+        {/* Secondary: Status Filter Tabs */}
+        <div className="flex items-center gap-2 pt-3 border-t border-border flex-wrap">
+          <span className="text-xs font-semibold text-text-muted mr-1">Status:</span>
+          {(['PENDING_REVIEW', 'APPROVED', 'REJECTED', 'ALL'] as const).map((st) => {
+            const isSelected = selectedStatus === st
+            const label =
+              st === 'PENDING_REVIEW'
+                ? `Pending Review (${summary?.pendingCount ?? 0})`
+                : st === 'APPROVED'
+                ? `Approved (${summary?.approvedCount ?? 0})`
+                : st === 'REJECTED'
+                ? `Rejected (${summary?.rejectedCount ?? 0})`
+                : 'All Statuses'
+
+            return (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setSelectedStatus(st)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'bg-text text-page font-bold shadow-2xs'
+                    : 'text-text-muted hover:text-text hover:bg-page'
+                }`}
+              >
+                {label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* 3. Concerns Stream / List */}
+      <div className="space-y-4">
+        {isLoading ? (
+          <div className="p-12 text-center rounded-2xl bg-surface border border-border">
+            <RotateCw className="w-6 h-6 animate-spin text-primary mx-auto mb-2" />
+            <p className="text-xs text-text-muted">Loading driver concerns queue...</p>
+          </div>
+        ) : concerns.length === 0 ? (
+          <div className="p-12 text-center rounded-2xl bg-surface border border-border">
+            <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2 opacity-80" />
+            <h3 className="text-sm font-bold text-text">No Driver Concerns Found</h3>
+            <p className="text-xs text-text-muted mt-1 max-w-md mx-auto">
+              There are currently no concerns matching your selected filter criteria. All driver
+              concerns are resolved.
+            </p>
+          </div>
+        ) : (
+          concerns.map((item) => {
+            const isEmergency = item.type === 'EMERGENCY'
+            const isPending = item.status === 'PENDING_REVIEW'
+            const isApproved = item.status === 'APPROVED'
+            const isRejected = item.status === 'REJECTED'
+
+            return (
+              <div
+                key={item.id}
+                data-testid={`concern-card-${item.id}`}
+                className={`p-5 rounded-2xl bg-surface border transition-all shadow-2xs space-y-4 ${
+                  isEmergency
+                    ? 'border-rose-500/30 hover:border-rose-500/50'
+                    : 'border-border hover:border-border/80'
+                }`}
+              >
+                {/* Header row: Category Badge, Trip Code, Status Badge */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {/* Category indicator badge */}
+                    {isEmergency ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20 uppercase tracking-wide">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        <span>Emergency Incident (Active Trip)</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-500/10 text-indigo-600 border border-indigo-500/20 uppercase tracking-wide">
+                        <Calendar className="w-3.5 h-3.5" />
+                        <span>Scheduled Trip Concern (Pre-Trip / Leave)</span>
+                      </span>
+                    )}
+
+                    {/* Trip Code */}
+                    <span className="font-mono font-bold text-xs text-text px-2 py-0.5 bg-page border border-border rounded-lg">
+                      {item.tripCode}
+                    </span>
+
+                    {/* Company */}
+                    <span className="text-xs text-text-muted font-medium">
+                      • {item.companyName}
+                    </span>
+                  </div>
+
+                  {/* Status Badge */}
+                  <div>
+                    {isPending && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-700 border border-amber-500/30">
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>Pending Review</span>
+                      </span>
+                    )}
+                    {isApproved && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 border border-emerald-500/30">
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Approved / Accepted</span>
+                      </span>
+                    )}
+                    {isRejected && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/10 text-rose-700 border border-rose-500/30">
+                        <X className="w-3.5 h-3.5" />
+                        <span>Rejected</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Driver Contact & Vehicle Card (Mandatory Requirement) */}
+                <div className="p-3.5 rounded-xl bg-page border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start sm:items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-bold text-xs shrink-0">
+                      {item.driver.fullName.charAt(0)}
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-text">
+                        {item.driver.fullName}
+                        <span className="text-text-muted font-normal text-[11px] ml-1.5">
+                          ({item.driver.driverCode})
+                        </span>
+                      </p>
+                      <p className="text-[11px] text-text-muted mt-0.5">
+                        Vehicle: <span className="font-mono font-semibold text-text">{item.driver.vehicleNumber}</span> • {item.driver.vehicleModel || item.driver.vehicleType} • {item.driver.district}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* One-Click Call Driver Button */}
+                  <div className="self-start sm:self-auto">
+                    <a
+                      href={`tel:${item.driver.phone}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 text-xs font-bold rounded-xl border border-emerald-500/30 transition-all shadow-2xs"
+                      title="Direct telephone assistance to driver"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>Call Driver ({item.driver.phone})</span>
+                    </a>
+                  </div>
+                </div>
+
+                {/* Concern Narrative & Route Details */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                  {/* Left: Driver Concern Description */}
+                  <div className="p-3 rounded-xl bg-surface border border-border space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-text-muted text-[11px] uppercase tracking-wider">
+                        Reported Reason:
+                      </span>
+                      <span className="px-2 py-0.5 font-bold text-[11px] rounded bg-primary/10 text-primary">
+                        {item.reason.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+
+                    <p className="text-text font-medium leading-relaxed">
+                      "{item.description}"
+                    </p>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border text-[11px] text-text-muted">
+                      <span>Reported: {new Date(item.raisedAt).toLocaleString()}</span>
+                      {item.latitude && item.longitude && (
+                        <span className="font-mono text-primary flex items-center gap-1">
+                          <MapPin className="w-3 h-3" />
+                          GPS: {item.latitude.toFixed(4)}, {item.longitude.toFixed(4)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right: Route & Scheduled Details */}
+                  <div className="p-3 rounded-xl bg-surface border border-border space-y-2">
+                    <span className="font-semibold text-text-muted text-[11px] uppercase tracking-wider">
+                      Trip Route & Window:
+                    </span>
+                    <div className="space-y-1.5 text-[11px]">
+                      <p className="text-text truncate">
+                        <span className="font-semibold text-text-muted">From: </span>
+                        {item.route.pickupAddress}
+                      </p>
+                      <p className="text-text truncate">
+                        <span className="font-semibold text-text-muted">To: </span>
+                        {item.route.dropAddress}
+                      </p>
+                      <p className="text-text-muted pt-1">
+                        <span className="font-semibold text-text">Scheduled: </span>
+                        {new Date(item.route.scheduledAt).toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4. Rejection Reason Banner (if rejected) */}
+                {isRejected && item.remark && (
+                  <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-900 dark:text-rose-200 space-y-1">
+                    <p className="font-bold flex items-center gap-1.5">
+                      <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                      <span>Rejection Reason / Operational Justification:</span>
+                    </p>
+                    <p className="pl-5 text-text-muted">{item.remark}</p>
+                  </div>
+                )}
+
+                {/* 5. Approval Note (if approved and remark exists) */}
+                {isApproved && item.remark && (
+                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-900 dark:text-emerald-200 space-y-1">
+                    <p className="font-bold flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Approval Note:</span>
+                    </p>
+                    <p className="pl-5 text-text-muted">{item.remark}</p>
+                  </div>
+                )}
+
+                {/* 6. Action Buttons Bar (When status is PENDING_REVIEW) */}
+                {isPending && (
+                  <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setActiveConcernToReject(item)}
+                      disabled={rejectMutation.isPending || approveMutation.isPending}
+                      className="h-8 px-3.5 text-xs font-semibold text-rose-600 border-rose-500/30 hover:bg-rose-500/10 gap-1.5"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Reject</span>
+                    </Button>
+
+                    <Button
+                      type="button"
+                      onClick={() => handleApprove(item)}
+                      disabled={approveMutation.isPending || rejectMutation.isPending}
+                      className="h-8 px-4 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 shadow-xs"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>
+                        {isEmergency ? 'Accept Incident' : 'Approve Leave'}
+                      </span>
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )
+          })
+        )}
+      </div>
+
+      {/* Reject Reason Modal */}
+      <RejectConcernModal
+        concern={activeConcernToReject}
+        isOpen={Boolean(activeConcernToReject)}
+        onClose={() => setActiveConcernToReject(null)}
+        onConfirm={handleRejectConfirm}
+        isSubmitting={rejectMutation.isPending}
+      />
+    </div>
+  )
+}

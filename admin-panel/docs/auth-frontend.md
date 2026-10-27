@@ -110,14 +110,15 @@ All endpoints return JSON responses. Both unwrapped (`{ ... }`) and enveloped (`
 ### B. Password Management Endpoints
 
 #### 1. `POST /api/v1/auth/set-password`
-Used by newly invited admins (or those with reset links) accessing `/set-password?token=<one-time-token>`.
+Used by admins with password reset links accessing `/set-password?token=<one-time-token>`. The forgot-password endpoint sends a one-time link to active admin accounts; unknown and ineligible accounts receive the same response.
 - **Request Body**:
   ```json
   {
     "token": "valid_invite_or_reset_token",
-    "password": "NewSecurePassword1@"
+    "newPassword": "NewSecurePassword1@"
   }
   ```
+- Reset tokens are stored as hashes, expire after 15 minutes, and can only be used once. Completing a reset revokes the admin's existing refresh sessions.
 - **Success Response (200 OK)**:
   ```json
   {
@@ -125,8 +126,7 @@ Used by newly invited admins (or those with reset links) accessing `/set-passwor
   }
   ```
 - **Error Responses**:
-  - `400 Bad Request` with code `TOKEN_INVALID` (`"This link is invalid. Ask your super admin to send a new one."`)
-  - `400 Bad Request` with code `TOKEN_EXPIRED` (`"This link has expired. Ask your super admin to send a new one."`)
+  - `400 Bad Request` when the token is invalid, expired, or already used
   - `400 Bad Request` with code `WEAK_PASSWORD` (`"Password does not meet complexity requirements."`)
 
 #### 2. `POST /api/v1/auth/change-password`

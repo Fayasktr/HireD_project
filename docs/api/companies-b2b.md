@@ -19,6 +19,7 @@ The B2B Company Management module provides end-to-end administration of fleet pa
   - Argon2id password hashing for initial temporary credentials.
   - Total exclusion of `passwordHash` from domain entity serialization (`CompanyEntity.toJSON()`).
   - Inactive initial state (`isActive = false`) on registration.
+  - Admin access token required for every endpoint; see [Admin Authentication API](admin-auth.md) for login, refresh-cookie, and bearer-token details.
 
 ---
 
@@ -27,6 +28,8 @@ The B2B Company Management module provides end-to-end administration of fleet pa
 ```text
 /api/v1/admin/companies
 ```
+
+All routes in this module require `Authorization: Bearer <accessToken>` for an allowed admin role.
 
 ---
 

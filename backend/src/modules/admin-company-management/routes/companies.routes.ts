@@ -6,8 +6,9 @@
  * ==============================================================================
  */
 
-import { Router } from 'express';
+import { RequestHandler, Router } from 'express';
 import { ICompaniesController } from '../controllers/companies.controller.js';
+import { authenticateAdmin } from '../../../shared/middleware/authenticate-admin.middleware.js';
 import {
   createCompanySchema,
   companyIdParamSchema,
@@ -23,8 +24,12 @@ import {
   validateQuery,
 } from '../middlewares/companies.middleware.js';
 
-export function createCompaniesRouter(controller: ICompaniesController): Router {
+export function createCompaniesRouter(
+  controller: ICompaniesController,
+  authMiddleware: RequestHandler = authenticateAdmin(),
+): Router {
   const router = Router();
+  router.use(authMiddleware);
 
   /**
    * GET /api/v1/admin/companies

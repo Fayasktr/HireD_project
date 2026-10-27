@@ -38,6 +38,11 @@ export interface IAuthRepository extends IBaseRepository<UserEntity, string> {
   findByRole(role: UserRole): Promise<UserEntity[]>;
   updateStatus(id: string, status: UserStatus): Promise<UserEntity>;
 
+  // Admin password reset operations. Reset tokens are stored as hashes and consumed atomically.
+  invalidateAdminPasswordResetTokens(userId: string): Promise<void>;
+  createAdminPasswordResetToken(userId: string, tokenHash: string, expiresAt: Date): Promise<void>;
+  resetAdminPassword(tokenHash: string, passwordHash: string, now?: Date): Promise<boolean>;
+
   // Refresh token operations
   createRefreshToken(
     userId: string,
@@ -269,6 +274,38 @@ export class PrismaAuthRepository extends BasePrismaRepository<UserEntity, strin
 
   public async updateStatus(id: string, status: UserStatus): Promise<UserEntity> {
     return this.update(id, { status });
+  }
+
+  public async invalidateAdminPasswordResetTokens(userId: string): Promise<void> {
+    await this.prisma.adminPasswordResetToken.updateMany({
+      where: { userId, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+  }
+
+  public async createAdminPasswordResetToken(userId: string, tokenHash: string, expiresAt: Date): Promise<void> {
+    await this.prisma.adminPasswordResetToken.create({ data: { userId, tokenHash, expiresAt } });
+  }
+
+  public async resetAdminPassword(tokenHash: string, passwordHash: string, now = new Date()): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const token = await tx.adminPasswordResetToken.findUnique({ where: { tokenHash } });
+      if (!token || token.usedAt || token.expiresAt <= now) return false;
+
+      const claimed = await tx.adminPasswordResetToken.updateMany({
+        where: { id: token.id, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      });
+      if (claimed.count !== 1) return false;
+
+      await tx.user.update({ where: { id: token.userId }, data: { passwordHash } });
+      await tx.refreshToken.updateMany({ where: { userId: token.userId, isRevoked: false }, data: { isRevoked: true } });
+      await tx.adminPasswordResetToken.updateMany({
+        where: { userId: token.userId, usedAt: null },
+        data: { usedAt: now },
+      });
+      return true;
+    });
   }
 
   public async delete(id: string): Promise<boolean> {

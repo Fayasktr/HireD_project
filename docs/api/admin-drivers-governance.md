@@ -24,7 +24,7 @@ The Admin Driver Governance Desk allows operations dispatchers and administrator
 
 | Method | Endpoint | Description | Role / Auth | Status Codes |
 |---|---|---|---|---|
-| `GET` | `/api/v1/admin/drivers` | Driver Directory Search, Multi-Filter & Pagination Desk | Operations Admin / Dispatcher | `200`, `400`, `500` |
+| `GET` | `/api/v1/admin/drivers` | Driver Directory Search, Multi-Filter & Pagination Desk | Bearer admin access token | `200`, `400`, `401`, `403`, `500` |
 | `POST` | `/api/v1/admin/drivers` | Walk-In Driver Manual Registration | Operations Admin / Dispatcher | `201`, `400`, `401`, `409`, `500` |
 | `GET` | `/api/v1/admin/drivers/:id/documents` | Inspect Driver KYC Documents & Compliance Desk | Operations Admin / Dispatcher | `200`, `400`, `404`, `500` |
 | `PATCH` | `/api/v1/admin/drivers/:id/documents/:docType` | Review KYC Document Slot & Atomic Promotion | Operations Admin / Dispatcher | `200`, `400`, `401`, `404`, `500` |
@@ -739,7 +739,7 @@ Enables operations dispatchers and administrators to query, multi-filter, search
 
 - **HTTP Method:** `GET`
 - **Route:** `/api/v1/admin/drivers`
-- **Authentication:** Admin Session / Bearer Token
+- **Authentication:** `Authorization: Bearer <accessToken>` for an allowed admin role. See [Admin Authentication API](admin-auth.md).
 
 #### 4.5.1 Query Parameters (`driverDirectoryQuerySchema`)
 

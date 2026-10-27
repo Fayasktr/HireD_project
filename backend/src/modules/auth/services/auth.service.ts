@@ -6,12 +6,16 @@
  * ==============================================================================
  */
 
-import { randomUUID, createHash } from 'node:crypto';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { IAuthRepository } from '../repositories/auth.repository.js';
 import { IPasswordHasher } from '../../../shared/security/password-hasher.js';
 import { Argon2PasswordHasher } from './argon2-password-hasher.js';
 import { IAccessTokenIssuer, JwtAccessTokenIssuer } from './access-token-issuer.js';
 import { ILoginLockoutStore, InMemoryLoginLockoutStore } from './login-lockout-store.js';
+import { env } from '../../../config/env.config.js';
+import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
+import { logger } from '../../../shared/utils/logger.util.js';
+import { BadRequestError } from '../../../shared/errors/app.error.js';
 import {
   UserEntity,
   UserRole,
@@ -35,6 +39,7 @@ export interface IAuthService {
   logout(token: string): Promise<boolean>;
   getProfile(userId: string): Promise<UserEntity>;
   forgotPassword(input: { email: string }): Promise<void>;
+  setPassword(input: { token: string; newPassword: string }): Promise<void>;
 }
 
 export class AuthService implements IAuthService {
@@ -49,7 +54,8 @@ export class AuthService implements IAuthService {
     jwtSecret?: string,
     passwordHasher: IPasswordHasher = new Argon2PasswordHasher(),
     tokenIssuer?: IAccessTokenIssuer,
-    lockoutStore: ILoginLockoutStore = new InMemoryLoginLockoutStore()
+    lockoutStore: ILoginLockoutStore = new InMemoryLoginLockoutStore(),
+    private readonly emailService: IEmailService = emailUtil
   ) {
     this.passwordHasher = passwordHasher;
     this.tokenIssuer = tokenIssuer ?? new JwtAccessTokenIssuer(jwtSecret, this.jwtExpirySeconds);
@@ -269,9 +275,43 @@ export class AuthService implements IAuthService {
 
   public async forgotPassword(input: { email: string }): Promise<void> {
     const user = await this.authRepository.findByEmail(input.email);
-    if (!user) {
+    // Keep the response identical for unknown, inactive, and non-admin accounts.
+    if (!user || !user.isAdminRole() || !user.isActive()) {
       return;
     }
-    // Anti-enumeration: neutral completion
+
+    const rawToken = randomBytes(32).toString('hex');
+    const tokenHash = this.hashToken(rawToken);
+    await this.authRepository.invalidateAdminPasswordResetTokens(user.id);
+    await this.authRepository.createAdminPasswordResetToken(
+      user.id,
+      tokenHash,
+      new Date(Date.now() + 15 * 60 * 1000)
+    );
+
+    const resetUrl = `${env.FRONTEND_URL.replace(/\/$/, '')}/set-password?token=${rawToken}`;
+    try {
+      const result = await this.emailService.sendEmail({
+        toEmail: user.email,
+        toName: user.fullName ?? user.email,
+        subject: 'Reset your HireD administrator password',
+        textContent: `Use this link to reset your administrator password. The link expires in 15 minutes: ${resetUrl}`,
+        htmlContent: `<p>We received a request to reset your HireD administrator password.</p><p><a href="${resetUrl}">Reset your password</a></p><p>This link expires in 15 minutes. If you did not request this, you can ignore this email.</p>`,
+      });
+      if (!result.success) logger.error({ recipient: user.email, error: result.error }, 'Admin password reset email failed');
+    } catch (error) {
+      logger.error({ recipient: user.email, error }, 'Admin password reset email failed');
+    }
+  }
+
+  public async setPassword(input: { token: string; newPassword: string }): Promise<void> {
+    if (input.newPassword.length < 8 || !/\d/.test(input.newPassword) || !/[^A-Za-z0-9]/.test(input.newPassword)) {
+      throw new BadRequestError('Password must be at least 8 characters and include at least 1 number and 1 symbol.');
+    }
+    const passwordHash = await this.passwordHasher.hash(input.newPassword);
+    const reset = await this.authRepository.resetAdminPassword(this.hashToken(input.token), passwordHash);
+    if (!reset) {
+      throw new BadRequestError('This password reset link is invalid or has expired. Please request a new link.');
+    }
   }
 }

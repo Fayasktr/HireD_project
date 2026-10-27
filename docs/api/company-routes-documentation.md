@@ -183,7 +183,7 @@ backend/src/modules/
 ## 4. API Reference: Admin Company Management
 
 **Base Path:** `/api/v1/admin/companies`
-**Authorization:** Admin Authorization / Platform Operator  
+**Authorization:** `Authorization: Bearer <accessToken>` for an allowed admin role. See [Admin Authentication API](admin-auth.md).
 
 ### 4.1. Register / Provision B2B Company
 Creates a new corporate partner record, generates a temporary password, persists default commission splits, and dispatches a welcome email via Brevo.

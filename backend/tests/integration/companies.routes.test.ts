@@ -6,6 +6,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
+import type { RequestHandler } from 'express';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { createAdminCompanyManagementModule } from '../../src/modules/admin-company-management/index.js';
@@ -13,7 +14,13 @@ import { InMemoryCompaniesRepository } from '../helpers/in-memory-company.reposi
 
 describe('Companies API Routes Integration Tests', () => {
   const companiesRepo = new InMemoryCompaniesRepository();
-  const companyManagementModule = createAdminCompanyManagementModule(companiesRepo);
+  const allowTestAdmin: RequestHandler = (_req, _res, next) => next();
+  const companyManagementModule = createAdminCompanyManagementModule(
+    companiesRepo,
+    undefined,
+    undefined,
+    allowTestAdmin,
+  );
   const app = createApp({ customAdminCompanyModule: companyManagementModule });
   const testEmail = `test.company.${Date.now()}@hiredlogistics.com`;
 
@@ -27,6 +34,25 @@ describe('Companies API Routes Integration Tests', () => {
     driverSplitPercent: 70,
     companySplitPercent: 30,
   };
+
+  it('requires admin authentication for every company management route', async () => {
+    const protectedModule = createAdminCompanyManagementModule(new InMemoryCompaniesRepository());
+    const protectedApp = createApp({ customAdminCompanyModule: protectedModule });
+    const companyId = '00000000-0000-0000-0000-000000000000';
+
+    await request(protectedApp).get('/api/v1/admin/companies').expect(401);
+    await request(protectedApp).post('/api/v1/admin/companies').send(validPayload).expect(401);
+    await request(protectedApp).get(`/api/v1/admin/companies/${companyId}`).expect(401);
+    await request(protectedApp).patch(`/api/v1/admin/companies/${companyId}`).send({}).expect(401);
+    await request(protectedApp)
+      .patch(`/api/v1/admin/companies/${companyId}/status`)
+      .send({})
+      .expect(401);
+    await request(protectedApp)
+      .patch(`/api/v1/admin/companies/${companyId}/splits`)
+      .send({})
+      .expect(401);
+  });
 
   it('POST /api/v1/admin/companies - registers new company, enforces isActive=false, returns standard envelope', async () => {
     const res = await request(app)

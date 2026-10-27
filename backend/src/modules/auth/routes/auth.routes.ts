@@ -10,7 +10,7 @@ import { Router } from 'express';
 import { authenticateAdmin } from '../../../shared/middleware/authenticate-admin.middleware.js';
 import { IAuthController } from '../controllers/auth.controller.js';
 import { honeypotTrap, validateBody } from '../middlewares/auth.middleware.js';
-import { adminForgotPasswordSchema, loginSchema, registerSchema } from '../validations/auth.validation.js';
+import { adminForgotPasswordSchema, adminSetPasswordSchema, loginSchema, registerSchema } from '../validations/auth.validation.js';
 
 export function createAuthRouter(controller: IAuthController): Router {
   const router = Router();
@@ -23,6 +23,12 @@ export function createAuthRouter(controller: IAuthController): Router {
     honeypotTrap,
     validateBody(adminForgotPasswordSchema),
     (req, res, next) => controller.forgotPassword(req, res, next)
+  );
+
+  router.post(
+    '/set-password',
+    validateBody(adminSetPasswordSchema),
+    (req, res, next) => controller.setPassword(req, res, next)
   );
 
   /**

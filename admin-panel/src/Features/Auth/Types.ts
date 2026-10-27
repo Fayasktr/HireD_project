@@ -28,3 +28,8 @@ export interface ChangePasswordPayload {
   currentPassword: string
   newPassword: string
 }
+
+export interface ForgotPasswordPayload {
+  email: string
+  companyWebsite?: string
+}

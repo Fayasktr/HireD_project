@@ -12,12 +12,14 @@ import {
   INVOICES,
   REPORTS,
   SET_PASSWORD,
+  FORGOT_PASSWORD,
   ADMINS,
   PAYROLL,
   LANDING_ROUTE,
 } from '@/Lib/Constants'
 import { LoginPage } from '@/Features/Auth/Pages/LoginPage'
 import { SetPasswordPage } from '@/Features/Auth/Pages/SetPasswordPage'
+import { ForgotPasswordPage } from '@/Features/Auth/Pages/ForgotPasswordPage'
 import { PublicRoute, PrivateRoute, RequireSuperAdmin } from '@/Features/Auth/Guards'
 import { ErrorFallback } from '@/Components/Error'
 import { AppShell } from '@/Components/Layout/AppShell'
@@ -47,6 +49,10 @@ export const routes: RouteObject[] = [
       {
         path: LOGIN,
         element: <LoginPage />,
+      },
+      {
+        path: FORGOT_PASSWORD,
+        element: <ForgotPasswordPage />,
       },
       {
         path: SET_PASSWORD,

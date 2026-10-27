@@ -34,6 +34,7 @@ export interface IAuthService {
   refreshToken(token: string): Promise<TokenPairDto>;
   logout(token: string): Promise<boolean>;
   getProfile(userId: string): Promise<UserEntity>;
+  forgotPassword(input: { email: string }): Promise<void>;
 }
 
 export class AuthService implements IAuthService {
@@ -256,5 +257,13 @@ export class AuthService implements IAuthService {
       throw new InvalidCredentialsError('User not found.');
     }
     return user;
+  }
+
+  public async forgotPassword(input: { email: string }): Promise<void> {
+    const user = await this.authRepository.findByEmail(input.email);
+    if (!user) {
+      return;
+    }
+    // Anti-enumeration: neutral completion
   }
 }

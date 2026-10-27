@@ -33,6 +33,22 @@ export const adminLoginSchema = z.object({
 export type AdminLoginSchemaInput = z.infer<typeof adminLoginSchema>;
 
 /**
+ * Zod validation schema for Admin Forgot Password
+ */
+export const adminForgotPasswordSchema = z.object({
+  email: z
+    .string({ required_error: 'Corporate email is required' })
+    .trim()
+    .toLowerCase()
+    .email('Please provide a valid corporate email address')
+    .max(255, 'Email cannot exceed 255 characters'),
+  companyWebsite: z.string().max(0).optional(),
+  _hp_company_url: z.string().max(0).optional(),
+});
+
+export type AdminForgotPasswordInput = z.infer<typeof adminForgotPasswordSchema>;
+
+/**
  * General user login schema
  */
 export const loginSchema = z.object({

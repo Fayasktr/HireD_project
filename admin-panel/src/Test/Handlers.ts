@@ -1177,6 +1177,39 @@ export const handlers = [
     })
   }),
 
+  http.post(AUTH_ENDPOINTS.FORGOT_PASSWORD, async ({ request }) => {
+    const body = (await request.clone().json().catch(() => ({}))) as {
+      email?: string
+      companyWebsite?: string
+      _hp_company_url?: string
+    }
+    const email = (body.email || '').trim().toLowerCase()
+    const honeypot = body.companyWebsite || body._hp_company_url
+
+    if (honeypot) {
+      return HttpResponse.json({
+        status: 'success',
+        message: 'If an account is associated with this email, password reset instructions have been sent.',
+      })
+    }
+
+    if (!email || !email.includes('@')) {
+      return HttpResponse.json(
+        {
+          status: 'error',
+          code: 'INVALID_EMAIL',
+          message: 'Please provide a valid corporate email address',
+        },
+        { status: 400 }
+      )
+    }
+
+    return HttpResponse.json({
+      status: 'success',
+      message: 'If an account is associated with this email, password reset instructions have been sent.',
+    })
+  }),
+
   // --- SUPER-ADMIN ADMIN MANAGEMENT ---
   http.get(ADMIN_ENDPOINTS.ADMINS, async ({ request }) => {
     const url = new URL(request.url)

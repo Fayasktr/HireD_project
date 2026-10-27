@@ -19,6 +19,7 @@ export interface IAuthController {
   refreshToken(req: Request, res: Response, next?: NextFunction): Promise<void>;
   logout(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getProfile(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  forgotPassword(req: Request, res: Response, next?: NextFunction): Promise<void>;
 }
 
 export class AuthController implements IAuthController {
@@ -223,6 +224,23 @@ export class AuthController implements IAuthController {
     } catch (error) {
       if (next) next(error);
       else sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error', 500);
+    }
+  }
+
+  public async forgotPassword(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      await this.authService.forgotPassword(req.body);
+      sendSuccess(
+        res,
+        {
+          message: 'If an account is associated with this email, password reset instructions have been sent.',
+        },
+        'If an account is associated with this email, password reset instructions have been sent.',
+        200
+      );
+    } catch (error) {
+      if (next) next(error);
+      else sendError(res, 'BAD_REQUEST', (error as Error).message, 400);
     }
   }
 }

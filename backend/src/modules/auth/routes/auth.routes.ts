@@ -10,10 +10,20 @@ import { Router } from 'express';
 import { authenticateAdmin } from '../../../shared/middleware/authenticate-admin.middleware.js';
 import { IAuthController } from '../controllers/auth.controller.js';
 import { honeypotTrap, validateBody } from '../middlewares/auth.middleware.js';
-import { loginSchema, registerSchema } from '../validations/auth.validation.js';
+import { adminForgotPasswordSchema, loginSchema, registerSchema } from '../validations/auth.validation.js';
 
 export function createAuthRouter(controller: IAuthController): Router {
   const router = Router();
+
+  /**
+   * Admin Forgot Password
+   */
+  router.post(
+    '/admin/forgot-password',
+    honeypotTrap,
+    validateBody(adminForgotPasswordSchema),
+    (req, res, next) => controller.forgotPassword(req, res, next)
+  );
 
   /**
    * General User Login

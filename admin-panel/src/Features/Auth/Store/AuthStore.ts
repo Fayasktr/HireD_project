@@ -3,7 +3,7 @@ import type { AuthAdmin, AuthStatus, Session } from '@/Features/Auth/Types'
 import { getJwtExpiry, decodeJwtAdmin } from '@/Features/Auth/Utils/Jwt'
 
 export const ADMIN_STORAGE_KEY = 'hired_admin_user'
-export const SESSION_ACTIVE_KEY = 'hired_session_active'
+export const SESSION_ACTIVE_KEY = '__hired_mock_session_active'
 export const EXPLICIT_LOGOUT_KEY = 'hired_explicit_logout'
 
 export function isExplicitlyLoggedOut(): boolean {
@@ -21,6 +21,7 @@ export function setExplicitLogout(loggedOut: boolean): void {
     if (loggedOut) {
       window.localStorage.setItem(EXPLICIT_LOGOUT_KEY, 'true')
       window.localStorage.removeItem(SESSION_ACTIVE_KEY)
+      window.localStorage.removeItem('hired_session_active')
     } else {
       window.localStorage.removeItem(EXPLICIT_LOGOUT_KEY)
     }
@@ -42,7 +43,9 @@ export function hasActiveSessionIndicator(): boolean {
   }
   if (typeof window === 'undefined' || !window.localStorage) return false
   try {
-    const hasActiveFlag = window.localStorage.getItem(SESSION_ACTIVE_KEY) === 'true'
+    const hasActiveFlag =
+      window.localStorage.getItem(SESSION_ACTIVE_KEY) === 'true' ||
+      window.localStorage.getItem('hired_session_active') === 'true'
     const hasAdmin = Boolean(window.localStorage.getItem(ADMIN_STORAGE_KEY))
     const hasToken = Boolean(window.localStorage.getItem(ACCESS_TOKEN_KEY))
     return hasActiveFlag || hasAdmin || hasToken
@@ -59,6 +62,7 @@ export function setSessionActive(active: boolean): void {
       window.localStorage.removeItem(EXPLICIT_LOGOUT_KEY)
     } else {
       window.localStorage.removeItem(SESSION_ACTIVE_KEY)
+      window.localStorage.removeItem('hired_session_active')
     }
   } catch {
     // Ignore quota errors or restricted contexts
@@ -254,6 +258,7 @@ export const useAuthStore = create<AuthState>((set) => {
     sessionExpiredWarning: false,
     expirationWarningMessage: null,
     setSession: (session: Session) => {
+      setSessionActive(true)
       set({
         accessToken: session.accessToken,
         admin: session.admin ?? null,

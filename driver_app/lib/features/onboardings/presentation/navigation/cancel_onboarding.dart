@@ -1,33 +1,22 @@
-import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/features/authentication/presentation/pages/sign_in_screen.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
+import 'package:driver_app/shared/widgets/app_alert_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// Confirms cancel, clears local onboarding/session flags, then opens sign-in.
 Future<void> confirmCancelOnboarding(BuildContext context) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) {
-      return AlertDialog(
-        title: const Text(OnboardingStrings.cancelOnboardingTitle),
-        content: const Text(OnboardingStrings.cancelOnboardingMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text(OnboardingStrings.cancelKeepGoing),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text(OnboardingStrings.cancelConfirm),
-          ),
-        ],
-      );
-    },
+  final confirmed = await AppAlertDialog.show(
+    context,
+    title: OnboardingStrings.cancelOnboardingTitle,
+    description: OnboardingStrings.cancelOnboardingMessage,
+    cancelText: OnboardingStrings.cancelKeepGoing,
+    confirmText: OnboardingStrings.cancelConfirm,
+    priority: AppAlertPriority.critical,
+    barrierDismissible: false,
   );
 
   if (confirmed != true || !context.mounted) return;

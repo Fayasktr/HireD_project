@@ -19,6 +19,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
+import type { RequestHandler } from 'express';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../../src/app.js';
@@ -38,6 +39,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
   let repository: InMemoryAdminDriversRepository;
   let adminModule: AdminDriversModule;
   let app: ReturnType<typeof createApp>;
+  const allowTestAdmin: RequestHandler = (_req, _res, next) => next();
 
   const createDriverFixture = (props: Partial<AdminDriverEntity> = {}): AdminDriverEntity => {
     const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
@@ -90,7 +92,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
 
   beforeEach(() => {
     repository = new InMemoryAdminDriversRepository();
-    adminModule = createAdminDriversModule(repository);
+    adminModule = createAdminDriversModule(repository, allowTestAdmin);
     app = createApp({ customAdminDriversModule: adminModule });
   });
 
@@ -666,7 +668,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
 
     it('should return 200 OK with total: 0 and totalPages: 0 on extreme empty state (zero seeded drivers)', async () => {
       const freshRepo = new InMemoryAdminDriversRepository();
-      const freshModule = createAdminDriversModule(freshRepo);
+      const freshModule = createAdminDriversModule(freshRepo, allowTestAdmin);
       const freshApp = createApp({ customAdminDriversModule: freshModule });
 
       const res = await request(freshApp)

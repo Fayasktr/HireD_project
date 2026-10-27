@@ -99,6 +99,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     if (p.startsWith('/invoices')) {
       return { title: 'Invoices & Statements Desk', icon: FileText }
     }
+    if (p.startsWith('/profile')) {
+      return { title: 'Super Admin Profile', icon: User }
+    }
     if (p.startsWith('/reports')) {
       return { title: 'Operational Reports & Analytics', icon: BarChart3 }
     }

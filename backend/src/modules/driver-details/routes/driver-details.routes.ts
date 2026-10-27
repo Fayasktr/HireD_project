@@ -18,6 +18,11 @@ export function createDriverDetailsRouter(controller: DriverDetailsController): 
   router.post('/me/bank/passbook/complete', asyncHandler(controller.completePassbookUpload.bind(controller)));
   router.post('/me/profile-picture/upload-url', asyncHandler(controller.requestProfilePictureUpload.bind(controller)));
   router.post('/me/profile-picture/complete', asyncHandler(controller.completeProfilePictureUpload.bind(controller)));
+  router.post('/me/email/send-otp', asyncHandler(controller.sendEmailUpdateOtp.bind(controller)));
+  router.post('/me/email/verify-otp', asyncHandler(controller.verifyEmailUpdateOtp.bind(controller)));
+  router.post('/me/phone/send-otp', asyncHandler(controller.sendPhoneUpdateOtp.bind(controller)));
+  router.post('/me/phone/verify-otp', asyncHandler(controller.verifyPhoneUpdateOtp.bind(controller)));
+  router.post('/me/password', asyncHandler(controller.changePassword.bind(controller)));
   router.get('/me/documents', asyncHandler(controller.getDocuments.bind(controller)));
   router.get('/me/documents/:type', asyncHandler(controller.getDocument.bind(controller)));
   return router;

@@ -90,6 +90,8 @@ Each supplied value must be a positive integer. Invalid values return `400 VALID
 
 Every count is the number of returned items. `vehicleCategory` is sourced from the stored order's `vehicleNeeded`, falling back to its actual company-owned vehicle category. No data is synthesized for missing driver, vehicle, or telemetry values.
 
+Each item in `scheduledDepartures`, `activeJourneys`, and `recentTransportRequests` includes `amount` as a JSON number (for example, `1250.5`). It is the linked order's stored fare, including for `ACCEPTED`, `DRIVER_ASSIGNED`, and `ONGOING` journeys. If no fare has been set, `amount` is `null` rather than zero.
+
 ## Success response — `200 OK`
 
 ```json

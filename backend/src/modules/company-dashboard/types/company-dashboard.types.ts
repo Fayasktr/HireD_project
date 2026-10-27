@@ -15,6 +15,7 @@ export interface CompanyDashboardLimits {
 
 export interface ScheduledDepartureItem {
   id: string;
+  amount: number | null;
   reference: string;
   scheduledDepartureAt: string;
   pickupLocation: string | null;
@@ -42,6 +43,7 @@ export interface ScheduledDepartureItem {
 
 export interface ActiveJourneyItem {
   id: string;
+  amount: number | null;
   orderId: string;
   reference: string;
   startedAt: string | null;
@@ -72,6 +74,7 @@ export interface ActiveJourneyItem {
 
 export interface RecentTransportRequestItem {
   id: string;
+  amount: number | null;
   reference: string;
   createdAt: string;
   scheduledAt: string | null;

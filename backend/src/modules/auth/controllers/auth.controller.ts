@@ -30,6 +30,10 @@ export class AuthController implements IAuthController {
     return path === '/api/v1/admin/auth' ? 'admin_refresh' : 'hired_refresh';
   }
 
+  private isAdminAuthRequest(req: Request): boolean {
+    return req.baseUrl === '/api/v1/admin/auth';
+  }
+
   private getAdminRefreshCookieSecurity(req?: Request): { sameSite: 'strict' | 'none'; secure: boolean } {
     if (!req) return { sameSite: 'strict', secure: process.env.NODE_ENV === 'production' };
 
@@ -108,7 +112,6 @@ export class AuthController implements IAuthController {
         res,
         {
           accessToken: result.accessToken,
-          refreshToken: result.refreshToken,
           expiresIn: result.expiresIn,
           user: result.user,
         },
@@ -174,19 +177,20 @@ export class AuthController implements IAuthController {
   public async refreshToken(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const cookieName = this.getRefreshCookieName(req.baseUrl);
-      const rawToken = req.cookies?.[cookieName] || req.body?.refreshToken;
+      const isAdminAuth = this.isAdminAuthRequest(req);
+      const rawToken = req.cookies?.[cookieName] || (!isAdminAuth ? req.body?.refreshToken : undefined);
       if (!rawToken) {
-        sendError(res, 'REFRESH_TOKEN_REQUIRED', 'Refresh token cookie or payload is required.', 401);
+        const message = isAdminAuth
+          ? 'Refresh token cookie is required.'
+          : 'Refresh token cookie or payload is required.';
+        sendError(res, 'REFRESH_TOKEN_REQUIRED', message, 401);
         return;
       }
 
       const tokens = await this.authService.refreshToken(rawToken);
       this.setRefreshCookie(res, tokens.refreshToken, req.baseUrl, cookieName, req);
 
-      const responseData = req.baseUrl === '/api/v1/admin/auth'
-        ? { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken }
-        : { accessToken: tokens.accessToken };
-      sendSuccess(res, responseData, 'Token refreshed successfully.', 200);
+      sendSuccess(res, { accessToken: tokens.accessToken }, 'Token refreshed successfully.', 200);
     } catch (error) {
       if (error instanceof DomainError) {
         sendError(res, error.code, error.message, error.statusCode);
@@ -200,7 +204,8 @@ export class AuthController implements IAuthController {
   public async logout(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const cookieName = this.getRefreshCookieName(req.baseUrl);
-      const rawToken = req.cookies?.[cookieName] || req.body?.refreshToken;
+      const rawToken = req.cookies?.[cookieName] ||
+        (!this.isAdminAuthRequest(req) ? req.body?.refreshToken : undefined);
       if (rawToken) {
         await this.authService.logout(rawToken);
       }

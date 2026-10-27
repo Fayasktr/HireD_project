@@ -237,7 +237,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     expect(res.body.statusCode).toBe(200);
     expect(res.body.message).toBe('Admin authenticated successfully.');
     expect(res.body.data.accessToken).toBeDefined();
-    expect(res.body.data.refreshToken).toEqual(expect.any(String));
+    expect(res.body.data).not.toHaveProperty('refreshToken');
     expect(res.body.data.expiresIn).toBe(900);
     expect(res.body.data.user.email).toBe('ops@hired.com');
     expect(res.body.data.user.role).toBe(UserRole.SUPER_ADMIN);
@@ -274,10 +274,27 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     const rotatedCookie = (refresh.headers['set-cookie'] as string[]).find((cookie) => cookie.startsWith('admin_refresh='));
 
     expect(refresh.body.data.accessToken).toEqual(expect.any(String));
-    expect(refresh.body.data.refreshToken).toEqual(expect.any(String));
-    expect(refresh.body.data.refreshToken).not.toBe(login.body.data.refreshToken);
+    expect(refresh.body.data).not.toHaveProperty('refreshToken');
+    expect(rotatedCookie).toBeDefined();
+    expect(rotatedCookie!.split(';')[0]).not.toBe(loginCookie!.split(';')[0]);
     expect(rotatedCookie).toContain('Path=/api/v1/admin/auth');
     expect(rotatedCookie).toContain('HttpOnly');
+  });
+
+  it('does not accept a refresh token from the admin refresh request body', async () => {
+    const login = await request(app)
+      .post('/api/v1/admin/auth/login')
+      .send({ email: 'ops@hired.com', password: testPassword })
+      .expect(200);
+    const refreshCookie = (login.headers['set-cookie'] as string[]).find((cookie) => cookie.startsWith('admin_refresh='));
+    const refreshToken = refreshCookie!.split(';')[0].slice('admin_refresh='.length);
+
+    const refresh = await request(app)
+      .post('/api/v1/admin/auth/refresh')
+      .send({ refreshToken })
+      .expect(401);
+
+    expect(refresh.body.error.code).toBe('REFRESH_TOKEN_REQUIRED');
   });
 
   it('returns the authenticated admin profile from a valid Bearer token', async () => {

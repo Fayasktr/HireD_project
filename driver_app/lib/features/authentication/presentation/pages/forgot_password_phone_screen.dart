@@ -11,7 +11,18 @@ import 'package:flutter/material.dart';
 
 /// Collects the registered phone number to start forgot-password OTP.
 class ForgotPasswordPhoneScreen extends StatefulWidget {
-  const ForgotPasswordPhoneScreen({super.key});
+  const ForgotPasswordPhoneScreen({
+    super.key,
+    this.initialPhone,
+    this.title = 'Forgot password',
+    this.subtitle =
+        'Enter the mobile number you used to register. We will send a 6-digit OTP to verify it.',
+  });
+
+  /// Optional `+91…` (or digits) from Profile → Change password.
+  final String? initialPhone;
+  final String title;
+  final String subtitle;
 
   @override
   State<ForgotPasswordPhoneScreen> createState() =>
@@ -20,7 +31,7 @@ class ForgotPasswordPhoneScreen extends StatefulWidget {
 
 class _ForgotPasswordPhoneScreenState extends State<ForgotPasswordPhoneScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _mobileController = TextEditingController();
+  late final TextEditingController _mobileController;
 
   late final SendForgotPasswordOtpUseCase _sendForgotPasswordOtpUseCase;
 
@@ -28,9 +39,19 @@ class _ForgotPasswordPhoneScreenState extends State<ForgotPasswordPhoneScreen> {
 
   bool get _isFormFilled => _mobileController.text.trim().isNotEmpty;
 
+  static String _localDigits(String? international) {
+    if (international == null) return '';
+    final digits = international.replaceAll(RegExp(r'\D'), '');
+    if (digits.length >= 10) return digits.substring(digits.length - 10);
+    return digits;
+  }
+
   @override
   void initState() {
     super.initState();
+    _mobileController = TextEditingController(
+      text: _localDigits(widget.initialPhone),
+    );
     _sendForgotPasswordOtpUseCase =
         AuthInjector.createSendForgotPasswordOtpUseCase();
     _mobileController.addListener(() => setState(() {}));
@@ -109,12 +130,12 @@ class _ForgotPasswordPhoneScreenState extends State<ForgotPasswordPhoneScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Forgot password',
+                      widget.title,
                       style: textTheme.headlineMedium,
                     ),
                     const SizedBox(height: AppDimensions.space8),
                     Text(
-                      'Enter the mobile number you used to register. We will send a 6-digit OTP to verify it.',
+                      widget.subtitle,
                       style: textTheme.bodyMedium,
                     ),
                     const SizedBox(height: AppDimensions.space24),

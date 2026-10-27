@@ -109,7 +109,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     const grouped = new Map<number, AdminOrderEntity[]>();
     for (const order of this.orders.values()) {
       if (order.createdAt < range.startDate || order.createdAt > range.endDate) continue;
-      if (range.companyId && order.companyId !== range.companyId) continue;
       const date = order.createdAt;
       const bucketTime = range.timeframe === 'YEAR'
         ? Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)
@@ -123,10 +122,8 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     return [...grouped.entries()].map(([bucketTime, orders]) => ({ bucketTime: new Date(bucketTime), ...this.analyticsCounts(orders) }));
   }
 
-  public async getOrderAnalyticsCounts(startDate: Date, endDate: Date, companyId?: string): Promise<OrderAnalyticsCounts> {
-    const orders = [...this.orders.values()].filter((order) =>
-      order.createdAt >= startDate && order.createdAt <= endDate && (!companyId || order.companyId === companyId)
-    );
+  public async getOrderAnalyticsCounts(startDate: Date, endDate: Date): Promise<OrderAnalyticsCounts> {
+    const orders = [...this.orders.values()].filter((order) => order.createdAt >= startDate && order.createdAt <= endDate);
     return this.analyticsCounts(orders);
   }
 

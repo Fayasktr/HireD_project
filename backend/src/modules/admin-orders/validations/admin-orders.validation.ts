@@ -145,7 +145,6 @@ export type ListTriageOrdersQueryInput = z.infer<typeof listTriageOrdersQuerySch
 export const orderAnalyticsQuerySchema = z
   .object({
     timeframe: z.enum(['DAY', 'WEEK', 'MONTH', 'YEAR']).optional().default('WEEK'),
-    companyId: z.string().uuid('companyId must be a valid UUID').optional(),
     startDate: z.string().datetime({ offset: true, message: 'startDate must be an ISO-8601 datetime' }).optional(),
     endDate: z.string().datetime({ offset: true, message: 'endDate must be an ISO-8601 datetime' }).optional(),
   })

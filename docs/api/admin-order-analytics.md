@@ -11,18 +11,17 @@ Send an admin bearer token in the `Authorization` header. The route allows `SUPE
 | Parameter | Required | Description |
 | --- | --- | --- |
 | `timeframe` | No | `DAY`, `WEEK`, `MONTH`, or `YEAR`; defaults to `WEEK`. |
-| `companyId` | No | Company UUID used to filter orders. |
 | `startDate` | No | ISO-8601 range start override. |
 | `endDate` | No | ISO-8601 range end override. |
 
 Example:
 
 ```http
-GET /api/v1/admin/orders/analytics?timeframe=WEEK&companyId=16c96d5a-50b6-4e29-b49e-aea2fdde0732
+GET /api/v1/admin/orders/analytics?timeframe=WEEK
 Authorization: Bearer <admin-token>
 ```
 
-`startDate` and `endDate` are inclusive ISO-8601 timestamps. Either may be supplied independently; an omitted bound is derived from the selected timeframe. If both are supplied, `startDate` must not be later than `endDate`. Unknown query parameters, malformed UUIDs or timestamps, and unsupported timeframes receive a `400` validation response.
+`startDate` and `endDate` are inclusive ISO-8601 timestamps. Either may be supplied independently; an omitted bound is derived from the selected timeframe. If both are supplied, `startDate` must not be later than `endDate`. Unknown query parameters, malformed timestamps, and unsupported timeframes receive a `400` validation response.
 
 ## Success response
 

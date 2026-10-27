@@ -120,10 +120,9 @@ export class AdminOrdersService implements IAdminOrdersService {
         endDate,
         precedingStartDate,
         precedingEndDate,
-        companyId: query.companyId,
         timeframe,
       }),
-      this.repo.getOrderAnalyticsCounts(precedingStartDate, precedingEndDate, query.companyId),
+      this.repo.getOrderAnalyticsCounts(precedingStartDate, precedingEndDate),
     ]);
 
     const anchor = timeframe === 'YEAR'

@@ -76,7 +76,6 @@ export type OrderAnalyticsTimeframe = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR';
 
 export interface OrderAnalyticsQueryDto {
   timeframe?: OrderAnalyticsTimeframe;
-  companyId?: string;
   startDate?: string;
   endDate?: string;
 }
@@ -119,7 +118,6 @@ export interface OrderAnalyticsRange {
   endDate: Date;
   precedingStartDate: Date;
   precedingEndDate: Date;
-  companyId?: string;
   timeframe: OrderAnalyticsTimeframe;
 }
 
@@ -955,7 +953,7 @@ export class AdminTripEntity {
  */
 export interface IAdminOrdersRepository {
   getOrderAnalyticsBuckets(range: OrderAnalyticsRange): Promise<OrderAnalyticsBucketRecord[]>;
-  getOrderAnalyticsCounts(startDate: Date, endDate: Date, companyId?: string): Promise<OrderAnalyticsCounts>;
+  getOrderAnalyticsCounts(startDate: Date, endDate: Date): Promise<OrderAnalyticsCounts>;
   findCompanyById(companyId: string): Promise<AdminCompanySummaryDto | null>;
   createOrder(data: CreateAdminOrderRepoInput): Promise<AdminOrderEntity>;
   existsByCode(code: string): Promise<boolean>;

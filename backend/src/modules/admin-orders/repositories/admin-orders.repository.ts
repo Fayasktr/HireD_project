@@ -112,7 +112,6 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       FROM orders o
       WHERE o.created_at >= ${range.startDate}
         AND o.created_at <= ${range.endDate}
-        AND (${range.companyId ?? null}::uuid IS NULL OR o.company_id = ${range.companyId ?? null}::uuid)
       GROUP BY bucket_time
       ORDER BY bucket_time ASC
     `);
@@ -127,8 +126,7 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
 
   public async getOrderAnalyticsCounts(
     startDate: Date,
-    endDate: Date,
-    companyId?: string
+    endDate: Date
   ): Promise<OrderAnalyticsCounts> {
     const [row] = await this.prisma.$queryRaw<Array<{
       pending_count: number | bigint;
@@ -142,7 +140,6 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       FROM orders o
       WHERE o.created_at >= ${startDate}
         AND o.created_at <= ${endDate}
-        AND (${companyId ?? null}::uuid IS NULL OR o.company_id = ${companyId ?? null}::uuid)
     `);
 
     return {

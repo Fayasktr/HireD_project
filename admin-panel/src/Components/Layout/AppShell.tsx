@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   Inbox,
   Truck,
+  Radio,
   Users,
   UserPlus,
   Building2,
@@ -22,6 +23,7 @@ import {
   DASHBOARD,
   ORDERS,
   TRIPS,
+  LIVE_MONITOR,
   ADMINS,
   COMPANIES,
   DRIVERS,
@@ -51,6 +53,7 @@ const baseNavSections: NavSection[] = [
       { label: 'Dashboard', icon: LayoutDashboard, path: DASHBOARD },
       { label: 'Orders Inbox', icon: Inbox, path: ORDERS },
       { label: 'Trips Management', icon: Truck, path: TRIPS },
+      { label: 'Live Tracking Desk', icon: Radio, path: LIVE_MONITOR },
       { label: 'Driver Directory', icon: Users, path: DRIVERS },
       { label: 'Driver Onboarding', icon: UserPlus, path: DRIVER_ONBOARDING },
     ],
@@ -160,7 +163,7 @@ export function AppShell() {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 ml-[260px] flex flex-col min-w-0">
+      <div className="ml-[260px] flex-1 min-h-screen flex flex-col min-w-0 bg-page">
         <TopNavbar
           admin={admin}
           onOpenChangePassword={() => setIsChangePasswordOpen(true)}

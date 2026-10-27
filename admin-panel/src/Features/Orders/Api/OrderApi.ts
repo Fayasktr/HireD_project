@@ -262,17 +262,18 @@ export const orderApi = {
   acceptOrder: async (id: string, payload: AcceptOrderInput): Promise<AcceptedOrderResult> => {
     try {
       const amount = payload.amount !== undefined ? payload.amount : (payload.fare ?? 0)
+      const driverId = payload.driverId || undefined
       const res = await httpClient.post(ORDER_ENDPOINTS.ACCEPT(id), {
         amount,
         note: payload.note || undefined,
-        ...(payload.driverId ? { driverId: payload.driverId } : {}),
+        ...(driverId ? { driverId } : {}),
       })
       const data = res.data?.data || res.data
 
       const result: AcceptedOrderResult = {
         id: String(data.id || id),
         code: String(data.code || ''),
-        status: data.status || (payload.driverId ? 'ASSIGNED' : 'ACCEPTED'),
+        status: data.status || (driverId ? 'ASSIGNED' : 'ACCEPTED'),
         amount: Number(data.amount || amount),
         deliveryOtp: data.deliveryOtp ? String(data.deliveryOtp) : '',
         fareConfirmedAt: String(data.fareConfirmedAt || new Date().toISOString()),

@@ -11,8 +11,13 @@ import {
   Building2,
   Inbox,
   LayoutDashboard,
-  CreditCard,
+  Radio,
   Truck,
+  Users,
+  UserPlus,
+  CreditCard,
+  BarChart3,
+  FileText,
 } from 'lucide-react'
 import type { AuthAdmin } from '@/Features/Auth/Types'
 
@@ -67,17 +72,20 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
   const getPageInfo = () => {
     const p = location.pathname
+    if (p.startsWith('/trips/live') || p.startsWith('/live-monitor')) {
+      return { title: 'Live Fleet Telemetry', icon: Radio }
+    }
     if (p.startsWith('/orders')) {
       return { title: 'Orders Inbox', icon: Inbox }
     }
     if (p.startsWith('/trips')) {
       return { title: 'Trips Management', icon: Truck }
     }
-    if (p.startsWith('/drivers')) {
-      return { title: 'Driver Directory', icon: User }
-    }
     if (p.startsWith('/driver-onboarding')) {
-      return { title: 'Driver Onboarding Queue', icon: User }
+      return { title: 'Driver Onboarding Queue', icon: UserPlus }
+    }
+    if (p.startsWith('/drivers')) {
+      return { title: 'Driver Directory', icon: Users }
     }
     if (p.startsWith('/companies') || p.startsWith('/b2b-accounts')) {
       return { title: 'Companies & Payouts', icon: Building2 }
@@ -87,6 +95,12 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     }
     if (p.startsWith('/payroll')) {
       return { title: 'Payroll Settings & Settlements', icon: CreditCard }
+    }
+    if (p.startsWith('/invoices')) {
+      return { title: 'Invoices & Statements', icon: FileText }
+    }
+    if (p.startsWith('/reports')) {
+      return { title: 'Reports & Analytics', icon: BarChart3 }
     }
     return { title: 'Operations Dashboard', icon: LayoutDashboard }
   }
@@ -202,7 +216,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
             </div>
             <div className="text-left hidden sm:block">
               <span className="text-xs font-bold text-foreground block leading-tight">
-                {admin?.name || 'Admin'}
+                {admin?.name || 'Administrator'}
               </span>
               <span className="text-[10px] text-foreground-muted block leading-tight">
                 {admin?.isSuperAdmin ? 'Super Admin' : 'Admin'}

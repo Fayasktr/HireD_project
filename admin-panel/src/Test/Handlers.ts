@@ -1,4 +1,6 @@
 import { http, HttpResponse } from 'msw'
+import { TELEMETRY_ENDPOINTS } from '@/Features/Telemetry/Api/Endpoints'
+import { REFERENCE_LIVE_TRIPS } from '@/Features/Telemetry/Api/ReferenceTelemetry'
 import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
 import { ADMIN_ENDPOINTS } from '@/Features/AdminManagement/Api/Endpoints'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
@@ -503,36 +505,98 @@ export const handlers = [
     })
   }),
 
-  // --- TRIPS DESK ---
-  http.get('/api/v1/admin/trips/live', ({ request }) => {
+  // --- TRIPS DESK & LIVE TELEMETRY ---
+  http.get(TELEMETRY_ENDPOINTS.LIVE_TRIPS, ({ request }) => {
     const url = new URL(request.url)
-    const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
-    const status = url.searchParams.get('status')?.trim() || ''
-    let filtered = [...inMemoryTrips]
-    if (status && status !== 'ALL') {
-      filtered = filtered.filter((t) => t.status === status)
-    }
+    const search = url.searchParams.get('search')?.toLowerCase()
+    const delayStatus = url.searchParams.get('delayStatus')
+    const hasConcern = url.searchParams.get('hasConcern')
+    const vehicleType = url.searchParams.get('vehicleType')
+    const district = url.searchParams.get('district')?.toLowerCase()
+
+    let items = [...REFERENCE_LIVE_TRIPS]
+
     if (search) {
-      filtered = filtered.filter(
+      items = items.filter(
         (t) =>
-          t.tripCode.toLowerCase().includes(search) ||
-          t.clientName.toLowerCase().includes(search) ||
-          t.pickupAddress.toLowerCase().includes(search) ||
-          t.dropAddress.toLowerCase().includes(search)
+          t.code.toLowerCase().includes(search) ||
+          t.orderCode.toLowerCase().includes(search) ||
+          t.company.toLowerCase().includes(search) ||
+          t.driver.fullName.toLowerCase().includes(search) ||
+          t.driver.vehicleNumber.toLowerCase().includes(search)
       )
     }
+
+    if (delayStatus && delayStatus !== 'ALL') {
+      items = items.filter((t) => t.telemetry.delaySeverity === delayStatus)
+    }
+
+    if (hasConcern === 'true' || hasConcern === '1') {
+      items = items.filter((t) => Boolean(t.concern?.hasConcern))
+    }
+
+    if (vehicleType && vehicleType !== 'ALL') {
+      items = items.filter((t) => t.driver.vehicleType === vehicleType || t.vehicleNeeded === vehicleType)
+    }
+
+    if (district) {
+      items = items.filter((t) => t.driver.district.toLowerCase().includes(district))
+    }
+
+    const onTimeCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'ON_TIME').length
+    const delayedCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'DELAYED').length
+    const criticalDelayCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'CRITICAL').length
+    const concernsCount = REFERENCE_LIVE_TRIPS.filter((t) => Boolean(t.concern?.hasConcern)).length
+
     return HttpResponse.json({
+      success: true,
+      statusCode: 200,
       status: 'success',
+      message: 'Active ongoing trips retrieved successfully',
       data: {
-        items: filtered,
-        pagination: { total: filtered.length, page: 1, limit: 20, totalPages: 1 },
         summary: {
-          totalTrips: inMemoryTrips.length,
+          totalOngoing: REFERENCE_LIVE_TRIPS.length,
+          totalTrips: REFERENCE_LIVE_TRIPS.length,
+          onTimeCount,
+          delayedCount,
+          criticalDelayCount,
+          concernsCount,
           unassignedCount: inMemoryTrips.filter((t) => t.status === 'UNASSIGNED').length,
           inTransitCount: inMemoryTrips.filter((t) => t.status === 'STARTED').length,
           completedTodayCount: inMemoryTrips.filter((t) => t.status === 'COMPLETED').length,
         },
+        trips: items,
+        items,
+        pagination: {
+          page: 1,
+          limit: 10,
+          total: items.length,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
       },
+    })
+  }),
+
+  http.get('/api/v1/admin/trips/live/:id', ({ params }) => {
+    const { id } = params
+    const trip = REFERENCE_LIVE_TRIPS.find((t) => t.id === id)
+    if (!trip) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 404,
+          error: { code: 'NOT_FOUND', message: 'Live trip not found' },
+        },
+        { status: 404 }
+      )
+    }
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      status: 'success',
+      data: trip,
     })
   }),
 

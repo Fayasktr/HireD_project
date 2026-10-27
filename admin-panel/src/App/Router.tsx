@@ -4,6 +4,7 @@ import {
   DASHBOARD,
   ORDERS,
   TRIPS,
+  LIVE_MONITOR,
   COMPANIES,
   B2B_ACCOUNTS,
   DRIVERS,
@@ -23,6 +24,7 @@ import { AppShell } from '@/Components/Layout/AppShell'
 import { DashboardPage } from '@/Components/Layout/DashboardPage'
 import { OrdersPage } from '@/Components/Layout/OrdersPage'
 import { TripsPage } from '@/Features/Trips/Pages/TripsPage'
+import { LiveMonitorPage } from '@/Features/Telemetry/Pages/LiveMonitorPage'
 import { AdminManagementPage } from '@/Features/AdminManagement/Pages/AdminManagementPage'
 import { B2BAccountsPage } from '@/Features/B2B/Pages/B2BAccountsPage'
 import { DriverDirectoryPage } from '@/Features/Drivers/Pages/DriverDirectoryPage'
@@ -70,6 +72,14 @@ export const routes: RouteObject[] = [
           {
             path: TRIPS,
             element: <TripsPage />,
+          },
+          {
+            path: LIVE_MONITOR,
+            element: <LiveMonitorPage />,
+          },
+          {
+            path: '/live-monitor',
+            element: <LiveMonitorPage />,
           },
           {
             path: DRIVERS,

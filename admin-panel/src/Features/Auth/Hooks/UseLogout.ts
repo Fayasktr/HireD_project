@@ -25,9 +25,13 @@ export function useLogout() {
       setExplicitLogout(true)
       setSessionExpired(false)
       clearSession()
-      queryClient.cancelQueries()
-      queryClient.clear()
-      globalQueryClient.clear()
+      try {
+        queryClient.cancelQueries()
+        queryClient.clear()
+        globalQueryClient.clear()
+      } catch {
+        // Safe fallback
+      }
       navigate(LOGIN, { replace: true })
     },
   })

@@ -35,6 +35,7 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
           select: {
             fullName: true,
             email: true,
+            emailVerifiedAt: true,
             phone: true,
           },
         },
@@ -101,6 +102,7 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
       driverCode: record.driverCode,
       fullName: record.user?.fullName ?? '',
       email,
+      emailVerified: Boolean(record.user?.emailVerifiedAt),
       phone: record.user?.phone ?? '',
       status: record.status,
       district: record.district,

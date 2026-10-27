@@ -8,7 +8,7 @@ import { DriverProfileImageStorage } from '../src/modules/driver-details/service
 function makeRepository(): IDriverDetailsRepository {
   return {
     findById: vi.fn().mockResolvedValue({
-      id: 'driver-1', driverCode: 'DRV-1001', fullName: 'Driver Name', email: 'driver@example.test', phone: '+919876543210',
+      id: 'driver-1', driverCode: 'DRV-1001', fullName: 'Driver Name', email: 'driver@example.test', emailVerified: false, phone: '+919876543210',
       status: 'ACTIVE', district: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
       vehicleTypes: ['CAR', 'TRAVELLER'], fuelTypes: ['FUEL'], gearTypes: ['MANUAL'],
       bankAccountHolderName: 'Driver Name', bankAccountNumber: '123456789012', bankIfscCode: 'TEST0123456',

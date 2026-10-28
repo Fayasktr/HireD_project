@@ -390,7 +390,7 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
         fareConfirmedBy: null,
         fareAdjustmentNote: null,
         deliveryOtp: '1122',
-        createdAt: new Date(),
+        createdAt: new Date(now.getTime() - 20 * 60 * 1000),
         updatedAt: new Date(),
       })
     );
@@ -431,7 +431,7 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
         fareConfirmedBy: null,
         fareAdjustmentNote: null,
         deliveryOtp: null,
-        createdAt: new Date(),
+        createdAt: new Date(now.getTime() - 10 * 60 * 1000),
         updatedAt: new Date(),
       })
     );
@@ -472,44 +472,26 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
         fareConfirmedBy: null,
         fareAdjustmentNote: null,
         deliveryOtp: null,
-        createdAt: new Date(),
+        createdAt: new Date(now.getTime() - 5 * 60 * 1000),
         updatedAt: new Date(),
       })
     );
   });
 
-  it('GET /api/v1/admin/orders/triage - returns 200 with default pagination, scheduledAt asc sort, and SLA badges', async () => {
-    const res = await request(app)
-      .get('/api/v1/admin/orders/triage')
-      .expect(200);
-
+  it('GET /api/v1/admin/orders/triage - returns newest created orders first with SLA badges', async () => {
+    const res = await request(app).get('/api/v1/admin/orders/triage').expect(200);
     expect(res.body.status).toBe('success');
-    expect(res.body.data).toBeDefined();
-
     const { items, pagination } = res.body.data;
-    expect(pagination.page).toBe(1);
-    expect(pagination.limit).toBe(20);
-    expect(pagination.total).toBe(6);
-    expect(pagination.totalPages).toBe(1);
-
-    expect(items.length).toBe(6);
-
-    // Default sorting is scheduledAt ascending
-    expect(items[0].id).toBe(orderUrgentId);
-    expect(items[0].slaBadge).toBe('URGENT');
-    expect(items[0].company.companyName).toBe('Acme Fleet Solutions');
-
-    expect(items[1].id).toBe(orderAssignedId);
-    expect(items[2].id).toBe(orderCancelledTripId);
-    expect(items[2].slaBadge).toBe('NORMAL');
-
-    expect(items[3].id).toBe(orderCancelledStatusId);
-    expect(items[4].id).toBe(orderNormalId);
+    expect(pagination).toMatchObject({ page: 1, limit: 20, total: 6, totalPages: 1 });
+    expect(items.map((item: any) => item.id)).toEqual([
+      orderCancelledStatusId, orderCancelledTripId, orderAssignedId,
+      orderAdvanceId, orderNormalId, orderUrgentId,
+    ]);
+    expect(items[3].slaBadge).toBe('ADVANCE');
+    expect(items[3].company.companyName).toBe('Apex Logistics Corp');
     expect(items[4].slaBadge).toBe('NORMAL');
-
-    expect(items[5].id).toBe(orderAdvanceId);
-    expect(items[5].slaBadge).toBe('ADVANCE');
-    expect(items[5].company.companyName).toBe('Apex Logistics Corp');
+    expect(items[5].slaBadge).toBe('URGENT');
+    expect(items[5].company.companyName).toBe('Acme Fleet Solutions');
   });
 
   it('GET /api/v1/admin/orders/triage - includes active assigned and cancelled orders', async () => {
@@ -526,7 +508,7 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
   it('GET /api/v1/admin/orders/triage - paginates across all statuses', async () => {
     const res = await request(app).get('/api/v1/admin/orders/triage?page=2&limit=2').expect(200);
     expect(res.body.data.pagination).toMatchObject({ page: 2, limit: 2, total: 6, totalPages: 3 });
-    expect(res.body.data.items.map((item: any) => item.id)).toEqual([orderCancelledTripId, orderCancelledStatusId]);
+    expect(res.body.data.items.map((item: any) => item.id)).toEqual([orderAssignedId, orderAdvanceId]);
   });
 
   it('GET /api/v1/admin/orders/triage - filters by status', async () => {
@@ -602,14 +584,14 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
     expect(companyRes.body.data.items[0].id).toBe(orderAdvanceId);
   });
 
-  it('GET /api/v1/admin/orders/triage - supports sort=desc for descending scheduledAt order', async () => {
+  it('GET /api/v1/admin/orders/triage - supports sort=asc for ascending creation time', async () => {
     const res = await request(app)
-      .get('/api/v1/admin/orders/triage?sort=desc')
+      .get('/api/v1/admin/orders/triage?sort=asc')
       .expect(200);
 
     const items = res.body.data.items;
-    expect(items[0].id).toBe(orderAdvanceId); // scheduled 48h in future is first
-    expect(items[items.length - 1].id).toBe(orderUrgentId); // scheduled 1h in future is last
+    expect(items[0].id).toBe(orderUrgentId);
+    expect(items[items.length - 1].id).toBe(orderCancelledStatusId);
   });
 
   it('GET /api/v1/admin/orders/triage - returns 400 VALIDATION_ERROR on invalid query parameters', async () => {

@@ -1,6 +1,16 @@
 import { useLocation, Link } from 'react-router-dom'
 import { useState, useRef, useEffect, type FormEvent, type ChangeEvent } from 'react'
-import { Mail, Lock, Eye, EyeOff, ShieldCheck, Activity, CreditCard } from 'lucide-react'
+import {
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  Radio,
+  FileSpreadsheet,
+  ArrowRight,
+  Shield,
+} from 'lucide-react'
 import { Button, Input, Alert } from '@/Components/Ui'
 import { useLogin } from '@/Features/Auth/Hooks/UseLogin'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
@@ -149,105 +159,108 @@ export function LoginPage() {
   const isPending = loginMutation.isPending || isBotPending
 
   return (
-    <div className="min-h-screen bg-page text-text flex flex-col justify-between font-sans relative overflow-hidden select-none">
+    <div className="min-h-screen w-full bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col justify-between font-sans relative overflow-x-hidden">
       {/* Background ambient lighting accents */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <div className="absolute -top-40 -left-40 w-96 h-96 rounded-full bg-primary/5 blur-3xl" />
-        <div className="absolute top-1/2 -right-40 w-96 h-96 rounded-full bg-purple-500/5 blur-3xl" />
-        <div className="absolute -bottom-40 left-1/3 w-96 h-96 rounded-full bg-blue-500/5 blur-3xl" />
+        <div className="absolute -top-32 -left-32 w-[500px] h-[500px] rounded-full bg-primary/10 blur-[120px] dark:bg-primary/20" />
+        <div className="absolute top-1/3 -right-32 w-[450px] h-[450px] rounded-full bg-indigo-500/10 blur-[100px] dark:bg-indigo-500/15" />
+        <div className="absolute -bottom-32 left-1/4 w-[500px] h-[500px] rounded-full bg-blue-500/10 blur-[120px] dark:bg-blue-500/15" />
       </div>
 
-      <div className="w-full flex-1 flex items-center justify-center px-4 sm:px-6 lg:px-12 py-8 sm:py-12 relative z-10">
-        <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-center">
+      {/* Main Content Container */}
+      <main className="w-full flex-1 flex items-center justify-center px-4 sm:px-6 lg:px-12 py-10 sm:py-14 relative z-10">
+        <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
           
-          {/* Left Column: Operations Command Console Showcase (Visible on lg screens) */}
-          <div className="hidden lg:flex lg:col-span-7 flex-col justify-between space-y-8 pr-4">
+          {/* Left Column: Brand & Operations Command Showcase (Desktop: lg+) */}
+          <div className="hidden lg:flex lg:col-span-7 flex-col justify-center space-y-8 pr-2">
             <div>
-              {/* Badge & Brand */}
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold uppercase tracking-wider mb-6">
+              {/* Top Operational Pill */}
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold uppercase tracking-wider mb-6 shadow-2xs">
                 <ShieldCheck className="w-4 h-4 text-primary" />
-                <span>Enterprise Operations Console</span>
+                <span>HireD Operations Command</span>
               </div>
 
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-text tracking-tight leading-tight">
-                Unified command tower for <span className="text-primary">on-demand fleet</span> operations.
-              </h2>
+              {/* Punchy Headline */}
+              <h1 className="text-4xl xl:text-5xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-[1.18]">
+                Powering smarter <br />
+                <span className="text-primary bg-gradient-to-r from-primary via-purple-600 to-indigo-600 bg-clip-text text-transparent">
+                  fleet & driver operations
+                </span> together.
+              </h1>
 
-              <p className="text-sm sm:text-base text-text-muted mt-4 max-w-xl leading-relaxed">
-                Coordinate dispatches in real-time, monitor active driver telemetry, audit corporate B2B statements, and resolve emergency road concerns from one centralized mission-critical dashboard.
+              <p className="text-base text-slate-600 dark:text-slate-300 mt-4 max-w-xl leading-relaxed">
+                Centralized command tower to coordinate real-time dispatches, monitor on-road driver telemetry, audit corporate B2B statements, and resolve road concerns seamlessly.
               </p>
             </div>
 
-            {/* Operational Capability Highlights */}
-            <div className="space-y-3.5 pt-2 max-w-lg">
-              <div className="flex items-start gap-3.5 p-3.5 rounded-2xl bg-surface/80 border border-border/80 shadow-2xs backdrop-blur-xs">
-                <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-primary shrink-0 mt-0.5">
-                  <Activity className="w-5 h-5" />
+            {/* Feature Highlights: Clean circular badge rows (like B2B portal) */}
+            <div className="space-y-4 pt-1 max-w-lg">
+              <div className="flex items-center gap-4 group">
+                <div className="w-11 h-11 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-primary flex items-center justify-center shrink-0 shadow-2xs transition-transform group-hover:scale-105">
+                  <Radio className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-text">Real-Time Fleet & Telemetry Desk</h3>
-                  <p className="text-xs text-text-muted mt-0.5">
-                    Live GPS tracking, route deviation detection, and immediate driver emergency distress resolution.
-                  </p>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Real-Time Fleet Visibility</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Live GPS tracking, route updates, and instant emergency resolution.</p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3.5 p-3.5 rounded-2xl bg-surface/80 border border-border/80 shadow-2xs backdrop-blur-xs">
-                <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-600 shrink-0 mt-0.5">
-                  <CreditCard className="w-5 h-5" />
+              <div className="flex items-center gap-4 group">
+                <div className="w-11 h-11 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 shadow-2xs transition-transform group-hover:scale-105">
+                  <FileSpreadsheet className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-text">B2B Invoicing & Driver Settlements</h3>
-                  <p className="text-xs text-text-muted mt-0.5">
-                    Automated monthly corporate statements, client rate cards, and batch payroll ledger disbursements.
-                  </p>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">B2B Billing & Settlements</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Automated monthly corporate invoices and driver wallet ledgers.</p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3.5 p-3.5 rounded-2xl bg-surface/80 border border-border/80 shadow-2xs backdrop-blur-xs">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 shrink-0 mt-0.5">
-                  <ShieldCheck className="w-5 h-5" />
+              <div className="flex items-center gap-4 group">
+                <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-2xs transition-transform group-hover:scale-105">
+                  <Shield className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-text">Zero-Trust RBAC & Defense</h3>
-                  <p className="text-xs text-text-muted mt-0.5">
-                    Cryptographic tokens, role-based authorization guards, bot mitigation, and immutable audit logs.
-                  </p>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Secure & Reliable</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Role-based access, Argon2id security, and complete audit logging.</p>
                 </div>
               </div>
             </div>
 
-            {/* Live Operational Status Indicator */}
+            {/* Bottom Status Indicator */}
             <div className="pt-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface border border-border text-text-muted text-xs font-medium shadow-2xs">
+              <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 text-xs font-medium shadow-2xs">
                 <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                <span>Operational Core Engine Nominal • Kerala Central Hub</span>
+                <span>All dispatch & operations systems nominal</span>
               </div>
             </div>
           </div>
 
-          {/* Right Column: Admin Sign In Card */}
-          <div className="w-full lg:col-span-5 flex justify-center">
-            <div className="w-full max-w-[440px] bg-surface rounded-3xl shadow-xl border border-border p-7 sm:p-9 relative z-10 backdrop-blur-md">
-              {/* Header */}
-              <div className="text-center mb-7">
-                <div className="inline-flex items-center gap-2 mb-3.5">
-                  <img src="/logo.png" alt="HireD" className="h-11 w-auto object-contain" />
-                  <span className="bg-primary/10 text-primary text-[11px] font-bold tracking-wider px-2.5 py-0.5 rounded-full uppercase border border-primary/20">
+          {/* Right Column: High-Polished Sign-In Card */}
+          <div className="w-full lg:col-span-5 flex justify-center lg:justify-end">
+            <div className="w-full max-w-[430px] bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-[0_20px_50px_rgba(15,23,42,0.08)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.4)] p-7 sm:p-9 relative z-10 transition-shadow">
+              
+              {/* Card Header */}
+              <div className="text-left mb-7">
+                <div className="inline-flex items-center gap-2 mb-4">
+                  <img src="/logo.png" alt="HireD" className="h-10 w-auto object-contain" />
+                  <span className="bg-primary/10 text-primary text-[10px] font-bold tracking-wider px-2 py-0.5 rounded-full uppercase border border-primary/20">
                     OPS
                   </span>
                 </div>
-                <h1 className="text-2xl font-bold text-text tracking-tight">Admin Sign In</h1>
-                <p className="text-xs text-text-muted mt-1.5 leading-relaxed">
-                  Sign in with verified administrative credentials to access fleet and dispatch operations.
+                <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 dark:text-white tracking-tight">
+                  Admin Sign In
+                </h1>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+                  Enter your credentials to access the operations console.
                 </p>
               </div>
 
+              {/* Login Form */}
               <form onSubmit={handleSubmit} noValidate className="space-y-4 sm:space-y-5">
-                {/* Honeypot field */}
+                {/* Honeypot field for bot trap */}
                 <div
                   aria-hidden="true"
                   className="absolute -left-[9999px] top-0 opacity-0 pointer-events-none"
@@ -264,18 +277,21 @@ export function LoginPage() {
                   />
                 </div>
 
+                {/* Session Expired Alert */}
                 {sessionExpired && !activeError && (
-                  <Alert variant="warning" className="py-3">
+                  <Alert variant="warning" className="py-2.5 text-xs">
                     Your session expired. Please sign in again.
                   </Alert>
                 )}
 
+                {/* Info Message Alert */}
                 {infoMessage && !activeError && (
-                  <Alert variant="info" className="py-3">
+                  <Alert variant="info" className="py-2.5 text-xs">
                     {infoMessage}
                   </Alert>
                 )}
 
+                {/* Email Input */}
                 <Input
                   label="Email Address"
                   type="email"
@@ -287,11 +303,12 @@ export function LoginPage() {
                   leftIcon={<Mail className="h-4 w-4" />}
                 />
 
+                {/* Password Input with Toggle */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label
                       htmlFor="login-password-input"
-                      className="block text-xs font-semibold uppercase tracking-wider text-text-muted"
+                      className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300"
                     >
                       Password
                     </label>
@@ -316,7 +333,7 @@ export function LoginPage() {
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="text-text-muted hover:text-text cursor-pointer p-1"
+                        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-1"
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
                       >
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -325,12 +342,14 @@ export function LoginPage() {
                   />
                 </div>
 
+                {/* Active Error Alert */}
                 {activeError && (
-                  <Alert variant="error" className="py-3">
+                  <Alert variant="error" className="py-2.5 text-xs">
                     {activeError}
                   </Alert>
                 )}
 
+                {/* Sign In Button */}
                 <Button
                   type="submit"
                   variant="primary"
@@ -338,25 +357,27 @@ export function LoginPage() {
                   size="lg"
                   loading={isPending}
                   disabled={isPending}
-                  className="rounded-xl shadow-sm shadow-primary/20 hover:shadow-md transition-all font-semibold"
+                  className="rounded-xl shadow-md shadow-primary/25 hover:shadow-lg hover:shadow-primary/30 transition-all font-semibold flex items-center justify-center gap-2"
                 >
-                  Sign In
+                  <span>Sign In</span>
+                  {!isPending && <ArrowRight className="w-4 h-4" />}
                 </Button>
               </form>
 
-              {/* Security audit badge */}
-              <div className="flex items-center justify-center gap-1.5 text-[11px] text-text-muted mt-6 pt-5 border-t border-border/80">
+              {/* Bottom Security Assurance */}
+              <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500 mt-6 pt-5 border-t border-slate-100 dark:border-slate-800">
                 <ShieldCheck className="w-3.5 h-3.5 text-primary" />
-                <span>Authorized personnel only • Cryptographically audited</span>
+                <span>Authorized personnel only • 256-bit encryption</span>
               </div>
             </div>
           </div>
 
         </div>
-      </div>
+      </main>
 
-      <footer className="py-4 text-center text-xs text-text-muted relative z-10">
-        &copy; HireD
+      {/* Footer */}
+      <footer className="py-4 text-center text-xs text-slate-400 dark:text-slate-500 relative z-10">
+        &copy; {new Date().getFullYear()} HireD Logistics. All rights reserved.
       </footer>
     </div>
   )

@@ -22,6 +22,8 @@ import {
   REFERENCE_ORDERS_SUMMARY,
   REFERENCE_DRIVER_WORK_ACTIVITY,
 } from '@/Features/Reports/Api/ReferenceReports'
+import { getMockOrderAnalytics } from '@/Test/Fixtures/ReferenceOrderAnalytics'
+import type { OrderAnalyticsTimeframe } from '@/Features/Orders/Types'
 import { isVehicleTypeMatching } from '@/Features/Trips/Utils/DriverEligibility'
 import type { Driver, DriverDocumentStatus } from '@/Features/Drivers/Types'
 import type { Company, UpdateCompanyPayload, UpdateCompanyStatusPayload, ScheduleCommissionPayload } from '@/Features/B2B/Types'
@@ -487,6 +489,9 @@ export const handlers = [
     const status = url.searchParams.get('status')?.trim() || ''
     const companyId = url.searchParams.get('companyId')?.trim() || ''
     const vehicleNeeded = url.searchParams.get('vehicleNeeded')?.trim() || ''
+    const date = url.searchParams.get('date')?.trim() || ''
+    const fromDate = url.searchParams.get('fromDate')?.trim() || ''
+    const toDate = url.searchParams.get('toDate')?.trim() || ''
     const page = parseInt(url.searchParams.get('page') || '1', 10)
     const limit = parseInt(url.searchParams.get('limit') || '15', 10)
 
@@ -505,6 +510,26 @@ export const handlers = [
     }
     if (vehicleNeeded) {
       filtered = filtered.filter((o) => o.vehicleNeeded?.toLowerCase().includes(vehicleNeeded.toLowerCase()))
+    }
+    if (date) {
+      filtered = filtered.filter(
+        (o) =>
+          (o.scheduledDate && o.scheduledDate.startsWith(date)) ||
+          (o.scheduledAt && o.scheduledAt.startsWith(date)) ||
+          (o.createdAt && o.createdAt.startsWith(date))
+      )
+    }
+    if (fromDate) {
+      filtered = filtered.filter((o) => {
+        const orderDate = (o.scheduledDate || o.scheduledAt || o.createdAt || '').slice(0, 10)
+        return !orderDate || orderDate >= fromDate
+      })
+    }
+    if (toDate) {
+      filtered = filtered.filter((o) => {
+        const orderDate = (o.scheduledDate || o.scheduledAt || o.createdAt || '').slice(0, 10)
+        return !orderDate || orderDate <= toDate
+      })
     }
     if (search) {
       filtered = filtered.filter(
@@ -576,6 +601,18 @@ export const handlers = [
         pagination: { page: 1, limit: filtered.length, total: filtered.length, totalPages: 1 },
         summary,
       },
+    })
+  }),
+
+  http.get('/api/v1/admin/orders/analytics', ({ request }) => {
+    const url = new URL(request.url)
+    const timeframeParam = (url.searchParams.get('timeframe') || 'WEEK').toUpperCase() as OrderAnalyticsTimeframe
+    const validTimeframes: OrderAnalyticsTimeframe[] = ['DAY', 'WEEK', 'MONTH', 'YEAR']
+    const timeframe = validTimeframes.includes(timeframeParam) ? timeframeParam : 'WEEK'
+    const data = getMockOrderAnalytics(timeframe)
+    return HttpResponse.json({
+      status: 'success',
+      data,
     })
   }),
 
@@ -971,7 +1008,7 @@ export const handlers = [
     const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
     const status = url.searchParams.get('status')?.trim() || ''
     const page = parseInt(url.searchParams.get('page') || '1', 10)
-    const limit = parseInt(url.searchParams.get('limit') || '20', 10)
+    const limit = parseInt(url.searchParams.get('limit') || '25', 10)
 
     let filtered = [...inMemoryTrips]
     if (status && status !== 'ALL') {
@@ -1914,6 +1951,69 @@ export const handlers = [
           suspendedCompanies: totalSuspended,
           avgDriverSplit: avgSplit,
         },
+      },
+    })
+  }),
+
+  http.get(`${COMPANY_ENDPOINTS.COMPANIES}/:id/details`, ({ params }) => {
+    const { id } = params as { id: string }
+    const company = inMemoryCompanies.find((c) => c.id === id)
+    if (!company) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 404,
+          message: 'Company does not exist',
+        },
+        { status: 404 }
+      )
+    }
+
+    const driverPercent = Number(company.activeCommissionConfig?.driverSharePct ?? 70)
+    const companyPercent = Number(company.activeCommissionConfig?.hiredSharePct ?? 30)
+
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Company details retrieved successfully.',
+      data: {
+        company: {
+          id: company.id,
+          companyName: company.name,
+          contactPerson: company.spoc?.name || 'Fayas A.',
+          contactEmail: company.spoc?.email || 'fayas@apexlogistics.com',
+          contactPhone: company.spoc?.phone || '+919876543210',
+          address: company.billingAddress || 'Infopark Phase 2, Kochi',
+          notes: company.notes || null,
+          driverSplitPercent: driverPercent,
+          companySplitPercent: companyPercent,
+          isActive: company.status === 'ACTIVE',
+          createdAt: company.createdAt,
+          updatedAt: company.updatedAt || company.createdAt,
+          billingAddress: company.billingAddress || 'Infopark Phase 2, Kochi',
+          contactName: company.spoc?.name || 'Fayas A.',
+          contactNumber: company.spoc?.phone || '+919876543210',
+          payoutSplit: {
+            driverPercent,
+            companyPercent,
+          },
+          totalOrders: company.totalOrdersCount ?? (company.id === 'cmp_001' ? 142 : 12),
+          completedOrders: company.id === 'cmp_001' ? 135 : 8,
+          rejectedOrders: company.id === 'cmp_001' ? 1 : 1,
+          cancelledOrders: company.id === 'cmp_001' ? 1 : 2,
+          totalTripAmount: company.id === 'cmp_001' ? 320000 : 12500,
+          averageTripAmount: company.id === 'cmp_001' ? 2253.52 : 1562.5,
+          vehicles: [
+            {
+              name: 'Toyota Innova Crysta',
+              number: 'KL-07-AB-1234',
+            },
+          ],
+        },
+      },
+      meta: {
+        timestamp: new Date().toISOString(),
+        requestId: 'example-request-id',
       },
     })
   }),

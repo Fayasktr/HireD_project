@@ -296,4 +296,35 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
       expect(within(updatedCard).getByText('Sunil Kulkarni')).toBeInTheDocument()
     })
   })
+
+  it('requests /api/v1/admin/trips with limit=25 when status=ALL', async () => {
+    let capturedUrl: string | null = null
+    const { server } = await import('@/Test/Setup')
+    const { http, HttpResponse } = await import('msw')
+
+    server.use(
+      http.get('/api/v1/admin/trips', ({ request }) => {
+        capturedUrl = request.url
+        return HttpResponse.json({
+          status: 'success',
+          data: {
+            items: [],
+            total: 0,
+            page: 1,
+            limit: 25,
+            totalPages: 1,
+          },
+        })
+      })
+    )
+
+    renderApp('/trips')
+
+    await waitFor(() => {
+      expect(capturedUrl).not.toBeNull()
+      const url = new URL(capturedUrl!)
+      expect(url.searchParams.get('status')).toBe('ALL')
+      expect(url.searchParams.get('limit')).toBe('25')
+    })
+  })
 })

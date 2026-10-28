@@ -21,6 +21,13 @@ export interface DriverSuggestion {
   isActive?: boolean
 }
 
+export interface OrderVehicle {
+  vehicleType?: string | null
+  fuelType?: string | null
+  vehicleNumber?: string | null
+  makeAndModel?: string | null
+}
+
 export interface Order {
   id: string
   orderCode: string
@@ -34,8 +41,10 @@ export interface Order {
   dropAddress: string
   dropLatitude: number
   dropLongitude: number
+  vehicle?: OrderVehicle | null
   vehicleNeeded: string
   vehicleNumber?: string | null
+  makeAndModel?: string | null
   gearType?: 'AUTOMATIC' | 'MANUAL' | string | null
   fuelType?: 'ELECTRIC' | 'FUEL' | string | null
   automatic?: boolean
@@ -81,6 +90,15 @@ export interface OrderPagination {
   totalPages: number
 }
 
+export interface OrderFilterValues {
+  status?: 'ALL_TRIAGE' | OrderStatus
+  companyId?: string
+  date?: string
+  fromDate?: string
+  toDate?: string
+  limit?: number
+}
+
 export interface OrderListParams {
   page?: number
   limit?: number
@@ -88,6 +106,8 @@ export interface OrderListParams {
   companyId?: string
   vehicleNeeded?: string
   date?: string
+  fromDate?: string
+  toDate?: string
   search?: string
   sort?: string
 }
@@ -253,3 +273,5 @@ export interface ReassignedTripResult {
   reassignmentReason: string
   reassignedAt: string
 }
+
+export * from './analytics.types'

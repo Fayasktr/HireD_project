@@ -15,6 +15,7 @@ import {
   EXPLICIT_LOGOUT_KEY,
   persistToken,
   rehydrateAuthStore,
+  setSessionActive,
 } from '@/Features/Auth/Store/AuthStore'
 import {
   useSessionRestore,
@@ -112,8 +113,10 @@ describe('Admin Login Redirect & Page Refresh Authentication Persistence (10 Tes
     expect(useAuthStore.getState().accessToken).toBe('valid_login_token_100')
     expect(useAuthStore.getState().admin?.email).toBe('superadmin@hired.com')
 
-    // Verified in-memory token security: zero tokens stored in browser storage (OWASP ASVS compliant)
-    expect(window.localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull()
+    // Access token and minimal profile are persisted in localStorage
+    expect(window.localStorage.getItem(ACCESS_TOKEN_KEY)).toBe('valid_login_token_100')
+    expect(window.localStorage.getItem(ADMIN_STORAGE_KEY)).toContain('superadmin@hired.com')
+    expect(window.localStorage.getItem('refreshToken')).toBeNull()
     expect(window.sessionStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull()
     expect(window.localStorage.getItem(EXPLICIT_LOGOUT_KEY)).toBeNull()
   })
@@ -419,6 +422,10 @@ describe('Admin Login Redirect & Page Refresh Authentication Persistence (10 Tes
     persistToken('pre_logout_token', 900)
 
     server.use(
+      http.get(AUTH_ENDPOINTS.ME, () => {
+        // Pre-logout token is expired/invalid, sending flow to refresh
+        return HttpResponse.json({ status: 'error', code: 'UNAUTHORIZED' }, { status: 401 })
+      }),
       http.post(AUTH_ENDPOINTS.REFRESH, async () => {
         // While refresh is pending in flight, user signs out
         useAuthStore.getState().clearSession()
@@ -477,8 +484,8 @@ describe('Admin Login Redirect & Page Refresh Authentication Persistence (10 Tes
     expect(useAuthStore.getState().admin?.isSuperAdmin).toBe(true)
   })
 
-  // Test 11: Refreshing with a valid access token preserves session and stays on protected route even when /me returns 401
-  it('11. refreshing with a valid access token preserves session and stays on protected route even when /me returns 401', async () => {
+  // Test 11: When candidate token returns 401 from /me, refresh is invoked and verifies new token via /me
+  it('11. when /me rejects candidate token with 401, refresh is called and verifies new token via /me', async () => {
     window.localStorage.setItem(ACCESS_TOKEN_KEY, 'valid_live_token_777')
     window.localStorage.setItem(TOKEN_EXPIRY_KEY, String(simulatedTime + 900000))
     window.localStorage.setItem(
@@ -495,19 +502,40 @@ describe('Admin Login Redirect & Page Refresh Authentication Persistence (10 Tes
 
     let refreshCalled = false
     server.use(
-      http.get(AUTH_ENDPOINTS.ME, () => {
-        return HttpResponse.json(
-          {
-            success: false,
-            statusCode: 401,
-            error: { code: 'UNAUTHORIZED', message: 'Unauthorized access.' },
-          },
-          { status: 401 }
-        )
+      http.get(AUTH_ENDPOINTS.ME, ({ request }) => {
+        const auth = request.headers.get('Authorization')
+        if (auth === 'Bearer valid_live_token_777') {
+          return HttpResponse.json(
+            {
+              success: false,
+              statusCode: 401,
+              error: { code: 'UNAUTHORIZED', message: 'Unauthorized access.' },
+            },
+            { status: 401 }
+          )
+        }
+        if (auth === 'Bearer new_refreshed_token_888') {
+          return HttpResponse.json({
+            status: 'success',
+            data: {
+              id: 'adm_live',
+              email: 'admin@hired.com',
+              name: 'Live Admin Verified',
+              isSuperAdmin: true,
+            },
+          })
+        }
+        return HttpResponse.json({ status: 'error' }, { status: 401 })
       }),
       http.post(AUTH_ENDPOINTS.REFRESH, () => {
         refreshCalled = true
-        return HttpResponse.json({ status: 'error' }, { status: 401 })
+        return HttpResponse.json({
+          status: 'success',
+          data: {
+            accessToken: 'new_refreshed_token_888',
+            expiresIn: 900,
+          },
+        })
       })
     )
 
@@ -517,32 +545,17 @@ describe('Admin Login Redirect & Page Refresh Authentication Persistence (10 Tes
       expect(screen.getByRole('heading', { level: 1, name: 'Companies' })).toBeInTheDocument()
     })
 
-    expect(refreshCalled).toBe(false)
+    expect(refreshCalled).toBe(true)
     expect(useAuthStore.getState().status).toBe('authenticated')
-    expect(useAuthStore.getState().accessToken).toBe('valid_live_token_777')
-    expect(window.localStorage.getItem(ACCESS_TOKEN_KEY)).toBe('valid_live_token_777')
+    expect(useAuthStore.getState().accessToken).toBe('new_refreshed_token_888')
+    expect(window.localStorage.getItem(ACCESS_TOKEN_KEY)).toBe('new_refreshed_token_888')
   })
 
-  // Test 12: Page refresh on protected route with zero tokens in browser storage seamlessly restores session via HttpOnly cookie
+  // Test 12: Missing access token in browser storage with valid refresh cookie seamlessly restores session via HttpOnly cookie
   it('12. page refresh on protected route with zero tokens in browser storage seamlessly restores session via HttpOnly cookie', async () => {
-    // 1. Admin logs in
-    useAuthStore.getState().setSession({
-      accessToken: 'temp_login_token',
-      expiresIn: 900,
-      admin: {
-        id: 'adm_refresh_test',
-        email: 'admin.refresh@hired.com',
-        name: 'Refresh Admin',
-        isSuperAdmin: true,
-      },
-    })
-    expect(useAuthStore.getState().status).toBe('authenticated')
-
-    // Zero tokens in localStorage (OWASP ASVS compliant)
-    expect(window.localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull()
-    expect(window.localStorage.getItem(ADMIN_STORAGE_KEY)).toBeNull()
-    // But session indicator is active
-    expect(window.localStorage.getItem(SESSION_ACTIVE_KEY)).toBe('true')
+    // 1. Admin was previously authenticated, but localStorage access token was cleared
+    window.localStorage.clear()
+    setSessionActive(true)
 
     // 2. Simulate browser page refresh (F5): in-memory Zustand store wiped completely
     useAuthStore.setState({

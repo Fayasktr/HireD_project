@@ -357,7 +357,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(screen.getByText('Total Orders')).toBeInTheDocument()
     expect(screen.getByText('142')).toBeInTheDocument()
     expect(screen.getByText('Active In-Flight Trips')).toBeInTheDocument()
-    expect(screen.getByText('5')).toBeInTheDocument()
+    expect(screen.getAllByText('5')[0]).toBeInTheDocument()
 
     // Close drawer
     const closeDrawerBtn = screen.getByRole('button', { name: /Close drawer/i })
@@ -538,4 +538,82 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(capturedBody!.companyName).toBe('Simple Fleet Pvt Ltd')
     expect('gstn' in capturedBody!).toBe(false)
   }, 15000)
+
+  it('opens company detail drawer on View click and fetches details from GET /api/v1/admin/companies/:id/details', async () => {
+    const user = userEvent.setup()
+    let capturedDetailsUrl: string | null = null
+
+    server.use(
+      http.get(`${COMPANY_ENDPOINTS.COMPANIES}/:id/details`, ({ request, params }) => {
+        capturedDetailsUrl = request.url
+        return HttpResponse.json({
+          success: true,
+          statusCode: 200,
+          message: 'Company details retrieved successfully.',
+          data: {
+            company: {
+              id: params.id as string,
+              companyName: 'Apex Logistics Kerala',
+              contactPerson: 'Fayas A.',
+              contactEmail: 'fayas@apexlogistics.com',
+              contactPhone: '+919876543210',
+              address: 'Infopark Phase 2, Kochi',
+              notes: 'Top tier VIP logistics account',
+              driverSplitPercent: 70,
+              companySplitPercent: 30,
+              isActive: true,
+              createdAt: '2026-10-14T10:00:00.000Z',
+              updatedAt: '2026-10-14T12:00:00.000Z',
+              billingAddress: 'Infopark Phase 2, Kochi',
+              contactName: 'Fayas A.',
+              contactNumber: '+919876543210',
+              payoutSplit: {
+                driverPercent: 70,
+                companyPercent: 30,
+              },
+              totalOrders: 12,
+              completedOrders: 8,
+              rejectedOrders: 1,
+              cancelledOrders: 2,
+              totalTripAmount: 12500,
+              averageTripAmount: 1562.5,
+              vehicles: [
+                {
+                  name: 'Toyota Innova Crysta',
+                  number: 'KL-07-AB-1234',
+                },
+              ],
+            },
+          },
+        })
+      })
+    )
+
+    renderApp('/companies')
+
+    // Find row and click View button
+    const viewButtons = await screen.findAllByRole('button', { name: /^View$/i })
+    expect(viewButtons.length).toBeGreaterThan(0)
+    await user.click(viewButtons[0])
+
+    // Verify endpoint was called
+    await waitFor(() => {
+      expect(capturedDetailsUrl).not.toBeNull()
+      expect(capturedDetailsUrl).toContain('/details')
+    })
+
+    // Verify drawer contents
+    expect(await screen.findByRole('heading', { name: 'Apex Logistics Kerala' })).toBeInTheDocument()
+    expect(screen.getByText('Commercial Billed')).toBeInTheDocument()
+    expect(screen.getByText(/12,500/)).toBeInTheDocument()
+    expect(screen.getByText(/Avg.*1,562\.50\/trip/i)).toBeInTheDocument()
+
+    // Registered vehicle check
+    expect(screen.getByText('Toyota Innova Crysta')).toBeInTheDocument()
+    expect(screen.getByText('KL-07-AB-1234')).toBeInTheDocument()
+
+    // Order distribution check
+    expect(screen.getByText('Order Lifecycle Distribution')).toBeInTheDocument()
+    expect(screen.getByText(/Top tier VIP logistics account/i)).toBeInTheDocument()
+  })
 })

@@ -77,20 +77,10 @@ export const tripsApi = {
     limit?: number
   }): Promise<{ data: Trip[]; total: number; page: number; limit: number }> {
     try {
-      const queryParams: Record<string, unknown> = {}
-      if (params?.search) queryParams.search = params.search
-      if (params?.page) queryParams.page = params.page
-      if (params?.limit) queryParams.limit = params.limit
-      if (params?.status && params.status !== 'ALL') {
-        if (params.status === 'STARTED') {
-          queryParams.status = 'ONGOING'
-        } else if (params.status === 'ASSIGNED') {
-          queryParams.status = 'ASSIGNED'
-        } else {
-          queryParams.status = params.status
-        }
+      const queryParams = {
+        limit: 25,
+        ...params,
       }
-
       const res = await httpClient.get(TRIP_ENDPOINTS.TRIPS, { params: queryParams })
       const raw = res.data?.data || res.data
       const rawItems = raw?.trips || raw?.items || raw?.data || (Array.isArray(raw) ? raw : [])
@@ -99,7 +89,7 @@ export const tripsApi = {
         data,
         total: Number(raw?.pagination?.total ?? raw?.total ?? data.length),
         page: Number(raw?.pagination?.page ?? raw?.page ?? params?.page ?? 1),
-        limit: Number(raw?.pagination?.limit ?? raw?.limit ?? params?.limit ?? 20),
+        limit: Number(raw?.pagination?.limit ?? raw?.limit ?? queryParams.limit),
       }
     } catch (err) {
       throw toApiError(err)

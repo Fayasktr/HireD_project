@@ -546,12 +546,11 @@ describe('Admin Authentication System - Automated Test Suite', () => {
     expect(screen.getByText('Super Secret Area')).toBeInTheDocument()
   })
 
-  // Extra: Zero token persistence in browser storage by app code
-  it('extra: no tokens or credentials are written to browser storage by app code', async () => {
+  // Extra: Access token and minimal profile persisted, refresh token strictly forbidden in storage
+  it('extra: access token and minimal profile persisted, refresh token never written to browser storage', async () => {
     const user = userEvent.setup()
     useAuthStore.getState().setStatus('unauthenticated')
 
-    const localSetItemSpy = vi.spyOn(Storage.prototype, 'setItem')
     const sessionSetItemSpy = vi.spyOn(sessionStorage, 'setItem')
 
     renderApp('/login')
@@ -566,16 +565,19 @@ describe('Admin Authentication System - Automated Test Suite', () => {
       expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
     })
 
-    // Filter out mock storage calls
-    const appStorageCalls = localSetItemSpy.mock.calls.filter(
-      ([key]) => !key.startsWith('__hired_mock')
-    )
+    // Access token and minimal admin profile metadata are persisted in localStorage
+    expect(window.localStorage.getItem('hired_access_token')).toBe('mock_access_token_admin')
+    expect(window.localStorage.getItem('hired_admin_user')).toContain('admin@hired.com')
 
-    expect(appStorageCalls.length).toBe(0)
+    // Refresh token is NEVER in client storage (OWASP ASVS compliant)
+    expect(window.localStorage.getItem('refreshToken')).toBeNull()
+    expect(window.localStorage.getItem('refresh_token')).toBeNull()
+    expect(window.localStorage.getItem('admin_refresh')).toBeNull()
+
+    // Session storage never contains tokens
     const appSessionCalls = sessionSetItemSpy.mock.calls.filter(([key]) => !key.startsWith('__hired_mock'))
     expect(appSessionCalls.length).toBe(0)
 
-    localSetItemSpy.mockRestore()
     sessionSetItemSpy.mockRestore()
   })
 

@@ -9,6 +9,8 @@ import type {
   RejectOrderInput,
   DispatchOrderInput,
   ReassignDriverInput,
+  OrderAnalyticsTimeframe,
+  OrderAnalyticsQueryParams,
 } from '@/Features/Orders/Types'
 
 export const ORDER_QUERY_KEYS = {
@@ -18,6 +20,10 @@ export const ORDER_QUERY_KEYS = {
   details: () => [...ORDER_QUERY_KEYS.all, 'detail'] as const,
   detail: (id: string) => [...ORDER_QUERY_KEYS.details(), id] as const,
   drivers: () => [...ORDER_QUERY_KEYS.all, 'drivers'] as const,
+  analytics: (params?: OrderAnalyticsTimeframe | OrderAnalyticsQueryParams) => {
+    const resolved = typeof params === 'string' ? { timeframe: params } : params
+    return [...ORDER_QUERY_KEYS.all, 'analytics', resolved?.timeframe || 'WEEK', resolved] as const
+  },
 }
 
 export function useOrders(params?: OrderListParams) {
@@ -25,6 +31,9 @@ export function useOrders(params?: OrderListParams) {
     queryKey: ORDER_QUERY_KEYS.list(params),
     queryFn: () => orderApi.getOrders(params),
     placeholderData: (previousData) => previousData,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })
 }
 
@@ -40,6 +49,19 @@ export function useSuggestedDrivers() {
   return useQuery({
     queryKey: ORDER_QUERY_KEYS.drivers(),
     queryFn: () => orderApi.getSuggestedDrivers(),
+  })
+}
+
+export function useOrderAnalytics(
+  params: OrderAnalyticsTimeframe | OrderAnalyticsQueryParams = 'WEEK'
+) {
+  const queryParams = typeof params === 'string' ? { timeframe: params } : params
+  return useQuery({
+    queryKey: ORDER_QUERY_KEYS.analytics(queryParams),
+    queryFn: () => orderApi.getOrderAnalytics(queryParams),
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })
 }
 

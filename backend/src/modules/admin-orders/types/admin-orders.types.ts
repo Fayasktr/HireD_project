@@ -602,6 +602,8 @@ export interface ListTriageOrdersQueryDto {
   companyId?: string;
   vehicleNeeded?: string;
   date?: string;
+  fromDate?: string;
+  toDate?: string;
   search?: string;
   sort?: 'asc' | 'desc';
 }
@@ -614,6 +616,8 @@ export interface CountTriageOrdersParams {
   companyId?: string;
   vehicleNeeded?: string;
   date?: string;
+  fromDate?: string;
+  toDate?: string;
   search?: string;
 }
 

@@ -409,6 +409,19 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       });
     }
 
+    if (params.fromDate || params.toDate) {
+      andConditions.push({
+        route: {
+          is: {
+            scheduledAt: {
+              ...(params.fromDate ? { gte: new Date(`${params.fromDate}T00:00:00.000Z`) } : {}),
+              ...(params.toDate ? { lte: new Date(`${params.toDate}T23:59:59.999Z`) } : {}),
+            },
+          },
+        },
+      });
+    }
+
     if (params.search && params.search.trim().length > 0) {
       const term = params.search.trim();
       andConditions.push({

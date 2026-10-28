@@ -300,6 +300,8 @@ export class AdminOrdersService implements IAdminOrdersService {
         companyId: query.companyId,
         vehicleNeeded: query.vehicleNeeded,
         date: query.date,
+        fromDate: query.fromDate,
+        toDate: query.toDate,
         search: query.search,
         sort: query.sort,
       }),
@@ -308,6 +310,8 @@ export class AdminOrdersService implements IAdminOrdersService {
         companyId: query.companyId,
         vehicleNeeded: query.vehicleNeeded,
         date: query.date,
+        fromDate: query.fromDate,
+        toDate: query.toDate,
         search: query.search,
       }),
     ]);

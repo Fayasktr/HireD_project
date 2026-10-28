@@ -93,6 +93,13 @@ export type CreateAdminOrderInput = z.infer<typeof createAdminOrderSchema>;
  * Zod validation schema for GET /api/v1/admin/orders/triage query parameters
  * Enforces defensive boundary validation with .strict() per GEMINI.md Commandment 3.
  */
+const triageDateSchema = z.string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format')
+  .refine((value) => {
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  }, 'Date must be a valid calendar date');
+
 export const listTriageOrdersQuerySchema = z
   .object({
     page: z.coerce
@@ -122,10 +129,9 @@ export const listTriageOrdersQuerySchema = z
       .min(1, 'vehicleNeeded cannot be empty')
       .max(100, 'vehicleNeeded must not exceed 100 characters')
       .optional(),
-    date: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be in YYYY-MM-DD format')
-      .optional(),
+    date: triageDateSchema.optional(),
+    fromDate: triageDateSchema.optional(),
+    toDate: triageDateSchema.optional(),
     search: z
       .string()
       .trim()
@@ -138,7 +144,16 @@ export const listTriageOrdersQuerySchema = z
       .optional()
       .default('asc'),
   })
-  .strict();
+  .strict()
+  .superRefine((query, ctx) => {
+    if (query.fromDate && query.toDate && query.fromDate > query.toDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['toDate'],
+        message: 'toDate must be on or after fromDate',
+      });
+    }
+  });
 
 export type ListTriageOrdersQueryInput = z.infer<typeof listTriageOrdersQuerySchema>;
 

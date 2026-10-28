@@ -24,6 +24,31 @@ import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders
 import { PrismaAdminOrdersRepository } from '../../src/modules/admin-orders/repositories/admin-orders.repository.js';
 
 describe('Admin orders list database filters', () => {
+  it.each([
+    [{ fromDate: '2026-10-01', toDate: '2026-10-28' }, { gte: new Date('2026-10-01T00:00:00.000Z'), lte: new Date('2026-10-28T23:59:59.999Z') }],
+    [{ fromDate: '2026-10-01' }, { gte: new Date('2026-10-01T00:00:00.000Z') }],
+    [{ toDate: '2026-10-28' }, { lte: new Date('2026-10-28T23:59:59.999Z') }],
+  ])('applies inclusive scheduled date bounds to rows and counts: %j', async (range, scheduledAt) => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    const count = vi.fn().mockResolvedValue(0);
+    const repo = new PrismaAdminOrdersRepository({ order: { findMany, count } } as unknown as PrismaClient);
+    await repo.findTriageOrders({ skip: 0, take: 20, ...range });
+    await repo.countTriageOrders(range);
+    const where = { AND: [{ route: { is: { scheduledAt } } }] };
+    expect(findMany.mock.calls[0][0].where).toEqual(where);
+    expect(count.mock.calls[0][0].where).toEqual(where);
+  });
+
+  it('accepts valid ranges and rejects reversed or impossible calendar dates', () => {
+    expect(listTriageOrdersQuerySchema.safeParse({ fromDate: '2026-10-01', toDate: '2026-10-28' }).success).toBe(true);
+    expect(listTriageOrdersQuerySchema.safeParse({ fromDate: '2026-10-28', toDate: '2026-10-28' }).success).toBe(true);
+    expect(listTriageOrdersQuerySchema.safeParse({ fromDate: '2026-10-29', toDate: '2026-10-28' }).success).toBe(false);
+    for (const field of ['fromDate', 'toDate', 'date']) {
+      expect(listTriageOrdersQuerySchema.safeParse({ [field]: '2026-02-30' }).success).toBe(false);
+      expect(listTriageOrdersQuerySchema.safeParse({ [field]: 'invalid' }).success).toBe(false);
+    }
+  });
+
   it('includes every status and trip by default while keeping status filters for both rows and counts', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const count = vi.fn().mockResolvedValue(0);
@@ -330,6 +355,17 @@ describe('TriageOrderEntity SLA Urgency Computation Unit Tests (ADM-013 / US-033
 });
 
 describe('AdminOrdersService getTriageOrders Unit Tests (ADM-013 / US-033)', () => {
+  it('forwards the date range to both the rows query and total count', async () => {
+    const repo = new InMemoryAdminOrdersRepository();
+    const find = vi.spyOn(repo, 'findTriageOrders').mockResolvedValue([]);
+    const count = vi.spyOn(repo, 'countTriageOrders').mockResolvedValue(25);
+    const range = { fromDate: '2026-10-01', toDate: '2026-10-28' };
+    const result = await new AdminOrdersService(repo).getTriageOrders({ page: 2, limit: 20, ...range });
+    expect(find).toHaveBeenCalledWith(expect.objectContaining({ skip: 20, take: 20, ...range }));
+    expect(count).toHaveBeenCalledWith(expect.objectContaining(range));
+    expect(result.pagination).toEqual({ page: 2, limit: 20, total: 25, totalPages: 2 });
+  });
+
   it('correctly coordinates repository find and count and returns paginated response', async () => {
     const repo = new InMemoryAdminOrdersRepository();
     const service = new AdminOrdersService(repo);

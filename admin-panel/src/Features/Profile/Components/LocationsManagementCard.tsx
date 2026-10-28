@@ -7,6 +7,7 @@ import {
   Search,
   CheckCircle2,
   XCircle,
+  Phone,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
@@ -62,15 +63,15 @@ export const LocationsManagementCard: React.FC = () => {
           id: editingLocation.id,
           payload,
         })
-        toast.success(`Location "${payload.name}" updated successfully`)
+        toast.success(`Zone "${payload.name}" updated successfully`)
       } else {
         await createMutation.mutateAsync(payload)
-        toast.success(`Operating location "${payload.name}" added successfully`)
+        toast.success(`Operating zone "${payload.name}" added successfully`)
       }
       setIsModalOpen(false)
       setEditingLocation(null)
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to save location'
+      const msg = err instanceof Error ? err.message : 'Failed to save zone'
       toast.error(msg)
     }
   }
@@ -80,36 +81,35 @@ export const LocationsManagementCard: React.FC = () => {
     setIsDeleting(true)
     try {
       await deleteMutation.mutateAsync(deleteLocationTarget.id)
-      toast.success(`Operating location "${deleteLocationTarget.name}" deleted successfully`)
+      toast.success(`Operating zone "${deleteLocationTarget.name}" deleted successfully`)
       setDeleteLocationTarget(null)
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to delete location'
+      const msg = err instanceof Error ? err.message : 'Failed to delete zone'
       toast.error(msg)
     } finally {
       setIsDeleting(false)
     }
   }
 
-  // Clean region by removing " - ... Zone" suffix
   const formatStateName = (region: string) => {
     return region.replace(/\s*-\s*.*Zone/i, '').trim() || region
   }
 
   return (
-    <div className="bg-surface border border-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
+    <div className="bg-surface border border-border rounded-2xl p-4 sm:p-6 shadow-sm space-y-5">
       {/* Header and Action */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-lg font-bold text-foreground">
-              Available Operating Locations
+            <h2 className="text-base sm:text-lg font-bold text-foreground">
+              Available Operating Zones
             </h2>
             <Badge variant="primary" className="text-xs">
-              {locations.length} Cities
+              {locations.length} Zones
             </Badge>
           </div>
           <p className="text-xs text-foreground-muted mt-1">
-            Cities and regions where HireD on-demand chauffeurs and fleet transport operate.
+            Zones and regions where HireD on-demand chauffeurs and fleet transport operate.
           </p>
         </div>
 
@@ -120,7 +120,7 @@ export const LocationsManagementCard: React.FC = () => {
           className="shrink-0 rounded-xl"
         >
           <Plus className="w-4 h-4 mr-1.5" />
-          Add Operating Location
+          Add Operating Zone
         </Button>
       </div>
 
@@ -128,127 +128,129 @@ export const LocationsManagementCard: React.FC = () => {
       <div className="relative max-w-sm">
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
         <Input
-          placeholder="Search by city, region, or hub..."
+          placeholder="Search by zone, region, or address..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="pl-9 rounded-xl"
         />
       </div>
 
-      {/* Locations Table / List */}
-      <div className="border border-border rounded-2xl overflow-hidden shadow-2xs">
-        {isLoading ? (
-          <div className="p-8 text-center text-sm text-foreground-muted">
-            Loading operating locations...
+      {/* Locations Display as Cards */}
+      {isLoading ? (
+        <div className="border border-border rounded-2xl p-8 text-center text-sm text-foreground-muted">
+          Loading operating zones...
+        </div>
+      ) : filteredLocations.length === 0 ? (
+        <div className="border border-border rounded-2xl p-12 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-surface-muted text-foreground-muted mx-auto flex items-center justify-center">
+            <MapPin className="w-6 h-6" />
           </div>
-        ) : filteredLocations.length === 0 ? (
-          <div className="p-12 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-surface-muted text-foreground-muted mx-auto flex items-center justify-center">
-              <MapPin className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-foreground">
-                {search ? 'No matching locations found' : 'No operating locations configured'}
-              </p>
-              <p className="text-xs text-foreground-muted mt-1">
-                {search
-                  ? `No locations match "${search}". Try adjusting your query.`
-                  : 'Get started by adding your first active operating city.'}
-              </p>
-            </div>
-            {!search && (
-              <Button variant="secondary" size="sm" onClick={handleOpenAdd} className="rounded-xl mt-2">
-                <Plus className="w-4 h-4 mr-1" />
-                Add Location
-              </Button>
-            )}
+          <div>
+            <p className="text-sm font-semibold text-foreground">
+              {search ? 'No matching zones found' : 'No operating zones configured'}
+            </p>
+            <p className="text-xs text-foreground-muted mt-1">
+              {search
+                ? `No zones match "${search}". Try adjusting your query.`
+                : 'Get started by adding your first active operating zone.'}
+            </p>
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-surface-muted/50 text-foreground-muted uppercase tracking-wider font-semibold border-b border-border">
-                <tr>
-                  <th className="py-3.5 px-5">City & Base Address</th>
-                  <th className="py-3.5 px-5">State</th>
-                  <th className="py-3.5 px-5">Service Radius</th>
-                  <th className="py-3.5 px-5">Status</th>
-                  <th className="py-3.5 px-5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {filteredLocations.map((loc) => (
-                  <tr
-                    key={loc.id}
-                    className="hover:bg-surface-muted/30 transition-colors"
+          {!search && (
+            <Button variant="secondary" size="sm" onClick={handleOpenAdd} className="rounded-xl mt-2">
+              <Plus className="w-4 h-4 mr-1" />
+              Add Zone
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredLocations.map((loc) => (
+            <div
+              key={loc.id}
+              className="bg-surface-muted/20 hover:bg-surface-muted/40 border border-border rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 transition-all shadow-2xs hover:shadow-xs group"
+            >
+              {/* Card Header: Icon, Name, Region & Status */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
+                    <MapPin className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-foreground text-sm sm:text-base leading-snug">
+                      {loc.name}
+                    </h3>
+                    {loc.region && loc.region !== loc.name && (
+                      <p className="text-xs text-foreground-muted mt-0.5 font-medium">
+                        {formatStateName(loc.region)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Status Badge */}
+                <div>
+                  {loc.status === 'ACTIVE' ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+                      <CheckCircle2 className="w-3 h-3" />
+                      Active
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-foreground-muted/10 text-foreground-muted border border-border shrink-0">
+                      <XCircle className="w-3 h-3" />
+                      Inactive
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Zonal Office Address */}
+              {loc.hubAddress && (
+                <div className="bg-surface border border-border/70 rounded-xl p-3 text-xs flex-1">
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-foreground-muted block mb-1">
+                    Zonal Office Address
+                  </span>
+                  <p className="text-foreground leading-relaxed break-words" title={loc.hubAddress}>
+                    {loc.hubAddress}
+                  </p>
+                </div>
+              )}
+
+              {/* Card Footer: Regional Contact & Actions */}
+              <div className="flex items-center justify-between pt-2.5 border-t border-border/60 mt-auto">
+                {loc.contactPhone ? (
+                  <div className="flex items-center gap-1.5 text-xs text-foreground font-medium">
+                    <Phone className="w-3.5 h-3.5 text-foreground-muted shrink-0" />
+                    <span className="text-foreground-muted text-[11px]">{loc.contactPhone}</span>
+                  </div>
+                ) : (
+                  <span className="text-[11px] text-foreground-muted">Zone Hub</span>
+                )}
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEdit(loc)}
+                    title="Edit Zone"
+                    aria-label={`Edit ${loc.name}`}
+                    className="p-1.5 rounded-lg text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors cursor-pointer"
                   >
-                    <td className="py-4 px-5">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                          <MapPin className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <span className="font-semibold text-foreground text-sm block">
-                            {loc.name}
-                          </span>
-                          {loc.hubAddress && (
-                            <span
-                              className="text-xs text-foreground-muted block truncate max-w-xs sm:max-w-md mt-0.5"
-                              title={loc.hubAddress}
-                            >
-                              {loc.hubAddress}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-4 px-5 font-medium text-foreground">
-                      {formatStateName(loc.region)}
-                    </td>
-                    <td className="py-4 px-5 text-foreground font-medium">
-                      {loc.operatingRadiusKm} km
-                    </td>
-                    <td className="py-4 px-5">
-                      {loc.status === 'ACTIVE' ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                          <CheckCircle2 className="w-3 h-3" />
-                          Active
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-foreground-muted/10 text-foreground-muted border border-border">
-                          <XCircle className="w-3 h-3" />
-                          Inactive
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-4 px-5 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEdit(loc)}
-                          title="Edit Location"
-                          aria-label={`Edit ${loc.name}`}
-                          className="p-2 rounded-xl text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors cursor-pointer"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteLocationTarget(loc)}
-                          title="Delete Location"
-                          aria-label={`Delete ${loc.name}`}
-                          className="p-2 rounded-xl text-red-500 hover:text-red-600 hover:bg-red-500/10 transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteLocationTarget(loc)}
+                    title="Delete Zone"
+                    aria-label={`Delete ${loc.name}`}
+                    className="p-1.5 rounded-lg text-red-500 hover:text-red-600 hover:bg-red-500/10 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Add / Edit Location Modal */}
       <LocationModal
@@ -267,20 +269,22 @@ export const LocationsManagementCard: React.FC = () => {
         isOpen={Boolean(deleteLocationTarget)}
         onClose={() => setDeleteLocationTarget(null)}
         onConfirm={handleConfirmDelete}
-        title="Delete Operating Location"
+        title="Delete Operating Zone"
         variant="danger"
-        confirmText="Delete Location"
+        confirmText="Delete Zone"
         loading={isDeleting}
         message={
           deleteLocationTarget ? (
             <div className="space-y-2">
               <p>
-                Are you sure you want to remove <strong>{deleteLocationTarget.name}</strong> from HireD available operating places?
+                Are you sure you want to remove <strong>{deleteLocationTarget.name}</strong> from HireD available operating zones?
               </p>
-              <p className="text-xs text-foreground-muted">
-                Address: {deleteLocationTarget.hubAddress} ({formatStateName(deleteLocationTarget.region)}).
-                Drivers and corporate clients will no longer see this location listed as an active service zone.
-              </p>
+              {deleteLocationTarget.hubAddress && (
+                <p className="text-xs text-foreground-muted">
+                  Address: {deleteLocationTarget.hubAddress}.
+                  Drivers and corporate clients will no longer see this zone listed as an active service zone.
+                </p>
+              )}
             </div>
           ) : null
         }

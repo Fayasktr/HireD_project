@@ -41,8 +41,8 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
           'focus:outline-none focus:ring-2 focus:ring-offset-0',
           'disabled:opacity-50 disabled:cursor-not-allowed',
           hasError
-            ? 'border-danger focus:border-danger focus:ring-danger'
-            : 'border-border focus:border-transparent focus:ring-primary',
+            ? 'border-danger focus:border-danger focus:ring-danger/20'
+            : 'border-border focus:border-primary focus:ring-primary/20',
           className
         )}
         {...props}

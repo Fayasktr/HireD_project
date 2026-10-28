@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
+import { CheckCircle2, XCircle } from 'lucide-react'
 import type { OperatingLocation, CreateLocationPayload, LocationStatus } from '../Types'
 
 interface LocationModalProps {
@@ -28,11 +29,7 @@ const LocationModalContent: React.FC<LocationModalContentProps> = ({
   const isEditing = Boolean(initialData)
 
   const [name, setName] = useState(initialData?.name || '')
-  const [region, setRegion] = useState(initialData?.region || '')
   const [hubAddress, setHubAddress] = useState(initialData?.hubAddress || '')
-  const [operatingRadiusKm, setOperatingRadiusKm] = useState(
-    String(initialData?.operatingRadiusKm || 35)
-  )
   const [contactPhone, setContactPhone] = useState(initialData?.contactPhone || '')
   const [status, setStatus] = useState<LocationStatus>(initialData?.status || 'ACTIVE')
 
@@ -41,20 +38,10 @@ const LocationModalContent: React.FC<LocationModalContentProps> = ({
   const validate = () => {
     const errs: Record<string, string> = {}
     if (!name.trim()) {
-      errs.name = 'Location name / city is required'
-    }
-    if (!region.trim()) {
-      errs.region = 'State or region is required'
-    }
-    if (!hubAddress.trim()) {
-      errs.hubAddress = 'Central hub address is required'
-    }
-    const radiusNum = Number(operatingRadiusKm)
-    if (isNaN(radiusNum) || radiusNum <= 0) {
-      errs.operatingRadiusKm = 'Operating radius must be greater than 0 km'
+      errs.name = 'Zone area / city name is required'
     }
     if (contactPhone.trim() && !/^\+?[0-9\s-]{7,15}$/.test(contactPhone.trim())) {
-      errs.contactPhone = 'Please provide a valid contact phone number'
+      errs.contactPhone = 'Please provide a valid regional contact number'
     }
     setErrors(errs)
     return Object.keys(errs).length === 0
@@ -66,9 +53,9 @@ const LocationModalContent: React.FC<LocationModalContentProps> = ({
 
     await onSubmit({
       name: name.trim(),
-      region: region.trim(),
+      region: initialData?.region || name.trim(),
       hubAddress: hubAddress.trim(),
-      operatingRadiusKm: Number(operatingRadiusKm),
+      operatingRadiusKm: initialData?.operatingRadiusKm || 30,
       contactPhone: contactPhone.trim() || undefined,
       status,
     })
@@ -76,13 +63,14 @@ const LocationModalContent: React.FC<LocationModalContentProps> = ({
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-2">
+      {/* Field 1: Zone Area */}
       <div>
         <label htmlFor="location-name" className="block text-xs font-semibold text-foreground mb-1">
-          Place / City Name <span className="text-red-500">*</span>
+          Zone Area <span className="text-red-500">*</span>
         </label>
         <Input
           id="location-name"
-          placeholder="e.g. Kochi, Bengaluru, Chennai"
+          placeholder="e.g. Kochi, Hyderabad, Trivandrum"
           value={name}
           onChange={(e) => {
             setName(e.target.value)
@@ -94,26 +82,10 @@ const LocationModalContent: React.FC<LocationModalContentProps> = ({
         {errors.name && <p className="text-xs text-red-500 mt-1">{errors.name}</p>}
       </div>
 
-      <div>
-        <label htmlFor="location-region" className="block text-xs font-semibold text-foreground mb-1">
-          State / Administrative Region <span className="text-red-500">*</span>
-        </label>
-        <Input
-          id="location-region"
-          placeholder="e.g. Kerala, Karnataka, Tamil Nadu"
-          value={region}
-          onChange={(e) => {
-            setRegion(e.target.value)
-            if (errors.region) setErrors((prev) => ({ ...prev, region: '' }))
-          }}
-          disabled={isLoading}
-        />
-        {errors.region && <p className="text-xs text-red-500 mt-1">{errors.region}</p>}
-      </div>
-
+      {/* Field 2: Zonal Office Address (Optional) */}
       <div>
         <label htmlFor="location-hub" className="block text-xs font-semibold text-foreground mb-1">
-          Central Hub / Dispatch Office Address <span className="text-red-500">*</span>
+          Zonal Office Address (Optional)
         </label>
         <Input
           id="location-hub"
@@ -128,65 +100,75 @@ const LocationModalContent: React.FC<LocationModalContentProps> = ({
         {errors.hubAddress && <p className="text-xs text-red-500 mt-1">{errors.hubAddress}</p>}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label htmlFor="location-radius" className="block text-xs font-semibold text-foreground mb-1">
-            Operating Radius (km) <span className="text-red-500">*</span>
-          </label>
-          <Input
-            id="location-radius"
-            type="number"
-            min={1}
-            max={500}
-            placeholder="e.g. 50"
-            value={operatingRadiusKm}
-            onChange={(e) => {
-              setOperatingRadiusKm(e.target.value)
-              if (errors.operatingRadiusKm) setErrors((prev) => ({ ...prev, operatingRadiusKm: '' }))
-            }}
-            disabled={isLoading}
-          />
-          {errors.operatingRadiusKm && (
-            <p className="text-xs text-red-500 mt-1">{errors.operatingRadiusKm}</p>
-          )}
-        </div>
-
-        <div>
-          <label htmlFor="location-phone" className="block text-xs font-semibold text-foreground mb-1">
-            Regional Hotline (Optional)
-          </label>
-          <Input
-            id="location-phone"
-            placeholder="e.g. +91 98470 12345"
-            value={contactPhone}
-            onChange={(e) => {
-              setContactPhone(e.target.value)
-              if (errors.contactPhone) setErrors((prev) => ({ ...prev, contactPhone: '' }))
-            }}
-            disabled={isLoading}
-          />
-          {errors.contactPhone && (
-            <p className="text-xs text-red-500 mt-1">{errors.contactPhone}</p>
-          )}
-        </div>
+      {/* Field 3: Regional Contact Number (Optional) */}
+      <div>
+        <label htmlFor="location-phone" className="block text-xs font-semibold text-foreground mb-1">
+          Regional Contact Number (Optional)
+        </label>
+        <Input
+          id="location-phone"
+          placeholder="e.g. +91 98470 12345"
+          value={contactPhone}
+          onChange={(e) => {
+            setContactPhone(e.target.value)
+            if (errors.contactPhone) setErrors((prev) => ({ ...prev, contactPhone: '' }))
+          }}
+          disabled={isLoading}
+        />
+        {errors.contactPhone && (
+          <p className="text-xs text-red-500 mt-1">{errors.contactPhone}</p>
+        )}
       </div>
 
+      {/* Field 4: Operating Status (Button-like Radio Buttons) */}
       <div>
-        <label htmlFor="location-status" className="block text-xs font-semibold text-foreground mb-1">
+        <label className="block text-xs font-semibold text-foreground mb-1.5">
           Operating Status
         </label>
-        <select
-          id="location-status"
-          value={status}
-          onChange={(e) => setStatus(e.target.value as LocationStatus)}
-          disabled={isLoading}
-          className="w-full h-10 px-3 rounded-xl border border-border bg-surface text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
-        >
-          <option value="ACTIVE">Active (Live Fleet Operations)</option>
-          <option value="INACTIVE">Inactive (Temporarily Suspended)</option>
-        </select>
+        <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Operating Status">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={status === 'ACTIVE'}
+            onClick={() => setStatus('ACTIVE')}
+            disabled={isLoading}
+            className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
+              status === 'ACTIVE'
+                ? 'bg-emerald-500/10 border-emerald-500 text-emerald-700 dark:text-emerald-400 font-semibold shadow-xs ring-2 ring-emerald-500/20'
+                : 'bg-surface border-border text-foreground-muted hover:bg-surface-muted/60'
+            }`}
+          >
+            <CheckCircle2
+              className={`w-4 h-4 ${
+                status === 'ACTIVE' ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground-muted'
+              }`}
+            />
+            <span>Active</span>
+          </button>
+
+          <button
+            type="button"
+            role="radio"
+            aria-checked={status === 'INACTIVE'}
+            onClick={() => setStatus('INACTIVE')}
+            disabled={isLoading}
+            className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
+              status === 'INACTIVE'
+                ? 'bg-surface-muted border-foreground-muted/60 text-foreground font-semibold shadow-xs ring-2 ring-border'
+                : 'bg-surface border-border text-foreground-muted hover:bg-surface-muted/60'
+            }`}
+          >
+            <XCircle
+              className={`w-4 h-4 ${
+                status === 'INACTIVE' ? 'text-foreground-muted' : 'text-foreground-muted'
+              }`}
+            />
+            <span>Inactive</span>
+          </button>
+        </div>
       </div>
 
+      {/* Actions */}
       <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
         <Button
           type="button"
@@ -201,7 +183,7 @@ const LocationModalContent: React.FC<LocationModalContentProps> = ({
           variant="primary"
           loading={isLoading}
         >
-          {isEditing ? 'Save Changes' : 'Create Location'}
+          {isEditing ? 'Save Changes' : 'Create Zone'}
         </Button>
       </div>
     </form>
@@ -223,11 +205,11 @@ export const LocationModal: React.FC<LocationModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={isEditing ? 'Edit Operating Location' : 'Add Operating Location'}
+      title={isEditing ? 'Edit Operating Zone' : 'Add Operating Zone'}
       description={
         isEditing
-          ? 'Modify operating coverage details and status for this service area.'
-          : 'Define a new active operating location where HireD logistics and drivers are available.'
+          ? 'Modify zone coverage details and operational status for this service area.'
+          : 'Define a new active operating zone where HireD logistics and drivers operate.'
       }
     >
       <LocationModalContent

@@ -3,7 +3,6 @@ import {
   Mail,
   Phone,
   MessageSquare,
-  Clock,
   ShieldAlert,
   Save,
   Pencil,
@@ -33,7 +32,6 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
   const [secondaryPhone, setSecondaryPhone] = useState(contact.secondaryPhone || '')
   const [whatsappNumber, setWhatsappNumber] = useState(contact.whatsappNumber || '')
   const [emergencyHotline, setEmergencyHotline] = useState(contact.emergencyHotline || '')
-  const [supportHours, setSupportHours] = useState(contact.supportHours || '24/7 Dedicated Ops Desk')
 
   const [errors, setErrors] = useState<Record<string, string>>({})
 
@@ -45,7 +43,6 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
       setSecondaryPhone(contact.secondaryPhone || '')
       setWhatsappNumber(contact.whatsappNumber || '')
       setEmergencyHotline(contact.emergencyHotline || '')
-      setSupportHours(contact.supportHours || '24/7 Dedicated Ops Desk')
     }
   }, [contact, isEditing])
 
@@ -89,7 +86,6 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
     setSecondaryPhone(contact.secondaryPhone || '')
     setWhatsappNumber(contact.whatsappNumber || '')
     setEmergencyHotline(contact.emergencyHotline || '')
-    setSupportHours(contact.supportHours || '24/7 Dedicated Ops Desk')
     setErrors({})
     setIsEditing(false)
   }
@@ -106,7 +102,6 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
         secondaryPhone: secondaryPhone.trim() || undefined,
         whatsappNumber: whatsappNumber.trim(),
         emergencyHotline: emergencyHotline.trim() || undefined,
-        supportHours: supportHours.trim() || '24/7 Dedicated Ops Desk',
       })
       setIsEditing(false)
       toast.success('HireD Point of Contact configuration saved successfully')
@@ -245,26 +240,6 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
           {errors.emergencyHotline && (
             <p className="text-xs text-red-500 mt-1">{errors.emergencyHotline}</p>
           )}
-        </div>
-
-        {/* Support Hours */}
-        <div>
-          <label htmlFor="poc-hours" className="block text-xs font-semibold text-foreground mb-1.5">
-            Support Hours
-          </label>
-          <div className="relative">
-            <Clock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
-            <Input
-              id="poc-hours"
-              placeholder="e.g. 24/7 Dedicated Ops Desk"
-              value={supportHours}
-              onChange={(e) => {
-                setSupportHours(e.target.value)
-              }}
-              disabled={!isEditing || updateMutation.isPending}
-              className={inputClass}
-            />
-          </div>
         </div>
       </div>
 

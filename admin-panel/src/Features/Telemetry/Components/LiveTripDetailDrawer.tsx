@@ -151,7 +151,7 @@ export function LiveTripDetailDrawer({
             >
               <div className="flex items-center justify-between gap-2 font-bold text-sm text-red-700">
                 <div className="flex items-center gap-2">
-                  <ShieldAlert className="w-4 h-4 text-red-600 animate-pulse" />
+                  <ShieldAlert className="w-4 h-4 text-red-600" />
                   <span>Distress Incident Alert: {concern.reason || 'Distress signal'}</span>
                 </div>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-600 text-white font-mono ml-auto">
@@ -277,7 +277,7 @@ export function LiveTripDetailDrawer({
               {/* Current Live GPS ping */}
               <div className="p-3.5 rounded-xl bg-primary/5 border border-primary/20 flex items-start gap-3">
                 <div className="p-1.5 rounded-lg bg-primary/10 text-primary shrink-0 mt-0.5">
-                  <Radio className="w-4 h-4 animate-pulse" />
+                  <Radio className="w-4 h-4" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between">

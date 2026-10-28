@@ -57,7 +57,7 @@ export function LiveMonitorPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         {/* Real-time GPS stream active indicator */}
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 text-xs font-semibold self-start sm:self-auto">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+          <span className="w-2 h-2 rounded-full bg-emerald-500" />
           <span>Real-time GPS Stream Active</span>
         </div>
 
@@ -96,7 +96,7 @@ export function LiveMonitorPage() {
             <ShieldAlert className="w-3.5 h-3.5" />
             <span>Driver Concerns Desk</span>
             {pendingConcernsCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-600 text-white animate-pulse">
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-600 text-white">
                 {pendingConcernsCount}
               </span>
             )}

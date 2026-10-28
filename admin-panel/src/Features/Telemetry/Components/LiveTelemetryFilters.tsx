@@ -71,7 +71,7 @@ export function LiveTelemetryFilters({
                 : 'bg-page text-text-muted border-border hover:text-red-600 hover:bg-red-50'
             }`}
           >
-            <ShieldAlert className={`w-3.5 h-3.5 ${hasConcern ? 'animate-bounce' : ''}`} />
+            <ShieldAlert className="w-3.5 h-3.5" />
             <span>Emergency Distress Only</span>
           </button>
 

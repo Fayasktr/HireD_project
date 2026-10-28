@@ -109,7 +109,7 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
             <p className="text-[11px] text-text-muted mt-0.5">Active in-transit alerts</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-600">
-            <ShieldAlert className="w-5 h-5 animate-pulse" />
+            <ShieldAlert className="w-5 h-5" />
           </div>
         </div>
 

@@ -155,7 +155,7 @@ export function LiveTelemetryTable({
                       )}
 
                       {isCritical && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20 animate-pulse">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">
                           <AlertTriangle className="w-3 h-3" />
                           <span>Critical Delay (+{telemetry.delayMinutes ?? 0}m)</span>
                         </span>

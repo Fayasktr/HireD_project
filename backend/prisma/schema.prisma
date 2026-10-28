@@ -248,6 +248,8 @@ model Admin {
   role      AdminRole @default(ADMIN)
   contactEmail String? @map("contact_email") @db.VarChar(255)
   contactPhone String? @map("contact_phone") @db.VarChar(30)
+  whatsappOperationsNumber String? @map("whatsapp_operations_number") @db.VarChar(30)
+  emergencyNumber String? @map("emergency_number") @db.VarChar(30)
   zoneAddress String? @map("zone_address")
   zonePhone String? @map("zone_phone") @db.VarChar(30)
   zoneStatus AdminZoneStatus? @map("zone_status")

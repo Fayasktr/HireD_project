@@ -7,7 +7,7 @@ import jwt from 'jsonwebtoken';
 import { env } from '../../src/config/env.config.js';
 import { createAdminProfileRouter } from '../../src/modules/admin-profile/index.js';
 
-const admin = { contactEmail: null, contactPhone: null, zoneAddress: null, zonePhone: null, zoneStatus: null, user: { fullName: 'Admin', email: 'admin@example.com' } };
+const admin = { contactEmail: null, contactPhone: null, whatsappOperationsNumber: null, emergencyNumber: null, zoneAddress: null, zonePhone: null, zoneStatus: null, user: { fullName: 'Admin', email: 'admin@example.com' } };
 const findUnique = vi.fn();
 const update = vi.fn();
 const app = express();
@@ -23,7 +23,7 @@ describe('admin profile focused updates', () => {
     findUnique.mockResolvedValue(admin);
     const response = await request(app).get('/profile');
     expect(response.status).toBe(200);
-    expect(response.body.data.profile).toEqual({ name: 'Admin', email: 'admin@example.com', contact: { email: null, phone: null }, zone: { address: null, phone: null, status: null } });
+    expect(response.body.data.profile).toEqual({ name: 'Admin', email: 'admin@example.com', contact: { supportEmail: null, supportPhone: null, whatsappOperationsNumber: null, emergencyNumber: null }, zone: { address: null, phone: null, status: null } });
     expect((await request(app).patch('/profile').send({ name: 'Changed' })).status).toBe(404);
   });
   it('allows admins to read but denies all mutations', async () => {
@@ -32,7 +32,7 @@ describe('admin profile focused updates', () => {
     for (const [method, path, body] of [
       ['put', '/profile/zone', { address: 'Central', phone: '123', status: 'ACTIVE' }],
       ['patch', '/profile/zone/status', { status: 'ACTIVE' }],
-      ['patch', '/profile/contact', { phone: '123' }],
+      ['patch', '/profile/contact', { supportPhone: '123' }],
     ] as const) {
       const response = await request(app)[method](path).set('Authorization', token('ADMIN')).send(body);
       expect(response.status).toBe(403);
@@ -60,13 +60,13 @@ describe('admin profile focused updates', () => {
     expect(update).not.toHaveBeenCalled();
   });
   it('updates a partial contact and permits clearing a value', async () => {
-    const response = await request(app).patch('/profile/contact').send({ email: null });
+    const response = await request(app).patch('/profile/contact').send({ supportEmail: null, whatsappOperationsNumber: '123', emergencyNumber: '456' });
     expect(response.status).toBe(200);
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'admin-1' }, data: { contactEmail: null, contactPhone: undefined } }));
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'admin-1' }, data: { contactEmail: null, contactPhone: undefined, whatsappOperationsNumber: '123', emergencyNumber: '456' } }));
   });
   it('rejects empty or invalid contact updates', async () => {
     expect((await request(app).patch('/profile/contact').send({})).status).toBe(400);
-    expect((await request(app).patch('/profile/contact').send({ email: 'bad' })).status).toBe(400);
+    expect((await request(app).patch('/profile/contact').send({ supportEmail: 'bad' })).status).toBe(400);
     expect(update).not.toHaveBeenCalled();
   });
 });

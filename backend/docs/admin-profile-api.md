@@ -17,7 +17,7 @@ Example response (HTTP 200):
     "profile": {
       "name": "Alex Smith",
       "email": "alex@example.com",
-      "contact": { "email": "office@example.com", "phone": "+919876543210" },
+      "contact": { "supportEmail": "office@example.com", "supportPhone": "+919876543210", "whatsappOperationsNumber": "+919876543212", "emergencyNumber": "+919876543213" },
       "zone": { "address": "Central office", "phone": "+919876543211", "status": "ACTIVE" }
     }
   },
@@ -54,11 +54,11 @@ All three fields are required. Address and phone are trimmed, non-empty strings,
 `PATCH /api/v1/admin/profile/contact`
 
 ```json
-{ "email": "office@example.com", "phone": "+919876543210" }
+{ "supportEmail": "office@example.com", "supportPhone": "+919876543210", "whatsappOperationsNumber": "+919876543212", "emergencyNumber": "+919876543213" }
 ```
 
-Supply at least one of `email` or `phone`. Email must be valid and at most 255 characters; phone must be a non-empty string of at most 30 characters. Both may be null to clear the value, and omitted fields stay unchanged. Strings are trimmed. A successful response returns HTTP 200 with the full profile in `data.profile` and message `Contact updated successfully.` Unknown fields are rejected.
+Supply at least one of `supportEmail`, `supportPhone`, `whatsappOperationsNumber`, or `emergencyNumber`. Support email must be valid and at most 255 characters; each number must be a non-empty string of at most 30 characters. Any field may be null to clear the value, and omitted fields stay unchanged. Strings are trimmed. A successful response returns HTTP 200 with the full profile in `data.profile` and message `Contact updated successfully.` Unknown fields are rejected.
 
 ## Deployment
 
-Apply the `20261029000000_add_admin_profile` Prisma migration and generate the Prisma client before deploying code that uses these endpoints. Existing contact and zone values start as null.
+Apply the `20261029000000_add_admin_profile` and `20261029010000_add_admin_contact_numbers` Prisma migrations and generate the Prisma client before deploying code that uses these endpoints. Existing contact and zone values start as null.

@@ -8,4 +8,5 @@ export const ORDER_ENDPOINTS = {
   DISPATCH: (id: string) => `/api/v1/admin/orders/${id}/dispatch`,
   REASSIGN: (tripId: string) => `/api/v1/admin/trips/${tripId}/reassign`,
   COMPANIES: '/api/v1/admin/companies',
+  ANALYTICS: '/api/v1/admin/orders/analytics',
 } as const

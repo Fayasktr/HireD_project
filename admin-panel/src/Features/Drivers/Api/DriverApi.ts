@@ -53,11 +53,39 @@ export const driverApi = {
           total: data?.total ?? items.length,
           totalPages: data?.totalPages ?? 1,
         },
-        summary: data?.summary || {
-          totalDrivers: items.length,
-          activeCount: items.filter((d: Driver) => d.status === 'ACTIVE').length,
-          suspendedCount: items.filter((d: Driver) => d.status === 'SUSPENDED').length,
-          inReviewCount: items.filter((d: Driver) => d.status === 'PENDING_REVIEW').length,
+        summary: {
+          totalDrivers:
+            typeof data?.summary?.totalDrivers === 'number'
+              ? data.summary.totalDrivers
+              : typeof data?.summary?.total === 'number'
+              ? data.summary.total
+              : typeof data?.pagination?.total === 'number'
+              ? data.pagination.total
+              : typeof data?.total === 'number'
+              ? data.total
+              : items.length,
+          activeCount:
+            typeof data?.summary?.activeCount === 'number'
+              ? data.summary.activeCount
+              : typeof data?.summary?.active === 'number'
+              ? data.summary.active
+              : typeof data?.summary?.activatedCount === 'number'
+              ? data.summary.activatedCount
+              : items.filter((d: Driver) => d.status === 'ACTIVE').length,
+          suspendedCount:
+            typeof data?.summary?.suspendedCount === 'number'
+              ? data.summary.suspendedCount
+              : typeof data?.summary?.suspended === 'number'
+              ? data.summary.suspended
+              : items.filter((d: Driver) => d.status === 'SUSPENDED').length,
+          inReviewCount:
+            typeof data?.summary?.inReviewCount === 'number'
+              ? data.summary.inReviewCount
+              : typeof data?.summary?.pendingReview === 'number'
+              ? data.summary.pendingReview
+              : typeof data?.summary?.inReview === 'number'
+              ? data.summary.inReview
+              : items.filter((d: Driver) => d.status === 'PENDING_REVIEW' || d.status === 'PENDING_ONBOARDING').length,
         },
       }
     } catch (err) {
@@ -81,14 +109,29 @@ export const driverApi = {
           total: data?.total ?? items.length,
           totalPages: data?.totalPages ?? 1,
         },
-        summary: data?.summary || {
-          totalOnboarding: items.length,
-          pendingReview: items.filter((d: Driver) => d.status === 'PENDING_REVIEW').length,
-          pendingOnboarding: items.filter((d: Driver) => d.status === 'PENDING_ONBOARDING').length,
-          correctionsNeeded: items.filter((d: Driver) =>
-            d.documents?.some((doc) => doc.status === 'REJECTED')
-          ).length,
-          activatedCount: items.filter((d: Driver) => d.status === 'ACTIVE').length,
+        summary: {
+          totalOnboarding:
+            typeof data?.summary?.totalOnboarding === 'number'
+              ? data.summary.totalOnboarding
+              : items.length,
+          pendingReview:
+            typeof data?.summary?.pendingReview === 'number'
+              ? data.summary.pendingReview
+              : items.filter((d: Driver) => d.status === 'PENDING_REVIEW').length,
+          pendingOnboarding:
+            typeof data?.summary?.pendingOnboarding === 'number'
+              ? data.summary.pendingOnboarding
+              : items.filter((d: Driver) => d.status === 'PENDING_ONBOARDING').length,
+          correctionsNeeded:
+            typeof data?.summary?.correctionsNeeded === 'number'
+              ? data.summary.correctionsNeeded
+              : items.filter((d: Driver) =>
+                  d.documents?.some((doc) => doc.status === 'REJECTED')
+                ).length,
+          activatedCount:
+            typeof data?.summary?.activatedCount === 'number'
+              ? data.summary.activatedCount
+              : items.filter((d: Driver) => d.status === 'ACTIVE').length,
         },
       }
     } catch (err) {

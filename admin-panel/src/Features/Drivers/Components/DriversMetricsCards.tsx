@@ -3,15 +3,49 @@ import { Users, UserCheck, ShieldAlert, Clock } from 'lucide-react'
 import type { DriverDirectorySummary } from '../Types'
 
 interface DriversMetricsCardsProps {
-  summary: DriverDirectorySummary
+  summary?: Partial<DriverDirectorySummary> | Record<string, unknown> | null
 }
 
 export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summary }) => {
+  const raw = summary as Record<string, unknown> | null | undefined
+
+  const safeTotal =
+    typeof summary?.totalDrivers === 'number'
+      ? summary.totalDrivers
+      : typeof raw?.total === 'number'
+      ? (raw.total as number)
+      : 0
+
+  const safeActive =
+    typeof summary?.activeCount === 'number'
+      ? summary.activeCount
+      : typeof raw?.active === 'number'
+      ? (raw.active as number)
+      : typeof raw?.activatedCount === 'number'
+      ? (raw.activatedCount as number)
+      : 0
+
+  const safeSuspended =
+    typeof summary?.suspendedCount === 'number'
+      ? summary.suspendedCount
+      : typeof raw?.suspended === 'number'
+      ? (raw.suspended as number)
+      : 0
+
+  const safeInReview =
+    typeof summary?.inReviewCount === 'number'
+      ? summary.inReviewCount
+      : typeof raw?.pendingReview === 'number'
+      ? (raw.pendingReview as number)
+      : typeof raw?.inReview === 'number'
+      ? (raw.inReview as number)
+      : 0
+
   const cards = [
     {
       id: 'ALL',
       label: 'Total Fleet Drivers',
-      count: summary.totalDrivers,
+      count: safeTotal,
       icon: Users,
       color: 'indigo',
       badge: 'Registered',
@@ -19,7 +53,7 @@ export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summar
     {
       id: 'ACTIVE',
       label: 'Active On-Duty Fleet',
-      count: summary.activeCount,
+      count: safeActive,
       icon: UserCheck,
       color: 'emerald',
       badge: 'Ready for Trips',
@@ -27,7 +61,7 @@ export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summar
     {
       id: 'SUSPENDED',
       label: 'Suspended Accounts',
-      count: summary.suspendedCount,
+      count: safeSuspended,
       icon: ShieldAlert,
       color: 'rose',
       badge: 'Restricted',
@@ -35,7 +69,7 @@ export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summar
     {
       id: 'IN_REVIEW',
       label: 'Onboarding Pipeline',
-      count: summary.inReviewCount,
+      count: safeInReview,
       icon: Clock,
       color: 'amber',
       badge: 'In Review',
@@ -74,7 +108,7 @@ export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summar
                 {card.label}
               </p>
               <p className="text-2xl font-bold text-text mt-1">
-                {card.count.toLocaleString()}
+                {(card.count ?? 0).toLocaleString()}
               </p>
             </div>
           </div>

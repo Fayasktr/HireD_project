@@ -11,14 +11,18 @@ export const tripsApi = {
     limit?: number
   }): Promise<{ data: Trip[]; total: number; page: number; limit: number }> {
     try {
-      const res = await httpClient.get(TRIP_ENDPOINTS.TRIPS, { params })
+      const queryParams = {
+        limit: 25,
+        ...params,
+      }
+      const res = await httpClient.get(TRIP_ENDPOINTS.TRIPS, { params: queryParams })
       const raw = res.data?.data || res.data
       const rawItems = raw?.items || raw?.data || (Array.isArray(raw) ? raw : [])
       return {
         data: rawItems,
         total: Number(raw?.pagination?.total ?? raw?.total ?? rawItems.length),
         page: Number(raw?.pagination?.page ?? raw?.page ?? params?.page ?? 1),
-        limit: Number(raw?.pagination?.limit ?? raw?.limit ?? params?.limit ?? 20),
+        limit: Number(raw?.pagination?.limit ?? raw?.limit ?? queryParams.limit),
       }
     } catch (err) {
       throw toApiError(err)

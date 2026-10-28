@@ -42,7 +42,7 @@ export function useStatement(id: string | null | undefined) {
   })
 }
 
-export function useStatementLineItems(id: string | null | undefined, page = 1, limit = 50) {
+export function useStatementLineItems(id: string | null | undefined, page = 1, limit = 10) {
   return useQuery({
     queryKey: statementKeys.lineItems(id || '', page, limit),
     queryFn: () => statementApi.getStatementLineItems(id!, { page, limit }),

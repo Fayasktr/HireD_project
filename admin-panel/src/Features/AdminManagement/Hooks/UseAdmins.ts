@@ -33,19 +33,19 @@ export function useAdmins(params: AdminListParams) {
 export function useAdminStats() {
   const totalQuery = useQuery({
     queryKey: ['admins', 'stats', 'total'],
-    queryFn: () => adminApi.getAdmins({ limit: 1 }),
+    queryFn: () => adminApi.getAdmins({ limit: 10 }),
     staleTime: 30000,
   })
 
   const activeQuery = useQuery({
     queryKey: ['admins', 'stats', 'active'],
-    queryFn: () => adminApi.getAdmins({ status: 'ACTIVE', limit: 1 }),
+    queryFn: () => adminApi.getAdmins({ status: 'ACTIVE', limit: 10 }),
     staleTime: 30000,
   })
 
   const inactiveQuery = useQuery({
     queryKey: ['admins', 'stats', 'inactive'],
-    queryFn: () => adminApi.getAdmins({ status: 'INACTIVE', limit: 1 }),
+    queryFn: () => adminApi.getAdmins({ status: 'INACTIVE', limit: 10 }),
     staleTime: 30000,
   })
 

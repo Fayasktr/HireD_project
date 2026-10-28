@@ -93,9 +93,12 @@ describe('Token Lifecycle & Interceptor Audit Suite (Tests A to I)', () => {
     expect(useAuthStore.getState().accessToken).toBe('test_access_token_aaa')
     expect(useAuthStore.getState().admin?.email).toBe('admin.a@hired.com')
 
-    // Zero browser storage persistence (OWASP ASVS compliant: in-memory state only)
-    const persisted = typeof window !== 'undefined' ? window.localStorage?.getItem('hired_admin_user') : null
-    expect(persisted).toBeNull()
+    // Access token and minimal profile metadata are persisted in localStorage
+    expect(window.localStorage.getItem('hired_access_token')).toBe('test_access_token_aaa')
+    expect(window.localStorage.getItem('hired_admin_user')).toContain('admin.a@hired.com')
+    // Refresh token is NEVER in client storage (OWASP ASVS compliant)
+    expect(window.localStorage.getItem('refreshToken')).toBeNull()
+    expect(window.localStorage.getItem('refresh_token')).toBeNull()
   })
 
   it('Test B: Failed login with 401 invalid credentials does not call refresh and keeps user on login', async () => {

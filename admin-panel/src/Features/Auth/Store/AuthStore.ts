@@ -69,6 +69,17 @@ export function setSessionActive(active: boolean): void {
   }
 }
 
+export function extractMinimalAdmin(admin: AuthAdmin | null | undefined): AuthAdmin | null {
+  if (!admin || (!admin.id && !admin.email)) return null
+  return {
+    id: String(admin.id || ''),
+    email: String(admin.email || ''),
+    name: String(admin.name || ''),
+    role: admin.role,
+    isSuperAdmin: Boolean(admin.isSuperAdmin),
+  }
+}
+
 export function getPersistedAdmin(): AuthAdmin | null {
   if (typeof window === 'undefined' || !window.localStorage) return null
   try {
@@ -80,7 +91,7 @@ export function getPersistedAdmin(): AuthAdmin | null {
     if (!raw) return null
     const parsed = JSON.parse(raw) as AuthAdmin
     if (parsed && (parsed.id || parsed.email)) {
-      return parsed
+      return extractMinimalAdmin(parsed)
     }
     return null
   } catch {
@@ -88,11 +99,12 @@ export function getPersistedAdmin(): AuthAdmin | null {
   }
 }
 
-function persistAdmin(admin: AuthAdmin | null) {
+export function persistAdmin(admin: AuthAdmin | null): void {
   if (typeof window === 'undefined' || !window.localStorage) return
   try {
-    if (admin) {
-      window.localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(admin))
+    const minimal = extractMinimalAdmin(admin)
+    if (minimal) {
+      window.localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(minimal))
     } else {
       window.localStorage.removeItem(ADMIN_STORAGE_KEY)
     }
@@ -211,24 +223,25 @@ export function getActiveRestorePromise(): Promise<void> | null {
 }
 
 export function getInitialAuthStatus(): AuthStatus {
-  if (isExplicitlyLoggedOut() || !hasActiveSessionIndicator()) {
+  if (isExplicitlyLoggedOut()) {
     return 'unauthenticated'
   }
   const persisted = getPersistedToken()
-  const persistedAdmin =
-    getPersistedAdmin() || (persisted?.token ? decodeJwtAdmin(persisted.token) : null)
-  if (persisted?.token && persistedAdmin && !isTokenExpired(persisted.token, persisted.expiresAt)) {
-    return 'authenticated'
+  if (persisted?.token) {
+    return 'checking'
   }
-  return 'checking'
+  if (hasActiveSessionIndicator()) {
+    return 'checking'
+  }
+  return 'unauthenticated'
 }
 
 export function getInitialAccessToken(): string | null {
-  if (isExplicitlyLoggedOut() || !hasActiveSessionIndicator()) {
+  if (isExplicitlyLoggedOut()) {
     return null
   }
   const persisted = getPersistedToken()
-  if (persisted?.token && !isTokenExpired(persisted.token, persisted.expiresAt)) {
+  if (persisted?.token) {
     return persisted.token
   }
   return null
@@ -239,7 +252,7 @@ export function rehydrateAuthStore(): void {
   const admin = getPersistedAdmin() || (token ? decodeJwtAdmin(token) ?? null : null)
   useAuthStore.setState({
     accessToken: token,
-    admin,
+    admin: extractMinimalAdmin(admin),
     status: getInitialAuthStatus(),
   })
 }
@@ -252,16 +265,19 @@ export const useAuthStore = create<AuthState>((set) => {
 
   return {
     accessToken: initialToken,
-    admin: initialAdmin,
+    admin: extractMinimalAdmin(initialAdmin),
     status: initialStatus,
     sessionExpired: false,
     sessionExpiredWarning: false,
     expirationWarningMessage: null,
     setSession: (session: Session) => {
+      const minimalAdmin = extractMinimalAdmin(session.admin)
+      persistToken(session.accessToken, session.expiresIn)
+      persistAdmin(minimalAdmin)
       setSessionActive(true)
       set({
         accessToken: session.accessToken,
-        admin: session.admin ?? null,
+        admin: minimalAdmin,
         status: 'authenticated',
         sessionExpired: false,
         sessionExpiredWarning: false,
@@ -269,7 +285,9 @@ export const useAuthStore = create<AuthState>((set) => {
       })
     },
     setAdmin: (admin: AuthAdmin | null) => {
-      set({ admin })
+      const minimalAdmin = extractMinimalAdmin(admin)
+      persistAdmin(minimalAdmin)
+      set({ admin: minimalAdmin })
     },
     clearSession: () => {
       invalidateAuthEpoch()

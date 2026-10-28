@@ -5,7 +5,7 @@ import { DriversMetricsCards } from '../Components/DriversMetricsCards'
 import { DriversTable } from '../Components/DriversTable'
 import { DriverDetailDrawer } from '../Components/DriverDetailDrawer'
 import { useDrivers } from '../Hooks/UseDriverQueries'
-import type { Driver } from '../Types'
+import type { Driver, DriverDirectorySummary } from '../Types'
 
 export const DriverDirectoryPage: React.FC = () => {
   const [search, setSearch] = useState<string>('')
@@ -24,11 +24,38 @@ export const DriverDirectoryPage: React.FC = () => {
 
   const drivers = data?.items || []
   const activeDriver = drivers.find((d) => d.id === selectedDriver?.id) || selectedDriver
-  const summary = data?.summary || {
-    totalDrivers: 0,
-    activeCount: 0,
-    suspendedCount: 0,
-    inReviewCount: 0,
+  const rawSummary = data?.summary as Record<string, unknown> | undefined
+  const summary: DriverDirectorySummary = {
+    totalDrivers:
+      typeof data?.summary?.totalDrivers === 'number'
+        ? data.summary.totalDrivers
+        : typeof rawSummary?.total === 'number'
+        ? (rawSummary.total as number)
+        : typeof data?.pagination?.total === 'number'
+        ? data.pagination.total
+        : drivers.length,
+    activeCount:
+      typeof data?.summary?.activeCount === 'number'
+        ? data.summary.activeCount
+        : typeof rawSummary?.active === 'number'
+        ? (rawSummary.active as number)
+        : typeof rawSummary?.activatedCount === 'number'
+        ? (rawSummary.activatedCount as number)
+        : drivers.filter((d) => d.status === 'ACTIVE').length,
+    suspendedCount:
+      typeof data?.summary?.suspendedCount === 'number'
+        ? data.summary.suspendedCount
+        : typeof rawSummary?.suspended === 'number'
+        ? (rawSummary.suspended as number)
+        : drivers.filter((d) => d.status === 'SUSPENDED').length,
+    inReviewCount:
+      typeof data?.summary?.inReviewCount === 'number'
+        ? data.summary.inReviewCount
+        : typeof rawSummary?.pendingReview === 'number'
+        ? (rawSummary.pendingReview as number)
+        : typeof rawSummary?.inReview === 'number'
+        ? (rawSummary.inReview as number)
+        : drivers.filter((d) => d.status === 'PENDING_REVIEW' || d.status === 'PENDING_ONBOARDING').length,
   }
 
   const handleSelectDriver = (driver: Driver) => {

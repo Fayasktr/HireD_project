@@ -228,14 +228,6 @@ export function LoginPage() {
                 </div>
               </div>
             </div>
-
-            {/* Bottom Status Indicator */}
-            <div className="pt-2">
-              <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600 text-xs font-medium shadow-2xs">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                <span>All systems running normally</span>
-              </div>
-            </div>
           </div>
 
           {/* Right Column: High-Polished Sign-In Card (Always Light Mode) */}

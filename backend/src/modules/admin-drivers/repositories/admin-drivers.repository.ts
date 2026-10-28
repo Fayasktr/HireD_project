@@ -1194,69 +1194,123 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
   public async createPayoutBatch(
     input: CreatePayoutBatchPersistenceInput
   ): Promise<DriverPayoutBatchWithRelations> {
-    return await this.prisma.$transaction(async (tx: any) => {
-      const batch = await tx.driverPayoutBatch.create({
-        data: {
-          batchNumber: input.batchNumber,
-          settledByAdminId: input.settledByAdminId,
-          totalAmount: input.totalAmount,
-          tripsCount: input.tripsCount,
-          driversCount: input.driversCount,
-          idempotencyKey: input.idempotencyKey,
-          notes: input.notes,
-          settledAt: new Date(),
-        },
-      });
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        // Discovery happens before this transaction. Revalidate the earnings and
+        // driver totals in the same serializable snapshot used to settle them.
+        const earnings = await tx.tripCommercial.findMany({
+          where: {
+            tripId: { in: input.tripIds },
+            payoutBatchId: null,
+            walletCreditAmount: { gt: 0 },
+            OR: [
+              { payoutStatus: { in: ['CREDITED', 'DECIDED_BY_ADMIN'] } },
+              { payoutStatus: null },
+            ],
+          },
+          select: { tripId: true, walletCreditAmount: true, trip: { select: { driverId: true } } },
+        });
+        const totals = new Map<string, { cents: number; count: number }>();
+        for (const earning of earnings) {
+          const total = totals.get(earning.trip.driverId) ?? { cents: 0, count: 0 };
+          total.cents += Math.round(Number(earning.walletCreditAmount) * 100);
+          total.count += 1;
+          totals.set(earning.trip.driverId, total);
+        }
+        const totalCents = [...totals.values()].reduce((sum, total) => sum + total.cents, 0);
+        if (
+          earnings.length === 0 ||
+          earnings.length !== input.tripIds.length ||
+          input.tripsCount !== earnings.length ||
+          input.driversCount !== totals.size ||
+          input.items.length !== totals.size ||
+          new Set(input.items.map((item) => item.driverId)).size !== totals.size ||
+          Math.round(input.totalAmount * 100) !== totalCents ||
+          input.items.some((item) => {
+            const total = totals.get(item.driverId);
+            return !total || total.count !== item.tripsCount || total.cents !== Math.round(item.amount * 100);
+          })
+        ) {
+          throw new ConflictError('Driver earnings changed before settlement. Refresh and try again.');
+        }
 
-      await tx.driverPayoutBatchItem.createMany({
-        data: input.items.map((item) => ({
-          payoutBatchId: batch.id,
-          driverId: item.driverId,
-          amount: item.amount,
-          tripsCount: item.tripsCount,
-        })),
-      });
+        const batch = await tx.driverPayoutBatch.create({
+          data: {
+            batchNumber: input.batchNumber,
+            settledByAdminId: input.settledByAdminId,
+            totalAmount: input.totalAmount,
+            tripsCount: input.tripsCount,
+            driversCount: input.driversCount,
+            idempotencyKey: input.idempotencyKey,
+            notes: input.notes,
+            settledAt: new Date(),
+          },
+        });
 
-      const settledAt = new Date();
-      await tx.tripCommercial.updateMany({
-        where: {
-          tripId: { in: input.tripIds },
-        },
-        data: {
-          payoutStatus: 'SETTLED',
-          settledPayoutAt: settledAt,
-          payoutBatchId: batch.id,
-        },
-      });
+        await tx.driverPayoutBatchItem.createMany({
+          data: input.items.map((item) => ({
+            payoutBatchId: batch.id,
+            driverId: item.driverId,
+            amount: item.amount,
+            tripsCount: item.tripsCount,
+          })),
+        });
 
-      const fullBatch = await tx.driverPayoutBatch.findUnique({
-        where: { id: batch.id },
-        include: {
-          items: {
-            include: {
-              driver: {
-                select: driverNameSelect,
+        const settledAt = new Date();
+        const claimed = await tx.tripCommercial.updateMany({
+          where: {
+            tripId: { in: input.tripIds },
+            payoutBatchId: null,
+          },
+          data: {
+            payoutStatus: 'SETTLED',
+            settledPayoutAt: settledAt,
+            payoutBatchId: batch.id,
+          },
+        });
+
+        if (claimed.count !== input.tripIds.length) {
+          throw new ConflictError('Driver earnings were already settled. Refresh and try again.');
+        }
+
+        const fullBatch = await tx.driverPayoutBatch.findUnique({
+          where: { id: batch.id },
+          include: {
+            items: {
+              include: {
+                driver: {
+                  select: driverNameSelect,
+                },
               },
             },
-          },
-          tripCommercials: {
-            select: {
-              tripId: true,
-              walletCreditAmount: true,
-              trip: {
-                select: {
-                  id: true,
-                  code: true,
-                  driverId: true,
+            tripCommercials: {
+              select: {
+                tripId: true,
+                walletCreditAmount: true,
+                trip: {
+                  select: {
+                    id: true,
+                    code: true,
+                    driverId: true,
+                  },
                 },
               },
             },
           },
-        },
-      });
+        });
 
-      return this.mapPayoutBatch(fullBatch);
-    });
+        return this.mapPayoutBatch(fullBatch);
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError &&
+          (error.code === 'P2034' || error.code === 'P2002')) {
+        // A simultaneous request using the same key may have committed first.
+        const existing = await this.findPayoutBatchByIdempotencyKey(input.idempotencyKey);
+        if (existing) return existing;
+        throw new ConflictError('Payout settlement conflicted with another request. Refresh and try again.');
+      }
+      throw error;
+    }
   }
 
   public async findBankAccountByDriverId(driverId: string): Promise<AdminDriverBankAccountRecord | null> {

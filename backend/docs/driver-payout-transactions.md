@@ -1,11 +1,49 @@
 # Driver payout transactions
 
-Driver earnings are recorded in `TripCommercial.walletCreditAmount`. Settlement
-uses the existing endpoint:
+This guide describes the implemented driver earnings settlement API and its
+transaction guarantees. Settlement records a payout in the backend. It does not
+initiate a bank transfer or verify that a driver received money.
 
-`POST /api/v1/admin/drivers/payouts/settle`
+## Workflow
 
-Example body:
+1. An existing earnings workflow records `TripCommercial.walletCreditAmount`.
+2. An admin submits a settlement request for selected drivers or all drivers.
+3. The service discovers eligible earnings and calculates each driver's total in
+   integer cents.
+4. The repository rechecks the selected earnings and totals inside a serializable
+   database transaction.
+5. The transaction creates a payout batch, creates its driver items, links the
+   selected trips, and marks those trip payouts `SETTLED`.
+6. The API returns the recorded batch and its driver and trip details.
+
+The order payroll-freeze and split-payout endpoints are separate workflows. This
+endpoint discovers earnings from trip commercial records; it does not directly
+check an order's payroll-freeze flag.
+
+## Endpoint and authorization
+
+```http
+POST /api/v1/admin/drivers/payouts/settle
+Authorization: Bearer <ADMIN_ACCESS_TOKEN>
+Content-Type: application/json
+```
+
+The current default admin guard allows `SUPER_ADMIN`, `ADMIN`, `DISPATCHER`, and
+`FINANCE_ADMIN`. The backend derives the settling admin from the authenticated
+identity. Do not send an admin ID in the request body.
+
+## Request body
+
+| Field | Required | Rules |
+| --- | --- | --- |
+| `driverIds` | No | An array containing at least one valid driver UUID when provided. Omitted or `null` selects all eligible drivers. |
+| `idempotencyKey` | Yes | String, trimmed, 8–100 characters. Reuse for retries of the same operation. |
+| `notes` | No | String, trimmed, at most 1,000 characters; omitted, `null`, or empty becomes `null`. |
+
+Unknown body fields are rejected. Clients cannot supply amounts or select
+individual trip IDs. The backend calculates amounts from eligible earnings.
+
+Settle selected drivers:
 
 ```json
 {
@@ -15,25 +53,187 @@ Example body:
 }
 ```
 
-Omit `driverIds` to settle all eligible drivers. Eligible earnings have a positive
-wallet credit, no payout batch, and a `CREDITED`, `DECIDED_BY_ADMIN`, or null payout
-status, matching the existing settlement policy.
+Settle all eligible drivers:
 
-The backend creates a `DriverPayoutBatch` and one `DriverPayoutBatchItem` per driver,
-links the selected trips to that batch, and marks their payouts `SETTLED`. These
-writes run in one serializable database transaction and roll back together on
-failure. The repository rechecks the selected earnings, driver ownership, counts,
-and totals inside that transaction so stale discovery cannot create an incorrect
-batch. Competing settlements cannot claim the same trip successfully.
+```json
+{
+  "idempotencyKey": "all-driver-payouts-2026-10-29-001"
+}
+```
 
-Repeating a completed request with its idempotency key returns the existing batch.
-A database uniqueness or serialization conflict also checks for a completed batch
-with the same key before returning HTTP 409. Otherwise, refresh pending earnings
-and retry the request. Reuse a key only for the same settlement operation.
+An empty `driverIds` array is invalid. There is no date-range filter on this API.
+All eligible earnings belonging to the selected drivers are considered.
 
-This endpoint records settlement; it does not initiate a bank transfer or verify
-receipt of money. Payment-provider integration requires a separate workflow.
+Example command, using an existing admin access token:
 
-No database migration is required for this change. Repository tests exercise the
-validation and conflict handling through Prisma test doubles; they do not replace
-a concurrent PostgreSQL integration test.
+```bash
+curl --request POST "${API_BASE_URL}/api/v1/admin/drivers/payouts/settle" \
+  --header "Authorization: Bearer ${ADMIN_ACCESS_TOKEN}" \
+  --header "Content-Type: application/json" \
+  --data '{"idempotencyKey":"all-driver-payouts-2026-10-29-001"}'
+```
+
+Set `API_BASE_URL` to the server origin without `/api/v1`.
+
+## Eligible earnings
+
+A trip commercial record must meet every condition:
+
+- `walletCreditAmount` is greater than zero.
+- `payoutBatchId` is `null`.
+- `payoutStatus` is `CREDITED`, `DECIDED_BY_ADMIN`, or `null`.
+- Its driver matches `driverIds` when that filter is supplied.
+
+The existing selection does not additionally filter trip status, bank account
+verification, or order payroll-freeze state. Bank verification is therefore not a
+prerequisite enforced by this endpoint.
+
+## Successful response
+
+New settlements and successful idempotent replays return HTTP 200. The following
+values are illustrative; UUIDs, codes, timestamps, and totals are generated or read
+by the backend.
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Driver wallet payout batch settled successfully",
+  "data": {
+    "id": "22222222-2222-4222-8222-222222222222",
+    "batchNumber": "PO-20261029-AB12",
+    "settledByAdminId": "33333333-3333-4333-8333-333333333333",
+    "totalAmount": 700,
+    "tripsCount": 1,
+    "driversCount": 1,
+    "idempotencyKey": "driver-payout-2026-10-29-001",
+    "notes": "Settlement recorded by finance",
+    "settledAt": "2026-10-29T10:00:00.000Z",
+    "createdAt": "2026-10-29T10:00:00.000Z",
+    "updatedAt": "2026-10-29T10:00:00.000Z",
+    "items": [
+      {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "payoutBatchId": "22222222-2222-4222-8222-222222222222",
+        "driverId": "11111111-1111-4111-8111-111111111111",
+        "driverCode": "DRV-001",
+        "driverName": "Example Driver",
+        "amount": 700,
+        "tripsCount": 1,
+        "createdAt": "2026-10-29T10:00:00.000Z"
+      }
+    ],
+    "trips": [
+      {
+        "id": "55555555-5555-4555-8555-555555555555",
+        "code": "TRIP-EXAMPLE-001",
+        "walletCreditAmount": 700,
+        "driverId": "11111111-1111-4111-8111-111111111111"
+      }
+    ]
+  },
+  "meta": {
+    "timestamp": "2026-10-29T10:00:00.000Z"
+  }
+}
+```
+
+Amounts are JSON numbers. Dates are ISO timestamp strings. `items` contains one
+entry per driver; `trips` identifies the earnings included in the batch. Driver
+name/code may be omitted when the associated metadata is unavailable. Response
+metadata includes `requestId` when supplied through the request header.
+
+## Errors and frontend handling
+
+| HTTP | Condition | Client action |
+| --- | --- | --- |
+| 400 | Invalid payload or no pending earnings | Correct the request or refresh the earnings view. |
+| 401 | Missing or invalid admin credentials | Sign in again. |
+| 403 | Role is not allowed | Show an access-denied message. |
+| 404 | A requested driver does not exist | Correct the selected driver IDs. |
+| 409 | Earnings changed, another settlement claimed them, or a database conflict occurred without a completed batch for the key | Refresh earnings, then retry the intended operation. |
+| 500 | Unexpected backend failure | Show a failure message; retain the key for a retry. |
+
+Example settlement conflict:
+
+```json
+{
+  "success": false,
+  "statusCode": 409,
+  "error": {
+    "code": "CONFLICT",
+    "message": "Driver earnings changed before settlement. Refresh and try again.",
+    "details": null
+  },
+  "timestamp": "2026-10-29T10:00:00.000Z"
+}
+```
+
+Disable repeated submissions while a request is pending. Preserve the idempotency
+key when the response is lost or a request times out. A successful API response
+means settlement was recorded; use wording such as “Settlement recorded” rather
+than claiming a bank transfer succeeded.
+
+## Idempotency and concurrent requests
+
+The service first checks for an existing batch with the trimmed idempotency key.
+If found, it returns that batch before discovering earnings. Keys are unique
+across payout batches and are not scoped to an individual admin.
+
+The existing implementation does not compare a replay's body with the original
+body. Reusing a completed key with different driver IDs still returns the original
+batch. Use a new key for a new settlement operation.
+
+The repository uses PostgreSQL serializable isolation and checks:
+
+- All requested trips remain eligible.
+- Each driver still owns the earnings used in their item.
+- Trip and driver counts match the planned batch.
+- Per-driver amounts and the batch total match the current earnings.
+- Every selected trip was successfully claimed by the new batch.
+
+Any failed check aborts the transaction, rolling back batch, item, and trip writes.
+For Prisma uniqueness (`P2002`) or serialization (`P2034`) errors, the repository
+looks up the key again and returns a completed matching batch if one exists.
+Otherwise, it returns HTTP 409. There is no automatic transaction retry loop.
+
+Some overlapping requests may discover no pending earnings or fail revalidation
+before the database raises either of those Prisma errors. They can return 400 or
+409 even when another same-key request just succeeded. Retry the same operation
+with its existing key to retrieve a committed batch.
+
+## Persistence and deployment
+
+| Record | Purpose |
+| --- | --- |
+| `TripCommercial` | Earnings amount, payout status, settlement time, and batch link for a trip. |
+| `DriverPayoutBatch` | Settlement reference, admin, idempotency key, aggregate amounts/counts, notes, and timestamps. |
+| `DriverPayoutBatchItem` | Amount and trip count for each driver in a batch. |
+
+This change reuses existing models and requires no database migration or new
+environment variables. It does not add payment-provider integration, payslips,
+salary calculations, tax deductions, or a settlement reversal API.
+
+## Verification
+
+Run the focused suites from `backend/`:
+
+```bash
+npm test -- tests/unit/admin-drivers.payout-settlement.repository.test.ts tests/unit/admin-drivers.payout-settlement.service.test.ts tests/integration/admin-drivers.payout-settlement.routes.test.ts tests/integration/admin-drivers.payout-settlement.adversarial.test.ts
+npm run lint
+npm run build
+```
+
+The implementation was checked with 118 passing focused tests, a successful build,
+and successful TypeScript checks. The repository tests use Prisma test doubles;
+the route suites use an in-memory repository. Concurrent transactions against a
+real PostgreSQL instance have not been verified by these suites.
+
+## Implementation references
+
+- Route: `src/modules/admin-drivers/routes/admin-drivers.routes.ts`
+- Validation: `src/modules/admin-drivers/validations/admin-drivers.validation.ts`
+- Controller: `src/modules/admin-drivers/controllers/admin-drivers.controller.ts`
+- Service: `src/modules/admin-drivers/services/admin-drivers.service.ts`
+- Repository: `src/modules/admin-drivers/repositories/admin-drivers.repository.ts`
+- Models: `prisma/schema.prisma`

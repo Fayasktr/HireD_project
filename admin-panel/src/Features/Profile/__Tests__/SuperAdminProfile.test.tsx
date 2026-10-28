@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -90,7 +90,7 @@ describe('Super Admin Profile & Configuration Suite', () => {
     await user.click(screen.getByText('Profile'))
 
     await waitFor(() => {
-      expect(screen.getByText('Available Operating Locations')).toBeInTheDocument()
+      expect(screen.getByText(/Available Operating (Locations|Zones)/i)).toBeInTheDocument()
       expect(screen.getByText('HireD Point of Contact Configuration')).toBeInTheDocument()
     })
   })
@@ -137,7 +137,7 @@ describe('Super Admin Profile & Configuration Suite', () => {
 
     // Filter using search box
     const user = userEvent.setup()
-    const searchInput = screen.getByPlaceholderText('Search by city, region, or hub...')
+    const searchInput = screen.getByPlaceholderText(/Search by (city|zone), region, or (hub|address)\.\.\./i)
     await user.type(searchInput, 'Calicut')
 
     expect(screen.getByText('Kozhikode (Calicut)')).toBeInTheDocument()
@@ -161,21 +161,18 @@ describe('Super Admin Profile & Configuration Suite', () => {
     const user = userEvent.setup()
 
     await waitFor(() => {
-      expect(screen.getByText('Add Operating Location')).toBeInTheDocument()
+      expect(screen.getByText('Add Operating Zone')).toBeInTheDocument()
     })
 
-    await user.click(screen.getByText('Add Operating Location'))
+    await user.click(screen.getByText('Add Operating Zone'))
 
-    expect(screen.getByRole('heading', { name: 'Add Operating Location' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Add Operating Zone' })).toBeInTheDocument()
 
-    // Fill the location form
-    await user.type(screen.getByLabelText(/Place \/ City Name/i), 'Kannur')
-    await user.type(screen.getByLabelText(/State \/ Administrative Region/i), 'Kerala - North Zone')
-    await user.type(screen.getByLabelText(/Central Hub \/ Dispatch Office Address/i), 'Kannur Airport Logistics Park, Mattannur')
-    await user.clear(screen.getByLabelText(/Operating Radius/i))
-    await user.type(screen.getByLabelText(/Operating Radius/i), '40')
+    // Fill the zone form (Zone Area, optional Zonal Office Address, regional contact, status)
+    await user.type(screen.getByLabelText(/Zone Area/i), 'Kannur')
+    await user.type(screen.getByLabelText(/Zonal Office Address/i), 'Kannur Airport Logistics Park, Mattannur')
 
-    await user.click(screen.getByRole('button', { name: 'Create Location' }))
+    await user.click(screen.getByRole('button', { name: 'Create Zone' }))
 
     await waitFor(() => {
       expect(screen.getByText('Kannur')).toBeInTheDocument()
@@ -205,9 +202,9 @@ describe('Super Admin Profile & Configuration Suite', () => {
 
     await user.click(screen.getByLabelText('Edit Kochi (Cochin)'))
 
-    expect(screen.getByRole('heading', { name: 'Edit Operating Location' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Edit Operating Zone' })).toBeInTheDocument()
 
-    const nameInput = screen.getByLabelText(/Place \/ City Name/i)
+    const nameInput = screen.getByLabelText(/Zone Area/i)
     await user.clear(nameInput)
     await user.type(nameInput, 'Kochi Greater Metro Hub')
 
@@ -241,11 +238,11 @@ describe('Super Admin Profile & Configuration Suite', () => {
     await user.click(screen.getByLabelText('Delete Thrissur'))
 
     // Confirmation dialog opens
-    expect(screen.getByRole('heading', { name: 'Delete Operating Location' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Delete Operating Zone' })).toBeInTheDocument()
     expect(screen.getByText(/Are you sure you want to remove/i)).toBeInTheDocument()
 
     // Confirm deletion
-    const confirmButton = screen.getByRole('button', { name: 'Delete Location' })
+    const confirmButton = screen.getByRole('button', { name: 'Delete Zone' })
     await user.click(confirmButton)
 
     await waitFor(() => {
@@ -269,17 +266,18 @@ describe('Super Admin Profile & Configuration Suite', () => {
 
     const user = userEvent.setup()
 
-    // Wait until POC data is loaded and verify initially disabled/read-only
+    // Wait until POC data is loaded and verify initially displayed as key-value overview with Edit Configuration button
     await waitFor(() => {
-      expect(screen.getByDisplayValue('support@hired.com')).toBeInTheDocument()
-      expect(screen.getByLabelText(/Support Email/i)).toBeDisabled()
-      expect(screen.getByRole('button', { name: /Edit Configuration/i })).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /Reset/i })).not.toBeInTheDocument()
-      expect(screen.queryByText(/Last updated/i)).not.toBeInTheDocument()
+      const pocCard = screen.getByTestId('point-of-contact-card')
+      expect(within(pocCard).getByText('support@hired.com')).toBeInTheDocument()
+      expect(within(pocCard).getByRole('button', { name: /Edit Configuration/i })).toBeInTheDocument()
+      expect(within(pocCard).queryByRole('button', { name: /Reset/i })).not.toBeInTheDocument()
+      expect(within(pocCard).queryByText(/Last updated/i)).not.toBeInTheDocument()
     })
 
-    // Click "Edit Configuration" to enable fields
-    await user.click(screen.getByRole('button', { name: /Edit Configuration/i }))
+    // Click "Edit Configuration" on the top right to switch to editable form
+    const pocCard = screen.getByTestId('point-of-contact-card')
+    await user.click(within(pocCard).getByRole('button', { name: /Edit Configuration/i }))
 
     const emailInput = screen.getByLabelText(/Support Email/i)
     const phoneInput = screen.getByLabelText(/Primary Phone/i)
@@ -300,12 +298,12 @@ describe('Super Admin Profile & Configuration Suite', () => {
     await user.click(saveButton)
 
     await waitFor(() => {
-      expect(screen.getByDisplayValue('operations.support@hired.com')).toBeInTheDocument()
-      expect(screen.getByDisplayValue('+919988776655')).toBeInTheDocument()
-      expect(screen.getByDisplayValue('+919876501234')).toBeInTheDocument()
-      // Form returns to non-editable mode with Edit Configuration button
-      expect(screen.getByRole('button', { name: /Edit Configuration/i })).toBeInTheDocument()
-      expect(screen.getByLabelText(/Support Email/i)).toBeDisabled()
+      const updatedCard = screen.getByTestId('point-of-contact-card')
+      expect(within(updatedCard).getByText('operations.support@hired.com')).toBeInTheDocument()
+      expect(within(updatedCard).getByText('+919988776655')).toBeInTheDocument()
+      expect(within(updatedCard).getByText('+919876501234')).toBeInTheDocument()
+      // View returns to key-value overview mode with Edit Configuration button
+      expect(within(updatedCard).getByRole('button', { name: /Edit Configuration/i })).toBeInTheDocument()
     })
   })
 
@@ -327,12 +325,14 @@ describe('Super Admin Profile & Configuration Suite', () => {
 
     // Wait until POC data is loaded
     await waitFor(() => {
-      expect(screen.getByDisplayValue('support@hired.com')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /Edit Configuration/i })).toBeInTheDocument()
+      const pocCard = screen.getByTestId('point-of-contact-card')
+      expect(within(pocCard).getByText('support@hired.com')).toBeInTheDocument()
+      expect(within(pocCard).getByRole('button', { name: /Edit Configuration/i })).toBeInTheDocument()
     })
 
     // Enable editing
-    await user.click(screen.getByRole('button', { name: /Edit Configuration/i }))
+    const pocCard = screen.getByTestId('point-of-contact-card')
+    await user.click(within(pocCard).getByRole('button', { name: /Edit Configuration/i }))
 
     const emailInput = screen.getByLabelText(/Support Email/i)
     await user.clear(emailInput)

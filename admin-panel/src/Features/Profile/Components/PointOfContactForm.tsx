@@ -24,7 +24,7 @@ interface PointOfContactFormContentProps {
 const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ contact }) => {
   const updateMutation = useUpdatePointOfContactMutation()
 
-  // Track editing state: initially non-editable (saved/grayed out)
+  // Track editing state: default is saved key-value view
   const [isEditing, setIsEditing] = useState(false)
 
   const [email, setEmail] = useState(contact.email || '')
@@ -111,148 +111,251 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
     }
   }
 
-  const inputClass = cn(
-    'pl-10 rounded-xl transition-all',
-    !isEditing
-      ? 'bg-slate-100/80 border-slate-200 text-slate-700 cursor-not-allowed select-none'
-      : 'bg-white border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#6F2794]/20'
-  )
+  const contactItems = [
+    {
+      id: 'email',
+      label: 'Support Email',
+      value: contact.email,
+      icon: Mail,
+      required: true,
+    },
+    {
+      id: 'primary-phone',
+      label: 'Primary Phone',
+      value: contact.primaryPhone,
+      icon: Phone,
+      required: true,
+    },
+    {
+      id: 'secondary-phone',
+      label: 'Secondary Phone',
+      value: contact.secondaryPhone,
+      icon: Phone,
+    },
+    {
+      id: 'whatsapp',
+      label: 'WhatsApp Number',
+      value: contact.whatsappNumber,
+      icon: MessageSquare,
+      required: true,
+    },
+    {
+      id: 'emergency',
+      label: 'Emergency Hotline',
+      value: contact.emergencyHotline,
+      icon: ShieldAlert,
+      isEmergency: true,
+    },
+  ]
+
+  const inputClass =
+    'pl-10 rounded-xl bg-surface border-border text-foreground placeholder:text-foreground-muted/60 focus:border-primary focus:ring-2 focus:ring-[#6F2794]/20 transition-all'
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Support Email */}
+    <div className="space-y-6">
+      {/* Header with Title and Top-Right Action */}
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div>
-          <label htmlFor="poc-email" className="block text-xs font-semibold text-foreground mb-1.5">
-            Support Email <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
-            <Input
-              id="poc-email"
-              type="email"
-              placeholder="e.g. support@hired.com"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value)
-                if (errors.email) setErrors((prev) => ({ ...prev, email: '' }))
-              }}
-              disabled={!isEditing || updateMutation.isPending}
-              className={inputClass}
-            />
-          </div>
-          {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email}</p>}
+          <h2 className="text-base sm:text-lg font-bold text-foreground">
+            HireD Point of Contact Configuration
+          </h2>
+          <p className="text-xs text-foreground-muted mt-1">
+            Official communication channels shown to drivers and corporate partners for live dispatch and help.
+          </p>
         </div>
 
-        {/* Primary Phone */}
-        <div>
-          <label htmlFor="poc-primary-phone" className="block text-xs font-semibold text-foreground mb-1.5">
-            Primary Phone <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
-            <Input
-              id="poc-primary-phone"
-              type="tel"
-              placeholder="e.g. +91 98470 12345"
-              value={primaryPhone}
-              onChange={(e) => {
-                setPrimaryPhone(e.target.value)
-                if (errors.primaryPhone) setErrors((prev) => ({ ...prev, primaryPhone: '' }))
-              }}
-              disabled={!isEditing || updateMutation.isPending}
-              className={inputClass}
-            />
-          </div>
-          {errors.primaryPhone && <p className="text-xs text-red-500 mt-1">{errors.primaryPhone}</p>}
-        </div>
-
-        {/* Secondary Phone */}
-        <div>
-          <label htmlFor="poc-secondary-phone" className="block text-xs font-semibold text-foreground mb-1.5">
-            Secondary Phone
-          </label>
-          <div className="relative">
-            <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
-            <Input
-              id="poc-secondary-phone"
-              type="tel"
-              placeholder="e.g. +91 484 298 7654"
-              value={secondaryPhone}
-              onChange={(e) => {
-                setSecondaryPhone(e.target.value)
-                if (errors.secondaryPhone) setErrors((prev) => ({ ...prev, secondaryPhone: '' }))
-              }}
-              disabled={!isEditing || updateMutation.isPending}
-              className={inputClass}
-            />
-          </div>
-          {errors.secondaryPhone && (
-            <p className="text-xs text-red-500 mt-1">{errors.secondaryPhone}</p>
-          )}
-        </div>
-
-        {/* WhatsApp Number */}
-        <div>
-          <label htmlFor="poc-whatsapp" className="block text-xs font-semibold text-foreground mb-1.5">
-            WhatsApp Number <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <MessageSquare className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
-            <Input
-              id="poc-whatsapp"
-              type="tel"
-              placeholder="e.g. +91 98470 12345"
-              value={whatsappNumber}
-              onChange={(e) => {
-                setWhatsappNumber(e.target.value)
-                if (errors.whatsappNumber) setErrors((prev) => ({ ...prev, whatsappNumber: '' }))
-              }}
-              disabled={!isEditing || updateMutation.isPending}
-              className={inputClass}
-            />
-          </div>
-          {errors.whatsappNumber && (
-            <p className="text-xs text-red-500 mt-1">{errors.whatsappNumber}</p>
-          )}
-        </div>
-
-        {/* Emergency Hotline */}
-        <div>
-          <label htmlFor="poc-emergency" className="block text-xs font-semibold text-foreground mb-1.5">
-            Emergency Hotline
-          </label>
-          <div className="relative">
-            <ShieldAlert className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
-            <Input
-              id="poc-emergency"
-              type="tel"
-              placeholder="e.g. +91 98470 99999"
-              value={emergencyHotline}
-              onChange={(e) => {
-                setEmergencyHotline(e.target.value)
-                if (errors.emergencyHotline) setErrors((prev) => ({ ...prev, emergencyHotline: '' }))
-              }}
-              disabled={!isEditing || updateMutation.isPending}
-              className={inputClass}
-            />
-          </div>
-          {errors.emergencyHotline && (
-            <p className="text-xs text-red-500 mt-1">{errors.emergencyHotline}</p>
-          )}
-        </div>
+        {!isEditing && (
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={() => setIsEditing(true)}
+            className="shrink-0 rounded-xl font-semibold px-4 gap-1.5 self-start cursor-pointer"
+          >
+            <Pencil className="w-4 h-4" />
+            Edit Configuration
+          </Button>
+        )}
       </div>
 
-      {/* Footer Actions */}
-      <div className="flex items-center justify-end gap-3 pt-5 border-t border-border">
-        {isEditing ? (
-          <>
+      {!isEditing ? (
+        /* Saved Key-Value Grid View */
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {contactItems.map((item) => {
+            const Icon = item.icon
+            return (
+              <div
+                key={item.id}
+                className={cn(
+                  'bg-surface-muted/30 hover:bg-surface-muted/50 transition-colors rounded-2xl p-4 border border-border/70 flex items-start gap-3.5',
+                  item.isEmergency && 'border-amber-500/20 bg-amber-500/[0.02]'
+                )}
+              >
+                <div
+                  className={cn(
+                    'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5',
+                    item.isEmergency
+                      ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                      : 'bg-primary/10 text-primary'
+                  )}
+                >
+                  <Icon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground-muted">
+                      {item.label}
+                    </span>
+                    {item.required && (
+                      <span className="text-red-500 text-xs font-bold leading-none">*</span>
+                    )}
+                  </div>
+                  <p className="text-sm font-semibold text-foreground mt-1 break-all select-all">
+                    {item.value || (
+                      <span className="text-foreground-muted/60 font-normal italic">
+                        Not configured
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        /* Editable Form View */
+        <form onSubmit={handleSubmit} noValidate className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+            {/* Support Email */}
+            <div>
+              <label htmlFor="poc-email" className="block text-xs font-semibold text-foreground mb-1.5">
+                Support Email <span className="text-red-500">*</span>
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
+                <Input
+                  id="poc-email"
+                  type="email"
+                  placeholder="e.g. support@hired.com"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    if (errors.email) setErrors((prev) => ({ ...prev, email: '' }))
+                  }}
+                  disabled={updateMutation.isPending}
+                  className={inputClass}
+                />
+              </div>
+              {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email}</p>}
+            </div>
+
+            {/* Primary Phone */}
+            <div>
+              <label htmlFor="poc-primary-phone" className="block text-xs font-semibold text-foreground mb-1.5">
+                Primary Phone <span className="text-red-500">*</span>
+              </label>
+              <div className="relative">
+                <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
+                <Input
+                  id="poc-primary-phone"
+                  type="tel"
+                  placeholder="e.g. +91 98470 12345"
+                  value={primaryPhone}
+                  onChange={(e) => {
+                    setPrimaryPhone(e.target.value)
+                    if (errors.primaryPhone) setErrors((prev) => ({ ...prev, primaryPhone: '' }))
+                  }}
+                  disabled={updateMutation.isPending}
+                  className={inputClass}
+                />
+              </div>
+              {errors.primaryPhone && <p className="text-xs text-red-500 mt-1">{errors.primaryPhone}</p>}
+            </div>
+
+            {/* Secondary Phone */}
+            <div>
+              <label htmlFor="poc-secondary-phone" className="block text-xs font-semibold text-foreground mb-1.5">
+                Secondary Phone
+              </label>
+              <div className="relative">
+                <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
+                <Input
+                  id="poc-secondary-phone"
+                  type="tel"
+                  placeholder="e.g. +91 484 298 7654"
+                  value={secondaryPhone}
+                  onChange={(e) => {
+                    setSecondaryPhone(e.target.value)
+                    if (errors.secondaryPhone) setErrors((prev) => ({ ...prev, secondaryPhone: '' }))
+                  }}
+                  disabled={updateMutation.isPending}
+                  className={inputClass}
+                />
+              </div>
+              {errors.secondaryPhone && (
+                <p className="text-xs text-red-500 mt-1">{errors.secondaryPhone}</p>
+              )}
+            </div>
+
+            {/* WhatsApp Number */}
+            <div>
+              <label htmlFor="poc-whatsapp" className="block text-xs font-semibold text-foreground mb-1.5">
+                WhatsApp Number <span className="text-red-500">*</span>
+              </label>
+              <div className="relative">
+                <MessageSquare className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
+                <Input
+                  id="poc-whatsapp"
+                  type="tel"
+                  placeholder="e.g. +91 98470 12345"
+                  value={whatsappNumber}
+                  onChange={(e) => {
+                    setWhatsappNumber(e.target.value)
+                    if (errors.whatsappNumber) setErrors((prev) => ({ ...prev, whatsappNumber: '' }))
+                  }}
+                  disabled={updateMutation.isPending}
+                  className={inputClass}
+                />
+              </div>
+              {errors.whatsappNumber && (
+                <p className="text-xs text-red-500 mt-1">{errors.whatsappNumber}</p>
+              )}
+            </div>
+
+            {/* Emergency Hotline */}
+            <div>
+              <label htmlFor="poc-emergency" className="block text-xs font-semibold text-foreground mb-1.5">
+                Emergency Hotline
+              </label>
+              <div className="relative">
+                <ShieldAlert className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
+                <Input
+                  id="poc-emergency"
+                  type="tel"
+                  placeholder="e.g. +91 98470 99999"
+                  value={emergencyHotline}
+                  onChange={(e) => {
+                    setEmergencyHotline(e.target.value)
+                    if (errors.emergencyHotline) setErrors((prev) => ({ ...prev, emergencyHotline: '' }))
+                  }}
+                  disabled={updateMutation.isPending}
+                  className={inputClass}
+                />
+              </div>
+              {errors.emergencyHotline && (
+                <p className="text-xs text-red-500 mt-1">{errors.emergencyHotline}</p>
+              )}
+            </div>
+          </div>
+
+          {/* Footer Actions */}
+          <div className="flex items-center justify-end gap-3 pt-5 border-t border-border">
             <Button
               type="button"
               variant="secondary"
               onClick={handleCancel}
               disabled={updateMutation.isPending}
-              className="rounded-xl px-4"
+              className="rounded-xl px-4 cursor-pointer"
             >
               Cancel
             </Button>
@@ -260,25 +363,15 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
               type="submit"
               variant="primary"
               loading={updateMutation.isPending}
-              className="rounded-xl font-semibold px-5"
+              className="rounded-xl font-semibold px-5 cursor-pointer"
             >
               <Save className="w-4 h-4 mr-1.5" />
               Save Configuration
             </Button>
-          </>
-        ) : (
-          <Button
-            type="button"
-            variant="primary"
-            onClick={() => setIsEditing(true)}
-            className="rounded-xl font-semibold px-5"
-          >
-            <Pencil className="w-4 h-4 mr-1.5" />
-            Edit Configuration
-          </Button>
-        )}
-      </div>
-    </form>
+          </div>
+        </form>
+      )}
+    </div>
   )
 }
 
@@ -286,21 +379,23 @@ export const PointOfContactForm: React.FC = () => {
   const { data: contact, isLoading } = usePointOfContactQuery()
 
   return (
-    <div className="bg-surface border border-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-      <div>
-        <div className="flex items-center gap-2">
-          <h2 className="text-lg font-bold text-foreground">
-            HireD Point of Contact Configuration
-          </h2>
-        </div>
-        <p className="text-xs text-foreground-muted mt-1">
-          Official communication channels shown to drivers and corporate partners for live dispatch and help.
-        </p>
-      </div>
-
+    <div
+      data-testid="point-of-contact-card"
+      className="bg-surface border border-border rounded-2xl p-4 sm:p-6 shadow-sm"
+    >
       {isLoading || !contact ? (
-        <div className="py-8 text-center text-sm text-foreground-muted">
-          Loading contact configuration...
+        <div className="space-y-4">
+          <div>
+            <h2 className="text-base sm:text-lg font-bold text-foreground">
+              HireD Point of Contact Configuration
+            </h2>
+            <p className="text-xs text-foreground-muted mt-1">
+              Official communication channels shown to drivers and corporate partners for live dispatch and help.
+            </p>
+          </div>
+          <div className="py-8 text-center text-sm text-foreground-muted">
+            Loading contact configuration...
+          </div>
         </div>
       ) : (
         <PointOfContactFormContent

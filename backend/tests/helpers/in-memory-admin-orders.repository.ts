@@ -67,7 +67,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     fullName: string;
     phone: string;
     status: string;
-    district?: string | null;
+    zone?: string | null;
     locality?: string | null;
     vehicleType?: string | null;
     vehicleNumber?: string | null;
@@ -135,7 +135,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     fullName: string;
     phone: string;
     status: string;
-    district?: string | null;
+    zone?: string | null;
     locality?: string | null;
     vehicleType?: string | null;
     vehicleNumber?: string | null;
@@ -733,7 +733,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         driverCode: driver.driverCode,
         fullName: driver.fullName,
         phone: driver.phone,
-        district: driver.district ?? null,
+        zone: driver.zone ?? null,
         locality: driver.locality ?? null,
         vehicleType: driver.vehicleType ?? null,
         vehicleNumber: driver.vehicleNumber ?? null,

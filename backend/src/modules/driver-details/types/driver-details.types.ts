@@ -5,6 +5,11 @@ import {
   DriverDocumentSide,
 } from '../../../shared/driver-documents/index.js';
 import {
+  DriverBankFieldRejectionReasons,
+  DriverBankRejectedField,
+  DriverBankVerificationStatus,
+} from '../../../shared/driver-bank/index.js';
+import {
   DriverFuelCapability,
   DriverGearCapability,
   DriverVehicleCapability,
@@ -18,7 +23,7 @@ export interface DriverDetailsRecord {
   emailVerified: boolean;
   phone: string;
   status: 'PENDING_ONBOARDING' | 'PENDING_REVIEW' | 'ACTIVE' | 'SUSPENDED';
-  district: string | null;
+  zone: string | null;
   pincode: string | null;
   locality: string | null;
   vehicleTypes: DriverVehicleCapability[];
@@ -27,6 +32,10 @@ export interface DriverDetailsRecord {
   bankAccountHolderName: string | null;
   bankAccountNumber: string | null;
   bankIfscCode: string | null;
+  bankVerificationStatus: DriverBankVerificationStatus | null;
+  bankRejectedFields: DriverBankRejectedField[];
+  bankRejectionReason: string | null;
+  bankFieldRejectionReasons: DriverBankFieldRejectionReasons | null;
   profileImageObjectKey: string | null;
   profileImageUrl: string | null;
   createdAt: Date;
@@ -48,7 +57,7 @@ export type DriverPersonalInfo = Pick<
 >;
 
 export interface DriverVehicleInfo {
-  location: Pick<DriverDetailsRecord, 'district' | 'pincode' | 'locality'>;
+  location: Pick<DriverDetailsRecord, 'zone' | 'pincode' | 'locality'>;
   vehicle: Pick<DriverDetailsRecord, 'vehicleTypes' | 'fuelTypes' | 'gearTypes'>;
 }
 
@@ -57,12 +66,26 @@ export interface DriverBankDetails {
   accountNumberMasked: string;
   ifscCode: string;
   passbookImageUrl: string | null;
+  verificationStatus: DriverBankVerificationStatus;
+  rejectedFields: DriverBankRejectedField[];
+  rejectionReason: string | null;
+  fieldRejectionReasons: DriverBankFieldRejectionReasons | null;
 }
 
 export interface UpdateDriverBankDetailsDto {
   accountHolderName: string;
   accountNumber: string;
   ifscCode: string;
+}
+
+export interface UpdateDriverBankDetailsPersistence {
+  accountHolderName: string;
+  accountNumber: string;
+  ifscCode: string;
+  verificationStatus?: DriverBankVerificationStatus;
+  rejectedFields?: DriverBankRejectedField[];
+  rejectionReason?: string | null;
+  fieldRejectionReasons?: DriverBankFieldRejectionReasons | null;
 }
 
 export interface RequestProfilePictureUploadDto {

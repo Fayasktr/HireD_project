@@ -159,21 +159,21 @@ void main() {
     test('trims fields and omits empty locality', () async {
       final result = await useCase(
         const OperatingLocation(
-          district: ' Ernakulam ',
+          zone: ' Ernakulam ',
           pincode: '682030',
           locality: '  ',
         ),
       );
 
       expect(result.isRight(), isTrue);
-      expect(repository.lastLocation?.district, 'Ernakulam');
+      expect(repository.lastLocation?.zone, 'Ernakulam');
       expect(repository.lastLocation?.locality, isNull);
     });
 
     test('rejects non-six-digit pincode', () async {
       final result = await useCase(
         const OperatingLocation(
-          district: 'Ernakulam',
+          zone: 'Ernakulam',
           pincode: '68203',
         ),
       );

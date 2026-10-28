@@ -17,6 +17,9 @@ import { Button } from '@/Components/Ui/Button'
 import { SuspendDriverModal } from './SuspendDriverModal'
 import { ReactivateDriverModal } from './ReactivateDriverModal'
 import { DocumentViewerModal } from './DocumentViewerModal'
+import { useDriverBankDetails, useReviewDriverBank } from '../Hooks/UseDriverQueries'
+import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import type { Driver, DriverDocumentItem } from '../Types'
 
 interface DriverDetailDrawerProps {
@@ -38,9 +41,15 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
   const [viewingDoc, setViewingDoc] = useState<DriverDocumentItem | null>(null)
   const [isDocModalOpen, setIsDocModalOpen] = useState(false)
 
+  const { data: bankDetails } = useDriverBankDetails(driver?.id || '', {
+    enabled: isOpen && Boolean(driver?.id),
+  })
+  const reviewBankMutation = useReviewDriverBank()
+
   if (!isOpen || !driver) return null
 
   const isSuspended = driver.status === 'SUSPENDED'
+  const bankVerificationStatus = bankDetails?.verificationStatus
 
   const displayName =
     driver.fullName ||
@@ -205,24 +214,82 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                 <div className="p-4 bg-surface rounded-xl border border-border grid grid-cols-2 gap-4 text-xs">
                   <div>
                     <span className="text-text-muted">Bank Account Name:</span>
-                    <p className="font-medium text-text mt-0.5">{driver.bankAccountName || displayName}</p>
+                    <p className="font-medium text-text mt-0.5">
+                      {bankDetails?.accountHolderName || driver.bankAccountName || displayName}
+                    </p>
                   </div>
                   <div>
                     <span className="text-text-muted">Account Number:</span>
                     <p className="font-mono font-bold text-text mt-0.5">
-                      {typeof driver.bankAccountNumber === 'string' && driver.bankAccountNumber.length > 0
-                        ? `•••• •••• ${driver.bankAccountNumber.slice(-4)}`
-                        : 'Not provided'}
+                      {bankDetails?.accountNumber ||
+                        (typeof driver.bankAccountNumber === 'string' &&
+                        driver.bankAccountNumber.length > 0
+                          ? `•••• •••• ${driver.bankAccountNumber.slice(-4)}`
+                          : 'Not provided')}
                     </p>
                   </div>
                   <div>
                     <span className="text-text-muted">IFSC Code:</span>
-                    <p className="font-mono font-medium text-text mt-0.5">{driver.bankIfscCode || 'Not provided'}</p>
+                    <p className="font-mono font-medium text-text mt-0.5">
+                      {bankDetails?.ifscCode || driver.bankIfscCode || 'Not provided'}
+                    </p>
                   </div>
                   <div>
-                    <span className="text-text-muted">UPI ID:</span>
-                    <p className="font-mono text-text font-medium mt-0.5">{driver.upiId || 'Not provided'}</p>
+                    <span className="text-text-muted">Bank verification:</span>
+                    <p className="font-medium text-text mt-0.5">
+                      {(bankVerificationStatus || 'PENDING_REVIEW').replace(/_/g, ' ')}
+                    </p>
+                    {bankDetails?.passbookDocumentStatus && (
+                      <p className="text-[11px] text-text-muted mt-0.5">
+                        Passbook:{' '}
+                        {String(bankDetails.passbookDocumentStatus).replace(/_/g, ' ')}
+                      </p>
+                    )}
                   </div>
+                  {bankVerificationStatus &&
+                    bankVerificationStatus !== 'APPROVED' &&
+                    bankVerificationStatus !== 'UNDER_REVIEW' && (
+                      <div className="col-span-2 flex flex-wrap gap-2 pt-1">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={reviewBankMutation.isPending}
+                          onClick={async () => {
+                            try {
+                              await reviewBankMutation.mutateAsync({
+                                driverId: driver.id,
+                                payload: { status: 'UNDER_REVIEW' },
+                              })
+                              toast.success('Bank review started')
+                              onSuccess?.()
+                            } catch (err) {
+                              toast.error(getApiErrorMessage(err, 'Could not start bank review'))
+                            }
+                          }}
+                        >
+                          Start review
+                        </Button>
+                        <Button
+                          size="sm"
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                          disabled={reviewBankMutation.isPending}
+                          onClick={async () => {
+                            try {
+                              await reviewBankMutation.mutateAsync({
+                                driverId: driver.id,
+                                payload: { status: 'APPROVED' },
+                              })
+                              toast.success('Bank details approved')
+                              onSuccess?.()
+                            } catch (err) {
+                              toast.error(getApiErrorMessage(err, 'Could not approve bank details'))
+                            }
+                          }}
+                        >
+                          Approve bank
+                        </Button>
+                      </div>
+                    )}
                 </div>
               </div>
             </div>

@@ -5,6 +5,7 @@ import 'package:driver_app/features/onboardings/presentation/widgets/image_sourc
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/controllers/bank_details_controller.dart';
 import 'package:driver_app/features/profile/presentation/controllers/profile_load_phase.dart';
+import 'package:driver_app/features/profile/presentation/widgets/bank_details_readonly_section.dart';
 import 'package:driver_app/features/profile/presentation/widgets/bank_passbook_section.dart';
 import 'package:driver_app/features/profile/presentation/widgets/bank_payout_form_section.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_state_views.dart';
@@ -12,7 +13,7 @@ import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:flutter/material.dart';
 
-/// Profile → Bank details (view + edit payout account / passbook).
+/// Profile → Bank details (read-only view; edit via Update CTA).
 class BankDetailsScreen extends StatefulWidget {
   const BankDetailsScreen({
     super.key,
@@ -64,6 +65,14 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
     if (widget.controller.phase == ProfileLoadPhase.loading) {
       _formSeeded = false;
     }
+    // Re-seed form when entering edit mode after a successful save/exit.
+    if (details != null &&
+        widget.controller.isEditing &&
+        _accountNumberController.text.isEmpty &&
+        _holderNameController.text != details.accountHolderName) {
+      _holderNameController.text = details.accountHolderName;
+      _ifscController.text = details.ifscCode;
+    }
     setState(() {});
   }
 
@@ -112,53 +121,128 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
     }
   }
 
+  bool _handleBack() {
+    if (widget.controller.isEditing) {
+      widget.controller.exitEditMode();
+      _accountNumberController.clear();
+      _confirmAccountNumberController.clear();
+      final details = widget.controller.details;
+      if (details != null) {
+        _holderNameController.text = details.accountHolderName;
+        _ifscController.text = details.ifscCode;
+      }
+      return false;
+    }
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
 
-    return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
-      appBar: AppBar(
-        title: Text(
-          ProfileStrings.bankDetailsTitle,
-          style: AppTextStyles.titleMedium(color: AppColors.onSurface),
-        ),
-        backgroundColor: AppColors.scaffoldBackground,
-      ),
-      body: switch (controller.phase) {
-        ProfileLoadPhase.initial ||
-        ProfileLoadPhase.loading =>
-          const ProfileLoadingView(),
-        ProfileLoadPhase.noInternet => ProfileErrorView(
-            title: ProfileStrings.errorNoInternetTitle,
-            body: ProfileStrings.errorNoInternetBody,
-            onRetry: controller.retry,
-          ),
-        ProfileLoadPhase.error => ProfileErrorView(
-            title: ProfileStrings.errorTitle,
-            body: controller.errorMessage ?? ProfileStrings.errorBody,
-            onRetry: controller.retry,
-          ),
-        ProfileLoadPhase.unauthorized => const ProfileErrorView(
-            title: ProfileStrings.unauthorizedTitle,
-            body: ProfileStrings.unauthorizedBody,
-          ),
-        ProfileLoadPhase.notFound => const ProfileErrorView(
-            title: ProfileStrings.bankNotFoundTitle,
-            body: ProfileStrings.bankNotFoundBody,
-          ),
-        ProfileLoadPhase.loaded => _LoadedBankDetailsEditor(
-            controller: controller,
-            holderNameController: _holderNameController,
-            accountNumberController: _accountNumberController,
-            confirmAccountNumberController: _confirmAccountNumberController,
-            ifscController: _ifscController,
-            onChanged: _syncFields,
-            onChangePassbook: _onChangePassbook,
-            onSaveAccount: _onSaveAccount,
-            onSavePassbook: _onSavePassbook,
-          ),
+    return PopScope(
+      canPop: !controller.isEditing,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBack();
       },
+      child: Scaffold(
+        backgroundColor: AppColors.scaffoldBackground,
+        appBar: AppBar(
+          title: Text(
+            ProfileStrings.bankDetailsTitle,
+            style: AppTextStyles.titleMedium(color: AppColors.onSurface),
+          ),
+          backgroundColor: AppColors.scaffoldBackground,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () {
+              if (_handleBack()) Navigator.of(context).maybePop();
+            },
+          ),
+        ),
+        body: switch (controller.phase) {
+          ProfileLoadPhase.initial ||
+          ProfileLoadPhase.loading =>
+            const ProfileLoadingView(),
+          ProfileLoadPhase.noInternet => ProfileErrorView(
+              title: ProfileStrings.errorNoInternetTitle,
+              body: ProfileStrings.errorNoInternetBody,
+              onRetry: controller.retry,
+            ),
+          ProfileLoadPhase.error => ProfileErrorView(
+              title: ProfileStrings.errorTitle,
+              body: controller.errorMessage ?? ProfileStrings.errorBody,
+              onRetry: controller.retry,
+            ),
+          ProfileLoadPhase.unauthorized => const ProfileErrorView(
+              title: ProfileStrings.unauthorizedTitle,
+              body: ProfileStrings.unauthorizedBody,
+            ),
+          ProfileLoadPhase.notFound => const ProfileErrorView(
+              title: ProfileStrings.bankNotFoundTitle,
+              body: ProfileStrings.bankNotFoundBody,
+            ),
+          ProfileLoadPhase.loaded => controller.isEditing
+              ? _LoadedBankDetailsEditor(
+                  controller: controller,
+                  holderNameController: _holderNameController,
+                  accountNumberController: _accountNumberController,
+                  confirmAccountNumberController:
+                      _confirmAccountNumberController,
+                  ifscController: _ifscController,
+                  onChanged: _syncFields,
+                  onChangePassbook: _onChangePassbook,
+                  onSaveAccount: _onSaveAccount,
+                  onSavePassbook: _onSavePassbook,
+                )
+              : _LoadedBankDetailsView(controller: controller),
+        },
+      ),
+    );
+  }
+}
+
+class _LoadedBankDetailsView extends StatelessWidget {
+  const _LoadedBankDetailsView({required this.controller});
+
+  final BankDetailsController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final details = controller.details;
+    if (details == null) {
+      return ProfileErrorView(
+        title: ProfileStrings.errorTitle,
+        body: ProfileStrings.errorBody,
+        onRetry: controller.retry,
+      );
+    }
+
+    return Column(
+      children: [
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: controller.refresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.screenPaddingH,
+                AppDimensions.space8,
+                AppDimensions.screenPaddingH,
+                AppDimensions.screenPaddingBottom,
+              ),
+              children: [
+                BankDetailsReadonlySection(details: details),
+              ],
+            ),
+          ),
+        ),
+        if (controller.showUpdateCta)
+          PrimaryBottomBar(
+            label: ProfileStrings.bankUpdateCta,
+            onPressed: controller.enterEditMode,
+          ),
+      ],
     );
   }
 }
@@ -200,38 +284,33 @@ class _LoadedBankDetailsEditor extends StatelessWidget {
     return Column(
       children: [
         Expanded(
-          child: RefreshIndicator(
-            onRefresh: controller.refresh,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(
-                AppDimensions.screenPaddingH,
-                AppDimensions.space8,
-                AppDimensions.screenPaddingH,
-                AppDimensions.screenPaddingBottom,
-              ),
-              children: [
-                BankPayoutFormSection(
-                  currentAccountMasked: details.accountNumberMasked,
-                  holderNameController: holderNameController,
-                  accountNumberController: accountNumberController,
-                  confirmAccountNumberController:
-                      confirmAccountNumberController,
-                  ifscController: ifscController,
-                  onChanged: onChanged,
-                ),
-                const SizedBox(height: AppDimensions.space20),
-                BankPassbookSection(
-                  remoteImageUrl: details.passbookImageUrl,
-                  pendingImage: controller.pendingPassbook,
-                  isPicking: controller.isPickingPassbook,
-                  onChangePhoto: onChangePassbook,
-                  onClearPending: controller.clearPendingPassbook,
-                  onSavePassbook: onSavePassbook,
-                  isSaving: controller.isSaving,
-                ),
-              ],
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.screenPaddingH,
+              AppDimensions.space8,
+              AppDimensions.screenPaddingH,
+              AppDimensions.screenPaddingBottom,
             ),
+            children: [
+              BankPayoutFormSection(
+                currentAccountMasked: details.accountNumberMasked,
+                holderNameController: holderNameController,
+                accountNumberController: accountNumberController,
+                confirmAccountNumberController: confirmAccountNumberController,
+                ifscController: ifscController,
+                onChanged: onChanged,
+              ),
+              const SizedBox(height: AppDimensions.space20),
+              BankPassbookSection(
+                remoteImageUrl: details.passbookImageUrl,
+                pendingImage: controller.pendingPassbook,
+                isPicking: controller.isPickingPassbook,
+                onChangePhoto: onChangePassbook,
+                onClearPending: controller.clearPendingPassbook,
+                onSavePassbook: onSavePassbook,
+                isSaving: controller.isSaving,
+              ),
+            ],
           ),
         ),
         PrimaryBottomBar(

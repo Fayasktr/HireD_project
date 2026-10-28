@@ -63,7 +63,7 @@ export const verifyStatementSchema = z
     }),
     notes: z.string().trim().max(2000, 'Notes cannot exceed 2000 characters').optional(),
   })
-  .strict();
+  .strict().refine(value => value.action !== 'REJECT' || Boolean(value.notes?.trim()), { message: 'A rejection reason is required', path: ['notes'] });
 
 export const publishStatementSchema = z
   .object({

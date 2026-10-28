@@ -151,6 +151,9 @@ export const REFERENCE_ONBOARDING_DRIVERS: Driver[] = [
     rating: 4.9,
     totalTrips: 0,
     walletBalance: 0,
+    bankAccountNumber: '556677889900',
+    bankIfscCode: 'FEDL0001234',
+    bankAccountName: 'Deepu Thomas',
     isBankVerified: true,
     documents: DEFAULT_6_DOCUMENTS.map((d) => ({
       ...d,

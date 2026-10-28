@@ -80,7 +80,7 @@ class _OperatingLocationScreenState extends State<OperatingLocationScreen> {
 
     final outcome = await _saveOperatingLocation(
       OperatingLocation(
-        district: district.label,
+        zone: district.label,
         pincode: _pincodeController.text,
         locality: _localityController.text,
       ),

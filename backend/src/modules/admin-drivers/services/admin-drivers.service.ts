@@ -26,10 +26,14 @@ import {
   DriverDocumentSide,
   DriverDocumentStatus,
   REQUIRED_KYC_SLOTS,
-  AdminDriverListItemDto,
+  ONBOARDING_DOCUMENT_SLOTS,
+  AdminOnboardingDriverDto,
+  DriverOnboardingDirectoryResponseDto,
   AdminDriverKYCComplianceDto,
   DriverDocumentItemDto,
   DriverOnboardingDocumentsResponseDto,
+  DriverOnboardingBankDocumentDto,
+  ReviewBankDocumentDto,
   BatchReviewOnboardingDocumentsDto,
   BatchReviewOnboardingResponseDto,
   AdminDriverKYCSlotDto,
@@ -43,12 +47,18 @@ import {
   ActivateDriverResponseDto,
   AdminDriverProfileDetailDto,
   DriverDirectoryQueryDto,
+  OnboardingDirectoryQueryDto,
   DriverDirectoryResponseDto,
   SettleDriverPayoutsDto,
   DriverPayoutBatchResponseDto,
   DriverPayoutBatchWithRelations,
   IAdminDriversRepository,
   IAdminDriversService,
+  AdminDriverBankDetailsDto,
+  AdminDriverBankAccountRecord,
+  ReviewDriverBankDto,
+  AdminDriverBankRejectedField,
+  AdminDriverBankFieldRejectionReasons,
 } from '../types/admin-drivers.types.js';
 import {
   DuplicateError,
@@ -174,7 +184,7 @@ export class AdminDriversService implements IAdminDriversService {
       phone: normalizedPhone,
       passwordHash,
       status: DriverStatus.PENDING_ONBOARDING,
-      district: dto.district?.trim() || null,
+      zone: dto.zone?.trim() || null,
       pincode: dto.pincode?.trim() || null,
       locality: dto.locality?.trim() || null,
       vehicleType: dto.vehicleType?.trim() || null,
@@ -249,7 +259,8 @@ export class AdminDriversService implements IAdminDriversService {
         rejectedCount++;
       } else if (
         doc.status === DriverDocumentStatus.PENDING_REVIEW ||
-        doc.status === DriverDocumentStatus.UPLOADED
+        doc.status === DriverDocumentStatus.UPLOADED ||
+        doc.status === DriverDocumentStatus.RE_UPLOADED
       ) {
         pendingCount++;
       }
@@ -439,30 +450,77 @@ export class AdminDriversService implements IAdminDriversService {
       docMap.set(doc.documentType + '_' + doc.side, doc);
     }
 
-    const docItemMap = new Map<string, DriverDocumentItemDto>();
-    for (const item of documentItems) {
-      docItemMap.set(item.documentType + '_' + item.side, item);
-    }
-
     let approvedCount = 0;
     let pendingCount = 0;
     let rejectedCount = 0;
     let missingCount = 0;
 
-    const slots: AdminDriverKYCSlotDto[] = REQUIRED_KYC_SLOTS.map((slot) => {
+    // Onboarding desk verifies 6 identity KYC slots + bank/passbook (7 total).
+    // Activation still gates on the 6 KYC slots only.
+    const slots: AdminDriverKYCSlotDto[] = [];
+
+    for (const slot of ONBOARDING_DOCUMENT_SLOTS) {
+      if (slot.documentType === 'PASSBOOK') {
+        const passbookMeta = found.bankDocument;
+        const bankVerification = found.bankAccount?.verificationStatus ?? null;
+
+        if (!passbookMeta || passbookMeta.status === DriverDocumentStatus.PENDING_UPLOAD) {
+          missingCount++;
+          slots.push({
+            documentType: 'PASSBOOK',
+            side: DriverDocumentSide.SINGLE,
+            status: 'NOT_UPLOADED',
+            isApproved: false,
+            document: null,
+          });
+          continue;
+        }
+
+        // Bank details are approved only when passbook + bank account verification agree.
+        // (Approve/reject via submit or PATCH /bank keeps both tables in sync.)
+        const isBankApproved =
+          passbookMeta.status === DriverDocumentStatus.APPROVED &&
+          bankVerification === 'APPROVED';
+        const isBankRejected =
+          passbookMeta.status === DriverDocumentStatus.REJECTED ||
+          bankVerification === 'REJECTED';
+
+        if (isBankApproved) {
+          approvedCount++;
+        } else if (isBankRejected) {
+          rejectedCount++;
+        } else {
+          pendingCount++;
+        }
+
+        slots.push({
+          documentType: 'PASSBOOK',
+          side: DriverDocumentSide.SINGLE,
+          status: isBankApproved
+            ? DriverDocumentStatus.APPROVED
+            : isBankRejected
+              ? DriverDocumentStatus.REJECTED
+              : passbookMeta.status,
+          isApproved: isBankApproved,
+          // Passbook payload lives on `bankDocument` / `bankAccount` (not nested here).
+          document: null,
+        });
+        continue;
+      }
+
       const key = slot.documentType + '_' + slot.side;
       const doc = docMap.get(key);
-      const docItem = docItemMap.get(key);
 
       if (!doc || doc.status === DriverDocumentStatus.PENDING_UPLOAD) {
         missingCount++;
-        return {
+        slots.push({
           documentType: slot.documentType,
           side: slot.side,
           status: 'NOT_UPLOADED',
           isApproved: false,
-          document: doc ? { ...doc.toJSON(), viewUrl: null } : null,
-        };
+          document: doc ? doc.toJSON() : null,
+        });
+        continue;
       }
 
       if (doc.status === DriverDocumentStatus.APPROVED) {
@@ -471,26 +529,24 @@ export class AdminDriversService implements IAdminDriversService {
         rejectedCount++;
       } else if (
         doc.status === DriverDocumentStatus.PENDING_REVIEW ||
-        doc.status === DriverDocumentStatus.UPLOADED
+        doc.status === DriverDocumentStatus.UPLOADED ||
+        doc.status === DriverDocumentStatus.RE_UPLOADED
       ) {
         pendingCount++;
       }
 
-      return {
+      slots.push({
         documentType: slot.documentType,
         side: slot.side,
         status: doc.status,
         isApproved: doc.isApproved(),
-        document: {
-          ...doc.toJSON(),
-          viewUrl: docItem?.viewUrl ?? null,
-        },
-      };
-    });
+        document: doc.toJSON(),
+      });
+    }
 
-    const isFullyCompliant = approvedCount === REQUIRED_KYC_SLOTS.length;
+    const isFullyCompliant = approvedCount === ONBOARDING_DOCUMENT_SLOTS.length;
     const compliance: AdminDriverKYCComplianceDto = {
-      totalRequired: REQUIRED_KYC_SLOTS.length,
+      totalRequired: ONBOARDING_DOCUMENT_SLOTS.length,
       approvedCount,
       pendingCount,
       rejectedCount,
@@ -498,46 +554,55 @@ export class AdminDriversService implements IAdminDriversService {
       isFullyCompliant,
     };
 
-    const [ongoingTrip, upcomingAssignedTrips, completedTripsCount] = await Promise.all([
-      this.repository.findOngoingTripByDriverId(driverId),
-      this.repository.findUpcomingAssignedTripsByDriverId(driverId),
-      this.repository.countCompletedTripsByDriverId(driverId),
-    ]);
-
-    const driverItem: AdminDriverListItemDto = {
+    const driverItem: AdminOnboardingDriverDto = {
       id: driver.id,
       driverCode: driver.driverCode,
       fullName: driver.fullName,
       phone: driver.phone,
       email: driver.email,
       status: driver.status,
-      district: driver.district,
+      zone: driver.zone,
       pincode: driver.pincode,
       locality: driver.locality,
-      vehicleType: driver.vehicleType,
-      vehicleNumber: driver.vehicleNumber,
-      vehicleModel: driver.vehicleModel,
+      profileImageUrl: driver.profileImageUrl,
       createdAt: driver.createdAt,
       updatedAt: driver.updatedAt,
-      documents: documentItems,
       kycSummary: {
-        totalRequired: REQUIRED_KYC_SLOTS.length,
-        approvedCount,
-        isFullyCompliant,
-      },
-      fleetStats: {
-        hasOngoingTrip: ongoingTrip !== null,
-        activeTripsCount: (ongoingTrip ? 1 : 0) + upcomingAssignedTrips.length,
-        completedTripsCount,
+        totalRequired: compliance.totalRequired,
+        approvedCount: compliance.approvedCount,
+        pendingCount: compliance.pendingCount,
+        rejectedCount: compliance.rejectedCount,
+        isFullyCompliant: compliance.isFullyCompliant,
       },
     };
 
+    let bankDocument: DriverOnboardingDocumentsResponseDto['bankDocument'] = null;
+    if (found.bankDocument) {
+      const { objectKey, ...metadata } = found.bankDocument;
+      bankDocument = {
+        ...metadata,
+        viewUrl: metadata.status === DriverDocumentStatus.PENDING_UPLOAD
+          ? null
+          : await this.safeGetDownloadUrl(objectKey),
+      };
+    }
+
     return {
       driver: driverItem,
+      bankAccount: found.bankAccount ?? null,
+      bankDocument,
       documents: documentItems,
       slots,
       compliance,
     };
+  }
+
+  public async reviewBankDocument(driverId: string, dto: ReviewBankDocumentDto): Promise<DriverOnboardingBankDocumentDto> {
+    await this.repository.reviewBankDocument(driverId, dto);
+    const inspection = await this.getOnboardingDocuments(driverId);
+    if (!inspection.bankDocument) throw new NotFoundError('Bank document', driverId);
+    logger.info({ audit: true, event: 'DRIVER_BANK_DOCUMENT_REVIEW', driverId, status: dto.status }, 'Driver bank document reviewed');
+    return inspection.bankDocument;
   }
 
   public async batchReviewOnboardingDocuments(
@@ -545,8 +610,9 @@ export class AdminDriversService implements IAdminDriversService {
     dto: BatchReviewOnboardingDocumentsDto
   ): Promise<BatchReviewOnboardingResponseDto> {
     const autoActivate = dto.autoActivate ?? true;
+    const reviews = dto.reviews ?? [];
 
-    for (const r of dto.reviews) {
+    for (const r of reviews) {
       if (r.documentType === DriverDocumentType.PCC || r.documentType === DriverDocumentType.PAN) {
         if (r.side && r.side !== DriverDocumentSide.SINGLE) {
           throw new BadRequestError('Document type ' + r.documentType + ' only supports side SINGLE');
@@ -560,24 +626,43 @@ export class AdminDriversService implements IAdminDriversService {
 
     const result = await this.repository.batchReviewDocumentsWithAutoActivation(
       driverId,
-      dto.reviews,
+      reviews,
       autoActivate
     );
+
+    if (dto.bankDocument) {
+      await this.repository.reviewBankDocument(driverId, {
+        status: dto.bankDocument.status,
+        rejectionReason: dto.bankDocument.rejectionReason ?? null,
+      });
+      logger.info(
+        {
+          audit: true,
+          event: 'DRIVER_BANK_DOCUMENT_REVIEW',
+          driverId,
+          status: dto.bankDocument.status,
+        },
+        'Driver bank document reviewed during onboarding batch submit'
+      );
+    }
 
     const onboarding = await this.getOnboardingDocuments(driverId);
 
     const message = result.activated
       ? 'All KYC documents verified successfully. Driver activated!'
-      : result.rejectedSlotsCount > 0
-        ? 'Batch review completed with ' + result.rejectedSlotsCount + ' document(s) marked for correction.'
-        : 'Batch review completed with ' + result.approvedSlotsCount + ' document(s) approved.';
+      : reviews.length === 0 && dto.bankDocument
+        ? 'Bank document review completed.'
+        : result.rejectedSlotsCount > 0
+          ? 'Batch review completed with ' + result.rejectedSlotsCount + ' document(s) marked for correction.'
+          : 'Batch review completed with ' + result.approvedSlotsCount + ' document(s) approved.';
 
     logger.info(
       {
         audit: true,
         event: 'DRIVER_ONBOARDING_BATCH_REVIEW',
         driverId,
-        reviewsCount: dto.reviews.length,
+        reviewsCount: reviews.length,
+        bankDocumentReviewed: Boolean(dto.bankDocument),
         approvedSlotsCount: result.approvedSlotsCount,
         rejectedSlotsCount: result.rejectedSlotsCount,
         activated: result.activated,
@@ -593,6 +678,8 @@ export class AdminDriversService implements IAdminDriversService {
       approvedSlotsCount: result.approvedSlotsCount,
       rejectedSlotsCount: result.rejectedSlotsCount,
       compliance: onboarding.compliance,
+      bankAccount: onboarding.bankAccount,
+      bankDocument: onboarding.bankDocument,
       message,
     };
   }
@@ -912,6 +999,37 @@ export class AdminDriversService implements IAdminDriversService {
    * GET /api/v1/admin/drivers
    * Retrieves paginated driver directory matching search, filter, and sort criteria.
    */
+  public async getOnboardingDirectory(
+    query: OnboardingDirectoryQueryDto
+  ): Promise<DriverOnboardingDirectoryResponseDto> {
+    const directory = await this.getDriversDirectory({
+      page: query.page,
+      limit: query.limit,
+      status: query.status,
+      search: query.search,
+      zone: query.zone,
+      // Never list ACTIVE / SUSPENDED on the onboarding desk.
+      onboardingQueue: true,
+      sortBy: 'createdAt',
+      sortOrder: 'desc',
+    });
+    const drivers = directory.drivers.map(
+      ({
+        vehicleType: _vehicleType,
+        vehicleNumber: _vehicleNumber,
+        vehicleModel: _vehicleModel,
+        documents: _documents,
+        fleetStats: _fleetStats,
+        ...driver
+      }) => driver
+    );
+    return {
+      drivers,
+      pagination: directory.pagination,
+      summary: directory.summary,
+    };
+  }
+
   public async getDriversDirectory(
     query: DriverDirectoryQueryDto
   ): Promise<DriverDirectoryResponseDto> {
@@ -1119,6 +1237,177 @@ export class AdminDriversService implements IAdminDriversService {
         walletCreditAmount: Number(t.walletCreditAmount ?? 0),
         driverId: t.driverId,
       })),
+    };
+  }
+
+  // ==============================================================================
+  // Driver Bank Verification Desk (independent of DriverStatus / KYC activation)
+  // ==============================================================================
+
+  public async getDriverBankDetails(driverId: string): Promise<AdminDriverBankDetailsDto> {
+    const driver = await this.repository.findById(driverId);
+    if (!driver) {
+      throw new NotFoundError('Driver', driverId);
+    }
+
+    const bank = await this.repository.findBankAccountByDriverId(driverId);
+    if (!bank?.accountHolderName || !bank.accountNumber || !bank.ifscCode) {
+      throw new NotFoundError('Bank details', driverId);
+    }
+
+    return this.toAdminBankDetailsDto(driver, bank);
+  }
+
+  public async reviewDriverBank(
+    driverId: string,
+    dto: ReviewDriverBankDto
+  ): Promise<AdminDriverBankDetailsDto> {
+    const driver = await this.repository.findById(driverId);
+    if (!driver) {
+      throw new NotFoundError('Driver', driverId);
+    }
+
+    const existing = await this.repository.findBankAccountByDriverId(driverId);
+    if (!existing?.accountHolderName || !existing.accountNumber || !existing.ifscCode) {
+      throw new NotFoundError('Bank details', driverId);
+    }
+
+    const reviewedAt = new Date();
+    let persistence: {
+      verificationStatus: ReviewDriverBankDto['status'];
+      rejectedFields: AdminDriverBankRejectedField[];
+      rejectionReason: string | null;
+      fieldRejectionReasons: AdminDriverBankFieldRejectionReasons | null;
+      reviewedAt: Date | null;
+    };
+
+    if (dto.status === 'APPROVED') {
+      persistence = {
+        verificationStatus: 'APPROVED',
+        rejectedFields: [],
+        rejectionReason: null,
+        fieldRejectionReasons: null,
+        reviewedAt,
+      };
+    } else if (dto.status === 'UNDER_REVIEW') {
+      persistence = {
+        verificationStatus: 'UNDER_REVIEW',
+        rejectedFields: [],
+        rejectionReason: null,
+        fieldRejectionReasons: null,
+        reviewedAt,
+      };
+    } else {
+      const rejectedFields = [...(dto.rejectedFields ?? [])] as AdminDriverBankRejectedField[];
+      const fieldRejectionReasons = this.buildFieldRejectionReasons(
+        rejectedFields,
+        dto.fieldRejectionReasons ?? null,
+        dto.rejectionReason ?? null
+      );
+      const rejectionReason =
+        dto.rejectionReason?.trim() ||
+        rejectedFields.map((field) => `${field}: ${fieldRejectionReasons[field]}`).join('; ');
+
+      persistence = {
+        verificationStatus: 'REJECTED',
+        rejectedFields,
+        rejectionReason,
+        fieldRejectionReasons,
+        reviewedAt,
+      };
+    }
+
+    const updated = await this.repository.updateBankVerification(driverId, persistence);
+
+    // Keep passbook document status aligned with bank verification desk decisions.
+    if (dto.status === 'APPROVED' || dto.status === 'REJECTED') {
+      try {
+        await this.repository.reviewBankDocument(
+          driverId,
+          {
+            status:
+              dto.status === 'APPROVED'
+                ? DriverDocumentStatus.APPROVED
+                : DriverDocumentStatus.REJECTED,
+            rejectionReason:
+              dto.status === 'REJECTED'
+                ? dto.rejectionReason?.trim() ||
+                  (dto.rejectedFields?.includes('PASSBOOK')
+                    ? dto.fieldRejectionReasons?.PASSBOOK ??
+                      'Passbook rejected during bank review'
+                    : 'Bank details rejected')
+                : null,
+          },
+          { syncBankAccount: false }
+        );
+      } catch (error) {
+        // Passbook may be missing; bank account verification still stands.
+        if (!(error instanceof NotFoundError)) {
+          throw error;
+        }
+      }
+    }
+
+    logger.info(
+      {
+        audit: true,
+        event: 'DRIVER_BANK_VERIFICATION_REVIEWED',
+        driverId,
+        driverCode: driver.driverCode,
+        verificationStatus: updated.verificationStatus,
+        rejectedFields: updated.rejectedFields,
+      },
+      'Driver bank details verification reviewed by administrator'
+    );
+
+    return this.toAdminBankDetailsDto(driver, updated);
+  }
+
+  private buildFieldRejectionReasons(
+    rejectedFields: AdminDriverBankRejectedField[],
+    fieldReasons: AdminDriverBankFieldRejectionReasons | null,
+    overallReason: string | null
+  ): AdminDriverBankFieldRejectionReasons {
+    const overall = overallReason?.trim() || null;
+    const result: AdminDriverBankFieldRejectionReasons = {};
+    for (const field of rejectedFields) {
+      const specific = fieldReasons?.[field]?.trim();
+      result[field] = specific && specific.length >= 3 ? specific : (overall as string);
+    }
+    return result;
+  }
+
+  private async toAdminBankDetailsDto(
+    driver: AdminDriverEntity,
+    bank: AdminDriverBankAccountRecord
+  ): Promise<AdminDriverBankDetailsDto> {
+    const documents = await this.repository.findDocumentsByDriverId(driver.id);
+    const passbook = documents.find(
+      (document) =>
+        String(document.documentType) === 'PASSBOOK' &&
+        document.side === DriverDocumentSide.SINGLE &&
+        document.status !== DriverDocumentStatus.PENDING_UPLOAD
+    );
+    const passbookImageUrl = passbook?.objectKey
+      ? await this.safeGetDownloadUrl(passbook.objectKey)
+      : null;
+
+    const isRejected = bank.verificationStatus === 'REJECTED';
+    return {
+      driverId: driver.id,
+      driverCode: driver.driverCode,
+      fullName: driver.fullName,
+      accountHolderName: bank.accountHolderName!,
+      accountNumber: bank.accountNumber!,
+      ifscCode: bank.ifscCode!,
+      passbookImageUrl,
+      passbookDocumentStatus: passbook?.status ?? null,
+      verificationStatus: bank.verificationStatus,
+      rejectedFields: isRejected ? bank.rejectedFields : [],
+      rejectionReason: isRejected ? bank.rejectionReason : null,
+      fieldRejectionReasons: isRejected ? bank.fieldRejectionReasons : null,
+      reviewedAt: bank.reviewedAt ? bank.reviewedAt.toISOString() : null,
+      updatedAt: bank.updatedAt.toISOString(),
     };
   }
 }

@@ -22,7 +22,7 @@ export interface DriverProfile {
   email: string | null;
   phone: string;
   status: DriverAuthStatus;
-  district: string | null;
+  zone: string | null;
   pincode: string | null;
   locality: string | null;
   vehicleTypes: string[];

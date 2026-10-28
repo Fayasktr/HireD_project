@@ -44,15 +44,23 @@ export class AuthController implements IAuthController {
 
     if (origin) {
       try {
+        // localhost vs 127.0.0.1 (and other host mismatches) count as cross-site.
         isCrossSite = new URL(origin).hostname !== req.hostname;
       } catch {
         // An invalid Origin is not trusted as a reason to relax the cookie policy.
       }
     }
 
-    return isCrossSite && isHttps
-      ? { sameSite: 'none', secure: true }
-      : { sameSite: 'strict', secure: process.env.NODE_ENV === 'production' };
+    // Cross-site credentialed refresh XHRs only include the cookie with SameSite=None.
+    // Require Secure as well; Chromium treats localhost / 127.0.0.1 as a secure context.
+    if (isCrossSite) {
+      return { sameSite: 'none', secure: true };
+    }
+
+    return {
+      sameSite: 'strict',
+      secure: process.env.NODE_ENV === 'production' || isHttps,
+    };
   }
 
   /**

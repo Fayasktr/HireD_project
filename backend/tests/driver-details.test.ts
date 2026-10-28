@@ -17,9 +17,10 @@ function makeRepository(): IDriverDetailsRepository {
   return {
     findById: vi.fn().mockResolvedValue({
       id: 'driver-1', driverCode: 'DRV-1001', fullName: 'Driver Name', email: 'driver@example.test', emailVerified: false, phone: '+919876543210',
-      status: 'ACTIVE', district: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
+      status: 'ACTIVE', zone: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
       vehicleTypes: ['CAR', 'TRAVELLER'], fuelTypes: ['FUEL'], gearTypes: ['MANUAL'],
       bankAccountHolderName: 'Driver Name', bankAccountNumber: '123456789012', bankIfscCode: 'TEST0123456',
+      bankVerificationStatus: 'PENDING_REVIEW', bankRejectedFields: [], bankRejectionReason: null, bankFieldRejectionReasons: null,
       profileImageObjectKey: null, profileImageUrl: null,
       createdAt: new Date('2026-10-01T00:00:00.000Z'), updatedAt: new Date('2026-10-10T00:00:00.000Z'),
     }),
@@ -94,7 +95,16 @@ describe('Driver details', () => {
   it('returns masked bank details and a signed private passbook URL', async () => {
     const storage = makeStorage();
     const result = await new DriverDetailsService(makeRepository(), storage, makeProfileImageStorage()).getBankDetails('driver-1');
-    expect(result).toEqual({ accountHolderName: 'Driver Name', accountNumberMasked: 'XXXXXXXX9012', ifscCode: 'TEST0123456', passbookImageUrl: 'https://s3.example.test/view' });
+    expect(result).toEqual({
+      accountHolderName: 'Driver Name',
+      accountNumberMasked: 'XXXXXXXX9012',
+      ifscCode: 'TEST0123456',
+      passbookImageUrl: 'https://s3.example.test/view',
+      verificationStatus: 'PENDING_REVIEW',
+      rejectedFields: [],
+      rejectionReason: null,
+      fieldRejectionReasons: null,
+    });
     expect(storage.createDownloadUrl).toHaveBeenCalledWith('driver-documents/driver-1/PASSBOOK/SINGLE/file');
   });
 
@@ -116,7 +126,12 @@ describe('Driver details', () => {
     (storage.getObjectMetadata as ReturnType<typeof vi.fn>).mockResolvedValue({ contentType: 'image/jpeg', sizeBytes: 1024 });
 
     await service.completePassbookUpload('driver-1', { objectKey: upload.objectKey, originalFileName: 'replacement.jpg', contentType: 'image/jpeg' });
-    expect(repository.completePassbookUpload).toHaveBeenCalledWith('driver-1', { objectKey: upload.objectKey, originalFileName: 'replacement.jpg', contentType: 'image/jpeg' }, 1024);
+    expect(repository.completePassbookUpload).toHaveBeenCalledWith(
+      'driver-1',
+      { objectKey: upload.objectKey, originalFileName: 'replacement.jpg', contentType: 'image/jpeg' },
+      1024,
+      undefined,
+    );
   });
 
   it('returns both Aadhaar sides when only Aadhaar is requested', async () => {
@@ -240,7 +255,7 @@ describe('Driver details', () => {
       emailVerified: false,
       phone: '+919876543210',
       status: 'SUSPENDED',
-      district: 'Ernakulam',
+      zone: 'Ernakulam',
       pincode: '682030',
       locality: 'Kakkanad',
       vehicleTypes: ['CAR'],
@@ -249,6 +264,10 @@ describe('Driver details', () => {
       bankAccountHolderName: 'Driver Name',
       bankAccountNumber: '123456789012',
       bankIfscCode: 'TEST0123456',
+      bankVerificationStatus: 'PENDING_REVIEW',
+      bankRejectedFields: [],
+      bankRejectionReason: null,
+      bankFieldRejectionReasons: null,
       profileImageObjectKey: null,
       profileImageUrl: null,
       createdAt: new Date('2026-10-01T00:00:00.000Z'),

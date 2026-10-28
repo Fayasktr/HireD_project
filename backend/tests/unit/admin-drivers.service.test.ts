@@ -52,7 +52,7 @@ describe('AdminDriversService Unit Tests', () => {
         fullName: '  Priya Sharma  ',
         phone: '  +919123456789  ',
         email: '  Priya.Sharma@Example.COM  ',
-        district: '  Ernakulam  ',
+        zone: '  Ernakulam  ',
         pincode: '  682001  ',
         locality: '  Kaloor  ',
         vehicleType: '  Hatchback  ',
@@ -65,7 +65,7 @@ describe('AdminDriversService Unit Tests', () => {
       expect(result.driver.fullName).toBe('Priya Sharma');
       expect(result.driver.phone).toBe('+919123456789');
       expect(result.driver.email).toBe('priya.sharma@example.com');
-      expect(result.driver.district).toBe('Ernakulam');
+      expect(result.driver.zone).toBe('Ernakulam');
       expect(result.driver.pincode).toBe('682001');
       expect(result.driver.locality).toBe('Kaloor');
       expect(result.driver.vehicleType).toBe('Hatchback');
@@ -84,7 +84,7 @@ describe('AdminDriversService Unit Tests', () => {
         email: null,
         passwordHash: 'dummy-hash',
         status: DriverStatus.ACTIVE,
-        district: null,
+        zone: null,
         pincode: null,
         locality: null,
         vehicleType: null,
@@ -111,7 +111,7 @@ describe('AdminDriversService Unit Tests', () => {
         email: 'duplicate@domain.com',
         passwordHash: 'dummy-hash',
         status: DriverStatus.ACTIVE,
-        district: null,
+        zone: null,
         pincode: null,
         locality: null,
         vehicleType: null,
@@ -149,7 +149,7 @@ describe('AdminDriversService Unit Tests', () => {
             phone: '+919000000000',
             passwordHash: 'hash',
             status: DriverStatus.ACTIVE,
-            district: null,
+            zone: null,
             pincode: null,
             locality: null,
             vehicleType: null,
@@ -178,7 +178,7 @@ describe('AdminDriversService Unit Tests', () => {
           phone: '+919000000000',
           passwordHash: 'hash',
           status: DriverStatus.ACTIVE,
-          district: null,
+          zone: null,
           pincode: null,
           locality: null,
           vehicleType: null,

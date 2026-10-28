@@ -9,16 +9,20 @@
  * ==============================================================================
  */
 
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import {
   AdminDriverEntity,
   AdminDriverDocumentEntity,
+  AdminDriverBankAccountRecord,
   CreateDriverPersistenceInput,
   DriverDocumentSide,
   DriverDocumentStatus,
   DriverDocumentType,
   DriverStatus,
   IAdminDriversRepository,
+  DriverOnboardingInspectionRecord,
+  ReviewBankDocumentDto,
+  UpdateDriverBankVerificationPersistence,
   UpdateDriverStatusPersistenceInput,
   UpdateDriverStatusPersistenceResult,
   ImpactedUpcomingTripDto,
@@ -28,6 +32,8 @@ import {
   DriverDirectoryQueryDto,
   AdminDriverListItemDto,
   REQUIRED_KYC_SLOTS,
+  ONBOARDING_DOCUMENT_SLOTS,
+  ONBOARDING_QUEUE_STATUSES,
   DriverDocumentItemDto,
   DriverOnboardingSummaryDto,
   BatchReviewOnboardingSlotDto,
@@ -36,7 +42,11 @@ import {
   CreatePayoutBatchPersistenceInput,
   DriverPayoutBatchWithRelations,
 } from '../types/admin-drivers.types.js';
-import { DuplicateError, NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
+import { DuplicateError, NotFoundError, BadRequestError, ConflictError } from '../../../shared/errors/app.error.js';
+import {
+  normalizeFieldRejectionReasons,
+  normalizeRejectedFields,
+} from '../../../shared/driver-bank/index.js';
 
 const DRIVER_VEHICLE_CAPABILITIES = new Set(['CAR', 'PICKUP', 'VAN', 'TRAVELLER']);
 const SYNTHETIC_EMAIL_SUFFIX = '@noemail.hired.internal';
@@ -97,12 +107,13 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
       email: mapApiEmail(record.user?.email),
       phone: record.user?.phone ?? '',
       passwordHash: record.user?.passwordHash ?? '',
-      district: record.district,
+      zone: record.zone,
       pincode: record.pincode,
       locality: record.locality,
       vehicleType: fromVehicleTypes(record.vehicleTypes),
       vehicleNumber: null,
       vehicleModel: null,
+      profileImageUrl: record.profileImageUrl ?? null,
       status: record.status as DriverStatus,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
@@ -215,7 +226,7 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
       const record = await this.db.driver.create({
         data: {
           driverCode: data.driverCode,
-          district: data.district,
+          zone: data.zone,
           pincode: data.pincode,
           locality: data.locality,
           vehicleTypes: toVehicleTypes(data.vehicleType),
@@ -617,12 +628,28 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
   public async findDriversDirectory(
     query: DriverDirectoryQueryDto
   ): Promise<{ drivers: AdminDriverListItemDto[]; total: number; summary: DriverOnboardingSummaryDto }> {
-    const { page, limit, status, vehicleType, district, search, sortBy, sortOrder } = query;
+    const { page, limit, status, vehicleType, zone, search, sortBy, sortOrder, onboardingQueue } =
+      query;
     const skip = (page - 1) * limit;
 
     const where: any = {};
 
-    if (status) {
+    if (onboardingQueue) {
+      if (status === 'CORRECTIONS') {
+        where.status = { in: [...ONBOARDING_QUEUE_STATUSES] };
+        where.documents = {
+          some: { status: DriverDocumentStatus.RE_UPLOADED },
+        };
+      } else if (status) {
+        where.status = status;
+      } else {
+        where.status = { in: [...ONBOARDING_QUEUE_STATUSES] };
+      }
+    } else if (status === 'CORRECTIONS') {
+      where.documents = {
+        some: { status: DriverDocumentStatus.RE_UPLOADED },
+      };
+    } else if (status) {
       where.status = status;
     }
 
@@ -635,9 +662,9 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
       }
     }
 
-    if (district) {
-      where.district = {
-        equals: district,
+    if (zone) {
+      where.zone = {
+        equals: zone,
         mode: 'insensitive',
       };
     }
@@ -660,11 +687,9 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
     const [
       total,
       records,
-      totalOnboarding,
-      pendingReview,
-      pendingOnboarding,
-      correctionsNeeded,
-      activatedCount,
+      pendingVerification,
+      onBoardings,
+      reUploads,
     ] = await Promise.all([
       this.db.driver.count({ where }),
       this.db.driver.findMany({
@@ -699,19 +724,17 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
           },
         },
       }),
-      this.db.driver.count({
-        where: {
-          status: { in: [DriverStatus.PENDING_ONBOARDING, DriverStatus.PENDING_REVIEW] },
-        },
-      }),
+      // PENDING_REVIEW includes drivers who re-uploaded and await admin again.
       this.db.driver.count({
         where: { status: DriverStatus.PENDING_REVIEW },
       }),
       this.db.driver.count({
         where: { status: DriverStatus.PENDING_ONBOARDING },
       }),
+      // Admin rejected ≥1 doc — driver must upload again.
       this.db.driver.count({
         where: {
+          status: { in: [...ONBOARDING_QUEUE_STATUSES] },
           documents: {
             some: {
               status: DriverDocumentStatus.REJECTED,
@@ -719,23 +742,36 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
           },
         },
       }),
-      this.db.driver.count({
-        where: { status: DriverStatus.ACTIVE },
-      }),
     ]);
 
     const drivers: AdminDriverListItemDto[] = records.map((record: any) => {
-      const approvedSlots = new Set<string>();
+      const docsBySlot = new Map<string, any>();
       for (const doc of record.documents || []) {
+        docsBySlot.set(doc.documentType + '_' + doc.side, doc);
+      }
+
+      let approvedCount = 0;
+      let pendingCount = 0;
+      let rejectedCount = 0;
+      for (const slot of ONBOARDING_DOCUMENT_SLOTS) {
+        const doc = docsBySlot.get(slot.documentType + '_' + slot.side);
+        if (!doc || doc.status === DriverDocumentStatus.PENDING_UPLOAD) {
+          continue;
+        }
         if (doc.status === DriverDocumentStatus.APPROVED) {
-          approvedSlots.add(doc.documentType + '_' + doc.side);
+          approvedCount++;
+        } else if (doc.status === DriverDocumentStatus.REJECTED) {
+          rejectedCount++;
+        } else if (
+          doc.status === DriverDocumentStatus.PENDING_REVIEW ||
+          doc.status === DriverDocumentStatus.UPLOADED ||
+          doc.status === DriverDocumentStatus.RE_UPLOADED
+        ) {
+          pendingCount++;
         }
       }
 
-      const approvedCount = approvedSlots.size;
-      const isFullyCompliant = REQUIRED_KYC_SLOTS.every((slot) =>
-        approvedSlots.has(slot.documentType + '_' + slot.side)
-      );
+      const isFullyCompliant = approvedCount === ONBOARDING_DOCUMENT_SLOTS.length;
 
       const trips = record.trips || [];
       let hasOngoingTrip = false;
@@ -774,18 +810,21 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
         phone: record.user?.phone ?? '',
         email: mapApiEmail(record.user?.email),
         status: record.status as DriverStatus,
-        district: record.district,
+        zone: record.zone,
         pincode: record.pincode,
         locality: record.locality,
         vehicleType: fromVehicleTypes(record.vehicleTypes),
         vehicleNumber: null,
         vehicleModel: null,
+        profileImageUrl: record.profileImageUrl ?? null,
         createdAt: record.createdAt,
         updatedAt: record.updatedAt,
         documents,
         kycSummary: {
-          totalRequired: REQUIRED_KYC_SLOTS.length,
+          totalRequired: ONBOARDING_DOCUMENT_SLOTS.length,
           approvedCount,
+          pendingCount,
+          rejectedCount,
           isFullyCompliant,
         },
         fleetStats: {
@@ -797,11 +836,9 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
     });
 
     const summary: DriverOnboardingSummaryDto = {
-      totalOnboarding,
-      pendingReview,
-      pendingOnboarding,
-      correctionsNeeded,
-      activatedCount,
+      pending_verification: pendingVerification,
+      on_boardings: onBoardings,
+      're-uploads': reUploads,
     };
 
     return { drivers, total, summary };
@@ -809,10 +846,24 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
 
   public async findDriverWithAllDocuments(
     driverId: string
-  ): Promise<{ driver: AdminDriverEntity; documents: AdminDriverDocumentEntity[] } | null> {
+  ): Promise<DriverOnboardingInspectionRecord | null> {
     const record = await this.db.driver.findUnique({
       where: { id: driverId },
       include: {
+        ...driverUserInclude,
+        bankAccount: {
+          select: {
+            accountHolderName: true,
+            accountNumber: true,
+            ifscCode: true,
+            bankName: true,
+            verificationStatus: true,
+            rejectedFields: true,
+            rejectionReason: true,
+            fieldRejectionReasons: true,
+            reviewedAt: true,
+          },
+        },
         documents: {
           orderBy: [{ documentType: 'asc' }, { side: 'asc' }],
         },
@@ -824,9 +875,103 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
     }
 
     const driver = this.mapToEntity(record);
-    const documents = (record.documents || []).map((doc: any) => this.mapDocumentToEntity(doc));
+    const documents = (record.documents || [])
+      .filter((doc: any) => Object.values(DriverDocumentType).includes(doc.documentType))
+      .map((doc: any) => this.mapDocumentToEntity(doc));
+    const passbook = record.documents?.find((doc: any) => doc.documentType === 'PASSBOOK' && doc.side === 'SINGLE');
+    const bank = record.bankAccount;
+    const isRejected = bank?.verificationStatus === 'REJECTED';
 
-    return { driver, documents };
+    return {
+      driver,
+      documents,
+      bankAccount: bank
+        ? {
+            accountHolderName: bank.accountHolderName ?? null,
+            accountNumber: bank.accountNumber ?? null,
+            ifscCode: bank.ifscCode ?? null,
+            bankName: bank.bankName ?? null,
+            verificationStatus: bank.verificationStatus ?? null,
+            rejectedFields: isRejected
+              ? (normalizeRejectedFields(bank.rejectedFields) as AdminDriverBankAccountRecord['rejectedFields'])
+              : [],
+            rejectionReason: isRejected ? bank.rejectionReason ?? null : null,
+            fieldRejectionReasons: isRejected
+              ? (normalizeFieldRejectionReasons(
+                  bank.fieldRejectionReasons
+                ) as AdminDriverBankAccountRecord['fieldRejectionReasons'])
+              : null,
+            reviewedAt: bank.reviewedAt ? bank.reviewedAt.toISOString() : null,
+          }
+        : null,
+      bankDocument: passbook ? {
+        id: passbook.id,
+        documentType: 'PASSBOOK',
+        side: DriverDocumentSide.SINGLE,
+        objectKey: passbook.objectKey,
+        status: passbook.status,
+        originalFileName: passbook.originalFileName,
+        contentType: passbook.contentType,
+        sizeBytes: passbook.sizeBytes,
+        submittedAt: passbook.submittedAt,
+        reviewedAt: passbook.reviewedAt,
+        rejectionReason: passbook.rejectionReason,
+      } : null,
+    };
+  }
+
+  public async reviewBankDocument(
+    driverId: string,
+    dto: ReviewBankDocumentDto,
+    options: { syncBankAccount?: boolean } = { syncBankAccount: true }
+  ): Promise<void> {
+    const syncBankAccount = options.syncBankAccount !== false;
+    await this.prisma.$transaction(async (tx) => {
+      const driver = await tx.driver.findUnique({ where: { id: driverId }, select: { id: true } });
+      if (!driver) throw new NotFoundError('Driver', driverId);
+      const document = await tx.driverDocument.findUnique({
+        where: { driverId_documentType_side: { driverId, documentType: 'PASSBOOK', side: 'SINGLE' } },
+      });
+      if (!document) throw new NotFoundError('Bank document', driverId);
+      if (!document.objectKey || document.status === 'PENDING_UPLOAD') {
+        throw new BadRequestError('Bank document must be uploaded before review');
+      }
+      const reviewedAt = new Date();
+      const updated = await tx.driverDocument.updateMany({
+        where: { id: document.id, objectKey: document.objectKey, updatedAt: document.updatedAt },
+        data: {
+          status: dto.status,
+          rejectionReason: dto.status === DriverDocumentStatus.REJECTED ? dto.rejectionReason!.trim() : null,
+          reviewedAt,
+        },
+      });
+      if (updated.count !== 1) throw new ConflictError('Bank document changed during review. Refresh and try again.');
+
+      // Keep bank account verification in sync with passbook review decisions
+      // (skipped when bank desk already persisted verificationStatus).
+      if (!syncBankAccount) return;
+
+      const bank = await tx.driverBankAccount.findUnique({ where: { driverId } });
+      if (bank) {
+        await tx.driverBankAccount.update({
+          where: { driverId },
+          data: {
+            verificationStatus: dto.status === DriverDocumentStatus.APPROVED ? 'APPROVED' : 'REJECTED',
+            rejectedFields:
+              dto.status === DriverDocumentStatus.REJECTED ? ['PASSBOOK'] : [],
+            rejectionReason:
+              dto.status === DriverDocumentStatus.REJECTED
+                ? dto.rejectionReason!.trim()
+                : null,
+            fieldRejectionReasons:
+              dto.status === DriverDocumentStatus.REJECTED
+                ? { PASSBOOK: dto.rejectionReason!.trim() }
+                : Prisma.DbNull,
+            reviewedAt,
+          },
+        });
+      }
+    });
   }
 
   public async batchReviewDocumentsWithAutoActivation(
@@ -846,17 +991,22 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
         throw new NotFoundError('Driver', driverId);
       }
 
-      // Invariant: Cannot approve a document slot that has never been uploaded
+      // Invariant: review only uploaded slots. Do not upsert — Prisma validates
+      // create args even when the row exists, and objectKey is required on create.
       for (const r of reviews) {
-        if (r.status === DriverDocumentStatus.APPROVED) {
-          const existingDoc = driverRecord.documents?.find(
-            (d: any) => d.documentType === r.documentType && d.side === r.side
+        const existingDoc = driverRecord.documents?.find(
+          (d: any) => d.documentType === r.documentType && d.side === r.side
+        );
+        if (!existingDoc || !existingDoc.objectKey || existingDoc.status === DriverDocumentStatus.PENDING_UPLOAD) {
+          throw new BadRequestError(
+            'Cannot ' +
+              (r.status === DriverDocumentStatus.APPROVED ? 'approve' : 'review') +
+              ' document ' +
+              r.documentType +
+              ' (' +
+              r.side +
+              ') because it has not been uploaded yet.'
           );
-          if (!existingDoc || !existingDoc.objectKey || existingDoc.status === DriverDocumentStatus.PENDING_UPLOAD) {
-            throw new BadRequestError(
-              'Cannot approve document ' + r.documentType + ' (' + r.side + ') because it has not been uploaded yet.'
-            );
-          }
         }
       }
 
@@ -864,7 +1014,7 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
       let reviewsAppliedCount = 0;
 
       for (const r of reviews) {
-        await tx.driverDocument.upsert({
+        await tx.driverDocument.update({
           where: {
             driverId_documentType_side: {
               driverId,
@@ -872,15 +1022,7 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
               side: r.side,
             },
           },
-          update: {
-            status: r.status,
-            rejectionReason: r.status === DriverDocumentStatus.REJECTED ? (r.rejectionReason ?? null) : null,
-            reviewedAt: now,
-          },
-          create: {
-            driverId,
-            documentType: r.documentType,
-            side: r.side,
+          data: {
             status: r.status,
             rejectionReason: r.status === DriverDocumentStatus.REJECTED ? (r.rejectionReason ?? null) : null,
             reviewedAt: now,
@@ -1115,5 +1257,70 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
 
       return this.mapPayoutBatch(fullBatch);
     });
+  }
+
+  public async findBankAccountByDriverId(driverId: string): Promise<AdminDriverBankAccountRecord | null> {
+    const record = await this.db.driverBankAccount.findUnique({
+      where: { driverId },
+      select: {
+        driverId: true,
+        accountHolderName: true,
+        accountNumber: true,
+        ifscCode: true,
+        verificationStatus: true,
+        rejectedFields: true,
+        rejectionReason: true,
+        fieldRejectionReasons: true,
+        reviewedAt: true,
+        updatedAt: true,
+      },
+    });
+    return record ? this.mapBankAccount(record) : null;
+  }
+
+  public async updateBankVerification(
+    driverId: string,
+    data: UpdateDriverBankVerificationPersistence
+  ): Promise<AdminDriverBankAccountRecord> {
+    const record = await this.db.driverBankAccount.update({
+      where: { driverId },
+      data: {
+        verificationStatus: data.verificationStatus,
+        rejectedFields: data.rejectedFields,
+        rejectionReason: data.rejectionReason,
+        fieldRejectionReasons: data.fieldRejectionReasons,
+        reviewedAt: data.reviewedAt,
+      },
+      select: {
+        driverId: true,
+        accountHolderName: true,
+        accountNumber: true,
+        ifscCode: true,
+        verificationStatus: true,
+        rejectedFields: true,
+        rejectionReason: true,
+        fieldRejectionReasons: true,
+        reviewedAt: true,
+        updatedAt: true,
+      },
+    });
+    return this.mapBankAccount(record);
+  }
+
+  private mapBankAccount(record: any): AdminDriverBankAccountRecord {
+    return {
+      driverId: record.driverId,
+      accountHolderName: record.accountHolderName ?? null,
+      accountNumber: record.accountNumber ?? null,
+      ifscCode: record.ifscCode ?? null,
+      verificationStatus: record.verificationStatus,
+      rejectedFields: normalizeRejectedFields(record.rejectedFields) as AdminDriverBankAccountRecord['rejectedFields'],
+      rejectionReason: record.rejectionReason ?? null,
+      fieldRejectionReasons: normalizeFieldRejectionReasons(
+        record.fieldRejectionReasons
+      ) as AdminDriverBankAccountRecord['fieldRejectionReasons'],
+      reviewedAt: record.reviewedAt ?? null,
+      updatedAt: record.updatedAt,
+    };
   }
 }

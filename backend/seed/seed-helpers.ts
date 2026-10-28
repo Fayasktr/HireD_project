@@ -36,7 +36,7 @@ export async function ensureDriverProfile(
     phone: string;
     fullName: string;
     passwordHash: string;
-    district?: string;
+    zone?: string;
     pincode?: string;
     locality?: string;
     vehicleTypes: DriverVehicleCapability[];
@@ -68,7 +68,7 @@ export async function ensureDriverProfile(
       where: { id: existing.id },
       data: {
         status: input.status,
-        district: input.district,
+        zone: input.zone,
         pincode: input.pincode,
         locality: input.locality,
         vehicleTypes: input.vehicleTypes,
@@ -83,7 +83,7 @@ export async function ensureDriverProfile(
     data: {
       userId: user.id,
       driverCode: input.driverCode,
-      district: input.district,
+      zone: input.zone,
       pincode: input.pincode,
       locality: input.locality,
       vehicleTypes: input.vehicleTypes,

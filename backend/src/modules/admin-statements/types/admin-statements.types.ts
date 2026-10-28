@@ -31,6 +31,8 @@ export interface StatementEntity {
   totalCompanyShare: string; // PostgreSQL DECIMAL(12, 2)
   tripsCount: number;
   creatorAdminId: string | null;
+  firstApproverAdminId?: string | null;
+  totalExpenses?: number | string;
   firstVerifiedAt: Date | null;
   verifierAdminId: string | null;
   secondVerifiedAt: Date | null;
@@ -54,6 +56,8 @@ export interface StatementLineItemEntity {
   driverId: string;
   driverName: string;
   driverCode: string;
+  expenses?: Array<{ id: string; type: string; amount: string; approvedAmount: string | null; status: string; description: string | null }>;
+  expenseAmount?: string;
   tripAmount: string;
   driverSplitPercent: string;
   companySplitPercent: string;
@@ -83,6 +87,7 @@ export interface EligibleTripEntity {
   companyShareAmount: string | null;
   /** Raw trip.walletCreditAmount; null when unset */
   walletCreditAmount: string | null;
+  expenses?: StatementLineItemEntity["expenses"];
   completedAt: Date;
 }
 
@@ -163,6 +168,8 @@ export interface StatementSummaryDto {
   creatorAdminEmail?: string;
   verifierAdminId: string | null;
   verifierAdminEmail?: string | null;
+  firstApproverAdminId?: string | null;
+  totalExpenses?: number | string;
   firstVerifiedAt: string | null;
   secondVerifiedAt: string | null;
   publishedAt: string | null;
@@ -185,6 +192,8 @@ export interface StatementLineItemDto {
   driverId: string;
   driverName: string;
   driverCode: string;
+  expenses?: EligibleTripEntity["expenses"];
+  expenseAmount?: number;
   tripAmount: number;
   driverSplitPercent: number;
   companySplitPercent: number;
@@ -200,6 +209,7 @@ export interface StatementDetailDto extends StatementSummaryDto {
   companyContactPhone: string;
   notes: string | null;
   lineItems: StatementLineItemDto[];
+  drivers: Array<{ driverId: string; driverName: string; driverCode: string; tripsCount: number; tripAmount: number; driverShare: number; companyShare: number; expenseAmount: number }>;
 }
 
 export interface PaginatedStatementsDto {
@@ -231,11 +241,12 @@ export interface CreateStatementDraftInput {
   statementNumber: string;
   companyId: string;
   month: string;
+  totalExpenses?: string;
   totalTripAmount: string;
   totalDriverShare: string;
   totalCompanyShare: string;
   tripsCount: number;
-  creatorAdminId: string;
+  creatorAdminId: string | null;
   notes?: string;
   lineItems: Array<{
     tripId: string;
@@ -243,6 +254,8 @@ export interface CreateStatementDraftInput {
     driverId: string;
     driverName: string;
     driverCode: string;
+    expenses?: StatementLineItemEntity["expenses"];
+    expenseAmount?: string;
     tripAmount: string;
     driverSplitPercent: string;
     companySplitPercent: string;
@@ -254,6 +267,9 @@ export interface CreateStatementDraftInput {
 
 export interface UpdateStatementStatusInput {
   status: StatementStatus;
+  expectedStatus?: StatementStatus;
+  expectedUpdatedAt?: Date;
+  firstApproverAdminId?: string | null;
   firstVerifiedAt?: Date | null;
   verifierAdminId?: string | null;
   secondVerifiedAt?: Date | null;
@@ -324,7 +340,7 @@ export interface IAdminStatementsRepository {
 }
 
 export interface IAdminStatementsService {
-  generateStatementDraft(creatorAdminId: string, dto: GenerateStatementDraftDto): Promise<StatementDetailDto>;
+  generateStatementDraft(creatorAdminId: string | null, dto: GenerateStatementDraftDto): Promise<StatementDetailDto>;
   listStatements(query: ListStatementsQueryDto): Promise<PaginatedStatementsDto>;
   getStatementById(id: string): Promise<StatementDetailDto>;
   getStatementLineItems(id: string, query?: ListLineItemsQueryDto): Promise<PaginatedLineItemsDto>;

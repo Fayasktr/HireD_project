@@ -37,7 +37,7 @@ describe('Admin Drivers Status Transition Routes Integration Tests (ADM-009)', (
       phone: '+919876543210',
       passwordHash: 'dummy-hash',
       status,
-      district: 'Kozhikode',
+      zone: 'Kozhikode',
       pincode: '673001',
       locality: 'Beach Road',
       vehicleType: 'Auto',

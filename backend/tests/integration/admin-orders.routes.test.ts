@@ -715,7 +715,7 @@ describe('Order Detail Inspection & Driver Match Suggestions API Integration Tes
       vehicleType: 'Tata Ace (1.5T)',
       vehicleNumber: 'KL-07-AW-1001',
       vehicleModel: '2024 High Deck',
-      district: 'Ernakulam',
+      zone: 'Ernakulam',
       locality: 'Vyttila',
       trips: [],
     });

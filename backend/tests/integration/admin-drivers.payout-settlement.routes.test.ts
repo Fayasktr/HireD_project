@@ -53,7 +53,7 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
       phone: `+91987654${code.slice(-4)}`,
       email: `${code.toLowerCase()}@example.com`,
       passwordHash: 'hashedpwd',
-      district: 'Ernakulam',
+      zone: 'Ernakulam',
       pincode: '682001',
       locality: 'Kaloor',
       vehicleType: 'Mini Truck',

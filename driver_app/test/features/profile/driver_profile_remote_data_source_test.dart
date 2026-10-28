@@ -220,7 +220,7 @@ void main() {
           jsonEncode({
             'data': {
               'location': {
-                'district': 'Ernakulam',
+                'zone': 'Ernakulam',
                 'pincode': '682030',
                 'locality': 'Kakkanad',
               },
@@ -239,7 +239,7 @@ void main() {
       final profile = await DriverProfileRemoteDataSourceImpl(client: client)
           .getVehicleProfile(accessToken: 'token-1');
 
-      expect(profile.location.district, 'Ernakulam');
+      expect(profile.location.zone, 'Ernakulam');
       expect(profile.vehicle.vehicleType, VehicleType.car);
       expect(profile.vehicle.vehicleNumber, 'KL-07-AB-1234');
       expect(captured!.url.path, endsWith('/driver/me/vehicle'));
@@ -251,7 +251,7 @@ void main() {
           jsonEncode({
             'data': {
               'location': {
-                'district': null,
+                'zone': null,
                 'pincode': null,
                 'locality': null,
               },
@@ -270,7 +270,7 @@ void main() {
       final profile = await DriverProfileRemoteDataSourceImpl(client: client)
           .getVehicleProfile(accessToken: 't');
 
-      expect(profile.location.district, isNull);
+      expect(profile.location.zone, isNull);
       expect(profile.vehicle.vehicleType, isNull);
     });
   });

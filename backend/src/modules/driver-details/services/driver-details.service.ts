@@ -8,6 +8,12 @@ import {
   REQUIRED_DOCUMENTS,
   UploadUrlResult,
 } from '../../../shared/driver-documents/index.js';
+import {
+  ACCOUNT_BANK_REJECTED_FIELDS,
+  DriverBankFieldRejectionReasons,
+  DriverBankRejectedField,
+  DriverBankVerificationStatus,
+} from '../../../shared/driver-bank/index.js';
 import { IDriverDetailsRepository } from '../repositories/driver-details.repository.js';
 import {
   CompleteDocumentUploadDto,
@@ -15,6 +21,7 @@ import {
   CompleteProfilePictureUploadDto,
   DriverBankDetails,
   DriverDetailsDocument,
+  DriverDetailsRecord,
   DriverDocumentDetails,
   DriverPersonalInfo,
   DriverVehicleInfo,
@@ -22,6 +29,7 @@ import {
   RequestDocumentUploadDto,
   RequestProfilePictureUploadDto,
   UpdateDriverBankDetailsDto,
+  UpdateDriverBankDetailsPersistence,
 } from '../types/driver-details.types.js';
 import { DriverProfileImageStorage } from './s3-profile-image-storage.service.js';
 
@@ -71,7 +79,7 @@ export class DriverDetailsService implements IDriverDetailsService {
   async getVehicleInfo(driverId: string): Promise<DriverVehicleInfo> {
     const driver = await this.requireDriver(driverId);
     return {
-      location: { district: driver.district, pincode: driver.pincode, locality: driver.locality },
+      location: { zone: driver.zone, pincode: driver.pincode, locality: driver.locality },
       vehicle: {
         vehicleTypes: driver.vehicleTypes,
         fuelTypes: driver.fuelTypes,
@@ -89,11 +97,17 @@ export class DriverDetailsService implements IDriverDetailsService {
       document.documentType === 'PASSBOOK' && document.side === 'SINGLE' && document.status !== 'PENDING_UPLOAD',
     );
     const view = passbook ? await this.storage.createDownloadUrl(passbook.objectKey) : null;
+    const verificationStatus = driver.bankVerificationStatus ?? 'PENDING_REVIEW';
+    const rejectedFields = verificationStatus === 'REJECTED' ? driver.bankRejectedFields : [];
     return {
       accountHolderName: driver.bankAccountHolderName,
       accountNumberMasked: `${'X'.repeat(Math.max(0, driver.bankAccountNumber.length - 4))}${driver.bankAccountNumber.slice(-4)}`,
       ifscCode: driver.bankIfscCode,
       passbookImageUrl: view?.viewUrl ?? null,
+      verificationStatus,
+      rejectedFields,
+      rejectionReason: verificationStatus === 'REJECTED' ? driver.bankRejectionReason : null,
+      fieldRejectionReasons: verificationStatus === 'REJECTED' ? driver.bankFieldRejectionReasons : null,
     };
   }
 
@@ -102,7 +116,13 @@ export class DriverDetailsService implements IDriverDetailsService {
     if (!driver.bankAccountHolderName || !driver.bankAccountNumber || !driver.bankIfscCode) {
       throw new NotFoundError('Bank details', driverId);
     }
-    await this.repository.updateBankDetails(driverId, dto);
+
+    const persistence: UpdateDriverBankDetailsPersistence = { ...dto };
+    if (driver.bankVerificationStatus === 'REJECTED') {
+      Object.assign(persistence, this.buildRejectedAccountUpdate(driver, dto));
+    }
+
+    await this.repository.updateBankDetails(driverId, persistence);
   }
 
   async requestPassbookUploadUrl(driverId: string, contentType: 'image/jpeg' | 'image/png'): Promise<UploadUrlResult> {
@@ -117,6 +137,9 @@ export class DriverDetailsService implements IDriverDetailsService {
     if (!driver.bankAccountHolderName || !driver.bankAccountNumber || !driver.bankIfscCode) {
       throw new NotFoundError('Bank details', driverId);
     }
+    if (driver.bankVerificationStatus === 'REJECTED' && !driver.bankRejectedFields.includes('PASSBOOK')) {
+      throw new ConflictError('Passbook can only be replaced when it was rejected');
+    }
     if (!new RegExp(`^drivers/${driverId}/passbook/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\.(jpg|png)$`, 'i').test(dto.objectKey)) {
       throw new BadRequestError('Passbook object key does not belong to this driver');
     }
@@ -124,7 +147,16 @@ export class DriverDetailsService implements IDriverDetailsService {
     if (metadata.contentType !== dto.contentType) throw new BadRequestError('Uploaded file content type does not match the requested type');
     if (metadata.sizeBytes === undefined) throw new BadRequestError('Uploaded file size could not be verified');
     if (metadata.sizeBytes > 10 * 1024 * 1024) throw new BadRequestError('Passbook image must be no larger than 10 MB');
-    await this.repository.completePassbookUpload(driverId, dto, metadata.sizeBytes);
+
+    let verificationReset: Pick<
+      UpdateDriverBankDetailsPersistence,
+      'verificationStatus' | 'rejectedFields' | 'rejectionReason' | 'fieldRejectionReasons'
+    > | undefined;
+    if (driver.bankVerificationStatus === 'REJECTED') {
+      verificationReset = this.clearResolvedRejection(driver.bankRejectedFields, driver.bankFieldRejectionReasons, ['PASSBOOK']);
+    }
+
+    await this.repository.completePassbookUpload(driverId, dto, metadata.sizeBytes, verificationReset);
   }
 
   async requestProfilePictureUpload(driverId: string, dto: RequestProfilePictureUploadDto): Promise<ProfilePictureUploadUrl> {
@@ -209,6 +241,97 @@ export class DriverDetailsService implements IDriverDetailsService {
     const driver = await this.repository.findById(driverId);
     if (!driver) throw new NotFoundError('Driver', driverId);
     return driver;
+  }
+
+  private buildRejectedAccountUpdate(
+    driver: DriverDetailsRecord,
+    dto: UpdateDriverBankDetailsDto,
+  ): Pick<
+    UpdateDriverBankDetailsPersistence,
+    'accountHolderName' | 'accountNumber' | 'ifscCode' | 'verificationStatus' | 'rejectedFields' | 'rejectionReason' | 'fieldRejectionReasons'
+  > {
+    const rejected = new Set(driver.bankRejectedFields);
+    const currentByField: Record<(typeof ACCOUNT_BANK_REJECTED_FIELDS)[number], string> = {
+      ACCOUNT_HOLDER_NAME: driver.bankAccountHolderName!,
+      ACCOUNT_NUMBER: driver.bankAccountNumber!,
+      IFSC_CODE: driver.bankIfscCode!,
+    };
+    const nextByField: Record<(typeof ACCOUNT_BANK_REJECTED_FIELDS)[number], string> = {
+      ACCOUNT_HOLDER_NAME: dto.accountHolderName,
+      ACCOUNT_NUMBER: dto.accountNumber,
+      IFSC_CODE: dto.ifscCode,
+    };
+
+    for (const field of ACCOUNT_BANK_REJECTED_FIELDS) {
+      const changed = nextByField[field] !== currentByField[field];
+      if (changed && !rejected.has(field)) {
+        throw new ConflictError(`Only rejected bank fields can be updated while verification is REJECTED (${field})`);
+      }
+    }
+
+    const accountRejected = ACCOUNT_BANK_REJECTED_FIELDS.filter((field) => rejected.has(field));
+    if (accountRejected.length === 0) {
+      throw new ConflictError('No rejected account fields available to update; replace the passbook if it was rejected');
+    }
+
+    for (const field of accountRejected) {
+      if (nextByField[field] === currentByField[field]) {
+        throw new BadRequestError(`Rejected field ${field} must be updated before resubmitting`);
+      }
+    }
+
+    const resolved = this.clearResolvedRejection(
+      driver.bankRejectedFields,
+      driver.bankFieldRejectionReasons,
+      accountRejected,
+    );
+
+    return {
+      accountHolderName: dto.accountHolderName,
+      accountNumber: dto.accountNumber,
+      ifscCode: dto.ifscCode,
+      ...resolved,
+    };
+  }
+
+  private clearResolvedRejection(
+    rejectedFields: DriverBankRejectedField[],
+    fieldRejectionReasons: DriverBankFieldRejectionReasons | null,
+    resolvedFields: readonly DriverBankRejectedField[],
+  ): {
+    verificationStatus: DriverBankVerificationStatus;
+    rejectedFields: DriverBankRejectedField[];
+    rejectionReason: string | null;
+    fieldRejectionReasons: DriverBankFieldRejectionReasons | null;
+  } {
+    const resolved = new Set(resolvedFields);
+    const remaining = rejectedFields.filter((field) => !resolved.has(field));
+    let remainingReasons: DriverBankFieldRejectionReasons | null = null;
+    if (fieldRejectionReasons) {
+      const next: DriverBankFieldRejectionReasons = {};
+      for (const [field, reason] of Object.entries(fieldRejectionReasons) as Array<
+        [DriverBankRejectedField, string]
+      >) {
+        if (!resolved.has(field)) next[field] = reason;
+      }
+      remainingReasons = Object.keys(next).length > 0 ? next : null;
+    }
+
+    if (remaining.length === 0) {
+      return {
+        verificationStatus: 'PENDING_REVIEW',
+        rejectedFields: [],
+        rejectionReason: null,
+        fieldRejectionReasons: null,
+      };
+    }
+
+    return {
+      verificationStatus: 'REJECTED',
+      rejectedFields: remaining,
+      rejectionReason: remaining.map((field) => remainingReasons?.[field] ?? field).join('; '),
+      fieldRejectionReasons: remainingReasons,
+    };
   }
 
   private async ensureDocumentCanBeUpdated(

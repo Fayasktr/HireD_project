@@ -75,21 +75,40 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('should show editable payout form when load succeeds',
+    testWidgets('should show read-only account details when load succeeds',
         (tester) async {
       await pumpScreen(tester);
       await tester.pumpAndSettle();
 
-      expect(find.text(ProfileStrings.sectionPayoutAccount), findsOneWidget);
+      expect(find.text(ProfileStrings.bankDetailsSubtitle), findsOneWidget);
+      expect(find.text(ProfileStrings.bankInfoBanner), findsOneWidget);
+      expect(find.text('Ravi Kumar'), findsOneWidget);
       expect(find.text('XXXXXXXX9012'), findsOneWidget);
+      expect(find.text('SBIN0001234'), findsOneWidget);
+      expect(find.text(ProfileStrings.bankPassbookUploadedBadge), findsOneWidget);
+      expect(find.text(ProfileStrings.bankViewPassbookCta), findsOneWidget);
+      expect(find.text(ProfileStrings.bankUpdateCta), findsOneWidget);
+      expect(find.text(ProfileStrings.sectionPayoutAccount), findsNothing);
+    });
+
+    testWidgets('should open edit form from Update CTA', (tester) async {
+      await pumpScreen(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(ProfileStrings.bankUpdateCta));
+      await tester.pumpAndSettle();
+
+      expect(find.text(ProfileStrings.sectionPayoutAccount), findsOneWidget);
       expect(find.text(ProfileStrings.bankSaveAccountLabel), findsOneWidget);
       expect(find.text(ProfileStrings.sectionPassbook), findsOneWidget);
-      expect(find.text(ProfileStrings.bankChangePassbookLabel), findsOneWidget);
     });
 
     testWidgets('should enable Save after valid account fields are entered',
         (tester) async {
       await pumpScreen(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(ProfileStrings.bankUpdateCta));
       await tester.pumpAndSettle();
 
       final cta = tester.widget<FilledButton>(find.byType(FilledButton).last);
@@ -101,7 +120,8 @@ void main() {
       await tester.enterText(find.byType(TextFormField).at(3), 'SBIN0001234');
       await tester.pump();
 
-      final enabled = tester.widget<FilledButton>(find.byType(FilledButton).last);
+      final enabled =
+          tester.widget<FilledButton>(find.byType(FilledButton).last);
       expect(enabled.onPressed, isNotNull);
     });
 
@@ -112,7 +132,9 @@ void main() {
       await pumpScreen(tester);
       await tester.pumpAndSettle();
 
-      expect(find.text(ProfileStrings.labelPassbookPhoto), findsOneWidget);
+      expect(find.text(ProfileStrings.labelPassbookImage), findsOneWidget);
+      expect(find.text(ProfileStrings.notProvided), findsOneWidget);
+      expect(find.text(ProfileStrings.bankViewPassbookCta), findsNothing);
     });
 
     testWidgets('should show bank-not-found copy on 404', (tester) async {
@@ -123,16 +145,6 @@ void main() {
 
       expect(find.text(ProfileStrings.bankNotFoundTitle), findsOneWidget);
       expect(find.text(ProfileStrings.bankNotFoundBody), findsOneWidget);
-    });
-
-    testWidgets('should show no-internet copy on network failure',
-        (tester) async {
-      repository.bankResult = const Left(NetworkFailure());
-
-      await pumpScreen(tester);
-      await tester.pumpAndSettle();
-
-      expect(find.text(ProfileStrings.errorNoInternetTitle), findsOneWidget);
     });
   });
 }

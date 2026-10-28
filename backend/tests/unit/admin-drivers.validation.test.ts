@@ -7,7 +7,7 @@ describe('Admin Drivers Validation Schema Unit Tests', () => {
       fullName: '  Rajesh Kumar  ',
       phone: '  +919876543210  ',
       email: '  Rajesh.Kumar@Example.COM  ',
-      district: '  Bengaluru Urban  ',
+      zone: '  Bengaluru Urban  ',
       pincode: '  560001  ',
       locality: '  Indiranagar  ',
       vehicleType: '  Sedan  ',
@@ -21,7 +21,7 @@ describe('Admin Drivers Validation Schema Unit Tests', () => {
       fullName: 'Rajesh Kumar',
       phone: '+919876543210',
       email: 'rajesh.kumar@example.com',
-      district: 'Bengaluru Urban',
+      zone: 'Bengaluru Urban',
       pincode: '560001',
       locality: 'Indiranagar',
       vehicleType: 'Sedan',
@@ -41,7 +41,7 @@ describe('Admin Drivers Validation Schema Unit Tests', () => {
     expect(parsed.fullName).toBe('Suresh Raina');
     expect(parsed.phone).toBe('+918123456789');
     expect(parsed.email).toBeNull();
-    expect(parsed.district).toBeNull();
+    expect(parsed.zone).toBeNull();
     expect(parsed.pincode).toBeNull();
     expect(parsed.locality).toBeNull();
     expect(parsed.vehicleType).toBeNull();
@@ -54,7 +54,7 @@ describe('Admin Drivers Validation Schema Unit Tests', () => {
       fullName: 'Amit Patel',
       phone: '+917000000000',
       email: '',
-      district: '   ',
+      zone: '   ',
       pincode: '',
       locality: '',
       vehicleType: '',
@@ -65,7 +65,7 @@ describe('Admin Drivers Validation Schema Unit Tests', () => {
     const parsed = await createAdminDriverSchema.parseAsync(input);
 
     expect(parsed.email).toBeNull();
-    expect(parsed.district).toBeNull();
+    expect(parsed.zone).toBeNull();
     expect(parsed.pincode).toBeNull();
     expect(parsed.locality).toBeNull();
     expect(parsed.vehicleType).toBeNull();
@@ -78,7 +78,7 @@ describe('Admin Drivers Validation Schema Unit Tests', () => {
       fullName: 'Amit Patel',
       phone: '+917000000000',
       email: null,
-      district: null,
+      zone: null,
       pincode: null,
       locality: null,
       vehicleType: null,
@@ -89,7 +89,7 @@ describe('Admin Drivers Validation Schema Unit Tests', () => {
     const parsed = await createAdminDriverSchema.parseAsync(input);
 
     expect(parsed.email).toBeNull();
-    expect(parsed.district).toBeNull();
+    expect(parsed.zone).toBeNull();
     expect(parsed.pincode).toBeNull();
   });
 

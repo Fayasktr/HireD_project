@@ -43,6 +43,8 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
 
   async updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<DriverOnboardingRecord> {
     const { accountHolderName, accountNumber, ifscCode } = dto;
+    // First save (and onboarding re-saves) always queue bank details for admin review.
+    // Bank verificationStatus is independent of DriverStatus / KYC activation.
     await this.db.driverBankAccount.upsert({
       where: { driverId },
       create: {
@@ -50,11 +52,21 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
         accountHolderName,
         accountNumber,
         ifscCode,
+        verificationStatus: 'PENDING_REVIEW',
+        rejectedFields: [],
+        rejectionReason: null,
+        fieldRejectionReasons: null,
+        reviewedAt: null,
       },
       update: {
         accountHolderName,
         accountNumber,
         ifscCode,
+        verificationStatus: 'PENDING_REVIEW',
+        rejectedFields: [],
+        rejectionReason: null,
+        fieldRejectionReasons: null,
+        reviewedAt: null,
       },
     });
     const record = await this.db.driver.findUnique({ where: { id: driverId }, select: this.driverSelect });
@@ -73,14 +85,23 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
     return this.db.driverDocument.upsert({
       where: { driverId_documentType_side: { driverId, documentType, side } },
       create: { driverId, documentType, side, ...details, status: 'UPLOADED' },
-      update: { ...details, status: 'UPLOADED', submittedAt: null, reviewedAt: null, rejectionReason: null },
+      update: {
+        ...details,
+        status: 'RE_UPLOADED',
+        submittedAt: null,
+        reviewedAt: null,
+        rejectionReason: null,
+      },
     });
   }
 
   async submitDocumentsForReview(driverId: string): Promise<void> {
     await this.db.$transaction(async (tx: any) => {
       await tx.driver.update({ where: { id: driverId }, data: { status: 'PENDING_REVIEW' } });
-      await tx.driverDocument.updateMany({ where: { driverId, status: 'UPLOADED' }, data: { status: 'PENDING_REVIEW', submittedAt: new Date() } });
+      await tx.driverDocument.updateMany({
+        where: { driverId, status: { in: ['UPLOADED', 'RE_UPLOADED'] } },
+        data: { status: 'PENDING_REVIEW', submittedAt: new Date() },
+      });
     });
   }
 
@@ -97,7 +118,7 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
       id: record.id,
       fullName: record.user?.fullName ?? '',
       status: record.status,
-      district: record.district,
+      zone: record.zone,
       pincode: record.pincode,
       locality: record.locality,
       vehicleTypes: record.vehicleTypes ?? [],
@@ -113,7 +134,7 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
     return {
       id: true,
       status: true,
-      district: true,
+      zone: true,
       pincode: true,
       locality: true,
       vehicleTypes: true,

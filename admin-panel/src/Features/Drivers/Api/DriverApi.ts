@@ -11,6 +11,8 @@ import type {
   BatchReviewSubmitInput,
   DriverOnboardingDocumentsResponse,
   BatchReviewResponse,
+  DriverBankDetails,
+  ReviewDriverBankInput,
 } from '../Types'
 
 export function resetDriverTestStore(): void {
@@ -154,11 +156,13 @@ export const driverApi = {
     side: string
   ): Promise<Driver> => {
     try {
-      const res = await httpClient.post(DRIVER_ENDPOINTS.APPROVE_DOCUMENT(driverId), {
-        documentType,
-        side,
+      // Real API: POST /driver-onboarding/:id/submit (legacy /documents/approve removed).
+      const res = await httpClient.post(DRIVER_ENDPOINTS.SUBMIT_REVIEW(driverId), {
+        reviews: [{ documentType, side, status: 'APPROVED' }],
+        autoActivate: false,
       })
-      return normalizeDriver(res.data?.data || res.data)
+      const data = res.data?.data || res.data
+      return normalizeDriver(data.driver || data)
     } catch (err) {
       throw toApiError(err)
     }
@@ -166,11 +170,47 @@ export const driverApi = {
 
   rejectDocument: async (payload: RejectDocumentInput): Promise<Driver> => {
     try {
-      const res = await httpClient.post(
-        DRIVER_ENDPOINTS.REJECT_DOCUMENT(payload.driverId),
-        payload
-      )
-      return normalizeDriver(res.data?.data || res.data)
+      // Passbook / bank details go through bankDocument on submit (dual-writes both tables).
+      const body =
+        String(payload.documentType) === 'PASSBOOK'
+          ? {
+              reviews: [],
+              bankDocument: {
+                status: 'REJECTED' as const,
+                rejectionReason: payload.rejectionReason,
+              },
+              autoActivate: false,
+            }
+          : {
+              reviews: [
+                {
+                  documentType: payload.documentType,
+                  side: payload.side,
+                  status: 'REJECTED' as const,
+                  rejectionReason: payload.rejectionReason,
+                },
+              ],
+              autoActivate: false,
+            }
+      const res = await httpClient.post(DRIVER_ENDPOINTS.SUBMIT_REVIEW(payload.driverId), body)
+      const data = res.data?.data || res.data
+      return normalizeDriver(data.driver || data)
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  reviewOnboardingBankDocument: async (
+    driverId: string,
+    bankDocument: { status: 'APPROVED' | 'REJECTED'; rejectionReason?: string | null }
+  ): Promise<BatchReviewResponse> => {
+    try {
+      const res = await httpClient.post(DRIVER_ENDPOINTS.SUBMIT_REVIEW(driverId), {
+        reviews: [],
+        bankDocument,
+        autoActivate: false,
+      })
+      return res.data?.data || res.data
     } catch (err) {
       throw toApiError(err)
     }
@@ -206,6 +246,27 @@ export const driverApi = {
   getOnboardingDocuments: async (driverId: string): Promise<DriverOnboardingDocumentsResponse> => {
     try {
       const res = await httpClient.get(DRIVER_ENDPOINTS.DOCUMENTS(driverId))
+      return res.data?.data || res.data
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  getDriverBankDetails: async (driverId: string): Promise<DriverBankDetails> => {
+    try {
+      const res = await httpClient.get(DRIVER_ENDPOINTS.DRIVER_BANK(driverId))
+      return res.data?.data || res.data
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  reviewDriverBank: async (
+    driverId: string,
+    payload: ReviewDriverBankInput
+  ): Promise<DriverBankDetails> => {
+    try {
+      const res = await httpClient.patch(DRIVER_ENDPOINTS.DRIVER_BANK(driverId), payload)
       return res.data?.data || res.data
     } catch (err) {
       throw toApiError(err)

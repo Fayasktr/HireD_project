@@ -39,7 +39,7 @@ DriverVehicleProfile sampleVehicleProfile({
   }
   return const DriverVehicleProfile(
     location: PreferredLocation(
-      district: 'Ernakulam',
+      zone: 'Ernakulam',
       pincode: '682030',
       locality: 'Kakkanad',
     ),

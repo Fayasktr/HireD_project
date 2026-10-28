@@ -13,6 +13,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
+import jwt from 'jsonwebtoken';
+import { env } from '../../src/config/env.config.js';
 import { createApp } from '../../src/app.js';
 import { createAdminDriversModule } from '../../src/modules/admin-drivers/index.js';
 import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
@@ -39,12 +41,13 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       phone: props.phone || `+9198765${Math.floor(10000 + Math.random() * 90000)}`,
       passwordHash: 'argon2id$v=19$m=65536,t=3,p=4$dummyhash',
       status: props.status || DriverStatus.PENDING_REVIEW,
-      district: props.district ?? 'Ernakulam',
+      zone: props.zone ?? 'Ernakulam',
       pincode: props.pincode ?? '682001',
       locality: props.locality ?? 'Kakkanad',
       vehicleType: props.vehicleType ?? 'TATA_ACE',
       vehicleNumber: props.vehicleNumber ?? 'KL-07-CD-1234',
       vehicleModel: props.vehicleModel ?? 'Tata Ace Gold',
+      profileImageUrl: props.profileImageUrl ?? null,
       createdAt: props.createdAt || new Date(),
       updatedAt: props.updatedAt || new Date(),
     });
@@ -95,6 +98,51 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
     app = createApp({ customAdminDriversModule: module });
   });
 
+  it('omits vehicle, documents, and fleetStats from onboarding list/detail driver cards', async () => {
+    const driver = createDriverFixture({
+      profileImageUrl: 'https://cdn.example.com/driver-profile-images/demo.jpg',
+    });
+    seedAllSixDocuments(driver.id, DriverDocumentStatus.PENDING_REVIEW);
+    const listing = await request(app).get('/api/v1/admin/driver-onboarding').expect(200);
+    const detail = await request(app).get(`/api/v1/admin/driver-onboarding/${driver.id}/documents`).expect(200);
+    expect(listing.body.data).not.toHaveProperty('items');
+    for (const item of [...listing.body.data.drivers, detail.body.data.driver]) {
+      expect(item).not.toHaveProperty('vehicleType');
+      expect(item).not.toHaveProperty('vehicleNumber');
+      expect(item).not.toHaveProperty('vehicleModel');
+      expect(item).not.toHaveProperty('documents');
+      expect(item).not.toHaveProperty('fleetStats');
+      expect(item.profileImageUrl).toBe('https://cdn.example.com/driver-profile-images/demo.jpg');
+      expect(item.kycSummary).toMatchObject({
+        totalRequired: 7,
+        pendingCount: expect.any(Number),
+        rejectedCount: expect.any(Number),
+      });
+    }
+    expect(detail.body.data.documents.length).toBe(6);
+    const general = await request(app).get('/api/v1/admin/drivers').expect(200);
+    expect(general.body.data.drivers[0]).toHaveProperty('vehicleNumber');
+    expect(general.body.data.drivers[0]).toHaveProperty('documents');
+    expect(general.body.data.drivers[0]).toHaveProperty('fleetStats');
+    expect(general.body.data.drivers[0]).toHaveProperty('profileImageUrl');
+  });
+
+  it.each(['SUPER_ADMIN', 'ADMIN', 'FINANCE_ADMIN'])('allows %s to inspect onboarding', async (role) => {
+    const secured = createApp({ customAdminDriversModule: createAdminDriversModule(repository) });
+    const token = jwt.sign({ sub: randomUUID(), role }, env.JWT_ACCESS_SECRET);
+    await request(secured).get('/api/v1/admin/driver-onboarding').set('Authorization', `Bearer ${token}`).expect(200);
+  });
+
+  it('blocks dispatcher access to every onboarding endpoint', async () => {
+    const secured = createApp({ customAdminDriversModule: createAdminDriversModule(repository) });
+    const token = jwt.sign({ sub: randomUUID(), role: 'DISPATCHER' }, env.JWT_ACCESS_SECRET);
+    const id = randomUUID();
+    await request(secured).get('/api/v1/admin/driver-onboarding').set('Authorization', `Bearer ${token}`).expect(403);
+    await request(secured).get(`/api/v1/admin/driver-onboarding/${id}/documents`).set('Authorization', `Bearer ${token}`).expect(403);
+    await request(secured).post(`/api/v1/admin/driver-onboarding/${id}/submit`).set('Authorization', `Bearer ${token}`).send({}).expect(403);
+    await request(secured).post(`/api/v1/admin/driver-onboarding/${id}/review`).set('Authorization', `Bearer ${token}`).send({}).expect(403);
+  });
+
   // ============================================================================
   // 1. GET /api/v1/admin/driver-onboarding (Queue Directory & KPI Summary)
   // ============================================================================
@@ -102,6 +150,7 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
     it('should retrieve onboarding desk queue with pagination and KPI metrics', async () => {
       const d1 = createDriverFixture({ status: DriverStatus.PENDING_REVIEW });
       const d2 = createDriverFixture({ status: DriverStatus.PENDING_ONBOARDING });
+      createDriverFixture({ status: DriverStatus.ACTIVE, fullName: 'Already Active' });
       seedAllSixDocuments(d1.id, DriverDocumentStatus.PENDING_REVIEW);
 
       const res = await request(app)
@@ -110,27 +159,140 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
 
       expect(res.body.success).toBe(true);
       expect(res.body.data).toBeDefined();
-      expect(Array.isArray(res.body.data.items)).toBe(true);
-      expect(res.body.data.items.length).toBe(2);
+      expect(res.body.data).not.toHaveProperty('items');
+      expect(Array.isArray(res.body.data.drivers)).toBe(true);
+      expect(res.body.data.drivers.length).toBe(2);
+      expect(res.body.data.drivers.every((d: { status: string }) => d.status !== DriverStatus.ACTIVE)).toBe(
+        true
+      );
       expect(res.body.data.pagination).toBeDefined();
       expect(res.body.data.pagination.page).toBe(1);
-      expect(res.body.data.summary).toBeDefined();
-      expect(res.body.data.summary.totalOnboarding).toBe(2);
-      expect(res.body.data.summary.pendingReview).toBe(1);
-      expect(res.body.data.summary.pendingOnboarding).toBe(1);
+      expect(res.body.data.summary).toEqual({
+        pending_verification: 1,
+        on_boardings: 1,
+        're-uploads': 0,
+      });
+      expect(res.body.data.drivers[0].kycSummary.totalRequired).toBe(7);
     });
 
-    it('should filter onboarding queue by status', async () => {
+    it('should filter onboarding queue by status=PENDING_REVIEW', async () => {
       createDriverFixture({ status: DriverStatus.PENDING_REVIEW });
       createDriverFixture({ status: DriverStatus.PENDING_ONBOARDING });
+      createDriverFixture({ status: DriverStatus.ACTIVE });
 
       const res = await request(app)
         .get('/api/v1/admin/driver-onboarding?status=PENDING_REVIEW')
         .expect(200);
 
       expect(res.body.success).toBe(true);
-      expect(res.body.data.items.length).toBe(1);
-      expect(res.body.data.items[0].status).toBe(DriverStatus.PENDING_REVIEW);
+      expect(res.body.data).not.toHaveProperty('items');
+      expect(res.body.data.drivers.length).toBe(1);
+      expect(res.body.data.drivers[0].status).toBe(DriverStatus.PENDING_REVIEW);
+    });
+
+    it('should filter CORRECTIONS to pending drivers with RE_UPLOADED documents', async () => {
+      const reUploaded = createDriverFixture({
+        fullName: 'Manoharan Corrections',
+        driverCode: 'DRV-CJJBX-001',
+        status: DriverStatus.PENDING_REVIEW,
+      });
+      seedAllSixDocuments(reUploaded.id, DriverDocumentStatus.PENDING_REVIEW);
+      seedDocumentFixture(
+        reUploaded.id,
+        DriverDocumentType.PAN,
+        DriverDocumentSide.SINGLE,
+        DriverDocumentStatus.RE_UPLOADED
+      );
+
+      const activeWithReupload = createDriverFixture({
+        fullName: 'Active Reupload',
+        status: DriverStatus.ACTIVE,
+      });
+      seedAllSixDocuments(activeWithReupload.id, DriverDocumentStatus.APPROVED);
+      seedDocumentFixture(
+        activeWithReupload.id,
+        DriverDocumentType.PAN,
+        DriverDocumentSide.SINGLE,
+        DriverDocumentStatus.RE_UPLOADED
+      );
+
+      const res = await request(app)
+        .get('/api/v1/admin/driver-onboarding?status=CORRECTIONS')
+        .expect(200);
+
+      expect(res.body.data.drivers).toHaveLength(1);
+      expect(res.body.data.drivers[0].id).toBe(reUploaded.id);
+      expect(res.body.data.summary.pending_verification).toBe(1);
+    });
+
+    it('should count re-uploads as queue drivers with REJECTED documents', async () => {
+      const rejected = createDriverFixture({
+        status: DriverStatus.PENDING_REVIEW,
+        fullName: 'Needs Reupload',
+      });
+      seedAllSixDocuments(rejected.id, DriverDocumentStatus.APPROVED);
+      seedDocumentFixture(
+        rejected.id,
+        DriverDocumentType.PAN,
+        DriverDocumentSide.SINGLE,
+        DriverDocumentStatus.REJECTED,
+        'Blurry scan'
+      );
+      createDriverFixture({ status: DriverStatus.PENDING_ONBOARDING });
+
+      const res = await request(app)
+        .get('/api/v1/admin/driver-onboarding')
+        .expect(200);
+
+      expect(res.body.data.summary).toEqual({
+        pending_verification: 1,
+        on_boardings: 1,
+        're-uploads': 1,
+      });
+    });
+
+    it('should filter by search and zone', async () => {
+      createDriverFixture({
+        fullName: 'Manoharan Krishnan',
+        driverCode: 'DRV-MANO-001',
+        zone: 'Kochi',
+        status: DriverStatus.PENDING_REVIEW,
+      });
+      createDriverFixture({
+        fullName: 'Other Driver',
+        driverCode: 'DRV-CJJBX-999',
+        zone: 'Alappuzha',
+        status: DriverStatus.PENDING_REVIEW,
+      });
+
+      const byName = await request(app)
+        .get('/api/v1/admin/driver-onboarding?search=manoharan')
+        .expect(200);
+      expect(byName.body.data.drivers).toHaveLength(1);
+      expect(byName.body.data.drivers[0].fullName).toBe('Manoharan Krishnan');
+
+      const byZone = await request(app)
+        .get('/api/v1/admin/driver-onboarding?search=cjjbx&status=PENDING_REVIEW&zone=Kochi')
+        .expect(200);
+      expect(byZone.body.data.drivers).toHaveLength(0);
+
+      const byZoneMatch = await request(app)
+        .get('/api/v1/admin/driver-onboarding?zone=Kochi')
+        .expect(200);
+      expect(byZoneMatch.body.data.drivers).toHaveLength(1);
+      expect(byZoneMatch.body.data.drivers[0].zone).toBe('Kochi');
+    });
+
+    it('should reject ACTIVE status filter and unknown query params', async () => {
+      await request(app)
+        .get('/api/v1/admin/driver-onboarding?status=ACTIVE')
+        .expect(400);
+      await request(app)
+        .get('/api/v1/admin/driver-onboarding?vehicleType=CAR')
+        .expect(400);
+      await request(app)
+        .get('/api/v1/admin/driver-onboarding?sortBy=createdAt&sortOrder=asc')
+        .expect(400);
     });
 
     it('should reject invalid pagination parameters with 400', async () => {
@@ -158,10 +320,22 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       expect(res.body.success).toBe(true);
       expect(res.body.data.driver.id).toBe(driver.id);
       expect(res.body.data.documents.length).toBe(6);
-      expect(res.body.data.slots.length).toBe(6);
-      expect(res.body.data.compliance.isFullyCompliant).toBe(true);
+      expect(res.body.data.slots.length).toBe(7);
+      for (const doc of res.body.data.documents) expect(doc.id).toBeTruthy();
+      for (const slot of res.body.data.slots) {
+        if (slot.documentType === 'PASSBOOK') {
+          expect(slot.document).toBeNull();
+          expect(slot.status).toBe('NOT_UPLOADED');
+        } else {
+          expect(slot.document.id).toBeTruthy();
+        }
+      }
+      expect(res.body.data.driver).not.toHaveProperty('vehicleNumber');
+      // 6 KYC approved; bank/passbook (7th) still missing → desk not fully compliant
+      expect(res.body.data.compliance.totalRequired).toBe(7);
+      expect(res.body.data.compliance.isFullyCompliant).toBe(false);
       expect(res.body.data.compliance.approvedCount).toBe(6);
-      expect(res.body.data.compliance.missingCount).toBe(0);
+      expect(res.body.data.compliance.missingCount).toBe(1);
     });
 
     it('should identify missing un-uploaded documents in slots', async () => {
@@ -174,7 +348,9 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
         .expect(200);
 
       expect(res.body.success).toBe(true);
-      expect(res.body.data.compliance.missingCount).toBe(5);
+      // 5 KYC slots missing + bank/passbook missing = 6; PAN pending = 1
+      expect(res.body.data.compliance.totalRequired).toBe(7);
+      expect(res.body.data.compliance.missingCount).toBe(6);
       expect(res.body.data.compliance.pendingCount).toBe(1);
       expect(res.body.data.compliance.approvedCount).toBe(0);
       expect(res.body.data.compliance.isFullyCompliant).toBe(false);
@@ -227,10 +403,15 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
 
       expect(res.body.success).toBe(true);
       expect(res.body.data.activated).toBe(true);
+      expect(res.body.data.driver).not.toHaveProperty('vehicleType');
+      expect(res.body.data.driver).not.toHaveProperty('vehicleNumber');
+      expect(res.body.data.driver).not.toHaveProperty('vehicleModel');
       expect(res.body.data.approvedSlotsCount).toBe(6);
       expect(res.body.data.rejectedSlotsCount).toBe(0);
       expect(res.body.data.driver.status).toBe(DriverStatus.ACTIVE);
-      expect(res.body.data.compliance.isFullyCompliant).toBe(true);
+      // Activation gates on 6 KYC; desk compliance also needs bank (7th) approved
+      expect(res.body.data.compliance.totalRequired).toBe(7);
+      expect(res.body.data.compliance.isFullyCompliant).toBe(false);
 
       // Verify DB state
       const updatedDriver = await repository.findById(driver.id);

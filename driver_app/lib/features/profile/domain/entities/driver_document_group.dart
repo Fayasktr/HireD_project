@@ -35,6 +35,9 @@ class DriverDocumentGroup {
     if (sides.any((d) => d.status == DocumentChecklistStatus.pendingReview)) {
       return DocumentChecklistStatus.pendingReview;
     }
+    if (sides.any((d) => d.status == DocumentChecklistStatus.reUploaded)) {
+      return DocumentChecklistStatus.reUploaded;
+    }
     if (sides.any((d) => d.status == DocumentChecklistStatus.uploaded)) {
       return DocumentChecklistStatus.uploaded;
     }

@@ -289,7 +289,7 @@ class FakeDriverProfileRemoteDataSource
         DriverVehicleProfileModel.fromJson({
           'data': {
             'location': {
-              'district': null,
+              'zone': null,
               'pincode': null,
               'locality': null,
             },
@@ -323,9 +323,9 @@ class FakeDriverProfileRemoteDataSource
   @override
   Future<DriverBankDetailsModel> updateBankDetails({
     required String accessToken,
-    required String accountHolderName,
-    required String accountNumber,
-    required String ifscCode,
+    String? accountHolderName,
+    String? accountNumber,
+    String? ifscCode,
   }) async {
     updateBankCalls++;
     lastAccessToken = accessToken;
@@ -337,7 +337,7 @@ class FakeDriverProfileRemoteDataSource
         DriverBankDetailsModel.fromJson({
           'data': {
             'accountHolderName': accountHolderName,
-            'accountNumberMasked': 'XXXXXXXX${accountNumber.substring(
+            'accountNumberMasked': 'XXXXXXXX${accountNumber?.substring(
               accountNumber.length > 4 ? accountNumber.length - 4 : 0,
             )}',
             'ifscCode': ifscCode,

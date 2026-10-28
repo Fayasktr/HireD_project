@@ -1,3 +1,4 @@
+import { createCompanyStatementsRouter } from './modules/company-statements/index.js';
 // ==============================================================================
 // Express Application Scaffolding
 // Configures middlewares, health check, auth routes, and error handlers
@@ -114,6 +115,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     customModules.customCompanyTripRequestsModule?.router ?? createCompanyTripRequestsModule().router;
   app.use('/api/v1/company/trip-requests', companyTripRequestsRouter);
   app.use('/api/v1/company/orders', companyTripRequestsRouter);
+  app.use('/api/v1/company/statements', createCompanyStatementsRouter());
   app.use(
     '/api/v1/company/vehicles',
     customModules.customCompanyVehiclesModule?.router ?? createCompanyVehiclesModule().router

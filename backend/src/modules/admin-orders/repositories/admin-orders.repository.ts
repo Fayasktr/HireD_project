@@ -729,7 +729,7 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         driverCode: driver.driverCode,
         fullName: driver.user?.fullName ?? '',
         phone: driver.user?.phone ?? '',
-        district: driver.district ?? null,
+        zone: driver.zone ?? null,
         locality: driver.locality ?? null,
         vehicleType: driver.vehicleTypes.length > 0 ? driver.vehicleTypes.join(', ') : null,
         vehicleNumber: null,

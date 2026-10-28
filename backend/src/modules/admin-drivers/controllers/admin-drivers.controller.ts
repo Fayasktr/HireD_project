@@ -13,6 +13,7 @@ import { Request, Response, NextFunction } from 'express';
 import {
   DriverDocumentType,
   DriverDirectoryQueryDto,
+  OnboardingDirectoryQueryDto,
   IAdminDriversController,
   IAdminDriversService,
 } from '../types/admin-drivers.types.js';
@@ -123,7 +124,8 @@ export class AdminDriversController implements IAdminDriversController {
   /**
    * POST /api/v1/admin/driver-onboarding/:id/submit
    * Atomically submits checklist decisions (approve/reject) for document slots.
-   * Auto-activates the driver if all 6 slots are approved.
+   * Optional bankDocument reviews the passbook in the same request.
+   * Auto-activates the driver if all 6 KYC slots are approved.
    */
   public async batchReviewOnboardingDocuments(
     req: Request,
@@ -239,6 +241,50 @@ export class AdminDriversController implements IAdminDriversController {
   }
 
   /**
+   * GET /api/v1/admin/drivers/:id/bank
+   * Fetch driver payout bank details and verification state.
+   */
+  public async getDriverBankDetails(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.getDriverBankDetails(id);
+      sendSuccess(res, result, 'Driver bank details fetched successfully.', 200);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
+  /**
+   * PATCH /api/v1/admin/drivers/:id/bank
+   * Start review, approve, or reject driver bank verification.
+   */
+  public async reviewDriverBank(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.reviewDriverBank(id, req.body);
+      sendSuccess(res, result, 'Driver bank verification updated successfully.', 200);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
+  /**
    * GET /api/v1/admin/drivers/:id
    * Driver Profile & Fleet Audit Inspector (ADM-010)
    */
@@ -264,6 +310,22 @@ export class AdminDriversController implements IAdminDriversController {
    * GET /api/v1/admin/drivers
    * Driver Directory Search, Multi-Filter & Pagination Desk (ADM-011)
    */
+  public async getOnboardingDirectory(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const result = await this.service.getOnboardingDirectory(
+        req.query as unknown as OnboardingDirectoryQueryDto
+      );
+      sendSuccess(res, result, 'Drivers directory retrieved successfully.', 200);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) next(error);
+      else sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+    }
+  }
+
   public async getDriversDirectory(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const result = await this.service.getDriversDirectory(

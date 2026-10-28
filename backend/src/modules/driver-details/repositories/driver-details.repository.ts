@@ -4,7 +4,15 @@ import {
   DriverDocumentSide,
   DriverDocumentType,
 } from '../../../shared/driver-documents/index.js';
-import { DriverDetailsDocument, DriverDetailsRecord, UpdateDriverBankDetailsDto } from '../types/driver-details.types.js';
+import {
+  normalizeFieldRejectionReasons,
+  normalizeRejectedFields,
+} from '../../../shared/driver-bank/index.js';
+import {
+  DriverDetailsDocument,
+  DriverDetailsRecord,
+  UpdateDriverBankDetailsPersistence,
+} from '../types/driver-details.types.js';
 
 export interface IDriverDetailsRepository {
   findById(driverId: string): Promise<DriverDetailsRecord | null>;
@@ -14,9 +22,17 @@ export interface IDriverDetailsRepository {
     documentType: DriverDocumentType,
     side: DriverDocumentSide,
   ): Promise<DriverDetailsDocument | null>;
-  updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsDto): Promise<void>;
+  updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsPersistence): Promise<void>;
   completeProfileImageUpload(driverId: string, objectKey: string, imageUrl: string): Promise<void>;
-  completePassbookUpload(driverId: string, dto: CompletePassbookUploadDto, sizeBytes: number): Promise<void>;
+  completePassbookUpload(
+    driverId: string,
+    dto: CompletePassbookUploadDto,
+    sizeBytes: number,
+    verificationReset?: Pick<
+      UpdateDriverBankDetailsPersistence,
+      'verificationStatus' | 'rejectedFields' | 'rejectionReason' | 'fieldRejectionReasons'
+    >,
+  ): Promise<void>;
   completeDocumentUpload(
     driverId: string,
     documentType: DriverDocumentType,
@@ -41,7 +57,7 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
         id: true,
         driverCode: true,
         status: true,
-        district: true,
+        zone: true,
         pincode: true,
         locality: true,
         vehicleTypes: true,
@@ -64,6 +80,10 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
             accountHolderName: true,
             accountNumber: true,
             ifscCode: true,
+            verificationStatus: true,
+            rejectedFields: true,
+            rejectionReason: true,
+            fieldRejectionReasons: true,
           },
         },
       },
@@ -103,7 +123,23 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
     });
   }
 
-  async updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsDto): Promise<void> {
+  async updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsPersistence): Promise<void> {
+    const verificationCreate = {
+      verificationStatus: dto.verificationStatus ?? 'PENDING_REVIEW',
+      rejectedFields: dto.rejectedFields ?? [],
+      rejectionReason: dto.rejectionReason ?? null,
+      fieldRejectionReasons: dto.fieldRejectionReasons ?? null,
+    };
+    const verificationUpdate =
+      dto.verificationStatus !== undefined
+        ? {
+            verificationStatus: dto.verificationStatus,
+            rejectedFields: dto.rejectedFields ?? [],
+            rejectionReason: dto.rejectionReason ?? null,
+            fieldRejectionReasons: dto.fieldRejectionReasons ?? null,
+          }
+        : {};
+
     await this.db.driverBankAccount.upsert({
       where: { driverId },
       create: {
@@ -111,11 +147,13 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
         accountHolderName: dto.accountHolderName,
         accountNumber: dto.accountNumber,
         ifscCode: dto.ifscCode,
+        ...verificationCreate,
       },
       update: {
         accountHolderName: dto.accountHolderName,
         accountNumber: dto.accountNumber,
         ifscCode: dto.ifscCode,
+        ...verificationUpdate,
       },
     });
   }
@@ -124,11 +162,50 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
     await this.db.driver.update({ where: { id: driverId }, data: { profileImageObjectKey: objectKey, profileImageUrl: imageUrl } });
   }
 
-  async completePassbookUpload(driverId: string, dto: CompletePassbookUploadDto, sizeBytes: number): Promise<void> {
-    await this.db.driverDocument.upsert({
-      where: { driverId_documentType_side: { driverId, documentType: 'PASSBOOK', side: 'SINGLE' } },
-      create: { driverId, documentType: 'PASSBOOK', side: 'SINGLE', objectKey: dto.objectKey, originalFileName: dto.originalFileName, contentType: dto.contentType, sizeBytes, status: 'UPLOADED' },
-      update: { objectKey: dto.objectKey, originalFileName: dto.originalFileName, contentType: dto.contentType, sizeBytes, status: 'UPLOADED', submittedAt: null, reviewedAt: null, rejectionReason: null },
+  async completePassbookUpload(
+    driverId: string,
+    dto: CompletePassbookUploadDto,
+    sizeBytes: number,
+    verificationReset?: Pick<
+      UpdateDriverBankDetailsPersistence,
+      'verificationStatus' | 'rejectedFields' | 'rejectionReason' | 'fieldRejectionReasons'
+    >,
+  ): Promise<void> {
+    await this.db.$transaction(async (tx: any) => {
+      await tx.driverDocument.upsert({
+        where: { driverId_documentType_side: { driverId, documentType: 'PASSBOOK', side: 'SINGLE' } },
+        create: {
+          driverId,
+          documentType: 'PASSBOOK',
+          side: 'SINGLE',
+          objectKey: dto.objectKey,
+          originalFileName: dto.originalFileName,
+          contentType: dto.contentType,
+          sizeBytes,
+          status: 'UPLOADED',
+        },
+        update: {
+          objectKey: dto.objectKey,
+          originalFileName: dto.originalFileName,
+          contentType: dto.contentType,
+          sizeBytes,
+          status: 'RE_UPLOADED',
+          submittedAt: null,
+          reviewedAt: null,
+          rejectionReason: null,
+        },
+      });
+      if (verificationReset) {
+        await tx.driverBankAccount.update({
+          where: { driverId },
+          data: {
+            verificationStatus: verificationReset.verificationStatus,
+            rejectedFields: verificationReset.rejectedFields ?? [],
+            rejectionReason: verificationReset.rejectionReason ?? null,
+            fieldRejectionReasons: verificationReset.fieldRejectionReasons ?? null,
+          },
+        });
+      }
     });
   }
 
@@ -156,7 +233,7 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
       },
       update: {
         ...details,
-        status: 'PENDING_REVIEW',
+        status: 'RE_UPLOADED',
         submittedAt,
         reviewedAt: null,
         rejectionReason: null,
@@ -178,7 +255,7 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
       emailVerified: Boolean(record.user?.emailVerifiedAt),
       phone: record.user?.phone ?? '',
       status: record.status,
-      district: record.district,
+      zone: record.zone,
       pincode: record.pincode,
       locality: record.locality,
       vehicleTypes: record.vehicleTypes ?? [],
@@ -187,6 +264,10 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
       bankAccountHolderName: record.bankAccount?.accountHolderName ?? null,
       bankAccountNumber: record.bankAccount?.accountNumber ?? null,
       bankIfscCode: record.bankAccount?.ifscCode ?? null,
+      bankVerificationStatus: record.bankAccount?.verificationStatus ?? null,
+      bankRejectedFields: normalizeRejectedFields(record.bankAccount?.rejectedFields),
+      bankRejectionReason: record.bankAccount?.rejectionReason ?? null,
+      bankFieldRejectionReasons: normalizeFieldRejectionReasons(record.bankAccount?.fieldRejectionReasons),
       profileImageObjectKey: record.profileImageObjectKey,
       profileImageUrl: record.profileImageUrl,
       createdAt: record.createdAt,

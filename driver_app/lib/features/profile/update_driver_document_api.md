@@ -178,9 +178,11 @@ Content-Type: application/json
 1. Validate the `objectKey` belongs to this driver and type/side.
 2. Store the new file as a **pending** document update (do not promote to
    approved yet).
-3. Set checklist status for that slot to **`PENDING_REVIEW`** (or
-   `UPLOADED` → review queue — prefer `PENDING_REVIEW` so the app can show
-   “In review”).
+3. Set checklist status for that slot:
+   - first upload of the slot → `UPLOADED` (onboarding) or `PENDING_REVIEW`
+     (authenticated `/driver/me` path);
+   - re-upload of an existing slot → **`RE_UPLOADED`** (clears prior review
+     outcome). Admin pending counts treat `RE_UPLOADED` like awaiting review.
 4. Notify / queue admin verification.
 5. Return success so the app can show: submitted; wait for admin.
 

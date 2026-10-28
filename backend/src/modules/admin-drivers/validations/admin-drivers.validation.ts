@@ -44,10 +44,10 @@ export const createAdminDriverSchema = z
       .or(z.literal(''))
       .transform((val) => (val && val.trim().length > 0 ? val.trim().toLowerCase() : null)),
 
-    district: z
+    zone: z
       .string()
       .trim()
-      .max(100, 'District must not exceed 100 characters')
+      .max(100, 'Zone must not exceed 100 characters')
       .optional()
       .nullable()
       .or(z.literal(''))
@@ -228,17 +228,60 @@ export type BatchReviewOnboardingSlotInput = z.infer<typeof batchReviewOnboardin
 
 export const batchReviewOnboardingDocumentsSchema = z
   .object({
+    // Empty reviews allowed when only bankDocument is submitted.
     reviews: z
       .array(batchReviewOnboardingSlotSchema, {
-        required_error: 'reviews array is required',
         invalid_type_error: 'reviews must be an array of document slot review objects',
       })
-      .min(1, 'reviews array must contain at least 1 document slot decision')
-      .max(6, 'reviews array cannot exceed 6 document slot decisions'),
+      .max(6, 'reviews array cannot exceed 6 document slot decisions')
+      .default([]),
+    bankDocument: z
+      .object({
+        status: z.enum([DriverDocumentStatus.APPROVED, DriverDocumentStatus.REJECTED], {
+          errorMap: () => ({
+            message: 'Invalid bank document status. Must be APPROVED or REJECTED',
+          }),
+        }),
+        rejectionReason: z
+          .string()
+          .trim()
+          .max(1000, 'Rejection reason must not exceed 1000 characters')
+          .optional()
+          .nullable(),
+      })
+      .strict()
+      .refine(
+        (data) => {
+          if (data.status === DriverDocumentStatus.REJECTED) {
+            return (
+              typeof data.rejectionReason === 'string' &&
+              data.rejectionReason.trim().length >= 3
+            );
+          }
+          return true;
+        },
+        {
+          message:
+            'Rejection reason is required (minimum 3 characters) when bank document status is REJECTED',
+          path: ['rejectionReason'],
+        }
+      )
+      .optional()
+      .nullable(),
     autoActivate: z.boolean().default(true),
   })
   .strict()
   .superRefine((data, ctx) => {
+    if (data.reviews.length === 0 && !data.bankDocument) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['reviews'],
+        message:
+          'Provide at least one KYC slot in reviews, or include bankDocument to review the passbook',
+      });
+      return;
+    }
+
     const seen = new Set<string>();
     for (let i = 0; i < data.reviews.length; i++) {
       const r = data.reviews[i];
@@ -356,6 +399,84 @@ export const activateDriverSchema = z
 export type ActivateDriverInput = z.infer<typeof activateDriverSchema>;
 
 // ==============================================================================
+// Driver Bank Verification Desk
+// PATCH /api/v1/admin/drivers/:id/bank
+// ==============================================================================
+
+const bankRejectedFieldSchema = z.enum([
+  'ACCOUNT_HOLDER_NAME',
+  'ACCOUNT_NUMBER',
+  'IFSC_CODE',
+  'PASSBOOK',
+]);
+
+export const reviewDriverBankSchema = z
+  .object({
+    status: z.enum(['UNDER_REVIEW', 'APPROVED', 'REJECTED'], {
+      errorMap: () => ({
+        message: 'Status must be UNDER_REVIEW, APPROVED, or REJECTED',
+      }),
+    }),
+    rejectedFields: z.array(bankRejectedFieldSchema).min(1).max(4).optional(),
+    rejectionReason: z
+      .string()
+      .trim()
+      .max(1000, 'Rejection reason must not exceed 1000 characters')
+      .optional()
+      .nullable(),
+    fieldRejectionReasons: z
+      .record(bankRejectedFieldSchema, z.string().trim().min(3).max(1000))
+      .optional()
+      .nullable(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.status !== 'REJECTED') {
+      if (data.rejectedFields && data.rejectedFields.length > 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['rejectedFields'],
+          message: 'rejectedFields is only allowed when status is REJECTED',
+        });
+      }
+      return;
+    }
+
+    if (!data.rejectedFields || data.rejectedFields.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['rejectedFields'],
+        message: 'At least one rejected field is required when rejecting bank details',
+      });
+      return;
+    }
+
+    const unique = new Set(data.rejectedFields);
+    if (unique.size !== data.rejectedFields.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['rejectedFields'],
+        message: 'rejectedFields must not contain duplicates',
+      });
+    }
+
+    const overall = data.rejectionReason?.trim() ?? '';
+    const fieldReasons = data.fieldRejectionReasons ?? {};
+    for (const field of data.rejectedFields) {
+      const fieldReason = fieldReasons[field]?.trim() ?? '';
+      if (!fieldReason && overall.length < 3) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['fieldRejectionReasons', field],
+          message: `A reason is required for rejected field ${field} (fieldRejectionReasons.${field} or overall rejectionReason, min 3 chars)`,
+        });
+      }
+    }
+  });
+
+export type ReviewDriverBankInput = z.infer<typeof reviewDriverBankSchema>;
+
+// ==============================================================================
 // ADM-011 (US-023): Driver Directory Query Validation Schema
 // GET /api/v1/admin/drivers
 // ==============================================================================
@@ -394,10 +515,10 @@ export const driverDirectoryQuerySchema = z
       .or(z.literal(''))
       .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
 
-    district: z
+    zone: z
       .string()
       .trim()
-      .max(100, 'District must not exceed 100 characters')
+      .max(100, 'Zone must not exceed 100 characters')
       .optional()
       .nullable()
       .or(z.literal(''))
@@ -432,6 +553,68 @@ export const driverDirectoryQuerySchema = z
 
 export type DriverDirectoryQueryInput = z.infer<typeof driverDirectoryQuerySchema>;
 
+/**
+ * GET /api/v1/admin/driver-onboarding
+ * Slimmer query surface than the general driver directory.
+ * Only PENDING_ONBOARDING / PENDING_REVIEW drivers are returned (never ACTIVE).
+ * `CORRECTIONS` = drivers with ≥1 RE_UPLOADED document in that queue.
+ */
+export const onboardingDirectoryQuerySchema = z
+  .object({
+    page: z.coerce
+      .number({ invalid_type_error: 'Page must be a valid number' })
+      .int('Page must be an integer')
+      .positive('Page must be greater than 0')
+      .default(1),
+
+    limit: z.coerce
+      .number({ invalid_type_error: 'Limit must be a valid number' })
+      .int('Limit must be an integer')
+      .min(1, 'Limit must be at least 1')
+      .max(100, 'Limit cannot exceed 100')
+      .default(10),
+
+    status: z.preprocess(
+      (value) => (value === 'ALL' ? undefined : value),
+      z
+        .enum(
+          [
+            DriverStatus.PENDING_ONBOARDING,
+            DriverStatus.PENDING_REVIEW,
+            'CORRECTIONS',
+          ],
+          {
+            errorMap: () => ({
+              message:
+                'Invalid status filter. Must be one of ALL, PENDING_ONBOARDING, PENDING_REVIEW, CORRECTIONS',
+            }),
+          }
+        )
+        .optional()
+    ),
+
+    search: z
+      .string()
+      .trim()
+      .max(100, 'Search term must not exceed 100 characters')
+      .optional()
+      .nullable()
+      .or(z.literal(''))
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+
+    zone: z
+      .string()
+      .trim()
+      .max(100, 'Zone must not exceed 100 characters')
+      .optional()
+      .nullable()
+      .or(z.literal(''))
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+  })
+  .strict();
+
+export type OnboardingDirectoryQueryInput = z.infer<typeof onboardingDirectoryQuerySchema>;
+
 // ==============================================================================
 // ADM-034 (US-077): Driver Wallet Settlement & Payout Dispersal Desk Schema
 // ==============================================================================
@@ -465,3 +648,13 @@ export const settleDriverPayoutsSchema = z
   .strict();
 
 export type SettleDriverPayoutsInput = z.infer<typeof settleDriverPayoutsSchema>;
+
+// Bank passbook review uses the same decision rules as a KYC review, without a side.
+export const reviewBankDocumentSchema = reviewDriverDocumentSchema
+  .innerType()
+  .omit({ side: true })
+  .superRefine((data, ctx) => {
+    if (data.status === 'REJECTED' && (!data.rejectionReason || data.rejectionReason.length < 3)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['rejectionReason'], message: 'Rejection reason is mandatory when rejecting a document (minimum 3 characters)' });
+    }
+  });

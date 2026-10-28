@@ -66,7 +66,7 @@ export function createAdminStatementsRouter(
     (req, res, next) => controller.getStatementById(req, res, next)
   );
 
-  // ADM-037: Creator Admin Signs Off Statement (DRAFT -> PENDING_VERIFICATION)
+  // ADM-037: First Admin Approves Statement (DRAFT -> PENDING_VERIFICATION)
   router.post(
     '/:id/sign-off',
     authMiddleware,
@@ -76,7 +76,7 @@ export function createAdminStatementsRouter(
     (req, res, next) => controller.signOffStatement(req, res, next)
   );
 
-  // ADM-038: Two-Person Verification Desk (APPROVE -> VERIFIED, REJECT -> DRAFT)
+  // ADM-038: Two-Person Verification Desk (APPROVE -> PUBLISHED, REJECT -> DRAFT)
   router.post(
     '/:id/verify',
     authMiddleware,

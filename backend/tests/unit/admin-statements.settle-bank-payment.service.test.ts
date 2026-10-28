@@ -150,7 +150,7 @@ describe('AdminStatementsService.settleBankPayment Unit Tests (ADM-033 / US-073)
       month: testMonth,
     });
     await service.signOffStatement(draft.id, creatorAdminId, {});
-    await service.verifyStatement(draft.id, verifierAdminId, { action: 'APPROVE' });
+    await repository.updateStatus(draft.id, { status: 'VERIFIED', verifierAdminId, secondVerifiedAt: new Date() });
 
     const dto: SettleBankPaymentDto = {
       utrNumber: 'HDFC202610230001',

@@ -188,7 +188,7 @@ describe('AdminStatementsService Unit Tests (EPIC-16: ADM-035 to ADM-039)', () =
       notes: 'Second admin ledger inspection passed',
     });
 
-    expect(verified.status).toBe('VERIFIED');
+    expect(verified.status).toBe('PUBLISHED');
     expect(verified.verifierAdminId).toBe(verifierAdminId);
     expect(verified.secondVerifiedAt).toBeDefined();
   });
@@ -303,12 +303,10 @@ describe('AdminStatementsService Unit Tests (EPIC-16: ADM-035 to ADM-039)', () =
       month: testMonth,
     });
     await service.signOffStatement(draft.id, creatorAdminId, {});
-    await service.verifyStatement(draft.id, verifierAdminId, { action: 'APPROVE' });
-
     // Simulate Brevo throwing timeout/network error
     vi.mocked(mockEmailService.sendEmail).mockRejectedValueOnce(new Error('Brevo REST API Connection Timeout'));
 
-    const result = await service.publishStatement(draft.id, verifierAdminId, {});
+    const result = await service.verifyStatement(draft.id, verifierAdminId, { action: 'APPROVE' }) as import('../../src/modules/admin-statements/types/admin-statements.types.js').PublishStatementResultDto;
 
     // State MUST be PUBLISHED despite email failure
     expect(result.status).toBe('PUBLISHED');
@@ -325,9 +323,8 @@ describe('AdminStatementsService Unit Tests (EPIC-16: ADM-035 to ADM-039)', () =
       month: testMonth,
     });
     await service.signOffStatement(draft.id, creatorAdminId, {});
-    await service.verifyStatement(draft.id, verifierAdminId, { action: 'APPROVE' });
 
-    const result = await service.publishStatement(draft.id, verifierAdminId, {});
+    const result = await service.verifyStatement(draft.id, verifierAdminId, { action: 'APPROVE' }) as import('../../src/modules/admin-statements/types/admin-statements.types.js').PublishStatementResultDto;
 
     expect(result.status).toBe('PUBLISHED');
     expect(result.emailDispatched).toBe(true);
@@ -378,4 +375,46 @@ describe('AdminStatementsService Unit Tests (EPIC-16: ADM-035 to ADM-039)', () =
     await expect(service.verifyStatement(invalidId, verifierAdminId, { action: 'APPROVE' })).rejects.toThrowError(NotFoundError);
     await expect(service.publishStatement(invalidId, verifierAdminId, {})).rejects.toThrowError(NotFoundError);
   });
+  it('records any first approver and allows the creator to provide the distinct second approval', async () => {
+    repository.seedTrips([createSampleTrip()]);
+    const draft = await service.generateStatementDraft(creatorAdminId, { companyId: testCompanyId, month: testMonth });
+    const pending = await service.signOffStatement(draft.id, verifierAdminId, {});
+    expect(pending.firstApproverAdminId).toBe(verifierAdminId);
+    await expect(service.verifyStatement(draft.id, verifierAdminId, { action: 'APPROVE' })).rejects.toThrow(ForbiddenError);
+    const published = await service.verifyStatement(draft.id, creatorAdminId, { action: 'APPROVE' });
+    expect(published.status).toBe('PUBLISHED');
+    expect(published.publishedAt).toBeTruthy();
+    expect(published.verifierAdminId).toBe(creatorAdminId);
+  });
+
+  it('requires a rejection reason and resets both approvals before another review', async () => {
+    repository.seedTrips([createSampleTrip()]);
+    const draft = await service.generateStatementDraft(null, { companyId: testCompanyId, month: testMonth });
+    await service.signOffStatement(draft.id, creatorAdminId, {});
+    await expect(service.verifyStatement(draft.id, verifierAdminId, { action: 'REJECT', notes: ' ' })).rejects.toThrow(BadRequestError);
+    const rejected = await service.verifyStatement(draft.id, verifierAdminId, { action: 'REJECT', notes: 'Check expense receipt' });
+    expect(rejected.status).toBe('DRAFT');
+    expect(rejected.firstApproverAdminId).toBeNull();
+    expect(rejected.firstVerifiedAt).toBeNull();
+    expect(rejected.verifierAdminId).toBeNull();
+    expect(rejected.secondVerifiedAt).toBeNull();
+    await expect(service.verifyStatement(draft.id, verifierAdminId, { action: 'APPROVE' })).rejects.toThrow(ConflictError);
+    await service.signOffStatement(draft.id, verifierAdminId, {});
+    expect((await service.verifyStatement(draft.id, creatorAdminId, { action: 'APPROVE' })).status).toBe('PUBLISHED');
+  });
+
+  it('snapshots all expense statuses, totals approved amounts, and groups trips by driver', async () => {
+    repository.seedTrips([createSampleTrip({ expenses: [
+      { id: 'expense1', type: 'FUEL', amount: '10.50', approvedAmount: '8.25', status: 'APPROVED', description: 'Fuel' },
+      { id: 'expense2', type: 'TOLL', amount: '3.00', approvedAmount: null, status: 'SUBMITTED', description: null },
+      { id: 'expense3', type: 'TOLL', amount: '2.00', approvedAmount: null, status: 'REJECTED', description: null },
+    ] }), createSampleTrip({ id: 'trip2', code: 'TRIP2' })]);
+    const draft = await service.generateStatementDraft(null, { companyId: testCompanyId, month: testMonth });
+    expect(draft.totalExpenses).toBe(8.25);
+    expect(draft.lineItems[0].expenses).toHaveLength(3);
+    expect(draft.drivers).toHaveLength(1);
+    expect(draft.drivers[0].tripsCount).toBe(2);
+    expect(draft.drivers[0].expenseAmount).toBe(8.25);
+  });
+
 });

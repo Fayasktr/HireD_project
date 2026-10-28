@@ -27,7 +27,7 @@ export const completeUploadSchema = z.object({
 });
 
 export const updateLocationSchema = z.object({
-  district: z.string().trim().min(1).max(100),
+  zone: z.string().trim().min(1).max(100),
   pincode: z.string().trim().regex(/^\d{6}$/, 'Pincode must contain exactly 6 digits'),
   locality: z.string().trim().min(1).max(150).optional(),
 });

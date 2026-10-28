@@ -6,6 +6,7 @@
  * ==============================================================================
  */
 
+import { ConflictError } from '../../../shared/errors/app.error.js';
 import { PrismaClient, Prisma } from '@prisma/client';
 import {
   IAdminStatementsRepository,
@@ -141,7 +142,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
         status: 'CLOSED',
         OR: [
           { order: { companyId } },
-          { company: companyName },
+          { order: { companyId: null }, company: companyName },
         ],
         execution: {
           completedAt: {
@@ -163,6 +164,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
             },
           },
         },
+        expenses: true,
         commercial: true,
         execution: true,
       },
@@ -192,6 +194,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
           commercial?.companyShareAmount != null ? commercial.companyShareAmount.toString() : null,
         walletCreditAmount:
           commercial?.walletCreditAmount != null ? commercial.walletCreditAmount.toString() : null,
+        expenses: trip.expenses.map(e => ({ id: e.id, type: e.type, amount: e.amount.toString(), approvedAmount: e.approvedAmount?.toString() ?? null, status: e.status, description: e.description })),
         completedAt: trip.execution?.completedAt || new Date(),
       };
     });
@@ -207,6 +210,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
           companyId: input.companyId,
           month: input.month,
           status: 'DRAFT',
+          totalExpenses: input.totalExpenses,
           totalTripAmount: input.totalTripAmount,
           totalDriverShare: input.totalDriverShare,
           totalCompanyShare: input.totalCompanyShare,
@@ -215,6 +219,8 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
           notes: input.notes,
           lineItems: {
             create: input.lineItems.map((item) => ({
+              expenses: item.expenses ?? [],
+              expenseAmount: item.expenseAmount,
               tripId: item.tripId,
               tripCode: item.tripCode,
               driverId: item.driverId,
@@ -240,41 +246,15 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
     id: string,
     input: UpdateStatementStatusInput
   ): Promise<StatementDetailWithRelations> {
-    const data: Prisma.StatementUpdateInput = {
-      status: input.status,
-    };
-
-    if (input.firstVerifiedAt !== undefined) {
-      data.firstVerifiedAt = input.firstVerifiedAt;
-    }
-
-    if (input.verifierAdminId !== undefined) {
-      if (input.verifierAdminId === null) {
-        data.verifierAdmin = { disconnect: true };
-      } else {
-        // Statement FKs reference Admin.userId
-        data.verifierAdmin = { connect: { userId: input.verifierAdminId } };
-      }
-    }
-
-    if (input.secondVerifiedAt !== undefined) {
-      data.secondVerifiedAt = input.secondVerifiedAt;
-    }
-
-    if (input.publishedAt !== undefined) {
-      data.publishedAt = input.publishedAt;
-    }
-
-    if (input.notes !== undefined) {
-      data.notes = input.notes;
-    }
-
-    const updated = await this.prisma.statement.update({
-      where: { id },
-      data,
-      include: statementDetailInclude,
+    const { expectedStatus, expectedUpdatedAt, ...data } = input;
+    const updated = await this.prisma.$transaction(async tx => {
+      const result = await tx.statement.updateMany({
+        where: { id, ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt } : {}), ...(expectedStatus ? { status: expectedStatus } : {}) },
+        data,
+      });
+      if (result.count !== 1) throw new ConflictError('Statement changed; reload before approving');
+      return tx.statement.findUniqueOrThrow({ where: { id }, include: statementDetailInclude });
     });
-
     return this.mapToDetailWithRelations(updated);
   }
 
@@ -382,6 +362,8 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
       totalCompanyShare: s.totalCompanyShare ? s.totalCompanyShare.toString() : '0.00',
       tripsCount: s.tripsCount,
       creatorAdminId: s.creatorAdminId,
+      firstApproverAdminId: s.firstApproverAdminId,
+      totalExpenses: s.totalExpenses?.toString() ?? '0.00',
       firstVerifiedAt: s.firstVerifiedAt,
       verifierAdminId: s.verifierAdminId,
       secondVerifiedAt: s.secondVerifiedAt,
@@ -407,6 +389,8 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
       driverId: li.driverId,
       driverName: li.driverName,
       driverCode: li.driverCode,
+      expenses: li.expenses ?? [],
+      expenseAmount: li.expenseAmount?.toString() ?? '0.00',
       tripAmount: li.tripAmount ? li.tripAmount.toString() : '0.00',
       driverSplitPercent: li.driverSplitPercent ? li.driverSplitPercent.toString() : '80.00',
       companySplitPercent: li.companySplitPercent ? li.companySplitPercent.toString() : '20.00',

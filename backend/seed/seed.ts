@@ -133,7 +133,7 @@ async function ensureDriver(
     driverCode: string;
     name: string;
     phone: string;
-    district: string;
+    zone: string;
     vehicleTypes: Array<'CAR' | 'PICKUP' | 'VAN' | 'TRAVELLER'>;
     fuelTypes: Array<'ELECTRIC' | 'FUEL'>;
     gearTypes: Array<'MANUAL' | 'AUTOMATIC'>;
@@ -171,7 +171,7 @@ async function ensureDriver(
       data: {
         driverCode: input.driverCode,
         status: input.status,
-        district: input.district,
+        zone: input.zone,
         vehicleTypes: input.vehicleTypes,
         fuelTypes: input.fuelTypes,
         gearTypes: input.gearTypes,
@@ -184,7 +184,7 @@ async function ensureDriver(
     data: {
       userId: user.id,
       driverCode: input.driverCode,
-      district: input.district,
+      zone: input.zone,
       vehicleTypes: input.vehicleTypes,
       fuelTypes: input.fuelTypes,
       gearTypes: input.gearTypes,
@@ -529,12 +529,12 @@ async function main() {
   ]);
 
   const demoDrivers = [
-    { driverCode: driverCode(1), name: 'Aarav Sharma', phone: '+919900000001', district: 'Bengaluru Urban', vehicleTypes: ['CAR'] as const, fuelTypes: ['FUEL'] as const, gearTypes: ['MANUAL'] as const, status: DriverStatus.ACTIVE },
-    { driverCode: driverCode(2), name: 'Vihaan Verma', phone: '+919900000002', district: 'Bengaluru Urban', vehicleTypes: ['CAR'] as const, fuelTypes: ['FUEL'] as const, gearTypes: ['AUTOMATIC'] as const, status: DriverStatus.ACTIVE },
-    { driverCode: driverCode(3), name: 'Aditya Nair', phone: '+919900000003', district: 'Bengaluru Urban', vehicleTypes: ['PICKUP'] as const, fuelTypes: ['FUEL'] as const, gearTypes: ['MANUAL'] as const, status: DriverStatus.ACTIVE },
-    { driverCode: driverCode(4), name: 'Sai Krishna', phone: '+919900000004', district: 'Bengaluru Rural', vehicleTypes: ['CAR'] as const, fuelTypes: ['FUEL'] as const, gearTypes: ['MANUAL'] as const, status: DriverStatus.ACTIVE },
-    { driverCode: driverCode(5), name: 'Mohammed Riyas', phone: '+919900000005', district: 'Bengaluru Urban', vehicleTypes: ['VAN'] as const, fuelTypes: ['FUEL'] as const, gearTypes: ['MANUAL'] as const, status: DriverStatus.PENDING_ONBOARDING },
-    { driverCode: driverCode(6), name: 'Rohan Joshi', phone: '+919900000006', district: 'Bengaluru Urban', vehicleTypes: ['CAR'] as const, fuelTypes: ['FUEL'] as const, gearTypes: ['MANUAL'] as const, status: DriverStatus.SUSPENDED },
+    { driverCode: driverCode(1), name: 'Aarav Sharma', phone: '+919900000001', zone: 'Bengaluru Urban', vehicleTypes: ['CAR'] as const, fuelTypes: ['FUEL'] as const, gearTypes: ['MANUAL'] as const, status: DriverStatus.ACTIVE },
+    { driverCode: driverCode(2), name: 'Vihaan Verma', phone: '+919900000002', zone: 'Bengaluru Urban', vehicleTypes: ['CAR'] as const, fuelTypes: ['FUEL'] as const, gearTypes: ['AUTOMATIC'] as const, status: DriverStatus.ACTIVE },
+    { driverCode: driverCode(3), name: 'Aditya Nair', phone: '+919900000003', zone: 'Bengaluru Urban', vehicleTypes: ['PICKUP'] as const, fuelTypes: ['FUEL'] as const, gearTypes: ['MANUAL'] as const, status: DriverStatus.ACTIVE },
+    { driverCode: driverCode(4), name: 'Sai Krishna', phone: '+919900000004', zone: 'Bengaluru Rural', vehicleTypes: ['CAR'] as const, fuelTypes: ['FUEL'] as const, gearTypes: ['MANUAL'] as const, status: DriverStatus.ACTIVE },
+    { driverCode: driverCode(5), name: 'Mohammed Riyas', phone: '+919900000005', zone: 'Bengaluru Urban', vehicleTypes: ['VAN'] as const, fuelTypes: ['FUEL'] as const, gearTypes: ['MANUAL'] as const, status: DriverStatus.PENDING_ONBOARDING },
+    { driverCode: driverCode(6), name: 'Rohan Joshi', phone: '+919900000006', zone: 'Bengaluru Urban', vehicleTypes: ['CAR'] as const, fuelTypes: ['FUEL'] as const, gearTypes: ['MANUAL'] as const, status: DriverStatus.SUSPENDED },
   ];
 
   const seededDrivers = await Promise.all(demoDrivers.map((driver) => ensureDriver({ ...driver, vehicleTypes: [...driver.vehicleTypes], fuelTypes: [...driver.fuelTypes], gearTypes: [...driver.gearTypes] }, passwordHash)));

@@ -345,7 +345,8 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       await user.click(reviewBtn)
 
       expect(await screen.findByText('Document Inspection Checklist (6 Items)')).toBeInTheDocument()
-      expect(screen.getByText('4 of 6 Documents Approved')).toBeInTheDocument()
+      // Desk counts 7 items (6 KYC + bank); Ramesh seed is bank-verified with 4 KYC approved → 5/7
+      expect(screen.getByText('5 of 7 Items Approved')).toBeInTheDocument()
 
       // Verify the 6 required items are listed
       expect(screen.getByText('Police Clearance Certificate (PCC)')).toBeInTheDocument()
@@ -372,7 +373,8 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       await user.click(reviewBtn)
 
       expect(await screen.findByText('Document Inspection Checklist (6 Items)')).toBeInTheDocument()
-      expect(screen.getByText('6 of 6 Documents Approved')).toBeInTheDocument()
+      // 6 KYC + bank verified in seed → 7/7 desk progress; activation still needs the 6 KYC
+      expect(screen.getByText('7 of 7 Items Approved')).toBeInTheDocument()
 
       // Activate button should now be enabled
       const activateBtn = screen.getByRole('button', { name: /Approve & Activate Driver/i })

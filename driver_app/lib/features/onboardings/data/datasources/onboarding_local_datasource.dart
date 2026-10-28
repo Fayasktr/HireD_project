@@ -230,6 +230,7 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
   bool _isDocSideDone(DocumentChecklistItem item) {
     switch (item.status) {
       case DocumentChecklistStatus.uploaded:
+      case DocumentChecklistStatus.reUploaded:
       case DocumentChecklistStatus.pendingReview:
       case DocumentChecklistStatus.approved:
         return true;

@@ -47,7 +47,7 @@ abstract class OnboardingRemoteDataSource {
 
   Future<void> saveOperatingLocation({
     required String token,
-    required String district,
+    required String zone,
     required String pincode,
     String? locality,
   });
@@ -225,12 +225,12 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
   @override
   Future<void> saveOperatingLocation({
     required String token,
-    required String district,
+    required String zone,
     required String pincode,
     String? locality,
   }) async {
     final body = <String, dynamic>{
-      'district': district,
+      'zone': zone,
       'pincode': pincode,
     };
     if (locality != null) body['locality'] = locality;

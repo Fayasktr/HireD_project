@@ -316,7 +316,7 @@ It returns the currently authenticated driver, never a driver ID provided by the
     "phone": "+919999999999",
     "status": "ACTIVE",
     "profileImageUrl": "https://hired-driver-profile.s3.ap-south-1.amazonaws.com/driver-profile-images/...",
-    "district": "Ernakulam",
+    "zone": "Ernakulam",
     "pincode": "682030",
     "locality": "Kakkanad",
     "vehicleTypes": ["CAR", "TRAVELLER"],
@@ -384,7 +384,7 @@ Save location before starting document uploads:
 
 ```json
 {
-  "district": "Ernakulam",
+  "zone": "Ernakulam",
   "pincode": "682030",
   "locality": "Kakkanad"
 }

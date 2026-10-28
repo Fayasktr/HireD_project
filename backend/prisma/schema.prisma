@@ -40,7 +40,16 @@ enum DriverDocumentSide {
 enum DriverDocumentStatus {
   PENDING_UPLOAD
   UPLOADED
+  RE_UPLOADED
   PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
+/// Independent of DriverStatus / KYC document review. Account activation must not require APPROVED.
+enum DriverBankVerificationStatus {
+  PENDING_REVIEW
+  UNDER_REVIEW
   APPROVED
   REJECTED
 }
@@ -235,16 +244,16 @@ model Admin {
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user                   User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  firstApprovedStatements Statement[] @relation("StatementFirstApprover")
-  createdStatements      Statement[]         @relation("StatementCreator")
-  verifiedStatements     Statement[]         @relation("StatementVerifier")
-  settledStatements      Statement[]         @relation("StatementSettler")
-  reviewedExpenses       TripExpense[]       @relation("ExpenseReviewer")
-  settledPayoutBatches   DriverPayoutBatch[] @relation("AdminPayoutSettler")
-  statusChanges          AdminStatusAudit[]  @relation("AdminStatusTarget")
-  performedStatusChanges AdminStatusAudit[]  @relation("AdminStatusActor")
-  fareConfirmedOrders    OrderFare[]         @relation("OrderFareConfirmer")
+  user                    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstApprovedStatements Statement[]         @relation("StatementFirstApprover")
+  createdStatements       Statement[]         @relation("StatementCreator")
+  verifiedStatements      Statement[]         @relation("StatementVerifier")
+  settledStatements       Statement[]         @relation("StatementSettler")
+  reviewedExpenses        TripExpense[]       @relation("ExpenseReviewer")
+  settledPayoutBatches    DriverPayoutBatch[] @relation("AdminPayoutSettler")
+  statusChanges           AdminStatusAudit[]  @relation("AdminStatusTarget")
+  performedStatusChanges  AdminStatusAudit[]  @relation("AdminStatusActor")
+  fareConfirmedOrders     OrderFare[]         @relation("OrderFareConfirmer")
 
   @@index([role])
   @@map("admins")
@@ -313,7 +322,7 @@ model Driver {
   id                    String                    @id @default(uuid()) @db.Uuid
   userId                String                    @unique @map("user_id") @db.Uuid
   driverCode            String                    @unique @map("driver_code") @db.VarChar(30)
-  district              String?                   @db.VarChar(100)
+  zone                  String?                   @db.VarChar(100)
   pincode               String?                   @db.VarChar(6)
   locality              String?                   @db.VarChar(150)
   vehicleTypes          DriverVehicleCapability[] @default([]) @map("vehicle_types")
@@ -342,19 +351,26 @@ model Driver {
 
   @@index([status])
   @@index([isOnline])
+  @@index([zone])
   @@map("drivers")
 }
 
 model DriverBankAccount {
-  driverId          String   @id @map("driver_id") @db.Uuid
-  accountHolderName String?  @map("account_holder_name") @db.VarChar(150)
-  accountNumber     String?  @map("account_number") @db.VarChar(34)
-  ifscCode          String?  @map("ifsc_code") @db.VarChar(11)
-  bankName          String?  @map("bank_name") @db.VarChar(100)
-  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  driverId               String                        @id @map("driver_id") @db.Uuid
+  accountHolderName      String?                       @map("account_holder_name") @db.VarChar(150)
+  accountNumber          String?                       @map("account_number") @db.VarChar(34)
+  ifscCode               String?                       @map("ifsc_code") @db.VarChar(11)
+  bankName               String?                       @map("bank_name") @db.VarChar(100)
+  verificationStatus     DriverBankVerificationStatus  @default(PENDING_REVIEW) @map("verification_status")
+  rejectedFields         String[]                      @default([]) @map("rejected_fields")
+  rejectionReason        String?                       @map("rejection_reason") @db.VarChar(1000)
+  fieldRejectionReasons  Json?                         @map("field_rejection_reasons")
+  reviewedAt             DateTime?                     @map("reviewed_at") @db.Timestamptz(6)
+  updatedAt              DateTime                      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
 
+  @@index([verificationStatus])
   @@map("driver_bank_accounts")
 }
 
@@ -867,28 +883,27 @@ model Statement {
   totalCompanyShare Decimal         @map("total_company_share") @db.Decimal(12, 2)
   tripsCount        Int             @default(0) @map("trips_count")
 
-  totalExpenses Decimal @default(0) @map("total_expenses") @db.Decimal(12, 2)
-  firstApproverAdminId String? @map("first_approver_admin_id") @db.Uuid
-  firstApproverAdmin Admin? @relation("StatementFirstApprover", fields: [firstApproverAdminId], references: [userId], onDelete: Restrict)
-
-  creatorAdminId   String?    @map("creator_admin_id") @db.Uuid
-  firstVerifiedAt  DateTime? @map("first_verified_at") @db.Timestamptz(6)
-  verifierAdminId  String?   @map("verifier_admin_id") @db.Uuid
-  secondVerifiedAt DateTime? @map("second_verified_at") @db.Timestamptz(6)
-  publishedAt      DateTime? @map("published_at") @db.Timestamptz(6)
-  utrNumber        String?   @unique @map("utr_number") @db.VarChar(50)
-  paymentDate      DateTime? @map("payment_date") @db.Timestamptz(6)
-  bankName         String?   @map("bank_name") @db.VarChar(100)
-  amountPaid       Decimal?  @map("amount_paid") @db.Decimal(12, 2)
-  settledAt        DateTime? @map("settled_at") @db.Timestamptz(6)
-  settledByAdminId String?   @map("settled_by_admin_id") @db.Uuid
+  totalExpenses        Decimal   @default(0) @map("total_expenses") @db.Decimal(12, 2)
+  firstApproverAdminId String?   @map("first_approver_admin_id") @db.Uuid
+  firstApproverAdmin   Admin?    @relation("StatementFirstApprover", fields: [firstApproverAdminId], references: [userId], onDelete: Restrict)
+  creatorAdminId       String?   @map("creator_admin_id") @db.Uuid
+  firstVerifiedAt      DateTime? @map("first_verified_at") @db.Timestamptz(6)
+  verifierAdminId      String?   @map("verifier_admin_id") @db.Uuid
+  secondVerifiedAt     DateTime? @map("second_verified_at") @db.Timestamptz(6)
+  publishedAt          DateTime? @map("published_at") @db.Timestamptz(6)
+  utrNumber            String?   @unique @map("utr_number") @db.VarChar(50)
+  paymentDate          DateTime? @map("payment_date") @db.Timestamptz(6)
+  bankName             String?   @map("bank_name") @db.VarChar(100)
+  amountPaid           Decimal?  @map("amount_paid") @db.Decimal(12, 2)
+  settledAt            DateTime? @map("settled_at") @db.Timestamptz(6)
+  settledByAdminId     String?   @map("settled_by_admin_id") @db.Uuid
 
   notes     String?  @db.VarChar(2000)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   company        Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  creatorAdmin   Admin?               @relation("StatementCreator", fields: [creatorAdminId], references: [userId], onDelete: Restrict)
+  creatorAdmin   Admin?              @relation("StatementCreator", fields: [creatorAdminId], references: [userId], onDelete: Restrict)
   verifierAdmin  Admin?              @relation("StatementVerifier", fields: [verifierAdminId], references: [userId], onDelete: Restrict)
   settledByAdmin Admin?              @relation("StatementSettler", fields: [settledByAdminId], references: [userId], onDelete: Restrict)
   lineItems      StatementLineItem[]
@@ -901,8 +916,6 @@ model Statement {
 }
 
 model StatementLineItem {
-  expenses Json @default("[]")
-  expenseAmount Decimal @default(0) @map("expense_amount") @db.Decimal(12, 2)
   id                  String   @id @default(uuid()) @db.Uuid
   statementId         String   @map("statement_id") @db.Uuid
   tripId              String   @map("trip_id") @db.Uuid
@@ -910,6 +923,8 @@ model StatementLineItem {
   driverId            String   @map("driver_id") @db.Uuid
   driverName          String   @map("driver_name") @db.VarChar(150)
   driverCode          String   @map("driver_code") @db.VarChar(30)
+  expenses            Json     @default("[]")
+  expenseAmount       Decimal  @default(0) @map("expense_amount") @db.Decimal(12, 2)
   tripAmount          Decimal  @map("trip_amount") @db.Decimal(12, 2)
   driverSplitPercent  Decimal  @map("driver_split_percent") @db.Decimal(5, 2)
   companySplitPercent Decimal  @map("company_split_percent") @db.Decimal(5, 2)

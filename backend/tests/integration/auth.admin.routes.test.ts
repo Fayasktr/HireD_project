@@ -326,6 +326,21 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     expect(refreshCookie).toContain('Secure');
   });
 
+  it('sets SameSite=None for cross-host local panels without HTTPS (localhost vs 127.0.0.1)', async () => {
+    // Supertest hosts as 127.0.0.1; Origin on localhost is cross-site without HTTPS.
+    const res = await request(app)
+      .post('/api/v1/admin/auth/login')
+      .set('Origin', 'http://localhost:5173')
+      .send({ email: 'ops@hired.com', password: testPassword })
+      .expect(200);
+
+    const refreshCookie = (res.headers['set-cookie'] as string[]).find((cookie) =>
+      cookie.startsWith('admin_refresh=')
+    );
+    expect(refreshCookie).toContain('SameSite=None');
+    expect(refreshCookie).toContain('Secure');
+  });
+
   it('Scenario 2: Returns 401 INVALID_CREDENTIALS for incorrect password with standard error envelope', async () => {
     const res = await request(app)
       .post('/api/v1/admin/auth/login')

@@ -117,7 +117,7 @@ async function main() {
         email: 'assignment-261023-0002@seed.hired.local',
         phone: '+919900000202',
         passwordHash,
-        district: 'Bengaluru Urban',
+        zone: 'Bengaluru Urban',
         pincode: '560001',
         locality: 'Koramangala',
         vehicleType: vehicleNeeded,

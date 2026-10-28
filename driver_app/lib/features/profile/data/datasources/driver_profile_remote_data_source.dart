@@ -27,9 +27,9 @@ abstract class DriverProfileRemoteDataSource {
 
   Future<DriverBankDetailsModel> updateBankDetails({
     required String accessToken,
-    required String accountHolderName,
-    required String accountNumber,
-    required String ifscCode,
+    String? accountHolderName,
+    String? accountNumber,
+    String? ifscCode,
   });
 
   Future<List<DriverDocumentModel>> getDocuments({
@@ -153,19 +153,29 @@ class DriverProfileRemoteDataSourceImpl
   @override
   Future<DriverBankDetailsModel> updateBankDetails({
     required String accessToken,
-    required String accountHolderName,
-    required String accountNumber,
-    required String ifscCode,
+    String? accountHolderName,
+    String? accountNumber,
+    String? ifscCode,
   }) async {
+    final body = <String, dynamic>{};
+    final holder = accountHolderName?.trim();
+    if (holder != null && holder.isNotEmpty) {
+      body['accountHolderName'] = holder;
+    }
+    final account = accountNumber?.trim();
+    if (account != null && account.isNotEmpty) {
+      body['accountNumber'] = account;
+    }
+    final ifsc = ifscCode?.trim();
+    if (ifsc != null && ifsc.isNotEmpty) {
+      body['ifscCode'] = ifsc.toUpperCase();
+    }
+
     final decoded = await _sendJson(
       method: 'PUT',
       path: ApiConstants.driverBank,
       accessToken: accessToken,
-      body: {
-        'accountHolderName': accountHolderName,
-        'accountNumber': accountNumber,
-        'ifscCode': ifscCode,
-      },
+      body: body,
       fallbackMessage:
           'Could not update your bank details. Please check and try again.',
     );

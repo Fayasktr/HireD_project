@@ -5,7 +5,7 @@
  *
  * Full integration tests for GET /api/v1/admin/drivers:
  * 1. Happy path directory fetch & pagination defaults
- * 2. Status, vehicleType, and district multi-filtering
+ * 2. Status, vehicleType, and zone multi-filtering
  * 3. Keyword search across 5 attributes (fullName, phone, email, driverCode, vehicleNumber)
  * 4. Deterministic sorting (fullName ASC / DESC)
  * 5. Express Route Collision Guard (GET / before GET /:id)
@@ -45,7 +45,7 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/dr
       phone: props.phone || `+9198765${Math.floor(10000 + Math.random() * 90000)}`,
       passwordHash: 'argon2id$v=19$m=65536,t=3,p=4$dummyhash',
       status: props.status || DriverStatus.ACTIVE,
-      district: props.district ?? 'Ernakulam',
+      zone: props.zone ?? 'Ernakulam',
       pincode: props.pincode ?? '682001',
       locality: props.locality ?? 'MG Road',
       vehicleType: props.vehicleType ?? 'Tata Ace',
@@ -140,35 +140,35 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/dr
     });
   });
 
-  describe('IT-DIR-03: Multi-Filter Intersection (status + vehicleType + district)', () => {
+  describe('IT-DIR-03: Multi-Filter Intersection (status + vehicleType + zone)', () => {
     it('should return drivers matching the conjunction of all filters', async () => {
       createDriverFixture({
         fullName: 'Matching Driver',
         status: DriverStatus.ACTIVE,
         vehicleType: 'Tata Ace',
-        district: 'Ernakulam',
+        zone: 'Ernakulam',
       });
       createDriverFixture({
         fullName: 'Wrong Vehicle',
         status: DriverStatus.ACTIVE,
         vehicleType: 'Sedan',
-        district: 'Ernakulam',
+        zone: 'Ernakulam',
       });
       createDriverFixture({
         fullName: 'Wrong District',
         status: DriverStatus.ACTIVE,
         vehicleType: 'Tata Ace',
-        district: 'Kozhikode',
+        zone: 'Kozhikode',
       });
       createDriverFixture({
         fullName: 'Wrong Status',
         status: DriverStatus.SUSPENDED,
         vehicleType: 'Tata Ace',
-        district: 'Ernakulam',
+        zone: 'Ernakulam',
       });
 
       const res = await request(app)
-        .get('/api/v1/admin/drivers?status=ACTIVE&vehicleType=Tata%20Ace&district=Ernakulam')
+        .get('/api/v1/admin/drivers?status=ACTIVE&vehicleType=Tata%20Ace&zone=Ernakulam')
         .expect(200);
 
       expect(res.body.data.drivers.length).toBe(1);

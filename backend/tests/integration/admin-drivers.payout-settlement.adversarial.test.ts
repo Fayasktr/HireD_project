@@ -71,7 +71,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       phone: `+91987654${code.slice(-4)}`,
       email: `${code.toLowerCase()}@example.com`,
       passwordHash: '$argon2id$v=19$m=65536,t=3,p=4$dummyhash$dummypasswordhash1234567890',
-      district: 'Ernakulam',
+      zone: 'Ernakulam',
       pincode: '682001',
       locality: 'Kaloor',
       vehicleType: 'Mini Truck',

@@ -44,7 +44,11 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   async updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<void> {
     await this.ensureBankDetailsCanBeChanged(driverId);
     const passbook = await this.repository.findDocument(driverId, PASSBOOK_DOCUMENT_TYPE, 'SINGLE');
-    if (!passbook || passbook.status !== 'UPLOADED' || passbook.objectKey !== dto.passbookObjectKey) {
+    if (
+      !passbook ||
+      (passbook.status !== 'UPLOADED' && passbook.status !== 'RE_UPLOADED') ||
+      passbook.objectKey !== dto.passbookObjectKey
+    ) {
       throw new BadRequestError('A completed passbook upload is required before saving bank details');
     }
     await this.repository.updateBankAccount(driverId, dto);
@@ -114,6 +118,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   async getStatus(driverId: string): Promise<DriverOnboardingStatus> {
     const driver = await this.requireDriver(driverId);
     const documents = await this.repository.findDocuments(driverId);
+    const passbook = documents.find((document) => document.documentType === PASSBOOK_DOCUMENT_TYPE && document.side === 'SINGLE');
     const hasRejectedDocument = documents.some((document) => document.status === 'REJECTED');
     // Preserve prior behavior: status poll may activate and issue a session when KYC is complete.
     const activated = await this.activateIfEligible(driverId);
@@ -125,7 +130,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
       name: driver.fullName,
       status,
       nextStep: this.getNextStep(activated ? { ...driver, status: 'ACTIVE' } : driver),
-      location: { district: driver.district, pincode: driver.pincode, locality: driver.locality },
+      location: { zone: driver.zone, pincode: driver.pincode, locality: driver.locality },
       vehicle: {
         vehicleTypes: driver.vehicleTypes,
         fuelTypes: driver.fuelTypes,
@@ -134,9 +139,19 @@ export class DriverOnboardingService implements IDriverOnboardingService {
       documents: REQUIRED_DOCUMENTS.map(({ documentType, side }) => {
         const document = documents.find((item) => item.documentType === documentType && item.side === side);
         return document
-          ? { documentType, side, status: document.status, originalFileName: document.originalFileName, submittedAt: document.submittedAt, rejectionReason: document.rejectionReason }
-          : { documentType, side, status: 'MISSING', originalFileName: null, submittedAt: null, rejectionReason: null };
+          ? { id: document.id, documentType, side, status: document.status, originalFileName: document.originalFileName, submittedAt: document.submittedAt, rejectionReason: document.rejectionReason }
+          : { id: null, documentType, side, status: 'MISSING', originalFileName: null, submittedAt: null, rejectionReason: null };
       }),
+      bankDocument: {
+        id: passbook?.id ?? null,
+        documentType: 'PASSBOOK',
+        side: 'SINGLE',
+        status: passbook?.status ?? 'MISSING',
+        originalFileName: passbook?.originalFileName ?? null,
+        submittedAt: passbook?.submittedAt ?? null,
+        reviewedAt: passbook?.reviewedAt ?? null,
+        rejectionReason: passbook?.rejectionReason ?? null,
+      },
       ...session,
     };
   }
@@ -147,7 +162,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     const missing = REQUIRED_DOCUMENTS.filter(({ documentType, side }) => !documents.some((document) =>
       document.documentType === documentType
       && document.side === side
-      && (document.status === 'UPLOADED' || document.status === 'APPROVED'),
+      && (document.status === 'UPLOADED' || document.status === 'RE_UPLOADED' || document.status === 'APPROVED'),
     ));
     if (missing.length > 0) throw new BadRequestError('All required documents must be uploaded before submission', { missingDocuments: missing });
     await this.repository.submitDocumentsForReview(driverId);
@@ -183,7 +198,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   }
 
   private hasLocation(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): boolean {
-    return Boolean(driver.district && driver.pincode);
+    return Boolean(driver.zone && driver.pincode);
   }
 
   private hasVehicle(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): boolean {

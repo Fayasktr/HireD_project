@@ -813,7 +813,7 @@ export interface SuggestedDriverDto {
   driverCode: string;
   fullName: string;
   phone: string;
-  district: string | null;
+  zone: string | null;
   locality: string | null;
   vehicleType: string | null;
   vehicleNumber: string | null;

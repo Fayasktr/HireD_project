@@ -787,11 +787,8 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       expect(resPending.status).toBe(400);
       expect(resPending.body.error.message).toContain('Bank payment can only be settled for published statements');
 
-      // State 3: VERIFIED
-      await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/verify`)
-        .set('Authorization', `Bearer ${admin2Token}`)
-        .send({ action: 'APPROVE' });
+      // Legacy VERIFIED statements still require publication before settlement.
+      await repository.updateStatus(stmtId, { status: 'VERIFIED' });
 
       const resVerified = await request(app)
         .post(`/api/v1/admin/statements/${stmtId}/settle-bank-payment`)

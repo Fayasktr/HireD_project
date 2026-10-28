@@ -42,7 +42,7 @@ void main() {
       await controller.load();
 
       expect(controller.phase, ProfileLoadPhase.loaded);
-      expect(controller.profile?.location.district, isNull);
+      expect(controller.profile?.location.zone, isNull);
       expect(controller.profile?.vehicle.vehicleType, isNull);
     });
 

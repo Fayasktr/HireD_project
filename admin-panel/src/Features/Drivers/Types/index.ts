@@ -155,9 +155,16 @@ export interface BatchReviewSlot {
   rejectionReason?: string | null
 }
 
+export interface BatchReviewBankDocument {
+  status: 'APPROVED' | 'REJECTED'
+  rejectionReason?: string | null
+}
+
 export interface BatchReviewSubmitInput {
   driverId: string
   reviews: BatchReviewSlot[]
+  /** Approves/rejects passbook + bank account verification together. */
+  bankDocument?: BatchReviewBankDocument | null
   autoActivate?: boolean
 }
 
@@ -175,11 +182,72 @@ export interface BatchReviewResponse {
     missingCount: number
     isFullyCompliant: boolean
   }
+  bankAccount?: DriverOnboardingBankAccount | null
+  bankDocument?: DriverOnboardingBankDocument | null
   message: string
+}
+
+export type DriverBankVerificationStatus =
+  | 'PENDING_REVIEW'
+  | 'UNDER_REVIEW'
+  | 'APPROVED'
+  | 'REJECTED'
+
+export interface DriverOnboardingBankAccount {
+  accountHolderName: string | null
+  accountNumber: string | null
+  ifscCode: string | null
+  bankName: string | null
+  verificationStatus: DriverBankVerificationStatus | null
+  rejectedFields: string[]
+  rejectionReason: string | null
+  fieldRejectionReasons: Record<string, string> | null
+  reviewedAt: string | null
+}
+
+export interface DriverOnboardingBankDocument {
+  id: string
+  documentType: 'PASSBOOK'
+  side: 'SINGLE'
+  status: DriverDocumentStatus | string
+  originalFileName?: string | null
+  contentType?: string | null
+  sizeBytes?: number | null
+  submittedAt?: string | null
+  reviewedAt?: string | null
+  rejectionReason?: string | null
+  viewUrl?: string | null
+}
+
+export interface DriverBankDetails {
+  driverId: string
+  driverCode: string
+  fullName: string
+  accountHolderName: string
+  accountNumber: string
+  ifscCode: string
+  passbookImageUrl: string | null
+  /** Passbook row in driver_documents — synced with verificationStatus on approve/reject. */
+  passbookDocumentStatus: DriverDocumentStatus | string | null
+  verificationStatus: DriverBankVerificationStatus
+  rejectedFields: string[]
+  rejectionReason: string | null
+  fieldRejectionReasons: Record<string, string> | null
+  reviewedAt: string | null
+  updatedAt: string
+}
+
+export interface ReviewDriverBankInput {
+  status: 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED'
+  rejectedFields?: string[]
+  rejectionReason?: string | null
+  fieldRejectionReasons?: Record<string, string> | null
 }
 
 export interface DriverOnboardingDocumentsResponse {
   driver: Driver
+  bankAccount: DriverOnboardingBankAccount | null
+  bankDocument: DriverOnboardingBankDocument | null
   documents: DriverDocumentItem[]
   slots: Array<{
     documentType: DriverDocumentType

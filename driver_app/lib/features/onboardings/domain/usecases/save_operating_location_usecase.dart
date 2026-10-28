@@ -10,11 +10,11 @@ class SaveOperatingLocationUseCase {
   final OnboardingProfileRepository _repository;
 
   Future<Either<Failure, Unit>> call(OperatingLocation location) {
-    final district = location.district.trim();
+    final zone = location.zone.trim();
     final pincode = location.pincode.trim();
     final locality = location.locality?.trim();
 
-    if (district.isEmpty) {
+    if (zone.isEmpty) {
       return Future.value(
         const Left(ValidationFailure('District is required')),
       );
@@ -27,7 +27,7 @@ class SaveOperatingLocationUseCase {
 
     return _repository.saveOperatingLocation(
       OperatingLocation(
-        district: district,
+        zone: zone,
         pincode: pincode,
         locality: (locality == null || locality.isEmpty) ? null : locality,
       ),

@@ -18,36 +18,53 @@ class UpdateDriverBankDetails {
       return Future.value(Left(failure));
     }
 
+    final holder = update.accountHolderName?.trim();
+    final account = update.accountNumber?.trim();
+    final ifsc = update.ifscCode?.trim().toUpperCase();
+
     return _repository.updateBankDetails(
       BankAccountUpdate(
-        accountHolderName: update.accountHolderName.trim(),
-        accountNumber: update.accountNumber.trim(),
-        ifscCode: update.ifscCode.trim().toUpperCase(),
+        accountHolderName: holder != null && holder.isNotEmpty ? holder : null,
+        accountNumber: account != null && account.isNotEmpty ? account : null,
+        ifscCode: ifsc != null && ifsc.isNotEmpty ? ifsc : null,
       ),
     );
   }
 
   ValidationFailure? _validate(BankAccountUpdate update) {
-    if (update.accountHolderName.trim().isEmpty) {
+    if (!update.hasAnyField) {
+      return const ValidationFailure(
+        'Update at least one rejected account field before saving.',
+      );
+    }
+
+    final holder = update.accountHolderName;
+    if (holder != null && holder.trim().isEmpty) {
       return const ValidationFailure(
         'Enter the account holder name as shown on your passbook.',
       );
     }
 
-    final account = update.accountNumber.trim();
-    if (account.length < 9 ||
-        account.length > 18 ||
-        !RegExp(r'^\d+$').hasMatch(account)) {
-      return const ValidationFailure(
-        'Enter a valid account number (9–18 digits).',
-      );
+    final account = update.accountNumber;
+    if (account != null) {
+      final trimmed = account.trim();
+      if (trimmed.length < 9 ||
+          trimmed.length > 18 ||
+          !RegExp(r'^\d+$').hasMatch(trimmed)) {
+        return const ValidationFailure(
+          'Enter a valid account number (9–18 digits).',
+        );
+      }
     }
 
-    final ifsc = update.ifscCode.trim().toUpperCase();
-    if (!_ifscPattern.hasMatch(ifsc)) {
-      return const ValidationFailure(
-        'Enter a valid IFSC code (for example SBIN0001234).',
-      );
+    final ifsc = update.ifscCode;
+    if (ifsc != null) {
+      final normalized = ifsc.trim().toUpperCase();
+      if (!_ifscPattern.hasMatch(normalized)) {
+        return const ValidationFailure(
+          'Enter a valid IFSC code (for example SBIN0001234).',
+        );
+      }
     }
 
     return null;

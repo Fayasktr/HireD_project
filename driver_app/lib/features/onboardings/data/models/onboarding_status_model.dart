@@ -33,7 +33,7 @@ class OnboardingStatusModel {
         location: locationJson == null
             ? null
             : OperatingLocation(
-                district: locationJson['district'] as String? ?? '',
+                zone: locationJson['zone'] as String? ?? '',
                 pincode: locationJson['pincode'] as String? ?? '',
                 locality: locationJson['locality'] as String?,
               ),

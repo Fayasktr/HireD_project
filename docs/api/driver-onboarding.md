@@ -208,13 +208,13 @@ Content-Type: application/json
 
 ```json
 {
-  "district": "Ernakulam",
+  "zone": "Ernakulam",
   "pincode": "682030",
   "locality": "Kakkanad"
 }
 ```
 
-`district` and a six-digit `pincode` are required;
+`zone` and a six-digit `pincode` are required;
 `locality` is optional. This is the driver's preferred area for trip assignments, not a home
 address.
 
@@ -222,7 +222,7 @@ address.
 
 | Field | Required | Type | Rules |
 | --- | --- | --- | --- |
-| `district` | Yes | string | 1–100 characters |
+| `zone` | Yes | string | 1–100 characters |
 | `pincode` | Yes | string | Exactly six digits, for example `682030` |
 | `locality` | No | string | 1–150 characters |
 
@@ -464,7 +464,7 @@ image not yet uploaded is returned with status `MISSING`.
     "status": "PENDING_ONBOARDING",
     "nextStep": "UPLOAD_DOCUMENTS",
     "location": {
-      "district": "Ernakulam",
+      "zone": "Ernakulam",
       "pincode": "682030",
       "locality": "Kakkanad"
     },
@@ -548,7 +548,7 @@ includes the rejection message. The rejected document retains its document-level
     "status": "REJECTED",
     "nextStep": "UNDER_REVIEW",
     "location": {
-      "district": "Ernakulam",
+      "zone": "Ernakulam",
       "pincode": "682030",
       "locality": "Kakkanad"
     },
@@ -638,7 +638,7 @@ normal driver session. The tokens are returned only in this activation response.
     "status": "ACTIVE",
     "nextStep": "COMPLETE",
     "location": {
-      "district": "Ernakulam",
+      "zone": "Ernakulam",
       "pincode": "682030",
       "locality": "Kakkanad"
     },

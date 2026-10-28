@@ -7,7 +7,7 @@
  * 1. Default query execution & pagination arithmetic
  * 2. Pagination boundary conditions (zero results, first page, middle page, last page)
  * 3. KYC summary calculation & fleet dispatch statistics aggregation
- * 4. Multi-parameter filtering (status, vehicleType, district, search)
+ * 4. Multi-parameter filtering (status, vehicleType, zone, search)
  * 5. Deterministic sorting (asc / desc across permitted fields)
  * ==============================================================================
  */
@@ -40,7 +40,7 @@ describe('AdminDriversService - Driver Directory Desk (ADM-011)', () => {
       phone: props.phone || `+9198765${Math.floor(10000 + Math.random() * 90000)}`,
       passwordHash: 'argon2id$v=19$m=65536,t=3,p=4$dummyhash',
       status: props.status || DriverStatus.ACTIVE,
-      district: props.district ?? 'Ernakulam',
+      zone: props.zone ?? 'Ernakulam',
       pincode: props.pincode ?? '682001',
       locality: props.locality ?? 'MG Road',
       vehicleType: props.vehicleType ?? 'Tata Ace',
@@ -263,9 +263,11 @@ describe('AdminDriversService - Driver Directory Desk (ADM-011)', () => {
 
       expect(item.id).toBe(driver.id);
       expect(item.kycSummary).toEqual({
-        totalRequired: 6,
+        totalRequired: 7,
         approvedCount: 6,
-        isFullyCompliant: true,
+        pendingCount: 0,
+        rejectedCount: 0,
+        isFullyCompliant: false, // passbook slot still missing
       });
       expect(item.fleetStats).toEqual({
         hasOngoingTrip: true,
@@ -313,8 +315,53 @@ describe('AdminDriversService - Driver Directory Desk (ADM-011)', () => {
       const item = result.drivers[0];
 
       expect(item.kycSummary).toEqual({
-        totalRequired: 6,
+        totalRequired: 7,
         approvedCount: 3,
+        pendingCount: 0,
+        rejectedCount: 0,
+        isFullyCompliant: false,
+      });
+    });
+
+    it('should count RE_UPLOADED slots toward kycSummary.pendingCount', async () => {
+      const driver = createTestDriver({
+        fullName: 'Reuploaded KYC Driver',
+        status: DriverStatus.PENDING_REVIEW,
+      });
+
+      for (const slot of REQUIRED_KYC_SLOTS) {
+        repository.seedDocument(
+          new AdminDriverDocumentEntity({
+            id: randomUUID(),
+            driverId: driver.id,
+            documentType: slot.documentType,
+            side: slot.side,
+            objectKey: `kyc/${driver.id}/${slot.documentType}_${slot.side}.jpg`,
+            originalFileName: `${slot.documentType}_${slot.side}.jpg`,
+            contentType: 'image/jpeg',
+            sizeBytes: 102400,
+            status: DriverDocumentStatus.RE_UPLOADED,
+            submittedAt: null,
+            reviewedAt: null,
+            rejectionReason: null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          })
+        );
+      }
+
+      const result = await service.getDriversDirectory({
+        page: 1,
+        limit: 10,
+        sortBy: 'createdAt',
+        sortOrder: 'desc',
+      });
+
+      expect(result.drivers[0].kycSummary).toEqual({
+        totalRequired: 7,
+        approvedCount: 0,
+        pendingCount: 6,
+        rejectedCount: 0,
         isFullyCompliant: false,
       });
     });
@@ -358,22 +405,22 @@ describe('AdminDriversService - Driver Directory Desk (ADM-011)', () => {
       expect(result.drivers.every((d) => d.vehicleType === 'Tata Ace (1.5T)')).toBe(true);
     });
 
-    it('should filter by district case-insensitively', async () => {
-      createTestDriver({ fullName: 'Ernakulam Driver 1', district: 'Ernakulam' });
-      createTestDriver({ fullName: 'Ernakulam Driver 2', district: 'Ernakulam' });
-      createTestDriver({ fullName: 'Kozhikode Driver', district: 'Kozhikode' });
+    it('should filter by zone case-insensitively', async () => {
+      createTestDriver({ fullName: 'Ernakulam Driver 1', zone: 'Ernakulam' });
+      createTestDriver({ fullName: 'Ernakulam Driver 2', zone: 'Ernakulam' });
+      createTestDriver({ fullName: 'Kozhikode Driver', zone: 'Kozhikode' });
 
       const result = await service.getDriversDirectory({
         page: 1,
         limit: 10,
-        district: 'ernakulam',
+        zone: 'ernakulam',
         sortBy: 'createdAt',
         sortOrder: 'desc',
       });
 
       expect(result.drivers.length).toBe(2);
       expect(result.pagination.total).toBe(2);
-      expect(result.drivers.every((d) => d.district === 'Ernakulam')).toBe(true);
+      expect(result.drivers.every((d) => d.zone === 'Ernakulam')).toBe(true);
     });
 
     it('should search across fullName, phone, email, driverCode, and vehicleNumber', async () => {

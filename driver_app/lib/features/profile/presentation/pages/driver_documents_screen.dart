@@ -377,6 +377,11 @@ class _StatusLine extends StatelessWidget {
           AppColors.successText,
           _uploadedLabel(group),
         ),
+      DocumentChecklistStatus.reUploaded => (
+          Icons.check_circle_outline_rounded,
+          AppColors.successText,
+          status.label,
+        ),
       DocumentChecklistStatus.pendingReview => (
           Icons.hourglass_top_rounded,
           AppColors.warningText,

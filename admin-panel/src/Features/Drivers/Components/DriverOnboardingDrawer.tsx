@@ -13,12 +13,19 @@ import {
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Alert } from '@/Components/Ui/Alert'
-import { useApproveDocument, useActivateDriver, useOnboardingDocuments } from '../Hooks/UseDriverQueries'
+import {
+  useApproveDocument,
+  useActivateDriver,
+  useOnboardingDocuments,
+  useReviewOnboardingBankDocument,
+} from '../Hooks/UseDriverQueries'
 import { RejectDocumentModal } from './RejectDocumentModal'
 import { DocumentViewerModal } from './DocumentViewerModal'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
 import type { Driver, DriverDocumentItem, DriverDocumentType, DriverDocumentSide } from '../Types'
+
+const ONBOARDING_TOTAL_REQUIRED = 7
 
 interface DriverOnboardingDrawerProps {
   driver: Driver | null
@@ -82,8 +89,9 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
   const [viewingDoc, setViewingDoc] = useState<DriverDocumentItem | null>(null)
   const [isDocModalOpen, setIsDocModalOpen] = useState(false)
 
-    const approveMutation = useApproveDocument()
+  const approveMutation = useApproveDocument()
   const activateMutation = useActivateDriver()
+  const bankReviewMutation = useReviewOnboardingBankDocument()
 
   const { data: onboardingData } = useOnboardingDocuments(driver?.id || '', {
     enabled: isOpen && Boolean(driver?.id),
@@ -93,20 +101,71 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
 
   const activeDriver = onboardingData?.driver ?? driver
   const activeDocuments = onboardingData?.documents ?? activeDriver.documents ?? []
+  const bankAccount = onboardingData?.bankAccount ?? null
+  const bankDocument = onboardingData?.bankDocument ?? null
+  const bankVerificationStatus = bankAccount?.verificationStatus ?? null
+  const compliance = onboardingData?.compliance
+  const isBankApproved =
+    bankDocument?.status === 'APPROVED' && bankVerificationStatus === 'APPROVED'
+  const isBankRejected =
+    bankDocument?.status === 'REJECTED' || bankVerificationStatus === 'REJECTED'
+
+  const bankStatusBadgeStyles: Record<string, string> = {
+    APPROVED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    PENDING_REVIEW: 'bg-amber-50 text-amber-700 border-amber-200',
+    UNDER_REVIEW: 'bg-sky-50 text-sky-700 border-sky-200',
+    REJECTED: 'bg-rose-50 text-rose-700 border-rose-200',
+  }
 
   // Find document item matching required slot
   const getDocSlot = (type: DriverDocumentType, side: DriverDocumentSide): DriverDocumentItem | undefined => {
     return activeDocuments.find((d) => d.documentType === type && d.side === side)
   }
 
-  // Count approved documents out of 6
-  const approvedCount = REQUIRED_6_DOCUMENTS.filter((slot) => {
+  const kycApprovedCount = REQUIRED_6_DOCUMENTS.filter((slot) => {
     const doc = getDocSlot(slot.type, slot.side)
     return doc?.status === 'APPROVED'
   }).length
 
-  const all6Approved = approvedCount === 6
+  const approvedCount =
+    compliance?.approvedCount ?? kycApprovedCount + (isBankApproved ? 1 : 0)
+  const totalRequired = compliance?.totalRequired ?? ONBOARDING_TOTAL_REQUIRED
+
+  const all6Approved = kycApprovedCount === 6
   const isAlreadyActive = driver.status === 'ACTIVE'
+
+  const handleApproveBank = async () => {
+    setActionError(null)
+    try {
+      await bankReviewMutation.mutateAsync({
+        driverId: driver.id,
+        status: 'APPROVED',
+      })
+      toast.success('Bank details and passbook approved')
+      onSuccess?.()
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Failed to approve bank details.')
+      setActionError(msg)
+      toast.error(msg)
+    }
+  }
+
+  const handleRejectBankClick = () => {
+    if (!bankDocument) return
+    setRejectModalDoc({
+      id: bankDocument.id,
+      documentType: 'PASSBOOK' as DriverDocumentType,
+      side: 'SINGLE',
+      status: String(bankDocument.status) as DriverDocumentItem['status'],
+      originalFileName: bankDocument.originalFileName,
+      contentType: bankDocument.contentType,
+      sizeBytes: bankDocument.sizeBytes,
+      submittedAt: bankDocument.submittedAt,
+      reviewedAt: bankDocument.reviewedAt,
+      rejectionReason: bankDocument.rejectionReason,
+      viewUrl: bankDocument.viewUrl,
+    })
+  }
 
   const handleApproveDoc = async (type: DriverDocumentType, side: DriverDocumentSide) => {
     setActionError(null)
@@ -215,27 +274,127 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
             </div>
           </div>
 
+          {/* Bank payout verification (7th onboarding item) — submit dual-writes both tables */}
+          {(bankAccount || bankDocument) && (
+            <div className="p-4 bg-surface border border-border rounded-2xl space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                  7. Bank account &amp; passbook
+                </h3>
+                <span
+                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                    bankStatusBadgeStyles[
+                      isBankApproved
+                        ? 'APPROVED'
+                        : isBankRejected
+                          ? 'REJECTED'
+                          : bankVerificationStatus || 'PENDING_REVIEW'
+                    ] || bankStatusBadgeStyles.PENDING_REVIEW
+                  }`}
+                >
+                  {(isBankApproved
+                    ? 'APPROVED'
+                    : isBankRejected
+                      ? 'REJECTED'
+                      : bankVerificationStatus || 'PENDING_REVIEW'
+                  ).replace(/_/g, ' ')}
+                </span>
+              </div>
+              {bankAccount && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div>
+                    <span className="text-text-muted">Account holder</span>
+                    <p className="font-semibold text-text mt-0.5">
+                      {bankAccount.accountHolderName || '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-text-muted">Account number</span>
+                    <p className="font-mono font-semibold text-text mt-0.5">
+                      {bankAccount.accountNumber || '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-text-muted">IFSC</span>
+                    <p className="font-mono font-semibold text-text mt-0.5">
+                      {bankAccount.ifscCode || '—'}
+                    </p>
+                  </div>
+                </div>
+              )}
+              {bankDocument && (
+                <p className="text-[11px] text-text-muted">
+                  Passbook document status:{' '}
+                  <strong className="text-text">
+                    {String(bankDocument.status).replace(/_/g, ' ')}
+                  </strong>
+                </p>
+              )}
+              {(bankAccount?.rejectionReason || bankDocument?.rejectionReason) && (
+                <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-900">
+                  <span className="font-bold">Rejection: </span>
+                  {bankAccount?.rejectionReason || bankDocument?.rejectionReason}
+                </div>
+              )}
+              <div className="flex items-center justify-end gap-2 pt-1">
+                {isBankApproved ? (
+                  <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1.5 px-3 py-1 bg-emerald-50 rounded-lg border border-emerald-200">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    Bank details verified
+                  </span>
+                ) : !bankDocument || bankDocument.status === 'PENDING_UPLOAD' ? (
+                  <span className="text-xs text-text-muted italic flex items-center gap-1.5 px-3 py-1">
+                    <Clock className="w-3.5 h-3.5" />
+                    Awaiting passbook upload
+                  </span>
+                ) : (
+                  <>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleRejectBankClick}
+                      className="text-rose-600 hover:bg-rose-50 hover:text-rose-700 text-xs font-semibold cursor-pointer"
+                    >
+                      <XCircle className="w-3.5 h-3.5 mr-1" />
+                      Reject bank details
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={handleApproveBank}
+                      disabled={bankReviewMutation.isPending}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                      Approve bank details
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Verification Progress Bar */}
           <div className="p-4 bg-purple-50/60 border border-purple-200/80 rounded-2xl">
             <div className="flex items-center justify-between text-xs mb-2">
               <span className="font-bold text-primary-dark flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-primary" />
-                KYC Verification Checklist
+                Onboarding Verification Checklist
               </span>
               <span className="font-bold text-primary">
-                {approvedCount} of 6 Documents Approved
+                {approvedCount} of {totalRequired} Items Approved
               </span>
             </div>
             <div className="w-full bg-purple-200/50 h-2 rounded-full overflow-hidden">
               <div
                 className="bg-primary h-full rounded-full transition-all duration-300"
-                style={{ width: `${(approvedCount / 6) * 100}%` }}
+                style={{ width: `${(approvedCount / totalRequired) * 100}%` }}
               />
             </div>
             {all6Approved && !isAlreadyActive && (
               <p className="text-[11px] text-emerald-700 font-semibold mt-2 flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                All 6 KYC document items verified. This driver is ready for account activation.
+                All 6 KYC documents verified
+                {isBankApproved ? ' and bank details approved' : ''}. Ready for account activation.
               </p>
             )}
           </div>

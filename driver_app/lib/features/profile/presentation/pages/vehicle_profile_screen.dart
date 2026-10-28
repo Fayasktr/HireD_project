@@ -159,7 +159,7 @@ class _LoadedVehicleProfile extends StatelessWidget {
                 children: [
                   ProfileFieldRow(
                     label: ProfileStrings.labelDistrict,
-                    value: location.district,
+                    value: location.zone,
                   ),
                   ProfileFieldRow(
                     label: ProfileStrings.labelPincode,

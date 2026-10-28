@@ -4,7 +4,7 @@ Hand-off for backend: update the driver’s **preferred / service location**
 from Profile (district, PIN / pincode, locality or area).
 
 The app already **reads** this as `PreferredLocation` on
-`GET /driver/me/vehicle` (`district`, `pincode`, `locality`). Onboarding
+`GET /driver/me/vehicle` (`zone`, `pincode`, `locality`). Onboarding
 already **writes** the same shape via
 `PUT /driver-onboarding/profile/location`. This endpoint is the signed-in
 profile equivalent so the driver can change location after onboarding.
@@ -48,7 +48,7 @@ Suggested path under `/driver/me/*`, parallel to onboarding’s
 
 ```json
 {
-  "district": "Ernakulam",
+  "zone": "Ernakulam",
   "pincode": "682001",
   "locality": "Kakkanad"
 }
@@ -56,7 +56,7 @@ Suggested path under `/driver/me/*`, parallel to onboarding’s
 
 | Field | Required | Type | Rules |
 | --- | --- | --- | --- |
-| `district` | Yes | string | Non-empty. Service district the driver operates in. |
+| `zone` | Yes | string | Non-empty. Service zone / district the driver operates in. |
 | `pincode` | Yes | string | Non-empty. Indian PIN code (prefer 6 digits). Same field name as onboarding / profile models (`pincode`, not `pin`). |
 | `locality` | No | string \| omit | Area / locality. Omit or send `null` if the driver clears it. |
 
@@ -64,13 +64,13 @@ Field names match existing app models:
 
 - `PreferredLocation` (`lib/features/profile/domain/entities/preferred_location.dart`)
 - Onboarding `OperatingLocation` + `PUT .../profile/location` body
-- `AuthenticatedDriver.district` / `pincode` / `locality`
+- `AuthenticatedDriver.zone` / `pincode` / `locality`
 
 ### Example without locality
 
 ```json
 {
-  "district": "Thrissur",
+  "zone": "Thrissur",
   "pincode": "680001"
 }
 ```
@@ -91,7 +91,7 @@ Field names match existing app models:
 
 | Field | App source |
 | --- | --- |
-| `district` | Profile location editor (label: District) |
+| `zone` | Profile location editor (label: District) |
 | `pincode` | Profile location editor (label: Pincode / PIN) |
 | `locality` | Profile location editor (label: Locality / area) |
 

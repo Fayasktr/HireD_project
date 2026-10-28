@@ -177,27 +177,27 @@ describe('Admin Drivers Directory Validation Schema Unit Tests (ADM-011)', () =>
   });
 
   describe('UT-VAL-10: String Trimming & Sanitization', () => {
-    it('should trim surrounding whitespace from search, vehicleType, and district', () => {
+    it('should trim surrounding whitespace from search, vehicleType, and zone', () => {
       const parsed = driverDirectoryQuerySchema.parse({
         search: '   Arun Kumar   ',
-        district: '  Ernakulam  ',
+        zone: '  Ernakulam  ',
         vehicleType: '  Tata Ace  ',
       });
 
       expect(parsed.search).toBe('Arun Kumar');
-      expect(parsed.district).toBe('Ernakulam');
+      expect(parsed.zone).toBe('Ernakulam');
       expect(parsed.vehicleType).toBe('Tata Ace');
     });
 
     it('should transform empty strings or whitespace-only strings to undefined', () => {
       const parsed = driverDirectoryQuerySchema.parse({
         search: '    ',
-        district: '',
+        zone: '',
         vehicleType: '   ',
       });
 
       expect(parsed.search).toBeUndefined();
-      expect(parsed.district).toBeUndefined();
+      expect(parsed.zone).toBeUndefined();
       expect(parsed.vehicleType).toBeUndefined();
     });
   });

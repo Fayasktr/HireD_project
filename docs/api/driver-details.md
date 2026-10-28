@@ -310,7 +310,7 @@ Authorization: Bearer <driverAccessToken>
   "statusCode": 200,
   "message": "Driver vehicle information retrieved",
   "data": {
-    "location": { "district": "Ernakulam", "pincode": "682030", "locality": "Kakkanad" },
+    "location": { "zone": "Ernakulam", "pincode": "682030", "locality": "Kakkanad" },
     "vehicle": {
       "vehicleTypes": ["CAR", "TRAVELLER"],
       "fuelTypes": ["FUEL"],
@@ -409,13 +409,32 @@ values in a supplied array are stored once. Legacy singular fields (`vehicleType
 
 ## Payout bank details
 
+Bank verification is **independent** of driver account status (`ACTIVE` / KYC document approval). A
+driver can be activated while bank verification is still `PENDING_REVIEW` or `REJECTED`.
+
+Overall verification status values (`UPPER_SNAKE`):
+
+| Status | Meaning |
+| --- | --- |
+| `PENDING_REVIEW` | Saved / resubmitted; waiting for admin |
+| `UNDER_REVIEW` | Admin started review |
+| `APPROVED` | Admin approved payout details |
+| `REJECTED` | Admin rejected one or more fields |
+
+Rejected field identifiers (when `verificationStatus === REJECTED`):
+
+- `ACCOUNT_HOLDER_NAME`
+- `ACCOUNT_NUMBER`
+- `IFSC_CODE`
+- `PASSBOOK`
+
 ```http
 GET /api/v1/driver/me/bank
 ```
 
 Returns the signed-in driver's saved payout account. The account number is display-masked and the
 passbook image is a short-lived signed private URL; neither a raw S3 key nor the full account number
-is exposed.
+is exposed. Also returns verification metadata for the Flutter bank-details screen.
 
 ### Response — `200 OK`
 
@@ -427,10 +446,20 @@ is exposed.
     "accountHolderName": "Ravi Kumar",
     "accountNumberMasked": "XXXXXXXX9012",
     "ifscCode": "SBIN0001234",
-    "passbookImageUrl": "https://signed-download-url.example/..."
+    "passbookImageUrl": "https://signed-download-url.example/...",
+    "verificationStatus": "REJECTED",
+    "rejectedFields": ["ACCOUNT_NUMBER", "PASSBOOK"],
+    "rejectionReason": "Account number does not match passbook",
+    "fieldRejectionReasons": {
+      "ACCOUNT_NUMBER": "Digits do not match passbook",
+      "PASSBOOK": "Image is blurry"
+    }
   }
 }
 ```
+
+When status is not `REJECTED`, `rejectedFields` is `[]`, and `rejectionReason` /
+`fieldRejectionReasons` are `null`.
 
 Returns `404` when the driver has not saved bank details and `401` for a missing, invalid, or expired
 access token.
@@ -454,6 +483,15 @@ Content-Type: application/json
 Updates the saved account details for the authenticated driver. The existing passbook image remains
 unchanged. Account numbers must contain 9–18 digits and IFSC codes must be valid. Returns `404` if
 bank details have not been saved yet.
+
+When `verificationStatus === REJECTED`:
+
+- Only fields listed in `rejectedFields` may change (non-rejected account fields must match the
+  stored values). Attempting to change a non-rejected field returns `409`.
+- Each rejected account field in `rejectedFields` must be updated to a new value.
+- After all rejected account fields in the request are resolved, remaining rejection metadata is
+  cleared for those fields. When no rejected fields remain (including `PASSBOOK` if it was also
+  rejected and already replaced), status becomes `PENDING_REVIEW` again.
 
 ### Replace passbook image
 
@@ -521,6 +559,10 @@ CodeCrew response (`200 OK`):
 The backend verifies the private object metadata and rejects files larger than 10 MB. A successful
 confirmation replaces the passbook image used by `GET /api/v1/driver/me/bank`; it does not change
 the account holder name, account number, or IFSC code.
+
+When `verificationStatus === REJECTED`, passbook replace is allowed only if `PASSBOOK` is in
+`rejectedFields` (`409` otherwise). Completing a passbook replace clears `PASSBOOK` from the
+rejection metadata; if no rejected fields remain, status returns to `PENDING_REVIEW`.
 
 ## All document statuses
 

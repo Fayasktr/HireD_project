@@ -16,7 +16,8 @@ The Admin Driver Governance Desk allows operations dispatchers and administrator
 - **`ADM-008` (`US-019`) — Driver KYC Document Inspection & Verification Desk:** Enables administrators to inspect submitted driver onboarding compliance documents across the mandatory 6 KYC slots and review each slot (`APPROVED` or `REJECTED`). Automatically promotes the driver from `PENDING_ONBOARDING` or `PENDING_REVIEW` to `ACTIVE` once all 6 slots are approved.
 - **`ADM-009` (`US-020`) — Driver Account Suspension & Status Transition Desk:** Enables administrators to manage driver lifecycle transitions, enforce safety suspensions (verifying 0 active ongoing haul trips in progress, requiring a mandatory suspension reason >= 10 chars, and immediately revoking all active authentication session refresh tokens), and govern manual reactivations (enforcing full 6-slot KYC compliance before restoring to `ACTIVE`).
 - **`ADM-010` (`US-022`) — Driver Suspension, Trip Reassignment Alert & Fleet Audit Inspector:** Enables administrators to suspend compromised drivers with high-severity operational alerts for scheduled upcoming assigned trips (`impactedUpcomingTrips`, `requiresReassignmentCount`), strictly blocks suspension if active `ONGOING` in-transit trips are detected, revokes active refresh tokens, provides 1-click activation (`POST /api/v1/admin/drivers/:id/activate`) with full 6-slot KYC verification, and exposes a comprehensive Fleet Audit Inspector (`GET /api/v1/admin/drivers/:id`) for dispatch readiness auditing.
-- **`ADM-011` (`US-023`) — Driver Directory Search, Multi-Filter & Pagination Desk:** Enables operations administrators and dispatchers to query, search, and multi-filter the entire driver roster with real-time combinatorics (status, vehicle type, district, case-insensitive keyword search across 5 attributes) and strict pagination metadata.
+- **`ADM-011` (`US-023`) — Driver Directory Search, Multi-Filter & Pagination Desk:** Enables operations administrators and dispatchers to query, search, and multi-filter the entire driver roster with real-time combinatorics (status, vehicle type, zone, case-insensitive keyword search across 5 attributes) and strict pagination metadata.
+- **Driver Bank Verification Desk:** Inspect and review payout bank details (`PENDING_REVIEW` → `UNDER_REVIEW` / `APPROVED` / `REJECTED`) independently of KYC document approval. Driver account activation must **not** require bank `APPROVED`.
 
 ---
 
@@ -28,6 +29,8 @@ The Admin Driver Governance Desk allows operations dispatchers and administrator
 | `POST` | `/api/v1/admin/drivers` | Walk-In Driver Manual Registration | Operations Admin / Dispatcher | `201`, `400`, `401`, `409`, `500` |
 | `GET` | `/api/v1/admin/drivers/:id/documents` | Inspect Driver KYC Documents & Compliance Desk | Operations Admin / Dispatcher | `200`, `400`, `404`, `500` |
 | `PATCH` | `/api/v1/admin/drivers/:id/documents/:docType` | Review KYC Document Slot & Atomic Promotion | Operations Admin / Dispatcher | `200`, `400`, `401`, `404`, `500` |
+| `GET` | `/api/v1/admin/drivers/:id/bank` | Inspect Driver Bank Details & Verification | Operations Admin / Dispatcher | `200`, `400`, `404`, `500` |
+| `PATCH` | `/api/v1/admin/drivers/:id/bank` | Start Review / Approve / Reject Bank Details | Operations Admin / Dispatcher | `200`, `400`, `401`, `404`, `500` |
 | `PATCH` | `/api/v1/admin/drivers/:id/status` | Driver Account Suspension & Status Transition Desk | Operations Admin / Dispatcher | `200`, `400`, `401`, `404`, `500` |
 | `POST` | `/api/v1/admin/drivers/:id/suspend` | Driver Suspension & Trip Reassignment Alert | Operations Admin / Dispatcher | `200`, `400`, `401`, `404`, `500` |
 | `POST` | `/api/v1/admin/drivers/:id/activate` | 1-Click Driver Profile Activation | Operations Admin / Dispatcher | `200`, `400`, `401`, `404`, `500` |
@@ -72,7 +75,7 @@ The endpoint incorporates anti-bot honeypot protection. Do **NOT** send or popul
   "fullName": "Ramesh Kumar",
   "phone": "+919876543210",
   "email": "ramesh.kumar@example.com",
-  "district": "Bengaluru Urban",
+  "zone": "Bengaluru Urban",
   "pincode": "560001",
   "locality": "Shivajinagar",
   "vehicleType": "Tata Ace",
@@ -87,7 +90,7 @@ The endpoint incorporates anti-bot honeypot protection. Do **NOT** send or popul
 | `fullName` | `string` | **Yes** | Min 2, max 150 characters. Whitespace trimmed. |
 | `phone` | `string` | **Yes** | Indian E.164 mobile number matching `/^\+91[6-9]\d{9}$/`. Must be unique across all drivers. Whitespace trimmed. |
 | `email` | `string` | Optional | Max 255 characters, valid email format. Normalized to lowercase. Must be unique if provided. Empty string normalized to `null`. |
-| `district` | `string` | Optional | Max 100 characters. Empty string normalized to `null`. |
+| `zone` | `string` | Optional | Max 100 characters. Empty string normalized to `null`. |
 | `pincode` | `string` | Optional | Exactly 6 numeric digits matching `/^\d{6}$/`. Empty string normalized to `null`. |
 | `locality` | `string` | Optional | Max 150 characters. Empty string normalized to `null`. |
 | `vehicleType` | `string` | Optional | Max 30 characters (e.g. `Tata Ace`, `Pickup`, `3 Wheeler`). Empty string normalized to `null`. |
@@ -111,7 +114,7 @@ The endpoint incorporates anti-bot honeypot protection. Do **NOT** send or popul
       "fullName": "Ramesh Kumar",
       "email": "ramesh.kumar@example.com",
       "phone": "+919876543210",
-      "district": "Bengaluru Urban",
+      "zone": "Bengaluru Urban",
       "pincode": "560001",
       "locality": "Shivajinagar",
       "vehicleType": "Tata Ace",
@@ -376,6 +379,97 @@ The endpoint incorporates anti-bot honeypot protection. Do **NOT** send `_hp_com
 
 ---
 
+### 4.3a Driver Bank Verification Desk
+
+Bank verification is **post-onboarding payout compliance**. It does **not** gate `DriverStatus` promotion to `ACTIVE`. KYC document approval / activate endpoints must continue to ignore bank `verificationStatus`.
+
+Statuses: `PENDING_REVIEW` | `UNDER_REVIEW` | `APPROVED` | `REJECTED`.
+
+Rejected field identifiers: `ACCOUNT_HOLDER_NAME` | `ACCOUNT_NUMBER` | `IFSC_CODE` | `PASSBOOK`.
+
+#### GET bank details
+
+```http
+GET /api/v1/admin/drivers/:id/bank
+```
+
+Returns full (unmasked) account fields for ops review, a signed passbook URL when present, and verification metadata.
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Driver bank details fetched successfully.",
+  "data": {
+    "driverId": "1d52b7b5-4595-47b2-a31d-4b53f2503e89",
+    "driverCode": "DRV-1001",
+    "fullName": "Ravi Kumar",
+    "accountHolderName": "Ravi Kumar",
+    "accountNumber": "123456789012",
+    "ifscCode": "SBIN0001234",
+    "passbookImageUrl": "https://signed-download-url.example/...",
+    "passbookDocumentStatus": "UPLOADED",
+    "verificationStatus": "PENDING_REVIEW",
+    "rejectedFields": [],
+    "rejectionReason": null,
+    "fieldRejectionReasons": null,
+    "reviewedAt": null,
+    "updatedAt": "2026-10-28T10:00:00.000Z"
+  }
+}
+```
+
+Returns `404` when the driver or bank details do not exist.
+
+#### Review bank details
+
+```http
+PATCH /api/v1/admin/drivers/:id/bank
+Content-Type: application/json
+```
+
+Start review:
+
+```json
+{ "status": "UNDER_REVIEW" }
+```
+
+Approve (clears rejected fields / reasons):
+
+```json
+{ "status": "APPROVED" }
+```
+
+Approve updates **both**:
+- `driver_bank_accounts.verification_status` → `APPROVED`
+- passbook row in `driver_documents.status` → `APPROVED` (when a passbook exists)
+
+Reject one or more fields (each rejected field needs a reason via `fieldRejectionReasons.<FIELD>` or overall `rejectionReason`, min 3 chars):
+
+```json
+{
+  "status": "REJECTED",
+  "rejectedFields": ["ACCOUNT_NUMBER", "PASSBOOK"],
+  "rejectionReason": "Account number does not match passbook",
+  "fieldRejectionReasons": {
+    "ACCOUNT_NUMBER": "Digits do not match passbook",
+    "PASSBOOK": "Image is blurry"
+  }
+}
+```
+
+Reject updates **both**:
+- `driver_bank_accounts.verification_status` → `REJECTED`
+- passbook row in `driver_documents.status` → `REJECTED` (when a passbook exists)
+
+Response includes `verificationStatus` (bank account) and `passbookDocumentStatus` (passbook document) so both sides are visible.
+
+Schema is `.strict()`. Unexpected properties return `400 VALIDATION_ERROR`. Rejecting without `rejectedFields` returns `400`.
+
+After rejection, the driver may update only rejected fields via `PUT /api/v1/driver/me/bank` and/or passbook replace; when all rejected fields are resolved, status returns to `PENDING_REVIEW`.
+
+---
+
 ### 4.3 Driver Account Suspension & Status Transition Desk (ADM-009 / US-020)
 
 Governs manual lifecycle state transitions of drivers across the network, including disciplinary/safety suspensions and compliance activations.
@@ -435,7 +529,7 @@ The endpoint incorporates anti-bot honeypot protection. Do **NOT** send or popul
       "fullName": "Ramesh Kumar",
       "phone": "+919876543210",
       "email": "ramesh.kumar@example.com",
-      "district": "Bengaluru Urban",
+      "zone": "Bengaluru Urban",
       "pincode": "560001",
       "locality": "Shivajinagar",
       "vehicleType": "Tata Ace",
@@ -471,7 +565,7 @@ The endpoint incorporates anti-bot honeypot protection. Do **NOT** send or popul
       "fullName": "Ramesh Kumar",
       "phone": "+919876543210",
       "email": "ramesh.kumar@example.com",
-      "district": "Bengaluru Urban",
+      "zone": "Bengaluru Urban",
       "pincode": "560001",
       "locality": "Shivajinagar",
       "vehicleType": "Tata Ace",
@@ -749,7 +843,7 @@ Enables operations dispatchers and administrators to query, multi-filter, search
 | `limit` | `integer` | No | `10` | Records per page. Must be between 1 and 100 (`min: 1, max: 100`). Values > 100 return 400. |
 | `status` | `enum` | No | `ALL` | Must be one of `DriverStatus`: `PENDING_ONBOARDING`, `PENDING_REVIEW`, `ACTIVE`, `SUSPENDED`. |
 | `vehicleType` | `string` | No | `undefined` | Case-insensitive match on vehicle type (e.g. `Tata Ace`, `Sedan`, `Pickup`). Max 50 chars. |
-| `district` | `string` | No | `undefined` | Case-insensitive match on district (e.g. `Ernakulam`, `Bengaluru Urban`). Max 100 chars. |
+| `zone` | `string` | No | `undefined` | Case-insensitive match on zone (e.g. `Ernakulam`, `Bengaluru Urban`). Max 100 chars. |
 | `search` | `string` | No | `undefined` | Case-insensitive substring match across `fullName`, `phone`, `driverCode`, `email`, and `vehicleNumber`. Max 100 chars. |
 | `sortBy` | `enum` | No | `createdAt` | Must be one of: `createdAt`, `updatedAt`, `fullName`, `driverCode`, `status`. |
 | `sortOrder` | `enum` | No | `desc` | Must be either `asc` or `desc`. |
@@ -773,7 +867,7 @@ Enables operations dispatchers and administrators to query, multi-filter, search
         "phone": "+919876543210",
         "email": "suresh.patel@example.com",
         "status": "ACTIVE",
-        "district": "Ernakulam",
+        "zone": "Ernakulam",
         "pincode": "682030",
         "locality": "Kaloor",
         "vehicleType": "Tata Ace",
@@ -837,7 +931,7 @@ Enables operations dispatchers and administrators to query, multi-filter, search
 
 #### Query Driver Directory (with Filters & Pagination):
 ```bash
-curl -X GET "http://localhost:5000/api/v1/admin/drivers?page=1&limit=10&status=ACTIVE&district=Ernakulam&vehicleType=Tata%20Ace&search=Patel" \
+curl -X GET "http://localhost:5000/api/v1/admin/drivers?page=1&limit=10&status=ACTIVE&zone=Ernakulam&vehicleType=Tata%20Ace&search=Patel" \
   -H "Accept: application/json"
 ```
 
@@ -865,6 +959,34 @@ curl -X PATCH http://localhost:5000/api/v1/admin/drivers/c1f7a421-4f10-4f51-b072
     "side": "SINGLE",
     "status": "REJECTED",
     "rejectionReason": "PAN card photo is unreadable and cardholder name does not match profile."
+  }'
+```
+
+#### Get Driver Bank Details:
+```bash
+curl -X GET http://localhost:5000/api/v1/admin/drivers/c1f7a421-4f10-4f51-b072-0045f2bb3821/bank \
+  -H "Accept: application/json"
+```
+
+#### Approve Driver Bank Details:
+```bash
+curl -X PATCH http://localhost:5000/api/v1/admin/drivers/c1f7a421-4f10-4f51-b072-0045f2bb3821/bank \
+  -H "Content-Type: application/json" \
+  -d '{ "status": "APPROVED" }'
+```
+
+#### Reject Driver Bank Fields:
+```bash
+curl -X PATCH http://localhost:5000/api/v1/admin/drivers/c1f7a421-4f10-4f51-b072-0045f2bb3821/bank \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status": "REJECTED",
+    "rejectedFields": ["ACCOUNT_NUMBER", "PASSBOOK"],
+    "rejectionReason": "Account number does not match passbook",
+    "fieldRejectionReasons": {
+      "ACCOUNT_NUMBER": "Digits do not match passbook",
+      "PASSBOOK": "Image is blurry"
+    }
   }'
 ```
 

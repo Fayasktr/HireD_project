@@ -1305,16 +1305,125 @@ export const handlers = [
       viewUrl: doc.objectKey ? `https://mock-s3.amazonaws.com/${doc.objectKey}` : null,
     }))
     const approvedCount = documents.filter((d) => d.status === 'APPROVED').length
+    const hasBank =
+      Boolean(driver.bankAccountNumber) ||
+      Boolean(driver.bankAccountName) ||
+      Boolean(driver.bankIfscCode)
     return HttpResponse.json({
       status: 'success',
       data: {
         driver,
+        bankAccount: hasBank
+          ? {
+              accountHolderName: driver.bankAccountName ?? null,
+              accountNumber: driver.bankAccountNumber ?? null,
+              ifscCode: driver.bankIfscCode ?? null,
+              bankName: null,
+              // Use payout verificationStatus — not passbook file status / isBankVerified alone.
+              verificationStatus: driver.isBankVerified ? 'APPROVED' : 'PENDING_REVIEW',
+              rejectedFields: [],
+              rejectionReason: null,
+              fieldRejectionReasons: null,
+              reviewedAt: null,
+            }
+          : null,
+        bankDocument: null,
         documents,
         compliance: {
-          approvedCount,
-          totalRequired: 6,
+          approvedCount: approvedCount + (hasBank && driver.isBankVerified ? 1 : 0),
+          totalRequired: 7,
+          pendingCount: 0,
+          rejectedCount: 0,
+          missingCount: Math.max(
+            0,
+            7 - approvedCount - (hasBank && driver.isBankVerified ? 1 : 0)
+          ),
+          isFullyCompliant: approvedCount === 6 && Boolean(hasBank && driver.isBankVerified),
           isCompliant: approvedCount === 6,
         },
+      },
+    })
+  }),
+
+  // --- DRIVER BANK DETAILS (payout verificationStatus) ---
+  http.get('/api/v1/admin/drivers/:id/bank', ({ params }) => {
+    const { id } = params
+    const driver =
+      inMemoryRosterDrivers.find((d) => d.id === id) ||
+      inMemoryOnboardingDrivers.find((d) => d.id === id)
+    if (!driver) {
+      return HttpResponse.json({ status: 'error', message: 'Driver not found' }, { status: 404 })
+    }
+    if (!driver.bankAccountNumber || !driver.bankIfscCode) {
+      return HttpResponse.json({ status: 'error', message: 'Bank details not found' }, { status: 404 })
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        driverId: driver.id,
+        driverCode: driver.driverCode,
+        fullName: driver.fullName,
+        accountHolderName: driver.bankAccountName || driver.fullName,
+        accountNumber: driver.bankAccountNumber,
+        ifscCode: driver.bankIfscCode,
+        passbookImageUrl: null,
+        passbookDocumentStatus: driver.isBankVerified ? 'APPROVED' : 'UPLOADED',
+        verificationStatus: driver.isBankVerified ? 'APPROVED' : 'PENDING_REVIEW',
+        rejectedFields: [],
+        rejectionReason: null,
+        fieldRejectionReasons: null,
+        reviewedAt: null,
+        updatedAt: driver.updatedAt,
+      },
+    })
+  }),
+
+  http.patch('/api/v1/admin/drivers/:id/bank', async ({ params, request }) => {
+    const { id } = params
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const body = (await request.json()) as any as {
+      status?: 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED'
+      rejectionReason?: string | null
+      rejectedFields?: string[]
+      fieldRejectionReasons?: Record<string, string> | null
+    }
+    const rosterIndex = inMemoryRosterDrivers.findIndex((d) => d.id === id)
+    const onboardingIndex = inMemoryOnboardingDrivers.findIndex((d) => d.id === id)
+    const driver =
+      (rosterIndex >= 0 ? inMemoryRosterDrivers[rosterIndex] : null) ||
+      (onboardingIndex >= 0 ? inMemoryOnboardingDrivers[onboardingIndex] : null)
+    if (!driver) {
+      return HttpResponse.json({ status: 'error', message: 'Driver not found' }, { status: 404 })
+    }
+    if (!driver.bankAccountNumber || !driver.bankIfscCode) {
+      return HttpResponse.json({ status: 'error', message: 'Bank details not found' }, { status: 404 })
+    }
+    const status = body.status || 'PENDING_REVIEW'
+    const updated: Driver = {
+      ...driver,
+      isBankVerified: status === 'APPROVED',
+      updatedAt: new Date().toISOString(),
+    }
+    if (rosterIndex >= 0) inMemoryRosterDrivers[rosterIndex] = updated
+    if (onboardingIndex >= 0) inMemoryOnboardingDrivers[onboardingIndex] = updated
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        driverId: updated.id,
+        driverCode: updated.driverCode,
+        fullName: updated.fullName,
+        accountHolderName: updated.bankAccountName || updated.fullName,
+        accountNumber: updated.bankAccountNumber,
+        ifscCode: updated.bankIfscCode,
+        passbookImageUrl: null,
+        passbookDocumentStatus:
+          status === 'APPROVED' || status === 'REJECTED' ? status : 'UPLOADED',
+        verificationStatus: status,
+        rejectedFields: status === 'REJECTED' ? body.rejectedFields || [] : [],
+        rejectionReason: status === 'REJECTED' ? body.rejectionReason || null : null,
+        fieldRejectionReasons: status === 'REJECTED' ? body.fieldRejectionReasons || null : null,
+        reviewedAt: new Date().toISOString(),
+        updatedAt: updated.updatedAt,
       },
     })
   }),
@@ -1342,19 +1451,67 @@ export const handlers = [
       }
       return doc
     })
+    const bankDecision = body.bankDocument as
+      | { status?: 'APPROVED' | 'REJECTED'; rejectionReason?: string | null }
+      | undefined
+    const bankVerified =
+      bankDecision?.status === 'APPROVED'
+        ? true
+        : bankDecision?.status === 'REJECTED'
+          ? false
+          : driver.isBankVerified
     const allApproved = updatedDocs.filter((d) => d.status === 'APPROVED').length === 6
-    const updatedDriver = {
+    const updatedDriver: Driver = {
       ...driver,
       documents: updatedDocs,
-      status: allApproved ? 'ACTIVE' : driver.status,
+      isBankVerified: bankVerified,
+      status: allApproved && body.autoActivate !== false ? 'ACTIVE' : driver.status,
       updatedAt: new Date().toISOString(),
     }
     inMemoryOnboardingDrivers[driverIndex] = updatedDriver
+    const kycApproved = updatedDocs.filter((d) => d.status === 'APPROVED').length
+    const bankApprovedCount = bankVerified ? 1 : 0
     return HttpResponse.json({
       status: 'success',
       data: {
         driver: updatedDriver,
-        autoActivated: allApproved,
+        activated: allApproved && body.autoActivate !== false,
+        autoActivated: allApproved && body.autoActivate !== false,
+        reviewsAppliedCount: (body.reviews || []).length,
+        approvedSlotsCount: kycApproved,
+        rejectedSlotsCount: updatedDocs.filter((d) => d.status === 'REJECTED').length,
+        compliance: {
+          totalRequired: 7,
+          approvedCount: kycApproved + bankApprovedCount,
+          pendingCount: 0,
+          rejectedCount: 0,
+          missingCount: Math.max(0, 7 - kycApproved - bankApprovedCount),
+          isFullyCompliant: kycApproved + bankApprovedCount === 7,
+        },
+        bankAccount: driver.bankAccountNumber
+          ? {
+              accountHolderName: updatedDriver.bankAccountName ?? null,
+              accountNumber: updatedDriver.bankAccountNumber ?? null,
+              ifscCode: updatedDriver.bankIfscCode ?? null,
+              bankName: null,
+              verificationStatus: bankVerified ? 'APPROVED' : 'PENDING_REVIEW',
+              rejectedFields: [],
+              rejectionReason: bankDecision?.status === 'REJECTED' ? bankDecision.rejectionReason || null : null,
+              fieldRejectionReasons: null,
+              reviewedAt: bankDecision ? new Date().toISOString() : null,
+            }
+          : null,
+        bankDocument: bankDecision
+          ? {
+              id: 'mock-passbook',
+              documentType: 'PASSBOOK',
+              side: 'SINGLE',
+              status: bankDecision.status,
+              rejectionReason: bankDecision.rejectionReason || null,
+              reviewedAt: new Date().toISOString(),
+            }
+          : null,
+        message: 'Batch review completed.',
       },
     })
   }),

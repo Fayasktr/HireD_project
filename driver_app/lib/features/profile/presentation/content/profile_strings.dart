@@ -91,6 +91,23 @@ class ProfileStrings {
   static const String statusUnknown = 'Unknown';
   static const String vehicleDetailsTitle = 'Vehicle details';
   static const String bankDetailsTitle = 'Bank details';
+  static const String bankDetailsSubtitle = 'Your payout account details';
+  static const String bankInfoBanner =
+      'Your earnings will be transferred to this account. Make sure the details are correct and up to date.';
+  static const String bankVerificationStatusLabel = 'Verification status';
+  static const String bankStatusPendingReview = 'Pending review';
+  static const String bankStatusUnderReview = 'Under review';
+  static const String bankStatusApproved = 'Verified';
+  static const String bankStatusRejected = 'Rejected';
+  static const String bankStatusUnknown = 'Status unavailable';
+  static const String bankSectionAccountDetails = 'Account details';
+  static const String bankSectionPassbookPhoto = 'Passbook photo';
+  static const String bankPassbookUploadedBadge = 'Uploaded';
+  static const String bankViewPassbookCta = 'View';
+  static const String bankUpdateCta = 'Update passbook details';
+  static const String bankSubmitUpdateCta = 'Submit for review';
+  static const String bankRejectionReasonTitle = 'Reason for rejection';
+  static const String bankFieldRejectedHint = 'Please update this field';
   static const String documentsTitle = 'Documents List';
   static const String documentsSubtitle =
       'Keep your documents up to date. Updated documents may be reviewed by HireD.';
@@ -167,10 +184,11 @@ class ProfileStrings {
   static const String labelPincode = 'Pincode';
   static const String labelLocality = 'Locality';
 
-  static const String labelAccountHolder = 'Account holder';
+  static const String labelAccountHolder = 'Account holder name';
   static const String labelAccountNumber = 'Account number';
   static const String labelConfirmAccountNumber = 'Confirm account number';
   static const String labelIfsc = 'IFSC code';
+  static const String labelPassbookImage = 'Passbook image';
   static const String labelPassbookPhoto = 'Passbook photo';
   static const String labelCurrentAccount = 'Current account';
 
@@ -190,9 +208,9 @@ class ProfileStrings {
   static const String bankAccountMismatch =
       'Account numbers do not match. Please check and try again.';
   static const String bankRequiredBeforeSave =
-      'Please fill every account field before saving.';
+      'Please fill every rejected account field before saving.';
   static const String bankSaveSuccess =
-      'Bank details updated for payment settlement.';
+      'Bank details submitted for review.';
   static const String bankSaveFailed =
       'Could not update your bank details. Please check and try again.';
 

@@ -342,6 +342,14 @@ driver is `PENDING_ONBOARDING` or `PENDING_REVIEW`.
 
 ## Request an S3 upload URL
 
+Use these document upload routes **only during onboarding** with the **onboarding
+token**. After the driver is approved and the onboarding token is cleared, viewing
+or replacing KYC documents uses the **driver access token** on
+[Driver Details API — Documents](./driver-details.md#all-document-statuses)
+(list/by-type) and
+[Update a document after onboarding](./driver-details.md#update-a-document-after-onboarding)
+(`upload-url` / `complete` under `/driver/me/documents/...`).
+
 ```http
 POST /api/v1/driver-onboarding/documents/AADHAAR/upload-url
 Authorization: Bearer <onboardingToken>
@@ -428,6 +436,13 @@ specific document has already been approved. Replacements use a fresh S3 object 
 database record changes only after the new upload is confirmed successfully.
 
 ## Read onboarding status
+
+`GET /driver-onboarding/status` always requires a valid **onboarding token**. It does
+**not** accept the driver access token. After admin approval, clients must stop
+calling this endpoint for checklist or document UI and use
+`GET /api/v1/driver/me/documents` (access token) instead. A `401` here after
+approval usually means a stale onboarding JWT is still being sent, or the app is
+still polling status for an active driver.
 
 ```http
 GET /api/v1/driver-onboarding/status

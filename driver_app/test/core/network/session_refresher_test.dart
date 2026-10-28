@@ -60,6 +60,37 @@ void main() {
     expect(await tokens.readOnboardingToken(), 'new-onboarding');
   });
 
+  test('refresh clears stale onboarding token when active session omits it',
+      () async {
+    final storage = _MemoryStorage();
+    final tokens = TokenManager(storage);
+    await tokens.saveDriverSession(
+      accessToken: 'old-access',
+      refreshToken: 'old-refresh',
+    );
+    await tokens.saveOnboardingToken('stale-onboarding');
+
+    final client = MockClient(
+      (_) async => http.Response(
+        jsonEncode({
+          'data': {
+            'accessToken': 'new-access',
+            'refreshToken': 'new-refresh',
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      ),
+    );
+
+    final ok = await SessionRefresher(tokens: tokens, client: client).refresh();
+
+    expect(ok, isTrue);
+    expect(await tokens.readAccessToken(), 'new-access');
+    expect(await tokens.readRefreshToken(), 'new-refresh');
+    expect(await tokens.readOnboardingToken(), isNull);
+  });
+
   test('refresh clears tokens when refresh endpoint returns 401', () async {
     final storage = _MemoryStorage();
     final tokens = TokenManager(storage);

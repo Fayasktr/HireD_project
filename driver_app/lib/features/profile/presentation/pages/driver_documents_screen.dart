@@ -306,15 +306,6 @@ class _DocumentCard extends StatelessWidget {
                   ),
                   const SizedBox(height: AppDimensions.space4),
                   _StatusLine(group: group),
-                  if (group.rejectionReason != null) ...[
-                    const SizedBox(height: AppDimensions.space4),
-                    Text(
-                      group.rejectionReason!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.caption(color: AppColors.errorText),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -325,6 +316,10 @@ class _DocumentCard extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: AppColors.onPrimary,
+                  // AppTheme uses Size.fromHeight (infinite width) for full-bleed
+                  // CTAs; override so this in-row action can lay out in a Row.
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppDimensions.space12,
                     vertical: AppDimensions.space8,

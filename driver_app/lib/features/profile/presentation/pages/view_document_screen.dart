@@ -386,17 +386,20 @@ class _DocumentSideCard extends StatelessWidget {
   }
 
   String? get _statusCaption {
-    if (document.status == DocumentChecklistStatus.rejected) {
-      final reason = document.rejectionReason?.trim();
-      if (reason != null && reason.isNotEmpty) return reason;
-      return document.status.label;
-    }
-    if (document.status == DocumentChecklistStatus.missing) {
+    if (document.status == DocumentChecklistStatus.rejected ||
+        document.status == DocumentChecklistStatus.missing) {
       return document.status.label;
     }
     final at = document.reviewedAt ?? document.submittedAt;
     if (at == null) return document.status.label;
     return '${document.status.label} · ${_formatMonthYear(at)}';
+  }
+
+  String? get _rejectionReason {
+    if (document.status != DocumentChecklistStatus.rejected) return null;
+    final reason = document.rejectionReason?.trim();
+    if (reason == null || reason.isEmpty) return null;
+    return reason;
   }
 
   @override
@@ -405,6 +408,7 @@ class _DocumentSideCard extends StatelessWidget {
     final missing = document.status == DocumentChecklistStatus.missing;
     final showNetworkPreview =
         !needsUpdate && !missing && document.isViewable && picked == null;
+    final rejectionReason = _rejectionReason;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -421,15 +425,13 @@ class _DocumentSideCard extends StatelessWidget {
               ),
             ),
             if (_statusCaption != null)
-              Flexible(
-                child: Text(
-                  _statusCaption!,
-                  textAlign: TextAlign.end,
-                  style: AppTextStyles.caption(
-                    color: document.status == DocumentChecklistStatus.rejected
-                        ? AppColors.errorText
-                        : AppColors.textMuted,
-                  ),
+              Text(
+                _statusCaption!,
+                textAlign: TextAlign.end,
+                style: AppTextStyles.caption(
+                  color: document.status == DocumentChecklistStatus.rejected
+                      ? AppColors.errorText
+                      : AppColors.textMuted,
                 ),
               ),
           ],
@@ -562,7 +564,48 @@ class _DocumentSideCard extends StatelessWidget {
             ),
           ),
         ),
+        if (rejectionReason != null) ...[
+          const SizedBox(height: AppDimensions.space8),
+          _RejectionReasonCard(reason: rejectionReason),
+        ],
       ],
+    );
+  }
+}
+
+class _RejectionReasonCard extends StatelessWidget {
+  const _RejectionReasonCard({required this.reason});
+
+  final String reason;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.errorLight,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+        border: Border.all(color: AppColors.errorBorder),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppDimensions.space12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              ProfileStrings.documentRejectionReasonTitle,
+              style: AppTextStyles.caption(
+                color: AppColors.errorText,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: AppDimensions.space4),
+            Text(
+              reason,
+              style: AppTextStyles.bodySmall(color: AppColors.errorText),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

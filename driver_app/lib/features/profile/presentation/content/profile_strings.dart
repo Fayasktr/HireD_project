@@ -129,6 +129,7 @@ class ProfileStrings {
   static const String documentOpenExternal = 'Open file';
   static const String documentMissingHint = 'Not uploaded yet';
   static const String documentEmptyPlaceholder = 'No image yet';
+  static const String documentRejectionReasonTitle = 'Reason for rejection';
 
   static const String loadingLabel = 'Loading';
   static const String retry = 'Try again';

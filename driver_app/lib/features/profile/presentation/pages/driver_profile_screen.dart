@@ -70,8 +70,6 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final documentsTrailing = _documentsTrailing(ref);
-
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
       body: SafeArea(
@@ -79,6 +77,11 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
           builder: (context, state) {
             final driver = state.driverOrNull;
             final accountStatus = DriverAccountStatus.fromApi(driver?.status);
+            // Onboarding /status requires an onboarding JWT. Active drivers use
+            // access-token document APIs only — never poll onboarding status.
+            final documentsTrailing = driver != null && driver.isActive
+                ? null
+                : _documentsTrailing(ref);
 
             return ListView(
               padding: const EdgeInsets.fromLTRB(

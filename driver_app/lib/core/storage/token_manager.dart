@@ -61,8 +61,9 @@ class TokenManager {
   /// Persists tokens returned by `POST /driver-auth/refresh`.
   ///
   /// Always replaces access + refresh (refresh tokens are single-use).
-  /// When [onboardingToken] is present, updates it; when explicitly absent
-  /// after approval flows, callers should [clearOnboardingToken].
+  /// Pending drivers get a replacement [onboardingToken]; approved/active
+  /// refreshes omit it — clear any stale onboarding bearer so later calls
+  /// cannot keep sending an expired onboarding JWT.
   Future<void> saveRefreshedSession({
     required String accessToken,
     required String refreshToken,
@@ -75,6 +76,8 @@ class TokenManager {
 
     if (onboardingToken != null && onboardingToken.isNotEmpty) {
       await saveOnboardingToken(onboardingToken);
+    } else {
+      await clearOnboardingToken();
     }
   }
 

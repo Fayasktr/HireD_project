@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:driver_app/config/theme/app_theme.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
@@ -32,6 +33,9 @@ void main() {
   Future<void> pumpScreen(WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        // Must use app theme: FilledButton minimumSize is Size.fromHeight
+        // (infinite width), which previously broke document-card Rows.
+        theme: AppTheme.lightTheme,
         home: DriverDocumentsScreen(controller: controller),
       ),
     );

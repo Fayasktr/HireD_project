@@ -152,12 +152,53 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(ProfileStrings.updateDocumentTitle), findsOneWidget);
+      expect(
+        find.text(ProfileStrings.documentRejectionReasonTitle),
+        findsOneWidget,
+      );
       expect(find.text('Blurry image'), findsOneWidget);
+      expect(find.text(DocumentChecklistStatus.rejected.label), findsOneWidget);
       expect(find.text(ProfileStrings.documentUploadCta), findsOneWidget);
       expect(find.text(ProfileStrings.documentSubmitUpdateCta), findsOneWidget);
 
       final bar = tester.widget<PrimaryBottomBar>(find.byType(PrimaryBottomBar));
       expect(bar.enabled, isFalse);
+    });
+
+    testWidgets('shows a rejection reason card under each rejected side',
+        (tester) async {
+      const longReason =
+          'Merged enhancements to the Admin Panel including document '
+          'verification workflow updates and clearer feedback for drivers.';
+      repository.documentsByTypeResult = const Right([
+        DriverDocument(
+          documentType: DriverDocumentType.aadhaar,
+          side: DriverDocumentSide.front,
+          status: DocumentChecklistStatus.rejected,
+          rejectionReason: longReason,
+        ),
+        DriverDocument(
+          documentType: DriverDocumentType.aadhaar,
+          side: DriverDocumentSide.back,
+          status: DocumentChecklistStatus.rejected,
+          rejectionReason: 'Cropped edges',
+        ),
+      ]);
+
+      await pumpView(
+        tester,
+        type: DriverDocumentType.aadhaar,
+        updateMode: true,
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(ProfileStrings.documentRejectionReasonTitle),
+        findsNWidgets(2),
+      );
+      expect(find.text(longReason), findsOneWidget);
+      expect(find.text('Cropped edges'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('only rejected side requires upload when other side approved',
@@ -189,6 +230,11 @@ void main() {
       expect(find.text(ProfileStrings.documentViewBack), findsOneWidget);
       expect(find.text(ProfileStrings.documentFrontSide), findsOneWidget);
       expect(find.text(ProfileStrings.documentBackSide), findsOneWidget);
+      expect(
+        find.text(ProfileStrings.documentRejectionReasonTitle),
+        findsOneWidget,
+      );
+      expect(find.text('Unreadable'), findsOneWidget);
     });
 
     testWidgets('pick then submit uploads and pops', (tester) async {

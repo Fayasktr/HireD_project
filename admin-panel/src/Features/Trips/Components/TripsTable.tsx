@@ -74,7 +74,7 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                   ) : isStarted ? (
                     <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200 uppercase tracking-wider inline-flex items-center gap-1">
                       <Navigation className="w-3 h-3 animate-pulse" />
-                      In Transit
+                      Active
                     </span>
                   ) : isCompleted ? (
                     <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border bg-gray-100 text-gray-700 border-gray-200 uppercase tracking-wider inline-flex items-center gap-1">

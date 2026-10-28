@@ -56,7 +56,7 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
     const { user } = renderApp('/trips/live')
 
     // Expect Live Tracking Desk heading
-    expect(await screen.findByRole('heading', { level: 1, name: /Live Fleet Telemetry & Tracking Desk/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: /Concern Handling Desk/i })).toBeInTheDocument()
 
     // Switch to Driver Concerns Desk
     const concernsTab = screen.getByRole('tab', { name: /Driver Concerns Desk/i })

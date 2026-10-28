@@ -11,7 +11,7 @@ import {
   Building2,
   Inbox,
   LayoutDashboard,
-  Radio,
+  ShieldAlert,
   Truck,
   Users,
   UserPlus,
@@ -76,7 +76,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const getPageInfo = () => {
     const p = location.pathname
     if (p.startsWith('/trips/live') || p.startsWith('/live-monitor')) {
-      return { title: 'Live Fleet Telemetry & Tracking Desk', icon: Radio }
+      return { title: 'Concern Handling Desk', icon: ShieldAlert }
     }
     if (p.startsWith('/orders')) {
       return { title: 'Orders Inbox', icon: Inbox }

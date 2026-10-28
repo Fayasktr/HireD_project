@@ -136,7 +136,7 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
                   <tr className="border-b border-border bg-page/70 text-text-muted uppercase text-[10px] font-semibold tracking-wider">
                     <th className="py-2.5 px-3">Hour Slot</th>
                     <th className="py-2.5 px-3 text-center">Orders Placed</th>
-                    <th className="py-2.5 px-3 text-center">In Transit</th>
+                    <th className="py-2.5 px-3 text-center">Active</th>
                     <th className="py-2.5 px-3 text-center">Completed</th>
                     <th className="py-2.5 px-3 text-right">Throughput Ratio</th>
                   </tr>
@@ -186,7 +186,7 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
                               <div
                                 style={{ width: `${inTransitPct}%` }}
                                 className="bg-blue-500 h-full"
-                                title={`In Transit: ${inTransitPct}%`}
+                                title={`Active: ${inTransitPct}%`}
                               />
                             </div>
                             <span className="text-[11px] font-mono font-semibold text-text-muted min-w-8 text-right">
@@ -212,7 +212,7 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
                 <span className="w-2 h-2 rounded-full bg-emerald-500" /> Completed
               </span>
               <span className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-blue-500" /> In Transit
+                <span className="w-2 h-2 rounded-full bg-blue-500" /> Active
               </span>
             </div>
           </div>
@@ -231,7 +231,7 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
                     case 'CLOSED':
                       return { label: 'Closed (Completed)', color: 'bg-emerald-500', text: 'text-emerald-700' }
                     case 'ONGOING':
-                      return { label: 'In Transit', color: 'bg-blue-500', text: 'text-blue-700' }
+                      return { label: 'Active', color: 'bg-blue-500', text: 'text-blue-700' }
                     case 'ASSIGNED':
                       return { label: 'Assigned', color: 'bg-purple-500', text: 'text-purple-700' }
                     default:

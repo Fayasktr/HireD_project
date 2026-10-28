@@ -56,7 +56,7 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: /Live Fleet Telemetry & Tracking Desk/i,
+        name: /Concern Handling Desk/i,
       })
     ).toBeInTheDocument()
 

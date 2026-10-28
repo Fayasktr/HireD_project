@@ -116,12 +116,12 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-border/80">
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-text">Hourly Dispatch & Completion Throughput</h3>
+                  <h3 className="text-sm font-bold text-text">Hourly Rush & Delivery Pacing</h3>
                   <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
                     24h Pacing
                   </span>
                 </div>
-                <p className="text-xs text-text-muted mt-0.5">Fleet operational pacing across 24-hour delivery window</p>
+                <p className="text-xs text-text-muted mt-0.5">Track hourly order rushes and completion progress throughout the day</p>
               </div>
               <div className="flex items-center gap-2 self-start sm:self-auto">
                 <span className="text-xs font-mono font-medium px-2.5 py-1 rounded-lg bg-page border border-border text-text">
@@ -138,7 +138,7 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
                     <th className="py-2.5 px-3 text-center">Orders Placed</th>
                     <th className="py-2.5 px-3 text-center">Active</th>
                     <th className="py-2.5 px-3 text-center">Completed</th>
-                    <th className="py-2.5 px-3 text-right">Throughput Ratio</th>
+                    <th className="py-2.5 px-3 text-right">Fulfillment Progress</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -205,7 +205,7 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
           <div className="pt-3 border-t border-border mt-4 flex items-center justify-between text-xs text-text-muted">
             <span className="flex items-center gap-1.5">
               <TrendingUp className="w-3.5 h-3.5 text-primary" />
-              <span>Higher completion ratios indicate rapid order fulfillment.</span>
+              <span>Higher completion progress indicates rapid order delivery.</span>
             </span>
             <div className="flex items-center gap-3 text-[11px]">
               <span className="flex items-center gap-1">

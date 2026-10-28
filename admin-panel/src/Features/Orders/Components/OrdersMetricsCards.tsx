@@ -54,7 +54,7 @@ export const OrdersMetricsCards: React.FC<OrdersMetricsCardsProps> = ({ summary 
         return (
           <div
             key={card.id}
-            className="bg-surface border border-border p-4 rounded-xl shadow-2xs flex flex-col justify-between"
+            className="bg-surface border border-border p-4 sm:p-5 rounded-2xl shadow-2xs hover:shadow-xs transition-shadow flex flex-col justify-between"
           >
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-semibold text-text-muted">

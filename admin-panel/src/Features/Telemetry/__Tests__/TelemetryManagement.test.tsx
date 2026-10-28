@@ -63,11 +63,11 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
     expect(screen.getByText(/Real-time GPS Stream Active/i)).toBeInTheDocument()
 
     // KPI Cards
-    expect(screen.getByText(/Active Hauls En Route/i)).toBeInTheDocument()
-    expect(screen.getByText(/En Route \(On Time\)/i)).toBeInTheDocument()
-    expect(screen.getByText(/Moderate Delays/i)).toBeInTheDocument()
-    expect(screen.getByText(/Critical Delays/i)).toBeInTheDocument()
-    expect(screen.getByText(/Active Distress Alerts/i)).toBeInTheDocument()
+    expect(screen.getByText(/Active Trips on Road/i)).toBeInTheDocument()
+    expect(screen.getByText(/Running on Time/i)).toBeInTheDocument()
+    expect(screen.getByText(/Minor Delays/i)).toBeInTheDocument()
+    expect(screen.getByText(/Major Delays/i)).toBeInTheDocument()
+    expect(screen.getByText(/Emergency Help Calls/i)).toBeInTheDocument()
 
     // Table Rows
     expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()

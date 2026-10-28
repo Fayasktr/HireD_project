@@ -34,7 +34,7 @@ export function LiveMonitorPage() {
 
   // Fetch concerns to keep pending counter synchronized
   const { data: concernsData, refetch: refetchConcerns } = useDriverConcerns()
-  const pendingConcernsCount = concernsData?.summary?.pendingCount ?? data?.summary?.concernsCount ?? 0
+  const pendingConcernsCount = concernsData?.summary?.pendingCount ?? 0
 
   const handleOpenDrawer = (trip: LiveTrip) => {
     setSelectedTrip(trip)

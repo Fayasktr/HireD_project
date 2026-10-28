@@ -85,12 +85,12 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
         <div className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs">
           <div>
             <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-              Pending Review
+              Awaiting Review (Pending)
             </p>
             <p className="text-2xl font-bold text-amber-600 mt-1">
               {summary?.pendingCount ?? 0}
             </p>
-            <p className="text-[11px] text-text-muted mt-0.5">Awaiting admin review</p>
+            <p className="text-[11px] text-text-muted mt-0.5">Waiting for admin decision</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600">
             <Clock className="w-5 h-5" />
@@ -101,12 +101,12 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
         <div className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs">
           <div>
             <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-              Emergency Incidents
+              Urgent Emergencies
             </p>
             <p className="text-2xl font-bold text-rose-600 mt-1">
               {summary?.emergencyCount ?? 0}
             </p>
-            <p className="text-[11px] text-text-muted mt-0.5">Active in-transit alerts</p>
+            <p className="text-[11px] text-text-muted mt-0.5">On-road breakdowns & issues</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-600">
             <ShieldAlert className="w-5 h-5" />
@@ -117,12 +117,12 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
         <div className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs">
           <div>
             <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-              Scheduled Trip Concerns
+              Leave & Schedule Requests
             </p>
             <p className="text-2xl font-bold text-indigo-600 mt-1">
               {summary?.preTripCount ?? 0}
             </p>
-            <p className="text-[11px] text-text-muted mt-0.5">Pre-trip leave & availability</p>
+            <p className="text-[11px] text-text-muted mt-0.5">Driver leave & swap requests</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-600">
             <Calendar className="w-5 h-5" />
@@ -133,7 +133,7 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
         <div className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs">
           <div>
             <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-              Reviewed / Closed
+              Resolved & Closed
             </p>
             <p className="text-2xl font-bold text-emerald-600 mt-1">
               {(summary?.approvedCount ?? 0) + (summary?.rejectedCount ?? 0)}

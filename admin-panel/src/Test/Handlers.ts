@@ -581,7 +581,7 @@ export const handlers = [
   }),
 
   http.post('/api/v1/admin/orders', async ({ request }) => {
-    const body = (await request.json()) as Partial<Order> & { fare?: number; amount?: number; notes?: string }
+    const body = (await request.json()) as Partial<Order> & { fare?: number; amount?: number; notes?: string; distance?: number; eta?: number }
     const newOrder: Order = {
       id: `ord_${Date.now()}`,
       orderCode: `ORD-${Date.now().toString().slice(-6)}`,
@@ -598,8 +598,10 @@ export const handlers = [
       vehicleNeeded: body.vehicleNeeded || 'Car',
       goodsType: body.goodsType || 'GENERAL_FREIGHT',
       cargoWeightKg: body.cargoWeightKg || 100,
-      distanceKm: body.distanceKm || 10,
-      etaMinutes: body.etaMinutes || 30,
+      distance: body.distance ?? body.distanceKm ?? 10,
+      distanceKm: body.distanceKm ?? body.distance ?? 10,
+      eta: body.eta ?? body.etaMinutes ?? 30,
+      etaMinutes: body.etaMinutes ?? body.eta ?? 30,
       scheduledDate: body.scheduledDate || new Date().toISOString().split('T')[0],
       scheduledTime: body.scheduledTime || '09:00',
       scheduledAt: body.scheduledAt || new Date().toISOString(),

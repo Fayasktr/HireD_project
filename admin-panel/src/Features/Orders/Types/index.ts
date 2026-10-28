@@ -42,7 +42,9 @@ export interface Order {
   isElectric?: boolean
   goodsType: string
   cargoWeightKg: number
+  distance?: number
   distanceKm: number
+  eta?: number
   etaMinutes: number
   scheduledDate: string
   scheduledTime: string
@@ -118,7 +120,9 @@ export interface CreateManualOrderInput {
   isElectric?: boolean
   goodsType?: string
   cargoWeightKg?: number
+  distance?: number
   distanceKm: number
+  eta?: number
   etaMinutes: number
   scheduledDate: string
   scheduledTime: string
@@ -144,7 +148,9 @@ export interface UpdateManualOrderInput {
   isElectric?: boolean
   goodsType?: string
   cargoWeightKg?: number
+  distance?: number
   distanceKm?: number
+  eta?: number
   etaMinutes?: number
   scheduledDate?: string
   scheduledTime?: string

@@ -115,4 +115,19 @@ class ApiConstants {
 
   /// `GET` / `PUT /driver/me/online-status` — Trips home Online/Offline toggle.
   static const String driverOnlineStatus = '$driverMe/online-status';
+
+  /// `POST /driver/me/email/send-otp` — start email update verification.
+  static const String driverEmailSendOtp = '$driverMe/email/send-otp';
+
+  /// `POST /driver/me/email/verify-otp` — confirm email update.
+  static const String driverEmailVerifyOtp = '$driverMe/email/verify-otp';
+
+  /// `POST /driver/me/phone/send-otp` — start phone update verification.
+  static const String driverPhoneSendOtp = '$driverMe/phone/send-otp';
+
+  /// `POST /driver/me/phone/verify-otp` — confirm phone update.
+  static const String driverPhoneVerifyOtp = '$driverMe/phone/verify-otp';
+
+  /// `POST /driver/me/password` — change password with current password check.
+  static const String driverChangePassword = '$driverMe/password';
 }

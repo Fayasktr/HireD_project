@@ -18,6 +18,16 @@ import { sendSuccess } from '../../../shared/utils/response.util.js';
 export class AdminOrdersController implements IAdminOrdersController {
   constructor(private readonly service: IAdminOrdersService) {}
 
+  /** Handles GET /api/v1/admin/orders/analytics. */
+  public async getOrderAnalytics(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await this.service.getOrderAnalytics(req.query as any);
+      res.status(200).json({ status: 'success', data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   /**
    * Handles POST /api/v1/admin/orders
    * Creates a manual order intake and responds with 201 Created

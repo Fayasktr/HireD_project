@@ -40,7 +40,7 @@ export const OrdersPage: React.FC = () => {
     search: search.trim() || undefined,
   })
 
-  const orders = (data?.items || []).filter((o) => o.status !== 'ASSIGNED')
+  const orders = data?.items || []
   const pagination = data?.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 }
   const summary = data?.summary || {
     totalOrders: 0,

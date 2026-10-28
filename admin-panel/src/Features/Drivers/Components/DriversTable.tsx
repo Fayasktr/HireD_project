@@ -1,5 +1,5 @@
 import React from 'react'
-import { Users, ChevronRight, Car, MapPin, Star, ShieldAlert, CheckCircle2 } from 'lucide-react'
+import { Users, ChevronRight, Car, MapPin, Star, ShieldAlert, CheckCircle2, Calendar } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import type { Driver } from '../Types'
 
@@ -7,12 +7,16 @@ interface DriversTableProps {
   drivers: Driver[]
   isLoading: boolean
   onSelectDriver: (driver: Driver) => void
+  selectedDate?: string
+  onClearDate?: () => void
 }
 
 export const DriversTable: React.FC<DriversTableProps> = ({
   drivers,
   isLoading,
   onSelectDriver,
+  selectedDate,
+  onClearDate,
 }) => {
   if (isLoading) {
     return (
@@ -27,12 +31,26 @@ export const DriversTable: React.FC<DriversTableProps> = ({
     return (
       <div className="bg-surface rounded-2xl border border-border p-12 text-center flex flex-col items-center justify-center">
         <div className="w-12 h-12 rounded-2xl bg-purple-50 flex items-center justify-center text-primary mb-3">
-          <Users className="w-6 h-6" />
+          {selectedDate ? <Calendar className="w-6 h-6" /> : <Users className="w-6 h-6" />}
         </div>
-        <h3 className="text-sm font-bold text-text">No fleet drivers found</h3>
+        <h3 className="text-sm font-bold text-text">
+          {selectedDate ? `No drivers available on ${selectedDate}` : 'No fleet drivers found'}
+        </h3>
         <p className="text-xs text-text-muted mt-1 max-w-sm">
-          No drivers match the active filters or search parameters.
+          {selectedDate
+            ? 'All fleet drivers on this date are either off-duty, already dispatched on trips, or inactive.'
+            : 'No drivers match the active filters or search parameters.'}
         </p>
+        {selectedDate && onClearDate && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={onClearDate}
+            className="mt-4 text-xs font-semibold cursor-pointer"
+          >
+            Clear Date Filter
+          </Button>
+        )}
       </div>
     )
   }
@@ -52,7 +70,7 @@ export const DriversTable: React.FC<DriversTableProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 flex-1 items-center">
               {/* 1. Identity & Contact */}
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
                     {driver.driverCode}
                   </span>
@@ -65,6 +83,15 @@ export const DriversTable: React.FC<DriversTableProps> = ({
                     <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200 uppercase tracking-wider inline-flex items-center gap-1">
                       <CheckCircle2 className="w-3 h-3" />
                       Active
+                    </span>
+                  )}
+                  {selectedDate && !isSuspended && (
+                    <span
+                      data-testid={`driver-available-badge-${driver.id}`}
+                      className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200 uppercase tracking-wider inline-flex items-center gap-1"
+                    >
+                      <Calendar className="w-3 h-3 text-emerald-600" />
+                      Available
                     </span>
                   )}
                 </div>
@@ -137,7 +164,7 @@ export const DriversTable: React.FC<DriversTableProps> = ({
                 variant="secondary"
                 size="sm"
                 onClick={() => onSelectDriver(driver)}
-                className="text-xs font-semibold hover:bg-purple-50 hover:text-primary hover:border-purple-200"
+                className="text-xs font-semibold hover:bg-purple-50 hover:text-primary hover:border-purple-200 cursor-pointer"
               >
                 View Profile
                 <ChevronRight className="w-3.5 h-3.5 ml-1" />

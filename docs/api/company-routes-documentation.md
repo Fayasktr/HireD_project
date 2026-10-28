@@ -183,7 +183,7 @@ backend/src/modules/
 ## 4. API Reference: Admin Company Management
 
 **Base Path:** `/api/v1/admin/companies`
-**Authorization:** Admin Authorization / Platform Operator  
+**Authorization:** `Authorization: Bearer <accessToken>` for an allowed admin role. See [Admin Authentication API](admin-auth.md).
 
 ### 4.1. Register / Provision B2B Company
 Creates a new corporate partner record, generates a temporary password, persists default commission splits, and dispatches a welcome email via Brevo.
@@ -290,6 +290,15 @@ Retrieves paginated company records with optional filtering by search terms and 
     }
   }
   ```
+
+---
+
+### Company details overview
+
+* **Method:** `GET`
+* **Path:** `/api/v1/admin/companies/:id/details`
+* **Response:** `data.company` contains the company profile, billing/contact details, payout split, order status counts, total/average recorded trip amounts, and vehicle names/registration numbers.
+* **Documentation:** [Admin company details](admin-company-details.md) includes the full response example, calculation rules, and errors.
 
 ---
 

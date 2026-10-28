@@ -128,9 +128,13 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
                 <div>
                   <span className="text-text-muted">Vehicle Assigned:</span>
                   <p className="font-mono font-bold text-primary text-sm mt-0.5">
-                    {trip.driverVehicleNumber || 'Plate pending'}
+                    {trip.driverVehicleNumber || trip.vehicleNumber || 'Plate pending'}
                   </p>
-                  <p className="text-text-muted mt-0.5">{trip.vehicleType}</p>
+                  <p className="text-text-muted mt-0.5">
+                    {trip.vehicleName ? `${trip.vehicleName} • ` : ''}
+                    {trip.vehicleType}
+                    {trip.transmission ? ` (${trip.transmission})` : ''}
+                  </p>
                 </div>
               </div>
             ) : (
@@ -138,7 +142,9 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
                 <div>
                   <span className="font-bold text-amber-900 block">Driver Not Yet Assigned</span>
                   <span className="text-amber-800 text-[11px]">
-                    This trip is in the unassigned dispatch queue.
+                    Vehicle: {trip.vehicleName ? `${trip.vehicleName} (${trip.vehicleType})` : trip.vehicleType}
+                    {trip.vehicleNumber ? ` • ${trip.vehicleNumber}` : ''}
+                    {trip.transmission ? ` • ${trip.transmission}` : ''}
                   </span>
                 </div>
                 <Button

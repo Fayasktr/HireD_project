@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Search } from 'lucide-react'
+import { Search, Calendar, X } from 'lucide-react'
 import { Input } from '@/Components/Ui/Input'
 import { DriversMetricsCards } from '../Components/DriversMetricsCards'
 import { DriversTable } from '../Components/DriversTable'
@@ -11,6 +11,7 @@ export const DriverDirectoryPage: React.FC = () => {
   const [search, setSearch] = useState<string>('')
   const [statusFilter, setStatusFilter] = useState<string>('ALL')
   const [vehicleFilter, setVehicleFilter] = useState<string>('ALL')
+  const [availabilityDate, setAvailabilityDate] = useState<string>('')
   const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null)
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false)
 
@@ -18,6 +19,7 @@ export const DriverDirectoryPage: React.FC = () => {
     search: search.trim() || undefined,
     status: statusFilter !== 'ALL' ? statusFilter : undefined,
     vehicleType: vehicleFilter !== 'ALL' ? vehicleFilter : undefined,
+    availableDate: availabilityDate || undefined,
   })
 
   const drivers = data?.items || []
@@ -61,7 +63,7 @@ export const DriverDirectoryPage: React.FC = () => {
 
       {/* Filter Controls & Search Bar */}
       <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface p-3.5 rounded-2xl border border-border shadow-2xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-surface p-3.5 rounded-2xl border border-border shadow-2xs">
           {/* Status Tabs */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
             {tabs.map((tab) => {
@@ -82,7 +84,31 @@ export const DriverDirectoryPage: React.FC = () => {
             })}
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
+          <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
+            {/* Availability Date Selector */}
+            <div className="relative w-full sm:w-auto flex items-center">
+              <Calendar className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="date"
+                value={availabilityDate}
+                onChange={(e) => setAvailabilityDate(e.target.value)}
+                aria-label="Filter by available date"
+                title="Select date to see available drivers"
+                className="w-full sm:w-44 bg-surface border border-border rounded-xl pl-9 pr-8 py-2 text-xs font-medium text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer"
+              />
+              {availabilityDate && (
+                <button
+                  type="button"
+                  onClick={() => setAvailabilityDate('')}
+                  title="Clear date filter"
+                  aria-label="Clear date filter"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md hover:bg-page text-text-muted hover:text-text cursor-pointer transition-colors"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
             {/* Vehicle Type Dropdown */}
             <select
               value={vehicleFilter}
@@ -107,11 +133,37 @@ export const DriverDirectoryPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Availability Active Indicator */}
+        {availabilityDate && (
+          <div
+            data-testid="availability-date-banner"
+            className="flex items-center justify-between px-4 py-2.5 bg-purple-50/80 border border-purple-200/90 rounded-xl text-xs text-primary animate-in fade-in duration-150"
+          >
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-primary shrink-0" />
+              <span>
+                Showing drivers available for dispatch on{' '}
+                <strong className="font-mono font-bold">{availabilityDate}</strong>
+                {' '}(drivers off-duty, already assigned to trips, or suspended are excluded)
+              </span>
+            </div>
+            <button
+              onClick={() => setAvailabilityDate('')}
+              className="text-xs font-bold text-primary hover:text-purple-900 underline flex items-center gap-1 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+              Reset date
+            </button>
+          </div>
+        )}
+
         {/* Fleet Cards */}
         <DriversTable
           drivers={drivers}
           isLoading={isLoading}
           onSelectDriver={handleSelectDriver}
+          selectedDate={availabilityDate}
+          onClearDate={() => setAvailabilityDate('')}
         />
       </div>
 

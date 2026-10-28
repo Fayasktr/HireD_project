@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
@@ -38,7 +38,7 @@ import { resolveCompanyName } from '../utils/companyName';
 // - Must be different from the current temporary password
 // - Confirm password matches new password
 
-export const setupPasswordSchema = z
+const setupPasswordSchema = z
   .object({
     currentPassword: z.string().min(1, 'Current temporary password is required.'),
     newPassword: z
@@ -83,7 +83,7 @@ export const SetupPasswordForm: React.FC = () => {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setError,
     clearErrors,
     formState: { errors, isSubmitting },
@@ -97,9 +97,9 @@ export const SetupPasswordForm: React.FC = () => {
     },
   });
 
-  const currentPasswordVal = watch('currentPassword') || '';
-  const newPasswordVal = watch('newPassword') || '';
-  const confirmPasswordVal = watch('confirmPassword') || '';
+  const currentPasswordVal = useWatch({ control, name: 'currentPassword' }) || '';
+  const newPasswordVal = useWatch({ control, name: 'newPassword' }) || '';
+  const confirmPasswordVal = useWatch({ control, name: 'confirmPassword' }) || '';
 
   // Real-time requirement criteria
   const reqLength = newPasswordVal.length >= 10;

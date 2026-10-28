@@ -19,10 +19,11 @@ async function main(): Promise<void> {
     throw new Error('Company vehicle seed requires NODE_ENV=development.');
   }
 
-  const company = await prisma.company.findUnique({
-    where: { contactEmail: companyEmail },
-    select: { id: true },
+  const user = await prisma.user.findUnique({
+    where: { email: companyEmail },
+    include: { company: { select: { id: true } } },
   });
+  const company = user?.company;
   if (!company) {
     throw new Error(`Company ${companyEmail} was not found. Run npm run prisma:seed first.`);
   }

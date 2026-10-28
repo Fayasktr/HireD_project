@@ -34,8 +34,11 @@ Successful responses use this envelope:
 GET /api/v1/driver/me/personal-info
 ```
 
-Returns `id`, `driverCode`, `fullName`, `email`, `phone`, account `status`, `profileImageUrl`, `createdAt`, and
-`updatedAt`.
+Returns `id`, `driverCode`, `fullName`, `email`, `emailVerified`, `phone`, account `status`,
+`profileImageUrl`, `createdAt`, and `updatedAt`.
+
+Registration does not verify email, so `emailVerified` is `false` until the driver completes
+`POST /me/email/send-otp` + `POST /me/email/verify-otp` (same address or a new one).
 
 ### Request
 
@@ -56,6 +59,7 @@ Authorization: Bearer <driverAccessToken>
     "driverCode": "DRV-1001",
     "fullName": "Anjali Nair",
     "email": "anjali@example.com",
+    "emailVerified": false,
     "phone": "+919876543210",
     "status": "ACTIVE",
     "profileImageUrl": "https://hired-driver-profile.s3.ap-south-1.amazonaws.com/driver-profile-images/...",
@@ -66,7 +70,7 @@ Authorization: Bearer <driverAccessToken>
 }
 ```
 
-`email` can be `null`.
+`email` can be `null`. When `email` is null, `emailVerified` is `false`.
 
 ## Profile picture
 
@@ -83,9 +87,45 @@ Content-Type: application/json
 { "contentType": "image/jpeg" }
 ```
 
-The response `data` contains `objectKey`, a short-lived `uploadUrl`, and `expiresAt`. Upload the
-image bytes to `uploadUrl` with the same `Content-Type` used in the request. Only `image/jpeg`,
+CodeCrew response (`200 OK`):
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Profile picture upload URL created",
+  "data": {
+    "objectKey": "driver-profile-images/3a15a7da-3dc1-4772-b218-150e6376fc88/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2",
+    "uploadUrl": "https://hired-driver-profile.s3.ap-south-1.amazonaws.com/...signed-query...",
+    "expiresAt": "2026-10-27T10:15:00.000Z"
+  },
+  "meta": { "timestamp": "2026-10-27T10:00:00.000Z" }
+}
+```
+
+Requesting the URL does not access the database. Upload the image bytes to `uploadUrl` with the same
+`Content-Type` used in the request. Only `image/jpeg`,
 `image/png`, and `image/webp` are accepted.
+
+Send the image bytes directly to S3, without the CodeCrew bearer token:
+
+```http
+PUT <uploadUrl>
+Content-Type: image/jpeg
+
+<raw image bytes>
+```
+
+On success S3 returns:
+
+```http
+HTTP/1.1 200 OK
+ETag: "<opaque-etag>"
+Content-Length: 0
+```
+
+The response body is empty. Call `/complete` only after this response. See [AWS PutObject
+response details](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html).
 
 ### 2. Confirm the upload
 
@@ -94,22 +134,27 @@ POST /api/v1/driver/me/profile-picture/complete
 Authorization: Bearer <driverAccessToken>
 Content-Type: application/json
 
-{ "objectKey": "driver-profile-images/<driver-id>/<upload-id>" }
+{ "objectKey": "driver-profile-images/3a15a7da-3dc1-4772-b218-150e6376fc88/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2" }
 ```
 
-The server reads the S3 object metadata before saving it. It rejects unsupported image content types
-and files over 5 MB. On success it stores the public S3 URL in the driver record and returns:
+Call `/complete` only after S3 accepts the PUT; if it fails, report the error to
+`POST /api/v1/driver/uploads/failures`. The server reads
+the S3 object metadata before saving it. It rejects unsupported image content types and files over
+5 MB. On success it stores the public S3 URL in the driver record and returns:
 
 ```json
 {
   "success": true,
+  "statusCode": 200,
   "message": "Profile picture updated",
-  "data": { "profileImageUrl": "https://hired-driver-profile.s3.ap-south-1.amazonaws.com/driver-profile-images/..." }
+  "data": { "profileImageUrl": "https://hired-driver-profile.s3.ap-south-1.amazonaws.com/driver-profile-images/..." },
+  "meta": { "timestamp": "2026-10-27T10:01:00.000Z" }
 }
 ```
 
-Requesting and confirming another upload replaces the URL returned from profile APIs. The current
-URL is included in both this personal-information API and `GET /api/v1/driver-auth/me`.
+Each request gets a fresh object key. The current URL remains in profile APIs until a successful
+confirmation replaces it. The URL is included in both this personal-information API and
+`GET /api/v1/driver-auth/me`.
 
 ## Vehicle and preferred location
 
@@ -294,8 +339,32 @@ Content-Type: application/json
 { "contentType": "image/jpeg" }
 ```
 
-The response contains a short-lived `uploadUrl`, `expiresAt`, and an `objectKey`. Upload the JPEG
-or PNG bytes to that URL using the requested `Content-Type`, then confirm the upload:
+CodeCrew response (`200 OK`):
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Passbook upload URL created",
+  "data": {
+    "objectKey": "drivers/3a15a7da-3dc1-4772-b218-150e6376fc88/passbook/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2.jpg",
+    "uploadUrl": "https://private-driver-documents.s3.ap-south-1.amazonaws.com/...signed-query...",
+    "expiresAt": "2026-10-27T10:15:00.000Z"
+  },
+  "meta": { "timestamp": "2026-10-27T10:00:00.000Z" }
+}
+```
+
+The response contains a short-lived `uploadUrl`, `expiresAt`, and an `objectKey`; requesting it
+does not access the database or write a pending record. Upload the JPEG or PNG bytes to that URL
+using the requested `Content-Type`, then call `/complete` only after S3 accepts the PUT. Failed
+uploads should be reported to `POST /api/v1/driver/uploads/failures`. Replacements use fresh keys.
+The completion endpoint verifies that bank details exist before saving the new image. Request a new
+URL and key before retrying a failed upload.
+
+PUT the raw image bytes to the returned URL with the exact requested `Content-Type` and no bearer
+token. S3 success is `HTTP/1.1 200 OK` with an `ETag` header and no response body. See [AWS
+PutObject response details](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html).
 
 ```http
 POST /api/v1/driver/me/bank/passbook/complete
@@ -303,9 +372,20 @@ Authorization: Bearer <driverAccessToken>
 Content-Type: application/json
 
 {
-  "objectKey": "drivers/<driver-id>/passbook/<upload-id>.jpg",
+  "objectKey": "drivers/3a15a7da-3dc1-4772-b218-150e6376fc88/passbook/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2.jpg",
   "originalFileName": "passbook.jpg",
   "contentType": "image/jpeg"
+}
+```
+
+CodeCrew response (`200 OK`):
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Passbook updated",
+  "meta": { "timestamp": "2026-10-27T10:01:00.000Z" }
 }
 ```
 
@@ -409,11 +489,9 @@ Authorization: Bearer <driverAccessToken>
 }
 ```
 
-Each documents request creates fresh short-lived `viewUrl` values for every stored document,
-including a `PENDING_UPLOAD` record. `viewUrl` is `null` only for a `MISSING` document slot. A
-pending-upload URL can return S3's not-found response until the direct upload finishes. The API
-never returns S3 object keys. Invalid/missing tokens return `401`; unsupported document types
-return `422`.
+Each documents request creates fresh short-lived `viewUrl` values for every stored document.
+`viewUrl` is `null` only for a `MISSING` document slot. The API never returns S3 object keys.
+Invalid/missing tokens return `401`; unsupported document types return `422`.
 
 ## Allowed values
 
@@ -425,7 +503,7 @@ return `422`.
 | `gearTypes` | One or more of `MANUAL`, `AUTOMATIC` |
 | `:type` and `documentType` | `PCC`, `PAN`, `AADHAAR`, `DRIVING_LICENCE` |
 | Document `side` | `SINGLE`, `FRONT`, `BACK` |
-| Document `status` | `MISSING`, `PENDING_UPLOAD`, `UPLOADED`, `PENDING_REVIEW`, `APPROVED`, `REJECTED` |
+| Document `status` | `MISSING`, `UPLOADED`, `PENDING_REVIEW`, `APPROVED`, `REJECTED` (older records can still have `PENDING_UPLOAD`) |
 
 The list endpoint always has exactly six required slots: `PCC/SINGLE`, `PAN/SINGLE`,
 `AADHAAR/FRONT`, `AADHAAR/BACK`, `DRIVING_LICENCE/FRONT`, and `DRIVING_LICENCE/BACK`.

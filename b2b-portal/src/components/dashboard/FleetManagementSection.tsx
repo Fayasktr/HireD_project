@@ -680,7 +680,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
             <h3 className="fleet-empty-title">
               {hasActiveFilters ? (
                 searchQuery.trim() ? (
-                  <>No vehicles found for &ldquo;<span className="text-indigo-600">{searchQuery.trim()}</span>&rdquo;</>
+                  <>No vehicles found for &ldquo;<span className="text-[#6F2794] font-semibold">{searchQuery.trim()}</span>&rdquo;</>
                 ) : (
                   'No vehicles match your active filters'
                 )

@@ -15,6 +15,7 @@ export interface DriverDetailsRecord {
   driverCode: string;
   fullName: string;
   email: string | null;
+  emailVerified: boolean;
   phone: string;
   status: 'PENDING_ONBOARDING' | 'PENDING_REVIEW' | 'ACTIVE' | 'SUSPENDED';
   district: string | null;
@@ -28,14 +29,22 @@ export interface DriverDetailsRecord {
   bankIfscCode: string | null;
   profileImageObjectKey: string | null;
   profileImageUrl: string | null;
-  pendingProfileImageObjectKey: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
 export type DriverPersonalInfo = Pick<
   DriverDetailsRecord,
-  'id' | 'driverCode' | 'fullName' | 'email' | 'phone' | 'status' | 'profileImageUrl' | 'createdAt' | 'updatedAt'
+  | 'id'
+  | 'driverCode'
+  | 'fullName'
+  | 'email'
+  | 'emailVerified'
+  | 'phone'
+  | 'status'
+  | 'profileImageUrl'
+  | 'createdAt'
+  | 'updatedAt'
 >;
 
 export interface DriverVehicleInfo {

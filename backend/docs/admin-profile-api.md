@@ -29,6 +29,16 @@ The account email is read-only here. The name and all contact and zone fields ma
 
 All endpoints can return 401 for missing or invalid authentication, 403 for a token without an allowed admin role, and 404 if the admin record does not exist. PATCH returns 400 for an invalid body.
 
+## Add or replace the zone
+
+`PUT /api/v1/admin/profile/zone`
+
+```json
+{ "address": "Central office", "phone": "+919876543211", "status": "ACTIVE" }
+```
+
+All three fields are required. Address and phone are trimmed, non-empty strings, with maximum lengths of 1,000 and 30 characters respectively. Status must be `ACTIVE` or `INACTIVE`. Each admin has one zone; saving again replaces its address, phone and status. Unknown fields are rejected. A successful response returns HTTP 200 with the full profile in `data.profile` and message `Zone saved successfully.` Invalid bodies return 400.
+
 ## Update zone status
 
 `PATCH /api/v1/admin/profile/zone/status`

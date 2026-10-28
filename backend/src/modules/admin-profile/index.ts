@@ -7,6 +7,7 @@ import { NotFoundError } from '../../shared/errors/app.error.js';
 import { sendSuccess } from '../../shared/utils/response.util.js';
 
 const contactSchema = z.object({ email: z.string().trim().email().max(255).nullable().optional(), phone: z.string().trim().min(1).max(30).nullable().optional() }).strict();
+const zoneSchema = z.object({ address: z.string().trim().min(1).max(1000), phone: z.string().trim().min(1).max(30), status: z.enum(['ACTIVE', 'INACTIVE']) }).strict();
 const zoneStatusSchema = z.object({ status: z.enum(['ACTIVE', 'INACTIVE']).nullable() }).strict();
 const contactUpdateSchema = contactSchema.refine(value => Object.keys(value).length > 0, 'Provide at least one field');
 
@@ -21,6 +22,15 @@ export function createAdminProfileRouter(db: PrismaClient): Router {
       const admin = await db.admin.findUnique({ where: { userId: id }, select });
       if (!admin) throw new NotFoundError('Admin');
       sendSuccess(res, { profile: format(admin) }, 'Profile retrieved successfully.', 200);
+    } catch (error) { next(error); }
+  });
+  router.put('/zone', validateBody(zoneSchema), async (req, res, next) => {
+    try {
+      const id = res.locals.user.id ?? res.locals.user.sub;
+      const existing = await db.admin.findUnique({ where: { userId: id }, select: { userId: true } });
+      if (!existing) throw new NotFoundError('Admin');
+      const admin = await db.admin.update({ where: { userId: id }, data: { zoneAddress: req.body.address, zonePhone: req.body.phone, zoneStatus: req.body.status }, select });
+      sendSuccess(res, { profile: format(admin) }, 'Zone saved successfully.', 200);
     } catch (error) { next(error); }
   });
   router.patch('/zone/status', validateBody(zoneStatusSchema), async (req, res, next) => {

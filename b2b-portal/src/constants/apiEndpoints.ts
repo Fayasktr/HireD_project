@@ -4,7 +4,8 @@
  */
 
 export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'https://3d8809l7-3000.inc1.devtunnels.ms'
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) ||
+  'https://3d8809l7-3000.inc1.devtunnels.ms'
 ).replace(/\/+$/, '');
 
 export const API_ENDPOINTS = {
@@ -27,6 +28,8 @@ export const API_ENDPOINTS = {
   },
   DASHBOARD: {
     COUNTS: `${API_BASE_URL}/api/v1/company/badge-counts`,
+    OVERVIEW: `${API_BASE_URL}/api/v1/company/dashboard/overview`,
+    ANALYTICS: `${API_BASE_URL}/api/v1/company/dashboard/analytics`,
   },
   TRIP_REQUESTS: {
     BASE: `${API_BASE_URL}/api/v1/company/trip-requests`,
@@ -35,6 +38,10 @@ export const API_ENDPOINTS = {
     DRAFTS: `${API_BASE_URL}/api/v1/company/trip-requests/drafts`,
     DRAFT_BY_ID: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/drafts/${id}`,
     SUBMIT_DRAFT: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/drafts/${id}/submit`,
+  },
+  ANALYTICS: {
+    SPENDING: (timeframe: string) =>
+      `${API_BASE_URL}/api/v1/company/analytics/spending?timeframe=${encodeURIComponent(timeframe)}`,
   },
 } as const;
 

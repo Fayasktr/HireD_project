@@ -12,6 +12,7 @@ import 'package:driver_app/features/profile/domain/entities/profile_vehicle.dart
 
 DriverPersonalInfo samplePersonalInfo({
   String? email = 'anjali@example.com',
+  bool emailVerified = false,
   DriverAccountStatus status = DriverAccountStatus.active,
 }) {
   return DriverPersonalInfo(
@@ -19,6 +20,7 @@ DriverPersonalInfo samplePersonalInfo({
     driverCode: 'DRV-1001',
     fullName: 'Anjali Nair',
     email: email,
+    emailVerified: emailVerified,
     phone: '+919876543210',
     status: status,
     createdAt: DateTime.utc(2026, 10, 1, 8),

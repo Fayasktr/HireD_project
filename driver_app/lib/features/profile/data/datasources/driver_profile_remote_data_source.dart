@@ -58,6 +58,34 @@ abstract class DriverProfileRemoteDataSource {
     required String accessToken,
     required String objectKey,
   });
+
+  Future<void> sendEmailUpdateOtp({
+    required String accessToken,
+    required String email,
+  });
+
+  Future<void> verifyEmailUpdateOtp({
+    required String accessToken,
+    required String email,
+    required String otp,
+  });
+
+  Future<void> sendPhoneUpdateOtp({
+    required String accessToken,
+    required String phone,
+  });
+
+  Future<void> verifyPhoneUpdateOtp({
+    required String accessToken,
+    required String phone,
+    required String otp,
+  });
+
+  Future<void> changePassword({
+    required String accessToken,
+    required String currentPassword,
+    required String newPassword,
+  });
 }
 
 class DriverProfileRemoteDataSourceImpl
@@ -220,6 +248,82 @@ class DriverProfileRemoteDataSourceImpl
     return url;
   }
 
+  @override
+  Future<void> sendEmailUpdateOtp({
+    required String accessToken,
+    required String email,
+  }) async {
+    await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverEmailSendOtp,
+      accessToken: accessToken,
+      body: {'email': email},
+      fallbackMessage: 'Failed to send email OTP',
+    );
+  }
+
+  @override
+  Future<void> verifyEmailUpdateOtp({
+    required String accessToken,
+    required String email,
+    required String otp,
+  }) async {
+    await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverEmailVerifyOtp,
+      accessToken: accessToken,
+      body: {'email': email, 'otp': otp},
+      fallbackMessage: 'Failed to verify email OTP',
+    );
+  }
+
+  @override
+  Future<void> sendPhoneUpdateOtp({
+    required String accessToken,
+    required String phone,
+  }) async {
+    await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverPhoneSendOtp,
+      accessToken: accessToken,
+      body: {'phone': phone},
+      fallbackMessage: 'Failed to send phone OTP',
+    );
+  }
+
+  @override
+  Future<void> verifyPhoneUpdateOtp({
+    required String accessToken,
+    required String phone,
+    required String otp,
+  }) async {
+    await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverPhoneVerifyOtp,
+      accessToken: accessToken,
+      body: {'phone': phone, 'otp': otp},
+      fallbackMessage: 'Failed to verify phone OTP',
+    );
+  }
+
+  @override
+  Future<void> changePassword({
+    required String accessToken,
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverChangePassword,
+      accessToken: accessToken,
+      body: {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      },
+      fallbackMessage: 'Failed to change password',
+    );
+  }
+
   Future<Map<String, dynamic>> _sendJson({
     required String path,
     required String accessToken,
@@ -254,7 +358,7 @@ class DriverProfileRemoteDataSourceImpl
       }
 
       final decoded = _decodeBody(response.body);
-      final message = decoded['message'] as String? ?? fallbackMessage;
+      final message = _errorMessage(decoded) ?? fallbackMessage;
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return decoded;
@@ -269,7 +373,7 @@ class DriverProfileRemoteDataSourceImpl
         throw ConflictException(message);
       }
       if (response.statusCode == 422 || response.statusCode == 400) {
-        throw ServerException(message);
+        throw ValidationException(message);
       }
       throw ServerException(message);
     } on UnauthorizedException {
@@ -277,6 +381,8 @@ class DriverProfileRemoteDataSourceImpl
     } on NotFoundException {
       rethrow;
     } on ConflictException {
+      rethrow;
+    } on ValidationException {
       rethrow;
     } on ServerException {
       rethrow;
@@ -298,5 +404,21 @@ class DriverProfileRemoteDataSourceImpl
     final decoded = jsonDecode(body);
     if (decoded is Map<String, dynamic>) return decoded;
     throw const FormatException('Expected a JSON object');
+  }
+
+  /// Reads `error.message` from the standard API error envelope.
+  String? _errorMessage(Map<String, dynamic> decoded) {
+    final error = decoded['error'];
+    if (error is Map<String, dynamic>) {
+      final nested = error['message'];
+      if (nested is String && nested.trim().isNotEmpty) {
+        return nested.trim();
+      }
+    }
+    final topLevel = decoded['message'];
+    if (topLevel is String && topLevel.trim().isNotEmpty) {
+      return topLevel.trim();
+    }
+    return null;
   }
 }

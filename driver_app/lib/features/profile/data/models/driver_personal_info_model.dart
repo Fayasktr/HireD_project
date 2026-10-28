@@ -11,12 +11,14 @@ class DriverPersonalInfoModel {
     required this.createdAt,
     required this.updatedAt,
     this.email,
+    this.emailVerified = false,
   });
 
   final String id;
   final String driverCode;
   final String fullName;
   final String? email;
+  final bool emailVerified;
   final String phone;
   final DriverAccountStatus status;
   final DateTime createdAt;
@@ -29,6 +31,7 @@ class DriverPersonalInfoModel {
       driverCode: data['driverCode'] as String? ?? '',
       fullName: data['fullName'] as String? ?? '',
       email: data['email'] as String?,
+      emailVerified: data['emailVerified'] as bool? ?? false,
       phone: data['phone'] as String? ?? '',
       status: DriverAccountStatus.fromApi(data['status'] as String?),
       createdAt: _parseDate(data['createdAt']) ?? DateTime.fromMillisecondsSinceEpoch(0),
@@ -42,6 +45,7 @@ class DriverPersonalInfoModel {
       driverCode: driverCode,
       fullName: fullName,
       email: email,
+      emailVerified: emailVerified,
       phone: phone,
       status: status,
       createdAt: createdAt,

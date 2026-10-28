@@ -12,6 +12,9 @@ import { DuplicateError } from '../../../shared/errors/app.error.js';
 import {
   CompanyEntity,
   CompanyProps,
+  CompanyDirectoryMetrics,
+  CompanyDirectoryVehicle,
+  CompanyDirectoryItemDto,
   CreateCompanyRepoInput,
   FindCompaniesQueryOptions,
   ICompaniesRepository,
@@ -153,6 +156,101 @@ export class PrismaCompaniesRepository
     } catch (error) {
       this.handleError(error);
     }
+  }
+
+  public async findDetailsById(id: string): Promise<CompanyDirectoryItemDto | null> {
+    const company = await this.findById(id);
+    if (!company) return null;
+    const items = [company];
+    const metricsByCompanyId: Record<string, CompanyDirectoryMetrics> = Object.fromEntries(
+      items.map((company) => [company.id, {
+        totalOrders: 0,
+        completedOrders: 0,
+        rejectedOrders: 0,
+        cancelledOrders: 0,
+        totalTripAmount: 0,
+        averageTripAmount: null,
+      }])
+    );
+    const vehiclesByCompanyId: Record<string, CompanyDirectoryVehicle[]> = Object.fromEntries(
+      items.map((company) => [company.id, []])
+    );
+
+    try {
+      const companyIds = items.map((company) => company.id);
+      const [groupedOrders, tripAmounts, vehicles] = await Promise.all([
+        this.prisma.order.groupBy({
+          by: ['companyId', 'status'],
+          where: { companyId: { in: companyIds } },
+          _count: { _all: true },
+        }),
+        this.prisma.$queryRaw<Array<{
+          companyId: string;
+          totalTripAmount: Prisma.Decimal;
+          amountBearingTripCount: bigint;
+        }>>`
+          SELECT
+            o.company_id AS "companyId",
+            COALESCE(SUM(tc.trip_amount), 0)::numeric AS "totalTripAmount",
+            COUNT(tc.trip_amount)::bigint AS "amountBearingTripCount"
+          FROM trips t
+          INNER JOIN orders o ON o.id = t.order_id
+          INNER JOIN trip_commercials tc ON tc.trip_id = t.id
+          WHERE o.company_id IN (${Prisma.join(companyIds.map((id) => Prisma.sql`${id}::uuid`))})
+          GROUP BY o.company_id
+        `,
+        this.prisma.companyVehicle.findMany({
+          where: { companyId: { in: companyIds }, deletedAt: null },
+          select: { companyId: true, makeAndModel: true, registrationNumber: true },
+          orderBy: { createdAt: 'asc' },
+        }),
+      ]);
+
+      for (const group of groupedOrders) {
+        if (!group.companyId) continue;
+        const counts = metricsByCompanyId[group.companyId];
+        if (!counts) continue;
+
+        const count = group._count._all;
+        counts.totalOrders += count;
+        if (group.status === 'COMPLETED') counts.completedOrders += count;
+        if (group.status === 'REJECTED') counts.rejectedOrders += count;
+        if (group.status === 'CANCELLED') counts.cancelledOrders += count;
+      }
+
+      for (const summary of tripAmounts) {
+        const counts = metricsByCompanyId[summary.companyId];
+        const amountCount = Number(summary.amountBearingTripCount);
+        if (!counts) continue;
+        counts.totalTripAmount = Math.round(Number(summary.totalTripAmount) * 100) / 100;
+        counts.averageTripAmount = amountCount > 0
+          ? Math.round((counts.totalTripAmount / amountCount) * 100) / 100
+          : null;
+      }
+
+      for (const vehicle of vehicles) {
+        vehiclesByCompanyId[vehicle.companyId]?.push({
+          name: vehicle.makeAndModel,
+          number: vehicle.registrationNumber,
+        });
+      }
+    } catch (error) {
+      this.handleError(error);
+    }
+
+    const profile = company.toJSON();
+    return {
+      ...profile,
+      ...metricsByCompanyId[id],
+      billingAddress: profile.address,
+      contactName: profile.contactPerson,
+      contactNumber: profile.contactPhone,
+      payoutSplit: {
+        driverPercent: profile.driverSplitPercent,
+        companyPercent: profile.companySplitPercent,
+      },
+      vehicles: vehiclesByCompanyId[id],
+    };
   }
 
   public async existsByEmail(email: string): Promise<boolean> {

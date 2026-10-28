@@ -8,7 +8,7 @@ export interface FeatureHighlightItem {
   description: string;
 }
 
-export const FEATURE_HIGHLIGHTS: FeatureHighlightItem[] = [
+const FEATURE_HIGHLIGHTS: FeatureHighlightItem[] = [
   {
     icon: <BarChart3 size={17} />,
     title: 'Real-time visibility',

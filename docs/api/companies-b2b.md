@@ -39,6 +39,7 @@ All routes in this module require `Authorization: Bearer <accessToken>` for an a
 |---|---|---|---|
 | `POST` | `/api/v1/admin/companies` | Register a new B2B Company account | `US-012` / `US-ADM-11` |
 | `GET` | `/api/v1/admin/companies` | List companies with search, status filters & pagination | Admin Directory |
+| `GET` | `/api/v1/admin/companies/:id/details` | Company overview, order counts, trip amounts, payout split and vehicles | Admin Overview |
 | `GET` | `/api/v1/admin/companies/:id` | Fetch detailed company profile by UUID | `US-012` |
 | `PATCH` | `/api/v1/admin/companies/:id` | Update company profile details (name, contact, address, notes) | `US-013` (Point B) |
 | `PATCH` | `/api/v1/admin/companies/:id/status` | Activate or deactivate company account (`isActive`) | `US-014` (Point A) |
@@ -157,6 +158,40 @@ GET /api/v1/admin/companies?page=1&limit=10&search=Apex&isActive=true
   }
 }
 ```
+
+---
+
+### Company overview (`GET /api/v1/admin/companies/:id/details`)
+
+See the [complete request, response, field definitions, and errors](admin-company-details.md).
+
+Returns one company's profile, order counts, trip amounts, payout split, and vehicles. `id` must be a company UUID; an unknown company returns `404`.
+
+```http
+GET /api/v1/admin/companies/ee84ac23-dc7f-4707-833e-b312359ff90c/details
+```
+
+The response contains `data.company` with the existing public profile fields plus:
+
+```json
+{
+  "billingAddress": "Infopark Phase 2, Kochi",
+  "contactName": "Fayas A.",
+  "contactNumber": "+919876543210",
+  "payoutSplit": { "driverPercent": 70, "companyPercent": 30 },
+  "totalOrders": 12,
+  "completedOrders": 8,
+  "rejectedOrders": 1,
+  "cancelledOrders": 2,
+  "totalTripAmount": 12500,
+  "averageTripAmount": 1562.5,
+  "vehicles": [
+    { "name": "Toyota Innova Crysta", "number": "KL-07-AB-1234" }
+  ]
+}
+```
+
+`totalOrders` includes all order statuses. The status counts match each exact order status. Billing address and contact fields come from the stored company profile. Trip amounts use commercial records for trips linked to the company's orders. The average includes only trips with a recorded amount, rounded to two decimals; it is `null` when no amounts exist. The total defaults to `0`. Vehicles exclude deleted records.
 
 ---
 

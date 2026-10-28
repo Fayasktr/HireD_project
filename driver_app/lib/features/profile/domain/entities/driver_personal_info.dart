@@ -11,12 +11,14 @@ class DriverPersonalInfo {
     required this.createdAt,
     required this.updatedAt,
     this.email,
+    this.emailVerified = false,
   });
 
   final String id;
   final String driverCode;
   final String fullName;
   final String? email;
+  final bool emailVerified;
   final String phone;
   final DriverAccountStatus status;
   final DateTime createdAt;

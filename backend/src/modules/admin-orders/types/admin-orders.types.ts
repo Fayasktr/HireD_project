@@ -72,6 +72,55 @@ export interface CreateAdminOrderDto {
   amount?: number | null;
 }
 
+export type OrderAnalyticsTimeframe = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR';
+
+export interface OrderAnalyticsQueryDto {
+  timeframe?: OrderAnalyticsTimeframe;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface OrderAnalyticsBucketRecord {
+  bucketTime: Date;
+  pending: number;
+  confirmed: number;
+  completed: number;
+}
+
+export interface OrderAnalyticsCounts {
+  pending: number;
+  confirmed: number;
+  completed: number;
+}
+
+export interface OrderAnalyticsPointDto extends OrderAnalyticsCounts {
+  label: string;
+  timestamp: string;
+  total: number;
+}
+
+export interface OrderAnalyticsResponseDto {
+  timeframe: OrderAnalyticsTimeframe;
+  summary: {
+    totalOrders: number;
+    pendingOrders: number;
+    confirmedOrders: number;
+    completedOrders: number;
+    fulfillmentRate: number;
+    trendPercentage: number;
+    peakPeriod: { label: string; count: number };
+  };
+  points: OrderAnalyticsPointDto[];
+}
+
+export interface OrderAnalyticsRange {
+  startDate: Date;
+  endDate: Date;
+  precedingStartDate: Date;
+  precedingEndDate: Date;
+  timeframe: OrderAnalyticsTimeframe;
+}
+
 /**
  * Serialized HTTP JSON Response DTO for an Admin Order
  */
@@ -508,7 +557,7 @@ export interface TriageOrderItemDto {
   dropAddress: string;
   dropLatitude: number;
   dropLongitude: number;
-  scheduledAt: string;
+  scheduledAt: string | null;
   vehicleNeeded: string;
   automatic: boolean;
   isElectric: boolean;
@@ -520,7 +569,7 @@ export interface TriageOrderItemDto {
   amount: number | null;
   fareConfirmedAt: string | null;
   deliveryOtp: string | null;
-  slaBadge: TriageSlaBadge;
+  slaBadge: TriageSlaBadge | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -553,6 +602,8 @@ export interface ListTriageOrdersQueryDto {
   companyId?: string;
   vehicleNeeded?: string;
   date?: string;
+  fromDate?: string;
+  toDate?: string;
   search?: string;
   sort?: 'asc' | 'desc';
 }
@@ -565,6 +616,8 @@ export interface CountTriageOrdersParams {
   companyId?: string;
   vehicleNeeded?: string;
   date?: string;
+  fromDate?: string;
+  toDate?: string;
   search?: string;
 }
 
@@ -583,6 +636,7 @@ export interface FindTriageOrdersParams extends CountTriageOrdersParams {
 export interface TriageOrderProps extends AdminOrderProps {
   company: TriageCompanySummaryDto | null;
   vehicle?: TriageVehicleSummaryDto | null;
+  hasScheduledAt?: boolean;
 }
 
 /**
@@ -640,7 +694,7 @@ export class TriageOrderEntity extends AdminOrderEntity {
       dropAddress: base.dropAddress,
       dropLatitude: base.dropLatitude,
       dropLongitude: base.dropLongitude,
-      scheduledAt: base.scheduledAt,
+      scheduledAt: this.triageProps.hasScheduledAt === false ? null : base.scheduledAt,
       vehicleNeeded: base.vehicleNeeded,
       automatic: base.automatic,
       isElectric: base.isElectric,
@@ -652,7 +706,7 @@ export class TriageOrderEntity extends AdminOrderEntity {
       amount: base.amount,
       fareConfirmedAt: base.fareConfirmedAt,
       deliveryOtp: base.deliveryOtp,
-      slaBadge: this.computeSla(now),
+      slaBadge: this.triageProps.hasScheduledAt === false ? null : this.computeSla(now),
       createdAt: base.createdAt,
       updatedAt: base.updatedAt,
     };
@@ -903,6 +957,8 @@ export class AdminTripEntity {
  * Abstract Repository interface for Admin Orders (Dependency Inversion)
  */
 export interface IAdminOrdersRepository {
+  getOrderAnalyticsBuckets(range: OrderAnalyticsRange): Promise<OrderAnalyticsBucketRecord[]>;
+  getOrderAnalyticsCounts(startDate: Date, endDate: Date): Promise<OrderAnalyticsCounts>;
   findCompanyById(companyId: string): Promise<AdminCompanySummaryDto | null>;
   createOrder(data: CreateAdminOrderRepoInput): Promise<AdminOrderEntity>;
   existsByCode(code: string): Promise<boolean>;
@@ -1118,6 +1174,7 @@ export interface OrderAttemptTreeDbRecord {
  * Abstract Service interface for Admin Orders (Dependency Inversion)
  */
 export interface IAdminOrdersService {
+  getOrderAnalytics(query: OrderAnalyticsQueryDto, now?: Date): Promise<OrderAnalyticsResponseDto>;
   createOrder(dto: CreateAdminOrderDto): Promise<AdminOrderResponseDto>;
   getTriageOrders(query: ListTriageOrdersQueryDto, now?: Date): Promise<TriageOrdersResponseDto>;
   getOrderDetailsWithSuggestions(orderId: string): Promise<OrderDetailsWithSuggestionsDto>;
@@ -1138,6 +1195,7 @@ export interface IAdminOrdersService {
  * Abstract Controller interface for Admin Orders (Dependency Inversion)
  */
 export interface IAdminOrdersController {
+  getOrderAnalytics(req: Request, res: Response, next: NextFunction): Promise<void>;
   createOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   getTriageOrders(req: Request, res: Response, next: NextFunction): Promise<void>;
   getOrderDetails(req: Request, res: Response, next: NextFunction): Promise<void>;

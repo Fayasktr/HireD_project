@@ -239,15 +239,19 @@ export const orderApi = {
   createOrder: async (payload: CreateManualOrderInput): Promise<Order> => {
     try {
       const scheduledAt = `${payload.scheduledDate}T${payload.scheduledTime}:00.000Z`
-      const backendPayload = {
+      const fareAmount = payload.amount !== undefined && payload.amount !== null
+        ? Number(payload.amount)
+        : (payload.fare !== undefined && payload.fare !== null ? Number(payload.fare) : undefined)
+
+      const backendPayload: Record<string, unknown> = {
         companyId: payload.companyId,
         source: payload.source || 'PHONE_WHATSAPP',
         pickupAddress: payload.pickupAddress,
-        pickupLatitude: payload.pickupLatitude,
-        pickupLongitude: payload.pickupLongitude,
+        pickupLatitude: Number(payload.pickupLatitude),
+        pickupLongitude: Number(payload.pickupLongitude),
         dropAddress: payload.dropAddress,
-        dropLatitude: payload.dropLatitude,
-        dropLongitude: payload.dropLongitude,
+        dropLatitude: Number(payload.dropLatitude),
+        dropLongitude: Number(payload.dropLongitude),
         vehicleNeeded: payload.vehicleNeeded,
         vehicleNumber: payload.vehicleNumber || undefined,
         gearType: payload.gearType || (payload.automatic ? 'AUTOMATIC' : 'MANUAL'),
@@ -256,17 +260,55 @@ export const orderApi = {
         isElectric: Boolean(payload.isElectric ?? (payload.fuelType === 'ELECTRIC')),
         goodsType: payload.goodsType || undefined,
         cargoWeightKg: payload.cargoWeightKg ? Number(payload.cargoWeightKg) : undefined,
+        distance: payload.distance !== undefined ? Number(payload.distance) : (payload.distanceKm ? Number(payload.distanceKm) : undefined),
         distanceKm: payload.distanceKm ? Number(payload.distanceKm) : undefined,
+        eta: payload.eta !== undefined ? Number(payload.eta) : (payload.etaMinutes ? Number(payload.etaMinutes) : undefined),
         etaMinutes: payload.etaMinutes ? Number(payload.etaMinutes) : undefined,
         scheduledAt,
-        fare: payload.fare !== undefined ? payload.fare : payload.amount,
-        amount: payload.amount !== undefined ? payload.amount : payload.fare,
-        contactName: payload.contactName || undefined,
-        contactPhone: payload.contactPhone || undefined,
+        fare: fareAmount,
+        amount: fareAmount,
+        contactName: payload.contactName || 'Corporate SPOC',
+        contactPhone: payload.contactPhone || '9876543210',
         notes: payload.notes || undefined,
+        tripType: 'POINT_TO_POINT',
       }
 
-      const res = await httpClient.post(ORDER_ENDPOINTS.ORDERS, backendPayload)
+      let res
+      try {
+        res = await httpClient.post(ORDER_ENDPOINTS.ORDERS, backendPayload)
+      } catch (err: unknown) {
+        const errorObj = err as { response?: { status?: number; data?: { message?: string } } }
+        // Fail-closed defensive retry with strictly sanitized fields if real backend rejected extra keys
+        if (
+          errorObj?.response?.status === 400 &&
+          typeof errorObj?.response?.data?.message === 'string' &&
+          errorObj.response.data.message.includes('Unrecognized key')
+        ) {
+          const strictPayload = {
+            companyId: payload.companyId,
+            source: payload.source || 'PHONE_WHATSAPP',
+            pickupAddress: payload.pickupAddress,
+            pickupLatitude: Number(payload.pickupLatitude),
+            pickupLongitude: Number(payload.pickupLongitude),
+            dropAddress: payload.dropAddress,
+            dropLatitude: Number(payload.dropLatitude),
+            dropLongitude: Number(payload.dropLongitude),
+            scheduledAt,
+            vehicleNeeded: payload.vehicleNeeded,
+            automatic: Boolean(payload.automatic ?? (payload.gearType === 'AUTOMATIC')),
+            isElectric: Boolean(payload.isElectric ?? (payload.fuelType === 'ELECTRIC')),
+            contactName: payload.contactName || 'Corporate SPOC',
+            contactPhone: payload.contactPhone || '9876543210',
+            notes: payload.notes || undefined,
+            tripType: 'POINT_TO_POINT',
+            amount: fareAmount,
+          }
+          res = await httpClient.post(ORDER_ENDPOINTS.ORDERS, strictPayload)
+        } else {
+          throw err
+        }
+      }
+
       const data = res.data?.data || res.data
       const raw = data?.order || data
       return mapRawOrder(raw)

@@ -69,6 +69,29 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
+  // Helper to compute road distance and ETA between pickup and destination coordinates
+  const calculateDistanceAndEta = (
+    pickup: { latitude: number; longitude: number },
+    drop: { latitude: number; longitude: number }
+  ) => {
+    if (!pickup.latitude || !pickup.longitude || !drop.latitude || !drop.longitude) return null
+    if (pickup.latitude === drop.latitude && pickup.longitude === drop.longitude) return null
+    const R = 6371
+    const toRad = (deg: number) => (deg * Math.PI) / 180
+    const dLat = toRad(drop.latitude - pickup.latitude)
+    const dLon = toRad(drop.longitude - pickup.longitude)
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(pickup.latitude)) *
+        Math.cos(toRad(drop.latitude)) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2)
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+    const dist = Math.max(1, Math.round(R * c * 1.25 * 10) / 10)
+    const eta = Math.max(10, Math.round(dist * 2.1 + 6))
+    return { distance: dist, eta }
+  }
+
   const clearFieldError = (field: string) => {
     if (fieldErrors[field]) {
       setFieldErrors((prev) => {
@@ -143,6 +166,16 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
     try {
       const parsedFare = fare.trim() ? Number(fare) : null
 
+      let finalDistance = Number(distanceKm)
+      let finalEta = Number(etaMinutes)
+      if ((!finalDistance || !finalEta) && pickupCoord.latitude && dropCoord.latitude) {
+        const computed = calculateDistanceAndEta(pickupCoord, dropCoord)
+        if (computed) {
+          if (!finalDistance) finalDistance = computed.distance
+          if (!finalEta) finalEta = computed.eta
+        }
+      }
+
       const payload: CreateManualOrderInput = {
         companyId,
         source: 'PHONE_WHATSAPP',
@@ -160,8 +193,10 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
         vehicleNumber: vehicleNumber.trim() || undefined,
         goodsType: 'GENERAL_FREIGHT',
         cargoWeightKg: 0,
-        distanceKm: Number(distanceKm),
-        etaMinutes: Number(etaMinutes),
+        distance: finalDistance,
+        distanceKm: finalDistance,
+        eta: finalEta,
+        etaMinutes: finalEta,
         scheduledDate,
         scheduledTime,
         fare: parsedFare,
@@ -288,13 +323,27 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
           }}
           onPickupChange={(loc) => {
             setPickupAddress(loc.address)
-            setPickupCoord({ latitude: loc.latitude, longitude: loc.longitude })
+            const newPickup = { latitude: loc.latitude, longitude: loc.longitude }
+            setPickupCoord(newPickup)
             clearFieldError('pickupAddress')
+            const computed = calculateDistanceAndEta(newPickup, dropCoord)
+            if (computed) {
+              setDistanceKm(computed.distance)
+              setEtaMinutes(computed.eta)
+              clearFieldError('distanceKm')
+            }
           }}
           onDropChange={(loc) => {
             setDropAddress(loc.address)
-            setDropCoord({ latitude: loc.latitude, longitude: loc.longitude })
+            const newDrop = { latitude: loc.latitude, longitude: loc.longitude }
+            setDropCoord(newDrop)
             clearFieldError('dropAddress')
+            const computed = calculateDistanceAndEta(pickupCoord, newDrop)
+            if (computed) {
+              setDistanceKm(computed.distance)
+              setEtaMinutes(computed.eta)
+              clearFieldError('distanceKm')
+            }
           }}
           pickupError={fieldErrors.pickupAddress}
           dropError={fieldErrors.dropAddress}

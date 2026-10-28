@@ -149,17 +149,17 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
   ]
 
   const inputClass =
-    'pl-10 rounded-xl bg-surface border-border text-foreground placeholder:text-foreground-muted/60 focus:border-primary focus:ring-2 focus:ring-[#6F2794]/20 transition-all'
+    'h-8 sm:h-9 text-xs pl-8.5 rounded-lg bg-surface border-border text-foreground placeholder:text-foreground-muted/60 focus:border-primary focus:ring-1 focus:ring-[#6F2794]/20 transition-all'
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5 sm:space-y-4">
       {/* Header with Title and Top-Right Action */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div>
-          <h2 className="text-base sm:text-lg font-bold text-foreground">
+          <h2 className="text-sm sm:text-base font-bold text-foreground">
             HireD Point of Contact Configuration
           </h2>
-          <p className="text-xs text-foreground-muted mt-1">
+          <p className="text-[11px] text-foreground-muted mt-0.5">
             Official communication channels shown to drivers and corporate partners for live dispatch and help.
           </p>
         </div>
@@ -170,9 +170,9 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
             variant="primary"
             size="sm"
             onClick={() => setIsEditing(true)}
-            className="shrink-0 rounded-xl font-semibold px-4 gap-1.5 self-start cursor-pointer"
+            className="h-7 sm:h-8 text-xs font-semibold px-3 rounded-lg gap-1.5 self-start sm:self-auto cursor-pointer"
           >
-            <Pencil className="w-4 h-4" />
+            <Pencil className="w-3.5 h-3.5" />
             Edit Configuration
           </Button>
         )}
@@ -180,37 +180,37 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
 
       {!isEditing ? (
         /* Saved Key-Value Grid View */
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {contactItems.map((item) => {
             const Icon = item.icon
             return (
               <div
                 key={item.id}
                 className={cn(
-                  'bg-surface-muted/30 hover:bg-surface-muted/50 transition-colors rounded-2xl p-4 border border-border/70 flex items-start gap-3.5',
+                  'bg-surface-muted/25 hover:bg-surface-muted/40 transition-colors rounded-xl px-3 py-2.5 border border-border/60 flex items-center gap-2.5',
                   item.isEmergency && 'border-amber-500/20 bg-amber-500/[0.02]'
                 )}
               >
                 <div
                   className={cn(
-                    'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5',
+                    'w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0',
                     item.isEmergency
                       ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
                       : 'bg-primary/10 text-primary'
                   )}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-3.5 h-3.5" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground-muted">
+                  <div className="flex items-center gap-1 leading-none">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-foreground-muted truncate">
                       {item.label}
                     </span>
                     {item.required && (
-                      <span className="text-red-500 text-xs font-bold leading-none">*</span>
+                      <span className="text-red-500 text-[10px] font-bold leading-none">*</span>
                     )}
                   </div>
-                  <p className="text-sm font-semibold text-foreground mt-1 break-all select-all">
+                  <p className="text-xs font-semibold text-foreground mt-0.5 truncate select-all" title={item.value || undefined}>
                     {item.value || (
                       <span className="text-foreground-muted/60 font-normal italic">
                         Not configured
@@ -224,15 +224,15 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
         </div>
       ) : (
         /* Editable Form View */
-        <form onSubmit={handleSubmit} noValidate className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
             {/* Support Email */}
             <div>
-              <label htmlFor="poc-email" className="block text-xs font-semibold text-foreground mb-1.5">
+              <label htmlFor="poc-email" className="block text-[11px] font-semibold text-foreground mb-1">
                 Support Email <span className="text-red-500">*</span>
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
+                <Mail className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
                 <Input
                   id="poc-email"
                   type="email"
@@ -246,16 +246,16 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
                   className={inputClass}
                 />
               </div>
-              {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email}</p>}
+              {errors.email && <p className="text-[11px] text-red-500 mt-0.5">{errors.email}</p>}
             </div>
 
             {/* Primary Phone */}
             <div>
-              <label htmlFor="poc-primary-phone" className="block text-xs font-semibold text-foreground mb-1.5">
+              <label htmlFor="poc-primary-phone" className="block text-[11px] font-semibold text-foreground mb-1">
                 Primary Phone <span className="text-red-500">*</span>
               </label>
               <div className="relative">
-                <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
+                <Phone className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
                 <Input
                   id="poc-primary-phone"
                   type="tel"
@@ -269,16 +269,16 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
                   className={inputClass}
                 />
               </div>
-              {errors.primaryPhone && <p className="text-xs text-red-500 mt-1">{errors.primaryPhone}</p>}
+              {errors.primaryPhone && <p className="text-[11px] text-red-500 mt-0.5">{errors.primaryPhone}</p>}
             </div>
 
             {/* Secondary Phone */}
             <div>
-              <label htmlFor="poc-secondary-phone" className="block text-xs font-semibold text-foreground mb-1.5">
+              <label htmlFor="poc-secondary-phone" className="block text-[11px] font-semibold text-foreground mb-1">
                 Secondary Phone
               </label>
               <div className="relative">
-                <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
+                <Phone className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
                 <Input
                   id="poc-secondary-phone"
                   type="tel"
@@ -293,17 +293,17 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
                 />
               </div>
               {errors.secondaryPhone && (
-                <p className="text-xs text-red-500 mt-1">{errors.secondaryPhone}</p>
+                <p className="text-[11px] text-red-500 mt-0.5">{errors.secondaryPhone}</p>
               )}
             </div>
 
             {/* WhatsApp Number */}
             <div>
-              <label htmlFor="poc-whatsapp" className="block text-xs font-semibold text-foreground mb-1.5">
+              <label htmlFor="poc-whatsapp" className="block text-[11px] font-semibold text-foreground mb-1">
                 WhatsApp Number <span className="text-red-500">*</span>
               </label>
               <div className="relative">
-                <MessageSquare className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
+                <MessageSquare className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
                 <Input
                   id="poc-whatsapp"
                   type="tel"
@@ -318,17 +318,17 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
                 />
               </div>
               {errors.whatsappNumber && (
-                <p className="text-xs text-red-500 mt-1">{errors.whatsappNumber}</p>
+                <p className="text-[11px] text-red-500 mt-0.5">{errors.whatsappNumber}</p>
               )}
             </div>
 
             {/* Emergency Hotline */}
             <div>
-              <label htmlFor="poc-emergency" className="block text-xs font-semibold text-foreground mb-1.5">
+              <label htmlFor="poc-emergency" className="block text-[11px] font-semibold text-foreground mb-1">
                 Emergency Hotline
               </label>
               <div className="relative">
-                <ShieldAlert className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
+                <ShieldAlert className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
                 <Input
                   id="poc-emergency"
                   type="tel"
@@ -343,29 +343,31 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
                 />
               </div>
               {errors.emergencyHotline && (
-                <p className="text-xs text-red-500 mt-1">{errors.emergencyHotline}</p>
+                <p className="text-[11px] text-red-500 mt-0.5">{errors.emergencyHotline}</p>
               )}
             </div>
           </div>
 
           {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-3 pt-5 border-t border-border">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border">
             <Button
               type="button"
               variant="secondary"
+              size="sm"
               onClick={handleCancel}
               disabled={updateMutation.isPending}
-              className="rounded-xl px-4 cursor-pointer"
+              className="h-8 text-xs rounded-lg px-3.5 cursor-pointer"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               variant="primary"
+              size="sm"
               loading={updateMutation.isPending}
-              className="rounded-xl font-semibold px-5 cursor-pointer"
+              className="h-8 text-xs rounded-lg font-semibold px-4 cursor-pointer"
             >
-              <Save className="w-4 h-4 mr-1.5" />
+              <Save className="w-3.5 h-3.5 mr-1.5" />
               Save Configuration
             </Button>
           </div>
@@ -381,19 +383,19 @@ export const PointOfContactForm: React.FC = () => {
   return (
     <div
       data-testid="point-of-contact-card"
-      className="bg-surface border border-border rounded-2xl p-4 sm:p-6 shadow-sm"
+      className="bg-surface border border-border rounded-2xl p-3.5 sm:p-4 shadow-xs"
     >
       {isLoading || !contact ? (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-foreground">
+            <h2 className="text-sm sm:text-base font-bold text-foreground">
               HireD Point of Contact Configuration
             </h2>
-            <p className="text-xs text-foreground-muted mt-1">
+            <p className="text-[11px] text-foreground-muted mt-0.5">
               Official communication channels shown to drivers and corporate partners for live dispatch and help.
             </p>
           </div>
-          <div className="py-8 text-center text-sm text-foreground-muted">
+          <div className="py-6 text-center text-xs text-foreground-muted">
             Loading contact configuration...
           </div>
         </div>

@@ -17,6 +17,13 @@ app.use('/profile', createAdminProfileRouter({ admin: { findUnique, update } } a
 
 describe('admin profile focused updates', () => {
   beforeEach(() => { vi.resetAllMocks(); findUnique.mockResolvedValue({ userId: 'admin-1' }); update.mockResolvedValue(admin); });
+  it('returns all profile details and does not expose the general update endpoint', async () => {
+    findUnique.mockResolvedValue(admin);
+    const response = await request(app).get('/profile');
+    expect(response.status).toBe(200);
+    expect(response.body.data.profile).toEqual({ name: 'Admin', email: 'admin@example.com', contact: { email: null, phone: null }, zone: { address: null, phone: null, status: null } });
+    expect((await request(app).patch('/profile').send({ name: 'Changed' })).status).toBe(404);
+  });
   it('updates only the authenticated admin zone status', async () => {
     const response = await request(app).patch('/profile/zone/status').send({ status: 'ACTIVE' });
     expect(response.status).toBe(200);

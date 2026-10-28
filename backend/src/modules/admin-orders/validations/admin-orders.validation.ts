@@ -142,7 +142,7 @@ export const listTriageOrdersQuerySchema = z
         errorMap: () => ({ message: "sort must be either 'asc' or 'desc'" }),
       })
       .optional()
-      .default('asc'),
+      .default('desc'),
   })
   .strict()
   .superRefine((query, ctx) => {

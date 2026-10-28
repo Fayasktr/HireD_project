@@ -389,9 +389,9 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
   public async findTriageOrders(params: FindTriageOrdersParams): Promise<TriageOrderEntity[]> {
     const matched = this.filterTriageOrders(params);
 
-    const sortOrder = params.sort ?? 'asc';
+    const sortOrder = params.sort ?? 'desc';
     matched.sort((a, b) => {
-      const diff = a.scheduledAt.getTime() - b.scheduledAt.getTime();
+      const diff = a.createdAt.getTime() - b.createdAt.getTime();
       return sortOrder === 'asc' ? diff : -diff;
     });
 

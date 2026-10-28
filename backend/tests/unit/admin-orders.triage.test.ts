@@ -57,6 +57,7 @@ describe('Admin orders list database filters', () => {
     await repo.findTriageOrders({ skip: 0, take: 10 });
     await repo.countTriageOrders({});
     expect(findMany.mock.calls[0][0].where).toEqual({ AND: [] });
+    expect(findMany.mock.calls[0][0].orderBy).toEqual([{ createdAt: 'desc' }, { id: 'desc' }]);
     expect(count.mock.calls[0][0].where).toEqual({ AND: [] });
 
     await repo.findTriageOrders({ skip: 0, take: 10, status: OrderStatus.ASSIGNED });
@@ -74,7 +75,7 @@ describe('Admin Orders Triage Query Validation Unit Tests (ADM-013 / US-033)', (
     expect(parsed.page).toBe(1);
     expect(parsed.limit).toBe(20);
     expect(parsed.status).toBe('ALL_TRIAGE');
-    expect(parsed.sort).toBe('asc');
+    expect(parsed.sort).toBe('desc');
     expect(parsed.companyId).toBeUndefined();
     expect(parsed.vehicleNeeded).toBeUndefined();
     expect(parsed.date).toBeUndefined();
@@ -546,8 +547,6 @@ describe('AdminOrdersService getTriageOrders Unit Tests (ADM-013 / US-033)', () 
     expect(result.pagination.totalPages).toBe(1);
     expect(result.items.length).toBe(3);
 
-    expect(result.items[0].slaBadge).toBe('URGENT');
-    expect(result.items[1].slaBadge).toBe('NORMAL');
-    expect(result.items[2].slaBadge).toBe('ADVANCE');
+    expect(result.items.map((item) => item.slaBadge)).toEqual(expect.arrayContaining(['URGENT', 'NORMAL', 'ADVANCE']));
   });
 });

@@ -474,9 +474,7 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       where,
       skip: params.skip,
       take: params.take,
-      orderBy: {
-        route: { scheduledAt: params.sort ?? 'asc' },
-      },
+      orderBy: [{ createdAt: params.sort ?? 'desc' }, { id: 'desc' }],
       include: triageInclude,
     });
 

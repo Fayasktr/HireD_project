@@ -3044,11 +3044,42 @@ export const handlers = [
   http.get(PROFILE_ENDPOINTS.CONTACT, () => {
     return HttpResponse.json({
       status: 'success',
+      data: {
+        ...inMemoryPointOfContact,
+        phone: inMemoryPointOfContact.primaryPhone,
+        whatsapp: inMemoryPointOfContact.whatsappNumber,
+      },
+    })
+  }),
+
+  http.get(PROFILE_ENDPOINTS.LEGACY_CONTACT, () => {
+    return HttpResponse.json({
+      status: 'success',
       data: inMemoryPointOfContact,
     })
   }),
 
-  http.put(PROFILE_ENDPOINTS.CONTACT, async ({ request }) => {
+  http.put(PROFILE_ENDPOINTS.ADMIN_CONTACT, async ({ request }) => {
+    const body = (await request.json()) as { phone?: string; whatsapp?: string; email?: string }
+    inMemoryPointOfContact = {
+      ...inMemoryPointOfContact,
+      email: body.email || inMemoryPointOfContact.email,
+      primaryPhone: body.phone || inMemoryPointOfContact.primaryPhone,
+      whatsappNumber: body.whatsapp || inMemoryPointOfContact.whatsappNumber,
+      updatedAt: new Date().toISOString(),
+      updatedBy: 'Super Admin',
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        phone: inMemoryPointOfContact.primaryPhone,
+        whatsapp: inMemoryPointOfContact.whatsappNumber,
+        email: inMemoryPointOfContact.email,
+      },
+    })
+  }),
+
+  http.put(PROFILE_ENDPOINTS.LEGACY_CONTACT, async ({ request }) => {
     const body = (await request.json()) as UpdatePointOfContactPayload
     inMemoryPointOfContact = {
       ...inMemoryPointOfContact,

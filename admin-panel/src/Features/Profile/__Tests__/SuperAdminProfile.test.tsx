@@ -111,7 +111,8 @@ describe('Super Admin Profile & Configuration Suite', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 1, name: 'Super Admin User' })).toBeInTheDocument()
-      expect(screen.getByText('Active Privilege')).toBeInTheDocument()
+      expect(screen.getAllByText('Super Admin').length).toBeGreaterThanOrEqual(1)
+      expect(screen.getByText('superadmin@hired.com')).toBeInTheDocument()
     })
   })
 
@@ -268,15 +269,23 @@ describe('Super Admin Profile & Configuration Suite', () => {
 
     const user = userEvent.setup()
 
-    // Wait until POC data is loaded and input is enabled
+    // Wait until POC data is loaded and verify initially disabled/read-only
     await waitFor(() => {
       expect(screen.getByDisplayValue('support@hired.com')).toBeInTheDocument()
-      expect(screen.getByLabelText(/Official Support Email/i)).not.toBeDisabled()
+      expect(screen.getByLabelText(/Support Email/i)).toBeDisabled()
+      expect(screen.getByRole('button', { name: /Edit Configuration/i })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Reset/i })).not.toBeInTheDocument()
+      expect(screen.queryByText(/Last updated/i)).not.toBeInTheDocument()
     })
 
-    const emailInput = screen.getByLabelText(/Official Support Email/i)
-    const phoneInput = screen.getByLabelText(/Primary Hotline \/ Support Phone/i)
-    const whatsappInput = screen.getByLabelText(/Official WhatsApp Operations Number/i)
+    // Click "Edit Configuration" to enable fields
+    await user.click(screen.getByRole('button', { name: /Edit Configuration/i }))
+
+    const emailInput = screen.getByLabelText(/Support Email/i)
+    const phoneInput = screen.getByLabelText(/Primary Phone/i)
+    const whatsappInput = screen.getByLabelText(/WhatsApp Number/i)
+
+    expect(emailInput).not.toBeDisabled()
 
     await user.clear(emailInput)
     await user.type(emailInput, 'operations.support@hired.com')
@@ -287,13 +296,16 @@ describe('Super Admin Profile & Configuration Suite', () => {
     await user.clear(whatsappInput)
     await user.type(whatsappInput, '+919876501234')
 
-    const saveButton = screen.getByRole('button', { name: 'Save Configuration' })
+    const saveButton = screen.getByRole('button', { name: /Save Configuration/i })
     await user.click(saveButton)
 
     await waitFor(() => {
       expect(screen.getByDisplayValue('operations.support@hired.com')).toBeInTheDocument()
       expect(screen.getByDisplayValue('+919988776655')).toBeInTheDocument()
       expect(screen.getByDisplayValue('+919876501234')).toBeInTheDocument()
+      // Form returns to non-editable mode with Edit Configuration button
+      expect(screen.getByRole('button', { name: /Edit Configuration/i })).toBeInTheDocument()
+      expect(screen.getByLabelText(/Support Email/i)).toBeDisabled()
     })
   })
 
@@ -313,17 +325,20 @@ describe('Super Admin Profile & Configuration Suite', () => {
 
     const user = userEvent.setup()
 
-    // Wait until POC data is loaded and input is enabled
+    // Wait until POC data is loaded
     await waitFor(() => {
       expect(screen.getByDisplayValue('support@hired.com')).toBeInTheDocument()
-      expect(screen.getByLabelText(/Official Support Email/i)).not.toBeDisabled()
+      expect(screen.getByRole('button', { name: /Edit Configuration/i })).toBeInTheDocument()
     })
 
-    const emailInput = screen.getByLabelText(/Official Support Email/i)
+    // Enable editing
+    await user.click(screen.getByRole('button', { name: /Edit Configuration/i }))
+
+    const emailInput = screen.getByLabelText(/Support Email/i)
     await user.clear(emailInput)
     await user.type(emailInput, 'invalid-email-address')
 
-    const saveButton = screen.getByRole('button', { name: 'Save Configuration' })
+    const saveButton = screen.getByRole('button', { name: /Save Configuration/i })
     await user.click(saveButton)
 
     await waitFor(() => {

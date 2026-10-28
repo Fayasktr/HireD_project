@@ -1,17 +1,17 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   Mail,
   Phone,
   MessageSquare,
   Clock,
   ShieldAlert,
-  ExternalLink,
   Save,
-  RotateCcw,
+  Pencil,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
 import { toast } from '@/Store/UseToastStore'
+import { cn } from '@/Lib/Utils'
 import {
   usePointOfContactQuery,
   useUpdatePointOfContactMutation,
@@ -25,6 +25,9 @@ interface PointOfContactFormContentProps {
 const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ contact }) => {
   const updateMutation = useUpdatePointOfContactMutation()
 
+  // Track editing state: initially non-editable (saved/grayed out)
+  const [isEditing, setIsEditing] = useState(false)
+
   const [email, setEmail] = useState(contact.email || '')
   const [primaryPhone, setPrimaryPhone] = useState(contact.primaryPhone || '')
   const [secondaryPhone, setSecondaryPhone] = useState(contact.secondaryPhone || '')
@@ -33,7 +36,18 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
   const [supportHours, setSupportHours] = useState(contact.supportHours || '24/7 Dedicated Ops Desk')
 
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [isDirty, setIsDirty] = useState(false)
+
+  // Keep form fields synced if contact updates from server
+  useEffect(() => {
+    if (!isEditing) {
+      setEmail(contact.email || '')
+      setPrimaryPhone(contact.primaryPhone || '')
+      setSecondaryPhone(contact.secondaryPhone || '')
+      setWhatsappNumber(contact.whatsappNumber || '')
+      setEmergencyHotline(contact.emergencyHotline || '')
+      setSupportHours(contact.supportHours || '24/7 Dedicated Ops Desk')
+    }
+  }, [contact, isEditing])
 
   const validate = () => {
     const errs: Record<string, string> = {}
@@ -69,20 +83,20 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
     return Object.keys(errs).length === 0
   }
 
-  const handleReset = () => {
+  const handleCancel = () => {
     setEmail(contact.email || '')
     setPrimaryPhone(contact.primaryPhone || '')
     setSecondaryPhone(contact.secondaryPhone || '')
     setWhatsappNumber(contact.whatsappNumber || '')
     setEmergencyHotline(contact.emergencyHotline || '')
     setSupportHours(contact.supportHours || '24/7 Dedicated Ops Desk')
-    setIsDirty(false)
     setErrors({})
-    toast.info('Form reverted to latest saved configuration')
+    setIsEditing(false)
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!isEditing) return
     if (!validate()) return
 
     try {
@@ -94,7 +108,7 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
         emergencyHotline: emergencyHotline.trim() || undefined,
         supportHours: supportHours.trim() || '24/7 Dedicated Ops Desk',
       })
-      setIsDirty(false)
+      setIsEditing(false)
       toast.success('HireD Point of Contact configuration saved successfully')
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to save configuration'
@@ -102,15 +116,20 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
     }
   }
 
-  const cleanWhatsappDigits = whatsappNumber.replace(/[^0-9]/g, '')
+  const inputClass = cn(
+    'pl-10 rounded-xl transition-all',
+    !isEditing
+      ? 'bg-slate-100/80 border-slate-200 text-slate-700 cursor-not-allowed select-none'
+      : 'bg-white border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#6F2794]/20'
+  )
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Email */}
+        {/* Support Email */}
         <div>
           <label htmlFor="poc-email" className="block text-xs font-semibold text-foreground mb-1.5">
-            Official Support Email <span className="text-red-500">*</span>
+            Support Email <span className="text-red-500">*</span>
           </label>
           <div className="relative">
             <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
@@ -121,23 +140,19 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value)
-                setIsDirty(true)
                 if (errors.email) setErrors((prev) => ({ ...prev, email: '' }))
               }}
-              disabled={updateMutation.isPending}
-              className="pl-10 rounded-xl"
+              disabled={!isEditing || updateMutation.isPending}
+              className={inputClass}
             />
           </div>
           {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email}</p>}
-          <p className="text-[11px] text-foreground-muted mt-1">
-            Official support inbox for partner and driver inquiries.
-          </p>
         </div>
 
         {/* Primary Phone */}
         <div>
           <label htmlFor="poc-primary-phone" className="block text-xs font-semibold text-foreground mb-1.5">
-            Primary Hotline / Support Phone <span className="text-red-500">*</span>
+            Primary Phone <span className="text-red-500">*</span>
           </label>
           <div className="relative">
             <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
@@ -148,23 +163,19 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
               value={primaryPhone}
               onChange={(e) => {
                 setPrimaryPhone(e.target.value)
-                setIsDirty(true)
                 if (errors.primaryPhone) setErrors((prev) => ({ ...prev, primaryPhone: '' }))
               }}
-              disabled={updateMutation.isPending}
-              className="pl-10 rounded-xl"
+              disabled={!isEditing || updateMutation.isPending}
+              className={inputClass}
             />
           </div>
           {errors.primaryPhone && <p className="text-xs text-red-500 mt-1">{errors.primaryPhone}</p>}
-          <p className="text-[11px] text-foreground-muted mt-1">
-            Main helpline displayed in the driver and partner apps.
-          </p>
         </div>
 
         {/* Secondary Phone */}
         <div>
           <label htmlFor="poc-secondary-phone" className="block text-xs font-semibold text-foreground mb-1.5">
-            Secondary / Backup Phone (Optional)
+            Secondary Phone
           </label>
           <div className="relative">
             <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
@@ -175,25 +186,21 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
               value={secondaryPhone}
               onChange={(e) => {
                 setSecondaryPhone(e.target.value)
-                setIsDirty(true)
                 if (errors.secondaryPhone) setErrors((prev) => ({ ...prev, secondaryPhone: '' }))
               }}
-              disabled={updateMutation.isPending}
-              className="pl-10 rounded-xl"
+              disabled={!isEditing || updateMutation.isPending}
+              className={inputClass}
             />
           </div>
           {errors.secondaryPhone && (
             <p className="text-xs text-red-500 mt-1">{errors.secondaryPhone}</p>
           )}
-          <p className="text-[11px] text-foreground-muted mt-1">
-            Alternate operations landline or overflow contact.
-          </p>
         </div>
 
         {/* WhatsApp Number */}
         <div>
           <label htmlFor="poc-whatsapp" className="block text-xs font-semibold text-foreground mb-1.5">
-            Official WhatsApp Operations Number <span className="text-red-500">*</span>
+            WhatsApp Number <span className="text-red-500">*</span>
           </label>
           <div className="relative">
             <MessageSquare className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
@@ -204,36 +211,21 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
               value={whatsappNumber}
               onChange={(e) => {
                 setWhatsappNumber(e.target.value)
-                setIsDirty(true)
                 if (errors.whatsappNumber) setErrors((prev) => ({ ...prev, whatsappNumber: '' }))
               }}
-              disabled={updateMutation.isPending}
-              className="pl-10 rounded-xl"
+              disabled={!isEditing || updateMutation.isPending}
+              className={inputClass}
             />
           </div>
           {errors.whatsappNumber && (
             <p className="text-xs text-red-500 mt-1">{errors.whatsappNumber}</p>
           )}
-          <div className="flex items-center justify-between text-[11px] text-foreground-muted mt-1">
-            <span>Direct WhatsApp support for on-road drivers.</span>
-            {cleanWhatsappDigits.length >= 7 && (
-              <a
-                href={`https://wa.me/${cleanWhatsappDigits}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-primary hover:underline font-medium"
-              >
-                <ExternalLink className="w-3 h-3" />
-                Test Chat
-              </a>
-            )}
-          </div>
         </div>
 
         {/* Emergency Hotline */}
         <div>
           <label htmlFor="poc-emergency" className="block text-xs font-semibold text-foreground mb-1.5">
-            Emergency Hotline (Breakdowns & Safety)
+            Emergency Hotline
           </label>
           <div className="relative">
             <ShieldAlert className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
@@ -244,25 +236,21 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
               value={emergencyHotline}
               onChange={(e) => {
                 setEmergencyHotline(e.target.value)
-                setIsDirty(true)
                 if (errors.emergencyHotline) setErrors((prev) => ({ ...prev, emergencyHotline: '' }))
               }}
-              disabled={updateMutation.isPending}
-              className="pl-10 rounded-xl"
+              disabled={!isEditing || updateMutation.isPending}
+              className={inputClass}
             />
           </div>
           {errors.emergencyHotline && (
             <p className="text-xs text-red-500 mt-1">{errors.emergencyHotline}</p>
           )}
-          <p className="text-[11px] text-foreground-muted mt-1">
-            Dedicated 24/7 SOS escalation line for accidents or critical route emergencies.
-          </p>
         </div>
 
         {/* Support Hours */}
         <div>
           <label htmlFor="poc-hours" className="block text-xs font-semibold text-foreground mb-1.5">
-            Support Desk Hours
+            Support Hours
           </label>
           <div className="relative">
             <Clock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
@@ -272,47 +260,48 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
               value={supportHours}
               onChange={(e) => {
                 setSupportHours(e.target.value)
-                setIsDirty(true)
               }}
-              disabled={updateMutation.isPending}
-              className="pl-10 rounded-xl"
+              disabled={!isEditing || updateMutation.isPending}
+              className={inputClass}
             />
           </div>
-          <p className="text-[11px] text-foreground-muted mt-1">
-            Operational schedule displayed on corporate statements and partner apps.
-          </p>
         </div>
       </div>
 
-      {/* Footer info & buttons */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-5 border-t border-border">
-        <p className="text-xs text-foreground-muted">
-          {contact?.updatedAt
-            ? `Last updated: ${new Date(contact.updatedAt).toLocaleDateString()} at ${new Date(contact.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-            : 'Configure official support contact numbers'}
-        </p>
-
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+      {/* Footer Actions */}
+      <div className="flex items-center justify-end gap-3 pt-5 border-t border-border">
+        {isEditing ? (
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleCancel}
+              disabled={updateMutation.isPending}
+              className="rounded-xl px-4"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              loading={updateMutation.isPending}
+              className="rounded-xl font-semibold px-5"
+            >
+              <Save className="w-4 h-4 mr-1.5" />
+              Save Configuration
+            </Button>
+          </>
+        ) : (
           <Button
             type="button"
-            variant="secondary"
-            onClick={handleReset}
-            disabled={!isDirty || updateMutation.isPending}
-            className="rounded-xl"
-          >
-            <RotateCcw className="w-4 h-4 mr-1.5" />
-            Reset
-          </Button>
-          <Button
-            type="submit"
             variant="primary"
-            loading={updateMutation.isPending}
-            className="rounded-xl font-semibold"
+            onClick={() => setIsEditing(true)}
+            className="rounded-xl font-semibold px-5"
           >
-            <Save className="w-4 h-4 mr-1.5" />
-            Save Configuration
+            <Pencil className="w-4 h-4 mr-1.5" />
+            Edit Configuration
           </Button>
-        </div>
+        )}
       </div>
     </form>
   )

@@ -103,10 +103,23 @@ export const profileApi = {
 
   async getPointOfContact(): Promise<PointOfContactConfig> {
     try {
-      const res = await httpClient.get(PROFILE_ENDPOINTS.CONTACT)
+      let res
+      try {
+        res = await httpClient.get(PROFILE_ENDPOINTS.CONTACT)
+      } catch {
+        res = await httpClient.get(PROFILE_ENDPOINTS.LEGACY_CONTACT)
+      }
       const data = res.data?.data || res.data
-      if (data && data.email) {
-        localContact = { ...localContact, ...data }
+      if (data && (data.email || data.phone || data.primaryPhone)) {
+        localContact = {
+          ...localContact,
+          email: data.email || localContact.email,
+          primaryPhone: data.phone || data.primaryPhone || localContact.primaryPhone,
+          whatsappNumber: data.whatsapp || data.whatsappNumber || localContact.whatsappNumber,
+          secondaryPhone: data.secondaryPhone || localContact.secondaryPhone,
+          emergencyHotline: data.emergencyHotline || localContact.emergencyHotline,
+          supportHours: data.supportHours || localContact.supportHours,
+        }
         return localContact
       }
       return localContact
@@ -117,10 +130,26 @@ export const profileApi = {
 
   async updatePointOfContact(payload: UpdatePointOfContactPayload): Promise<PointOfContactConfig> {
     try {
-      const res = await httpClient.put(PROFILE_ENDPOINTS.CONTACT, payload)
+      let res
+      try {
+        res = await httpClient.put(PROFILE_ENDPOINTS.ADMIN_CONTACT, {
+          phone: payload.primaryPhone,
+          whatsapp: payload.whatsappNumber,
+          email: payload.email,
+        })
+      } catch {
+        res = await httpClient.put(PROFILE_ENDPOINTS.LEGACY_CONTACT, payload)
+      }
       const data = res.data?.data || res.data
-      if (data && data.email) {
-        localContact = { ...data, updatedAt: new Date().toISOString() }
+      if (data) {
+        localContact = {
+          ...localContact,
+          ...payload,
+          email: data.email || payload.email,
+          primaryPhone: data.phone || payload.primaryPhone,
+          whatsappNumber: data.whatsapp || payload.whatsappNumber,
+          updatedAt: new Date().toISOString(),
+        }
         return localContact
       }
     } catch (err) {

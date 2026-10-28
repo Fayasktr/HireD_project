@@ -24,7 +24,7 @@ export function createAdminProfileRouter(db: PrismaClient): Router {
       sendSuccess(res, { profile: format(admin) }, 'Profile retrieved successfully.', 200);
     } catch (error) { next(error); }
   });
-  router.put('/zone', validateBody(zoneSchema), async (req, res, next) => {
+  router.put('/zone', authenticateAdmin({ allowedRoles: ['SUPER_ADMIN'] }), validateBody(zoneSchema), async (req, res, next) => {
     try {
       const id = res.locals.user.id ?? res.locals.user.sub;
       const existing = await db.admin.findUnique({ where: { userId: id }, select: { userId: true } });
@@ -33,7 +33,7 @@ export function createAdminProfileRouter(db: PrismaClient): Router {
       sendSuccess(res, { profile: format(admin) }, 'Zone saved successfully.', 200);
     } catch (error) { next(error); }
   });
-  router.patch('/zone/status', validateBody(zoneStatusSchema), async (req, res, next) => {
+  router.patch('/zone/status', authenticateAdmin({ allowedRoles: ['SUPER_ADMIN'] }), validateBody(zoneStatusSchema), async (req, res, next) => {
     try {
       const id = res.locals.user.id ?? res.locals.user.sub;
       const existing = await db.admin.findUnique({ where: { userId: id }, select: { userId: true } });
@@ -42,7 +42,7 @@ export function createAdminProfileRouter(db: PrismaClient): Router {
       sendSuccess(res, { profile: format(admin) }, 'Zone status updated successfully.', 200);
     } catch (error) { next(error); }
   });
-  router.patch('/contact', validateBody(contactUpdateSchema), async (req, res, next) => {
+  router.patch('/contact', authenticateAdmin({ allowedRoles: ['SUPER_ADMIN'] }), validateBody(contactUpdateSchema), async (req, res, next) => {
     try {
       const id = res.locals.user.id ?? res.locals.user.sub;
       const existing = await db.admin.findUnique({ where: { userId: id }, select: { userId: true } });

@@ -1,6 +1,6 @@
 # Admin profile API
 
-The profile belongs to the authenticated admin. All endpoints require an admin access token in the `Authorization: Bearer <access-token>` header. The profile is selected from the token; clients cannot request or update another admin's profile.
+The profile belongs to the authenticated admin. All endpoints require an admin access token in the `Authorization: Bearer <access-token>` header. The profile is selected from the token; clients cannot request or update another admin's profile. GET is available to authenticated admins; saving a zone and both PATCH endpoints require the SUPER_ADMIN role.
 
 ## Get profile
 

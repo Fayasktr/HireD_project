@@ -159,15 +159,15 @@ export function LoginPage() {
   const isPending = loginMutation.isPending || isBotPending
 
   return (
-    <div className="min-h-screen w-full bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col justify-between font-sans relative overflow-x-hidden">
+    <div className="min-h-screen w-full bg-slate-50 text-slate-900 flex flex-col justify-between font-sans relative overflow-x-hidden">
       {/* Background ambient lighting accents */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <div className="absolute -top-32 -left-32 w-[500px] h-[500px] rounded-full bg-primary/10 blur-[120px] dark:bg-primary/20" />
-        <div className="absolute top-1/3 -right-32 w-[450px] h-[450px] rounded-full bg-indigo-500/10 blur-[100px] dark:bg-indigo-500/15" />
-        <div className="absolute -bottom-32 left-1/4 w-[500px] h-[500px] rounded-full bg-blue-500/10 blur-[120px] dark:bg-blue-500/15" />
+        <div className="absolute -top-32 -left-32 w-[500px] h-[500px] rounded-full bg-primary/10 blur-[120px]" />
+        <div className="absolute top-1/3 -right-32 w-[450px] h-[450px] rounded-full bg-indigo-500/10 blur-[100px]" />
+        <div className="absolute -bottom-32 left-1/4 w-[500px] h-[500px] rounded-full bg-blue-500/10 blur-[120px]" />
       </div>
 
       {/* Main Content Container */}
@@ -180,67 +180,67 @@ export function LoginPage() {
               {/* Top Operational Pill */}
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold uppercase tracking-wider mb-6 shadow-2xs">
                 <ShieldCheck className="w-4 h-4 text-primary" />
-                <span>HireD Operations Command</span>
+                <span>HireD Admin Portal</span>
               </div>
 
-              {/* Punchy Headline */}
-              <h1 className="text-4xl xl:text-5xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-[1.18]">
-                Powering smarter <br />
+              {/* Punchy Headline in Simple Basic English */}
+              <h1 className="text-4xl xl:text-5xl font-extrabold text-slate-900 tracking-tight leading-[1.18]">
+                Manage trips, drivers, <br />
                 <span className="text-primary bg-gradient-to-r from-primary via-purple-600 to-indigo-600 bg-clip-text text-transparent">
-                  fleet & driver operations
-                </span> together.
+                  and billing
+                </span> in one place.
               </h1>
 
-              <p className="text-base text-slate-600 dark:text-slate-300 mt-4 max-w-xl leading-relaxed">
-                Centralized command tower to coordinate real-time dispatches, monitor on-road driver telemetry, audit corporate B2B statements, and resolve road concerns seamlessly.
+              <p className="text-base text-slate-600 mt-4 max-w-xl leading-relaxed">
+                Track active trips in real time, help drivers with road issues, and handle company invoices easily.
               </p>
             </div>
 
-            {/* Feature Highlights: Clean circular badge rows (like B2B portal) */}
+            {/* Feature Highlights in Simple Basic English */}
             <div className="space-y-4 pt-1 max-w-lg">
               <div className="flex items-center gap-4 group">
                 <div className="w-11 h-11 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-primary flex items-center justify-center shrink-0 shadow-2xs transition-transform group-hover:scale-105">
                   <Radio className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Real-Time Fleet Visibility</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Live GPS tracking, route updates, and instant emergency resolution.</p>
+                  <h3 className="text-sm font-bold text-slate-900">Live Trip Tracking</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">See active trips on the road and help drivers when issues arise.</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-4 group">
-                <div className="w-11 h-11 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 shadow-2xs transition-transform group-hover:scale-105">
+                <div className="w-11 h-11 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-600 flex items-center justify-center shrink-0 shadow-2xs transition-transform group-hover:scale-105">
                   <FileSpreadsheet className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">B2B Billing & Settlements</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Automated monthly corporate invoices and driver wallet ledgers.</p>
+                  <h3 className="text-sm font-bold text-slate-900">Invoices & Payouts</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Check monthly bills for companies and driver earnings.</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-4 group">
-                <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-2xs transition-transform group-hover:scale-105">
+                <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 flex items-center justify-center shrink-0 shadow-2xs transition-transform group-hover:scale-105">
                   <Shield className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Secure & Reliable</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Role-based access, Argon2id security, and complete audit logging.</p>
+                  <h3 className="text-sm font-bold text-slate-900">Safe & Secure</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Protected access for authorized staff only.</p>
                 </div>
               </div>
             </div>
 
             {/* Bottom Status Indicator */}
             <div className="pt-2">
-              <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 text-xs font-medium shadow-2xs">
+              <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600 text-xs font-medium shadow-2xs">
                 <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                <span>All dispatch & operations systems nominal</span>
+                <span>All systems running normally</span>
               </div>
             </div>
           </div>
 
-          {/* Right Column: High-Polished Sign-In Card */}
+          {/* Right Column: High-Polished Sign-In Card (Always Light Mode) */}
           <div className="w-full lg:col-span-5 flex justify-center lg:justify-end">
-            <div className="w-full max-w-[430px] bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-[0_20px_50px_rgba(15,23,42,0.08)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.4)] p-7 sm:p-9 relative z-10 transition-shadow">
+            <div className="w-full max-w-[430px] bg-white rounded-3xl border border-slate-200/90 shadow-[0_20px_50px_rgba(15,23,42,0.06)] p-7 sm:p-9 relative z-10 transition-shadow">
               
               {/* Card Header */}
               <div className="text-left mb-7">
@@ -250,11 +250,11 @@ export function LoginPage() {
                     OPS
                   </span>
                 </div>
-                <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 dark:text-white tracking-tight">
+                <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight">
                   Admin Sign In
                 </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
-                  Enter your credentials to access the operations console.
+                <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                  Enter your email and password to sign in.
                 </p>
               </div>
 
@@ -308,7 +308,7 @@ export function LoginPage() {
                   <div className="flex items-center justify-between mb-1.5">
                     <label
                       htmlFor="login-password-input"
-                      className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300"
+                      className="block text-xs font-semibold uppercase tracking-wider text-slate-600"
                     >
                       Password
                     </label>
@@ -333,7 +333,7 @@ export function LoginPage() {
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-1"
+                        className="text-slate-400 hover:text-slate-600 cursor-pointer p-1"
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
                       >
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -364,10 +364,10 @@ export function LoginPage() {
                 </Button>
               </form>
 
-              {/* Bottom Security Assurance */}
-              <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500 mt-6 pt-5 border-t border-slate-100 dark:border-slate-800">
+              {/* Bottom Security Assurance in Simple Basic English */}
+              <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 mt-6 pt-5 border-t border-slate-100">
                 <ShieldCheck className="w-3.5 h-3.5 text-primary" />
-                <span>Authorized personnel only • 256-bit encryption</span>
+                <span>Authorized staff only • Secure login</span>
               </div>
             </div>
           </div>
@@ -376,7 +376,7 @@ export function LoginPage() {
       </main>
 
       {/* Footer */}
-      <footer className="py-4 text-center text-xs text-slate-400 dark:text-slate-500 relative z-10">
+      <footer className="py-4 text-center text-xs text-slate-400 relative z-10">
         &copy; {new Date().getFullYear()} HireD Logistics. All rights reserved.
       </footer>
     </div>

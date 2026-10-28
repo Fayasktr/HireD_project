@@ -105,15 +105,15 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
   const cleanWhatsappDigits = whatsappNumber.replace(/[^0-9]/g, '')
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-5">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+    <form onSubmit={handleSubmit} noValidate className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Email */}
         <div>
-          <label htmlFor="poc-email" className="block text-xs font-semibold text-foreground mb-1">
+          <label htmlFor="poc-email" className="block text-xs font-semibold text-foreground mb-1.5">
             Official Support Email <span className="text-red-500">*</span>
           </label>
           <div className="relative">
-            <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
+            <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
             <Input
               id="poc-email"
               type="email"
@@ -125,22 +125,22 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
                 if (errors.email) setErrors((prev) => ({ ...prev, email: '' }))
               }}
               disabled={updateMutation.isPending}
-              className="pl-9"
+              className="pl-10 rounded-xl"
             />
           </div>
           {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email}</p>}
           <p className="text-[11px] text-foreground-muted mt-1">
-            Incoming corporate support tickets and invoice inquiries will route to this inbox.
+            Official support inbox for partner and driver inquiries.
           </p>
         </div>
 
         {/* Primary Phone */}
         <div>
-          <label htmlFor="poc-primary-phone" className="block text-xs font-semibold text-foreground mb-1">
+          <label htmlFor="poc-primary-phone" className="block text-xs font-semibold text-foreground mb-1.5">
             Primary Hotline / Support Phone <span className="text-red-500">*</span>
           </label>
           <div className="relative">
-            <Phone className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
+            <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
             <Input
               id="poc-primary-phone"
               type="tel"
@@ -152,22 +152,22 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
                 if (errors.primaryPhone) setErrors((prev) => ({ ...prev, primaryPhone: '' }))
               }}
               disabled={updateMutation.isPending}
-              className="pl-9"
+              className="pl-10 rounded-xl"
             />
           </div>
           {errors.primaryPhone && <p className="text-xs text-red-500 mt-1">{errors.primaryPhone}</p>}
           <p className="text-[11px] text-foreground-muted mt-1">
-            Displayed in Driver mobile app Help & Support screen for click-to-dial.
+            Main helpline displayed in the driver and partner apps.
           </p>
         </div>
 
         {/* Secondary Phone */}
         <div>
-          <label htmlFor="poc-secondary-phone" className="block text-xs font-semibold text-foreground mb-1">
-            Secondary / Operations Phone (Optional)
+          <label htmlFor="poc-secondary-phone" className="block text-xs font-semibold text-foreground mb-1.5">
+            Secondary / Backup Phone (Optional)
           </label>
           <div className="relative">
-            <Phone className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
+            <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
             <Input
               id="poc-secondary-phone"
               type="tel"
@@ -179,24 +179,24 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
                 if (errors.secondaryPhone) setErrors((prev) => ({ ...prev, secondaryPhone: '' }))
               }}
               disabled={updateMutation.isPending}
-              className="pl-9"
+              className="pl-10 rounded-xl"
             />
           </div>
           {errors.secondaryPhone && (
             <p className="text-xs text-red-500 mt-1">{errors.secondaryPhone}</p>
           )}
           <p className="text-[11px] text-foreground-muted mt-1">
-            Alternate landline or regional dispatch desk number.
+            Alternate operations landline or overflow contact.
           </p>
         </div>
 
         {/* WhatsApp Number */}
         <div>
-          <label htmlFor="poc-whatsapp" className="block text-xs font-semibold text-foreground mb-1">
+          <label htmlFor="poc-whatsapp" className="block text-xs font-semibold text-foreground mb-1.5">
             Official WhatsApp Operations Number <span className="text-red-500">*</span>
           </label>
           <div className="relative">
-            <MessageSquare className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
+            <MessageSquare className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
             <Input
               id="poc-whatsapp"
               type="tel"
@@ -208,14 +208,14 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
                 if (errors.whatsappNumber) setErrors((prev) => ({ ...prev, whatsappNumber: '' }))
               }}
               disabled={updateMutation.isPending}
-              className="pl-9"
+              className="pl-10 rounded-xl"
             />
           </div>
           {errors.whatsappNumber && (
             <p className="text-xs text-red-500 mt-1">{errors.whatsappNumber}</p>
           )}
           <div className="flex items-center justify-between text-[11px] text-foreground-muted mt-1">
-            <span>Used by drivers and partners for live WhatsApp support.</span>
+            <span>Direct WhatsApp support for on-road drivers.</span>
             {cleanWhatsappDigits.length >= 7 && (
               <a
                 href={`https://wa.me/${cleanWhatsappDigits}`}
@@ -224,7 +224,7 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
                 className="inline-flex items-center gap-1 text-primary hover:underline font-medium"
               >
                 <ExternalLink className="w-3 h-3" />
-                Test WhatsApp Link
+                Test Chat
               </a>
             )}
           </div>
@@ -232,11 +232,11 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
 
         {/* Emergency Hotline */}
         <div>
-          <label htmlFor="poc-emergency" className="block text-xs font-semibold text-foreground mb-1">
-            Emergency On-Call Hotline (SOS Escalations)
+          <label htmlFor="poc-emergency" className="block text-xs font-semibold text-foreground mb-1.5">
+            Emergency Hotline (Breakdowns & Safety)
           </label>
           <div className="relative">
-            <ShieldAlert className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
+            <ShieldAlert className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
             <Input
               id="poc-emergency"
               type="tel"
@@ -248,24 +248,24 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
                 if (errors.emergencyHotline) setErrors((prev) => ({ ...prev, emergencyHotline: '' }))
               }}
               disabled={updateMutation.isPending}
-              className="pl-9"
+              className="pl-10 rounded-xl"
             />
           </div>
           {errors.emergencyHotline && (
             <p className="text-xs text-red-500 mt-1">{errors.emergencyHotline}</p>
           )}
           <p className="text-[11px] text-foreground-muted mt-1">
-            Dedicated emergency support number for active transit accidents or breakdowns.
+            Dedicated 24/7 SOS escalation line for accidents or critical route emergencies.
           </p>
         </div>
 
         {/* Support Hours */}
         <div>
-          <label htmlFor="poc-hours" className="block text-xs font-semibold text-foreground mb-1">
-            Operational Desk Coverage Hours
+          <label htmlFor="poc-hours" className="block text-xs font-semibold text-foreground mb-1.5">
+            Support Desk Hours
           </label>
           <div className="relative">
-            <Clock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
+            <Clock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
             <Input
               id="poc-hours"
               placeholder="e.g. 24/7 Dedicated Ops Desk"
@@ -275,21 +275,21 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
                 setIsDirty(true)
               }}
               disabled={updateMutation.isPending}
-              className="pl-9"
+              className="pl-10 rounded-xl"
             />
           </div>
           <p className="text-[11px] text-foreground-muted mt-1">
-            Standard operating availability displayed on invoices and partner portal.
+            Operational schedule displayed on corporate statements and partner apps.
           </p>
         </div>
       </div>
 
       {/* Footer info & buttons */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-border">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-5 border-t border-border">
         <p className="text-xs text-foreground-muted">
           {contact?.updatedAt
-            ? `Last updated on ${new Date(contact.updatedAt).toLocaleDateString()} at ${new Date(contact.updatedAt).toLocaleTimeString()}`
-            : 'Configure official contact credentials'}
+            ? `Last updated: ${new Date(contact.updatedAt).toLocaleDateString()} at ${new Date(contact.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+            : 'Configure official support contact numbers'}
         </p>
 
         <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
@@ -298,6 +298,7 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
             variant="secondary"
             onClick={handleReset}
             disabled={!isDirty || updateMutation.isPending}
+            className="rounded-xl"
           >
             <RotateCcw className="w-4 h-4 mr-1.5" />
             Reset
@@ -306,6 +307,7 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
             type="submit"
             variant="primary"
             loading={updateMutation.isPending}
+            className="rounded-xl font-semibold"
           >
             <Save className="w-4 h-4 mr-1.5" />
             Save Configuration
@@ -320,15 +322,15 @@ export const PointOfContactForm: React.FC = () => {
   const { data: contact, isLoading } = usePointOfContactQuery()
 
   return (
-    <div className="bg-surface border border-border rounded-2xl p-6 shadow-sm space-y-5">
+    <div className="bg-surface border border-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
       <div>
         <div className="flex items-center gap-2">
-          <h2 className="text-base font-bold text-foreground">
+          <h2 className="text-lg font-bold text-foreground">
             HireD Point of Contact Configuration
           </h2>
         </div>
-        <p className="text-xs text-foreground-muted mt-0.5">
-          Configure official company communication channels for drivers, corporate partners, and customer support desks.
+        <p className="text-xs text-foreground-muted mt-1">
+          Official communication channels shown to drivers and corporate partners for live dispatch and help.
         </p>
       </div>
 

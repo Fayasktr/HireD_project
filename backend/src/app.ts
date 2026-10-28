@@ -9,6 +9,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { env } from './config/env.config.js';
 import { prismaService } from './shared/database/prisma.js';
+import { createAdminProfileRouter } from './modules/admin-profile/index.js';
 import { requestLoggerMiddleware } from './shared/middleware/request.logger.middleware.js';
 import { errorHandlerMiddleware } from './shared/middleware/error.handler.middleware.js';
 import { createAuthModule, AuthModule } from './modules/auth/index.js';
@@ -192,6 +193,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   const authModule = customModules.customAuthModule ?? createAuthModule();
   app.use('/api/v1/auth', authModule.router);
   app.use('/api/v1/admin/auth', authModule.adminRouter);
+  app.use('/api/v1/admin/profile', createAdminProfileRouter(prismaService.client));
 
   // Fallback 404 Handler for Unmounted Routes
   app.use((req: Request, res: Response) => {

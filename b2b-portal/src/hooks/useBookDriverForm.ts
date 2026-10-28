@@ -19,6 +19,7 @@ import {
   getCompanyVehiclesApi,
   mapBackendVehicleToCompanyVehicle,
 } from '../services/vehicleService';
+import { calculateDistanceAndEta } from '../utils/distanceUtils';
 import type { CompanyVehicle } from '../types/vehicle';
 import {
   type VehicleCategory,
@@ -268,6 +269,8 @@ export function useBookDriverForm() {
 
     setIsSubmitting(true);
     try {
+      const { distanceKm, etaMinutes } = calculateDistanceAndEta(pickupCoords, destinationCoords);
+
       const draftPayload: SaveDraftPayload = {
         tripType: 'POINT_TO_POINT',
         pickupAddress: pickupLocation.trim(),
@@ -276,6 +279,8 @@ export function useBookDriverForm() {
         dropAddress: destinationLocation.trim(),
         dropLatitude: destinationCoords?.lat ?? 13.1986,
         dropLongitude: destinationCoords?.lng ?? 77.7066,
+        distance: distanceKm,
+        eta: etaMinutes,
         date: pickupDate.trim(),
         time: pickupTime.trim(),
         vehicleId: selectedVehicleId,
@@ -315,6 +320,8 @@ export function useBookDriverForm() {
     setIsSubmitting(true);
 
     try {
+      const { distanceKm, etaMinutes } = calculateDistanceAndEta(pickupCoords, destinationCoords);
+
       const payload: CreateTripRequestPayload = {
         tripType: 'POINT_TO_POINT',
         pickupAddress: pickupLocation.trim(),
@@ -323,6 +330,8 @@ export function useBookDriverForm() {
         dropAddress: destinationLocation.trim(),
         dropLatitude: destinationCoords?.lat ?? 13.1986,
         dropLongitude: destinationCoords?.lng ?? 77.7066,
+        distance: distanceKm,
+        eta: etaMinutes,
         date: pickupDate.trim(),
         time: pickupTime.trim(),
         vehicleId: selectedVehicleId,

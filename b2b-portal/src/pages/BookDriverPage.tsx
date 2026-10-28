@@ -25,6 +25,7 @@ import { toast } from '../store/useToastStore';
 import { useDashboardCountsActions } from '../hooks/useDashboardCounts';
 import { addTripRequestToCache, updateTripRequestInCache } from '../hooks/useTripRequests';
 import { resolveCompanyName } from '../utils/companyName';
+import { calculateDistanceAndEta } from '../utils/distanceUtils';
 import { useLogout } from '../hooks/useLogout';
 
 // Shell Navigation Components
@@ -439,6 +440,8 @@ export const BookDriverPage: React.FC = () => {
 
     setIsSubmitting(true);
     try {
+      const { distanceKm, etaMinutes } = calculateDistanceAndEta(pickupCoords, destinationCoords);
+
       const draftPayload: SaveDraftPayload = {
         tripType: 'POINT_TO_POINT',
         pickupAddress: pickupLocation.trim(),
@@ -447,6 +450,8 @@ export const BookDriverPage: React.FC = () => {
         dropAddress: destinationLocation.trim(),
         dropLatitude: destinationCoords?.lat ?? 13.1986,
         dropLongitude: destinationCoords?.lng ?? 77.7066,
+        distance: distanceKm,
+        eta: etaMinutes,
         date: pickupDate.trim(),
         time: pickupTime.trim(),
         vehicleId,
@@ -568,6 +573,8 @@ export const BookDriverPage: React.FC = () => {
     setIsSubmitting(true);
 
     try {
+      const { distanceKm, etaMinutes } = calculateDistanceAndEta(pickupCoords, destinationCoords);
+
       const payload: CreateTripRequestPayload = {
         tripType: 'POINT_TO_POINT',
         pickupAddress: pickupLocation.trim(),
@@ -576,6 +583,8 @@ export const BookDriverPage: React.FC = () => {
         dropAddress: destinationLocation.trim(),
         dropLatitude: destinationCoords?.lat ?? 13.1986,
         dropLongitude: destinationCoords?.lng ?? 77.7066,
+        distance: distanceKm,
+        eta: etaMinutes,
         date: pickupDate.trim(),
         time: pickupTime.trim(),
         vehicleId,

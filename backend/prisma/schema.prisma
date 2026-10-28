@@ -250,12 +250,10 @@ model Admin {
   contactPhone String? @map("contact_phone") @db.VarChar(30)
   whatsappOperationsNumber String? @map("whatsapp_operations_number") @db.VarChar(30)
   emergencyNumber String? @map("emergency_number") @db.VarChar(30)
-  zoneAddress String? @map("zone_address")
-  zonePhone String? @map("zone_phone") @db.VarChar(30)
-  zoneStatus AdminZoneStatus? @map("zone_status")
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  zones                   AdminZone[]
   user                    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   firstApprovedStatements Statement[]         @relation("StatementFirstApprover")
   createdStatements       Statement[]         @relation("StatementCreator")
@@ -269,6 +267,19 @@ model Admin {
 
   @@index([role])
   @@map("admins")
+}
+
+model AdminZone {
+  id String @id @default(uuid()) @db.Uuid
+  adminId String @map("admin_id") @db.Uuid
+  name String? @db.VarChar(150)
+  address String?
+  phone String? @db.VarChar(30)
+  status AdminZoneStatus?
+  admin Admin @relation(fields: [adminId], references: [userId], onDelete: Cascade)
+
+  @@index([adminId])
+  @@map("admin_zones")
 }
 
 model AdminStatusAudit {

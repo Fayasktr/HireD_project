@@ -24,6 +24,8 @@ export interface CommissionConfig {
 export interface Company {
   id: string
   name: string
+  companyName?: string
+  city?: string
   gstin: string
   billingAddress: string
   status: CompanyStatus
@@ -91,5 +93,54 @@ export interface CompanyListResponse {
     activeCompanies: number
     suspendedCompanies: number
     avgDriverSplit: number
+  }
+}
+
+export interface CompanyVehicle {
+  name: string
+  number: string
+}
+
+export interface CompanyPayoutSplit {
+  driverPercent: number
+  companyPercent: number
+}
+
+export interface CompanyDetails {
+  id: string
+  companyName: string
+  contactPerson: string
+  contactEmail: string
+  contactPhone: string
+  address: string
+  notes: string | null
+  driverSplitPercent: number
+  companySplitPercent: number
+  isActive: boolean
+  createdAt: string
+  updatedAt?: string
+  billingAddress: string
+  contactName: string
+  contactNumber: string
+  payoutSplit: CompanyPayoutSplit
+  totalOrders: number
+  completedOrders: number
+  rejectedOrders: number
+  cancelledOrders: number
+  totalTripAmount: number
+  averageTripAmount: number | null
+  vehicles: CompanyVehicle[]
+}
+
+export interface CompanyDetailsResponse {
+  success: boolean
+  statusCode: number
+  message: string
+  data: {
+    company: CompanyDetails
+  }
+  meta?: {
+    timestamp?: string
+    requestId?: string
   }
 }

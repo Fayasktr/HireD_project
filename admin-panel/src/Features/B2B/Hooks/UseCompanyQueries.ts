@@ -14,6 +14,7 @@ export const COMPANY_QUERY_KEYS = {
   list: (params?: CompanyListParams) => [...COMPANY_QUERY_KEYS.lists(), params] as const,
   details: () => [...COMPANY_QUERY_KEYS.all, 'detail'] as const,
   detail: (id: string) => [...COMPANY_QUERY_KEYS.details(), id] as const,
+  overviewDetails: (id: string) => [...COMPANY_QUERY_KEYS.all, 'overview-details', id] as const,
 }
 
 export function useCompanies(params?: CompanyListParams) {
@@ -28,6 +29,14 @@ export function useCompany(id: string) {
   return useQuery({
     queryKey: COMPANY_QUERY_KEYS.detail(id),
     queryFn: () => companyApi.getCompanyById(id),
+    enabled: Boolean(id),
+  })
+}
+
+export function useCompanyDetails(id: string | null) {
+  return useQuery({
+    queryKey: COMPANY_QUERY_KEYS.overviewDetails(id || ''),
+    queryFn: () => (id ? companyApi.getCompanyDetails(id) : null),
     enabled: Boolean(id),
   })
 }

@@ -31,6 +31,9 @@ export function useOrders(params?: OrderListParams) {
     queryKey: ORDER_QUERY_KEYS.list(params),
     queryFn: () => orderApi.getOrders(params),
     placeholderData: (previousData) => previousData,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })
 }
 

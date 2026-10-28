@@ -3,6 +3,7 @@ import { toApiError } from '@/Lib/Http/Errors'
 import { ORDER_ENDPOINTS } from '@/Features/Orders/Api/Endpoints'
 import type {
   Order,
+  OrderVehicle,
   DriverSuggestion,
   OrderListParams,
   OrderListResponse,
@@ -41,6 +42,13 @@ interface RawOrderDto {
   dropLongitude?: number
   vehicleNeeded?: string
   vehicleNumber?: string | null
+  makeAndModel?: string | null
+  vehicle?: {
+    vehicleType?: string | null
+    fuelType?: string | null
+    vehicleNumber?: string | null
+    makeAndModel?: string | null
+  } | null
   gearType?: 'AUTOMATIC' | 'MANUAL' | string | null
   fuelType?: 'ELECTRIC' | 'FUEL' | string | null
   automatic?: boolean
@@ -105,6 +113,24 @@ function calculateSummary(orders: Order[]) {
 }
 
 function mapRawOrder(raw: RawOrderDto): Order {
+  const vehicleObj: OrderVehicle | null = raw.vehicle
+    ? {
+        vehicleType: raw.vehicle.vehicleType || null,
+        fuelType: raw.vehicle.fuelType || null,
+        vehicleNumber: raw.vehicle.vehicleNumber || null,
+        makeAndModel: raw.vehicle.makeAndModel || null,
+      }
+    : null
+
+  const vehicleNumber = vehicleObj?.vehicleNumber || raw.vehicleNumber || null
+  const makeAndModel = vehicleObj?.makeAndModel || raw.makeAndModel || null
+  const fuelType = (vehicleObj?.fuelType || raw.fuelType) as Order['fuelType']
+  const isElectric = Boolean(
+    raw.isElectric !== undefined && raw.isElectric !== null
+      ? raw.isElectric
+      : raw.fuelType === 'ELECTRIC' || vehicleObj?.fuelType?.toUpperCase() === 'ELECTRIC'
+  )
+
   return {
     id: String(raw.id ?? ''),
     orderCode: String(raw.code || raw.orderCode || ''),
@@ -118,12 +144,14 @@ function mapRawOrder(raw: RawOrderDto): Order {
     dropAddress: raw.dropAddress || '',
     dropLatitude: Number(raw.dropLatitude || 0),
     dropLongitude: Number(raw.dropLongitude || 0),
+    vehicle: vehicleObj,
     vehicleNeeded: raw.vehicleNeeded || '—',
-    vehicleNumber: raw.vehicleNumber ?? null,
+    vehicleNumber,
+    makeAndModel,
     gearType: raw.gearType as Order['gearType'],
-    fuelType: raw.fuelType as Order['fuelType'],
+    fuelType,
     automatic: Boolean(raw.automatic ?? (raw.gearType === 'AUTOMATIC')),
-    isElectric: Boolean(raw.isElectric ?? (raw.fuelType === 'ELECTRIC')),
+    isElectric,
     goodsType: raw.goodsType || '',
     cargoWeightKg: raw.cargoWeightKg != null ? Number(raw.cargoWeightKg) : 0,
     distanceKm: raw.distanceKm != null ? Number(raw.distanceKm) : 0,
@@ -163,7 +191,7 @@ export const orderApi = {
 
       const pagination = data?.pagination || {
         page: params?.page || 1,
-        limit: params?.limit || (items.length || 15),
+        limit: params?.limit || (items.length || 10),
         total: data?.total ?? items.length,
         totalPages: data?.totalPages ?? 1,
       }
@@ -392,7 +420,7 @@ export const orderApi = {
 
   getSuggestedDrivers: async (): Promise<DriverSuggestion[]> => {
     try {
-      const res = await httpClient.get('/api/v1/admin/drivers', { params: { status: 'ACTIVE', limit: 100 } })
+      const res = await httpClient.get('/api/v1/admin/drivers', { params: { status: 'ACTIVE', limit: 10 } })
       const data = res.data?.data || res.data
       const rawDrivers = data?.drivers || data?.items || (Array.isArray(data) ? data : [])
       return rawDrivers.map((drv: RawDriverDto) => ({

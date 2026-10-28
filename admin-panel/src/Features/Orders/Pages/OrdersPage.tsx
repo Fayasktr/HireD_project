@@ -1,32 +1,52 @@
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import {
-  Search,
   ChevronLeft,
   ChevronRight,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
-import { Input } from '@/Components/Ui/Input'
-import { OrdersMetricsCards } from '@/Features/Orders/Components/OrdersMetricsCards'
 import { OrderTrendsGraph } from '@/Features/Orders/Components/OrderTrendsGraph'
 import { OrdersTable } from '@/Features/Orders/Components/OrdersTable'
 import { OrderDetailDrawer } from '@/Features/Orders/Components/OrderDetailDrawer'
+import { OrderFilterDrawer } from '@/Features/Orders/Components/OrderFilterDrawer'
 import { AcceptOrderModal } from '@/Features/Orders/Components/AcceptOrderModal'
 import { RejectOrderModal } from '@/Features/Orders/Components/RejectOrderModal'
 import { DispatchDriverModal } from '@/Features/Orders/Components/DispatchDriverModal'
 import { ReassignDriverModal } from '@/Features/Orders/Components/ReassignDriverModal'
 import { EditManualOrderModal } from '@/Features/Orders/Components/EditManualOrderModal'
 import { useOrders } from '@/Features/Orders/Hooks/UseOrderQueries'
+import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
-import type { Order, OrderStatus, DriverSuggestion } from '@/Features/Orders/Types'
+import type { Order, DriverSuggestion, OrderFilterValues } from '@/Features/Orders/Types'
+
+function formatStatusBadge(status?: string): string {
+  switch (status) {
+    case 'RECEIVED':
+      return 'New'
+    case 'ACCEPTED':
+      return 'Confirmed'
+    case 'ASSIGNED':
+      return 'Assigned'
+    case 'REJECTED':
+      return 'Declined'
+    case 'CANCELLED':
+      return 'Cancelled'
+    default:
+      return status || 'All'
+  }
+}
 
 export const OrdersPage: React.FC = () => {
   const [page, setPage] = useState<number>(1)
-  const [search, setSearch] = useState<string>('')
-  const [statusFilter, setStatusFilter] = useState<'ALL_TRIAGE' | OrderStatus | undefined>(undefined)
+  const [filterValues, setFilterValues] = useState<OrderFilterValues>({
+    limit: 10,
+  })
 
   // Modal & Drawer states
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
   const [isDetailDrawerOpen, setIsDetailDrawerOpen] = useState<boolean>(false)
+  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState<boolean>(false)
   const [acceptingOrder, setAcceptingOrder] = useState<Order | null>(null)
   const [rejectingOrder, setRejectingOrder] = useState<Order | null>(null)
   const [dispatchingOrder, setDispatchingOrder] = useState<Order | null>(null)
@@ -34,21 +54,72 @@ export const OrdersPage: React.FC = () => {
   const [reassigningOrder, setReassigningOrder] = useState<Order | null>(null)
   const [editingOrder, setEditingOrder] = useState<Order | null>(null)
 
+  // Fetch companies to map company ID to company name on active filter tags
+  const { data: companiesData } = useCompanies({ limit: 10 })
+  const companiesMap = useMemo(() => {
+    const map: Record<string, string> = {}
+    if (companiesData?.items) {
+      companiesData.items.forEach((c) => {
+        if (c.id) {
+          map[c.id] = c.name || c.companyName || 'Company'
+        }
+      })
+    }
+    return map
+  }, [companiesData])
+
   const { data, isLoading, isError, error, refetch } = useOrders({
     page,
-    limit: 10,
-    status: statusFilter,
-    search: search.trim() || undefined,
+    limit: filterValues.limit || 10,
+    status: filterValues.status,
+    companyId: filterValues.companyId,
+    date: filterValues.date,
+    fromDate: filterValues.fromDate,
+    toDate: filterValues.toDate,
   })
 
   const orders = data?.items || []
   const pagination = data?.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 }
-  const summary = data?.summary || {
-    totalOrders: 0,
-    received: 0,
-    accepted: 0,
-    assigned: 0,
-    rejected: 0,
+
+  // Count active filters (excluding default limit = 10)
+  const activeFilterCount = useMemo(() => {
+    let count = 0
+    if (filterValues.companyId) count++
+    if (filterValues.date || filterValues.fromDate || filterValues.toDate) count++
+    if (filterValues.status) count++
+    if (filterValues.limit && filterValues.limit !== 10) count++
+    return count
+  }, [filterValues])
+
+  const hasActiveFilters = activeFilterCount > 0
+
+  const handleApplyFilters = (newFilters: OrderFilterValues) => {
+    setFilterValues(newFilters)
+    setPage(1)
+  }
+
+  const handleResetFilters = () => {
+    setFilterValues({ limit: 10 })
+    setPage(1)
+  }
+
+  const handleRemoveFilter = (
+    key: 'companyId' | 'dateRange' | 'date' | 'status' | 'limit'
+  ) => {
+    setFilterValues((prev) => {
+      const updated = { ...prev }
+      if (key === 'companyId') delete updated.companyId
+      if (key === 'dateRange') {
+        delete updated.fromDate
+        delete updated.toDate
+        delete updated.date
+      }
+      if (key === 'date') delete updated.date
+      if (key === 'status') delete updated.status
+      if (key === 'limit') updated.limit = 10
+      return updated
+    })
+    setPage(1)
   }
 
   const handleSelectOrder = (order: Order) => {
@@ -76,57 +147,168 @@ export const OrdersPage: React.FC = () => {
   return (
     <div className="space-y-6">
 
-      {/* Metrics Summary Cards */}
-      <OrdersMetricsCards summary={summary} />
-
       {/* Orders Intake & Fulfillment Trends Chart with Stats Cards */}
       <OrderTrendsGraph />
 
-      {/* Search & Filter Controls Card */}
-      <div className="bg-surface rounded-2xl border border-border p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xs">
-        {/* Search Input on the LEFT */}
-        <div className="relative w-full sm:w-80 shrink-0">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <Input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            placeholder="Search order, company, route..."
-            className="pl-10 text-xs"
-          />
+      {/* Order Listing Header & Filter Controls Card */}
+      <div className="bg-surface rounded-2xl border border-border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
+        {/* Order Listing Information on the LEFT */}
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-base font-bold text-text">
+              Orders Queue & Triage
+            </h2>
+            {pagination.total > 0 && (
+              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                {pagination.total} {pagination.total === 1 ? 'Order' : 'Orders'}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-text-muted mt-0.5">
+            Real-time corporate reservations, phone bookings, and active dispatch requests
+          </p>
         </div>
 
-        {/* Status Filter Tabs on the RIGHT */}
-        <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto justify-start sm:justify-end text-xs font-medium">
-          {[
-            { id: undefined, label: 'All' },
-            { id: 'RECEIVED' as OrderStatus, label: 'New' },
-            { id: 'ACCEPTED' as OrderStatus, label: 'Confirmed' },
-            { id: 'REJECTED' as OrderStatus, label: 'Declined' },
-          ].map((tab) => {
-            const isActive = statusFilter === tab.id
-            return (
-              <button
-                key={String(tab.id ?? 'ALL')}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(tab.id)
-                  setPage(1)
-                }}
-                className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
-                  isActive
-                    ? 'bg-primary text-white font-semibold shadow-xs'
-                    : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
+        {/* Filter Drawer Toggle Button on the RIGHT */}
+        <div className="flex items-center gap-2 self-end sm:self-auto">
+          <Button
+            type="button"
+            variant={hasActiveFilters ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={() => setIsFilterDrawerOpen(true)}
+            className="flex items-center gap-2 text-xs font-semibold shrink-0 cursor-pointer h-10 px-4 rounded-xl shadow-xs"
+            aria-label="Filters"
+            data-testid="open-filters-button"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Filters</span>
+            {activeFilterCount > 0 && (
+              <span
+                data-testid="active-filter-count-badge"
+                className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                  hasActiveFilters ? 'bg-white text-primary' : 'bg-primary text-white'
                 }`}
               >
-                {tab.label}
-              </button>
-            )
-          })}
+                {activeFilterCount}
+              </span>
+            )}
+          </Button>
         </div>
       </div>
+
+      {/* Active Filter Chips Bar */}
+      {hasActiveFilters && (
+        <div
+          data-testid="active-filters-bar"
+          className="bg-surface/80 rounded-xl border border-border p-3 flex flex-wrap items-center gap-2 text-xs -mt-3 shadow-2xs"
+        >
+          <span className="text-text-muted text-[11px] font-medium mr-1 flex items-center gap-1">
+            <SlidersHorizontal className="w-3 h-3 text-primary" /> Active filters:
+          </span>
+
+          {filterValues.companyId && (
+            <span
+              data-testid="active-filter-company"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-page border border-border text-text font-medium text-xs"
+            >
+              <span className="text-text-muted text-[11px]">Company:</span>
+              <span className="font-semibold">{companiesMap[filterValues.companyId] || 'Selected Company'}</span>
+              <button
+                type="button"
+                onClick={() => handleRemoveFilter('companyId')}
+                className="hover:text-rose-600 transition-colors cursor-pointer ml-0.5"
+                aria-label="Remove company filter"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </span>
+          )}
+
+          {(filterValues.fromDate || filterValues.toDate) && (
+            <span
+              data-testid="active-filter-date-range"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-page border border-border text-text font-medium text-xs"
+            >
+              <span className="text-text-muted text-[11px]">Date:</span>
+              <span className="font-semibold">
+                {filterValues.fromDate && filterValues.toDate
+                  ? `${filterValues.fromDate} to ${filterValues.toDate}`
+                  : filterValues.fromDate || filterValues.toDate}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleRemoveFilter('dateRange')}
+                className="hover:text-rose-600 transition-colors cursor-pointer ml-0.5"
+                aria-label="Remove date range filter"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </span>
+          )}
+
+          {filterValues.date && !filterValues.fromDate && !filterValues.toDate && (
+            <span
+              data-testid="active-filter-single-date"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-page border border-border text-text font-medium text-xs"
+            >
+              <span className="text-text-muted text-[11px]">Date:</span>
+              <span className="font-semibold">{filterValues.date}</span>
+              <button
+                type="button"
+                onClick={() => handleRemoveFilter('date')}
+                className="hover:text-rose-600 transition-colors cursor-pointer ml-0.5"
+                aria-label="Remove single date filter"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </span>
+          )}
+
+          {filterValues.status && (
+            <span
+              data-testid="active-filter-status"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-page border border-border text-text font-medium text-xs"
+            >
+              <span className="text-text-muted text-[11px]">Status:</span>
+              <span className="font-semibold">{formatStatusBadge(filterValues.status)}</span>
+              <button
+                type="button"
+                onClick={() => handleRemoveFilter('status')}
+                className="hover:text-rose-600 transition-colors cursor-pointer ml-0.5"
+                aria-label="Remove status filter"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </span>
+          )}
+
+          {filterValues.limit && filterValues.limit !== 10 && (
+            <span
+              data-testid="active-filter-limit"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-page border border-border text-text font-medium text-xs"
+            >
+              <span className="text-text-muted text-[11px]">Limit:</span>
+              <span className="font-semibold">{filterValues.limit} / page</span>
+              <button
+                type="button"
+                onClick={() => handleRemoveFilter('limit')}
+                className="hover:text-rose-600 transition-colors cursor-pointer ml-0.5"
+                aria-label="Remove limit filter"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={handleResetFilters}
+            className="text-[11px] text-primary hover:underline font-semibold ml-auto cursor-pointer"
+          >
+            Clear all filters
+          </button>
+        </div>
+      )}
 
       {isError && (
         <div className="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center">
@@ -193,6 +375,15 @@ export const OrdersPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Filter Options Drawer */}
+      <OrderFilterDrawer
+        isOpen={isFilterDrawerOpen}
+        onClose={() => setIsFilterDrawerOpen(false)}
+        filters={filterValues}
+        onApply={handleApplyFilters}
+        onReset={handleResetFilters}
+      />
 
       {/* Slide-over Inspection Drawer */}
       <OrderDetailDrawer

@@ -3,7 +3,7 @@ import { Clock, AlertCircle, UserCheck } from 'lucide-react'
 import type { DriverOnboardingSummary } from '../Types'
 
 interface DriverOnboardingMetricsCardsProps {
-  summary: DriverOnboardingSummary
+  summary?: Partial<DriverOnboardingSummary> | null
 }
 
 export const DriverOnboardingMetricsCards: React.FC<DriverOnboardingMetricsCardsProps> = ({ summary }) => {
@@ -11,7 +11,7 @@ export const DriverOnboardingMetricsCards: React.FC<DriverOnboardingMetricsCards
     {
       id: 'PENDING_REVIEW',
       label: 'Awaiting Verification',
-      count: summary.pendingReview,
+      count: summary?.pendingReview ?? 0,
       icon: Clock,
       color: 'amber',
       badge: 'Review Ready',
@@ -19,7 +19,7 @@ export const DriverOnboardingMetricsCards: React.FC<DriverOnboardingMetricsCards
     {
       id: 'CORRECTIONS',
       label: 'Action Required',
-      count: summary.correctionsNeeded,
+      count: summary?.correctionsNeeded ?? 0,
       icon: AlertCircle,
       color: 'rose',
       badge: 'Rejected Docs',
@@ -27,7 +27,7 @@ export const DriverOnboardingMetricsCards: React.FC<DriverOnboardingMetricsCards
     {
       id: 'ACTIVE',
       label: 'Activated Drivers',
-      count: summary.activatedCount,
+      count: summary?.activatedCount ?? 0,
       icon: UserCheck,
       color: 'emerald',
       badge: 'Onboarded',
@@ -65,7 +65,7 @@ export const DriverOnboardingMetricsCards: React.FC<DriverOnboardingMetricsCards
                 {card.label}
               </p>
               <p className="text-2xl font-bold text-text mt-1">
-                {card.count.toLocaleString()}
+                {(card.count ?? 0).toLocaleString()}
               </p>
             </div>
           </div>

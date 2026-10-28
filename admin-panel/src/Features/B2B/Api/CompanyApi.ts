@@ -3,6 +3,7 @@ import { toApiError } from '@/Lib/Http/Errors'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
 import type {
   Company,
+  CompanyDetails,
   CompanyListParams,
   CompanyListResponse,
   CreateCompanyPayload,
@@ -110,6 +111,62 @@ export const companyApi = {
       const res = await httpClient.get(COMPANY_ENDPOINTS.COMPANY(id))
       const rawData = res.data?.data?.company || res.data?.data || res.data
       return normalizeCompany(rawData)
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  getCompanyDetails: async (id: string): Promise<CompanyDetails> => {
+    try {
+      const res = await httpClient.get(COMPANY_ENDPOINTS.DETAILS(id))
+      const raw = res.data?.data?.company || res.data?.data || res.data
+      if (!raw) {
+        throw new Error('Failed to load company details')
+      }
+
+      const driverPct = Number(
+        raw.driverSplitPercent ?? raw.payoutSplit?.driverPercent ?? 0
+      )
+      const companyPct = Number(
+        raw.companySplitPercent ?? raw.payoutSplit?.companyPercent ?? 0
+      )
+
+      return {
+        id: String(raw.id || id),
+        companyName: String(raw.companyName || raw.name || ''),
+        contactPerson: String(raw.contactPerson || raw.contactName || raw.spoc?.name || ''),
+        contactEmail: String(raw.contactEmail || raw.spoc?.email || ''),
+        contactPhone: String(raw.contactPhone || raw.contactNumber || raw.spoc?.phone || ''),
+        address: String(raw.address || raw.billingAddress || ''),
+        notes: raw.notes ?? null,
+        driverSplitPercent: driverPct,
+        companySplitPercent: companyPct,
+        isActive: Boolean(raw.isActive ?? (raw.status !== 'SUSPENDED')),
+        createdAt: String(raw.createdAt || new Date().toISOString()),
+        updatedAt: raw.updatedAt ? String(raw.updatedAt) : undefined,
+        billingAddress: String(raw.billingAddress || raw.address || ''),
+        contactName: String(raw.contactName || raw.contactPerson || raw.spoc?.name || ''),
+        contactNumber: String(raw.contactNumber || raw.contactPhone || raw.spoc?.phone || ''),
+        payoutSplit: {
+          driverPercent: driverPct,
+          companyPercent: companyPct,
+        },
+        totalOrders: Number(raw.totalOrders ?? 0),
+        completedOrders: Number(raw.completedOrders ?? 0),
+        rejectedOrders: Number(raw.rejectedOrders ?? 0),
+        cancelledOrders: Number(raw.cancelledOrders ?? 0),
+        totalTripAmount: Number(raw.totalTripAmount ?? 0),
+        averageTripAmount:
+          raw.averageTripAmount !== null && raw.averageTripAmount !== undefined
+            ? Number(raw.averageTripAmount)
+            : null,
+        vehicles: Array.isArray(raw.vehicles)
+          ? raw.vehicles.map((v: Record<string, unknown>) => ({
+              name: String(v.name || v.makeAndModel || 'Vehicle'),
+              number: String(v.number || v.vehicleNumber || v.plateNumber || '—'),
+            }))
+          : [],
+      }
     } catch (err) {
       throw toApiError(err)
     }

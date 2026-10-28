@@ -41,7 +41,7 @@ export const statementApi = {
         statements: data?.statements || data?.items || (Array.isArray(data) ? data : []),
         total: Number(data?.total || data?.pagination?.total || 0),
         page: Number(data?.page || data?.pagination?.page || params?.page || 1),
-        limit: Number(data?.limit || data?.pagination?.limit || params?.limit || 20),
+        limit: Number(data?.limit || data?.pagination?.limit || params?.limit || 10),
         totalPages: Number(data?.totalPages || data?.pagination?.totalPages || 1),
       }
     } catch (err) {
@@ -51,7 +51,7 @@ export const statementApi = {
 
   getStatementsSummary: async (): Promise<StatementsSummary> => {
     try {
-      const res = await httpClient.get(STATEMENT_ENDPOINTS.STATEMENTS, { params: { limit: 1000 } })
+      const res = await httpClient.get(STATEMENT_ENDPOINTS.STATEMENTS, { params: { limit: 10 } })
       const data = res.data?.data || res.data
       const list: Statement[] = data?.statements || data?.items || (Array.isArray(data) ? data : [])
       return calculateSummary(list)

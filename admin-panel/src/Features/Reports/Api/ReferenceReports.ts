@@ -19,7 +19,7 @@ export const REFERENCE_BILLING_ISSUES: BillingIssuesReportResponse = {
   },
   pagination: {
     page: 1,
-    limit: 20,
+    limit: 10,
     total: 4,
     totalPages: 1,
   },
@@ -90,7 +90,7 @@ export const REFERENCE_DRIVER_DELAYS: DriverDelaysReportResponse = {
   },
   pagination: {
     page: 1,
-    limit: 20,
+    limit: 10,
     total: 7,
     totalPages: 1,
   },
@@ -150,7 +150,7 @@ export const REFERENCE_CLIENT_PERFORMANCE: ClientPerformanceReportResponse = {
   },
   pagination: {
     page: 1,
-    limit: 20,
+    limit: 10,
     total: 4,
     totalPages: 1,
   },
@@ -218,7 +218,7 @@ export const REFERENCE_DRIVER_PAYOUTS: DriverPayoutReportResponse = {
   },
   pagination: {
     page: 1,
-    limit: 20,
+    limit: 10,
     total: 4,
     totalPages: 1,
   },
@@ -343,7 +343,7 @@ export const REFERENCE_DRIVER_WORK_ACTIVITY: DriverWorkActivityReportResponse = 
   },
   pagination: {
     page: 1,
-    limit: 20,
+    limit: 10,
     total: 4,
     totalPages: 1,
   },

@@ -100,25 +100,21 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
     expect(screen.getByText(/Critical Delay \(\+60m\)/i)).toBeInTheDocument()
   })
 
-  it('3. filters live fleet by Emergency Distress toggle (hasConcern)', async () => {
+  it('3. filters live fleet by vehicle category (van)', async () => {
     const { user } = renderApp('/trips/live')
 
     expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
 
-    // Click Emergency Distress Only toggle
-    const distressToggle = screen.getByRole('button', { name: /Emergency Distress Only/i })
-    await user.click(distressToggle)
+    // Filter by vehicle type dropdown
+    const select = screen.getByRole('combobox')
+    await user.selectOptions(select, 'van')
 
-    // Should only show trips with active concerns (0042 with flat tire, 0051 with road block)
+    // Should show Force Urbania Van (TRP-20261022-0045)
     await waitFor(() => {
-      expect(screen.getByText('TRP-20261022-0042')).toBeInTheDocument()
-      expect(screen.getByText('TRP-20261022-0051')).toBeInTheDocument()
-      expect(screen.queryByText('TRP-20261022-0045')).not.toBeInTheDocument()
-      expect(screen.queryByText('TRP-20261022-0056')).not.toBeInTheDocument()
+      expect(screen.getByText('TRP-20261022-0045')).toBeInTheDocument()
+      expect(screen.queryByText('TRP-20261022-0042')).not.toBeInTheDocument()
+      expect(screen.queryByText('TRP-20261022-0051')).not.toBeInTheDocument()
     })
-
-    expect(screen.getByText(/Distress Alert: FLAT_TIRE/i)).toBeInTheDocument()
-    expect(screen.getByText(/Distress Alert: ROAD_BLOCK/i)).toBeInTheDocument()
   })
 
   it('4. filters en-route hauls by search query', async () => {

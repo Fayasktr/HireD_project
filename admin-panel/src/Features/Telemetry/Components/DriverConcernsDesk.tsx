@@ -8,10 +8,10 @@ import {
   Search,
   Clock,
   MapPin,
-  RotateCw,
   Check,
   X,
   ShieldAlert,
+  RotateCw,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { toast } from '@/Store/UseToastStore'
@@ -31,14 +31,14 @@ interface DriverConcernsDeskProps {
   onRefresh?: () => void
 }
 
-export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefresh }) => {
+export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = () => {
   const [selectedType, setSelectedType] = useState<'ALL' | ConcernType>('ALL')
   const [selectedStatus, setSelectedStatus] = useState<'ALL' | ConcernStatus>('PENDING_REVIEW')
   const [search, setSearch] = useState('')
 
   const [activeConcernToReject, setActiveConcernToReject] = useState<DriverConcernItem | null>(null)
 
-  const { data, isLoading, isFetching, refetch } = useDriverConcerns({
+  const { data, isLoading } = useDriverConcerns({
     type: selectedType,
     status: selectedStatus,
     search: search.trim() || undefined,
@@ -70,11 +70,6 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
   const handleRejectConfirm = async (id: string, reason: string) => {
     await rejectMutation.mutateAsync({ id, reason })
     toast.success('Concern rejection reason recorded successfully.')
-  }
-
-  const handleManualRefresh = () => {
-    refetch()
-    onRefresh?.()
   }
 
   return (
@@ -191,7 +186,7 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
             </button>
           </div>
 
-          {/* Right: Search & Refresh */}
+          {/* Right: Search */}
           <div className="flex items-center gap-2.5">
             <div className="relative flex-1 sm:w-64">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
@@ -203,16 +198,6 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
                 className="w-full text-xs pl-9 pr-3 py-1.5 rounded-xl border border-border bg-page text-text focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={handleManualRefresh}
-              disabled={isFetching}
-              className="h-8 px-2.5 rounded-xl text-xs font-semibold"
-              title="Refresh concerns queue"
-            >
-              <RotateCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
-            </Button>
           </div>
         </div>
 

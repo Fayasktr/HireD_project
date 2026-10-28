@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { AuthLoadingScreen } from '@/Features/Auth/Components/AuthLoadingScreen'
@@ -33,7 +33,11 @@ export function PublicRoute({
     return <Navigate to={targetUrl || redirectTo} replace />
   }
 
-  return children ? <>{children}</> : <Outlet />
+  return (
+    <Suspense fallback={<AuthLoadingScreen />}>
+      {children ? <>{children}</> : <Outlet />}
+    </Suspense>
+  )
 }
 
 export default PublicRoute

@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Suspense } from 'react'
+import { PageLoader } from '@/Components/Layout/PageLoader'
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -245,7 +246,9 @@ export function AppShell() {
           }}
         />
         <main className="flex-1 min-w-0 p-3.5 sm:p-5 md:p-6">
-          <Outlet />
+          <Suspense fallback={<PageLoader />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

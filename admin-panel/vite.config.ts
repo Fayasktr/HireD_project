@@ -17,6 +17,37 @@ export default defineConfig(({ mode }) => {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              if (
+                id.includes('react') ||
+                id.includes('react-dom') ||
+                id.includes('react-router-dom')
+              ) {
+                return 'vendor-react'
+              }
+              if (id.includes('@tanstack/react-query')) {
+                return 'vendor-query'
+              }
+              if (
+                id.includes('leaflet') ||
+                id.includes('react-leaflet') ||
+                id.includes('@vis.gl/react-google-maps')
+              ) {
+                return 'vendor-maps'
+              }
+              if (id.includes('lucide-react')) {
+                return 'vendor-icons'
+              }
+              return 'vendor-core'
+            }
+          },
+        },
+      },
+    },
     server: {
       proxy: env.VITE_DEV_PROXY_TARGET
         ? {

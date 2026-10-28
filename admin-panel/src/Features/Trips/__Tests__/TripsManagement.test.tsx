@@ -170,7 +170,7 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     const confirmLocBtn = screen.getByRole('button', { name: /Confirm Location/i })
     await user.click(confirmLocBtn)
 
-    // 3. Set fare
+    // 4. Set fare
     const fareInput = screen.getByLabelText(/Agreed Fare \(₹ INR\)/i)
     await user.clear(fareInput)
     await user.type(fareInput, '3200')

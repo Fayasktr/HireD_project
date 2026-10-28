@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
@@ -36,7 +36,7 @@ import {
 // - At least one number (0-9)
 // - At least one special character
 // - Confirmation must exactly match
-export const resetPasswordSchema = z
+const resetPasswordSchema = z
   .object({
     newPassword: z
       .string()
@@ -112,7 +112,7 @@ export const ResetPasswordForm: React.FC = () => {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     reset,
     setError,
     clearErrors,
@@ -126,8 +126,8 @@ export const ResetPasswordForm: React.FC = () => {
     },
   });
 
-  const newPasswordVal = watch('newPassword') || '';
-  const confirmPasswordVal = watch('confirmPassword') || '';
+  const newPasswordVal = useWatch({ control, name: 'newPassword' }) || '';
+  const confirmPasswordVal = useWatch({ control, name: 'confirmPassword' }) || '';
 
   // Real-time security criteria verification
   const reqLength = newPasswordVal.length >= 10;

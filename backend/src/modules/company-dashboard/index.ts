@@ -2,7 +2,11 @@ import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
 import { CompanyDashboardController } from './controllers/company-dashboard.controller.js';
 import { ICompanyDashboardRepository, PrismaCompanyDashboardRepository } from './repositories/company-dashboard.repository.js';
-import { createCompanyDashboardRouter } from './routes/company-dashboard.routes.js';
+import {
+  createCompanyDashboardAnalyticsRouter,
+  createCompanyDashboardOverviewRouter,
+  createCompanyDashboardRouter,
+} from './routes/company-dashboard.routes.js';
 import { CompanyDashboardService, ICompanyDashboardService } from './services/company-dashboard.service.js';
 
 export * from './types/company-dashboard.types.js';
@@ -18,6 +22,8 @@ export interface CompanyDashboardModule {
   service: ICompanyDashboardService;
   controller: CompanyDashboardController;
   router: ReturnType<typeof createCompanyDashboardRouter>;
+  overviewRouter: ReturnType<typeof createCompanyDashboardOverviewRouter>;
+  analyticsRouter: ReturnType<typeof createCompanyDashboardAnalyticsRouter>;
 }
 
 export function createCompanyDashboardModule(
@@ -28,5 +34,12 @@ export function createCompanyDashboardModule(
     : new PrismaCompanyDashboardRepository(dbOrRepository as PrismaClient);
   const service = new CompanyDashboardService(repository);
   const controller = new CompanyDashboardController(service);
-  return { repository, service, controller, router: createCompanyDashboardRouter(controller) };
+  return {
+    repository,
+    service,
+    controller,
+    router: createCompanyDashboardRouter(controller),
+    overviewRouter: createCompanyDashboardOverviewRouter(controller),
+    analyticsRouter: createCompanyDashboardAnalyticsRouter(controller),
+  };
 }

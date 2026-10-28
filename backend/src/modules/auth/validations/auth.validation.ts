@@ -48,6 +48,13 @@ export const adminForgotPasswordSchema = z.object({
 
 export type AdminForgotPasswordInput = z.infer<typeof adminForgotPasswordSchema>;
 
+export const adminSetPasswordSchema = z.object({
+  token: z.string().min(32, 'Password reset token is required').max(512),
+  newPassword: z.string().min(8).max(128),
+});
+
+export type AdminSetPasswordInput = z.infer<typeof adminSetPasswordSchema>;
+
 /**
  * General user login schema
  */

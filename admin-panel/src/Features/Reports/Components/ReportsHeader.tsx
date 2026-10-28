@@ -1,4 +1,4 @@
-import { Calendar, Download, RefreshCw, BarChart3, Clock } from 'lucide-react'
+import { Calendar, Download, RefreshCw, Clock } from 'lucide-react'
 import { Button } from '@/Components/Ui'
 
 interface ReportsHeaderProps {
@@ -42,24 +42,12 @@ export function ReportsHeader({
   }
 
   return (
-    <div className="flex flex-col gap-4 bg-surface p-5 rounded-2xl border border-border shadow-2xs">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        {/* Title and Badge */}
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="p-2 rounded-xl bg-primary/10 text-primary">
-              <BarChart3 className="w-5 h-5" />
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-text">
-              Operational Reports & Analytics
-            </h1>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 uppercase tracking-wider">
-              PRD A-13
-            </span>
-          </div>
-          <p className="text-xs text-text-muted mt-1.5 max-w-2xl">
-            Real-time fleet telemetry, SLA compliance, channel intake attribution, driver settlements, and billing discrepancies.
-          </p>
+    <div className="flex flex-col gap-4 bg-surface p-4 rounded-2xl border border-border">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 uppercase tracking-wider">
+            PRD A-13
+          </span>
         </div>
 
         {/* Global Action Buttons */}

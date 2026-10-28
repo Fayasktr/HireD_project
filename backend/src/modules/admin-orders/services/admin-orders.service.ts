@@ -12,6 +12,7 @@
 import crypto from 'node:crypto';
 import {
   AcceptAdminOrderDto,
+  AcceptOrderRepoInput,
   AcceptedOrderResponseDto,
   AdjustAdminOrderFareDto,
   AdjustedFareResponseDto,
@@ -21,6 +22,9 @@ import {
   DispatchOrderResponseDto,
   IAdminOrdersRepository,
   IAdminOrdersService,
+  OrderAnalyticsQueryDto,
+  OrderAnalyticsResponseDto,
+  OrderAnalyticsTimeframe,
   ListTriageOrdersQueryDto,
   OrderAttemptEventDto,
   OrderAttemptTreeResponseDto,
@@ -55,6 +59,40 @@ import { estimateTransit } from '../../../shared/utils/distance.util.js';
 import { emailUtil, IEmailService } from '../../../shared/utils/email.util.js';
 import { logger } from '../../../shared/utils/logger.util.js';
 
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+function utcDayStart(date: Date): Date {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+}
+
+function utcWeekStart(date: Date): Date {
+  const start = utcDayStart(date);
+  start.setUTCDate(start.getUTCDate() - start.getUTCDay());
+  return start;
+}
+
+function defaultAnalyticsStart(timeframe: OrderAnalyticsTimeframe, endDate: Date): Date {
+  if (timeframe === 'DAY') return utcWeekStart(endDate);
+  if (timeframe === 'WEEK') return new Date(utcWeekStart(endDate).getTime() - 7 * 7 * DAY_MS);
+  if (timeframe === 'MONTH') return new Date(Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth() - 11, 1));
+  return new Date(Date.UTC(endDate.getUTCFullYear() - 4, 0, 1));
+}
+
+function bucketStartFor(date: Date, timeframe: OrderAnalyticsTimeframe): Date {
+  if (timeframe === 'DAY') return utcDayStart(date);
+  if (timeframe === 'WEEK') return utcWeekStart(date);
+  if (timeframe === 'MONTH') return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
+  return new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+}
+
+function analyticsLabel(date: Date, timeframe: OrderAnalyticsTimeframe): string {
+  if (timeframe === 'DAY') return new Intl.DateTimeFormat('en', { weekday: 'long', timeZone: 'UTC' }).format(date);
+  if (timeframe === 'WEEK') return new Intl.DateTimeFormat('en', { month: 'short', day: '2-digit', timeZone: 'UTC' }).format(date);
+  if (timeframe === 'MONTH') return new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(date);
+  return String(date.getUTCFullYear());
+}
+
 /**
  * Service orchestrating manual order intake, pricing desk assignments, and validation
  */
@@ -63,6 +101,81 @@ export class AdminOrdersService implements IAdminOrdersService {
     private readonly repo: IAdminOrdersRepository,
     private readonly emailService: IEmailService = emailUtil
   ) {}
+
+  public async getOrderAnalytics(
+    query: OrderAnalyticsQueryDto,
+    now: Date = new Date()
+  ): Promise<OrderAnalyticsResponseDto> {
+    const timeframe = query.timeframe ?? 'WEEK';
+    const endDate = query.endDate ? new Date(query.endDate) : now;
+    const startDate = query.startDate ? new Date(query.startDate) : defaultAnalyticsStart(timeframe, endDate);
+    const rangeDuration = endDate.getTime() - startDate.getTime() + 1;
+    const precedingEndDate = new Date(startDate.getTime() - 1);
+    const precedingStartDate = new Date(precedingEndDate.getTime() - rangeDuration + 1);
+
+    const [records, precedingCounts] = await Promise.all([
+      this.repo.getOrderAnalyticsBuckets({
+        startDate,
+        endDate,
+        precedingStartDate,
+        precedingEndDate,
+        timeframe,
+      }),
+      this.repo.getOrderAnalyticsCounts(precedingStartDate, precedingEndDate),
+    ]);
+
+    const bucketStarts: Date[] = [];
+    let cursor = bucketStartFor(startDate, timeframe);
+    const displayEndDate = timeframe === 'DAY' && !query.startDate && !query.endDate
+      ? new Date(utcWeekStart(startDate).getTime() + 7 * DAY_MS - 1)
+      : endDate;
+    while (cursor.getTime() <= displayEndDate.getTime()) {
+      bucketStarts.push(cursor);
+      if (timeframe === 'MONTH') cursor = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 1));
+      else if (timeframe === 'YEAR') cursor = new Date(Date.UTC(cursor.getUTCFullYear() + 1, 0, 1));
+      else cursor = new Date(cursor.getTime() + (timeframe === 'WEEK' ? 7 : 1) * DAY_MS);
+    }
+
+    const countsByBucket = new Map<number, { pending: number; confirmed: number; completed: number }>();
+    for (const record of records) {
+      const bucketStart = bucketStartFor(record.bucketTime, timeframe).getTime();
+      const counts = countsByBucket.get(bucketStart) ?? { pending: 0, confirmed: 0, completed: 0 };
+      counts.pending += record.pending;
+      counts.confirmed += record.confirmed;
+      counts.completed += record.completed;
+      countsByBucket.set(bucketStart, counts);
+    }
+
+    const points = bucketStarts.map((bucketStart) => {
+      const counts = countsByBucket.get(bucketStart.getTime()) ?? { pending: 0, confirmed: 0, completed: 0 };
+      return {
+        label: analyticsLabel(bucketStart, timeframe),
+        timestamp: bucketStart.toISOString(),
+        ...counts,
+        total: counts.pending + counts.confirmed + counts.completed,
+      };
+    });
+    const pendingOrders = points.reduce((sum, point) => sum + point.pending, 0);
+    const confirmedOrders = points.reduce((sum, point) => sum + point.confirmed, 0);
+    const completedOrders = points.reduce((sum, point) => sum + point.completed, 0);
+    const totalOrders = pendingOrders + confirmedOrders + completedOrders;
+    const precedingTotal = precedingCounts.pending + precedingCounts.confirmed + precedingCounts.completed;
+    const peak = points.reduce((best, point) => point.total > best.total ? point : best, points[0]);
+
+    return {
+      timeframe,
+      summary: {
+        totalOrders,
+        pendingOrders,
+        confirmedOrders,
+        completedOrders,
+        fulfillmentRate: Number(((completedOrders / Math.max(confirmedOrders + completedOrders, 1)) * 100).toFixed(1)),
+        trendPercentage: Number((((totalOrders - precedingTotal) / Math.max(precedingTotal, 1)) * 100).toFixed(1)),
+        peakPeriod: { label: peak.label, count: peak.total },
+      },
+      points,
+    };
+  }
 
   /**
    * Generates a unique, collisions-checked order code formatted as ORD-YYYYMMDD-XXXX
@@ -187,6 +300,8 @@ export class AdminOrdersService implements IAdminOrdersService {
         companyId: query.companyId,
         vehicleNeeded: query.vehicleNeeded,
         date: query.date,
+        fromDate: query.fromDate,
+        toDate: query.toDate,
         search: query.search,
         sort: query.sort,
       }),
@@ -195,6 +310,8 @@ export class AdminOrdersService implements IAdminOrdersService {
         companyId: query.companyId,
         vehicleNeeded: query.vehicleNeeded,
         date: query.date,
+        fromDate: query.fromDate,
+        toDate: query.toDate,
         search: query.search,
       }),
     ]);
@@ -256,10 +373,11 @@ export class AdminOrdersService implements IAdminOrdersService {
    * Accepts an order, locks commercial fare, and generates delivery OTP (ADM-015 / US-035)
    * - Validates order existence (404 Not Found)
    * - Checks order status:
-   *   - If already ACCEPTED, throws BadRequestError('Order is already accepted')
+   *   - If already ACCEPTED, permits driver assignment when driverId is supplied without changing the confirmed fare
    *   - If CANCELLED, REJECTED, DRAFT, or any other non-RECEIVED status, throws BadRequestError('Order cannot be accepted in its current state')
    * - Generates secure 4-digit Delivery OTP (1000-9999)
-   * - Atomically updates order status to ACCEPTED with amount, otp, timestamp, and optional note
+   * - Without driverId, atomically accepts the order with fare and delivery OTP
+   * - With driverId, validates the driver and atomically accepts and dispatches the order
    */
   public async acceptOrder(
     orderId: string,
@@ -270,6 +388,24 @@ export class AdminOrdersService implements IAdminOrdersService {
       throw new NotFoundError('Order not found');
     }
 
+    if (order.status === OrderStatus.ACCEPTED && dto.driverId) {
+      if (order.amount === null) {
+        throw new BadRequestError('Accepted order has no confirmed fare and cannot be assigned');
+      }
+
+      const dispatched = await this.dispatchOrderInternal(orderId, { driverId: dto.driverId });
+      return {
+        id: order.id,
+        code: order.code,
+        status: dispatched.orderStatus,
+        amount: order.amount,
+        deliveryOtp: dispatched.trip.dropOtp,
+        fareConfirmedAt: order.fareConfirmedAt?.toISOString() ?? '',
+        fareAdjustmentNote: order.fareAdjustmentNote,
+        trip: dispatched.trip,
+      };
+    }
+
     if (order.status === OrderStatus.ACCEPTED) {
       throw new BadRequestError('Order is already accepted');
     }
@@ -278,16 +414,36 @@ export class AdminOrdersService implements IAdminOrdersService {
       throw new BadRequestError('Order cannot be accepted in its current state');
     }
 
-    const deliveryOtp = crypto.randomInt(1000, 10000).toString();
-
-    const updatedOrder = await this.repo.acceptOrder(orderId, {
-      status: OrderStatus.ACCEPTED,
+    const acceptance: AcceptOrderRepoInput = {
+      status: dto.driverId ? OrderStatus.ASSIGNED : OrderStatus.ACCEPTED,
       amount: dto.amount,
-      deliveryOtp,
+      deliveryOtp: dto.driverId
+        ? crypto.randomInt(100000, 1000000).toString()
+        : crypto.randomInt(1000, 10000).toString(),
       fareConfirmedAt: new Date(),
       fareAdjustmentNote: dto.note ?? null,
-    });
+    };
 
+    if (dto.driverId) {
+      const dispatched = await this.dispatchOrderInternal(
+        orderId,
+        { driverId: dto.driverId },
+        acceptance
+      );
+
+      return {
+        id: order.id,
+        code: order.code,
+        status: dispatched.orderStatus,
+        amount: dto.amount,
+        deliveryOtp: acceptance.deliveryOtp,
+        fareConfirmedAt: acceptance.fareConfirmedAt.toISOString(),
+        fareAdjustmentNote: acceptance.fareAdjustmentNote,
+        trip: dispatched.trip,
+      };
+    }
+
+    const updatedOrder = await this.repo.acceptOrder(orderId, acceptance);
     return updatedOrder.toAcceptedJSON();
   }
 
@@ -429,7 +585,7 @@ export class AdminOrdersService implements IAdminOrdersService {
   }
 
   /**
-   * Directly assigns an active, eligible driver and atomically initializes a Trip (ADM-018 / US-041)
+   * Directly assigns an active, eligible driver, initializes a Trip, and marks its Order ASSIGNED (ADM-018 / US-041)
    * - Validates order existence (404 Not Found)
    * - Enforces status invariants:
    *   - If RECEIVED, throws BadRequestError('Order must be accepted before dispatching; accept order first')
@@ -448,6 +604,14 @@ export class AdminOrdersService implements IAdminOrdersService {
     orderId: string,
     dto: DispatchAdminOrderDto
   ): Promise<DispatchOrderResponseDto> {
+    return this.dispatchOrderInternal(orderId, dto);
+  }
+
+  private async dispatchOrderInternal(
+    orderId: string,
+    dto: DispatchAdminOrderDto,
+    acceptance?: AcceptOrderRepoInput
+  ): Promise<DispatchOrderResponseDto> {
     // 1. Retrieve order with company and trip
     const order = await this.repo.findOrderDetailsById(orderId);
     if (!order) {
@@ -455,11 +619,11 @@ export class AdminOrdersService implements IAdminOrdersService {
     }
 
     // 2. Enforce status invariants
-    if (order.status === OrderStatus.RECEIVED) {
+    if (order.status === OrderStatus.RECEIVED && !acceptance) {
       throw new BadRequestError('Order must be accepted before dispatching; accept order first');
     }
 
-    if (order.status !== OrderStatus.ACCEPTED) {
+    if (order.status !== OrderStatus.ACCEPTED && !(order.status === OrderStatus.RECEIVED && acceptance)) {
       throw new BadRequestError('Order cannot be dispatched in its current state');
     }
 
@@ -508,8 +672,12 @@ export class AdminOrdersService implements IAdminOrdersService {
       throw new BadRequestError('Driver has a conflicting scheduled trip within the 3-hour window');
     }
 
-    // 6. Ensure OTP assurance
-    const deliveryOtp = order.deliveryOtp || crypto.randomInt(1000, 10000).toString();
+    // Trip drop OTPs are constrained to six digits in the database. Orders
+    // accepted before assignment may still hold a four-digit OTP, so pad it
+    // the same way the migration padded existing trip OTPs.
+    const deliveryOtp = order.deliveryOtp
+      ? order.deliveryOtp.padStart(6, '0')
+      : crypto.randomInt(100000, 1000000).toString();
 
     // 7. Atomically create Trip and bind to Order
     const result = await this.repo.atomicDispatchOrder(orderId, {
@@ -518,15 +686,22 @@ export class AdminOrdersService implements IAdminOrdersService {
       driverPhone: driver.phone,
       vehicleNumber: driver.vehicleNumber ?? '',
       scheduledAt: effectiveScheduledAt,
-      deliveryOtp,
+      deliveryOtp: acceptance?.deliveryOtp ?? deliveryOtp,
       updateOrderScheduledAt: Boolean(dto.scheduledAt),
+      ...(acceptance && {
+        acceptance: {
+          amount: acceptance.amount,
+          fareConfirmedAt: acceptance.fareConfirmedAt,
+          fareAdjustmentNote: acceptance.fareAdjustmentNote,
+        },
+      }),
     });
 
     // 8. Return standardized response DTO
     return {
       orderId: order.id,
       orderCode: order.code,
-      orderStatus: order.status,
+      orderStatus: OrderStatus.ASSIGNED,
       trip: result.trip,
     };
   }

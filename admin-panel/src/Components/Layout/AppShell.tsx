@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useLocation, Outlet } from 'react-router-dom'
+import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom'
 import {
   LayoutDashboard,
   Inbox,
@@ -12,6 +12,7 @@ import {
   FileText,
   BarChart3,
   ShieldCheck,
+  User,
   type LucideIcon,
 } from 'lucide-react'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
@@ -31,6 +32,7 @@ import {
   INVOICES,
   PAYROLL,
   REPORTS,
+  PROFILE,
 } from '@/Lib/Constants'
 import { cn } from '@/Lib/Utils'
 
@@ -76,6 +78,7 @@ const baseNavSections: NavSection[] = [
 
 export function AppShell() {
   const location = useLocation()
+  const navigate = useNavigate()
   const admin = useAuthStore((state) => state.admin)
   const logoutMutation = useLogout()
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false)
@@ -89,6 +92,7 @@ export function AppShell() {
           title: 'ADMINISTRATION',
           items: [
             { label: 'Admin Management', icon: ShieldCheck, path: ADMINS },
+            { label: 'Profile', icon: User, path: PROFILE },
           ],
         },
       ]
@@ -169,6 +173,11 @@ export function AppShell() {
           onOpenChangePassword={() => setIsChangePasswordOpen(true)}
           onOpenSignOut={() => setIsSignOutModalOpen(true)}
           onSignOutClick={() => setIsSignOutModalOpen(true)}
+          onOpenProfile={() => {
+            if (admin?.isSuperAdmin) {
+              navigate(PROFILE)
+            }
+          }}
         />
         <main className="flex-1 min-w-0 p-6">
           <Outlet />

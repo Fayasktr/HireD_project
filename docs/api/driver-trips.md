@@ -261,8 +261,8 @@ Content-Type: application/json
 ```
 
 Allowed values are `image/jpeg`, `image/png`, and `image/webp`. The server generates an
-unpredictable S3 key for this driver and trip, records it as the pending selfie, and returns a
-short-lived signed URL:
+unpredictable S3 key for this driver and trip and returns a short-lived signed URL. This request
+does not access the database or write a pending key:
 
 ```json
 {
@@ -270,16 +270,31 @@ short-lived signed URL:
   "statusCode": 200,
   "message": "Start selfie upload URL created",
   "data": {
-    "objectKey": "trip-start-selfies/driver-id/trip-id/uuid",
-    "uploadUrl": "https://private-bucket.s3...",
-    "expiresAt": "2026-10-12T05:15:00.000Z"
-  }
+    "objectKey": "trip-start-selfies/3a15a7da-3dc1-4772-b218-150e6376fc88/1d52b7b5-4595-47b2-a31d-4b53f2503e89/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2",
+    "uploadUrl": "https://private-driver-documents.s3.ap-south-1.amazonaws.com/...signed-query...",
+    "expiresAt": "2026-10-27T10:15:00.000Z"
+  },
+  "meta": { "timestamp": "2026-10-27T10:00:00.000Z" }
 }
 ```
 
 Upload the raw image with HTTP `PUT` directly to `uploadUrl`, using the exact requested
 `Content-Type`. Do not send the app's Bearer token to S3. Keep the returned `objectKey` for the
-start request; it is not a public URL.
+start request; it is not a public URL. If the S3 upload fails, report it to
+`POST /api/v1/driver/uploads/failures` and request a fresh URL and key before retrying. The successful
+start request verifies the object and saves the key with the trip update.
+
+For example, S3 receives:
+
+```http
+PUT <uploadUrl>
+Content-Type: image/jpeg
+
+<raw selfie bytes>
+```
+
+On success, S3 returns `HTTP/1.1 200 OK`, an `ETag` header, and an empty body. Use the **CodeCrew
+start endpoint** response—not the S3 response—to determine whether the trip started.
 
 ### 2. Start with the returned object key
 
@@ -293,7 +308,7 @@ Content-Type: application/json
 
 ```json
 {
-  "selfiePath": "trip-start-selfies/driver-id/trip-id/uuid",
+  "selfiePath": "trip-start-selfies/3a15a7da-3dc1-4772-b218-150e6376fc88/1d52b7b5-4595-47b2-a31d-4b53f2503e89/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2",
   "location": {
     "latitude": 9.9772,
     "longitude": 76.2756
@@ -316,7 +331,7 @@ access token.
 - The trip must exist and belong to the authenticated driver.
 - Its current status must be `assigned`.
 - Its scheduled time must be at or before the server's current time.
-- The selfie key must be the exact pending key issued for this driver and trip. Before starting,
+- The selfie key must be the server-issued key for this driver and trip. Before starting,
   the backend reads the private S3 object's metadata and accepts only JPEG, PNG, or WebP images
   from 1 byte through 10 MiB.
 - The transition is conditional and atomic, so concurrent or retried requests cannot start the
@@ -392,9 +407,9 @@ Content-Type: application/json
 { "contentType": "image/jpeg" }
 ```
 
-Allowed values are `image/jpeg`, `image/png`, and `image/webp`. For an ongoing trip owned by the
-authenticated driver, the server generates and records an unpredictable private S3 key, then
-returns a short-lived signed upload URL:
+Allowed values are `image/jpeg`, `image/png`, and `image/webp`. The server generates an
+unpredictable private S3 key and returns a short-lived signed upload URL without reading or writing
+the database. Trip ownership and ongoing status are checked when the uploaded key is verified:
 
 ```json
 {
@@ -402,16 +417,22 @@ returns a short-lived signed upload URL:
   "statusCode": 200,
   "message": "End selfie upload URL created",
   "data": {
-    "objectKey": "trip-end-selfies/driver-id/trip-id/uuid",
-    "uploadUrl": "https://private-bucket.s3...",
-    "expiresAt": "2026-10-12T05:15:00.000Z"
-  }
+    "objectKey": "trip-end-selfies/3a15a7da-3dc1-4772-b218-150e6376fc88/1d52b7b5-4595-47b2-a31d-4b53f2503e89/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2",
+    "uploadUrl": "https://private-driver-documents.s3.ap-south-1.amazonaws.com/...signed-query...",
+    "expiresAt": "2026-10-27T10:15:00.000Z"
+  },
+  "meta": { "timestamp": "2026-10-27T10:00:00.000Z" }
 }
 ```
 
 Upload the raw image with HTTP `PUT` directly to `uploadUrl`, using the exact requested
 `Content-Type`. Do not send the app's Bearer token to S3. Keep the returned `objectKey`; it is not
-a public URL and is required by the close request.
+a public URL and is required by the verify request. If S3 rejects the upload, report the failure to
+`POST /api/v1/driver/uploads/failures` and request a new URL and key before retrying.
+
+The S3 request is `PUT <uploadUrl>` with the raw image bytes and exact `Content-Type`. S3 returns
+`HTTP/1.1 200 OK` with an `ETag` header and an empty body on success. See [AWS PutObject response
+details](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html).
 
 ### 2. Verify the uploaded end selfie
 
@@ -423,20 +444,21 @@ Content-Type: application/json
 
 ```json
 {
-  "selfiePath": "trip-end-selfies/driver-id/trip-id/uuid"
+  "selfiePath": "trip-end-selfies/3a15a7da-3dc1-4772-b218-150e6376fc88/1d52b7b5-4595-47b2-a31d-4b53f2503e89/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2"
 }
 ```
 
-The backend confirms that `selfiePath` is the pending key issued for this ongoing trip, then reads
-its private S3 metadata and accepts only JPEG, PNG, or WebP images from 1 byte through 10 MiB.
-On success it records the selfie as verified for the trip:
+The backend checks that `selfiePath` belongs to this driver and trip, then reads its private S3
+metadata and accepts only JPEG, PNG, or WebP images from 1 byte through 10 MiB. On success it saves
+the selfie key for the trip:
 
 ```json
 {
   "success": true,
   "statusCode": 200,
   "message": "End selfie verified successfully",
-  "data": { "ok": true }
+  "data": { "ok": true },
+  "meta": { "timestamp": "2026-10-27T10:01:00.000Z" }
 }
 ```
 
@@ -479,7 +501,7 @@ HTTP `200` returns the completed Trip object with `status: "closed"` and a serve
 
 | HTTP status | When |
 | --- | --- |
-| `400` | Invalid upload, selfie verification, or close body; missing/unissued/invalid selfie; an OTP submitted before selfie verification; or invalid drop-off OTP. |
+| `400` | Invalid upload, selfie verification, or close body; missing/invalid selfie; an OTP submitted before selfie verification; or invalid drop-off OTP. |
 | `401` | Driver access token is missing, invalid, or expired. |
 | `404` | Trip does not exist or is not owned by the authenticated driver. |
 | `409` | Trip is not ongoing or another request already closed it. |
@@ -525,19 +547,38 @@ Content-Type: application/json
 ```
 
 The API accepts `image/jpeg`, `image/png`, and `image/webp`, then returns a private, server-issued
-S3 key and signed PUT URL. Upload the raw image directly to the URL using the same content type;
-do not send the application Bearer token to S3.
+S3 key and signed PUT URL without accessing the database or writing a pending record. Upload the
+raw image directly to the URL using the same content type; do not send the application Bearer token
+to S3. If upload fails, report it to `POST /api/v1/driver/uploads/failures` and get a fresh URL
+and key before retrying; successful expense submission verifies the receipt
+and records its key.
+
+CodeCrew response (`200 OK`):
 
 ```json
 {
   "success": true,
+  "statusCode": 200,
+  "message": "Expense receipt upload URL created",
   "data": {
-    "objectKey": "trip-expense-receipts/driver-id/trip-id/uuid",
-    "uploadUrl": "https://private-bucket.s3...",
-    "expiresAt": "2026-10-12T06:20:00.000Z"
-  }
+    "objectKey": "trip-expense-receipts/3a15a7da-3dc1-4772-b218-150e6376fc88/1d52b7b5-4595-47b2-a31d-4b53f2503e89/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2",
+    "uploadUrl": "https://private-driver-documents.s3.ap-south-1.amazonaws.com/...signed-query...",
+    "expiresAt": "2026-10-27T10:15:00.000Z"
+  },
+  "meta": { "timestamp": "2026-10-27T10:00:00.000Z" }
 }
 ```
+
+PUT the raw receipt bytes to `uploadUrl` with `Content-Type: image/jpeg` and no bearer token. S3
+success response:
+
+```http
+HTTP/1.1 200 OK
+ETag: "<opaque-etag>"
+Content-Length: 0
+```
+
+The response body is empty. See [AWS PutObject response details](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html).
 
 ### Record the expense
 
@@ -552,7 +593,7 @@ Content-Type: application/json
   "type": "toll",
   "amount": 45.5,
   "description": "Vyttila toll plaza",
-  "receiptPath": "trip-expense-receipts/driver-id/trip-id/uuid"
+  "receiptPath": "trip-expense-receipts/3a15a7da-3dc1-4772-b218-150e6376fc88/1d52b7b5-4595-47b2-a31d-4b53f2503e89/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2"
 }
 ```
 
@@ -568,7 +609,8 @@ between 1 byte and 10 MiB. A receipt key can be used for one expense only.
   "success": true,
   "statusCode": 200,
   "message": "Expense added successfully",
-  "data": { "ok": true }
+  "data": { "ok": true },
+  "meta": { "timestamp": "2026-10-27T10:01:00.000Z" }
 }
 ```
 

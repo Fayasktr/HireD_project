@@ -51,21 +51,17 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   }
 
   async requestPassbookUploadUrl(driverId: string, contentType: 'image/jpeg' | 'image/png'): Promise<UploadUrlResult> {
-    await this.ensureBankDetailsCanBeChanged(driverId);
-    const existing = await this.repository.findDocument(driverId, PASSBOOK_DOCUMENT_TYPE, 'SINGLE');
     const extension = contentType === 'image/png' ? 'png' : 'jpg';
-    const objectKey = existing?.objectKey ?? `drivers/${driverId}/passbook/${randomUUID()}.${extension}`;
+    const objectKey = `drivers/${driverId}/passbook/${randomUUID()}.${extension}`;
     const upload = await this.storage.createUploadUrl(objectKey, contentType);
-    await this.repository.startDocumentUpload(driverId, PASSBOOK_DOCUMENT_TYPE, 'SINGLE', objectKey);
     return { objectKey, ...upload };
   }
 
   async completePassbookUpload(driverId: string, dto: CompletePassbookUploadDto): Promise<void> {
     this.validatePassbookContentType(dto.contentType);
     await this.ensureBankDetailsCanBeChanged(driverId);
-    const passbook = await this.repository.findDocument(driverId, PASSBOOK_DOCUMENT_TYPE, 'SINGLE');
-    if (!passbook || passbook.status !== 'PENDING_UPLOAD' || passbook.objectKey !== dto.objectKey) {
-      throw new ConflictError('No pending passbook upload matches this object');
+    if (!new RegExp(`^drivers/${driverId}/passbook/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\.(jpg|png)$`, 'i').test(dto.objectKey)) {
+      throw new BadRequestError('Passbook object key does not belong to this driver');
     }
     const metadata = await this.storage.getObjectMetadata(dto.objectKey);
     if (metadata.contentType !== dto.contentType) throw new BadRequestError('Uploaded file content type does not match the requested type');
@@ -77,13 +73,8 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   async requestUploadUrl(driverId: string, dto: UploadUrlRequest): Promise<UploadUrlResult> {
     this.validateContentType(dto.contentType);
     const side = this.resolveSide(dto.documentType, dto.side);
-    await this.ensureDocumentsCanBeChanged(driverId);
-    const existingDocument = await this.repository.findDocument(driverId, dto.documentType, side);
-    if (existingDocument?.status === 'APPROVED') throw new ConflictError('An approved document cannot be replaced');
-    // Reuse the existing key so the direct S3 upload overwrites the prior file in place.
-    const objectKey = existingDocument?.objectKey ?? `driver-documents/${driverId}/${dto.documentType}/${side}/${randomUUID()}`;
+    const objectKey = `driver-documents/${driverId}/${dto.documentType}/${side}/${randomUUID()}`;
     const upload = await this.storage.createUploadUrl(objectKey, dto.contentType);
-    await this.repository.startDocumentUpload(driverId, dto.documentType, side, objectKey);
     return { objectKey, ...upload };
   }
 
@@ -92,10 +83,12 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     this.validateSize(dto.sizeBytes);
     await this.ensureDocumentsCanBeChanged(driverId);
     const side = this.resolveSide(dto.documentType, dto.side);
-    const document = await this.repository.findDocument(driverId, dto.documentType, side);
-    if (!document || document.status !== 'PENDING_UPLOAD' || document.objectKey !== dto.objectKey) {
-      throw new ConflictError('No pending upload matches this document');
+    const prefix = `driver-documents/${driverId}/${dto.documentType}/${side}/`;
+    if (!dto.objectKey.startsWith(prefix) || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(dto.objectKey.slice(prefix.length))) {
+      throw new BadRequestError('Document object key does not belong to this driver and document slot');
     }
+    const document = await this.repository.findDocument(driverId, dto.documentType, side);
+    if (document?.status === 'APPROVED') throw new ConflictError('An approved document cannot be replaced');
     const metadata = await this.storage.getObjectMetadata(dto.objectKey);
     if (metadata.contentType !== dto.contentType) throw new BadRequestError('Uploaded file content type does not match the requested type');
     if (metadata.sizeBytes === undefined) throw new BadRequestError('Uploaded file size could not be verified');

@@ -34,8 +34,9 @@ export class DriverTripLifecycleService {
     if (trip.scheduledAt.getTime() > startedAt.getTime()) {
       throw new ConflictError('Trip cannot be started before its scheduled time');
     }
-    if (trip.pendingStartSelfiePath !== dto.selfiePath) {
-      throw new BadRequestError('Selfie upload does not match the pending trip upload');
+    const uploadId = dto.selfiePath.split('/').at(-1) ?? '';
+    if (dto.selfiePath !== `trip-start-selfies/${driverId}/${tripId}/${uploadId}` || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uploadId)) {
+      throw new BadRequestError('Start selfie object key does not belong to this driver and trip');
     }
     await this.selfieService.verifySelfieObject(dto.selfiePath);
 

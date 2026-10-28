@@ -18,6 +18,7 @@ import {
   CreateCompanyResult,
   CompanyEntity,
   CompanyPublicDto,
+  CompanyDirectoryItemDto,
   UpdateCompanyStatusDto,
   UpdateCompanyDetailsDto,
   UpdateCompanySplitsDto,
@@ -246,28 +247,24 @@ export class CompaniesService implements ICompaniesService {
   /**
    * Lists companies with pagination and optional filtering by isActive and search term
    */
+  public async getCompanyDetails(id: string): Promise<CompanyDirectoryItemDto> {
+    const company = await this.companiesRepository.findDetailsById(id);
+    if (!company) throw new NotFoundError('Company', id);
+    return company;
+  }
+
   public async listCompanies(query: ListCompaniesQueryDto): Promise<PaginatedResult<CompanyPublicDto>> {
     const page = query.page && query.page > 0 ? Number(query.page) : 1;
     const limit = query.limit && query.limit > 0 ? Math.min(Number(query.limit), 100) : 10;
-    const skip = (page - 1) * limit;
-
     const { items, total } = await this.companiesRepository.findAndCountAll({
-      skip,
+      skip: (page - 1) * limit,
       take: limit,
       search: query.search,
       isActive: query.isActive,
     });
-
-    const totalPages = Math.ceil(total / limit) || 0;
-
     return {
-      items: items.map((c) => c.toJSON()),
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages,
-      },
+      items: items.map((company) => company.toJSON()),
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 0 },
     };
   }
 }

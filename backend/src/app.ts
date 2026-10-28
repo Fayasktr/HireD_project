@@ -120,6 +120,14 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     '/api/v1/company/badge-counts',
     customModules.customCompanyDashboardModule?.router ?? createCompanyDashboardModule().router
   );
+  app.use(
+    '/api/v1/company/dashboard/overview',
+    customModules.customCompanyDashboardModule?.overviewRouter ?? createCompanyDashboardModule().overviewRouter
+  );
+  app.use(
+    '/api/v1/company/dashboard/analytics',
+    customModules.customCompanyDashboardModule?.analyticsRouter ?? createCompanyDashboardModule().analyticsRouter
+  );
 
   app.use('/api/v1/driver', createDriverAvailabilityModule().router);
   app.use('/api/v1/driver', createDriverOnlineStatusModule().router);

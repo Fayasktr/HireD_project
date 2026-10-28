@@ -355,12 +355,12 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
       })
     );
 
-    // 4. Assigned order: Active trip assigned -> MUST BE EXCLUDED FROM TRIAGE
+    // 4. Assigned order with an active trip
     repo.seedOrder(
       new TriageOrderEntity({
         id: orderAssignedId,
         code: 'ORD-20261021-0004',
-        status: OrderStatus.ACCEPTED,
+        status: OrderStatus.ASSIGNED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId: companyAId,
         company: {
@@ -437,7 +437,7 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
     );
     repo.assignTrip(orderCancelledTripId, 'CANCELLED');
 
-    // 6. Non-triage status (CANCELLED order) -> MUST BE EXCLUDED FROM DEFAULT TRIAGE
+    // 6. Cancelled order is included in the all-status listing
     repo.seedOrder(
       new TriageOrderEntity({
         id: orderCancelledStatusId,
@@ -489,35 +489,44 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
     const { items, pagination } = res.body.data;
     expect(pagination.page).toBe(1);
     expect(pagination.limit).toBe(20);
-    expect(pagination.total).toBe(4); // urgent, normal, advance, and cancelled-trip orders (assigned & cancelled-status excluded)
+    expect(pagination.total).toBe(6);
     expect(pagination.totalPages).toBe(1);
 
-    expect(items.length).toBe(4);
+    expect(items.length).toBe(6);
 
     // Default sorting is scheduledAt ascending
     expect(items[0].id).toBe(orderUrgentId);
     expect(items[0].slaBadge).toBe('URGENT');
     expect(items[0].company.companyName).toBe('Acme Fleet Solutions');
 
-    expect(items[1].id).toBe(orderCancelledTripId);
-    expect(items[1].slaBadge).toBe('NORMAL');
-
-    expect(items[2].id).toBe(orderNormalId);
+    expect(items[1].id).toBe(orderAssignedId);
+    expect(items[2].id).toBe(orderCancelledTripId);
     expect(items[2].slaBadge).toBe('NORMAL');
 
-    expect(items[3].id).toBe(orderAdvanceId);
-    expect(items[3].slaBadge).toBe('ADVANCE');
-    expect(items[3].company.companyName).toBe('Apex Logistics Corp');
+    expect(items[3].id).toBe(orderCancelledStatusId);
+    expect(items[4].id).toBe(orderNormalId);
+    expect(items[4].slaBadge).toBe('NORMAL');
+
+    expect(items[5].id).toBe(orderAdvanceId);
+    expect(items[5].slaBadge).toBe('ADVANCE');
+    expect(items[5].company.companyName).toBe('Apex Logistics Corp');
   });
 
-  it('GET /api/v1/admin/orders/triage - excludes active assigned trip orders and includes cancelled trip orders', async () => {
+  it('GET /api/v1/admin/orders/triage - includes active assigned and cancelled orders', async () => {
     const res = await request(app)
       .get('/api/v1/admin/orders/triage')
       .expect(200);
 
     const ids = res.body.data.items.map((i: any) => i.id);
-    expect(ids).not.toContain(orderAssignedId);
+    expect(ids).toContain(orderAssignedId);
     expect(ids).toContain(orderCancelledTripId);
+    expect(ids).toContain(orderCancelledStatusId);
+  });
+
+  it('GET /api/v1/admin/orders/triage - paginates across all statuses', async () => {
+    const res = await request(app).get('/api/v1/admin/orders/triage?page=2&limit=2').expect(200);
+    expect(res.body.data.pagination).toMatchObject({ page: 2, limit: 2, total: 6, totalPages: 3 });
+    expect(res.body.data.items.map((item: any) => item.id)).toEqual([orderCancelledTripId, orderCancelledStatusId]);
   });
 
   it('GET /api/v1/admin/orders/triage - filters by status', async () => {
@@ -528,7 +537,12 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
 
     expect(acceptedRes.body.data.pagination.total).toBe(1);
     expect(acceptedRes.body.data.items[0].id).toBe(orderNormalId);
-    expect(acceptedRes.body.data.items[0].status).toBe('ACCEPTED');
+
+    const assignedRes = await request(app)
+      .get('/api/v1/admin/orders/triage?status=ASSIGNED')
+      .expect(200);
+    expect(assignedRes.body.data.pagination.total).toBe(1);
+    expect(assignedRes.body.data.items[0].id).toBe(orderAssignedId);
 
     // 2. Filter status=RECEIVED
     const receivedRes = await request(app)
@@ -2045,7 +2059,7 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     const { orderId, orderCode, orderStatus, trip } = res.body.data;
     expect(orderId).toBe(acceptedOrderId);
     expect(orderCode).toBe('ORD-20261025-4001');
-    expect(orderStatus).toBe('ACCEPTED');
+    expect(orderStatus).toBe('ASSIGNED');
 
     expect(trip.id).toBeDefined();
     expect(trip.code).toMatch(/^TRP-\d{8}-\d{4}$/);
@@ -2055,7 +2069,8 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     expect(trip.driverPhone).toBe('+919876543220');
     expect(trip.vehicleNumber).toBe('KL-07-EF-1234');
     expect(trip.scheduledAt).toBe(defaultScheduledAt.toISOString());
-    expect(trip.dropOtp).toBe('7890');
+    expect(trip.dropOtp).toBe('007890');
+    expect(trip.dropOtp).toMatch(/^\d{6}$/);
   });
 
   it('POST /api/v1/admin/orders/:id/dispatch - supports explicit scheduledAt override', async () => {

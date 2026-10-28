@@ -73,7 +73,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const getPageInfo = () => {
     const p = location.pathname
     if (p.startsWith('/trips/live') || p.startsWith('/live-monitor')) {
-      return { title: 'Live Fleet Telemetry', icon: Radio }
+      return { title: 'Live Fleet Telemetry & Tracking Desk', icon: Radio }
     }
     if (p.startsWith('/orders')) {
       return { title: 'Orders Inbox', icon: Inbox }
@@ -82,27 +82,30 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
       return { title: 'Trips Management', icon: Truck }
     }
     if (p.startsWith('/driver-onboarding')) {
-      return { title: 'Driver Onboarding Queue', icon: UserPlus }
+      return { title: 'Driver Onboarding Desk', icon: UserPlus }
     }
     if (p.startsWith('/drivers')) {
-      return { title: 'Driver Directory', icon: Users }
+      return { title: 'Driver Fleet Directory', icon: Users }
     }
     if (p.startsWith('/companies') || p.startsWith('/b2b-accounts')) {
-      return { title: 'Companies & Payouts', icon: Building2 }
+      return { title: 'Companies', icon: Building2 }
     }
     if (p.startsWith('/admin-management') || p.startsWith('/admins')) {
-      return { title: 'Admin Directory', icon: ShieldCheck }
+      return { title: 'Admin Management', icon: ShieldCheck }
     }
     if (p.startsWith('/payroll')) {
-      return { title: 'Payroll Settings & Settlements', icon: CreditCard }
+      return { title: 'Commercial Payroll & Driver Settlement Desk', icon: CreditCard }
     }
     if (p.startsWith('/invoices')) {
-      return { title: 'Invoices & Statements', icon: FileText }
+      return { title: 'Invoices & Statements Desk', icon: FileText }
+    }
+    if (p.startsWith('/profile')) {
+      return { title: 'Super Admin Profile', icon: User }
     }
     if (p.startsWith('/reports')) {
-      return { title: 'Reports & Analytics', icon: BarChart3 }
+      return { title: 'Operational Reports & Analytics', icon: BarChart3 }
     }
-    return { title: 'Operations Dashboard', icon: LayoutDashboard }
+    return { title: 'Dashboard', icon: LayoutDashboard }
   }
 
   const pageInfo = getPageInfo()
@@ -124,16 +127,12 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
   return (
     <header className="h-16 border-b border-border bg-surface px-6 flex items-center justify-between sticky top-0 z-10 select-none">
-      {/* Left: Route Title & Section Breadcrumb */}
+      {/* Left: Route Title */}
       <div className="flex items-center gap-2.5">
         <div className="w-8 h-8 rounded-lg bg-surface-muted flex items-center justify-center text-foreground border border-border">
           <PageIcon className="w-4 h-4 text-primary" />
         </div>
-        <div className="flex items-center gap-2 text-xs">
-          <span className="text-foreground-muted font-medium">Operations</span>
-          <span className="text-foreground-muted/40">/</span>
-          <span className="font-bold text-foreground">{pageInfo.title}</span>
-        </div>
+        <h1 className="font-bold text-sm text-foreground">{pageInfo.title}</h1>
       </div>
 
       {/* Right Controls */}
@@ -287,3 +286,4 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     </header>
   )
 }
+

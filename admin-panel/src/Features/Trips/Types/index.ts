@@ -72,9 +72,9 @@ export interface CreateTripInput {
   dropLongitude: number
   scheduledDatetime: string
   vehicleType: VehicleRequirementType
-  vehicleName?: string
-  vehicleNumber?: string
-  transmission?: 'MANUAL' | 'AUTOMATIC'
+  vehicleName?: string | null
+  vehicleNumber?: string | null
+  transmission?: 'MANUAL' | 'AUTOMATIC' | string | null
   tripAmount: number
   driverSplitPercent: number
   driverId?: string | null

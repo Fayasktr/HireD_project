@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { driverApi } from '../Api/DriverApi'
-import type { DriverListParams, RejectDocumentInput, SuspendDriverInput } from '../Types'
+import type { DriverListParams, RejectDocumentInput, SuspendDriverInput, BatchReviewSubmitInput } from '../Types'
 
 export const DRIVER_QUERY_KEYS = {
   all: ['drivers'] as const,
@@ -91,6 +91,24 @@ export function useReactivateDriver() {
     onSuccess: (updatedDriver) => {
       queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
       queryClient.setQueryData(DRIVER_QUERY_KEYS.detail(updatedDriver.id), updatedDriver)
+    },
+  })
+}
+
+export function useOnboardingDocuments(driverId: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: [...DRIVER_QUERY_KEYS.all, 'onboarding-documents', driverId] as const,
+    queryFn: () => driverApi.getOnboardingDocuments(driverId),
+    enabled: Boolean(driverId) && (options?.enabled ?? true),
+  })
+}
+
+export function useSubmitBatchReview() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: BatchReviewSubmitInput) => driverApi.submitBatchReview(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
     },
   })
 }

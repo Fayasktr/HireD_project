@@ -15,6 +15,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
+import type { RequestHandler } from 'express';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../../src/app.js';
@@ -33,6 +34,7 @@ import {
 describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/drivers)', () => {
   let repository: InMemoryAdminDriversRepository;
   let app: ReturnType<typeof createApp>;
+  const allowTestAdmin: RequestHandler = (_req, _res, next) => next();
 
   const createDriverFixture = (props: Partial<AdminDriverEntity> = {}): AdminDriverEntity => {
     const driver = new AdminDriverEntity({
@@ -84,8 +86,15 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/dr
 
   beforeEach(() => {
     repository = new InMemoryAdminDriversRepository();
-    const adminDriversModule = createAdminDriversModule(repository);
+    const adminDriversModule = createAdminDriversModule(repository, allowTestAdmin);
     app = createApp({ customAdminDriversModule: adminDriversModule });
+  });
+
+  it('requires admin authentication for the driver directory route', async () => {
+    const protectedModule = createAdminDriversModule(new InMemoryAdminDriversRepository());
+    const protectedApp = createApp({ customAdminDriversModule: protectedModule });
+
+    await request(protectedApp).get('/api/v1/admin/drivers').expect(401);
   });
 
   describe('IT-DIR-01: Happy Path Directory Fetch (No Filters)', () => {

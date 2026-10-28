@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_documents.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_documents_by_type.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
@@ -67,6 +68,7 @@ void main() {
       expect(find.text('Police Clearance'), findsOneWidget);
       expect(find.text(DocumentChecklistStatus.missing.label), findsOneWidget);
       expect(find.text(DocumentChecklistStatus.rejected.label), findsOneWidget);
+      expect(find.text(ProfileStrings.documentsUpdateCta), findsWidgets);
       expect(find.text(ProfileStrings.documentsViewCta), findsWidgets);
       expect(find.text(ProfileStrings.documentsVerificationStatus), findsOneWidget);
     });
@@ -131,6 +133,47 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(RefreshIndicator), findsOneWidget);
+    });
+
+    testWidgets('shows Update for missing/rejected and View otherwise',
+        (tester) async {
+      await pumpScreen(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(FilledButton, 'Update'), findsNWidgets(2));
+      expect(find.widgetWithText(FilledButton, 'View'), findsNWidgets(2));
+    });
+
+    testWidgets('opens update screen when Update is tapped', (tester) async {
+      repository.documentsByTypeResult = Right([
+        sampleDocuments().firstWhere(
+          (d) => d.documentType == DriverDocumentType.pcc,
+        ),
+      ]);
+
+      await pumpScreen(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Update').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text(ProfileStrings.updateDocumentTitle), findsOneWidget);
+    });
+
+    testWidgets('opens view screen when View is tapped', (tester) async {
+      repository.documentsByTypeResult = Right([
+        sampleDocuments().firstWhere(
+          (d) => d.documentType == DriverDocumentType.pan,
+        ),
+      ]);
+
+      await pumpScreen(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'View').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text(ProfileStrings.viewDocumentTitle), findsOneWidget);
     });
   });
 }

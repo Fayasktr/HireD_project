@@ -79,6 +79,27 @@ export interface ProfilePictureUploadUrl {
   expiresAt: string;
 }
 
+export interface RequestDocumentUploadDto {
+  documentType: DriverDocumentType;
+  contentType: 'application/pdf' | 'image/jpeg' | 'image/png';
+  side?: DriverDocumentSide;
+}
+
+export interface CompleteDocumentUploadDto {
+  documentType: DriverDocumentType;
+  objectKey: string;
+  originalFileName: string;
+  contentType: 'application/pdf' | 'image/jpeg' | 'image/png';
+  sizeBytes: number;
+  side?: DriverDocumentSide;
+}
+
+export interface CompleteDocumentUploadResult {
+  documentType: DriverDocumentType;
+  side: DriverDocumentSide;
+  status: 'PENDING_REVIEW';
+}
+
 export interface DriverDocumentDetails {
   documentType: DriverDocumentType;
   side: DriverDocumentSide;

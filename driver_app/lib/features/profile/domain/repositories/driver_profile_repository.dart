@@ -4,6 +4,7 @@ import 'package:driver_app/features/onboardings/domain/entities/picked_document_
 import 'package:driver_app/features/profile/domain/entities/bank_account_update.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_document.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_document_side.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_personal_info.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_vehicle_profile.dart';
 import 'package:fpdart/fpdart.dart';
@@ -31,6 +32,15 @@ abstract class DriverProfileRepository {
   Future<Either<Failure, List<DriverDocument>>> getDocumentsByType(
     DriverDocumentType type,
   );
+
+  /// Re-upload one document side via `/driver/me/documents/{type}/*`.
+  ///
+  /// Completes as `PENDING_REVIEW` on the server.
+  Future<Either<Failure, Unit>> uploadDocument({
+    required DriverDocumentType documentType,
+    required DriverDocumentSide side,
+    required PickedDocumentImage image,
+  });
 
   /// Compresses then uploads via `/driver/me/profile-picture/*`.
   ///

@@ -511,6 +511,146 @@ void main() {
     });
   });
 
+  group('DriverProfileRemoteDataSourceImpl document upload', () {
+    test('requestDocumentUploadUrl posts side and contentType', () async {
+      http.Request? captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'objectKey':
+                  'driver-documents/id-1/AADHAAR/FRONT/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+              'uploadUrl': 'https://s3.example/document-upload',
+              'expiresAt': '2026-10-26T12:00:00.000Z',
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final result = await DriverProfileRemoteDataSourceImpl(client: client)
+          .requestDocumentUploadUrl(
+        accessToken: 'token-1',
+        documentType: 'AADHAAR',
+        side: 'FRONT',
+        contentType: 'image/jpeg',
+      );
+
+      expect(
+        result.objectKey,
+        'driver-documents/id-1/AADHAAR/FRONT/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      );
+      expect(result.uploadUrl, 'https://s3.example/document-upload');
+      expect(captured!.method, 'POST');
+      expect(
+        captured!.url.path,
+        endsWith('/driver/me/documents/AADHAAR/upload-url'),
+      );
+      expect(captured!.headers['Authorization'], 'Bearer token-1');
+      expect(jsonDecode(captured!.body)['contentType'], 'image/jpeg');
+      expect(jsonDecode(captured!.body)['side'], 'FRONT');
+    });
+
+    test('requestDocumentUploadUrl omits side for single-sided docs', () async {
+      http.Request? captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'objectKey': 'driver-documents/id-1/PAN/SINGLE/uuid',
+              'uploadUrl': 'https://s3.example/document-upload',
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      await DriverProfileRemoteDataSourceImpl(client: client)
+          .requestDocumentUploadUrl(
+        accessToken: 'token-1',
+        documentType: 'PAN',
+        contentType: 'image/jpeg',
+      );
+
+      expect(
+        captured!.url.path,
+        endsWith('/driver/me/documents/PAN/upload-url'),
+      );
+      expect(jsonDecode(captured!.body).containsKey('side'), isFalse);
+    });
+
+    test('completeDocumentUpload posts object metadata', () async {
+      http.Request? captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'message':
+                'Document submitted successfully. Please wait for admin verification.',
+            'data': {
+              'documentType': 'AADHAAR',
+              'side': 'FRONT',
+              'status': 'PENDING_REVIEW',
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      await DriverProfileRemoteDataSourceImpl(client: client)
+          .completeDocumentUpload(
+        accessToken: 'token-1',
+        documentType: 'AADHAAR',
+        side: 'FRONT',
+        objectKey:
+            'driver-documents/id-1/AADHAAR/FRONT/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+        originalFileName: 'aadhaar-front.jpg',
+        contentType: 'image/jpeg',
+        sizeBytes: 2048,
+      );
+
+      expect(captured!.method, 'POST');
+      expect(
+        captured!.url.path,
+        endsWith('/driver/me/documents/AADHAAR/complete'),
+      );
+      final body = jsonDecode(captured!.body) as Map<String, dynamic>;
+      expect(body['objectKey'], contains('AADHAAR/FRONT'));
+      expect(body['originalFileName'], 'aadhaar-front.jpg');
+      expect(body['contentType'], 'image/jpeg');
+      expect(body['sizeBytes'], 2048);
+      expect(body['side'], 'FRONT');
+    });
+
+    test('requestDocumentUploadUrl throws ConflictException on 409', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'message': 'Only missing or rejected documents can be updated',
+          }),
+          409,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      expect(
+        () => DriverProfileRemoteDataSourceImpl(client: client)
+            .requestDocumentUploadUrl(
+          accessToken: 'token-1',
+          documentType: 'PAN',
+          contentType: 'image/jpeg',
+        ),
+        throwsA(isA<ConflictException>()),
+      );
+    });
+  });
+
   group('DriverProfileRemoteDataSourceImpl profile picture', () {
     test('requestProfilePictureUploadUrl posts contentType', () async {
       http.Request? captured;

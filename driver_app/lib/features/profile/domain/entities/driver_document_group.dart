@@ -17,6 +17,9 @@ class DriverDocumentGroup {
 
   bool get canView => sides.any((d) => d.isViewable);
 
+  /// True when any side is missing or rejected (driver may re-upload).
+  bool get canUpdate => sides.any((d) => d.canUpdate);
+
   bool get needsUrlRefresh =>
       sides.any((d) => d.status != DocumentChecklistStatus.missing && d.isViewUrlExpired());
 

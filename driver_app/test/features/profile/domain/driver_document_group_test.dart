@@ -38,7 +38,73 @@ void main() {
       );
 
       expect(group.canView, isFalse);
+      expect(group.canUpdate, isTrue);
       expect(group.status, DocumentChecklistStatus.missing);
+    });
+
+    test('canUpdate is true when any side is rejected', () {
+      const group = DriverDocumentGroup(
+        documentType: DriverDocumentType.aadhaar,
+        sides: [
+          DriverDocument(
+            documentType: DriverDocumentType.aadhaar,
+            side: DriverDocumentSide.front,
+            status: DocumentChecklistStatus.rejected,
+            rejectionReason: 'Blurry',
+          ),
+          DriverDocument(
+            documentType: DriverDocumentType.aadhaar,
+            side: DriverDocumentSide.back,
+            status: DocumentChecklistStatus.approved,
+            viewUrl: 'https://signed.example/back',
+          ),
+        ],
+      );
+
+      expect(group.canUpdate, isTrue);
+      expect(group.canView, isTrue);
+      expect(group.status, DocumentChecklistStatus.rejected);
+    });
+
+    test('canUpdate is false for approved uploaded or pending review groups', () {
+      const approved = DriverDocumentGroup(
+        documentType: DriverDocumentType.pan,
+        sides: [
+          DriverDocument(
+            documentType: DriverDocumentType.pan,
+            side: DriverDocumentSide.single,
+            status: DocumentChecklistStatus.approved,
+            viewUrl: 'https://signed.example/pan',
+          ),
+        ],
+      );
+      const pendingReview = DriverDocumentGroup(
+        documentType: DriverDocumentType.pcc,
+        sides: [
+          DriverDocument(
+            documentType: DriverDocumentType.pcc,
+            side: DriverDocumentSide.single,
+            status: DocumentChecklistStatus.pendingReview,
+            viewUrl: 'https://signed.example/pcc',
+          ),
+        ],
+      );
+      const uploaded = DriverDocumentGroup(
+        documentType: DriverDocumentType.pcc,
+        sides: [
+          DriverDocument(
+            documentType: DriverDocumentType.pcc,
+            side: DriverDocumentSide.single,
+            status: DocumentChecklistStatus.uploaded,
+            viewUrl: 'https://signed.example/pcc',
+          ),
+        ],
+      );
+
+      expect(approved.canUpdate, isFalse);
+      expect(approved.canView, isTrue);
+      expect(pendingReview.canUpdate, isFalse);
+      expect(uploaded.canUpdate, isFalse);
     });
 
     test('detects expired view URLs', () {

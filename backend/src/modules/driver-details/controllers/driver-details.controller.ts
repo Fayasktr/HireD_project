@@ -7,7 +7,9 @@ import { IDriverVehicleCapabilitiesService } from '../services/driver-vehicle-ca
 import { IDriverAccountSecurityService } from '../services/driver-account-security.service.js';
 import {
   changeDriverPasswordSchema,
+  completeDocumentUploadSchema,
   completeProfilePictureUploadSchema,
+  documentUploadUrlSchema,
   requestProfilePictureUploadSchema,
   sendEmailUpdateOtpSchema,
   sendPhoneUpdateOtpSchema,
@@ -78,6 +80,30 @@ export class DriverDetailsController {
   async getDocument(req: Request, res: Response): Promise<void> {
     const documentType = documentTypeSchema.parse(req.params.type);
     sendSuccess(res, await this.service.getDocuments(res.locals.driverId as string, documentType), 'Driver document retrieved');
+  }
+
+  async requestDocumentUploadUrl(req: Request, res: Response): Promise<void> {
+    const documentType = documentTypeSchema.parse(req.params.type);
+    const dto = documentUploadUrlSchema.parse(req.body);
+    sendSuccess(
+      res,
+      await this.service.requestDocumentUploadUrl(res.locals.driverId as string, { documentType, ...dto }),
+      'Upload URL created',
+    );
+  }
+
+  async completeDocumentUpload(req: Request, res: Response): Promise<void> {
+    const documentType = documentTypeSchema.parse(req.params.type);
+    const dto = completeDocumentUploadSchema.parse(req.body);
+    const result = await this.service.completeDocumentUpload(res.locals.driverId as string, {
+      documentType,
+      ...dto,
+    });
+    sendSuccess(
+      res,
+      result,
+      'Document submitted successfully. Please wait for admin verification.',
+    );
   }
 
   async sendEmailUpdateOtp(req: Request, res: Response): Promise<void> {

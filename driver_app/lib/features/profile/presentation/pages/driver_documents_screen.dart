@@ -12,7 +12,7 @@ import 'package:driver_app/features/profile/presentation/widgets/profile_state_v
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
 
-/// Profile → Documents list (view-only). Matches HireD documents checklist UI.
+/// Profile → Documents list. Matches HireD documents checklist UI.
 class DriverDocumentsScreen extends StatefulWidget {
   const DriverDocumentsScreen({
     super.key,
@@ -88,19 +88,27 @@ class _LoadedDocuments extends StatelessWidget {
 
   Future<void> _openGroup(
     BuildContext context,
-    DriverDocumentGroup group,
-  ) async {
-    if (!group.canView) return;
+    DriverDocumentGroup group, {
+    required bool updateMode,
+  }) async {
+    if (!updateMode && !group.canView) return;
+    if (updateMode && !group.canUpdate) return;
+
     final documentsController = controller;
     await documentsController.ensureFreshByType(group.documentType);
     if (!context.mounted) return;
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => ViewDocumentScreen(
-          controller: documentsController,
-          documentType: group.documentType,
-        ),
+        builder: (_) => updateMode
+            ? ViewDocumentScreen.update(
+                controller: documentsController,
+                documentType: group.documentType,
+              )
+            : ViewDocumentScreen.view(
+                controller: documentsController,
+                documentType: group.documentType,
+              ),
       ),
     );
     // Soft-refresh expired signed URLs without blanking the list to Loading.
@@ -122,6 +130,7 @@ class _LoadedDocuments extends StatelessWidget {
     return Stack(
       children: [
         RefreshIndicator(
+          color: AppColors.primary,
           onRefresh: () async {
             await controller.refresh();
             await controller.ensureFreshList();
@@ -140,9 +149,14 @@ class _LoadedDocuments extends StatelessWidget {
               for (final group in groups) ...[
                 _DocumentCard(
                   group: group,
-                  onView: group.canView
-                      ? () => _openGroup(context, group)
-                      : null,
+                  onAction: group.canUpdate
+                      ? () => _openGroup(context, group, updateMode: true)
+                      : group.canView
+                          ? () => _openGroup(context, group, updateMode: false)
+                          : null,
+                  actionLabel: group.canUpdate
+                      ? ProfileStrings.documentsUpdateCta
+                      : ProfileStrings.documentsViewCta,
                 ),
                 const SizedBox(height: AppDimensions.space12),
               ],
@@ -179,7 +193,11 @@ class _LoadedDocuments extends StatelessWidget {
             top: 0,
             left: 0,
             right: 0,
-            child: LinearProgressIndicator(minHeight: 2),
+            child: LinearProgressIndicator(
+              minHeight: 2,
+              color: AppColors.primary,
+              backgroundColor: AppColors.brandLight,
+            ),
           ),
       ],
     );
@@ -195,9 +213,9 @@ class _InfoBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.infoLight,
+        color: AppColors.brandLight,
         borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-        border: Border.all(color: AppColors.infoBorder),
+        border: Border.all(color: AppColors.borderBrand),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppDimensions.space12),
@@ -206,14 +224,14 @@ class _InfoBanner extends StatelessWidget {
           children: [
             const Icon(
               Icons.info_outline_rounded,
-              color: AppColors.info,
+              color: AppColors.primary,
               size: AppDimensions.iconSm,
             ),
             const SizedBox(width: AppDimensions.space8),
             Expanded(
               child: Text(
                 text,
-                style: AppTextStyles.bodySmall(color: AppColors.infoText),
+                style: AppTextStyles.bodySmall(color: AppColors.onPrimaryFixed),
               ),
             ),
           ],
@@ -226,11 +244,13 @@ class _InfoBanner extends StatelessWidget {
 class _DocumentCard extends StatelessWidget {
   const _DocumentCard({
     required this.group,
-    this.onView,
+    required this.actionLabel,
+    this.onAction,
   });
 
   final DriverDocumentGroup group;
-  final VoidCallback? onView;
+  final String actionLabel;
+  final VoidCallback? onAction;
 
   IconData get _icon {
     return switch (group.documentType) {
@@ -266,7 +286,8 @@ class _DocumentCard extends StatelessWidget {
                     ? Image.network(
                         preview.viewUrl!,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _ThumbFallback(icon: _icon),
+                        errorBuilder: (_, __, ___) =>
+                            _ThumbFallback(icon: _icon),
                       )
                     : _ThumbFallback(icon: _icon),
               ),
@@ -297,13 +318,13 @@ class _DocumentCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (onView != null) ...[
+            if (onAction != null) ...[
               const SizedBox(width: AppDimensions.space8),
-              TextButton(
-                onPressed: onView,
-                style: TextButton.styleFrom(
-                  backgroundColor: AppColors.brandLight,
-                  foregroundColor: AppColors.primary,
+              FilledButton(
+                onPressed: onAction,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.onPrimary,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppDimensions.space12,
                     vertical: AppDimensions.space8,
@@ -313,9 +334,9 @@ class _DocumentCard extends StatelessWidget {
                   ),
                 ),
                 child: Text(
-                  ProfileStrings.documentsViewCta,
+                  actionLabel,
                   style: AppTextStyles.buttonMedium(
-                    color: AppColors.primary,
+                    color: AppColors.onPrimary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -356,11 +377,15 @@ class _StatusLine extends StatelessWidget {
           AppColors.successText,
           _uploadedLabel(group),
         ),
-      DocumentChecklistStatus.uploaded ||
-      DocumentChecklistStatus.pendingReview => (
+      DocumentChecklistStatus.uploaded => (
           Icons.check_circle_outline_rounded,
           AppColors.successText,
           _uploadedLabel(group),
+        ),
+      DocumentChecklistStatus.pendingReview => (
+          Icons.hourglass_top_rounded,
+          AppColors.warningText,
+          status.label,
         ),
       DocumentChecklistStatus.pendingUpload => (
           Icons.hourglass_top_rounded,
@@ -431,7 +456,7 @@ class _VerificationStatusCard extends StatelessWidget {
               children: [
                 const Icon(
                   Icons.verified_rounded,
-                  color: AppColors.success,
+                  color: AppColors.primary,
                   size: AppDimensions.iconMd,
                 ),
                 const SizedBox(width: AppDimensions.space8),
@@ -446,7 +471,7 @@ class _VerificationStatusCard extends StatelessWidget {
                 ),
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    color: AppColors.successDark,
+                    color: AppColors.primary,
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Padding(
@@ -467,12 +492,13 @@ class _VerificationStatusCard extends StatelessWidget {
             ),
             const SizedBox(height: AppDimensions.space12),
             ClipRRect(
-              borderRadius: BorderRadius.circular(AppDimensions.progressBarRadius),
+              borderRadius:
+                  BorderRadius.circular(AppDimensions.progressBarRadius),
               child: LinearProgressIndicator(
                 value: progress.clamp(0.0, 1.0),
                 minHeight: 8,
-                backgroundColor: AppColors.secondaryFixed,
-                color: AppColors.secondary,
+                backgroundColor: AppColors.brandLight,
+                color: AppColors.primary,
               ),
             ),
           ],

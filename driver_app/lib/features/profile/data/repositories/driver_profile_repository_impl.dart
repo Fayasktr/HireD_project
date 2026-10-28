@@ -9,6 +9,7 @@ import 'package:driver_app/features/profile/data/datasources/driver_profile_remo
 import 'package:driver_app/features/profile/domain/entities/bank_account_update.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_document.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_document_side.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_personal_info.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_vehicle_profile.dart';
 import 'package:driver_app/features/profile/domain/repositories/driver_profile_repository.dart';
@@ -154,6 +155,68 @@ class DriverProfileRepositoryImpl implements DriverProfileRepository {
       return Left(ServerFailure(e.message));
     } on NetworkException catch (e) {
       return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, Unit>> uploadDocument({
+    required DriverDocumentType documentType,
+    required DriverDocumentSide side,
+    required PickedDocumentImage image,
+  }) async {
+    try {
+      final accessToken = await _requireAccessToken();
+      final compressed = await _compressor.compress(image.path);
+      final contentType = contentTypeForPath(compressed.path);
+      final sizeBytes = await compressed.length();
+
+      if (contentType != 'image/jpeg' && contentType != 'image/png') {
+        return const Left(
+          ValidationFailure('Only JPG or PNG images are supported'),
+        );
+      }
+      if (sizeBytes <= 0 || sizeBytes > 10 * 1024 * 1024) {
+        return const Left(
+          ValidationFailure('Document must be between 1 byte and 10 MB'),
+        );
+      }
+
+      final sendSide = side != DriverDocumentSide.single;
+      final session = await remote.requestDocumentUploadUrl(
+        accessToken: accessToken,
+        documentType: documentType.apiValue,
+        side: sendSide ? side.apiValue : null,
+        contentType: contentType,
+      );
+
+      await remote.uploadFileToS3(
+        uploadUrl: session.uploadUrl,
+        file: compressed,
+        contentType: contentType,
+      );
+
+      await remote.completeDocumentUpload(
+        accessToken: accessToken,
+        documentType: documentType.apiValue,
+        side: sendSide ? side.apiValue : null,
+        objectKey: session.objectKey,
+        originalFileName: image.name,
+        contentType: contentType,
+        sizeBytes: sizeBytes,
+      );
+      return const Right(unit);
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on ConflictException catch (e) {
+      return Left(ConflictFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } on ImagePickException catch (e) {
+      return Left(ImagePickFailure(e.message));
     } catch (_) {
       return const Left(ServerFailure());
     }

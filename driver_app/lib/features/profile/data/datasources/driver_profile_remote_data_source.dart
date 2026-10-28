@@ -41,6 +41,25 @@ abstract class DriverProfileRemoteDataSource {
     required String documentType,
   });
 
+  /// `POST /driver/me/documents/{type}/upload-url`
+  Future<UploadUrlResultModel> requestDocumentUploadUrl({
+    required String accessToken,
+    required String documentType,
+    String? side,
+    required String contentType,
+  });
+
+  /// `POST /driver/me/documents/{type}/complete`
+  Future<void> completeDocumentUpload({
+    required String accessToken,
+    required String documentType,
+    String? side,
+    required String objectKey,
+    required String originalFileName,
+    required String contentType,
+    required int sizeBytes,
+  });
+
   /// `POST /driver/me/profile-picture/upload-url`
   Future<UploadUrlResultModel> requestProfilePictureUploadUrl({
     required String accessToken,
@@ -176,6 +195,57 @@ class DriverProfileRemoteDataSourceImpl
       fallbackMessage: 'Failed to load document',
     );
     return DriverDocumentModel.listFromEnvelope(decoded);
+  }
+
+  @override
+  Future<UploadUrlResultModel> requestDocumentUploadUrl({
+    required String accessToken,
+    required String documentType,
+    String? side,
+    required String contentType,
+  }) async {
+    final body = <String, dynamic>{'contentType': contentType};
+    if (side != null) body['side'] = side;
+
+    final decoded = await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverDocumentUploadUrl(documentType),
+      accessToken: accessToken,
+      body: body,
+      fallbackMessage: 'Failed to create document upload URL',
+    );
+    final model = UploadUrlResultModel.fromJson(decoded);
+    if (model.objectKey.isEmpty || model.uploadUrl.isEmpty) {
+      throw const ServerException('Invalid upload URL response');
+    }
+    return model;
+  }
+
+  @override
+  Future<void> completeDocumentUpload({
+    required String accessToken,
+    required String documentType,
+    String? side,
+    required String objectKey,
+    required String originalFileName,
+    required String contentType,
+    required int sizeBytes,
+  }) async {
+    final body = <String, dynamic>{
+      'objectKey': objectKey,
+      'originalFileName': originalFileName,
+      'contentType': contentType,
+      'sizeBytes': sizeBytes,
+    };
+    if (side != null) body['side'] = side;
+
+    await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverDocumentComplete(documentType),
+      accessToken: accessToken,
+      body: body,
+      fallbackMessage: 'Failed to confirm document upload',
+    );
   }
 
   @override

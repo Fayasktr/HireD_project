@@ -1,28 +1,58 @@
+import 'dart:io';
+
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/pick_document_image_usecase.dart';
+import 'package:driver_app/features/onboardings/presentation/widgets/image_source_sheet.dart';
+import 'package:driver_app/features/profile/di/profile_injector.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_document.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_document_side.dart';
+import 'package:driver_app/features/profile/domain/usecases/upload_driver_document.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/controllers/profile_documents_controller.dart';
 import 'package:driver_app/features/profile/presentation/widgets/document_image_viewer.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_state_views.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
+import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Profile → Documents → View one document type (front/back/single).
+/// Profile document detail: browse existing files or replace missing/rejected sides.
+enum ViewDocumentMode { view, update }
+
+/// Reusable View / Update document screen.
+///
+/// Use [ViewDocumentScreen.view] to browse sides, or [ViewDocumentScreen.update]
+/// to replace missing/rejected sides and submit for admin review.
 class ViewDocumentScreen extends StatefulWidget {
-  const ViewDocumentScreen({
+  const ViewDocumentScreen.view({
     super.key,
     required this.controller,
     required this.documentType,
-  });
+  })  : mode = ViewDocumentMode.view,
+        uploadDocument = null,
+        pickImage = null;
+
+  const ViewDocumentScreen.update({
+    super.key,
+    required this.controller,
+    required this.documentType,
+    this.uploadDocument,
+    this.pickImage,
+  }) : mode = ViewDocumentMode.update;
 
   final ProfileDocumentsController controller;
   final DriverDocumentType documentType;
+  final ViewDocumentMode mode;
+  final UploadDriverDocument? uploadDocument;
+  final PickDocumentImageUseCase? pickImage;
+
+  bool get isUpdateMode => mode == ViewDocumentMode.update;
 
   @override
   State<ViewDocumentScreen> createState() => _ViewDocumentScreenState();
@@ -30,8 +60,15 @@ class ViewDocumentScreen extends StatefulWidget {
 
 class _ViewDocumentScreenState extends State<ViewDocumentScreen> {
   bool _loading = true;
+  bool _submitting = false;
   String? _error;
   List<DriverDocument> _sides = const [];
+  final Map<DriverDocumentSide, PickedDocumentImage> _picks = {};
+
+  late final UploadDriverDocument _uploadDocument =
+      widget.uploadDocument ?? ProfileInjector.createUploadDriverDocument();
+  late final PickDocumentImageUseCase _pickImage =
+      widget.pickImage ?? ProfileInjector.createPickDocumentImageUseCase();
 
   @override
   void initState() {
@@ -79,6 +116,14 @@ class _ViewDocumentScreenState extends State<ViewDocumentScreen> {
     };
   }
 
+  List<DriverDocument> get _sidesNeedingUpdate =>
+      _sides.where((d) => d.canUpdate).toList(growable: false);
+
+  bool get _canSubmit {
+    if (!widget.isUpdateMode || _sidesNeedingUpdate.isEmpty) return false;
+    return _sidesNeedingUpdate.every((d) => _picks.containsKey(d.side));
+  }
+
   Future<void> _openSide(DriverDocument doc) async {
     if (!doc.isViewable) {
       AppSnackBar.info(context, ProfileStrings.documentMissingHint);
@@ -118,13 +163,67 @@ class _ViewDocumentScreenState extends State<ViewDocumentScreen> {
     }
   }
 
+  Future<void> _pickForSide(DriverDocument doc) async {
+    final source = await ImageSourceSheet.show(context);
+    if (source == null || !mounted) return;
+    final result = await _pickImage(source);
+    if (!mounted) return;
+    result.fold(
+      (failure) => AppSnackBar.error(context, failure.message),
+      (image) {
+        if (image == null) return;
+        setState(() => _picks[doc.side] = image);
+      },
+    );
+  }
+
+  Future<void> _submitUpdates() async {
+    if (!_canSubmit) {
+      AppSnackBar.info(context, ProfileStrings.documentUpdatePickRequired);
+      return;
+    }
+
+    setState(() => _submitting = true);
+    Failure? firstFailure;
+    for (final side in _sidesNeedingUpdate) {
+      final image = _picks[side.side];
+      if (image == null) continue;
+      final result = await _uploadDocument(
+        documentType: widget.documentType,
+        side: side.side,
+        image: image,
+      );
+      final failure = result.fold((f) => f, (_) => null);
+      if (failure != null) {
+        firstFailure = failure;
+        break;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _submitting = false);
+
+    if (firstFailure != null) {
+      AppSnackBar.error(context, firstFailure.message);
+      return;
+    }
+
+    await widget.controller.refresh();
+    if (!mounted) return;
+    AppSnackBar.success(context, ProfileStrings.documentUpdateSuccess);
+    Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isUpdate = widget.isUpdateMode;
+
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
       appBar: AppBar(
         title: Text(
-          ProfileStrings.viewDocumentTitle,
+          isUpdate
+              ? ProfileStrings.updateDocumentTitle
+              : ProfileStrings.viewDocumentTitle,
           style: AppTextStyles.titleMedium(color: AppColors.onSurface),
         ),
         backgroundColor: AppColors.scaffoldBackground,
@@ -137,70 +236,109 @@ class _ViewDocumentScreenState extends State<ViewDocumentScreen> {
                   body: _error!,
                   onRetry: _load,
                 )
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(
-                      AppDimensions.screenPaddingH,
-                      AppDimensions.space16,
-                      AppDimensions.screenPaddingH,
-                      AppDimensions.screenPaddingBottom,
-                    ),
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: AppColors.brandLight,
-                              borderRadius: BorderRadius.circular(
-                                AppDimensions.radiusMd,
-                              ),
-                            ),
-                            child: SizedBox.square(
-                              dimension: 48,
-                              child: Icon(
-                                _typeIcon,
-                                color: AppColors.primary,
-                                size: AppDimensions.iconMd,
-                              ),
-                            ),
+              : Column(
+                  children: [
+                    Expanded(
+                      child: RefreshIndicator(
+                        color: AppColors.primary,
+                        onRefresh: _load,
+                        child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(
+                            AppDimensions.screenPaddingH,
+                            AppDimensions.space16,
+                            AppDimensions.screenPaddingH,
+                            AppDimensions.screenPaddingBottom,
                           ),
-                          const SizedBox(width: AppDimensions.space12),
-                          Expanded(
-                            child: Column(
+                          children: [
+                            Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  ProfileStrings.viewDocumentHeading(_typeName),
-                                  style: AppTextStyles.titleMedium(
-                                    color: AppColors.textPrimary,
-                                    fontWeight: FontWeight.w700,
+                                DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: AppColors.brandLight,
+                                    borderRadius: BorderRadius.circular(
+                                      AppDimensions.radiusMd,
+                                    ),
+                                  ),
+                                  child: SizedBox.square(
+                                    dimension: 48,
+                                    child: Icon(
+                                      _typeIcon,
+                                      color: AppColors.primary,
+                                      size: AppDimensions.iconMd,
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(height: AppDimensions.space4),
-                                Text(
-                                  ProfileStrings.viewDocumentHint(_typeName),
-                                  style: AppTextStyles.bodyMedium(
-                                    color: AppColors.textSecondary,
+                                const SizedBox(width: AppDimensions.space12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isUpdate
+                                            ? ProfileStrings
+                                                .updateDocumentHeading(
+                                                _typeName,
+                                              )
+                                            : ProfileStrings
+                                                .viewDocumentHeading(_typeName),
+                                        style: AppTextStyles.titleMedium(
+                                          color: AppColors.textPrimary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(
+                                        height: AppDimensions.space4,
+                                      ),
+                                      Text(
+                                        isUpdate
+                                            ? ProfileStrings.updateDocumentHint(
+                                                _typeName,
+                                              )
+                                            : ProfileStrings.viewDocumentHint(
+                                                _typeName,
+                                              ),
+                                        style: AppTextStyles.bodyMedium(
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppDimensions.space24),
-                      for (final side in _sides) ...[
-                        _DocumentSideCard(
-                          document: side,
-                          onView: () => _openSide(side),
+                            const SizedBox(height: AppDimensions.space24),
+                            for (final side in _sides) ...[
+                              _DocumentSideCard(
+                                document: side,
+                                isUpdateMode: isUpdate,
+                                picked: _picks[side.side],
+                                onView: () => _openSide(side),
+                                onPick: side.canUpdate
+                                    ? () => _pickForSide(side)
+                                    : null,
+                                onClearPick: _picks.containsKey(side.side)
+                                    ? () => setState(
+                                          () => _picks.remove(side.side),
+                                        )
+                                    : null,
+                              ),
+                              const SizedBox(height: AppDimensions.space16),
+                            ],
+                          ],
                         ),
-                        const SizedBox(height: AppDimensions.space16),
-                      ],
-                    ],
-                  ),
+                      ),
+                    ),
+                    if (isUpdate && _sidesNeedingUpdate.isNotEmpty)
+                      PrimaryBottomBar(
+                        label: ProfileStrings.documentSubmitUpdateCta,
+                        onPressed: _submitUpdates,
+                        enabled: _canSubmit,
+                        isLoading: _submitting,
+                      ),
+                  ],
                 ),
     );
   }
@@ -209,11 +347,19 @@ class _ViewDocumentScreenState extends State<ViewDocumentScreen> {
 class _DocumentSideCard extends StatelessWidget {
   const _DocumentSideCard({
     required this.document,
+    required this.isUpdateMode,
     required this.onView,
+    this.picked,
+    this.onPick,
+    this.onClearPick,
   });
 
   final DriverDocument document;
+  final bool isUpdateMode;
+  final PickedDocumentImage? picked;
   final VoidCallback onView;
+  final VoidCallback? onPick;
+  final VoidCallback? onClearPick;
 
   String get _sideLabel {
     return switch (document.side) {
@@ -231,15 +377,34 @@ class _DocumentSideCard extends StatelessWidget {
     };
   }
 
-  String? get _verifiedLabel {
+  String get _replaceLabel {
+    return switch (document.side) {
+      DriverDocumentSide.front => ProfileStrings.documentReplaceFront,
+      DriverDocumentSide.back => ProfileStrings.documentReplaceBack,
+      DriverDocumentSide.single => ProfileStrings.documentReplaceFile,
+    };
+  }
+
+  String? get _statusCaption {
+    if (document.status == DocumentChecklistStatus.rejected) {
+      final reason = document.rejectionReason?.trim();
+      if (reason != null && reason.isNotEmpty) return reason;
+      return document.status.label;
+    }
+    if (document.status == DocumentChecklistStatus.missing) {
+      return document.status.label;
+    }
     final at = document.reviewedAt ?? document.submittedAt;
-    if (at == null) return null;
-    return 'Verified ${_formatMonthYear(at)}';
+    if (at == null) return document.status.label;
+    return '${document.status.label} · ${_formatMonthYear(at)}';
   }
 
   @override
   Widget build(BuildContext context) {
+    final needsUpdate = isUpdateMode && document.canUpdate;
     final missing = document.status == DocumentChecklistStatus.missing;
+    final showNetworkPreview =
+        !needsUpdate && !missing && document.isViewable && picked == null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -255,10 +420,17 @@ class _DocumentSideCard extends StatelessWidget {
                 ),
               ),
             ),
-            if (_verifiedLabel != null)
-              Text(
-                _verifiedLabel!,
-                style: AppTextStyles.caption(color: AppColors.textMuted),
+            if (_statusCaption != null)
+              Flexible(
+                child: Text(
+                  _statusCaption!,
+                  textAlign: TextAlign.end,
+                  style: AppTextStyles.caption(
+                    color: document.status == DocumentChecklistStatus.rejected
+                        ? AppColors.errorText
+                        : AppColors.textMuted,
+                  ),
+                ),
               ),
           ],
         ),
@@ -271,52 +443,94 @@ class _DocumentSideCard extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 ColoredBox(
-                  color: AppColors.surfaceContainerHigh,
-                  child: missing || !document.isViewable
-                      ? Center(
-                          child: Text(
-                            ProfileStrings.documentMissingHint,
-                            style: AppTextStyles.bodyMedium(
-                              color: AppColors.textMuted,
-                            ),
-                          ),
+                  color: AppColors.brandLight,
+                  child: picked != null
+                      ? Image.file(
+                          File(picked!.path),
+                          fit: BoxFit.cover,
                         )
-                      : document.isImage
-                          ? Image.network(
-                              document.viewUrl!,
-                              fit: BoxFit.cover,
-                              color: Colors.black.withValues(alpha: 0.25),
-                              colorBlendMode: BlendMode.darken,
-                              errorBuilder: (_, __, ___) => const Center(
-                                child: Icon(
-                                  Icons.description_outlined,
-                                  color: AppColors.textMuted,
-                                  size: 40,
+                      : showNetworkPreview
+                          ? document.isImage
+                              ? Image.network(
+                                  document.viewUrl!,
+                                  fit: BoxFit.cover,
+                                  color: AppColors.brandDeep
+                                      .withValues(alpha: 0.18),
+                                  colorBlendMode: BlendMode.darken,
+                                  errorBuilder: (_, __, ___) =>
+                                      const _EmptyDocumentPlaceholder(),
+                                )
+                              : const Center(
+                                  child: Icon(
+                                    Icons.picture_as_pdf_outlined,
+                                    color: AppColors.primary,
+                                    size: 40,
+                                  ),
+                                )
+                          : const _EmptyDocumentPlaceholder(),
+                ),
+                if (needsUpdate)
+                  Positioned(
+                    left: AppDimensions.space12,
+                    right: AppDimensions.space12,
+                    bottom: AppDimensions.space12,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: onPick,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: AppColors.onPrimary,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppDimensions.space12,
+                                vertical: AppDimensions.space12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppDimensions.radiusMd,
                                 ),
                               ),
-                            )
-                          : const Center(
-                              child: Icon(
-                                Icons.picture_as_pdf_outlined,
-                                color: AppColors.textMuted,
-                                size: 40,
+                            ),
+                            icon: Icon(
+                              picked == null
+                                  ? Icons.upload_file_outlined
+                                  : Icons.refresh_rounded,
+                              size: AppDimensions.iconSm,
+                            ),
+                            label: Text(
+                              picked == null
+                                  ? ProfileStrings.documentUploadCta
+                                  : _replaceLabel,
+                              style: AppTextStyles.buttonMedium(
+                                color: AppColors.onPrimary,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                ),
-                if (document.status == DocumentChecklistStatus.approved)
-                  const Positioned(
-                    top: AppDimensions.space12,
-                    right: AppDimensions.space12,
-                    child: _CurrentBadge(),
-                  ),
-                if (!missing && document.isViewable)
+                          ),
+                        ),
+                        if (picked != null && onClearPick != null) ...[
+                          const SizedBox(width: AppDimensions.space8),
+                          IconButton.filled(
+                            onPressed: onClearPick,
+                            style: IconButton.styleFrom(
+                              backgroundColor: AppColors.surfaceCard,
+                              foregroundColor: AppColors.error,
+                            ),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
+                      ],
+                    ),
+                  )
+                else if (showNetworkPreview)
                   Center(
                     child: SizedBox(
                       width: 200,
                       child: FilledButton.icon(
                         onPressed: onView,
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.snackbarBackground,
+                          backgroundColor: AppColors.primary,
                           foregroundColor: AppColors.onPrimary,
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppDimensions.space16,
@@ -353,39 +567,26 @@ class _DocumentSideCard extends StatelessWidget {
   }
 }
 
-class _CurrentBadge extends StatelessWidget {
-  const _CurrentBadge();
+class _EmptyDocumentPlaceholder extends StatelessWidget {
+  const _EmptyDocumentPlaceholder();
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.success,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.space8,
-          vertical: AppDimensions.space4,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.check_rounded,
-              size: 14,
-              color: AppColors.onPrimary,
-            ),
-            const SizedBox(width: AppDimensions.space4),
-            Text(
-              ProfileStrings.documentCurrentBadge,
-              style: AppTextStyles.caption(
-                color: AppColors.onPrimary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.image_not_supported_outlined,
+            color: AppColors.primary,
+            size: 36,
+          ),
+          const SizedBox(height: AppDimensions.space8),
+          Text(
+            ProfileStrings.documentEmptyPlaceholder,
+            style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
+          ),
+        ],
       ),
     );
   }

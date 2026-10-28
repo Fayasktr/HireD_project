@@ -539,6 +539,15 @@ export interface TriageVehicleSummaryDto {
   makeAndModel: string;
 }
 
+export interface TriageTripSummaryDto {
+  id: string;
+  code: string;
+  status: string;
+  driverId: string;
+  driverName?: string | null;
+  driverPhone?: string | null;
+}
+
 /**
  * Serialized HTTP JSON Response item for an Order in the Triage Inbox
  */
@@ -572,6 +581,11 @@ export interface TriageOrderItemDto {
   slaBadge: TriageSlaBadge | null;
   createdAt: string;
   updatedAt: string;
+  tripId?: string | null;
+  trip?: TriageTripSummaryDto | null;
+  driverId?: string | null;
+  driverName?: string | null;
+  driverPhone?: string | null;
 }
 
 /**
@@ -637,6 +651,11 @@ export interface TriageOrderProps extends AdminOrderProps {
   company: TriageCompanySummaryDto | null;
   vehicle?: TriageVehicleSummaryDto | null;
   hasScheduledAt?: boolean;
+  tripId?: string | null;
+  trip?: TriageTripSummaryDto | null;
+  driverId?: string | null;
+  driverName?: string | null;
+  driverPhone?: string | null;
 }
 
 /**
@@ -653,6 +672,26 @@ export class TriageOrderEntity extends AdminOrderEntity {
 
   public get vehicle(): TriageVehicleSummaryDto | null {
     return this.triageProps.vehicle ?? null;
+  }
+
+  public get tripId(): string | null {
+    return this.triageProps.tripId ?? null;
+  }
+
+  public get trip(): TriageTripSummaryDto | null {
+    return this.triageProps.trip ?? null;
+  }
+
+  public get driverId(): string | null {
+    return this.triageProps.driverId ?? null;
+  }
+
+  public get driverName(): string | null {
+    return this.triageProps.driverName ?? null;
+  }
+
+  public get driverPhone(): string | null {
+    return this.triageProps.driverPhone ?? null;
   }
 
   /**
@@ -709,6 +748,11 @@ export class TriageOrderEntity extends AdminOrderEntity {
       slaBadge: this.triageProps.hasScheduledAt === false ? null : this.computeSla(now),
       createdAt: base.createdAt,
       updatedAt: base.updatedAt,
+      tripId: this.triageProps.tripId ?? null,
+      trip: this.triageProps.trip ?? null,
+      driverId: this.triageProps.driverId ?? null,
+      driverName: this.triageProps.driverName ?? null,
+      driverPhone: this.triageProps.driverPhone ?? null,
     };
   }
 }

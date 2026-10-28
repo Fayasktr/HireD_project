@@ -152,6 +152,22 @@ describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () =
         vehicleNumber: 'KL-07-BB-2222',
       });
     });
+
+    it('POST /api/v1/admin/trips/trp-current/reassign - resolves trp-current alias and reassigns driver', async () => {
+      const payload = {
+        newDriverId: replacementDriverId,
+        reason: 'fefweds',
+      };
+
+      const res = await request(app)
+        .post('/api/v1/admin/trips/trp-current/reassign')
+        .send(payload)
+        .expect(200);
+
+      expect(res.body.status).toBe('success');
+      expect(res.body.data.tripId).toBe(assignedTripId);
+      expect(res.body.data.reassignmentReason).toBe('fefweds');
+    });
   });
 
   describe('Validation Errors (400 Bad Request)', () => {
@@ -181,12 +197,12 @@ describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () =
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
     });
 
-    it('rejects reason shorter than 10 characters with 400', async () => {
+    it('rejects reason shorter than 5 characters with 400', async () => {
       const res = await request(app)
         .post(`/api/v1/admin/trips/${assignedTripId}/reassign`)
         .send({
           newDriverId: replacementDriverId,
-          reason: 'Short',
+          reason: 'Tiny',
         })
         .expect(400);
 

@@ -777,7 +777,7 @@ export class AdminOrdersService implements IAdminOrdersService {
     const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
     const scheduledMs = trip.scheduledAt.getTime();
     const hasConflict = driver.activeTrips.some((t) => {
-      if (t.id === tripId) return false;
+      if (t.id === trip.id) return false;
       const tripMs =
         t.scheduledAt instanceof Date
           ? t.scheduledAt.getTime()
@@ -794,7 +794,7 @@ export class AdminOrdersService implements IAdminOrdersService {
     const auditNote = `[${reassignedAt}] Reassigned from driver ${trip.driverId} to ${dto.newDriverId}. Reason: ${dto.reason.trim()}`;
 
     // 5. Persist reassignment via repository
-    const result = await this.repo.reassignTripDriver(tripId, {
+    const result = await this.repo.reassignTripDriver(trip.id, {
       newDriverId: dto.newDriverId,
       auditNote,
     });

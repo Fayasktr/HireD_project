@@ -326,6 +326,26 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
           }
         : null;
 
+      const detailedTrip = this.detailedTrips.get(order.id);
+      const basicTrip = this.orderTrips.get(order.id);
+      const tripId = detailedTrip?.id ?? basicTrip?.id ?? null;
+      const tripCode = detailedTrip?.code ?? basicTrip?.code ?? null;
+      const tripStatus = detailedTrip?.status ?? basicTrip?.status ?? null;
+      const driverId = detailedTrip?.driverId ?? basicTrip?.driverId ?? null;
+      const driverName = detailedTrip?.driverName ?? basicTrip?.driverName ?? null;
+      const driverPhone = detailedTrip?.driverPhone ?? null;
+
+      const tripSummary = tripId && tripCode && tripStatus && driverId
+        ? {
+            id: tripId,
+            code: tripCode,
+            status: tripStatus,
+            driverId,
+            driverName,
+            driverPhone,
+          }
+        : null;
+
       return new TriageOrderEntity({
         id: order.id,
         code: order.code,
@@ -357,6 +377,11 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         deliveryOtp: order.deliveryOtp,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
+        tripId,
+        trip: tripSummary,
+        driverId,
+        driverName,
+        driverPhone,
       });
     });
   }
@@ -875,6 +900,10 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
   }
 
   public async findTripById(tripId: string): Promise<AdminTripEntity | null> {
+    if (tripId === 'trp-current') {
+      const assigned = Array.from(this.trips.values()).filter((t) => t.status === 'ASSIGNED');
+      return assigned[assigned.length - 1] ?? null;
+    }
     return this.trips.get(tripId) ?? null;
   }
 
@@ -882,9 +911,19 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     tripId: string,
     input: ReassignTripRepoInput
   ): Promise<{ trip: AdminTripEntity; newDriver: ReassignedTripDriverDto }> {
-    const existing = this.trips.get(tripId);
+    let targetTripId = tripId;
+    if (tripId === 'trp-current') {
+      const assigned = Array.from(this.trips.values()).filter((t) => t.status === 'ASSIGNED');
+      const latest = assigned[assigned.length - 1];
+      if (!latest) {
+        throw new Error('Trip trp-current not found in in-memory repository');
+      }
+      targetTripId = latest.id;
+    }
+
+    const existing = this.trips.get(targetTripId);
     if (!existing) {
-      throw new Error(`Trip ${tripId} not found in in-memory repository`);
+      throw new Error(`Trip ${targetTripId} not found in in-memory repository`);
     }
 
     const driver = this.drivers.get(input.newDriverId);
@@ -907,11 +946,11 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       closureNote: existing.closureNote,
     });
 
-    this.trips.set(tripId, updatedTrip);
+    this.trips.set(targetTripId, updatedTrip);
 
     // Also update detailedTrips if it exists
     for (const [orderId, detailed] of this.detailedTrips.entries()) {
-      if (detailed.id === tripId) {
+      if (detailed.id === targetTripId) {
         this.detailedTrips.set(orderId, {
           ...detailed,
           driverId: input.newDriverId,

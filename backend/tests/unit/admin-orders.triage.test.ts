@@ -339,6 +339,61 @@ describe('TriageOrderEntity SLA Urgency Computation Unit Tests (ADM-013 / US-033
     expect(json.slaBadge).toBeNull();
   });
 
+  it('serializes trip and driver identity on assigned triage orders', () => {
+    const baseEntity = createEntityWithSchedule(new Date('2026-10-21T11:00:00.000Z'));
+    const entity = new TriageOrderEntity({
+      id: baseEntity.id,
+      code: baseEntity.code,
+      status: OrderStatus.ASSIGNED,
+      source: baseEntity.source,
+      companyId: baseEntity.companyId,
+      company: baseEntity.company,
+      vehicle: baseEntity.vehicle,
+      tripType: baseEntity.tripType,
+      pickupAddress: baseEntity.pickupAddress,
+      pickupLatitude: baseEntity.pickupLatitude,
+      pickupLongitude: baseEntity.pickupLongitude,
+      dropAddress: baseEntity.dropAddress,
+      dropLatitude: baseEntity.dropLatitude,
+      dropLongitude: baseEntity.dropLongitude,
+      scheduledAt: baseEntity.scheduledAt,
+      hasScheduledAt: true,
+      vehicleNeeded: baseEntity.vehicleNeeded,
+      automatic: baseEntity.automatic,
+      isElectric: baseEntity.isElectric,
+      contactName: baseEntity.contactName,
+      contactPhone: baseEntity.contactPhone,
+      notes: baseEntity.notes,
+      distanceKm: baseEntity.distanceKm,
+      etaMinutes: baseEntity.etaMinutes,
+      amount: baseEntity.amount,
+      fareConfirmedAt: baseEntity.fareConfirmedAt,
+      fareConfirmedBy: baseEntity.fareConfirmedBy,
+      fareAdjustmentNote: baseEntity.fareAdjustmentNote,
+      deliveryOtp: baseEntity.deliveryOtp,
+      createdAt: baseEntity.createdAt,
+      updatedAt: baseEntity.updatedAt,
+      tripId: 'trp-00000000-0000-0000-0000-000000000001',
+      trip: {
+        id: 'trp-00000000-0000-0000-0000-000000000001',
+        code: 'TRP-20261021-0001',
+        status: 'ASSIGNED',
+        driverId: 'drv-00000000-0000-0000-0000-000000000001',
+        driverName: 'Vikram Menon',
+        driverPhone: '+919876543210',
+      },
+      driverId: 'drv-00000000-0000-0000-0000-000000000001',
+      driverName: 'Vikram Menon',
+      driverPhone: '+919876543210',
+    });
+
+    const json = entity.toTriageJSON(referenceNow);
+    expect(json.tripId).toBe('trp-00000000-0000-0000-0000-000000000001');
+    expect(json.trip?.code).toBe('TRP-20261021-0001');
+    expect(json.driverId).toBe('drv-00000000-0000-0000-0000-000000000001');
+    expect(json.driverName).toBe('Vikram Menon');
+  });
+
   it('lists all lifecycle statuses, including orders with active trips', async () => {
     const repo = new InMemoryAdminOrdersRepository();
     const statuses = [OrderStatus.DRAFT, OrderStatus.RECEIVED, OrderStatus.ACCEPTED, OrderStatus.ASSIGNED,

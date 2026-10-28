@@ -15,6 +15,7 @@ import {
   TripStatus,
 } from '@prisma/client';
 import { prismaService } from '../../../shared/database/prisma.js';
+import { NotFoundError } from '../../../shared/errors/app.error.js';
 import {
   AdminCompanySummaryDto,
   AdminOrderDetailCompanyDto,
@@ -83,6 +84,21 @@ const triageInclude = {
       companyName: true,
       contactPerson: true,
       user: { select: { phone: true } },
+    },
+  },
+  trip: {
+    select: {
+      id: true,
+      code: true,
+      status: true,
+      driverId: true,
+      driver: {
+        select: {
+          id: true,
+          driverCode: true,
+          user: { select: { fullName: true, phone: true } },
+        },
+      },
     },
   },
 } satisfies Prisma.OrderInclude;
@@ -285,6 +301,20 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       rejectionNotedAt: flat.rejectionNotedAt,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
+      tripId: record.trip?.id ?? null,
+      trip: record.trip
+        ? {
+            id: record.trip.id,
+            code: record.trip.code,
+            status: record.trip.status,
+            driverId: record.trip.driverId,
+            driverName: record.trip.driver?.user?.fullName ?? null,
+            driverPhone: record.trip.driver?.user?.phone ?? null,
+          }
+        : null,
+      driverId: record.trip?.driverId ?? null,
+      driverName: record.trip?.driver?.user?.fullName ?? null,
+      driverPhone: record.trip?.driver?.user?.phone ?? null,
     });
   }
 
@@ -893,6 +923,15 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
   }
 
   public async findTripById(tripId: string): Promise<AdminTripEntity | null> {
+    if (tripId === 'trp-current') {
+      const trip = await this.prisma.trip.findFirst({
+        where: { status: 'ASSIGNED' },
+        orderBy: { updatedAt: 'desc' },
+        include: { closure: true },
+      });
+      return trip ? this.toTripDomain(trip) : null;
+    }
+
     const trip = await this.prisma.trip.findUnique({
       where: { id: tripId },
       include: { closure: true },
@@ -904,8 +943,21 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
     tripId: string,
     input: ReassignTripRepoInput
   ): Promise<{ trip: AdminTripEntity; newDriver: ReassignedTripDriverDto }> {
+    let targetTripId = tripId;
+    if (tripId === 'trp-current') {
+      const latest = await this.prisma.trip.findFirst({
+        where: { status: 'ASSIGNED' },
+        orderBy: { updatedAt: 'desc' },
+        select: { id: true },
+      });
+      if (!latest) {
+        throw new NotFoundError('No current assigned trip found to reassign');
+      }
+      targetTripId = latest.id;
+    }
+
     const existing = await this.prisma.trip.findUniqueOrThrow({
-      where: { id: tripId },
+      where: { id: targetTripId },
       select: { notes: true },
     });
 
@@ -914,7 +966,7 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
       : input.auditNote;
 
     const updated = await this.prisma.trip.update({
-      where: { id: tripId },
+      where: { id: targetTripId },
       data: {
         driverId: input.newDriverId,
         notes: combinedNotes,

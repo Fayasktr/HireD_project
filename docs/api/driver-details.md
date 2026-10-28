@@ -104,14 +104,13 @@ For the admin page read/save flow, request example, and deployment setup, see
 [Support Contact Management — Admin Portal Guide](./support-contact-management.md).
 
 The backend stores the values in `backend/config/support-contact.json` by default. The admin portal
-must use the backend API; it must not attempt to edit the server file directly. Both routes below
-require an admin access token with the `ADMIN` or `SUPER_ADMIN` role.
+must use the backend API; it must not attempt to edit the server file directly. The update requires
+an admin access token with the `ADMIN` or `SUPER_ADMIN` role.
 
 Load the current values when opening the form:
 
 ```http
-GET /api/v1/admin/support-contact
-Authorization: Bearer <adminAccessToken>
+GET /api/v1/support
 ```
 
 Save the form with a full replacement:
@@ -128,7 +127,7 @@ Content-Type: application/json
 }
 ```
 
-The admin routes return the standard API response envelope. All three fields are required; phone
+The admin update returns the standard API response envelope. All three fields are required; phone
 and WhatsApp must be E.164 numbers and email must be valid. Invalid values return `400`, missing or
 invalid tokens return `401`, and other admin roles return `403`.
 

@@ -15,10 +15,6 @@ export class SupportContactController {
     });
   }
 
-  async getAdminSupportContact(_req: Request, res: Response): Promise<void> {
-    sendSuccess(res, await this.service.get(), 'Support contacts retrieved');
-  }
-
   async updateAdminSupportContact(req: Request, res: Response): Promise<void> {
     const contact = req.body as SupportContactInput;
     sendSuccess(res, await this.service.update(contact), 'Support contacts updated');

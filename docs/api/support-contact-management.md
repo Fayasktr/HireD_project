@@ -8,33 +8,30 @@ directly.
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/v1/admin/support-contact` | Load current values into the form |
 | `PUT` | `/api/v1/admin/support-contact` | Replace all support contact values |
-| `GET` | `/api/v1/support` | Any app reads the public company support details |
+| `GET` | `/api/v1/support` | Load the public company support details |
 
 Admin requests require `Authorization: Bearer <adminAccessToken>`. Only `ADMIN` and `SUPER_ADMIN`
-roles may read or update contacts. `GET /api/v1/support` is public and does not require a token.
+roles may update contacts. `GET /api/v1/support` is public and does not require a token.
 
-The admin endpoints use the standard response envelope. On success, the contact values are in
-`data`:
+The public read response contains the contact values in `data`:
 
 ```json
 {
   "success": true,
-  "statusCode": 200,
-  "message": "Support contacts retrieved",
+  "message": "OK",
   "data": {
     "phone": "+919847012345",
     "whatsapp": "+919847012345",
     "email": "support@hired.example"
   },
-  "meta": { "timestamp": "2026-10-23T10:00:00.000Z" }
+  "timestamp": "2026-10-23T10:00:00.000Z"
 }
 ```
 
 ## Form behavior
 
-1. When the support settings page opens, call `GET /api/v1/admin/support-contact` and populate the
+1. When the support settings page opens, call `GET /api/v1/support` and populate the
    phone, WhatsApp, and email fields from `response.data`.
 2. Let the admin edit the values.
 3. On save, send all three values in a `PUT` request. The update replaces the complete settings
@@ -51,10 +48,8 @@ type SupportContact = {
   email: string;
 };
 
-async function loadSupportContact(adminAccessToken: string): Promise<SupportContact> {
-  const response = await fetch('/api/v1/admin/support-contact', {
-    headers: { Authorization: `Bearer ${adminAccessToken}` },
-  });
+async function loadSupportContact(): Promise<SupportContact> {
+  const response = await fetch('/api/v1/support');
   const result = await response.json();
   if (!response.ok || !result.success) {
     throw new Error(result.error?.message ?? 'Could not load support contacts');

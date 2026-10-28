@@ -14,7 +14,6 @@ export function createPublicSupportContactRouter(controller: SupportContactContr
 export function createAdminSupportContactRouter(controller: SupportContactController): Router {
   const router = Router();
   const auth = authenticateAdmin({ allowedRoles: ['SUPER_ADMIN', 'ADMIN'] });
-  router.get('/', auth, asyncHandler(controller.getAdminSupportContact.bind(controller)));
   router.put('/', auth, validateBody(supportContactSchema), asyncHandler(controller.updateAdminSupportContact.bind(controller)));
   return router;
 }

@@ -17,6 +17,7 @@ import {
 import { Button } from '@/Components/Ui/Button'
 import { useOrderDetail } from '@/Features/Orders/Hooks/UseOrderQueries'
 import type { Order, DriverSuggestion } from '@/Features/Orders/Types'
+import { getVehicleCardLabel } from '../Utils/OrderFormatters'
 
 interface OrderDetailDrawerProps {
   order: Order | null
@@ -29,15 +30,6 @@ interface OrderDetailDrawerProps {
   onEditOrder?: (order: Order) => void
 }
 
-function formatVehicleLabel(vehicle: string): string {
-  const map: Record<string, string> = {
-    SUV_MUV: 'SUV / MUV',
-    LUXURY_PREMIUM: 'Luxury / Premium',
-    SEDAN: 'Sedan',
-    HATCHBACK_COMPACT: 'Hatchback / Compact',
-  }
-  return map[vehicle] || vehicle.replace(/_/g, ' ')
-}
 
 function formatCurrency(amount?: number | null): string {
   if (amount == null) return 'Not quoted'
@@ -209,9 +201,17 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
               </h4>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div className="p-2.5 rounded-lg bg-page/60 border border-border">
-                  <span className="text-[10px] font-medium text-text-muted uppercase">Vehicle Type</span>
-                  <p className="text-xs font-bold text-text mt-1">{formatVehicleLabel(activeOrder.vehicleNeeded)}</p>
+                  <span className="text-[10px] font-medium text-text-muted uppercase">Vehicle</span>
+                  <p className="text-xs font-bold text-text mt-1">{getVehicleCardLabel(activeOrder)}</p>
                 </div>
+                {(activeOrder.vehicle?.makeAndModel || activeOrder.makeAndModel) && (
+                  <div className="p-2.5 rounded-lg bg-page/60 border border-border">
+                    <span className="text-[10px] font-medium text-text-muted uppercase">Make & Model</span>
+                    <p className="text-xs font-bold text-text mt-1">
+                      {activeOrder.vehicle?.makeAndModel || activeOrder.makeAndModel}
+                    </p>
+                  </div>
+                )}
                 <div className="p-2.5 rounded-lg bg-page/60 border border-border">
                   <span className="text-[10px] font-medium text-text-muted uppercase">Gear</span>
                   <p className="text-xs font-bold text-text mt-1">
@@ -221,13 +221,15 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                 <div className="p-2.5 rounded-lg bg-page/60 border border-border">
                   <span className="text-[10px] font-medium text-text-muted uppercase">Fuel</span>
                   <p className="text-xs font-bold text-text mt-1">
-                    {activeOrder.fuelType === 'ELECTRIC' || activeOrder.isElectric ? 'Electric (EV)' : 'Standard Fuel'}
+                    {activeOrder.fuelType === 'ELECTRIC' || activeOrder.isElectric
+                      ? 'Electric (EV)'
+                      : activeOrder.fuelType || 'Standard Fuel'}
                   </p>
                 </div>
                 <div className="p-2.5 rounded-lg bg-page/60 border border-border">
                   <span className="text-[10px] font-medium text-text-muted uppercase">Vehicle Number</span>
                   <p className="text-xs font-bold font-mono text-text mt-1">
-                    {activeOrder.vehicleNumber || '—'}
+                    {activeOrder.vehicle?.vehicleNumber || activeOrder.vehicleNumber || '—'}
                   </p>
                 </div>
                 <div className="p-2.5 rounded-lg bg-page/60 border border-border">

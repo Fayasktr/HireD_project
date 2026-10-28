@@ -18,7 +18,7 @@ export function B2BAccountsPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<CompanyStatus | 'ALL'>('ALL')
   const [page, setPage] = useState(1)
-  const limit = 6 // Matches the reference design (6 items per page)
+  const limit = 10
 
   // 300ms Search Debounce
   useEffect(() => {

@@ -60,9 +60,9 @@ export function useDashboardData() {
   })
 
   // 1. Fetch raw operational datasets
-  const ordersQuery = useOrders({ limit: 500 })
-  const companiesQuery = useCompanies({ limit: 100 })
-  const driversQuery = useDrivers({ limit: 100 })
+  const ordersQuery = useOrders({ limit: 10 })
+  const companiesQuery = useCompanies({ limit: 10 })
+  const driversQuery = useDrivers({ limit: 10 })
 
   const allOrders = useMemo(() => ordersQuery.data?.items || [], [ordersQuery.data?.items])
   const allCompanies = useMemo(() => companiesQuery.data?.items || [], [companiesQuery.data?.items])

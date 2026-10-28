@@ -21,6 +21,7 @@ export const TripsPage: React.FC = () => {
   const { data: tripsData, isLoading: isLoadingTrips, refetch } = useTripsList({
     search: search || undefined,
     status: statusTab,
+    limit: 25,
   })
 
   const trips = tripsData?.data || []

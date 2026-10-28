@@ -37,15 +37,7 @@ function getShortAddress(addr: string): string {
   return first.length > 24 ? `${first.slice(0, 24)}...` : first
 }
 
-function formatVehicleLabel(vehicle: string): string {
-  const map: Record<string, string> = {
-    SUV_MUV: 'SUV / MUV',
-    LUXURY_PREMIUM: 'Luxury / Premium',
-    SEDAN: 'Sedan',
-    HATCHBACK_COMPACT: 'Hatchback / Compact',
-  }
-  return map[vehicle] || vehicle.replace(/_/g, ' ')
-}
+import { getVehicleCardLabel } from '../Utils/OrderFormatters'
 
 export const OrdersTable: React.FC<OrdersTableProps> = ({
   orders,
@@ -176,7 +168,9 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({
                 </span>
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-text mt-1">
                   <Truck className="w-3.5 h-3.5 text-primary shrink-0" />
-                  <span>{formatVehicleLabel(order.vehicleNeeded)}</span>
+                  <span className="truncate max-w-[220px]" title={getVehicleCardLabel(order)}>
+                    {getVehicleCardLabel(order)}
+                  </span>
                 </div>
                 <div className="flex items-center gap-1.5 text-[11px] text-text-muted mt-1 flex-wrap">
                   <span className="font-medium bg-gray-100 px-1.5 py-0.5 rounded border border-gray-200">
@@ -187,7 +181,12 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({
                       EV
                     </span>
                   )}
-                  {order.vehicleNumber && (
+                  {order.fuelType && order.fuelType !== 'ELECTRIC' && order.fuelType !== 'FUEL' && (
+                    <span className="font-medium bg-gray-100 px-1.5 py-0.5 rounded border border-gray-200 uppercase text-[10px]">
+                      {order.fuelType}
+                    </span>
+                  )}
+                  {order.vehicleNumber && !getVehicleCardLabel(order).includes(order.vehicleNumber) && (
                     <span className="font-mono text-text font-medium tracking-tight">
                       {order.vehicleNumber}
                     </span>

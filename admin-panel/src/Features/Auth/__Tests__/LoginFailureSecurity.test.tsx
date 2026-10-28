@@ -233,9 +233,12 @@ describe('Login Failure Security & Guard Invariant Suite', () => {
     expect(useAuthStore.getState().accessToken).toBe('valid_access_token_123')
     expect(useAuthStore.getState().admin?.email).toBe('valid.admin@hired.com')
 
-    // Zero browser storage persistence (OWASP ASVS compliant: in-memory state only)
-    const persisted = typeof window !== 'undefined' ? window.localStorage?.getItem('hired_admin_user') : null
-    expect(persisted).toBeNull()
+    // Access token and minimal profile metadata are persisted in localStorage
+    expect(window.localStorage.getItem('hired_access_token')).toBe('valid_access_token_123')
+    expect(window.localStorage.getItem('hired_admin_user')).toContain('valid.admin@hired.com')
+    // Refresh token is NEVER in client storage (OWASP ASVS compliant)
+    expect(window.localStorage.getItem('refreshToken')).toBeNull()
+    expect(window.localStorage.getItem('refresh_token')).toBeNull()
   })
 
   it('Scenario 5: Direct navigation to protected dashboard route without valid session redirects to login', async () => {

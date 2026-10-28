@@ -157,4 +157,4 @@ curl -X POST http://localhost:3000/api/v1/driver-auth/register \
 
 ## Admin profile API
 
-See [Admin profile API](docs/admin-profile-api.md) for authentication, profile fields, and update examples.
+See [Admin profile API](../docs/api/admin-profile.md) for authentication, profile fields, and update examples.

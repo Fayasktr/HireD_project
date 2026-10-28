@@ -151,7 +151,7 @@ export function LoginPage() {
   return (
     <div className="min-h-screen bg-page flex flex-col justify-between items-center py-12 px-4 sm:px-6 lg:px-8 font-sans">
       <div className="w-full flex-1 flex flex-col items-center justify-center">
-        <div className="w-full max-w-[420px] bg-surface rounded-2xl shadow-card border border-border p-8">
+        <div className="w-full max-w-[420px] bg-surface rounded-2xl shadow-card border border-border p-6 sm:p-8">
           {/* Header */}
           <div className="text-center mb-8">
             <div className="inline-flex items-center gap-2 mb-4">

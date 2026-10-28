@@ -46,7 +46,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
         role="dialog"
       >
         {/* Header */}
-        <div className="p-6 border-b border-border flex items-start justify-between bg-surface shrink-0">
+        <div className="p-4 sm:p-6 border-b border-border flex items-start justify-between bg-surface shrink-0">
           <div>
             <div className="flex items-center gap-2">
               <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
@@ -76,7 +76,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
           {/* Route & Coordinate Details */}
           <div className="p-4 bg-surface border border-border rounded-2xl space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
@@ -159,7 +159,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
               Commercial Value & Split
             </h3>
 
-            <div className="grid grid-cols-3 gap-3 text-center text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center text-xs">
               <div className="p-3 bg-gray-50 rounded-xl border border-border">
                 <span className="text-[10px] font-semibold text-text-muted uppercase">Agreed Fare</span>
                 <p className="text-lg font-bold text-text mt-0.5">₹{trip.tripAmount.toLocaleString('en-IN')}</p>
@@ -185,7 +185,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-5 border-t border-border bg-surface shrink-0 flex items-center justify-between">
+        <div className="p-4 sm:p-5 border-t border-border bg-surface shrink-0 flex flex-wrap items-center justify-between gap-2.5">
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>

@@ -61,10 +61,10 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
       />
 
       {/* Slide-over panel */}
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
         <div className="w-screen max-w-2xl bg-white border-l border-gray-200 shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
           {/* Drawer Header */}
-          <div className="p-7 sm:p-8 border-b border-gray-100 flex items-start justify-between bg-gradient-to-b from-gray-50/80 to-white">
+          <div className="p-4 sm:p-6 md:p-8 border-b border-gray-100 flex items-start justify-between bg-gradient-to-b from-gray-50/80 to-white">
             <div className="flex items-center gap-4">
               <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center font-extrabold text-[#4F46E5] text-base shrink-0 shadow-2xs">
                 {company.name
@@ -110,7 +110,7 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
           </div>
 
           {/* Drawer Body Content */}
-          <div className="flex-1 overflow-y-auto p-7 sm:p-8 space-y-7">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 space-y-6">
             {/* Operational Status Notice if Suspended */}
             {isSuspended && (
               <div className="p-5 bg-rose-50/80 border border-rose-200/80 rounded-2xl space-y-1.5">

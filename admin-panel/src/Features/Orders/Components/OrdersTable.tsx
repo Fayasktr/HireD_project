@@ -228,7 +228,7 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({
             </div>
 
             {/* Action Buttons on the Right */}
-            <div className="flex items-center justify-end gap-2 shrink-0 pt-3 xl:pt-0 border-t xl:border-t-0 border-border">
+            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 shrink-0 pt-3 xl:pt-0 border-t xl:border-t-0 border-border">
               {/* If RECEIVED: Confirm Fare + Decline */}
               {isReceived && (
                 <>

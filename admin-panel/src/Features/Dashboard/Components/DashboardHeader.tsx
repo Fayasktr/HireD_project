@@ -25,12 +25,12 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   return (
     <div className="flex flex-col md:flex-row md:items-center justify-end gap-4 pb-6 border-b border-border">
       {/* Filter Controls Bar */}
-      <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
+      <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full justify-between md:justify-end">
         {/* Time Filter Segmented Switch */}
         <div
           role="tablist"
           aria-label="Timeframe Filters"
-          className="bg-surface border border-border p-1 rounded-xl flex items-center shadow-2xs"
+          className="bg-surface border border-border p-1 rounded-xl flex items-center shadow-2xs overflow-x-auto max-w-full"
         >
           <button
             type="button"

@@ -142,7 +142,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
         role="dialog"
       >
         {/* Header */}
-        <div className="p-6 border-b border-border flex items-start justify-between bg-surface shrink-0">
+        <div className="p-4 sm:p-6 border-b border-border flex items-start justify-between bg-surface shrink-0">
           <div>
             <div className="flex items-center gap-2.5">
               <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-1 rounded-md border border-purple-200">
@@ -176,7 +176,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
           {actionError && (
             <Alert variant="error">
               {actionError}
@@ -369,7 +369,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-5 border-t border-border bg-surface shrink-0 flex items-center justify-between">
+        <div className="p-4 sm:p-5 border-t border-border bg-surface shrink-0 flex flex-wrap items-center justify-between gap-2.5">
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>

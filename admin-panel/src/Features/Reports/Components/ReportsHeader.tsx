@@ -84,7 +84,7 @@ export function ReportsHeader({
             <span>Time Horizon:</span>
           </div>
 
-          <div className="flex items-center gap-2 bg-page border border-border px-2.5 py-1 rounded-xl shadow-2xs">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-page border border-border px-2.5 py-1.5 rounded-xl shadow-2xs w-full sm:w-auto">
             <label className="text-text-muted text-[11px] font-medium" htmlFor="start-date-filter">
               From:
             </label>
@@ -121,7 +121,7 @@ export function ReportsHeader({
         </div>
 
         {/* Quick Presets */}
-        <div className="flex items-center gap-1 bg-page p-1 rounded-xl border border-border">
+        <div className="flex items-center gap-1 bg-page p-1 rounded-xl border border-border overflow-x-auto max-w-full">
           <button
             type="button"
             onClick={() => handlePreset('today')}

@@ -18,6 +18,7 @@ import {
   CreditCard,
   BarChart3,
   FileText,
+  Menu,
 } from 'lucide-react'
 import type { AuthAdmin } from '@/Features/Auth/Types'
 
@@ -27,6 +28,7 @@ interface TopNavbarProps {
   onOpenSignOut?: () => void
   onSignOutClick?: () => void
   onOpenProfile?: () => void
+  onToggleMobileSidebar?: () => void
 }
 
 interface NotificationItem {
@@ -45,6 +47,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   onOpenSignOut,
   onSignOutClick,
   onOpenProfile,
+  onToggleMobileSidebar,
 }) => {
   const location = useLocation()
   const [isAccountOpen, setIsAccountOpen] = useState(false)
@@ -123,17 +126,27 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   }
 
   return (
-    <header className="h-16 border-b border-border bg-surface px-6 flex items-center justify-between sticky top-0 z-10 select-none">
-      {/* Left: Route Title */}
-      <div className="flex items-center gap-2.5">
-        <div className="w-8 h-8 rounded-lg bg-surface-muted flex items-center justify-center text-foreground border border-border">
+    <header className="h-16 border-b border-border bg-surface px-3.5 sm:px-6 flex items-center justify-between sticky top-0 z-30 select-none">
+      {/* Left: Mobile Menu Trigger & Route Title */}
+      <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+        <button
+          type="button"
+          onClick={onToggleMobileSidebar}
+          aria-label="Open mobile navigation menu"
+          className="lg:hidden p-2 -ml-1 rounded-xl text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors cursor-pointer shrink-0"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+        <div className="w-8 h-8 rounded-lg bg-surface-muted flex items-center justify-center text-foreground border border-border shrink-0">
           <PageIcon className="w-4 h-4 text-primary" />
         </div>
-        <h1 className="font-bold text-sm text-foreground">{pageInfo.title}</h1>
+        <h1 className="font-bold text-xs sm:text-sm text-foreground truncate max-w-[140px] xs:max-w-[200px] sm:max-w-xs md:max-w-md lg:max-w-none">
+          {pageInfo.title}
+        </h1>
       </div>
 
       {/* Right Controls */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         {/* Notifications Dropdown */}
         <div className="relative" ref={notifRef}>
           <button
@@ -149,7 +162,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           </button>
 
           {isNotifOpen && (
-            <div className="absolute right-0 mt-2 w-80 bg-surface border border-border rounded-2xl shadow-xl py-3 z-30 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="absolute right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-2rem)] bg-surface border border-border rounded-2xl shadow-xl py-3 z-30 animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="px-4 pb-2 border-b border-border flex items-center justify-between">
                 <span className="text-xs font-bold text-foreground">Notifications</span>
                 {unreadCount > 0 && (

@@ -22,6 +22,7 @@ describe('CompanyDashboardService', () => {
         id: 'order-1',
         code: 'ORD-1',
         status: OrderStatus.ACCEPTED,
+        fare: { amount: new Prisma.Decimal('1250.50') },
         route: { scheduledAt, pickupAddress: 'Pickup', dropAddress: 'Drop' },
         vehicleRequirement: { vehicleNeeded: 'VAN', vehicle: null },
         trip: null,
@@ -38,6 +39,7 @@ describe('CompanyDashboardService', () => {
           id: 'order-2',
           code: 'ORD-2',
           deliveryOtp: '123456',
+          fare: { amount: new Prisma.Decimal('2500.75') },
           route: { pickupAddress: 'A', dropAddress: 'B' },
           vehicleRequirement: { vehicle: null },
         },
@@ -52,12 +54,25 @@ describe('CompanyDashboardService', () => {
         id: 'order-3',
         code: 'ORD-3',
         status: OrderStatus.RECEIVED,
+        fare: null,
         createdAt: new Date('2026-10-27T03:00:00.000Z'),
         route: { scheduledAt, pickupAddress: 'C', dropAddress: 'D' },
         vehicleRequirement: { vehicleNeeded: null, vehicle: null },
         trip: null,
       }],
     };
+    records.departures.push({
+      ...records.departures[0],
+      id: 'assigned-order',
+      status: OrderStatus.DRIVER_ASSIGNED,
+      fare: { amount: new Prisma.Decimal('0') },
+    });
+    records.recentOrders.push({
+      ...records.recentOrders[0],
+      id: 'recent-assigned-order',
+      status: OrderStatus.DRIVER_ASSIGNED,
+      fare: { amount: new Prisma.Decimal('1250.50') },
+    });
     const getOverviewRecords = vi.fn<ICompanyDashboardRepository['getOverviewRecords']>().mockResolvedValue(records);
     const repository: ICompanyDashboardRepository = {
       getBadgeCounts: vi.fn(),
@@ -72,13 +87,16 @@ describe('CompanyDashboardService', () => {
     expect(window.date).toBe('2026-10-27');
     expect(window.start.toISOString()).toBe('2026-10-26T18:30:00.000Z');
     expect(window.end.toISOString()).toBe('2026-10-27T18:30:00.000Z');
-    expect(result.scheduledDepartures.items[0]).toMatchObject({ id: 'order-1', driver: null, vehicle: null });
+    expect(result.scheduledDepartures.items[0]).toMatchObject({ id: 'order-1', driver: null, vehicle: null, amount: 1250.5 });
+    expect(result.scheduledDepartures.items[1].amount).toBe(0);
     expect(result.activeJourneys.items[0]).toMatchObject({
       id: 'trip-1', orderId: 'order-2', reference: 'ORD-2', estimatedArrivalMinutes: null,
       distanceRemainingKm: null, currentSpeedKmh: null, verificationOtp: '123456',
+      amount: 2500.75,
       driver: { completedTrips: 7, rating: null },
     });
-    expect(result.recentTransportRequests.items[0]).toMatchObject({ id: 'order-3', canCancel: true });
+    expect(result.recentTransportRequests.items[0]).toMatchObject({ id: 'order-3', canCancel: true, amount: null });
+    expect(result.recentTransportRequests.items[1].amount).toBe(1250.5);
   });
 
   it('returns only RECEIVED, ACCEPTED, and DRIVER_ASSIGNED recent requests', async () => {

@@ -31,6 +31,7 @@ const departureOrderSelect = Prisma.validator<Prisma.OrderSelect>()({
   id: true,
   code: true,
   status: true,
+  fare: { select: { amount: true } },
   route: { select: { scheduledAt: true, pickupAddress: true, dropAddress: true } },
   vehicleRequirement: {
     select: {
@@ -73,6 +74,7 @@ const activeTripSelect = Prisma.validator<Prisma.TripSelect>()({
       id: true,
       code: true,
       deliveryOtp: true,
+      fare: { select: { amount: true } },
       route: { select: { pickupAddress: true, dropAddress: true } },
       vehicleRequirement: {
         select: {
@@ -95,6 +97,7 @@ const recentOrderSelect = Prisma.validator<Prisma.OrderSelect>()({
   id: true,
   code: true,
   status: true,
+  fare: { select: { amount: true } },
   createdAt: true,
   route: { select: { scheduledAt: true, pickupAddress: true, dropAddress: true } },
   vehicleRequirement: {

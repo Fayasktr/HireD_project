@@ -115,9 +115,12 @@ describe('Admin Authentication Lifecycle & Route Modernization Suite', () => {
     expect(useAuthStore.getState().accessToken).toBe('token_admin_login_123')
     expect(useAuthStore.getState().admin?.email).toBe('admin@hired.com')
 
-    // Zero browser storage persistence (OWASP ASVS compliant: in-memory state only)
-    const persisted = typeof window !== 'undefined' ? window.localStorage?.getItem('hired_admin_user') : null
-    expect(persisted).toBeNull()
+    // Access token and minimal profile metadata are persisted in localStorage
+    expect(window.localStorage.getItem('hired_access_token')).toBe('token_admin_login_123')
+    expect(window.localStorage.getItem('hired_admin_user')).toContain('admin@hired.com')
+    // Refresh token is NEVER in client storage (OWASP ASVS compliant)
+    expect(window.localStorage.getItem('refreshToken')).toBeNull()
+    expect(window.localStorage.getItem('refresh_token')).toBeNull()
   })
 
   it('3. rejects 200 OK login response when required auth data or access token is missing', async () => {

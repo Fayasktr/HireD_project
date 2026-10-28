@@ -22,6 +22,7 @@ import {
   freezeOrderPayrollSchema,
   splitPayoutSchema,
   rejectAdminOrderSchema,
+  orderAnalyticsQuerySchema,
 } from '../validations/admin-orders.validation.js';
 import {
   authenticateAdmin,
@@ -40,6 +41,18 @@ export function createAdminOrdersRouter(
 ): Router {
   const router = Router();
   const adminAuth = authMiddleware ?? authenticateAdmin();
+  // ADMIN is the persisted operations-admin role in this backend. Keep the
+  // explicit API role for deployments that issue OPERATIONS_ADMIN JWTs.
+  const analyticsAuth = authMiddleware ?? authenticateAdmin({
+    allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_ADMIN', 'DISPATCHER'],
+  });
+
+  router.get(
+    '/analytics',
+    analyticsAuth,
+    validateQuery(orderAnalyticsQuerySchema),
+    (req, res, next) => controller.getOrderAnalytics(req, res, next)
+  );
 
   router.get(
     '/:id/attempts',

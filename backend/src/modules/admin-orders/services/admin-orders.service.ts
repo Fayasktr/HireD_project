@@ -22,6 +22,9 @@ import {
   DispatchOrderResponseDto,
   IAdminOrdersRepository,
   IAdminOrdersService,
+  OrderAnalyticsQueryDto,
+  OrderAnalyticsResponseDto,
+  OrderAnalyticsTimeframe,
   ListTriageOrdersQueryDto,
   OrderAttemptEventDto,
   OrderAttemptTreeResponseDto,
@@ -56,6 +59,40 @@ import { estimateTransit } from '../../../shared/utils/distance.util.js';
 import { emailUtil, IEmailService } from '../../../shared/utils/email.util.js';
 import { logger } from '../../../shared/utils/logger.util.js';
 
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+function utcDayStart(date: Date): Date {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+}
+
+function utcWeekStart(date: Date): Date {
+  const start = utcDayStart(date);
+  start.setUTCDate(start.getUTCDate() - start.getUTCDay());
+  return start;
+}
+
+function defaultAnalyticsStart(timeframe: OrderAnalyticsTimeframe, endDate: Date): Date {
+  if (timeframe === 'DAY') return utcWeekStart(endDate);
+  if (timeframe === 'WEEK') return new Date(utcWeekStart(endDate).getTime() - 7 * 7 * DAY_MS);
+  if (timeframe === 'MONTH') return new Date(Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth() - 11, 1));
+  return new Date(Date.UTC(endDate.getUTCFullYear() - 4, 0, 1));
+}
+
+function bucketStartFor(date: Date, timeframe: OrderAnalyticsTimeframe): Date {
+  if (timeframe === 'DAY') return utcDayStart(date);
+  if (timeframe === 'WEEK') return utcWeekStart(date);
+  if (timeframe === 'MONTH') return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
+  return new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+}
+
+function analyticsLabel(date: Date, timeframe: OrderAnalyticsTimeframe): string {
+  if (timeframe === 'DAY') return new Intl.DateTimeFormat('en', { weekday: 'long', timeZone: 'UTC' }).format(date);
+  if (timeframe === 'WEEK') return new Intl.DateTimeFormat('en', { month: 'short', day: '2-digit', timeZone: 'UTC' }).format(date);
+  if (timeframe === 'MONTH') return new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(date);
+  return String(date.getUTCFullYear());
+}
+
 /**
  * Service orchestrating manual order intake, pricing desk assignments, and validation
  */
@@ -64,6 +101,81 @@ export class AdminOrdersService implements IAdminOrdersService {
     private readonly repo: IAdminOrdersRepository,
     private readonly emailService: IEmailService = emailUtil
   ) {}
+
+  public async getOrderAnalytics(
+    query: OrderAnalyticsQueryDto,
+    now: Date = new Date()
+  ): Promise<OrderAnalyticsResponseDto> {
+    const timeframe = query.timeframe ?? 'WEEK';
+    const endDate = query.endDate ? new Date(query.endDate) : now;
+    const startDate = query.startDate ? new Date(query.startDate) : defaultAnalyticsStart(timeframe, endDate);
+    const rangeDuration = endDate.getTime() - startDate.getTime() + 1;
+    const precedingEndDate = new Date(startDate.getTime() - 1);
+    const precedingStartDate = new Date(precedingEndDate.getTime() - rangeDuration + 1);
+
+    const [records, precedingCounts] = await Promise.all([
+      this.repo.getOrderAnalyticsBuckets({
+        startDate,
+        endDate,
+        precedingStartDate,
+        precedingEndDate,
+        timeframe,
+      }),
+      this.repo.getOrderAnalyticsCounts(precedingStartDate, precedingEndDate),
+    ]);
+
+    const bucketStarts: Date[] = [];
+    let cursor = bucketStartFor(startDate, timeframe);
+    const displayEndDate = timeframe === 'DAY' && !query.startDate && !query.endDate
+      ? new Date(utcWeekStart(startDate).getTime() + 7 * DAY_MS - 1)
+      : endDate;
+    while (cursor.getTime() <= displayEndDate.getTime()) {
+      bucketStarts.push(cursor);
+      if (timeframe === 'MONTH') cursor = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 1));
+      else if (timeframe === 'YEAR') cursor = new Date(Date.UTC(cursor.getUTCFullYear() + 1, 0, 1));
+      else cursor = new Date(cursor.getTime() + (timeframe === 'WEEK' ? 7 : 1) * DAY_MS);
+    }
+
+    const countsByBucket = new Map<number, { pending: number; confirmed: number; completed: number }>();
+    for (const record of records) {
+      const bucketStart = bucketStartFor(record.bucketTime, timeframe).getTime();
+      const counts = countsByBucket.get(bucketStart) ?? { pending: 0, confirmed: 0, completed: 0 };
+      counts.pending += record.pending;
+      counts.confirmed += record.confirmed;
+      counts.completed += record.completed;
+      countsByBucket.set(bucketStart, counts);
+    }
+
+    const points = bucketStarts.map((bucketStart) => {
+      const counts = countsByBucket.get(bucketStart.getTime()) ?? { pending: 0, confirmed: 0, completed: 0 };
+      return {
+        label: analyticsLabel(bucketStart, timeframe),
+        timestamp: bucketStart.toISOString(),
+        ...counts,
+        total: counts.pending + counts.confirmed + counts.completed,
+      };
+    });
+    const pendingOrders = points.reduce((sum, point) => sum + point.pending, 0);
+    const confirmedOrders = points.reduce((sum, point) => sum + point.confirmed, 0);
+    const completedOrders = points.reduce((sum, point) => sum + point.completed, 0);
+    const totalOrders = pendingOrders + confirmedOrders + completedOrders;
+    const precedingTotal = precedingCounts.pending + precedingCounts.confirmed + precedingCounts.completed;
+    const peak = points.reduce((best, point) => point.total > best.total ? point : best, points[0]);
+
+    return {
+      timeframe,
+      summary: {
+        totalOrders,
+        pendingOrders,
+        confirmedOrders,
+        completedOrders,
+        fulfillmentRate: Number(((completedOrders / Math.max(confirmedOrders + completedOrders, 1)) * 100).toFixed(1)),
+        trendPercentage: Number((((totalOrders - precedingTotal) / Math.max(precedingTotal, 1)) * 100).toFixed(1)),
+        peakPeriod: { label: peak.label, count: peak.total },
+      },
+      points,
+    };
+  }
 
   /**
    * Generates a unique, collisions-checked order code formatted as ORD-YYYYMMDD-XXXX
@@ -188,6 +300,8 @@ export class AdminOrdersService implements IAdminOrdersService {
         companyId: query.companyId,
         vehicleNeeded: query.vehicleNeeded,
         date: query.date,
+        fromDate: query.fromDate,
+        toDate: query.toDate,
         search: query.search,
         sort: query.sort,
       }),
@@ -196,6 +310,8 @@ export class AdminOrdersService implements IAdminOrdersService {
         companyId: query.companyId,
         vehicleNeeded: query.vehicleNeeded,
         date: query.date,
+        fromDate: query.fromDate,
+        toDate: query.toDate,
         search: query.search,
       }),
     ]);

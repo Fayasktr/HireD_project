@@ -307,7 +307,7 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
   );
   const [address, setAddress] = useState<string>(() => currentAddress || '');
   const [searchQuery, setSearchQuery] = useState<string>(() => currentAddress || '');
-  const [suggestions, setSuggestions] = useState<GeocodingResult[]>(POPULAR_CORPORATE_HUBS);
+  const [searchResults, setSearchResults] = useState<GeocodingResult[]>([]);
   const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
   const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
   const [isLocatingGPS, setIsLocatingGPS] = useState(false);
@@ -323,6 +323,10 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
 
   // Debounced search query (350 ms, adhering to the 300 to 400 ms debounce specification)
   const debouncedSearchQuery = useDebounce(searchQuery, SEARCH_DEBOUNCE_DELAY_MS);
+
+  // Derive displayed suggestions: show corporate hubs if no active query, otherwise search results
+  const isQueryActive = isUserInput && debouncedSearchQuery.trim().length >= 2;
+  const suggestions = isQueryActive ? searchResults : POPULAR_CORPORATE_HUBS;
 
   // Synchronize when initialCoords or currentAddress change from props without clobbering active pin
   const prevCurrentAddressRef = useRef(currentAddress);
@@ -376,15 +380,12 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
     const trimmed = debouncedSearchQuery.trim();
 
     if (!trimmed || trimmed.length < 2) {
-      setSuggestions(POPULAR_CORPORATE_HUBS);
-      setIsLoadingSuggestions(false);
       lastSearchedRef.current = '';
       return;
     }
 
     // Skip if query hasn't changed from the last resolved search
     if (trimmed.toLowerCase() === lastSearchedRef.current.toLowerCase()) {
-      setIsLoadingSuggestions(false);
       return;
     }
 
@@ -402,7 +403,7 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
     searchLocationsApi(trimmed, controller.signal)
       .then((results) => {
         if (isSubscribed) {
-          setSuggestions(results);
+          setSearchResults(results);
           setIsLoadingSuggestions(false);
         }
       })
@@ -419,49 +420,52 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
   }, [debouncedSearchQuery]);
 
   // Handle user selecting an autocomplete suggestion
-  const handleSelectSuggestion = async (item: GeocodingResult) => {
-    setIsUserInput(false);
-    isUserInputRef.current = false;
-    setAddress(item.displayName);
-    setSearchQuery(item.displayName);
-    lastSearchedRef.current = item.displayName.trim();
-    setIsDropdownOpen(false);
+  const handleSelectSuggestion = useCallback(
+    async (item: GeocodingResult) => {
+      setIsUserInput(false);
+      isUserInputRef.current = false;
+      setAddress(item.displayName);
+      setSearchQuery(item.displayName);
+      lastSearchedRef.current = item.displayName.trim();
+      setIsDropdownOpen(false);
 
-    // If coordinates are already present (e.g. corporate hubs or geocoded results)
-    if (item.lat !== 0 && item.lng !== 0) {
-      setCoords([item.lat, item.lng]);
-      setFlyTarget({
-        lat: item.lat,
-        lng: item.lng,
-        zoom: streetZoomLevel,
-        timestamp: Date.now(),
-      });
-      return;
-    }
-
-    // Lazily resolve coordinates for ONLY the single place the user selected (1 API request)
-    setIsReverseGeocoding(true);
-    try {
-      const placeInstance = typeof item.toPlace === 'function' ? item.toPlace() : undefined;
-      const result = await getPlaceCoordinatesApi(item.placeId, item.displayName, placeInstance);
-      if (result) {
-        setCoords([result.lat, result.lng]);
+      // If coordinates are already present (e.g. corporate hubs or geocoded results)
+      if (item.lat !== 0 && item.lng !== 0) {
+        setCoords([item.lat, item.lng]);
         setFlyTarget({
-          lat: result.lat,
-          lng: result.lng,
+          lat: item.lat,
+          lng: item.lng,
           zoom: streetZoomLevel,
           timestamp: Date.now(),
         });
-        if (result.address) {
-          setAddress(result.address);
-          setSearchQuery(result.address);
-          lastSearchedRef.current = result.address.trim();
-        }
+        return;
       }
-    } finally {
-      setIsReverseGeocoding(false);
-    }
-  };
+
+      // Lazily resolve coordinates for ONLY the single place the user selected (1 API request)
+      setIsReverseGeocoding(true);
+      try {
+        const placeInstance = typeof item.toPlace === 'function' ? item.toPlace() : undefined;
+        const result = await getPlaceCoordinatesApi(item.placeId, item.displayName, placeInstance);
+        if (result) {
+          setCoords([result.lat, result.lng]);
+          setFlyTarget({
+            lat: result.lat,
+            lng: result.lng,
+            zoom: streetZoomLevel,
+            timestamp: Date.now(),
+          });
+          if (result.address) {
+            setAddress(result.address);
+            setSearchQuery(result.address);
+            lastSearchedRef.current = result.address.trim();
+          }
+        }
+      } finally {
+        setIsReverseGeocoding(false);
+      }
+    },
+    [streetZoomLevel]
+  );
 
   // Handle user clicking on the map or dragging marker
   const handlePinpointCoordinates = useCallback(
@@ -494,7 +498,7 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
           setSearchQuery(resolvedAddress);
           lastSearchedRef.current = resolvedAddress.trim();
         }
-      } catch (err: unknown) {
+      } catch {
         // AbortError is normal when rapidly pinpointing or dragging
       } finally {
         if (reverseAbortRef.current === controller) {
@@ -623,7 +627,7 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
                     setIsUserInput(false);
                     isUserInputRef.current = false;
                     setSearchQuery('');
-                    setSuggestions(POPULAR_CORPORATE_HUBS);
+                    setSearchResults([]);
                     lastSearchedRef.current = '';
                   }}
                   className="location-picker-clear-btn"

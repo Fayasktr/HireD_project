@@ -56,6 +56,26 @@ export class InMemoryCompaniesRepository implements ICompaniesRepository {
     });
   }
 
+  public async findDetailsById(id: string) {
+    const company = await this.findById(id);
+    if (!company) return null;
+    const profile = company.toJSON();
+    return {
+      ...profile,
+      billingAddress: profile.address,
+      contactName: profile.contactPerson,
+      contactNumber: profile.contactPhone,
+      payoutSplit: { driverPercent: profile.driverSplitPercent, companyPercent: profile.companySplitPercent },
+      totalOrders: 0,
+      completedOrders: 0,
+      rejectedOrders: 0,
+      cancelledOrders: 0,
+      totalTripAmount: 0,
+      averageTripAmount: null,
+      vehicles: [],
+    };
+  }
+
   public async findById(id: string): Promise<AdminCompanyEntity | null> {
     const record = this.store.get(id);
     return record ? this.toDomain(record) : null;

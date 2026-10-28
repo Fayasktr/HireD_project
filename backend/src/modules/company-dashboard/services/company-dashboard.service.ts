@@ -210,6 +210,7 @@ export class CompanyDashboardService implements ICompanyDashboardService {
         id: order.id,
         reference: order.code,
         scheduledDepartureAt: order.route!.scheduledAt!.toISOString(),
+        amount: order.fare?.amount?.toNumber() ?? null,
         pickupLocation: order.route?.pickupAddress ?? null,
         pickupSub: null,
         destination: order.route?.dropAddress ?? null,
@@ -241,6 +242,7 @@ export class CompanyDashboardService implements ICompanyDashboardService {
       return [{
         id: trip.id,
         orderId: trip.order.id,
+        amount: trip.order.fare?.amount?.toNumber() ?? null,
         reference: trip.order.code,
         startedAt: trip.execution?.startedAt?.toISOString() ?? null,
         status: trip.status,
@@ -279,6 +281,7 @@ export class CompanyDashboardService implements ICompanyDashboardService {
           id: order.id,
           reference: order.code,
           createdAt: order.createdAt.toISOString(),
+          amount: order.fare?.amount?.toNumber() ?? null,
           scheduledAt: order.route?.scheduledAt?.toISOString() ?? null,
           pickupLocation: order.route?.pickupAddress ?? null,
           destination: order.route?.dropAddress ?? null,

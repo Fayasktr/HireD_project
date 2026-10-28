@@ -25,9 +25,9 @@ export const KpiSummaryCards: React.FC<KpiSummaryCardsProps> = ({ onCardClick })
     }
   };
 
-  const activeTrips = typeof counts?.activeTripsCount === 'number' ? counts.activeTripsCount : 2;
-  const pendingRequests = typeof counts?.pendingRequestsCount === 'number' ? counts.pendingRequestsCount : 3;
-  const fleetCount = typeof counts?.fleetCount === 'number' ? counts.fleetCount : 8;
+  const activeTrips = typeof counts?.activeTripsCount === 'number' ? counts.activeTripsCount : 0;
+  const pendingRequests = typeof counts?.pendingRequestsCount === 'number' ? counts.pendingRequestsCount : 0;
+  const fleetCount = typeof counts?.fleetCount === 'number' ? counts.fleetCount : 0;
 
   return (
     <section className="kpi-cards-grid kpi-cards-grid-tri" aria-label="Key Operational Performance Indicators">

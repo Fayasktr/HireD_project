@@ -52,6 +52,7 @@ export function createAdminDriversRouter(
   // ============================================================================
   router.get(
     '/',
+    adminAuth,
     validateQuery(driverDirectoryQuerySchema),
     (req, res, next) => controller.getDriversDirectory(req, res, next)
   );

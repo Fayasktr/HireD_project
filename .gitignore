@@ -6,6 +6,7 @@ dist
 secrets/
 AGENTS.md
 SOLID_RULES.md
+RULES.md
 
 graphify-out
 SOLID_RULES_SERVER.md

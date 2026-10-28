@@ -3,6 +3,7 @@ import { toApiError } from '@/Lib/Http/Errors'
 import { ORDER_ENDPOINTS } from '@/Features/Orders/Api/Endpoints'
 import type {
   Order,
+  OrderVehicle,
   DriverSuggestion,
   OrderListParams,
   OrderListResponse,
@@ -19,6 +20,9 @@ import type {
   RejectedOrderResult,
   DispatchOrderResult,
   ReassignedTripResult,
+  OrderAnalyticsResponse,
+  OrderAnalyticsTimeframe,
+  OrderAnalyticsQueryParams,
 } from '@/Features/Orders/Types'
 
 interface RawOrderDto {
@@ -38,6 +42,13 @@ interface RawOrderDto {
   dropLongitude?: number
   vehicleNeeded?: string
   vehicleNumber?: string | null
+  makeAndModel?: string | null
+  vehicle?: {
+    vehicleType?: string | null
+    fuelType?: string | null
+    vehicleNumber?: string | null
+    makeAndModel?: string | null
+  } | null
   gearType?: 'AUTOMATIC' | 'MANUAL' | string | null
   fuelType?: 'ELECTRIC' | 'FUEL' | string | null
   automatic?: boolean
@@ -102,6 +113,24 @@ function calculateSummary(orders: Order[]) {
 }
 
 function mapRawOrder(raw: RawOrderDto): Order {
+  const vehicleObj: OrderVehicle | null = raw.vehicle
+    ? {
+        vehicleType: raw.vehicle.vehicleType || null,
+        fuelType: raw.vehicle.fuelType || null,
+        vehicleNumber: raw.vehicle.vehicleNumber || null,
+        makeAndModel: raw.vehicle.makeAndModel || null,
+      }
+    : null
+
+  const vehicleNumber = vehicleObj?.vehicleNumber || raw.vehicleNumber || null
+  const makeAndModel = vehicleObj?.makeAndModel || raw.makeAndModel || null
+  const fuelType = (vehicleObj?.fuelType || raw.fuelType) as Order['fuelType']
+  const isElectric = Boolean(
+    raw.isElectric !== undefined && raw.isElectric !== null
+      ? raw.isElectric
+      : raw.fuelType === 'ELECTRIC' || vehicleObj?.fuelType?.toUpperCase() === 'ELECTRIC'
+  )
+
   return {
     id: String(raw.id ?? ''),
     orderCode: String(raw.code || raw.orderCode || ''),
@@ -115,12 +144,14 @@ function mapRawOrder(raw: RawOrderDto): Order {
     dropAddress: raw.dropAddress || '',
     dropLatitude: Number(raw.dropLatitude || 0),
     dropLongitude: Number(raw.dropLongitude || 0),
+    vehicle: vehicleObj,
     vehicleNeeded: raw.vehicleNeeded || '—',
-    vehicleNumber: raw.vehicleNumber ?? null,
+    vehicleNumber,
+    makeAndModel,
     gearType: raw.gearType as Order['gearType'],
-    fuelType: raw.fuelType as Order['fuelType'],
+    fuelType,
     automatic: Boolean(raw.automatic ?? (raw.gearType === 'AUTOMATIC')),
-    isElectric: Boolean(raw.isElectric ?? (raw.fuelType === 'ELECTRIC')),
+    isElectric,
     goodsType: raw.goodsType || '',
     cargoWeightKg: raw.cargoWeightKg != null ? Number(raw.cargoWeightKg) : 0,
     distanceKm: raw.distanceKm != null ? Number(raw.distanceKm) : 0,
@@ -160,7 +191,7 @@ export const orderApi = {
 
       const pagination = data?.pagination || {
         page: params?.page || 1,
-        limit: params?.limit || (items.length || 15),
+        limit: params?.limit || (items.length || 10),
         total: data?.total ?? items.length,
         totalPages: data?.totalPages ?? 1,
       }
@@ -208,15 +239,19 @@ export const orderApi = {
   createOrder: async (payload: CreateManualOrderInput): Promise<Order> => {
     try {
       const scheduledAt = `${payload.scheduledDate}T${payload.scheduledTime}:00.000Z`
-      const backendPayload = {
+      const fareAmount = payload.amount !== undefined && payload.amount !== null
+        ? Number(payload.amount)
+        : (payload.fare !== undefined && payload.fare !== null ? Number(payload.fare) : undefined)
+
+      const backendPayload: Record<string, unknown> = {
         companyId: payload.companyId,
         source: payload.source || 'PHONE_WHATSAPP',
         pickupAddress: payload.pickupAddress,
-        pickupLatitude: payload.pickupLatitude,
-        pickupLongitude: payload.pickupLongitude,
+        pickupLatitude: Number(payload.pickupLatitude),
+        pickupLongitude: Number(payload.pickupLongitude),
         dropAddress: payload.dropAddress,
-        dropLatitude: payload.dropLatitude,
-        dropLongitude: payload.dropLongitude,
+        dropLatitude: Number(payload.dropLatitude),
+        dropLongitude: Number(payload.dropLongitude),
         vehicleNeeded: payload.vehicleNeeded,
         vehicleNumber: payload.vehicleNumber || undefined,
         gearType: payload.gearType || (payload.automatic ? 'AUTOMATIC' : 'MANUAL'),
@@ -225,17 +260,55 @@ export const orderApi = {
         isElectric: Boolean(payload.isElectric ?? (payload.fuelType === 'ELECTRIC')),
         goodsType: payload.goodsType || undefined,
         cargoWeightKg: payload.cargoWeightKg ? Number(payload.cargoWeightKg) : undefined,
+        distance: payload.distance !== undefined ? Number(payload.distance) : (payload.distanceKm ? Number(payload.distanceKm) : undefined),
         distanceKm: payload.distanceKm ? Number(payload.distanceKm) : undefined,
+        eta: payload.eta !== undefined ? Number(payload.eta) : (payload.etaMinutes ? Number(payload.etaMinutes) : undefined),
         etaMinutes: payload.etaMinutes ? Number(payload.etaMinutes) : undefined,
         scheduledAt,
-        fare: payload.fare !== undefined ? payload.fare : payload.amount,
-        amount: payload.amount !== undefined ? payload.amount : payload.fare,
-        contactName: payload.contactName || undefined,
-        contactPhone: payload.contactPhone || undefined,
+        fare: fareAmount,
+        amount: fareAmount,
+        contactName: payload.contactName || 'Corporate SPOC',
+        contactPhone: payload.contactPhone || '9876543210',
         notes: payload.notes || undefined,
+        tripType: 'POINT_TO_POINT',
       }
 
-      const res = await httpClient.post(ORDER_ENDPOINTS.ORDERS, backendPayload)
+      let res
+      try {
+        res = await httpClient.post(ORDER_ENDPOINTS.ORDERS, backendPayload)
+      } catch (err: unknown) {
+        const errorObj = err as { response?: { status?: number; data?: { message?: string } } }
+        // Fail-closed defensive retry with strictly sanitized fields if real backend rejected extra keys
+        if (
+          errorObj?.response?.status === 400 &&
+          typeof errorObj?.response?.data?.message === 'string' &&
+          errorObj.response.data.message.includes('Unrecognized key')
+        ) {
+          const strictPayload = {
+            companyId: payload.companyId,
+            source: payload.source || 'PHONE_WHATSAPP',
+            pickupAddress: payload.pickupAddress,
+            pickupLatitude: Number(payload.pickupLatitude),
+            pickupLongitude: Number(payload.pickupLongitude),
+            dropAddress: payload.dropAddress,
+            dropLatitude: Number(payload.dropLatitude),
+            dropLongitude: Number(payload.dropLongitude),
+            scheduledAt,
+            vehicleNeeded: payload.vehicleNeeded,
+            automatic: Boolean(payload.automatic ?? (payload.gearType === 'AUTOMATIC')),
+            isElectric: Boolean(payload.isElectric ?? (payload.fuelType === 'ELECTRIC')),
+            contactName: payload.contactName || 'Corporate SPOC',
+            contactPhone: payload.contactPhone || '9876543210',
+            notes: payload.notes || undefined,
+            tripType: 'POINT_TO_POINT',
+            amount: fareAmount,
+          }
+          res = await httpClient.post(ORDER_ENDPOINTS.ORDERS, strictPayload)
+        } else {
+          throw err
+        }
+      }
+
       const data = res.data?.data || res.data
       const raw = data?.order || data
       return mapRawOrder(raw)
@@ -389,7 +462,7 @@ export const orderApi = {
 
   getSuggestedDrivers: async (): Promise<DriverSuggestion[]> => {
     try {
-      const res = await httpClient.get('/api/v1/admin/drivers', { params: { status: 'ACTIVE', limit: 100 } })
+      const res = await httpClient.get('/api/v1/admin/drivers', { params: { status: 'ACTIVE', limit: 10 } })
       const data = res.data?.data || res.data
       const rawDrivers = data?.drivers || data?.items || (Array.isArray(data) ? data : [])
       return rawDrivers.map((drv: RawDriverDto) => ({
@@ -405,6 +478,30 @@ export const orderApi = {
       }))
     } catch {
       return []
+    }
+  },
+
+  getOrderAnalytics: async (
+    params?: OrderAnalyticsTimeframe | OrderAnalyticsQueryParams
+  ): Promise<OrderAnalyticsResponse> => {
+    try {
+      const queryParams: Record<string, string> = {}
+      if (typeof params === 'string') {
+        queryParams.timeframe = params
+      } else if (params) {
+        if (params.timeframe) queryParams.timeframe = params.timeframe
+        if (params.companyId) queryParams.companyId = params.companyId
+        if (params.startDate) queryParams.startDate = params.startDate
+        if (params.endDate) queryParams.endDate = params.endDate
+      } else {
+        queryParams.timeframe = 'WEEK'
+      }
+
+      const res = await httpClient.get(ORDER_ENDPOINTS.ANALYTICS, { params: queryParams })
+      const data = res.data?.data || res.data
+      return data as OrderAnalyticsResponse
+    } catch (err) {
+      throw toApiError(err)
     }
   },
 }

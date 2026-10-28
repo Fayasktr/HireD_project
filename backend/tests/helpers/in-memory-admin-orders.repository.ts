@@ -25,6 +25,9 @@ import {
   DispatchedOrderResult,
   FindTriageOrdersParams,
   IAdminOrdersRepository,
+  OrderAnalyticsBucketRecord,
+  OrderAnalyticsCounts,
+  OrderAnalyticsRange,
   OrderAttemptTreeDbRecord,
   OrderRecoveryTreeDbRecord,
   OrderRecoveryTreeDbTripRecord,
@@ -91,6 +94,35 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
 
   public seedOrder(order: AdminOrderEntity): void {
     this.orders.set(order.id, order);
+  }
+
+  private analyticsCounts(orders: AdminOrderEntity[]): OrderAnalyticsCounts {
+    return orders.reduce<OrderAnalyticsCounts>((counts, order) => {
+      if (order.status === OrderStatus.RECEIVED) counts.pending += 1;
+      else if ([OrderStatus.ACCEPTED, OrderStatus.ASSIGNED, OrderStatus.ONGOING].includes(order.status)) counts.confirmed += 1;
+      else if ([OrderStatus.COMPLETED, OrderStatus.DELIVERED, OrderStatus.CLOSED].includes(order.status)) counts.completed += 1;
+      return counts;
+    }, { pending: 0, confirmed: 0, completed: 0 });
+  }
+
+  public async getOrderAnalyticsBuckets(range: OrderAnalyticsRange): Promise<OrderAnalyticsBucketRecord[]> {
+    const grouped = new Map<number, AdminOrderEntity[]>();
+    for (const order of this.orders.values()) {
+      if (order.createdAt < range.startDate || order.createdAt > range.endDate) continue;
+      const date = order.createdAt;
+      const bucketTime = range.timeframe === 'YEAR'
+        ? Date.UTC(date.getUTCFullYear(), 0, 1)
+        : Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+      const bucketOrders = grouped.get(bucketTime) ?? [];
+      bucketOrders.push(order);
+      grouped.set(bucketTime, bucketOrders);
+    }
+    return [...grouped.entries()].map(([bucketTime, orders]) => ({ bucketTime: new Date(bucketTime), ...this.analyticsCounts(orders) }));
+  }
+
+  public async getOrderAnalyticsCounts(startDate: Date, endDate: Date): Promise<OrderAnalyticsCounts> {
+    const orders = [...this.orders.values()].filter((order) => order.createdAt >= startDate && order.createdAt <= endDate);
+    return this.analyticsCounts(orders);
   }
 
   public assignTrip(orderId: string, status: string = 'ASSIGNED'): void {
@@ -227,9 +259,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
   }
 
   /**
-   * Filters in-memory orders based on triage invariants:
-   * - Status: in [RECEIVED, ACCEPTED] if ALL_TRIAGE or unset; else matches params.status
-   * - Exclusion: excludes orders with active assigned trips (trip exists and status !== 'CANCELLED')
+   * Filters in-memory orders by status when supplied, or returns all statuses.
    * - companyId, vehicleNeeded, date, search filters
    */
   private filterTriageOrders(params: CountTriageOrdersParams): TriageOrderEntity[] {
@@ -237,19 +267,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
 
     const filtered = allOrders.filter((order) => {
       // 1. Status filter
-      if (!params.status || params.status === 'ALL_TRIAGE') {
-        if (order.status !== OrderStatus.RECEIVED && order.status !== OrderStatus.ACCEPTED) {
-          return false;
-        }
-      } else {
-        if (order.status !== params.status) {
-          return false;
-        }
-      }
-
-      // 2. Trip assignment exclusion (exclude if trip exists and is not CANCELLED)
-      const trip = this.orderTrips.get(order.id);
-      if (trip && trip.status !== 'CANCELLED') {
+      if (params.status && params.status !== 'ALL_TRIAGE' && order.status !== params.status) {
         return false;
       }
 

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
@@ -328,13 +328,82 @@ export const BookDriverPage: React.FC = () => {
     });
   };
 
-  // Auto-fill form fields when editing request details are loaded
-  useEffect(() => {
-    if (editingRequest) {
-      handleSelectDraft(editingRequest);
-      setActiveDraftId(null);
+  const [loadedEditRequestId, setLoadedEditRequestId] = useState<string | null>(null);
+
+  if (editingRequest && editingRequest.id !== loadedEditRequestId) {
+    setLoadedEditRequestId(editingRequest.id);
+    setActiveDraftId(null);
+
+    // 1. Pickup location
+    if (editingRequest.pickupAddress) {
+      setPickupLocation(editingRequest.pickupAddress);
     }
-  }, [editingRequest]);
+    if (editingRequest.pickupLatitude && editingRequest.pickupLongitude) {
+      setPickupCoords({
+        lat: Number(editingRequest.pickupLatitude),
+        lng: Number(editingRequest.pickupLongitude),
+        address: editingRequest.pickupAddress || '',
+      });
+    } else {
+      setPickupCoords(undefined);
+    }
+
+    // 2. Drop location
+    if (editingRequest.dropAddress) {
+      setDestinationLocation(editingRequest.dropAddress);
+    }
+    if (editingRequest.dropLatitude && editingRequest.dropLongitude) {
+      setDestinationCoords({
+        lat: Number(editingRequest.dropLatitude),
+        lng: Number(editingRequest.dropLongitude),
+        address: editingRequest.dropAddress || '',
+      });
+    } else {
+      setDestinationCoords(undefined);
+    }
+
+    // 3. Date & Time from scheduledAt or direct fields
+    if (editingRequest.scheduledAt) {
+      try {
+        const d = new Date(editingRequest.scheduledAt);
+        if (!isNaN(d.getTime())) {
+          const yyyy = d.getFullYear();
+          const mm = String(d.getMonth() + 1).padStart(2, '0');
+          const dd = String(d.getDate()).padStart(2, '0');
+          setPickupDate(`${yyyy}-${mm}-${dd}`);
+
+          const hh = String(d.getHours()).padStart(2, '0');
+          const min = String(d.getMinutes()).padStart(2, '0');
+          setPickupTime(`${hh}:${min}`);
+        }
+      } catch {
+        // Safe fallback
+      }
+    } else {
+      const anyReq = editingRequest as unknown as Record<string, unknown>;
+      if (typeof anyReq.date === 'string') setPickupDate(anyReq.date);
+      if (typeof anyReq.time === 'string') setPickupTime(anyReq.time);
+    }
+
+    // 4. Vehicle Selection
+    if (editingRequest.vehicleId) {
+      setVehicleId(editingRequest.vehicleId);
+    } else if (editingRequest.vehicleType && vehicles.length > 0) {
+      const matched = vehicles.find(
+        (v) => v.vehicleType?.toLowerCase() === editingRequest.vehicleType?.toLowerCase()
+      );
+      if (matched) setVehicleId(matched.id);
+    }
+
+    // 5. Special Notes
+    const anyReq = editingRequest as unknown as Record<string, unknown>;
+    const noteText = editingRequest.notes || (typeof anyReq.note === 'string' ? anyReq.note : '');
+    if (noteText) {
+      setTripNotes(noteText);
+    }
+
+    setErrors({});
+  }
 
   /**
    * Delete a draft order directly from the drafts popover list.

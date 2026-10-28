@@ -18,6 +18,7 @@ import {
   getUserFriendlyErrorMessage,
 } from '../../src/shared/errors/app.error.js';
 import { formatLocalDate } from '../../src/shared/utils/schedule-date.util.js';
+import { estimateTransit } from '../../src/shared/utils/distance.util.js';
 
 describe('CompanyTripRequestsService Unit Tests', () => {
   let repository: InMemoryCompanyTripRequestsRepository;
@@ -53,6 +54,36 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       new TripRequestScheduleService(repository),
       new OrderCodeService(repository)
     );
+  });
+
+  it.each([
+    { eta: 48, distance: 20.1 },
+    { eta: 48, distance: undefined },
+    { eta: undefined, distance: 20.1 },
+    { eta: undefined, distance: undefined },
+    { eta: 0, distance: 0 },
+  ])('persists supplied estimates with fallback for omitted values: %j', async (estimates) => {
+    const payload = {
+      ...getFutureSchedule(),
+      ...estimates,
+      pickupAddress: 'Infopark Kochi',
+      pickupLatitude: 10.0104,
+      pickupLongitude: 76.3639,
+      dropAddress: 'Cochin International Airport',
+      dropLatitude: 10.1518,
+      dropLongitude: 76.393,
+      vehicleType: 'car',
+      automatic: true,
+      isElectric: false,
+    };
+    const fallback = estimateTransit(
+      { latitude: payload.pickupLatitude, longitude: payload.pickupLongitude },
+      { latitude: payload.dropLatitude, longitude: payload.dropLongitude }
+    );
+    const created = await service.createTripRequest(companyId, payload);
+    const saved = await service.getTripRequestById(companyId, created.id);
+    expect(saved.etaMinutes).toBe(estimates.eta ?? fallback.etaMinutes);
+    expect(saved.distanceKm).toBe(estimates.distance ?? fallback.distanceKm);
   });
 
   it('creates a trip request with status RECEIVED and source B2B_PORTAL', async () => {

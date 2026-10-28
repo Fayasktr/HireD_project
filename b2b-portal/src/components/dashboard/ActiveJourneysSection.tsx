@@ -6,17 +6,41 @@ import {
   Check,
   CheckCircle2,
   MapPin,
+  AlertCircle,
 } from 'lucide-react';
 import { ROUTES } from '../../routes/paths';
 import { SectionHeader } from './SectionHeader';
 import { MetricItem } from './shared/DashboardPrimitives';
 import { DriverProfileSummary, type DriverProfileData } from './shared/DriverProfileSummary';
+import { MOCK_ACTIVE_JOURNEYS } from './__fixtures__/dashboardTestData';
 
 export interface ActiveJourneysSectionProps {
+  journeys?: ActiveJourneyItem[];
+  isLoading?: boolean;
+  error?: string | null;
   onOpenLiveTracking?: (tripId: string) => void;
   onCallDriver?: (driverName: string, phone: string) => void;
   onViewDetails?: (journey: ActiveJourneyItem) => void;
+  onRetry?: () => void;
 }
+
+/**
+ * Authoritative TripStatus enum values from backend/prisma/schema.prisma:
+ * ASSIGNED, DRIVER_REACHED_PICKUP, ONGOING, DRIVER_REACHED_DESTINATION, ISSUE_IN_BETWEEN_TRIP, CLOSED, etc.
+ */
+export type BackendTripStatus =
+  | 'ASSIGNED'
+  | 'DRIVER_REACHED_PICKUP'
+  | 'ONGOING'
+  | 'DRIVER_REACHED_DESTINATION'
+  | 'ISSUE_IN_BETWEEN_TRIP'
+  | 'CLOSED'
+  | 'REASSIGNED'
+  | 'MISSED'
+  | 'CANCELLED'
+  | 'INTERRUPTED'
+  | 'FAILED'
+  | string;
 
 export interface ActiveJourneyItem {
   id: string;
@@ -26,10 +50,13 @@ export interface ActiveJourneyItem {
   plateNumber: string;
   pickupLocation: string;
   dropLocation: string;
+  destination?: string;
+  dropAddress?: string;
   estimatedArrival: string;
   distanceLeft: string;
   currentSpeed: string;
   otpCode: string;
+  status?: BackendTripStatus;
   timeline: {
     assignedTime: string;
     arrivedTime: string;
@@ -39,64 +66,11 @@ export interface ActiveJourneyItem {
   driver?: DriverProfileData | null;
 }
 
-export const ACTIVE_JOURNEYS: ActiveJourneyItem[] = [
-  {
-    id: 'TRP-8492',
-    tripCode: '#TRP-8492',
-    statusText: 'In Transit (ETA 18 mins)',
-    vehicleModel: 'Toyota Innova Crysta',
-    plateNumber: 'KA 01 MJ 4920',
-    pickupLocation: 'HQ Campus, Gate 3',
-    dropLocation: 'BLR Airport - Terminal 3',
-    estimatedArrival: '18 mins',
-    distanceLeft: '15.2 km',
-    currentSpeed: '48 km/h',
-    otpCode: '8492',
-    timeline: {
-      assignedTime: '14:00',
-      arrivedTime: '14:22',
-      inTransitTime: '14:35',
-      destinationEta: 'Est. 15:10',
-    },
-    driver: {
-      id: 'drv-01',
-      name: 'Rajesh Kumar',
-      rating: 4.9,
-      role: 'Assigned Driver',
-      completedTrips: 1420,
-      phone: '+91 98450 12345',
-      avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-    },
-  },
-  {
-    id: 'TRP-8498',
-    tripCode: '#TRP-8498',
-    statusText: 'In Transit',
-    vehicleModel: 'Toyota Camry',
-    plateNumber: 'KA 04 EA 1102',
-    pickupLocation: 'Tech Vista HQ',
-    dropLocation: 'Central Business District',
-    estimatedArrival: '35 mins',
-    distanceLeft: '22.5 km',
-    currentSpeed: '42 km/h',
-    otpCode: '1735',
-    timeline: {
-      assignedTime: '14:00',
-      arrivedTime: '14:25',
-      inTransitTime: '14:40',
-      destinationEta: 'Est. 17:00',
-    },
-    driver: {
-      id: 'drv-02',
-      name: 'Amit Sharma',
-      rating: 4.85,
-      role: 'Executive Chauffeur',
-      completedTrips: 980,
-      phone: '+91 99160 54321',
-      avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-    },
-  },
-];
+/**
+ * Retained for backwards-compatible test imports.
+ * Production components must receive live records via props.
+ */
+export const ACTIVE_JOURNEYS = MOCK_ACTIVE_JOURNEYS;
 
 /* ─── Journey Lifecycle Stepper (extracted for SRP) ─── */
 interface JourneyStepperProps {
@@ -207,9 +181,13 @@ const OtpVerification: React.FC<OtpVerificationProps> = ({ otpCode, copiedOtp, o
 
 /* ─── Main Section ─── */
 export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
+  journeys = [],
+  isLoading = false,
+  error = null,
   onOpenLiveTracking,
   onCallDriver,
   onViewDetails,
+  onRetry,
 }) => {
   const navigate = useNavigate();
   const [copiedOtp, setCopiedOtp] = useState<string | null>(null);
@@ -239,26 +217,113 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
       <SectionHeader
         icon={<Car size={18} />}
         title="Live Active Journeys"
-        count={ACTIVE_JOURNEYS.length}
-        countLabel="Active"
         actionLabel="View all active trips"
         onAction={() => {
-          if (onOpenLiveTracking) {
-            onOpenLiveTracking(ACTIVE_JOURNEYS[0]?.id || 'TRP-8492');
+          if (onOpenLiveTracking && journeys.length > 0) {
+            onOpenLiveTracking(journeys[0].id);
           } else {
             navigate(ROUTES.ACTIVE_TRIPS);
           }
         }}
       />
 
-      {ACTIVE_JOURNEYS.length === 0 ? (
+      {isLoading ? (
+        <div className="journey-cards-container">
+          <div className="journey-card pointer-events-none" aria-hidden="true">
+            {/* Identity */}
+            <div className="journey-card__identity">
+              <div className="journey-card__identity-top">
+                <div className="dashboard-shimmer h-4 w-28 rounded" />
+                <div className="dashboard-shimmer h-5 w-24 rounded-full" />
+              </div>
+              <div className="journey-card__vehicle-info mt-1.5 flex items-center gap-2">
+                <div className="dashboard-shimmer h-3.5 w-24 rounded" />
+                <span className="text-slate-300">|</span>
+                <div className="dashboard-shimmer h-3.5 w-20 rounded" />
+              </div>
+            </div>
+
+            {/* Body */}
+            <div className="journey-card__body">
+              <div className="journey-card__route-stepper">
+                <div className="journey-card__route">
+                  <div className="flex items-center gap-2">
+                    <div className="dashboard-shimmer h-3.5 w-3.5 rounded-full shrink-0" />
+                    <div className="dashboard-shimmer h-3.5 w-44 rounded" />
+                  </div>
+                  <div className="h-4 ml-1.5 border-l-2 border-dashed border-slate-200" />
+                  <div className="flex items-center gap-2">
+                    <div className="dashboard-shimmer h-3.5 w-3.5 rounded-full shrink-0" />
+                    <div className="dashboard-shimmer h-3.5 w-40 rounded" />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between mt-3 px-2">
+                  <div className="dashboard-shimmer h-3 w-16 rounded" />
+                  <div className="dashboard-shimmer h-3 w-16 rounded" />
+                  <div className="dashboard-shimmer h-3 w-16 rounded" />
+                  <div className="dashboard-shimmer h-3 w-16 rounded" />
+                </div>
+              </div>
+              <div className="journey-card__metrics">
+                <div className="dashboard-shimmer h-12 w-full rounded-lg" />
+                <div className="dashboard-shimmer h-12 w-full rounded-lg" />
+                <div className="dashboard-shimmer h-12 w-full rounded-lg" />
+              </div>
+            </div>
+
+            {/* Driver Profile Bar */}
+            <div className="driver-profile-bar mt-2 flex items-center justify-between p-3 rounded-xl bg-slate-50">
+              <div className="flex items-center gap-2.5">
+                <div className="dashboard-shimmer h-9 w-9 rounded-full shrink-0" />
+                <div>
+                  <div className="dashboard-shimmer h-3.5 w-28 rounded" />
+                  <div className="dashboard-shimmer h-3 w-36 rounded mt-1.5" />
+                </div>
+              </div>
+              <div className="dashboard-shimmer h-7 w-20 rounded-lg" />
+            </div>
+
+            {/* Footer */}
+            <div className="journey-card__footer mt-3 flex items-center justify-between">
+              <div className="dashboard-shimmer h-9 w-40 rounded-lg" />
+              <div className="dashboard-shimmer h-9 w-24 rounded-lg" />
+            </div>
+          </div>
+        </div>
+      ) : error ? (
+        <div className="flex h-36 w-full flex-col items-center justify-center gap-2 rounded-xl bg-rose-50/40 p-4 text-center text-rose-700 border border-rose-100">
+          <AlertCircle size={22} className="text-rose-500" />
+          <p className="text-xs font-semibold">{error}</p>
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-1 rounded-lg bg-white px-3 py-1 text-xs font-semibold text-rose-700 shadow-xs border border-rose-200 hover:bg-rose-50 cursor-pointer"
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      ) : journeys.length === 0 ? (
         <div className="card-section-empty">
-          <Car size={28} className="text-slate-300" />
-          <p className="card-section-empty__text">No active journeys right now</p>
+          <div className="card-section-empty__icon-wrapper">
+            <Car size={22} />
+          </div>
+          <h4 className="card-section-empty__title">No Active Journeys in Transit</h4>
+          <p className="card-section-empty__desc">
+            When a driver begins a scheduled trip, live journey telemetry, transit milestones, and drop-off verification OTP will appear here in real time.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate(ROUTES.BOOK_DRIVER)}
+            className="card-section-empty__cta"
+          >
+            Book a Driver
+          </button>
         </div>
       ) : (
         <div className="journey-cards-container">
-          {ACTIVE_JOURNEYS.map((journey) => (
+          {journeys.map((journey) => (
             <article
               key={journey.id}
               className="journey-card cursor-pointer"
@@ -306,7 +371,9 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
                       <MapPin size={14} className="text-[#9D4EDD] shrink-0" />
                       <div className="journey-card__route-text">
                         <span className="journey-card__route-label">Destination</span>
-                        <span className="journey-card__route-name">{journey.dropLocation}</span>
+                        <span className="journey-card__route-name">
+                          {journey.dropLocation || journey.destination || (journey as any).dropAddress || ''}
+                        </span>
                       </div>
                     </div>
                   </div>

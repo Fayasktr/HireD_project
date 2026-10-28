@@ -164,6 +164,10 @@ export class CompanyTripRequestEntity {
 
 // dto for creating trip request
 export interface CreateCompanyTripRequestDto {
+  /** Estimated travel duration in minutes. */
+  eta?: number;
+  /** Estimated travel distance in kilometres. */
+  distance?: number;
   tripType?: string;
   pickupAddress: string;
   pickupLatitude: number;

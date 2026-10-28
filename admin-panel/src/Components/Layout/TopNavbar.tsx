@@ -101,12 +101,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     }
     if (p.startsWith('/invoices')) {
       return { title: 'Invoices & Statements Desk', icon: FileText }
-<<<<<<< HEAD
-=======
     }
     if (p.startsWith('/profile')) {
       return { title: 'Super Admin Profile', icon: User }
->>>>>>> origin/develop
     }
     if (p.startsWith('/reports')) {
       return { title: 'Operational Reports & Analytics', icon: BarChart3 }
@@ -132,7 +129,6 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   }
 
   return (
-<<<<<<< HEAD
     <header className="h-16 border-b border-border bg-surface px-3.5 sm:px-6 flex items-center justify-between sticky top-0 z-30 select-none">
       {/* Left: Mobile Menu Trigger & Route Title */}
       <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
@@ -150,15 +146,6 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         <h1 className="font-bold text-xs sm:text-sm text-foreground truncate max-w-[140px] xs:max-w-[200px] sm:max-w-xs md:max-w-md lg:max-w-none">
           {pageInfo.title}
         </h1>
-=======
-    <header className="h-16 border-b border-border bg-surface px-6 flex items-center justify-between sticky top-0 z-10 select-none">
-      {/* Left: Route Title */}
-      <div className="flex items-center gap-2.5">
-        <div className="w-8 h-8 rounded-lg bg-surface-muted flex items-center justify-center text-foreground border border-border">
-          <PageIcon className="w-4 h-4 text-primary" />
-        </div>
-        <h1 className="font-bold text-sm text-foreground">{pageInfo.title}</h1>
->>>>>>> origin/develop
       </div>
 
       {/* Right Controls */}

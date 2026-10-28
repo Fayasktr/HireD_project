@@ -24,6 +24,8 @@ export function createDriverDetailsRouter(controller: DriverDetailsController): 
   router.post('/me/phone/verify-otp', asyncHandler(controller.verifyPhoneUpdateOtp.bind(controller)));
   router.post('/me/password', asyncHandler(controller.changePassword.bind(controller)));
   router.get('/me/documents', asyncHandler(controller.getDocuments.bind(controller)));
+  router.post('/me/documents/:type/upload-url', asyncHandler(controller.requestDocumentUploadUrl.bind(controller)));
+  router.post('/me/documents/:type/complete', asyncHandler(controller.completeDocumentUpload.bind(controller)));
   router.get('/me/documents/:type', asyncHandler(controller.getDocument.bind(controller)));
   return router;
 }

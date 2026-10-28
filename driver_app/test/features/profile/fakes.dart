@@ -16,6 +16,7 @@ import 'package:driver_app/features/profile/data/models/driver_vehicle_profile_m
 import 'package:driver_app/features/profile/domain/entities/bank_account_update.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_document.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_document_side.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_personal_info.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_vehicle_profile.dart';
 import 'package:driver_app/features/profile/domain/repositories/driver_profile_repository.dart';
@@ -56,6 +57,7 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
   Either<Failure, List<DriverDocument>> documentsByTypeResult;
   Either<Failure, String> uploadProfilePictureResult =
       const Right('https://cdn.example/profile.jpg');
+  Either<Failure, Unit> uploadDocumentResult = const Right(unit);
 
   int personalInfoCalls = 0;
   int vehicleCalls = 0;
@@ -65,6 +67,9 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
   int documentsCalls = 0;
   int documentsByTypeCalls = 0;
   DriverDocumentType? lastDocumentType;
+  int uploadDocumentCalls = 0;
+  DriverDocumentSide? lastUploadedDocumentSide;
+  PickedDocumentImage? lastUploadedDocumentImage;
   int uploadProfilePictureCalls = 0;
   PickedDocumentImage? lastUploadedProfilePicture;
 
@@ -117,6 +122,20 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
     lastDocumentType = type;
     await _wait();
     return documentsByTypeResult;
+  }
+
+  @override
+  Future<Either<Failure, Unit>> uploadDocument({
+    required DriverDocumentType documentType,
+    required DriverDocumentSide side,
+    required PickedDocumentImage image,
+  }) async {
+    uploadDocumentCalls++;
+    lastDocumentType = documentType;
+    lastUploadedDocumentSide = side;
+    lastUploadedDocumentImage = image;
+    await _wait();
+    return uploadDocumentResult;
   }
 
   @override
@@ -215,15 +234,21 @@ class FakeDriverProfileRemoteDataSource
   int documentsCalls = 0;
   int documentsByTypeCalls = 0;
   int requestUploadUrlCalls = 0;
+  int requestDocumentUploadUrlCalls = 0;
+  int completeDocumentUploadCalls = 0;
   int uploadToS3Calls = 0;
   int completeUploadCalls = 0;
   String? lastAccessToken;
   String? lastDocumentType;
+  String? lastDocumentSide;
+  String? lastDocumentContentType;
   String? lastUpdatedHolder;
   String? lastUpdatedAccount;
   String? lastUpdatedIfsc;
   String? lastProfilePictureContentType;
   String? lastObjectKey;
+  String? lastOriginalFileName;
+  int? lastSizeBytes;
   String? lastS3ContentType;
   UploadUrlResultModel uploadUrlResult = const UploadUrlResultModel(
     objectKey: 'driver-profile-images/id-1/upload-1',
@@ -341,6 +366,48 @@ class FakeDriverProfileRemoteDataSource
     lastDocumentType = documentType;
     _throwIfNeeded();
     return documentsByType ?? const [];
+  }
+
+  @override
+  Future<UploadUrlResultModel> requestDocumentUploadUrl({
+    required String accessToken,
+    required String documentType,
+    String? side,
+    required String contentType,
+  }) async {
+    requestDocumentUploadUrlCalls++;
+    lastAccessToken = accessToken;
+    lastDocumentType = documentType;
+    lastDocumentSide = side;
+    lastDocumentContentType = contentType;
+    _throwIfNeeded();
+    return UploadUrlResultModel(
+      objectKey:
+          'driver-documents/id-1/$documentType/${side ?? 'SINGLE'}/upload-1',
+      uploadUrl: 'https://s3.example/document-upload',
+      expiresAt: DateTime.utc(2026, 10, 26, 12),
+    );
+  }
+
+  @override
+  Future<void> completeDocumentUpload({
+    required String accessToken,
+    required String documentType,
+    String? side,
+    required String objectKey,
+    required String originalFileName,
+    required String contentType,
+    required int sizeBytes,
+  }) async {
+    completeDocumentUploadCalls++;
+    lastAccessToken = accessToken;
+    lastDocumentType = documentType;
+    lastDocumentSide = side;
+    lastObjectKey = objectKey;
+    lastOriginalFileName = originalFileName;
+    lastDocumentContentType = contentType;
+    lastSizeBytes = sizeBytes;
+    _throwIfNeeded();
   }
 
   @override

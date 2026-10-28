@@ -26,6 +26,7 @@ enum DocumentChecklistStatus {
     }
   }
 
+  /// Human-readable status for UI (maps API enum → friendly copy).
   String get label {
     switch (this) {
       case DocumentChecklistStatus.missing:
@@ -35,7 +36,7 @@ enum DocumentChecklistStatus {
       case DocumentChecklistStatus.uploaded:
         return 'Uploaded';
       case DocumentChecklistStatus.pendingReview:
-        return 'In review';
+        return 'Pending review';
       case DocumentChecklistStatus.approved:
         return 'Approved';
       case DocumentChecklistStatus.rejected:

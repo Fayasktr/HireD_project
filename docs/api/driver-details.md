@@ -493,6 +493,115 @@ Each documents request creates fresh short-lived `viewUrl` values for every stor
 `viewUrl` is `null` only for a `MISSING` document slot. The API never returns S3 object keys.
 Invalid/missing tokens return `401`; unsupported document types return `422`.
 
+## Update a document after onboarding
+
+After onboarding is complete, drivers re-upload **missing** or **rejected** KYC sides with the
+**access token** (not the onboarding token). Wire shape matches onboarding document upload, but
+routes live under `/driver/me/documents/...` and completion sets the slot to `PENDING_REVIEW` for
+admin verification. Approved / uploaded / pending-review sides cannot be replaced (`409`).
+
+First-time uploads during onboarding stay on
+[Driver Onboarding API — Request an S3 upload URL](./driver-onboarding.md#request-an-s3-upload-url).
+
+### 1. Request a private upload URL
+
+```http
+POST /api/v1/driver/me/documents/{type}/upload-url
+Authorization: Bearer <driverAccessToken>
+Content-Type: application/json
+```
+
+`{type}` is `DRIVING_LICENCE`, `AADHAAR`, `PAN`, or `PCC`.
+
+```json
+{
+  "contentType": "image/jpeg",
+  "side": "FRONT"
+}
+```
+
+| Field | Required | Rules |
+| --- | --- | --- |
+| `contentType` | Yes | `image/jpeg`, `image/png`, or `application/pdf` |
+| `side` | Conditional | `FRONT` / `BACK` for Aadhaar and driving licence; omit (or `SINGLE`) for PAN / PCC |
+
+#### Response — `200 OK`
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Upload URL created",
+  "data": {
+    "objectKey": "driver-documents/{driverId}/AADHAAR/FRONT/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+    "uploadUrl": "https://s3.amazonaws.com/...",
+    "expiresAt": "2026-10-23T10:15:00.000Z"
+  },
+  "meta": { "timestamp": "2026-10-23T10:00:00.000Z", "requestId": "request-123" }
+}
+```
+
+### 2. Upload the file to S3
+
+```http
+PUT <uploadUrl from step 1>
+Content-Type: image/jpeg
+```
+
+Body: raw file bytes. On non-2xx from S3, do **not** call complete. Report failures to
+`POST /api/v1/driver/uploads/failures` when applicable.
+
+### 3. Confirm upload (submit for admin review)
+
+```http
+POST /api/v1/driver/me/documents/{type}/complete
+Authorization: Bearer <driverAccessToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "objectKey": "driver-documents/{driverId}/AADHAAR/FRONT/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+  "originalFileName": "aadhaar-front.jpg",
+  "contentType": "image/jpeg",
+  "sizeBytes": 245760,
+  "side": "FRONT"
+}
+```
+
+| Field | Required | Rules |
+| --- | --- | --- |
+| `objectKey` | Yes | Exact key from upload-url |
+| `originalFileName` | Yes | Device file name |
+| `contentType` | Yes | Same as upload-url |
+| `sizeBytes` | Yes | Positive; max 10 MiB |
+| `side` | Conditional | Same side used for upload-url when applicable |
+
+#### Response — `200 OK`
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Document submitted successfully. Please wait for admin verification.",
+  "data": {
+    "documentType": "AADHAAR",
+    "side": "FRONT",
+    "status": "PENDING_REVIEW"
+  },
+  "meta": { "timestamp": "2026-10-23T10:00:00.000Z", "requestId": "request-123" }
+}
+```
+
+Repeat steps 1–3 once per side that needs replacement. After success, refresh
+`GET /driver/me/documents` so Profile shows **Pending review**.
+
+| Status | When it occurs for document update |
+| --- | --- |
+| `401` | Access token missing, invalid, or expired |
+| `409` | Driver is `SUSPENDED`, or the slot is not missing/rejected/`PENDING_UPLOAD` (e.g. already `APPROVED` or `PENDING_REVIEW`) |
+| `422` | Invalid `{type}`, `side`, or body |
+
 ## Allowed values
 
 | Field | Allowed values |

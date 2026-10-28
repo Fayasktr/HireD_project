@@ -16,6 +16,7 @@ import 'package:driver_app/features/profile/domain/usecases/update_driver_bank_d
 import 'package:driver_app/features/profile/domain/usecases/change_driver_password.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_contact.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_profile_picture.dart';
+import 'package:driver_app/features/profile/domain/usecases/upload_driver_document.dart';
 import 'package:driver_app/features/profile/presentation/controllers/bank_details_controller.dart';
 import 'package:driver_app/features/profile/presentation/controllers/personal_info_controller.dart';
 import 'package:driver_app/features/profile/presentation/controllers/profile_documents_controller.dart';
@@ -77,6 +78,9 @@ class ProfileInjector {
 
   static GetDriverDocumentsByType createGetDriverDocumentsByType() =>
       GetDriverDocumentsByType(createRepository());
+
+  static UploadDriverDocument createUploadDriverDocument() =>
+      UploadDriverDocument(createRepository());
 
   static PersonalInfoController createPersonalInfoController() =>
       PersonalInfoController(createGetDriverPersonalInfo());

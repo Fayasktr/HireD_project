@@ -12,7 +12,7 @@ import 'package:driver_app/features/profile/domain/entities/driver_account_statu
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/pages/bank_details_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/personal_info_screen.dart';
-import 'package:driver_app/features/profile/presentation/pages/profile_documents_screen.dart';
+import 'package:driver_app/features/profile/presentation/pages/driver_documents_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/vehicle_profile_screen.dart';
 import 'package:driver_app/features/profile/presentation/widgets/driver_online_status_chip.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_header_card.dart';
@@ -70,8 +70,6 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final documentsTrailing = _documentsTrailing(ref);
-
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
       body: SafeArea(
@@ -79,6 +77,11 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
           builder: (context, state) {
             final driver = state.driverOrNull;
             final accountStatus = DriverAccountStatus.fromApi(driver?.status);
+            // Onboarding /status requires an onboarding JWT. Active drivers use
+            // access-token document APIs only — never poll onboarding status.
+            final documentsTrailing = driver != null && driver.isActive
+                ? null
+                : _documentsTrailing(ref);
 
             return ListView(
               padding: const EdgeInsets.fromLTRB(
@@ -137,7 +140,7 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                         Navigator.push(
                           context,
                           MaterialPageRoute<void>(
-                            builder: (_) => ProfileDocumentsScreen(
+                            builder: (_) => DriverDocumentsScreen(
                               controller: ProfileInjector
                                   .createProfileDocumentsController(),
                             ),

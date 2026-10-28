@@ -1,13 +1,33 @@
 import { PrismaClient } from '@prisma/client';
-import { CompletePassbookUploadDto } from '../../../shared/driver-documents/index.js';
+import {
+  CompletePassbookUploadDto,
+  DriverDocumentSide,
+  DriverDocumentType,
+} from '../../../shared/driver-documents/index.js';
 import { DriverDetailsDocument, DriverDetailsRecord, UpdateDriverBankDetailsDto } from '../types/driver-details.types.js';
 
 export interface IDriverDetailsRepository {
   findById(driverId: string): Promise<DriverDetailsRecord | null>;
   findDocuments(driverId: string): Promise<DriverDetailsDocument[]>;
+  findDocument(
+    driverId: string,
+    documentType: DriverDocumentType,
+    side: DriverDocumentSide,
+  ): Promise<DriverDetailsDocument | null>;
   updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsDto): Promise<void>;
   completeProfileImageUpload(driverId: string, objectKey: string, imageUrl: string): Promise<void>;
   completePassbookUpload(driverId: string, dto: CompletePassbookUploadDto, sizeBytes: number): Promise<void>;
+  completeDocumentUpload(
+    driverId: string,
+    documentType: DriverDocumentType,
+    side: DriverDocumentSide,
+    details: {
+      objectKey: string;
+      originalFileName: string;
+      contentType: string;
+      sizeBytes: number;
+    },
+  ): Promise<DriverDetailsDocument>;
 }
 
 export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
@@ -51,15 +71,35 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
     return record ? this.mapDriver(record) : null;
   }
 
+  private readonly documentSelect = {
+    documentType: true,
+    side: true,
+    status: true,
+    objectKey: true,
+    originalFileName: true,
+    contentType: true,
+    sizeBytes: true,
+    submittedAt: true,
+    reviewedAt: true,
+    rejectionReason: true,
+  } as const;
+
   async findDocuments(driverId: string): Promise<DriverDetailsDocument[]> {
     return this.db.driverDocument.findMany({
       where: { driverId },
       orderBy: [{ documentType: 'asc' }, { side: 'asc' }],
-      select: {
-        documentType: true, side: true, status: true, objectKey: true,
-        originalFileName: true, contentType: true, sizeBytes: true,
-        submittedAt: true, reviewedAt: true, rejectionReason: true,
-      },
+      select: this.documentSelect,
+    });
+  }
+
+  async findDocument(
+    driverId: string,
+    documentType: DriverDocumentType,
+    side: DriverDocumentSide,
+  ): Promise<DriverDetailsDocument | null> {
+    return this.db.driverDocument.findUnique({
+      where: { driverId_documentType_side: { driverId, documentType, side } },
+      select: this.documentSelect,
     });
   }
 
@@ -89,6 +129,39 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
       where: { driverId_documentType_side: { driverId, documentType: 'PASSBOOK', side: 'SINGLE' } },
       create: { driverId, documentType: 'PASSBOOK', side: 'SINGLE', objectKey: dto.objectKey, originalFileName: dto.originalFileName, contentType: dto.contentType, sizeBytes, status: 'UPLOADED' },
       update: { objectKey: dto.objectKey, originalFileName: dto.originalFileName, contentType: dto.contentType, sizeBytes, status: 'UPLOADED', submittedAt: null, reviewedAt: null, rejectionReason: null },
+    });
+  }
+
+  async completeDocumentUpload(
+    driverId: string,
+    documentType: DriverDocumentType,
+    side: DriverDocumentSide,
+    details: {
+      objectKey: string;
+      originalFileName: string;
+      contentType: string;
+      sizeBytes: number;
+    },
+  ): Promise<DriverDetailsDocument> {
+    const submittedAt = new Date();
+    return this.db.driverDocument.upsert({
+      where: { driverId_documentType_side: { driverId, documentType, side } },
+      create: {
+        driverId,
+        documentType,
+        side,
+        ...details,
+        status: 'PENDING_REVIEW',
+        submittedAt,
+      },
+      update: {
+        ...details,
+        status: 'PENDING_REVIEW',
+        submittedAt,
+        reviewedAt: null,
+        rejectionReason: null,
+      },
+      select: this.documentSelect,
     });
   }
 

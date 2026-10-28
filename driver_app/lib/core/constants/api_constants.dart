@@ -93,6 +93,14 @@ class ApiConstants {
   static String driverDocumentByType(String documentType) =>
       '$driverDocuments/$documentType';
 
+  /// `POST /driver/me/documents/{type}/upload-url` — signed-in re-upload.
+  static String driverDocumentUploadUrl(String documentType) =>
+      '$driverDocuments/$documentType/upload-url';
+
+  /// `POST /driver/me/documents/{type}/complete` — confirm re-upload → pending review.
+  static String driverDocumentComplete(String documentType) =>
+      '$driverDocuments/$documentType/complete';
+
   /// `POST /driver-onboarding/profile-picture/upload-url`
   ///
   /// Requires the onboarding bearer (not the access token).

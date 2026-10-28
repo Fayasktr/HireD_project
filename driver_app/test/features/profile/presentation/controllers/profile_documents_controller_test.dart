@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_document.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_document_side.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_documents.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_documents_by_type.dart';
 import 'package:driver_app/features/profile/presentation/controllers/profile_documents_controller.dart';
@@ -115,6 +117,104 @@ void main() {
       final result = await controller.loadByType(DriverDocumentType.pan);
 
       expect(result.fold((f) => f, (_) => null), isA<ServerFailure>());
+    });
+  });
+
+  group('ProfileDocumentsController URL freshness', () {
+    test('should soft-reload when a view URL is expired without blanking UI',
+        () async {
+      repository.documentsResult = Right([
+        DriverDocument(
+          documentType: DriverDocumentType.pan,
+          side: DriverDocumentSide.single,
+          status: DocumentChecklistStatus.approved,
+          viewUrl: 'https://signed.example/pan',
+          viewUrlExpiresAt: DateTime.utc(2026, 10, 1),
+        ),
+      ]);
+      await controller.load();
+      expect(repository.documentsCalls, 1);
+      expect(controller.phase, ProfileLoadPhase.loaded);
+
+      repository.delay = const Duration(milliseconds: 20);
+      final refresh = controller.ensureFreshList(
+        now: DateTime.utc(2026, 10, 19),
+      );
+      expect(controller.phase, ProfileLoadPhase.loaded);
+      expect(controller.isRefreshing, isTrue);
+      expect(controller.documents, isNotEmpty);
+
+      await refresh;
+
+      expect(repository.documentsCalls, 2);
+      expect(controller.phase, ProfileLoadPhase.loaded);
+      expect(controller.isRefreshing, isFalse);
+    });
+
+    test('should keep previous documents when soft refresh fails', () async {
+      repository.documentsResult = Right([
+        DriverDocument(
+          documentType: DriverDocumentType.pan,
+          side: DriverDocumentSide.single,
+          status: DocumentChecklistStatus.approved,
+          viewUrl: 'https://signed.example/pan',
+          viewUrlExpiresAt: DateTime.utc(2026, 10, 1),
+        ),
+      ]);
+      await controller.load();
+
+      repository.documentsResult = const Left(NetworkFailure('offline'));
+      await controller.ensureFreshList(now: DateTime.utc(2026, 10, 19));
+
+      expect(controller.phase, ProfileLoadPhase.loaded);
+      expect(controller.documents, isNotEmpty);
+      expect(controller.errorMessage, isNotNull);
+    });
+
+    test('should skip list reload when URLs are still valid', () async {
+      await controller.load();
+
+      await controller.ensureFreshList(now: DateTime.utc(2026, 10, 17));
+
+      expect(repository.documentsCalls, 1);
+    });
+
+    test('should refresh by type when cached URL expired', () async {
+      repository.documentsResult = Right([
+        DriverDocument(
+          documentType: DriverDocumentType.pan,
+          side: DriverDocumentSide.single,
+          status: DocumentChecklistStatus.approved,
+          viewUrl: 'https://signed.example/pan',
+          viewUrlExpiresAt: DateTime.utc(2026, 10, 1),
+        ),
+      ]);
+      await controller.load();
+      repository.documentsByTypeResult = Right([
+        DriverDocument(
+          documentType: DriverDocumentType.pan,
+          side: DriverDocumentSide.single,
+          status: DocumentChecklistStatus.approved,
+          viewUrl: 'https://signed.example/pan-fresh',
+          viewUrlExpiresAt: DateTime.utc(2099, 1, 1),
+        ),
+      ]);
+
+      final result = await controller.ensureFreshByType(
+        DriverDocumentType.pan,
+        now: DateTime.utc(2026, 10, 19),
+      );
+
+      expect(result.isRight(), isTrue);
+      expect(repository.documentsByTypeCalls, 1);
+      expect(repository.lastDocumentType, DriverDocumentType.pan);
+    });
+
+    test('should expose grouped cards from six slots', () async {
+      await controller.load();
+
+      expect(controller.groups, hasLength(4));
+      expect(controller.totalGroupCount, 4);
     });
   });
 }

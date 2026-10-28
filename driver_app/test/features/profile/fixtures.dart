@@ -76,7 +76,7 @@ List<DriverDocument> sampleDocuments() {
       submittedAt: DateTime.utc(2026, 10, 5, 10),
       reviewedAt: DateTime.utc(2026, 10, 6, 10),
       viewUrl: 'https://signed.example/pan',
-      viewUrlExpiresAt: DateTime.utc(2026, 10, 18, 10, 15),
+      viewUrlExpiresAt: DateTime.utc(2099, 1, 1),
     ),
     const DriverDocument(
       documentType: DriverDocumentType.aadhaar,

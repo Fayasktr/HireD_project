@@ -91,9 +91,30 @@ class ProfileStrings {
   static const String statusUnknown = 'Unknown';
   static const String vehicleDetailsTitle = 'Vehicle details';
   static const String bankDetailsTitle = 'Bank details';
-  static const String documentsTitle = 'Driver Documents';
+  static const String documentsTitle = 'Documents List';
   static const String documentsSubtitle =
-      'Track each document HireD uses to verify you.';
+      'Keep your documents up to date. Updated documents may be reviewed by HireD.';
+  static const String documentsViewCta = 'View';
+  static const String documentsVerificationStatus = 'Verification Status';
+  static String documentsActiveCount(int approved, int total) =>
+      '$approved / $total Active';
+  static const String documentsSecureFooter =
+      'Encrypted & securely stored according to Transport Regulatory Standards.';
+  static const String viewDocumentTitle = 'View Document';
+  static String viewDocumentHeading(String name) => 'View $name';
+  static String viewDocumentHint(String name) =>
+      'Ensure all details on your $name are clearly legible.';
+  static const String documentFrontSide = 'Front side';
+  static const String documentBackSide = 'Back side';
+  static const String documentSingleSide = 'Document';
+  static const String documentViewFront = 'View front';
+  static const String documentViewBack = 'View back';
+  static const String documentViewFile = 'View document';
+  static const String documentCurrentBadge = 'Current';
+  static const String documentImageLoadFailed =
+      'Could not load this document. Pull to refresh or try again.';
+  static const String documentOpenExternal = 'Open file';
+  static const String documentMissingHint = 'Not uploaded yet';
 
   static const String loadingLabel = 'Loading';
   static const String retry = 'Try again';

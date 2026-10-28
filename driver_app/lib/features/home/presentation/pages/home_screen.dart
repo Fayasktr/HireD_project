@@ -4,6 +4,7 @@ import 'package:driver_app/features/home/presentation/content/home_strings.dart'
 import 'package:driver_app/features/home/presentation/providers/onboarding_status_provider.dart';
 import 'package:driver_app/features/home/presentation/widgets/home_greeting_header.dart';
 import 'package:driver_app/features/home/presentation/widgets/pending_verification_body.dart';
+import 'package:driver_app/features/profile/di/profile_injector.dart';
 import 'package:driver_app/features/profile/presentation/pages/driver_documents_screen.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
@@ -104,7 +105,10 @@ class HomeScreen extends ConsumerWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute<void>(
-                          builder: (_) => const DriverDocumentsScreen(),
+                          builder: (_) => DriverDocumentsScreen(
+                            controller: ProfileInjector
+                                .createProfileDocumentsController(),
+                          ),
                         ),
                       );
                     },

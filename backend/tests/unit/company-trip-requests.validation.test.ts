@@ -31,6 +31,20 @@ describe('Company Trip Request Validation Tests', () => {
     isElectric: true,
   };
 
+  it('preserves supplied ETA in minutes and distance in kilometres', () => {
+    const result = createCompanyTripRequestSchema.parse({ ...validPayload, eta: 48, distance: 20.1 });
+    expect(result.eta).toBe(48);
+    expect(result.distance).toBe(20.1);
+  });
+
+  it.each([-1, 1.5, '48', null, Infinity, 2147483648])('rejects invalid ETA %s', (eta) => {
+    expect(createCompanyTripRequestSchema.safeParse({ ...validPayload, eta }).success).toBe(false);
+  });
+
+  it.each([-1, '20.1', null, Infinity, 100000000])('rejects invalid distance %s', (distance) => {
+    expect(createCompanyTripRequestSchema.safeParse({ ...validPayload, distance }).success).toBe(false);
+  });
+
   it('accepts valid payload with all mandatory fields and valid note', () => {
     const result = createCompanyTripRequestSchema.safeParse(validPayload);
     expect(result.success).toBe(true);

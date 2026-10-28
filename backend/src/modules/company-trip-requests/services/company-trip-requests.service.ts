@@ -89,9 +89,10 @@ export class CompanyTripRequestsService {
       ? dto.tripType.trim().toUpperCase().replace(/\s+/g, '_')
       : 'POINT_TO_POINT';
 
-    let distanceKm: number | null = null;
-    let etaMinutes: number | null = null;
+    let distanceKm: number | null = dto.distance ?? null;
+    let etaMinutes: number | null = dto.eta ?? null;
     if (
+      (distanceKm === null || etaMinutes === null) &&
       dto.pickupLatitude !== undefined &&
       dto.pickupLongitude !== undefined &&
       dto.dropLatitude !== undefined &&
@@ -101,8 +102,8 @@ export class CompanyTripRequestsService {
         { latitude: dto.pickupLatitude, longitude: dto.pickupLongitude },
         { latitude: dto.dropLatitude, longitude: dto.dropLongitude }
       );
-      distanceKm = estimate.distanceKm;
-      etaMinutes = estimate.etaMinutes;
+      distanceKm ??= estimate.distanceKm;
+      etaMinutes ??= estimate.etaMinutes;
     }
 
     return this.orderCodeService.createWithUniqueCode({

@@ -21,6 +21,8 @@ function isValidNote(val: string | undefined): boolean {
 // schema for creating trip request
 export const createCompanyTripRequestSchema = z
   .object({
+    eta: z.number().int().min(0).max(2147483647).optional(),
+    distance: z.number().finite().min(0).max(99999999.99).optional(),
     tripType: z.string().optional().default('POINT_TO_POINT'),
     pickupAddress: z.string().min(1, 'Pickup address is required').max(500),
     pickupLatitude: z.number().min(-90, 'Pickup latitude must be between -90 and 90').max(90, 'Pickup latitude must be between -90 and 90'),

@@ -442,11 +442,13 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       }
 
       render(
-        <DriverDetailDrawer
-          driver={mockDriverWithoutFullName}
-          isOpen={true}
-          onClose={() => {}}
-        />
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <DriverDetailDrawer
+            driver={mockDriverWithoutFullName}
+            isOpen={true}
+            onClose={() => {}}
+          />
+        </QueryClientProvider>
       )
 
       expect(screen.getAllByText('DRV-999').length).toBeGreaterThan(0)

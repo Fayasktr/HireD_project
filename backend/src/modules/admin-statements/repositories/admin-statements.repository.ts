@@ -427,10 +427,9 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
         contactEmail: s.company.user?.email ?? '',
         contactPhone: s.company.user?.phone ?? '',
       },
-      creatorAdmin: {
-        id: s.creatorAdmin.userId,
-        email: s.creatorAdmin.user?.email ?? '',
-      },
+      creatorAdmin: s.creatorAdmin
+        ? { id: s.creatorAdmin.userId, email: s.creatorAdmin.user?.email ?? '' }
+        : null,
       verifierAdmin: s.verifierAdmin
         ? {
             id: s.verifierAdmin.userId,

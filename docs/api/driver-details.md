@@ -137,6 +137,70 @@ relative override resolves from the backend directory. All app instances must us
 file. File updates are atomic within one process, but a local JSON file is unsuitable for multiple
 independent replicas without shared storage and write coordination.
 
+## Help and support
+
+```http
+GET /api/v1/support
+```
+
+Returns the current phone, WhatsApp, and email contact channels for the driver app. No request body
+or query parameters are used. This company support information is public and does not require an
+access token.
+
+```json
+{
+  "success": true,
+  "message": "OK",
+  "data": {
+    "phone": "+919847012345",
+    "whatsapp": "+919847012345",
+    "email": "support@hired.example"
+  },
+  "timestamp": "2026-10-23T10:00:00.000Z"
+}
+```
+
+Returns `404` when the JSON configuration file is missing.
+
+### Admin portal integration
+
+For the admin page read/save flow, request example, and deployment setup, see
+[Support Contact Management — Admin Portal Guide](./support-contact-management.md).
+
+The backend stores the values in `backend/config/support-contact.json` by default. The admin portal
+must use the backend API; it must not attempt to edit the server file directly. The update requires
+an admin access token with the `ADMIN` or `SUPER_ADMIN` role.
+
+Load the current values when opening the form:
+
+```http
+GET /api/v1/support
+```
+
+Save the form with a full replacement:
+
+```http
+PUT /api/v1/admin/support-contact
+Authorization: Bearer <adminAccessToken>
+Content-Type: application/json
+
+{
+  "phone": "+919847012345",
+  "whatsapp": "+919847012345",
+  "email": "support@hired.example"
+}
+```
+
+The admin update returns the standard API response envelope. All three fields are required; phone
+and WhatsApp must be E.164 numbers and email must be valid. Invalid values return `400`, missing or
+invalid tokens return `401`, and other admin roles return `403`.
+
+For deployments, the backend process needs read/write access to the JSON file. Set
+`SUPPORT_CONTACT_FILE` to a persistent file path when the application filesystem is ephemeral; a
+relative override resolves from the backend directory. All app instances must use the same persistent
+file. File updates are atomic within one process, but a local JSON file is unsuitable for multiple
+independent replicas without shared storage and write coordination.
+
 ## Profile picture
 
 Profile pictures use a direct S3 upload. Only the authenticated driver's access token can create or

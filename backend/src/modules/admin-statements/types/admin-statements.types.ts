@@ -30,7 +30,7 @@ export interface StatementEntity {
   totalDriverShare: string; // PostgreSQL DECIMAL(12, 2)
   totalCompanyShare: string; // PostgreSQL DECIMAL(12, 2)
   tripsCount: number;
-  creatorAdminId: string;
+  creatorAdminId: string | null;
   firstVerifiedAt: Date | null;
   verifierAdminId: string | null;
   secondVerifiedAt: Date | null;
@@ -159,7 +159,7 @@ export interface StatementSummaryDto {
   totalDriverShare: number;
   totalCompanyShare: number;
   tripsCount: number;
-  creatorAdminId: string;
+  creatorAdminId: string | null;
   creatorAdminEmail?: string;
   verifierAdminId: string | null;
   verifierAdminEmail?: string | null;
@@ -283,7 +283,7 @@ export interface StatementDetailWithRelations extends StatementEntity {
   creatorAdmin: {
     id: string;
     email: string;
-  };
+  } | null;
   verifierAdmin?: {
     id: string;
     email: string;

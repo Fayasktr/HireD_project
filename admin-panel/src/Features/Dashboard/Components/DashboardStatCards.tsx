@@ -144,8 +144,8 @@ export const DashboardStatCards: React.FC<DashboardStatCardsProps> = ({ stats, i
             <Clock className="w-4 h-4" />
           </div>
           <div>
-            <span className="text-[11px] text-text-muted block font-medium">In-Transit Freight</span>
-            <span className="font-bold text-text">{stats.inTransitOrders} Active Haul Trips</span>
+            <span className="text-[11px] text-text-muted block font-medium">Active Trips</span>
+            <span className="font-bold text-text">{stats.inTransitOrders} Active on Road</span>
           </div>
         </div>
 

@@ -8,10 +8,10 @@ import {
   Search,
   Clock,
   MapPin,
-  RotateCw,
   Check,
   X,
   ShieldAlert,
+  RotateCw,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { toast } from '@/Store/UseToastStore'
@@ -31,14 +31,14 @@ interface DriverConcernsDeskProps {
   onRefresh?: () => void
 }
 
-export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefresh }) => {
+export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = () => {
   const [selectedType, setSelectedType] = useState<'ALL' | ConcernType>('ALL')
   const [selectedStatus, setSelectedStatus] = useState<'ALL' | ConcernStatus>('PENDING_REVIEW')
   const [search, setSearch] = useState('')
 
   const [activeConcernToReject, setActiveConcernToReject] = useState<DriverConcernItem | null>(null)
 
-  const { data, isLoading, isFetching, refetch } = useDriverConcerns({
+  const { data, isLoading } = useDriverConcerns({
     type: selectedType,
     status: selectedStatus,
     search: search.trim() || undefined,
@@ -72,11 +72,6 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
     toast.success('Concern rejection reason recorded successfully.')
   }
 
-  const handleManualRefresh = () => {
-    refetch()
-    onRefresh?.()
-  }
-
   return (
     <div className="space-y-6">
       {/* 1. Header & Summary Overview Cards */}
@@ -85,12 +80,12 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
         <div className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs">
           <div>
             <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-              Pending Review
+              Awaiting Review (Pending)
             </p>
             <p className="text-2xl font-bold text-amber-600 mt-1">
               {summary?.pendingCount ?? 0}
             </p>
-            <p className="text-[11px] text-text-muted mt-0.5">Awaiting admin review</p>
+            <p className="text-[11px] text-text-muted mt-0.5">Waiting for admin decision</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600">
             <Clock className="w-5 h-5" />
@@ -101,15 +96,15 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
         <div className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs">
           <div>
             <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-              Emergency Incidents
+              Urgent Emergencies
             </p>
             <p className="text-2xl font-bold text-rose-600 mt-1">
               {summary?.emergencyCount ?? 0}
             </p>
-            <p className="text-[11px] text-text-muted mt-0.5">Active in-transit alerts</p>
+            <p className="text-[11px] text-text-muted mt-0.5">On-road breakdowns & issues</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-600">
-            <ShieldAlert className="w-5 h-5 animate-pulse" />
+            <ShieldAlert className="w-5 h-5" />
           </div>
         </div>
 
@@ -117,12 +112,12 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
         <div className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs">
           <div>
             <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-              Scheduled Trip Concerns
+              Leave & Schedule Requests
             </p>
             <p className="text-2xl font-bold text-indigo-600 mt-1">
               {summary?.preTripCount ?? 0}
             </p>
-            <p className="text-[11px] text-text-muted mt-0.5">Pre-trip leave & availability</p>
+            <p className="text-[11px] text-text-muted mt-0.5">Driver leave & swap requests</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-600">
             <Calendar className="w-5 h-5" />
@@ -133,7 +128,7 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
         <div className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs">
           <div>
             <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-              Reviewed / Closed
+              Resolved & Closed
             </p>
             <p className="text-2xl font-bold text-emerald-600 mt-1">
               {(summary?.approvedCount ?? 0) + (summary?.rejectedCount ?? 0)}
@@ -191,7 +186,7 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
             </button>
           </div>
 
-          {/* Right: Search & Refresh */}
+          {/* Right: Search */}
           <div className="flex items-center gap-2.5">
             <div className="relative flex-1 sm:w-64">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
@@ -203,16 +198,6 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
                 className="w-full text-xs pl-9 pr-3 py-1.5 rounded-xl border border-border bg-page text-text focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={handleManualRefresh}
-              disabled={isFetching}
-              className="h-8 px-2.5 rounded-xl text-xs font-semibold"
-              title="Refresh concerns queue"
-            >
-              <RotateCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
-            </Button>
           </div>
         </div>
 

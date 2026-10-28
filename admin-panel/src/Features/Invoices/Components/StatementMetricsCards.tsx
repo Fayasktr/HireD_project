@@ -11,14 +11,14 @@ export function StatementMetricsCards({ summary, isLoading }: StatementMetricsCa
     {
       label: 'Verified & Billed',
       value: summary ? `₹${summary.totalBilledAmount.toLocaleString('en-IN')}` : '₹0',
-      sublabel: 'Consolidated freight volume',
+      sublabel: 'Total approved & ready for client billing',
       icon: FileCheck2,
       color: 'text-indigo-600 bg-indigo-50 border-indigo-200',
     },
     {
       label: 'Pending 2nd Verification',
       value: summary ? summary.pendingVerificationCount : 0,
-      sublabel: 'Awaiting secondary approval',
+      sublabel: 'Awaiting secondary manager sign-off',
       icon: Clock,
       color: 'text-amber-600 bg-amber-50 border-amber-200',
     },

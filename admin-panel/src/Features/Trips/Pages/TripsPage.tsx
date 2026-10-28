@@ -50,7 +50,7 @@ export const TripsPage: React.FC = () => {
             { id: 'ALL', label: 'All Trips' },
             { id: 'UNASSIGNED', label: 'Unassigned' },
             { id: 'ASSIGNED', label: 'Assigned' },
-            { id: 'STARTED', label: 'In Transit' },
+            { id: 'STARTED', label: 'Active' },
             { id: 'COMPLETED', label: 'Completed' },
           ].map((tab) => {
             const isActive = statusTab === tab.id

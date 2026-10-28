@@ -58,10 +58,10 @@ export function StatementDetailDrawer({
         onClick={onClose}
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
         <div className="w-screen max-w-2xl bg-surface border-l border-border shadow-xl flex flex-col justify-between">
           {/* Header */}
-          <div className="p-5 border-b border-border flex items-center justify-between">
+          <div className="p-4 sm:p-5 border-b border-border flex items-center justify-between">
             <div>
               <div className="flex items-center gap-2.5">
                 <span className="text-base font-bold font-mono text-primary">
@@ -83,7 +83,7 @@ export function StatementDetailDrawer({
           </div>
 
           {/* Body Content */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
             {/* Rejection Alert if rejected */}
             {statement.rejectionReason && (
               <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-900 flex items-start gap-2.5">
@@ -298,7 +298,7 @@ export function StatementDetailDrawer({
           </div>
 
           {/* Footer Action Bar */}
-          <div className="p-4 border-t border-border bg-surface flex items-center justify-between">
+          <div className="p-4 border-t border-border bg-surface flex flex-wrap items-center justify-between gap-2.5">
             <Button variant="ghost" onClick={onClose} className="cursor-pointer">
               Close
             </Button>

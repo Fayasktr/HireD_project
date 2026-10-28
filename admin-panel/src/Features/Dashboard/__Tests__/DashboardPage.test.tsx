@@ -73,7 +73,7 @@ describe('Operations Dashboard & Executive Analytics Suite', () => {
 
     // Secondary metrics
     expect(screen.getByText('Order Fulfillment')).toBeInTheDocument()
-    expect(screen.getByText('In-Transit Freight')).toBeInTheDocument()
+    expect(screen.getByText('Active Trips')).toBeInTheDocument()
     expect(screen.getByText('Average Order Size')).toBeInTheDocument()
   })
 

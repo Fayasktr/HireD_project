@@ -56,7 +56,7 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
     const { user } = renderApp('/trips/live')
 
     // Expect Live Tracking Desk heading
-    expect(await screen.findByRole('heading', { level: 1, name: /Live Fleet Telemetry & Tracking Desk/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: /Concern Handling Desk/i })).toBeInTheDocument()
 
     // Switch to Driver Concerns Desk
     const concernsTab = screen.getByRole('tab', { name: /Driver Concerns Desk/i })
@@ -64,9 +64,9 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
     await user.click(concernsTab)
 
     // Summary cards should be visible
-    expect(await screen.findByText('Emergency Incidents')).toBeInTheDocument()
-    expect(screen.getByText('Scheduled Trip Concerns')).toBeInTheDocument()
-    expect(screen.getByText('Reviewed / Closed')).toBeInTheDocument()
+    expect(await screen.findByText('Urgent Emergencies')).toBeInTheDocument()
+    expect(screen.getByText('Leave & Schedule Requests')).toBeInTheDocument()
+    expect(screen.getByText('Resolved & Closed')).toBeInTheDocument()
 
     // Verify presence of pending emergency and scheduled trip concerns
     expect(screen.getByText('TRP-20261022-0042')).toBeInTheDocument()
@@ -215,13 +215,13 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
   it('7. switches to Concerns Desk directly from the Distress Concerns metric card on the active fleet tab', async () => {
     const { user } = renderApp('/trips/live')
 
-    // Find the Active Distress Alerts metric card
-    const distressCard = await screen.findByRole('button', { name: /Active Distress Alerts/i })
+    // Find the Emergency Help Calls metric card
+    const distressCard = await screen.findByRole('button', { name: /Emergency Help Calls/i })
     expect(distressCard).toBeInTheDocument()
     await user.click(distressCard)
 
     // Should automatically switch to Driver Concerns Desk view
-    expect(await screen.findByText('Emergency Incidents')).toBeInTheDocument()
-    expect(screen.getByText('Scheduled Trip Concerns')).toBeInTheDocument()
+    expect(await screen.findByText('Urgent Emergencies')).toBeInTheDocument()
+    expect(screen.getByText('Leave & Schedule Requests')).toBeInTheDocument()
   })
 })

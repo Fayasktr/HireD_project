@@ -14,7 +14,7 @@ export function LiveTelemetryMetricsCards({
 }: LiveTelemetryMetricsCardsProps) {
   const cards = [
     {
-      title: 'Active Hauls En Route',
+      title: 'Active Trips on Road',
       value: summary?.totalOngoing ?? 0,
       icon: Radio,
       color: 'text-primary',
@@ -22,31 +22,31 @@ export function LiveTelemetryMetricsCards({
       badge: 'Live Fleet',
     },
     {
-      title: 'En Route (On Time)',
+      title: 'Running on Time',
       value: summary?.onTimeCount ?? 0,
       icon: CheckCircle2,
       color: 'text-emerald-600',
       bg: 'bg-emerald-500/10',
-      badge: 'Nominal',
+      badge: 'On Track',
     },
     {
-      title: 'Moderate Delays',
+      title: 'Minor Delays',
       value: summary?.delayedCount ?? 0,
       icon: Clock,
       color: 'text-amber-600',
       bg: 'bg-amber-500/10',
-      badge: 'Attention',
+      badge: 'Minor',
     },
     {
-      title: 'Critical Delays',
+      title: 'Major Delays',
       value: summary?.criticalDelayCount ?? 0,
       icon: AlertTriangle,
       color: 'text-rose-600',
       bg: 'bg-rose-500/10',
-      badge: 'Action Required',
+      badge: 'Action Needed',
     },
     {
-      title: 'Active Distress Alerts',
+      title: 'Emergency Help Calls',
       value: summary?.concernsCount ?? 0,
       icon: ShieldAlert,
       color: 'text-red-600',

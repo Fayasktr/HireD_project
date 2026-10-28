@@ -76,7 +76,7 @@ describe('Admin Operational Reports & Executive Analytics Suite (PRD A-13 / ADM-
     expect(screen.getByText('Fleet Utilization Rate')).toBeInTheDocument()
 
     // Hourly throughput table
-    expect(screen.getByText('Hourly Dispatch & Completion Throughput')).toBeInTheDocument()
+    expect(screen.getByText('Hourly Rush & Delivery Pacing')).toBeInTheDocument()
     expect(screen.getByText('08:00')).toBeInTheDocument()
     expect(screen.getByText('10:00')).toBeInTheDocument()
 
@@ -233,7 +233,7 @@ describe('Admin Operational Reports & Executive Analytics Suite (PRD A-13 / ADM-
 
     renderApp('/reports')
 
-    expect(await screen.findByText('Hourly Dispatch & Completion Throughput')).toBeInTheDocument()
+    expect(await screen.findByText('Hourly Rush & Delivery Pacing')).toBeInTheDocument()
 
     const exportBtn = screen.getByRole('button', { name: /export report to csv/i })
     await user.click(exportBtn)

@@ -59,7 +59,7 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     // KPI Summary Metrics
     expect(screen.getByText(/Total Active Trips/i)).toBeInTheDocument()
     expect(screen.getByText(/Unassigned Queue/i)).toBeInTheDocument()
-    expect(screen.getByText(/En Route \(In Transit\)/i)).toBeInTheDocument()
+    expect(screen.getByText(/^Active Trips$/i)).toBeInTheDocument()
     expect(screen.getByText(/Completed Today/i)).toBeInTheDocument()
 
     // Reference Trips items

@@ -100,7 +100,7 @@ const LocationModalContent: React.FC<LocationModalContentProps> = ({
         </label>
         <Input
           id="location-region"
-          placeholder="e.g. Kerala - Central Zone, Karnataka"
+          placeholder="e.g. Kerala, Karnataka, Tamil Nadu"
           value={region}
           onChange={(e) => {
             setRegion(e.target.value)

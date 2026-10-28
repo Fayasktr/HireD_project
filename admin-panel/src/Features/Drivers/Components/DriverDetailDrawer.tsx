@@ -66,7 +66,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
         role="dialog"
       >
         {/* Header */}
-        <div className="p-6 border-b border-border flex items-start justify-between bg-surface shrink-0">
+        <div className="p-4 sm:p-6 border-b border-border flex items-start justify-between bg-surface shrink-0">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 rounded-2xl bg-primary text-white font-bold text-base flex items-center justify-center shadow-xs">
               {initials}
@@ -111,7 +111,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-border bg-gray-50/70 px-6 shrink-0">
+        <div className="flex border-b border-border bg-gray-50/70 px-4 sm:px-6 overflow-x-auto scrollbar-none shrink-0">
           {[
             { id: 'OVERVIEW', label: 'Profile & Vehicle' },
             { id: 'KYC', label: 'KYC Documents' },
@@ -135,7 +135,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
         </div>
 
         {/* Tab Contents */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
           {activeTab === 'OVERVIEW' && (
             <div className="space-y-6">
               {/* Quick Stat Tiles */}
@@ -366,7 +366,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-5 border-t border-border bg-surface shrink-0 flex items-center justify-between">
+        <div className="p-4 sm:p-5 border-t border-border bg-surface shrink-0 flex flex-wrap items-center justify-between gap-2.5">
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>

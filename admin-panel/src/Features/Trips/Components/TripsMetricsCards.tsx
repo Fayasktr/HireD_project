@@ -29,7 +29,7 @@ export const TripsMetricsCards: React.FC<TripsMetricsCardsProps> = ({
       borderColor: 'border-amber-200',
     },
     {
-      title: 'En Route (In Transit)',
+      title: 'Active Trips',
       value: summary?.inTransitCount ?? 0,
       icon: Navigation,
       color: 'text-emerald-600',

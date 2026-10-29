@@ -31,28 +31,29 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* 1. Header with Day / Month / Custom Range Filter Controls */}
-      <DashboardHeader
-        filters={filters}
-        onFilterTypeChange={setFilterType}
-        onDateChange={setSelectedDate}
-        onMonthChange={setSelectedMonth}
-        onCustomRangeChange={setCustomRange}
-        onRefresh={refetchAll}
-        isRefreshing={isLoading}
-      />
-
-      {/* 2. Primary Stat Cards: No. of Orders, Total Revenue, Total Companies, Active Drivers */}
+      {/* 1. Primary Stat Cards: No. of Orders, Total Revenue, Total Companies, Active Drivers */}
       <DashboardStatCards stats={stats} isLoading={isLoading} />
 
-      {/* 3. Interactive Orders Graph Visualizing Orders Volume over Time */}
-      <OrdersTrendChart
-        points={chartPoints}
-        summary={chartSummary}
-        filterLabel={filterLabel}
-      />
+      {/* 2. Interactive Orders Graph Section with Filter Controls Just Above the Chart */}
+      <div className="space-y-3">
+        <DashboardHeader
+          filters={filters}
+          onFilterTypeChange={setFilterType}
+          onDateChange={setSelectedDate}
+          onMonthChange={setSelectedMonth}
+          onCustomRangeChange={setCustomRange}
+          onRefresh={refetchAll}
+          isRefreshing={isLoading}
+        />
 
-      {/* 4. Bottom Auxiliary Feeds: Recent Orders & Corporate Accounts */}
+        <OrdersTrendChart
+          points={chartPoints}
+          summary={chartSummary}
+          filterLabel={filterLabel}
+        />
+      </div>
+
+      {/* 3. Bottom Auxiliary Feeds: Recent Orders & Corporate Accounts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <DashboardRecentOrders orders={recentOrders} />
         <DashboardTopCompanies companies={topCompanies} />

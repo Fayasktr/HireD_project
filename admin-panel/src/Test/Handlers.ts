@@ -37,7 +37,7 @@ import { getMockOrderAnalytics } from '@/Test/Fixtures/ReferenceOrderAnalytics'
 import type { OrderAnalyticsTimeframe } from '@/Features/Orders/Types'
 import { isVehicleTypeMatching } from '@/Features/Trips/Utils/DriverEligibility'
 import type { Driver, DriverDocumentStatus } from '@/Features/Drivers/Types'
-import type { Company, UpdateCompanyPayload, UpdateCompanyStatusPayload, ScheduleCommissionPayload } from '@/Features/B2B/Types'
+import type { Company, UpdateCompanyPayload, ScheduleCommissionPayload } from '@/Features/B2B/Types'
 import type { Order } from '@/Features/Orders/Types'
 import type { Trip, VehicleRequirementType } from '@/Features/Trips/Types'
 import type { Statement } from '@/Features/Invoices/Types'
@@ -2605,7 +2605,7 @@ export const handlers = [
 
   http.patch(`${COMPANY_ENDPOINTS.COMPANIES}/:id/status`, async ({ params, request }) => {
     const { id } = params as { id: string }
-    const body = (await request.clone().json()) as UpdateCompanyStatusPayload
+    const body = (await request.clone().json()) as { reason?: string; status?: 'ACTIVE' | 'SUSPENDED'; isActive?: boolean }
     const companyIndex = inMemoryCompanies.findIndex((c) => c.id === id)
 
     if (companyIndex === -1) {
@@ -2633,9 +2633,11 @@ export const handlers = [
       )
     }
 
+    const newStatus = body.status || (body.isActive ? 'ACTIVE' : 'SUSPENDED')
     const updated: Company = {
       ...inMemoryCompanies[companyIndex],
-      status: body.status,
+      status: newStatus,
+      isActive: newStatus === 'ACTIVE',
       updatedAt: new Date().toISOString(),
     }
 
@@ -2864,6 +2866,86 @@ export const handlers = [
         lineItems,
         total: lineItems.length,
       },
+    })
+  }),
+
+  http.get('/api/v1/admin/statements/export', ({ request }) => {
+    const url = new URL(request.url)
+    const format = url.searchParams.get('format') || 'csv'
+    if (format === 'excel' || format === 'xlsx') {
+      return new HttpResponse('<?xml version="1.0"?><Workbook></Workbook>', {
+        headers: {
+          'Content-Type': 'application/vnd.ms-excel',
+          'Content-Disposition': 'attachment; filename="statements_ledger.xlsx"',
+        },
+      })
+    }
+    return new HttpResponse('Statement Number,Company,Month,Status,Total\nSTM-001,Apex,2026-10,PUBLISHED,25000', {
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="statements_ledger.csv"',
+      },
+    })
+  }),
+
+  http.get('/api/v1/admin/statements/:id/export/pdf', ({ params }) => {
+    const stmt = inMemoryStatements.find((s) => s.id === params.id)
+    if (!stmt) {
+      return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
+    }
+    return new HttpResponse('%PDF-1.4 Mock PDF Invoice for ' + stmt.statementNumber, {
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="invoice_${stmt.statementNumber}.pdf"`,
+      },
+    })
+  }),
+
+  http.get('/api/v1/admin/statements/:id/export/csv', ({ params }) => {
+    const stmt = inMemoryStatements.find((s) => s.id === params.id)
+    if (!stmt) {
+      return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
+    }
+    return new HttpResponse(`Statement Number,${stmt.statementNumber}\nTotal,${stmt.totalTripAmount}`, {
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename="invoice_${stmt.statementNumber}.csv"`,
+      },
+    })
+  }),
+
+  http.get('/api/v1/admin/statements/:id/export/excel', ({ params }) => {
+    const stmt = inMemoryStatements.find((s) => s.id === params.id)
+    if (!stmt) {
+      return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
+    }
+    return new HttpResponse('<?xml version="1.0"?><Workbook><Worksheet ss:Name="Invoice"></Worksheet></Workbook>', {
+      headers: {
+        'Content-Type': 'application/vnd.ms-excel',
+        'Content-Disposition': `attachment; filename="invoice_${stmt.statementNumber}.xlsx"`,
+      },
+    })
+  }),
+
+  http.get('/api/v1/admin/statements/:id/export', ({ params, request }) => {
+    const stmt = inMemoryStatements.find((s) => s.id === params.id)
+    if (!stmt) {
+      return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
+    }
+    const url = new URL(request.url)
+    const format = url.searchParams.get('format') || 'pdf'
+    if (format === 'csv') {
+      return new HttpResponse(`Statement Number,${stmt.statementNumber}`, {
+        headers: { 'Content-Type': 'text/csv; charset=utf-8' },
+      })
+    }
+    if (format === 'excel' || format === 'xlsx') {
+      return new HttpResponse('<?xml version="1.0"?><Workbook></Workbook>', {
+        headers: { 'Content-Type': 'application/vnd.ms-excel' },
+      })
+    }
+    return new HttpResponse('%PDF-1.4 Mock PDF Invoice', {
+      headers: { 'Content-Type': 'application/pdf' },
     })
   }),
 

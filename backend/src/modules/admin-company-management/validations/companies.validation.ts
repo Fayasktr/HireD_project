@@ -67,6 +67,7 @@ export const updateCompanyStatusSchema = z
   .object({
     isActive: z.boolean({ required_error: 'isActive is required' }),
     reason: z.string().trim().max(500, 'Reason cannot exceed 500 characters').optional(),
+    status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
   })
   .strict();
 export type UpdateCompanyStatusSchemaInput = z.infer<typeof updateCompanyStatusSchema>;

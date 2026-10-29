@@ -103,3 +103,40 @@ export const settleBankPaymentSchema = z
   .strict();
 
 export type SettleBankPaymentInputDto = z.infer<typeof settleBankPaymentSchema>;
+
+export const exportSingleStatementQuerySchema = z
+  .object({
+    format: z
+      .preprocess(
+        (val) => (typeof val === 'string' ? val.toLowerCase().trim() : val),
+        z.enum(['pdf', 'csv', 'excel', 'xlsx'])
+      )
+      .optional()
+      .default('pdf'),
+  })
+  .strict();
+
+export type ExportSingleStatementQueryInput = z.infer<typeof exportSingleStatementQuerySchema>;
+
+export const exportStatementsQuerySchema = z
+  .object({
+    companyId: z.string().trim().regex(UUID_REGEX, 'Invalid company UUID format').optional(),
+    month: z
+      .string()
+      .trim()
+      .regex(MONTH_REGEX, 'Month must be in YYYY-MM format (e.g. 2026-10)')
+      .optional(),
+    status: z.enum(['DRAFT', 'PENDING_VERIFICATION', 'VERIFIED', 'PUBLISHED', 'PAID']).optional(),
+    format: z
+      .preprocess(
+        (val) => (typeof val === 'string' ? val.toLowerCase().trim() : val),
+        z.enum(['csv', 'excel', 'xlsx', 'pdf'])
+      )
+      .optional()
+      .default('csv'),
+    page: z.coerce.number().int().min(1, 'Page must be at least 1').default(1),
+    limit: z.coerce.number().int().min(1).max(500, 'Limit cannot exceed 500').default(100),
+  })
+  .strict();
+
+export type ExportStatementsQueryInput = z.infer<typeof exportStatementsQuerySchema>;

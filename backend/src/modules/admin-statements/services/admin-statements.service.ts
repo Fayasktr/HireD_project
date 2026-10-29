@@ -41,19 +41,30 @@ import {
   IStatementInvoicePresenter,
   HtmlStatementInvoicePresenter,
 } from './statement-invoice-presenter.js';
+import {
+  IStatementExportPresenter,
+  StatementExportPresenter,
+} from './statement-export-presenter.js';
+import {
+  ExportFormat,
+  ExportStatementResultDto,
+} from '../types/admin-statements.types.js';
 
 export class AdminStatementsService implements IAdminStatementsService {
   private readonly billingCalculator: StatementBillingCalculator;
   private readonly invoicePresenter: IStatementInvoicePresenter;
+  private readonly exportPresenter: IStatementExportPresenter;
 
   constructor(
     private readonly repository: IAdminStatementsRepository,
     private readonly emailService: IEmailService = emailUtil,
     billingCalculator: StatementBillingCalculator = new StatementBillingCalculator(),
-    invoicePresenter: IStatementInvoicePresenter = new HtmlStatementInvoicePresenter()
+    invoicePresenter: IStatementInvoicePresenter = new HtmlStatementInvoicePresenter(),
+    exportPresenter: IStatementExportPresenter = new StatementExportPresenter()
   ) {
     this.billingCalculator = billingCalculator;
     this.invoicePresenter = invoicePresenter;
+    this.exportPresenter = exportPresenter;
   }
   /**
    * ADM-035 (US-081): Generates a monthly statement draft for a company
@@ -539,6 +550,76 @@ export class AdminStatementsService implements IAdminStatementsService {
       companyContactPhone: entity.company?.contactPhone || '',
       notes: entity.notes,
       lineItems: (entity.lineItems || []).map((li) => this.mapToLineItemDto(li)),
+    };
+  }
+
+  /**
+   * Exports an individual statement & tax invoice as PDF, Excel, or CSV
+   */
+  public async exportStatement(
+    id: string,
+    format: ExportFormat = 'pdf'
+  ): Promise<ExportStatementResultDto> {
+    const statement = await this.repository.findById(id);
+    if (!statement) {
+      throw new NotFoundError('Statement', id);
+    }
+
+    const normalizedFormat = (format || 'pdf').toLowerCase() as ExportFormat;
+    const safeNumber = (statement.statementNumber || 'STATEMENT').replace(/[^A-Za-z0-9_-]/g, '_');
+
+    if (normalizedFormat === 'csv') {
+      const csv = this.exportPresenter.generateCsvInvoice(statement);
+      return {
+        buffer: csv,
+        contentType: 'text/csv; charset=utf-8',
+        filename: `invoice_${safeNumber}.csv`,
+      };
+    }
+
+    if (normalizedFormat === 'excel' || normalizedFormat === 'xlsx') {
+      const excelXml = this.exportPresenter.generateExcelInvoice(statement);
+      return {
+        buffer: excelXml,
+        contentType: 'application/vnd.ms-excel; charset=utf-8',
+        filename: `invoice_${safeNumber}.xlsx`,
+      };
+    }
+
+    // Default to binary PDF
+    const pdfBuffer = this.exportPresenter.generatePdfInvoice(statement);
+    return {
+      buffer: pdfBuffer,
+      contentType: 'application/pdf',
+      filename: `invoice_${safeNumber}.pdf`,
+    };
+  }
+
+  /**
+   * Exports statements ledger list as Excel or CSV
+   */
+  public async exportStatements(
+    query: ListStatementsQueryDto,
+    format: ExportFormat = 'csv'
+  ): Promise<ExportStatementResultDto> {
+    const result = await this.repository.list({ ...query, limit: query.limit || 500 });
+    const normalizedFormat = (format || 'csv').toLowerCase() as ExportFormat;
+    const dateStamp = new Date().toISOString().slice(0, 10);
+
+    if (normalizedFormat === 'excel' || normalizedFormat === 'xlsx') {
+      const excelXml = this.exportPresenter.generateStatementsListExcel(result.statements);
+      return {
+        buffer: excelXml,
+        contentType: 'application/vnd.ms-excel; charset=utf-8',
+        filename: `statements_ledger_${dateStamp}.xlsx`,
+      };
+    }
+
+    const csv = this.exportPresenter.generateStatementsListCsv(result.statements);
+    return {
+      buffer: csv,
+      contentType: 'text/csv; charset=utf-8',
+      filename: `statements_ledger_${dateStamp}.csv`,
     };
   }
 }

@@ -108,8 +108,10 @@ export function Dropdown<T extends string = string>({
       setTimeout(() => {
         searchInputRef.current?.focus()
       }, 50)
-    } else {
-      setSearchQuery('')
+    } else if (!isOpen) {
+      setTimeout(() => {
+        setSearchQuery('')
+      }, 0)
     }
   }, [isOpen, searchable])
 

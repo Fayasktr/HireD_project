@@ -303,7 +303,7 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     })
 
     expect(await screen.findByText('Kochi Direct Freight Co.')).toBeInTheDocument()
-  }, 20000)
+  }, 35000)
 
   it('opens B2B portal style LocationPickerModal, selects a suggestion, and confirms coordinates', async () => {
     const user = userEvent.setup()

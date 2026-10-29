@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { Plus, RefreshCw, ShieldCheck } from 'lucide-react'
+import { Plus, RefreshCw, ShieldCheck, Download, FileSpreadsheet, FileText } from 'lucide-react'
 import { StatementMetricsCards } from '../Components/StatementMetricsCards'
 import { StatementsTable } from '../Components/StatementsTable'
 import { GenerateStatementModal } from '../Components/GenerateStatementModal'
@@ -11,11 +11,14 @@ import { PublishStatementModal } from '../Components/PublishStatementModal'
 import { SettleBankPaymentModal } from '../Components/SettleBankPaymentModal'
 import { useStatements } from '../Hooks/UseStatementQueries'
 import { calculateSummary } from '../Api/StatementApi'
+import { exportInvoicesToCsv, exportInvoicesToExcel } from '../Utils/InvoicesExport'
+import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import type { Statement, StatementWorkflowTab } from '../Types'
 
 export function InvoicesPage() {
   const [selectedTab, setSelectedTab] = useState<StatementWorkflowTab>('ALL')
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false)
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false)
 
   // Applied query filters that drive the useStatements API call
   const [appliedFilters, setAppliedFilters] = useState<StatementFilterValues>({
@@ -50,8 +53,14 @@ export function InvoicesPage() {
     return calculateSummary(statementsData?.statements || [])
   }, [statementsData])
 
+  const { data: companiesData } = useCompanies({ limit: 100 })
+
   // Derive unique partner companies for Filter Drawer and Generate Modal
   const uniqueCompanies = useMemo(() => {
+    const list = companiesData?.items || companiesData?.companies
+    if (list && list.length > 0) {
+      return list.map((c) => ({ id: c.id, name: c.companyName || c.name }))
+    }
     if (!statementsData?.statements) return []
     const map = new Map<string, string>()
     for (const s of statementsData.statements) {
@@ -60,7 +69,7 @@ export function InvoicesPage() {
       }
     }
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }))
-  }, [statementsData])
+  }, [companiesData, statementsData])
 
   const handleRefresh = () => {
     refetch()
@@ -107,6 +116,49 @@ export function InvoicesPage() {
 
         {/* Actions */}
         <div className="flex items-center gap-2.5 self-start md:self-auto">
+          {/* Export Ledger Actions Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setIsExportMenuOpen((prev) => !prev)}
+              aria-label="Export Statements"
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5 text-slate-500" />
+              <span>Export</span>
+            </button>
+
+            {isExportMenuOpen && (
+              <div
+                className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-20 text-xs"
+                role="menu"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    exportInvoicesToCsv(statementsData?.statements || [])
+                    setIsExportMenuOpen(false)
+                  }}
+                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer font-medium"
+                >
+                  <FileText className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Export to CSV (.csv)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    exportInvoicesToExcel(statementsData?.statements || [])
+                    setIsExportMenuOpen(false)
+                  }}
+                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer font-medium"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Export to Excel (.xlsx)</span>
+                </button>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={handleRefresh}

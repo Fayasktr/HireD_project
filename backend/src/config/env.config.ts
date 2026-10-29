@@ -15,7 +15,7 @@ const envSchema = z.object({
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   JWT_PASSWORD_RESET_SECRET: z.string().min(16, 'JWT_PASSWORD_RESET_SECRET must be at least 16 characters').default('development-password-reset-secret-change-me'),
   JWT_PASSWORD_RESET_EXPIRES_IN: z.string().default('10m'),
-  ONBOARDING_JWT_SECRET: z.string().min(16, 'ONBOARDING_JWT_SECRET must be at least 16 characters').optional(),
+  ONBOARDING_JWT_SECRET: z.string().min(16, 'ONBOARDING_JWT_SECRET must be at least 16 characters').default('ci-only-onboarding-secret-at-least-16-characters'),
   ONBOARDING_JWT_EXPIRES_IN: z.string().default('7d'),
   AWS_REGION: z.string().min(1).optional(),
   AWS_ACCESS_KEY_ID: z.string().min(1).optional(),

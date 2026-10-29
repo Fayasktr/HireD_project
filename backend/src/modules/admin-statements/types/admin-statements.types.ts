@@ -348,6 +348,16 @@ export interface IAdminStatementsService {
   verifyStatement(id: string, verifierAdminId: string, dto: VerifyStatementDto): Promise<StatementDetailDto>;
   publishStatement(id: string, adminId: string, dto: PublishStatementDto): Promise<PublishStatementResultDto>;
   settleBankPayment(id: string, adminId: string, dto: SettleBankPaymentDto): Promise<StatementDetailDto>;
+  exportStatement(id: string, format?: ExportFormat): Promise<ExportStatementResultDto>;
+  exportStatements(query: ListStatementsQueryDto, format?: ExportFormat): Promise<ExportStatementResultDto>;
+}
+
+export type ExportFormat = 'pdf' | 'csv' | 'excel' | 'xlsx';
+
+export interface ExportStatementResultDto {
+  buffer: Buffer | string;
+  contentType: string;
+  filename: string;
 }
 
 export interface IAdminStatementsController {
@@ -359,4 +369,6 @@ export interface IAdminStatementsController {
   verifyStatement(req: Request, res: Response, next: NextFunction): Promise<void>;
   publishStatement(req: Request, res: Response, next: NextFunction): Promise<void>;
   settleBankPayment(req: Request, res: Response, next: NextFunction): Promise<void>;
+  exportStatement(req: Request, res: Response, next: NextFunction, formatOverride?: ExportFormat): Promise<void>;
+  exportStatements(req: Request, res: Response, next: NextFunction): Promise<void>;
 }

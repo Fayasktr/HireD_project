@@ -191,16 +191,14 @@ export function LiveTelemetryTable({
                 </div>
               </div>
 
-              {/* Remaining ETA, Distance & Transit Stats */}
+              {/* Remaining ETA & Distance */}
               <div className="md:col-span-3 flex flex-row md:flex-col items-start md:items-end justify-between md:justify-center gap-1 min-w-0 flex-wrap">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-text">
                   <Clock className="w-3.5 h-3.5 text-primary shrink-0" />
                   <span>{telemetry.etaMinutes ?? 0} min remaining</span>
                 </div>
-                <div className="flex items-center md:justify-end gap-2 text-[11px] text-text-muted">
+                <div className="flex items-center md:justify-end text-[11px] text-text-muted">
                   <span>Distance: {telemetry.distanceKm ?? 0} km</span>
-                  <span className="text-gray-300 hidden md:inline">•</span>
-                  <span>Elapsed: {telemetry.elapsedMinutes ?? 0}m</span>
                 </div>
               </div>
             </div>

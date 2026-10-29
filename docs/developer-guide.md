@@ -382,12 +382,21 @@ The GitHub Actions workflow verifies pull requests and pushes targeting `develop
 self-hosted jobs for the backend, B2B portal, and admin panel. The backend job applies committed
 Prisma migrations to a temporary PostgreSQL database before running tests, lint, and build. The B2B
 job runs lint and build, while the admin job runs tests, lint, and build. Each job installs its own
-dependencies from its lockfile, and deployment requires all three jobs to pass.
+dependencies from its lockfile. Only changed areas run; workflow changes run every verification job.
+
+The Flutter driver app has a separate self-hosted verification job using Flutter 3.47 stable
+(the committed lockfile requires Dart 3.13 or newer). It copies `driver_app/.env.example` into
+an ephemeral `.env`, installs locked dependencies, runs `flutter analyze` and `flutter test`,
+and compiles a debug asset/kernel bundle. This does not produce a signed APK or IPA and does
+not require Firebase configuration or live credentials. Deployment waits for all applicable
+verification jobs to pass.
 
 After verification succeeds on a `develop` push, the self-hosted deployment runner synchronizes the
 release to EC2, starts Docker Compose services, generates Prisma Client, builds the backend, applies
 committed migrations with `prisma migrate deploy`, restarts systemd, and checks application health.
-Deployment does not modify server infrastructure or seed application data.
+Deployment does not modify server infrastructure or seed application data. Run demo seeding
+only as an explicit maintenance operation on an intended demo database. A seed failure such as
+a duplicate driver phone number must not block application restart during a normal release.
 
 Configure the `development` GitHub environment with these secrets:
 

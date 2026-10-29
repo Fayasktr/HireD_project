@@ -26,6 +26,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       b2b: ${{ steps.filter.outputs.b2b }}
       admin: ${{ steps.filter.outputs.admin }}
+      flutter: ${{ steps.filter.outputs.flutter }}
       deploy: ${{ steps.filter.outputs.deploy }}
     steps:
       - name: Check out repository
@@ -48,6 +49,9 @@ jobs:
               - '.github/workflows/deploy.yml'
             admin:
               - 'admin-panel/**'
+              - '.github/workflows/deploy.yml'
+            flutter:
+              - 'driver_app/**'
               - '.github/workflows/deploy.yml'
             deploy:
               - 'backend/**'
@@ -186,9 +190,49 @@ jobs:
         working-directory: admin-panel
         run: npm run build
 
+  verify-flutter:
+    name: Verify Flutter driver app
+    needs: changes
+    if: needs.changes.outputs.flutter == 'true'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: driver_app
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          # The committed lockfile requires Dart >=3.13 and Flutter >=3.44.
+          flutter-version: '3.47.x'
+          cache: true
+
+      - name: Prepare CI environment
+        # Bundle compilation needs the declared asset, but no live API credentials.
+        run: cp .env.example .env
+
+      - name: Install locked Flutter dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Analyze Flutter app
+        run: flutter analyze --no-pub
+
+      - name: Test Flutter app
+        run: flutter test --no-pub
+
+      - name: Compile debug bundle
+        # Checks Dart compilation/assets without Android signing or Firebase config.
+        run: flutter build bundle --debug --no-pub
+
   deploy:
     name: Deploy to development EC2
-    needs: [changes, verify-backend, verify-b2b, verify-admin]
+    needs: [changes, verify-backend, verify-b2b, verify-admin, verify-flutter]
     if: >-
       always() &&
       github.event_name == 'push' &&
@@ -196,7 +240,8 @@ jobs:
       needs.changes.outputs.deploy == 'true' &&
       needs.verify-backend.result == 'success' &&
       (needs.verify-b2b.result == 'success' || needs.verify-b2b.result == 'skipped') &&
-      (needs.verify-admin.result == 'success' || needs.verify-admin.result == 'skipped')
+      (needs.verify-admin.result == 'success' || needs.verify-admin.result == 'skipped') &&
+      (needs.verify-flutter.result == 'success' || needs.verify-flutter.result == 'skipped')
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 15
     environment: development
@@ -275,7 +320,7 @@ jobs:
             -e "ssh -i $SSH_DIR/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$SSH_DIR/known_hosts" \
             ./ "$DEPLOY_USER@$HOST:$DEPLOY_PATH/"
 
-      - name: Migrate, seed, and restart application
+      - name: Migrate and restart application
         shell: bash
         env:
           HOST: ${{ secrets.EC2_HOST }}
@@ -343,7 +388,7 @@ jobs:
           # The build's prebuild hook generates Prisma Client.
           npm run build
           npx prisma migrate deploy
-          NODE_ENV=development npm run prisma:seed
+          # Demo data seeding is an explicit maintenance task, not a deployment step.
           sudo systemctl restart "$service_name"
 
           for attempt in 1 2 3 4 5 6; do

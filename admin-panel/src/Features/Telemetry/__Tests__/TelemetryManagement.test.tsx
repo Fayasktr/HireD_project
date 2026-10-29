@@ -61,7 +61,7 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
     ).toBeInTheDocument()
 
     // Tab Switcher options
-    expect(screen.getByRole('tab', { name: /Live Tracking/i })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Delayed Trips/i })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: /Driver Concerns/i })).toBeInTheDocument()
     expect(screen.queryByText(/Real-time GPS Stream Active/i)).not.toBeInTheDocument()
 
@@ -196,7 +196,7 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
     await user.type(searchInput, 'NON_EXISTENT_TRIP_XYZ')
 
     expect(
-      await screen.findByText(/No active en-route hauls matching criteria/i)
+      await screen.findByText(/No delayed trips found/i)
     ).toBeInTheDocument()
   })
 })

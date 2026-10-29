@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Radio, ShieldAlert } from 'lucide-react'
+import { Clock, ShieldAlert } from 'lucide-react'
 import { useLiveTrips, useDriverConcerns } from '../Hooks/UseTelemetryQueries'
 import { LiveTelemetryMetricsCards } from '../Components/LiveTelemetryMetricsCards'
 import { LiveTelemetryFilters } from '../Components/LiveTelemetryFilters'
@@ -72,8 +72,8 @@ export function LiveMonitorPage() {
                 : 'text-text-muted hover:text-text hover:bg-page'
             }`}
           >
-            <Radio className="w-3.5 h-3.5" />
-            <span>Live Tracking</span>
+            <Clock className="w-3.5 h-3.5" />
+            <span>Delayed Trips</span>
           </button>
 
           <button

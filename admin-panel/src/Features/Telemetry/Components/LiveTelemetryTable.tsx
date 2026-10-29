@@ -1,6 +1,5 @@
 import {
   MapPin,
-  Truck,
   Phone,
   Clock,
   AlertTriangle,
@@ -37,10 +36,10 @@ export function LiveTelemetryTable({
   if (!trips || trips.length === 0) {
     return (
       <div className="bg-surface rounded-2xl border border-border p-12 text-center shadow-xs">
-        <Truck className="w-10 h-10 text-text-muted mx-auto mb-3 opacity-40" />
-        <p className="text-sm font-semibold text-text">No active en-route hauls matching criteria</p>
+        <Clock className="w-10 h-10 text-text-muted mx-auto mb-3 opacity-40" />
+        <p className="text-sm font-semibold text-text">No delayed trips found</p>
         <p className="text-xs text-text-muted mt-1">
-          Try clearing your filters or search terms to inspect active fleet shipments.
+          Trips delayed or unstarted past 1 hour of scheduled start time will appear here.
         </p>
       </div>
     )

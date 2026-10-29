@@ -1,4 +1,4 @@
-import { Truck, CheckCircle2, Clock, AlertTriangle, ShieldAlert } from 'lucide-react'
+import { Clock, AlertTriangle, ShieldAlert } from 'lucide-react'
 import type { LiveTelemetrySummary } from '../Types'
 
 interface LiveTelemetryMetricsCardsProps {
@@ -13,20 +13,6 @@ export function LiveTelemetryMetricsCards({
   onDistressClick,
 }: LiveTelemetryMetricsCardsProps) {
   const cards = [
-    {
-      title: 'Active Trips',
-      value: summary?.totalOngoing ?? 0,
-      icon: Truck,
-      color: 'text-primary',
-      bg: 'bg-primary/10',
-    },
-    {
-      title: 'On Time',
-      value: summary?.onTimeCount ?? 0,
-      icon: CheckCircle2,
-      color: 'text-emerald-600',
-      bg: 'bg-emerald-500/10',
-    },
     {
       title: 'Minor Delays',
       value: summary?.delayedCount ?? 0,
@@ -52,7 +38,7 @@ export function LiveTelemetryMetricsCards({
   ]
 
   return (
-    <div className="grid grid-cols-2 min-[576px]:grid-cols-4 gap-3.5">
+    <div className="grid grid-cols-3 gap-3.5">
       {cards.map((c) => {
         const Icon = c.icon
         const isClickable = Boolean(c.onClick)

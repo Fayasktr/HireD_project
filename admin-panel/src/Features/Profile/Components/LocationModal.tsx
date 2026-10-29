@@ -39,10 +39,22 @@ const LocationModalContent: React.FC<LocationModalContentProps> = ({
     const errs: Record<string, string> = {}
     if (!name.trim()) {
       errs.name = 'Zone area / city name is required'
+    } else if (name.trim().length > 150) {
+      errs.name = 'Zone name cannot exceed 150 characters'
     }
-    if (contactPhone.trim() && !/^\+?[0-9\s-]{7,15}$/.test(contactPhone.trim())) {
-      errs.contactPhone = 'Please provide a valid regional contact number'
+
+    if (contactPhone.trim()) {
+      if (contactPhone.trim().length > 30) {
+        errs.contactPhone = 'Phone number cannot exceed 30 characters'
+      } else if (!/^\+?[0-9\s-]{7,25}$/.test(contactPhone.trim())) {
+        errs.contactPhone = 'Please provide a valid regional contact number'
+      }
     }
+
+    if (hubAddress.trim().length > 1000) {
+      errs.hubAddress = 'Address cannot exceed 1,000 characters'
+    }
+
     setErrors(errs)
     return Object.keys(errs).length === 0
   }
@@ -100,10 +112,10 @@ const LocationModalContent: React.FC<LocationModalContentProps> = ({
         {errors.hubAddress && <p className="text-xs text-red-500 mt-1">{errors.hubAddress}</p>}
       </div>
 
-      {/* Field 3: Regional Contact Number (Optional) */}
+      {/* Field 3: Zone Contact Phone */}
       <div>
         <label htmlFor="location-phone" className="block text-xs font-semibold text-foreground mb-1">
-          Regional Contact Number (Optional)
+          Zone Contact Phone (Optional)
         </label>
         <Input
           id="location-phone"

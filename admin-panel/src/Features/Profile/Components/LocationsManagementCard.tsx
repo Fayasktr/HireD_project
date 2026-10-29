@@ -11,7 +11,6 @@ import {
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
-import { Badge } from '@/Components/Ui/Badge'
 import { ConfirmDialog } from '@/Components/Ui/ConfirmDialog'
 import { toast } from '@/Store/UseToastStore'
 import { LocationModal } from './LocationModal'
@@ -20,6 +19,7 @@ import {
   useCreateLocationMutation,
   useUpdateLocationMutation,
   useDeleteLocationMutation,
+  useUpdateZoneStatusMutation,
 } from '../Hooks/UseProfileQueries'
 import type { OperatingLocation, CreateLocationPayload } from '../Types'
 
@@ -28,6 +28,7 @@ export const LocationsManagementCard: React.FC = () => {
   const createMutation = useCreateLocationMutation()
   const updateMutation = useUpdateLocationMutation()
   const deleteMutation = useDeleteLocationMutation()
+  const updateZoneStatusMutation = useUpdateZoneStatusMutation()
 
   const [search, setSearch] = useState('')
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -35,6 +36,20 @@ export const LocationsManagementCard: React.FC = () => {
 
   const [deleteLocationTarget, setDeleteLocationTarget] = useState<OperatingLocation | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+
+  const handleToggleStatus = async (loc: OperatingLocation) => {
+    const nextStatus = loc.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
+    try {
+      await updateZoneStatusMutation.mutateAsync({
+        zoneId: loc.id,
+        status: nextStatus,
+      })
+      toast.success(`Zone "${loc.name}" status updated to ${nextStatus.toLowerCase()}`)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to update zone status'
+      toast.error(msg)
+    }
+  }
 
   const filteredLocations = locations.filter((loc) => {
     const q = search.toLowerCase().trim()
@@ -104,9 +119,9 @@ export const LocationsManagementCard: React.FC = () => {
             <h2 className="text-base sm:text-lg font-bold text-foreground">
               Available Operating Zones
             </h2>
-            <Badge variant="primary" className="text-xs">
-              {locations.length} Zones
-            </Badge>
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20 select-none">
+              {locations.length} {locations.length === 1 ? 'Zone' : 'Zones'}
+            </span>
           </div>
           <p className="text-xs text-foreground-muted mt-1">
             Zones and regions where HireD on-demand chauffeurs and fleet transport operate.
@@ -117,10 +132,11 @@ export const LocationsManagementCard: React.FC = () => {
           variant="primary"
           size="sm"
           onClick={handleOpenAdd}
-          className="shrink-0 rounded-xl"
+          aria-label="Add Operating Zone"
+          className="shrink-0 rounded-lg h-7.5 px-2.5 py-1 text-[11px] sm:text-xs font-medium gap-1 cursor-pointer shadow-2xs hover:shadow-xs transition-all"
         >
-          <Plus className="w-4 h-4 mr-1.5" />
-          Add Operating Zone
+          <Plus className="w-3.5 h-3.5" />
+          <span>Add Zone</span>
         </Button>
       </div>
 
@@ -156,9 +172,15 @@ export const LocationsManagementCard: React.FC = () => {
             </p>
           </div>
           {!search && (
-            <Button variant="secondary" size="sm" onClick={handleOpenAdd} className="rounded-xl mt-2">
-              <Plus className="w-4 h-4 mr-1" />
-              Add Zone
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleOpenAdd}
+              aria-label="Add Operating Zone"
+              className="rounded-lg mt-2 h-7.5 px-3 py-1 text-[11px] sm:text-xs font-medium gap-1 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Zone</span>
             </Button>
           )}
         </div>
@@ -187,19 +209,27 @@ export const LocationsManagementCard: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Status Badge */}
+                {/* Status Badge Toggle */}
                 <div>
-                  {loc.status === 'ACTIVE' ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
-                      <CheckCircle2 className="w-3 h-3" />
-                      Active
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-foreground-muted/10 text-foreground-muted border border-border shrink-0">
-                      <XCircle className="w-3 h-3" />
-                      Inactive
-                    </span>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleToggleStatus(loc)}
+                    disabled={updateZoneStatusMutation.isPending}
+                    title={`Click to mark zone ${loc.status === 'ACTIVE' ? 'Inactive' : 'Active'}`}
+                    className="cursor-pointer focus:outline-none transition-transform active:scale-95"
+                  >
+                    {loc.status === 'ACTIVE' ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0 transition-colors">
+                        <CheckCircle2 className="w-3 h-3" />
+                        Active
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-foreground-muted/10 hover:bg-foreground-muted/20 text-foreground-muted border border-border shrink-0 transition-colors">
+                        <XCircle className="w-3 h-3" />
+                        Inactive
+                      </span>
+                    )}
+                  </button>
                 </div>
               </div>
 

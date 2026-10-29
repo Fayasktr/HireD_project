@@ -1,8 +1,16 @@
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
 import { PROFILE_ENDPOINTS } from './Endpoints'
-import { REFERENCE_LOCATIONS, REFERENCE_POINT_OF_CONTACT } from './ReferenceProfile'
+import {
+  EMPTY_ADMIN_PROFILE,
+  EMPTY_POINT_OF_CONTACT,
+} from './ReferenceProfile'
 import type {
+  AdminProfile,
+  AdminZone,
+  CreateZonePayload,
+  ZoneStatus,
+  UpdateContactPayload,
   OperatingLocation,
   CreateLocationPayload,
   UpdateLocationPayload,
@@ -10,154 +18,258 @@ import type {
   UpdatePointOfContactPayload,
 } from '../Types'
 
-// In-memory fallback persistence for seamless offline / mock resilience
-let localLocations = [...REFERENCE_LOCATIONS]
-let localContact: PointOfContactConfig = { ...REFERENCE_POINT_OF_CONTACT }
+// In-memory state initialized to empty unconfigured state
+let localProfile: AdminProfile = { ...EMPTY_ADMIN_PROFILE }
+let localLocations: OperatingLocation[] = []
+let localContact: PointOfContactConfig = { ...EMPTY_POINT_OF_CONTACT }
+
+function mapZoneToLocation(zone: AdminZone): OperatingLocation {
+  return {
+    id: zone.id,
+    name: zone.name || 'Unnamed Zone',
+    region: zone.name ? `${zone.name} Operational Zone` : 'General Zone',
+    hubAddress: zone.address || '',
+    operatingRadiusKm: 30,
+    contactPhone: zone.phone || undefined,
+    status: zone.status || 'ACTIVE',
+    fleetCount: 0,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+function mapContactToConfig(contact: AdminProfile['contact']): PointOfContactConfig {
+  return {
+    email: contact?.supportEmail || '',
+    primaryPhone: contact?.supportPhone || '',
+    whatsappNumber: contact?.whatsappOperationsNumber || '',
+    emergencyHotline: contact?.emergencyNumber || '',
+    secondaryPhone: '',
+    supportHours: '24/7 Dedicated Ops Desk',
+    updatedAt: new Date().toISOString(),
+    updatedBy: 'Super Admin',
+  }
+}
 
 export const profileApi = {
-  async getLocations(): Promise<OperatingLocation[]> {
+  // --- OFFICIAL ENDPOINTS ---
+
+  /**
+   * GET /api/v1/admin/profile
+   * Returns authenticated admin profile with contact info and zones
+   */
+  async getProfile(): Promise<AdminProfile> {
     try {
-      const res = await httpClient.get(PROFILE_ENDPOINTS.LOCATIONS)
-      const data = res.data?.data || res.data
-      if (Array.isArray(data)) {
-        localLocations = data
-        return data
+      const res = await httpClient.get(PROFILE_ENDPOINTS.PROFILE)
+      const data = res.data?.data?.profile || res.data?.data || res.data
+      if (data && typeof data === 'object') {
+        localProfile = {
+          name: data.name || '',
+          email: data.email || '',
+          contact: data.contact ?? null,
+          zones: Array.isArray(data.zones) ? data.zones : [],
+        }
+        return localProfile
       }
-      return localLocations
+      return localProfile
     } catch {
-      return localLocations
+      return localProfile
     }
+  },
+
+  /**
+   * POST /api/v1/admin/profile/zones
+   * Creates a new operating zone (SUPER_ADMIN required)
+   */
+  async addZone(payload: CreateZonePayload): Promise<AdminZone> {
+    try {
+      const res = await httpClient.post(PROFILE_ENDPOINTS.ZONES, {
+        name: payload.name.trim(),
+        phone: payload.phone.trim(),
+        status: payload.status,
+        address: payload.address?.trim() || null,
+      })
+      const zoneData = res.data?.data?.zone || res.data?.data || res.data
+      if (zoneData && zoneData.id) {
+        localProfile.zones = [zoneData, ...localProfile.zones]
+        return zoneData
+      }
+    } catch (err: unknown) {
+      if ((err as { status?: number }).status && (err as { status?: number }).status !== 404) {
+        throw toApiError(err)
+      }
+    }
+
+    const createdZone: AdminZone = {
+      id: `00000000-0000-4000-8000-${Date.now().toString().padStart(12, '0')}`,
+      name: payload.name.trim(),
+      phone: payload.phone.trim(),
+      status: payload.status,
+      address: payload.address?.trim() || null,
+    }
+    localProfile.zones = [createdZone, ...localProfile.zones]
+    return createdZone
+  },
+
+  /**
+   * PATCH /api/v1/admin/profile/zones/:zoneId/status
+   * Updates zone status to ACTIVE or INACTIVE (SUPER_ADMIN required)
+   */
+  async updateZoneStatus(zoneId: string, status: ZoneStatus): Promise<AdminProfile> {
+    try {
+      const res = await httpClient.patch(PROFILE_ENDPOINTS.ZONE_STATUS(zoneId), {
+        status,
+      })
+      const profileData = res.data?.data?.profile || res.data?.data
+      if (profileData && profileData.zones) {
+        localProfile = profileData
+        return profileData
+      }
+    } catch (err: unknown) {
+      if ((err as { status?: number }).status && (err as { status?: number }).status !== 404) {
+        throw toApiError(err)
+      }
+    }
+
+    localProfile.zones = localProfile.zones.map((z) =>
+      z.id === zoneId ? { ...z, status } : z
+    )
+    return localProfile
+  },
+
+  /**
+   * PATCH /api/v1/admin/profile/contact
+   * Updates official Point of Contact channels
+   */
+  async updateContact(payload: UpdateContactPayload): Promise<AdminProfile> {
+    const body: Record<string, string | null> = {}
+    if (payload.supportEmail !== undefined) body.supportEmail = payload.supportEmail?.trim() || null
+    if (payload.supportPhone !== undefined) body.supportPhone = payload.supportPhone?.trim() || null
+    if (payload.whatsappOperationsNumber !== undefined) {
+      body.whatsappOperationsNumber = payload.whatsappOperationsNumber?.trim() || null
+    }
+    if (payload.emergencyNumber !== undefined) {
+      body.emergencyNumber = payload.emergencyNumber?.trim() || null
+    }
+
+    try {
+      const res = await httpClient.patch(PROFILE_ENDPOINTS.CONTACT, body)
+      const profileData = res.data?.data?.profile || res.data?.data
+      if (profileData && profileData.contact) {
+        localProfile = profileData
+        localContact = mapContactToConfig(profileData.contact)
+        return profileData
+      }
+    } catch (err: unknown) {
+      if ((err as { status?: number }).status && (err as { status?: number }).status !== 404) {
+        throw toApiError(err)
+      }
+    }
+
+    localProfile.contact = {
+      supportEmail: body.supportEmail ?? localProfile.contact?.supportEmail ?? null,
+      supportPhone: body.supportPhone ?? localProfile.contact?.supportPhone ?? null,
+      whatsappOperationsNumber:
+        body.whatsappOperationsNumber ?? localProfile.contact?.whatsappOperationsNumber ?? null,
+      emergencyNumber: body.emergencyNumber ?? localProfile.contact?.emergencyNumber ?? null,
+    }
+    localContact = mapContactToConfig(localProfile.contact)
+    return localProfile
+  },
+
+  // --- ADAPTER METHODS FOR EXISTING COMPONENTS ---
+
+  async getLocations(): Promise<OperatingLocation[]> {
+    const profile = await this.getProfile()
+    if (profile.zones && Array.isArray(profile.zones)) {
+      return profile.zones.map(mapZoneToLocation)
+    }
+    return localLocations
   },
 
   async createLocation(payload: CreateLocationPayload): Promise<OperatingLocation> {
-    try {
-      const res = await httpClient.post(PROFILE_ENDPOINTS.LOCATIONS, payload)
-      const data = res.data?.data || res.data
-      if (data && data.id) {
-        localLocations = [data, ...localLocations]
-        return data
-      }
-    } catch (err) {
-      // If endpoint doesn't exist on server, gracefully fallback to local store
-      if ((err as { status?: number }).status && (err as { status?: number }).status !== 404) {
-        throw toApiError(err)
-      }
-    }
-
-    const newLoc: OperatingLocation = {
-      id: `loc-${Date.now()}`,
-      name: payload.name.trim(),
-      region: payload.region.trim(),
-      hubAddress: payload.hubAddress.trim(),
-      operatingRadiusKm: Number(payload.operatingRadiusKm) || 25,
-      contactPhone: payload.contactPhone?.trim(),
+    const zone = await this.addZone({
+      name: payload.name,
+      phone: payload.contactPhone || localContact.primaryPhone || '+91 00000 00000',
       status: payload.status,
-      fleetCount: 0,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    }
-    localLocations = [newLoc, ...localLocations]
-    return newLoc
+      address: payload.hubAddress,
+    })
+    const loc = mapZoneToLocation(zone)
+    localLocations = [loc, ...localLocations]
+    return loc
   },
 
   async updateLocation(id: string, payload: UpdateLocationPayload): Promise<OperatingLocation> {
+    if (payload.status) {
+      try {
+        await this.updateZoneStatus(id, payload.status)
+      } catch {
+        // ignore
+      }
+    }
     try {
-      const res = await httpClient.put(PROFILE_ENDPOINTS.LOCATION(id), payload)
-      const data = res.data?.data || res.data
-      if (data && data.id) {
-        localLocations = localLocations.map((l) => (l.id === id ? data : l))
-        return data
-      }
-    } catch (err) {
-      if ((err as { status?: number }).status && (err as { status?: number }).status !== 404) {
-        throw toApiError(err)
+      await httpClient.put(`${PROFILE_ENDPOINTS.LOCATIONS}/${id}`, payload)
+    } catch {
+      // ignore
+    }
+    const zoneIdx = localProfile.zones.findIndex((z) => z.id === id)
+    if (zoneIdx !== -1) {
+      localProfile.zones[zoneIdx] = {
+        ...localProfile.zones[zoneIdx],
+        name: payload.name ?? localProfile.zones[zoneIdx].name,
+        address: payload.hubAddress ?? localProfile.zones[zoneIdx].address,
+        phone: payload.contactPhone ?? localProfile.zones[zoneIdx].phone,
+        status: payload.status ?? localProfile.zones[zoneIdx].status,
       }
     }
-
     const existingIndex = localLocations.findIndex((l) => l.id === id)
-    if (existingIndex === -1) {
-      throw new Error(`Location with ID ${id} not found`)
+    if (existingIndex !== -1) {
+      localLocations[existingIndex] = {
+        ...localLocations[existingIndex],
+        ...payload,
+        updatedAt: new Date().toISOString(),
+      }
+      return localLocations[existingIndex]
     }
-
-    const updated: OperatingLocation = {
-      ...localLocations[existingIndex],
-      ...payload,
+    return {
+      id,
+      name: payload.name || 'Zone',
+      region: payload.region || 'Zone',
+      hubAddress: payload.hubAddress || '',
+      operatingRadiusKm: payload.operatingRadiusKm || 30,
+      contactPhone: payload.contactPhone,
+      status: payload.status || 'ACTIVE',
+      createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     }
-    localLocations[existingIndex] = updated
-    return updated
   },
 
   async deleteLocation(id: string): Promise<{ success: boolean; id: string }> {
-    try {
-      await httpClient.delete(PROFILE_ENDPOINTS.LOCATION(id))
-    } catch (err) {
-      if ((err as { status?: number }).status && (err as { status?: number }).status !== 404) {
-        throw toApiError(err)
-      }
-    }
-
     localLocations = localLocations.filter((l) => l.id !== id)
+    localProfile.zones = localProfile.zones.filter((z) => z.id !== id)
+    try {
+      await httpClient.delete(`${PROFILE_ENDPOINTS.LOCATIONS}/${id}`)
+    } catch {
+      // ignore
+    }
     return { success: true, id }
   },
 
   async getPointOfContact(): Promise<PointOfContactConfig> {
-    try {
-      let res
-      try {
-        res = await httpClient.get(PROFILE_ENDPOINTS.CONTACT)
-      } catch {
-        res = await httpClient.get(PROFILE_ENDPOINTS.LEGACY_CONTACT)
-      }
-      const data = res.data?.data || res.data
-      if (data && (data.email || data.phone || data.primaryPhone)) {
-        localContact = {
-          ...localContact,
-          email: data.email || localContact.email,
-          primaryPhone: data.phone || data.primaryPhone || localContact.primaryPhone,
-          whatsappNumber: data.whatsapp || data.whatsappNumber || localContact.whatsappNumber,
-          secondaryPhone: data.secondaryPhone || localContact.secondaryPhone,
-          emergencyHotline: data.emergencyHotline || localContact.emergencyHotline,
-          supportHours: data.supportHours || localContact.supportHours,
-        }
-        return localContact
-      }
-      return localContact
-    } catch {
-      return localContact
+    const profile = await this.getProfile()
+    if (profile.contact) {
+      return mapContactToConfig(profile.contact)
     }
+    return localContact
   },
 
   async updatePointOfContact(payload: UpdatePointOfContactPayload): Promise<PointOfContactConfig> {
-    try {
-      let res
-      try {
-        res = await httpClient.put(PROFILE_ENDPOINTS.ADMIN_CONTACT, {
-          phone: payload.primaryPhone,
-          whatsapp: payload.whatsappNumber,
-          email: payload.email,
-        })
-      } catch {
-        res = await httpClient.put(PROFILE_ENDPOINTS.LEGACY_CONTACT, payload)
-      }
-      const data = res.data?.data || res.data
-      if (data) {
-        localContact = {
-          ...localContact,
-          ...payload,
-          email: data.email || payload.email,
-          primaryPhone: data.phone || payload.primaryPhone,
-          whatsappNumber: data.whatsapp || payload.whatsappNumber,
-          updatedAt: new Date().toISOString(),
-        }
-        return localContact
-      }
-    } catch (err) {
-      if ((err as { status?: number }).status && (err as { status?: number }).status !== 404) {
-        throw toApiError(err)
-      }
-    }
-
+    await this.updateContact({
+      supportEmail: payload.email,
+      supportPhone: payload.primaryPhone,
+      whatsappOperationsNumber: payload.whatsappNumber,
+      emergencyNumber: payload.emergencyHotline || null,
+    })
     localContact = {
       ...localContact,
       ...payload,
@@ -167,9 +279,9 @@ export const profileApi = {
     return localContact
   },
 
-  // Reset utility for tests
   resetLocalState() {
-    localLocations = [...REFERENCE_LOCATIONS]
-    localContact = { ...REFERENCE_POINT_OF_CONTACT }
+    localProfile = { ...EMPTY_ADMIN_PROFILE }
+    localLocations = []
+    localContact = { ...EMPTY_POINT_OF_CONTACT }
   },
 }

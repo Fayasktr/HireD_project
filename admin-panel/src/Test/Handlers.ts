@@ -5,8 +5,19 @@ import { REFERENCE_LIVE_TRIPS, REFERENCE_CONCERNS } from '@/Features/Telemetry/A
 import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
 import { ADMIN_ENDPOINTS } from '@/Features/AdminManagement/Api/Endpoints'
 import { PROFILE_ENDPOINTS } from '@/Features/Profile/Api/Endpoints'
-import { REFERENCE_LOCATIONS, REFERENCE_POINT_OF_CONTACT } from '@/Features/Profile/Api/ReferenceProfile'
-import type { OperatingLocation, PointOfContactConfig, CreateLocationPayload, UpdateLocationPayload, UpdatePointOfContactPayload } from '@/Features/Profile/Types'
+import { REFERENCE_LOCATIONS, REFERENCE_POINT_OF_CONTACT, REFERENCE_ADMIN_PROFILE } from '@/Features/Profile/Api/ReferenceProfile'
+import type {
+  OperatingLocation,
+  PointOfContactConfig,
+  CreateLocationPayload,
+  UpdateLocationPayload,
+  UpdatePointOfContactPayload,
+  AdminProfile,
+  AdminZone,
+  CreateZonePayload,
+  UpdateZoneStatusPayload,
+  UpdateContactPayload,
+} from '@/Features/Profile/Types'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
 import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
 import { REFERENCE_ONBOARDING_DRIVERS, REFERENCE_ROSTER_DRIVERS } from '@/Features/Drivers/Api/ReferenceDrivers'
@@ -223,6 +234,7 @@ let inMemoryTrips: Trip[] = JSON.parse(JSON.stringify(REFERENCE_TRIPS))
 let inMemoryStatements: Statement[] = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
 let inMemoryLocations: OperatingLocation[] = JSON.parse(JSON.stringify(REFERENCE_LOCATIONS))
 let inMemoryPointOfContact: PointOfContactConfig = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
+let inMemoryAdminProfile: AdminProfile = JSON.parse(JSON.stringify(REFERENCE_ADMIN_PROFILE))
 let inMemoryConcerns: DriverConcernItem[] = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
 let currentActiveAdmin: MockAdminRecord | null = null
 
@@ -236,6 +248,7 @@ export function resetTestDatabase(): void {
   inMemoryStatements = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
   inMemoryLocations = JSON.parse(JSON.stringify(REFERENCE_LOCATIONS))
   inMemoryPointOfContact = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
+  inMemoryAdminProfile = JSON.parse(JSON.stringify(REFERENCE_ADMIN_PROFILE))
   inMemoryConcerns = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
   currentActiveAdmin = null
 }
@@ -250,6 +263,32 @@ export function getActiveTestAdmin(): MockAdminRecord | null {
 
 export function getInMemoryAdmins(): MockAdminRecord[] {
   return inMemoryAdmins
+}
+
+export function setInMemoryAdminProfile(profile: AdminProfile): void {
+  inMemoryAdminProfile = JSON.parse(JSON.stringify(profile))
+  inMemoryLocations = profile.zones.map((z) => ({
+    id: z.id,
+    name: z.name || 'Zone',
+    region: `${z.name || 'Zone'} Operational Zone`,
+    hubAddress: z.address || '',
+    operatingRadiusKm: 30,
+    contactPhone: z.phone || undefined,
+    status: z.status || 'ACTIVE',
+    fleetCount: 0,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  }))
+  inMemoryPointOfContact = {
+    email: profile.contact?.supportEmail || '',
+    primaryPhone: profile.contact?.supportPhone || '',
+    secondaryPhone: '',
+    whatsappNumber: profile.contact?.whatsappOperationsNumber || '',
+    emergencyHotline: profile.contact?.emergencyNumber || '',
+    supportHours: '24/7 Dedicated Ops Desk',
+    updatedAt: new Date().toISOString(),
+    updatedBy: 'Super Admin',
+  }
 }
 
 export function getInMemoryCompanies(): Company[] {
@@ -2981,6 +3020,132 @@ export const handlers = [
       },
     })
   }),
+  // --- Admin Profile API Endpoints (PRD) ---
+  http.get(PROFILE_ENDPOINTS.PROFILE, () => {
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Profile retrieved successfully.',
+      data: {
+        profile: inMemoryAdminProfile,
+      },
+      meta: { timestamp: new Date().toISOString() },
+    })
+  }),
+
+  http.post(PROFILE_ENDPOINTS.ZONES, async ({ request }) => {
+    const body = (await request.json()) as CreateZonePayload
+    if (!body.name || !body.status) {
+      return HttpResponse.json(
+        { success: false, statusCode: 400, message: 'Name and status are required' },
+        { status: 400 }
+      )
+    }
+    const phone = body.phone ? body.phone.trim() : inMemoryPointOfContact.primaryPhone || '+919847012345'
+    const newZone: AdminZone = {
+      id: `00000000-0000-4000-8000-${Date.now().toString().padStart(12, '0')}`,
+      name: body.name.trim(),
+      phone,
+      status: body.status,
+      address: body.address ? body.address.trim() : null,
+    }
+    inMemoryAdminProfile.zones = [newZone, ...inMemoryAdminProfile.zones]
+
+    // Sync inMemoryLocations for legacy adapter compatibility
+    const loc: OperatingLocation = {
+      id: newZone.id,
+      name: newZone.name || 'Zone',
+      region: `${newZone.name || 'Zone'} Operational Zone`,
+      hubAddress: newZone.address || '',
+      operatingRadiusKm: 30,
+      contactPhone: newZone.phone || undefined,
+      status: newZone.status || 'ACTIVE',
+      fleetCount: 0,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryLocations = [loc, ...inMemoryLocations]
+
+    return HttpResponse.json(
+      {
+        success: true,
+        statusCode: 201,
+        message: 'Zone added successfully.',
+        data: {
+          zone: newZone,
+        },
+      },
+      { status: 201 }
+    )
+  }),
+
+  http.patch('/api/v1/admin/profile/zones/:zoneId/status', async ({ params, request }) => {
+    const { zoneId } = params as { zoneId: string }
+    const body = (await request.json()) as UpdateZoneStatusPayload
+    const zoneIndex = inMemoryAdminProfile.zones.findIndex((z) => z.id === zoneId)
+    if (zoneIndex === -1) {
+      return HttpResponse.json(
+        { success: false, statusCode: 404, message: 'Zone not found' },
+        { status: 404 }
+      )
+    }
+    inMemoryAdminProfile.zones[zoneIndex].status = body.status
+    const locIndex = inMemoryLocations.findIndex((l) => l.id === zoneId)
+    if (locIndex !== -1) {
+      inMemoryLocations[locIndex].status = body.status
+    }
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Zone status updated successfully.',
+      data: {
+        profile: inMemoryAdminProfile,
+      },
+    })
+  }),
+
+  http.patch(PROFILE_ENDPOINTS.CONTACT, async ({ request }) => {
+    const body = (await request.json()) as UpdateContactPayload
+    inMemoryAdminProfile.contact = {
+      supportEmail:
+        body.supportEmail !== undefined
+          ? body.supportEmail
+          : (inMemoryAdminProfile.contact?.supportEmail ?? null),
+      supportPhone:
+        body.supportPhone !== undefined
+          ? body.supportPhone
+          : (inMemoryAdminProfile.contact?.supportPhone ?? null),
+      whatsappOperationsNumber:
+        body.whatsappOperationsNumber !== undefined
+          ? body.whatsappOperationsNumber
+          : (inMemoryAdminProfile.contact?.whatsappOperationsNumber ?? null),
+      emergencyNumber:
+        body.emergencyNumber !== undefined
+          ? body.emergencyNumber
+          : (inMemoryAdminProfile.contact?.emergencyNumber ?? null),
+    }
+
+    // Sync inMemoryPointOfContact for legacy compatibility
+    inMemoryPointOfContact = {
+      ...inMemoryPointOfContact,
+      email: inMemoryAdminProfile.contact.supportEmail || inMemoryPointOfContact.email,
+      primaryPhone: inMemoryAdminProfile.contact.supportPhone || inMemoryPointOfContact.primaryPhone,
+      whatsappNumber:
+        inMemoryAdminProfile.contact.whatsappOperationsNumber || inMemoryPointOfContact.whatsappNumber,
+      emergencyHotline: inMemoryAdminProfile.contact.emergencyNumber || inMemoryPointOfContact.emergencyHotline,
+      updatedAt: new Date().toISOString(),
+    }
+
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Contact updated successfully.',
+      data: {
+        profile: inMemoryAdminProfile,
+      },
+    })
+  }),
+
   // Super Admin Profile & Configuration Endpoints
   http.get(PROFILE_ENDPOINTS.LOCATIONS, () => {
     return HttpResponse.json({
@@ -3026,6 +3191,16 @@ export const handlers = [
       updatedAt: new Date().toISOString(),
     }
     inMemoryLocations[idx] = updated
+    const zIdx = inMemoryAdminProfile.zones.findIndex((z) => z.id === id)
+    if (zIdx !== -1) {
+      inMemoryAdminProfile.zones[zIdx] = {
+        ...inMemoryAdminProfile.zones[zIdx],
+        name: body.name ?? inMemoryAdminProfile.zones[zIdx].name,
+        address: body.hubAddress ?? inMemoryAdminProfile.zones[zIdx].address,
+        phone: body.contactPhone ?? inMemoryAdminProfile.zones[zIdx].phone,
+        status: body.status ?? inMemoryAdminProfile.zones[zIdx].status,
+      }
+    }
     return HttpResponse.json({
       status: 'success',
       data: updated,
@@ -3035,6 +3210,7 @@ export const handlers = [
   http.delete(`${PROFILE_ENDPOINTS.LOCATIONS}/:id`, ({ params }) => {
     const id = params.id as string
     inMemoryLocations = inMemoryLocations.filter((l) => l.id !== id)
+    inMemoryAdminProfile.zones = inMemoryAdminProfile.zones.filter((z) => z.id !== id)
     return HttpResponse.json({
       status: 'success',
       data: { id },

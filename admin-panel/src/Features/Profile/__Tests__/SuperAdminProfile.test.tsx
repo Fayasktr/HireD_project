@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { routes } from '@/App/Router'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
-import { resetTestDatabase } from '@/Test/Handlers'
+import { resetTestDatabase, setInMemoryAdminProfile } from '@/Test/Handlers'
 import { profileApi } from '../Api/ProfileApi'
 
 function renderApp(initialPath = '/profile') {
@@ -161,10 +161,10 @@ describe('Super Admin Profile & Configuration Suite', () => {
     const user = userEvent.setup()
 
     await waitFor(() => {
-      expect(screen.getByText('Add Operating Zone')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Add Operating Zone' })).toBeInTheDocument()
     })
 
-    await user.click(screen.getByText('Add Operating Zone'))
+    await user.click(screen.getByRole('button', { name: 'Add Operating Zone' }))
 
     expect(screen.getByRole('heading', { name: 'Add Operating Zone' })).toBeInTheDocument()
 
@@ -344,5 +344,107 @@ describe('Super Admin Profile & Configuration Suite', () => {
     await waitFor(() => {
       expect(screen.getByText('Please enter a valid email address')).toBeInTheDocument()
     })
+  })
+
+  it('10. integrates GET /api/v1/admin/profile and displays official contact channels and zones', async () => {
+    useAuthStore.getState().setSession({
+      accessToken: 'super_admin_token',
+      expiresIn: 900,
+      admin: {
+        id: 'adm_super',
+        email: 'superadmin@hired.com',
+        name: 'Alex Smith',
+        isSuperAdmin: true,
+      },
+    })
+
+    const profile = await profileApi.getProfile()
+    expect(profile.name).toBe('Alex Smith')
+    expect(profile.email).toBe('superadmin@hired.com')
+    expect(profile.contact?.supportEmail).toBe('support@hired.com')
+    expect(profile.zones.length).toBeGreaterThan(0)
+  })
+
+  it('11. creates zone via POST /api/v1/admin/profile/zones and toggles status via PATCH /api/v1/admin/profile/zones/:zoneId/status', async () => {
+    const created = await profileApi.addZone({
+      name: 'Kottayam Logistics Hub',
+      phone: '+919847098765',
+      status: 'ACTIVE',
+      address: 'MC Road Cargo Yard, Kottayam',
+    })
+
+    expect(created.id).toBeDefined()
+    expect(created.name).toBe('Kottayam Logistics Hub')
+    expect(created.status).toBe('ACTIVE')
+
+    const updatedProfile = await profileApi.updateZoneStatus(created.id, 'INACTIVE')
+    const updatedZone = updatedProfile.zones.find((z) => z.id === created.id)
+    expect(updatedZone?.status).toBe('INACTIVE')
+  })
+
+  it('12. updates contact info via PATCH /api/v1/admin/profile/contact', async () => {
+    const updatedProfile = await profileApi.updateContact({
+      supportEmail: 'ops-escalations@hired.com',
+      supportPhone: '+919847099990',
+      whatsappOperationsNumber: '+919847099991',
+      emergencyNumber: '+919847099992',
+    })
+
+    expect(updatedProfile.contact?.supportEmail).toBe('ops-escalations@hired.com')
+    expect(updatedProfile.contact?.supportPhone).toBe('+919847099990')
+    expect(updatedProfile.contact?.whatsappOperationsNumber).toBe('+919847099991')
+    expect(updatedProfile.contact?.emergencyNumber).toBe('+919847099992')
+  })
+
+  it('13. displays empty states with actionable messages when API returns empty profile with no zones and no contact channels', async () => {
+    setInMemoryAdminProfile({
+      name: 'Clean Admin',
+      email: 'clean@hired.com',
+      contact: null,
+      zones: [],
+    })
+
+    useAuthStore.getState().setSession({
+      accessToken: 'super_admin_token',
+      expiresIn: 900,
+      admin: {
+        id: 'adm_clean',
+        email: 'clean@hired.com',
+        name: 'Clean Admin',
+        isSuperAdmin: true,
+      },
+    })
+
+    renderApp('/profile')
+
+    // Header should display clean profile identity with removed header stats cards
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Clean Admin' })).toBeInTheDocument()
+      expect(screen.queryByText('Service Locations')).not.toBeInTheDocument()
+      expect(screen.queryByText('Support Phone')).not.toBeInTheDocument()
+      expect(screen.getByText('No operating zones configured')).toBeInTheDocument()
+    })
+
+    expect(
+      screen.getByText('Get started by adding your first active operating zone.')
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /Add (Operating )?Zone/i }).length).toBeGreaterThanOrEqual(1)
+
+    // Point of Contact empty state
+    const pocCard = screen.getByTestId('point-of-contact-card')
+    expect(within(pocCard).getByText('No Contact Channels Configured')).toBeInTheDocument()
+    expect(
+      within(pocCard).getByText(/No official communication channels have been configured yet/i)
+    ).toBeInTheDocument()
+    expect(
+      within(pocCard).getByRole('button', { name: /Configure Point of Contact/i })
+    ).toBeInTheDocument()
+
+    // Clicking "Configure Point of Contact" should switch to editable form
+    const user = userEvent.setup()
+    await user.click(within(pocCard).getByRole('button', { name: /Configure Point of Contact/i }))
+
+    expect(within(pocCard).getByLabelText(/Support Email/i)).toBeInTheDocument()
+    expect(within(pocCard).getByRole('button', { name: /Save Configuration/i })).toBeInTheDocument()
   })
 })

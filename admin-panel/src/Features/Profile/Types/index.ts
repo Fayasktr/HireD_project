@@ -1,5 +1,47 @@
-export type LocationStatus = 'ACTIVE' | 'INACTIVE'
+export type ZoneStatus = 'ACTIVE' | 'INACTIVE'
+export type LocationStatus = ZoneStatus
 
+export interface AdminZone {
+  id: string
+  name: string | null
+  address?: string | null
+  phone: string | null
+  status: ZoneStatus | null
+}
+
+export interface AdminContact {
+  supportEmail: string | null
+  supportPhone: string | null
+  whatsappOperationsNumber: string | null
+  emergencyNumber: string | null
+}
+
+export interface AdminProfile {
+  name: string
+  email: string
+  contact: AdminContact | null
+  zones: AdminZone[]
+}
+
+export interface CreateZonePayload {
+  name: string
+  phone: string
+  status: ZoneStatus
+  address?: string | null
+}
+
+export interface UpdateZoneStatusPayload {
+  status: ZoneStatus
+}
+
+export interface UpdateContactPayload {
+  supportEmail?: string | null
+  supportPhone?: string | null
+  whatsappOperationsNumber?: string | null
+  emergencyNumber?: string | null
+}
+
+// UI Adapter types
 export interface OperatingLocation {
   id: string
   name: string
@@ -36,7 +78,7 @@ export interface PointOfContactConfig {
   primaryPhone: string
   secondaryPhone?: string
   whatsappNumber: string
-  supportHours: string
+  supportHours?: string
   emergencyHotline?: string
   updatedAt?: string
   updatedBy?: string

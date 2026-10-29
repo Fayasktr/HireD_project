@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import {
   Mail,
   Phone,
@@ -35,29 +35,32 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
 
   const [errors, setErrors] = useState<Record<string, string>>({})
 
-  // Keep form fields synced if contact updates from server
-  useEffect(() => {
-    if (!isEditing) {
-      setEmail(contact.email || '')
-      setPrimaryPhone(contact.primaryPhone || '')
-      setSecondaryPhone(contact.secondaryPhone || '')
-      setWhatsappNumber(contact.whatsappNumber || '')
-      setEmergencyHotline(contact.emergencyHotline || '')
-    }
-  }, [contact, isEditing])
+  const handleStartEdit = () => {
+    setEmail(contact.email || '')
+    setPrimaryPhone(contact.primaryPhone || '')
+    setSecondaryPhone(contact.secondaryPhone || '')
+    setWhatsappNumber(contact.whatsappNumber || '')
+    setEmergencyHotline(contact.emergencyHotline || '')
+    setErrors({})
+    setIsEditing(true)
+  }
 
   const validate = () => {
     const errs: Record<string, string> = {}
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!email.trim()) {
       errs.email = 'Support email is required'
+    } else if (email.trim().length > 255) {
+      errs.email = 'Support email cannot exceed 255 characters'
     } else if (!emailRegex.test(email.trim())) {
       errs.email = 'Please enter a valid email address'
     }
 
-    const phoneRegex = /^\+?[0-9\s-]{7,15}$/
+    const phoneRegex = /^\+?[0-9\s-]{7,30}$/
     if (!primaryPhone.trim()) {
       errs.primaryPhone = 'Primary phone number is required'
+    } else if (primaryPhone.trim().length > 30) {
+      errs.primaryPhone = 'Phone number cannot exceed 30 characters'
     } else if (!phoneRegex.test(primaryPhone.trim())) {
       errs.primaryPhone = 'Please enter a valid primary phone number'
     }
@@ -68,12 +71,18 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
 
     if (!whatsappNumber.trim()) {
       errs.whatsappNumber = 'WhatsApp number is required'
+    } else if (whatsappNumber.trim().length > 30) {
+      errs.whatsappNumber = 'WhatsApp number cannot exceed 30 characters'
     } else if (!phoneRegex.test(whatsappNumber.trim())) {
       errs.whatsappNumber = 'Please enter a valid WhatsApp number'
     }
 
-    if (emergencyHotline.trim() && !phoneRegex.test(emergencyHotline.trim())) {
-      errs.emergencyHotline = 'Please enter a valid emergency hotline number'
+    if (emergencyHotline.trim()) {
+      if (emergencyHotline.trim().length > 30) {
+        errs.emergencyHotline = 'Emergency number cannot exceed 30 characters'
+      } else if (!phoneRegex.test(emergencyHotline.trim())) {
+        errs.emergencyHotline = 'Please enter a valid emergency hotline number'
+      }
     }
 
     setErrors(errs)
@@ -148,6 +157,14 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
     },
   ]
 
+  const hasContactInfo = Boolean(
+    contact.email ||
+    contact.primaryPhone ||
+    contact.secondaryPhone ||
+    contact.whatsappNumber ||
+    contact.emergencyHotline
+  )
+
   const inputClass =
     'h-8 sm:h-9 text-xs pl-8.5 rounded-lg bg-surface border-border text-foreground placeholder:text-foreground-muted/60 focus:border-primary focus:ring-1 focus:ring-[#6F2794]/20 transition-all'
 
@@ -164,64 +181,93 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
           </p>
         </div>
 
-        {!isEditing && (
+        {!isEditing && hasContactInfo && (
           <Button
             type="button"
             variant="primary"
             size="sm"
-            onClick={() => setIsEditing(true)}
-            className="h-7 sm:h-8 text-xs font-semibold px-3 rounded-lg gap-1.5 self-start sm:self-auto cursor-pointer"
+            onClick={handleStartEdit}
+            aria-label="Edit Configuration"
+            className="h-7.5 text-[11px] sm:text-xs font-medium px-2.5 rounded-lg gap-1.5 self-start sm:self-auto cursor-pointer shadow-2xs hover:shadow-xs transition-all"
           >
-            <Pencil className="w-3.5 h-3.5" />
-            Edit Configuration
+            <Pencil className="w-3 h-3" />
+            <span>Edit Details</span>
           </Button>
         )}
       </div>
 
       {!isEditing ? (
-        /* Saved Key-Value Grid View */
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          {contactItems.map((item) => {
-            const Icon = item.icon
-            return (
-              <div
-                key={item.id}
-                className={cn(
-                  'bg-surface-muted/25 hover:bg-surface-muted/40 transition-colors rounded-xl px-3 py-2.5 border border-border/60 flex items-center gap-2.5',
-                  item.isEmergency && 'border-amber-500/20 bg-amber-500/[0.02]'
-                )}
-              >
+        !hasContactInfo ? (
+          /* Empty State when no contact channels are configured */
+          <div className="border border-dashed border-border rounded-xl p-8 sm:p-10 text-center space-y-3 bg-surface-muted/15">
+            <div className="w-12 h-12 rounded-2xl bg-surface-muted text-foreground-muted mx-auto flex items-center justify-center">
+              <Phone className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">
+                No Contact Channels Configured
+              </h3>
+              <p className="text-xs text-foreground-muted mt-1 max-w-md mx-auto">
+                No official communication channels have been configured yet. Set up official contact numbers and email to assist drivers and corporate partners.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={handleStartEdit}
+              aria-label="Configure Point of Contact"
+              className="rounded-lg mt-2 h-7.5 px-3 py-1 text-[11px] sm:text-xs font-medium gap-1.5 cursor-pointer shadow-2xs hover:shadow-xs transition-all"
+            >
+              <Pencil className="w-3 h-3" />
+              <span>Configure</span>
+            </Button>
+          </div>
+        ) : (
+          /* Saved Key-Value Grid View */
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {contactItems.map((item) => {
+              const Icon = item.icon
+              return (
                 <div
+                  key={item.id}
                   className={cn(
-                    'w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0',
-                    item.isEmergency
-                      ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                      : 'bg-primary/10 text-primary'
+                    'bg-surface-muted/25 hover:bg-surface-muted/40 transition-colors rounded-xl px-3 py-2.5 border border-border/60 flex items-center gap-2.5',
+                    item.isEmergency && 'border-amber-500/20 bg-amber-500/[0.02]'
                   )}
                 >
-                  <Icon className="w-3.5 h-3.5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1 leading-none">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-foreground-muted truncate">
-                      {item.label}
-                    </span>
-                    {item.required && (
-                      <span className="text-red-500 text-[10px] font-bold leading-none">*</span>
+                  <div
+                    className={cn(
+                      'w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0',
+                      item.isEmergency
+                        ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                        : 'bg-primary/10 text-primary'
                     )}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
                   </div>
-                  <p className="text-xs font-semibold text-foreground mt-0.5 truncate select-all" title={item.value || undefined}>
-                    {item.value || (
-                      <span className="text-foreground-muted/60 font-normal italic">
-                        Not configured
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1 leading-none">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-foreground-muted truncate">
+                        {item.label}
                       </span>
-                    )}
-                  </p>
+                      {item.required && (
+                        <span className="text-red-500 text-[10px] font-bold leading-none">*</span>
+                      )}
+                    </div>
+                    <p className="text-xs font-semibold text-foreground mt-0.5 truncate select-all" title={item.value || undefined}>
+                      {item.value || (
+                        <span className="text-foreground-muted/60 font-normal italic">
+                          Not configured
+                        </span>
+                      )}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            )
-          })}
-        </div>
+              )
+            })}
+          </div>
+        )
       ) : (
         /* Editable Form View */
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -385,7 +431,7 @@ export const PointOfContactForm: React.FC = () => {
       data-testid="point-of-contact-card"
       className="bg-surface border border-border rounded-2xl p-3.5 sm:p-4 shadow-xs"
     >
-      {isLoading || !contact ? (
+      {isLoading ? (
         <div className="space-y-3">
           <div>
             <h2 className="text-sm sm:text-base font-bold text-foreground">
@@ -401,8 +447,19 @@ export const PointOfContactForm: React.FC = () => {
         </div>
       ) : (
         <PointOfContactFormContent
-          key={contact.updatedAt || 'poc-default'}
-          contact={contact}
+          key={contact?.updatedAt || 'poc-default'}
+          contact={
+            contact || {
+              email: '',
+              primaryPhone: '',
+              secondaryPhone: '',
+              whatsappNumber: '',
+              emergencyHotline: '',
+              supportHours: '',
+              updatedAt: '',
+              updatedBy: '',
+            }
+          }
         />
       )}
     </div>

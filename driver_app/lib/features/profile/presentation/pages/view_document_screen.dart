@@ -459,7 +459,7 @@ class _DocumentSideCard extends StatelessWidget {
                                   color: AppColors.brandDeep
                                       .withValues(alpha: 0.18),
                                   colorBlendMode: BlendMode.darken,
-                                  errorBuilder: (_, __, ___) =>
+                                  errorBuilder: (_, _, _) =>
                                       const _EmptyDocumentPlaceholder(),
                                 )
                               : const Center(

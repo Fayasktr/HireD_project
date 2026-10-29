@@ -7,7 +7,9 @@ import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/authentication/domain/usecases/register_driver_usecase.dart';
 import 'package:driver_app/features/authentication/domain/usecases/send_otp_usecase.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
+import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/profile_picture_screen.dart';
+import 'package:driver_app/features/onboardings/presentation/widgets/cancel_onboarding_button.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:driver_app/shared/widgets/step_progress_bar.dart';
@@ -26,6 +28,7 @@ class PhoneVerificationScreen extends StatefulWidget {
     this.currentStep = 1,
     this.totalSteps = AppDimensions.onboardingTotalSteps,
     this.resendCooldownSeconds = 24,
+    this.showCancelOnboarding = true,
   });
 
   final String phoneNumber;
@@ -36,6 +39,9 @@ class PhoneVerificationScreen extends StatefulWidget {
   final int totalSteps;
   final int resendCooldownSeconds;
 
+  /// Signup/onboarding OTP shows cancel-to-login; keep false for non-onboarding hosts.
+  final bool showCancelOnboarding;
+
   @override
   State<PhoneVerificationScreen> createState() =>
       _PhoneVerificationScreenState();
@@ -43,8 +49,8 @@ class PhoneVerificationScreen extends StatefulWidget {
 
 class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   final _otpController = TextEditingController();
-  late final RegisterDriverUseCase _registerDriverUseCase;
-  late final SendOtpUseCase _sendOtpUseCase;
+  RegisterDriverUseCase? _registerDriverUseCase;
+  SendOtpUseCase? _sendOtpUseCase;
   late int _resendSecondsRemaining;
   Timer? _resendTimer;
   bool _isVerifying = false;
@@ -56,12 +62,15 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   double get _progress =>
       widget.currentStep.clamp(1, widget.totalSteps) / widget.totalSteps;
 
+  RegisterDriverUseCase get _registerDriver =>
+      _registerDriverUseCase ??= AuthInjector.createRegisterDriverUseCase();
+
+  SendOtpUseCase get _sendOtp =>
+      _sendOtpUseCase ??= SendOtpUseCase(AuthInjector.createAuthRepository());
+
   @override
   void initState() {
     super.initState();
-    final repository = AuthInjector.createAuthRepository();
-    _registerDriverUseCase = AuthInjector.createRegisterDriverUseCase();
-    _sendOtpUseCase = SendOtpUseCase(repository);
     _resendSecondsRemaining = widget.resendCooldownSeconds;
     _otpController.addListener(() => setState(() {}));
     _startResendTimer();
@@ -94,7 +103,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
     if (_isResending || _resendSecondsRemaining > 0) return;
 
     setState(() => _isResending = true);
-    final outcome = await _sendOtpUseCase(widget.phoneNumber);
+    final outcome = await _sendOtp(widget.phoneNumber);
 
     if (!mounted) return;
     setState(() => _isResending = false);
@@ -126,7 +135,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
 
     setState(() => _isVerifying = true);
 
-    final outcome = await _registerDriverUseCase(
+    final outcome = await _registerDriver(
       name: widget.name,
       email: widget.email,
       phone: widget.phoneNumber,
@@ -181,11 +190,15 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           ),
         ),
         actions: [
+          if (widget.showCancelOnboarding) const CancelOnboardingButton(),
           Padding(
             padding: const EdgeInsets.only(right: AppDimensions.screenPaddingH),
             child: Center(
               child: Text(
-                'Step ${widget.currentStep} of ${widget.totalSteps}',
+                OnboardingStrings.stepLabel(
+                  widget.currentStep,
+                  widget.totalSteps,
+                ),
                 style: AppTextStyles.bodySmall(
                   color: AppColors.textSecondary,
                   fontWeight: FontWeight.w600,

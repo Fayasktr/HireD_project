@@ -1,9 +1,10 @@
-import 'package:driver_app/config/theme/app_colors.dart';
-import 'package:driver_app/config/theme/app_text_styles.dart';
-import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_motion.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_pill.dart';
 import 'package:flutter/material.dart';
 
+/// ASSIGNED / ONGOING / CLOSED badge. Cross-fades when the status changes
+/// (e.g. right after the trip starts).
 class TripStatusBadge extends StatelessWidget {
   const TripStatusBadge({super.key, required this.status});
 
@@ -11,34 +12,28 @@ class TripStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg, label) = switch (status) {
-      TripStatus.assigned => (
-        AppColors.warningLight,
-        AppColors.warningText,
-        'ASSIGNED',
-      ),
-      TripStatus.ongoing => (
-        AppColors.infoLight,
-        AppColors.infoText,
-        'ONGOING',
-      ),
-      TripStatus.closed => (
-        AppColors.successLight,
-        AppColors.successText,
-        'CLOSED',
-      ),
+    final (tone, label) = switch (status) {
+      TripStatus.assigned => (TripPillTone.warning, 'ASSIGNED'),
+      TripStatus.ongoing => (TripPillTone.info, 'ONGOING'),
+      TripStatus.closed => (TripPillTone.success, 'CLOSED'),
     };
 
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.space8,
-        vertical: AppDimensions.space4,
+    return AnimatedSwitcher(
+      duration: TripMotion.base,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.85, end: 1).animate(animation),
+          child: child,
+        ),
       ),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+      child: TripPill(
+        key: ValueKey(status),
+        label: label,
+        tone: tone,
+        showDot: true,
+        caps: true,
       ),
-      child: Text(label, style: AppTextStyles.statusBadge(color: fg)),
     );
   }
 }

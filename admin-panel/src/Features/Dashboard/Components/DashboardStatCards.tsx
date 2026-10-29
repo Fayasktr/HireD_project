@@ -5,7 +5,6 @@ import {
   IndianRupee,
   Building2,
   Users,
-  ArrowUpRight,
   CheckCircle2,
   Clock,
   Sparkles,
@@ -30,7 +29,6 @@ export const DashboardStatCards: React.FC<DashboardStatCardsProps> = ({ stats, i
       bgColor: 'bg-primary/10',
       borderColor: 'border-primary/20',
       link: ORDERS,
-      linkLabel: 'Orders Inbox',
       dataTestId: 'stat-card-total-orders',
     },
     {
@@ -43,7 +41,6 @@ export const DashboardStatCards: React.FC<DashboardStatCardsProps> = ({ stats, i
       bgColor: 'bg-emerald-50',
       borderColor: 'border-emerald-200',
       link: INVOICES,
-      linkLabel: 'Billing & Invoices',
       dataTestId: 'stat-card-total-revenue',
     },
     {
@@ -56,7 +53,6 @@ export const DashboardStatCards: React.FC<DashboardStatCardsProps> = ({ stats, i
       bgColor: 'bg-indigo-50',
       borderColor: 'border-indigo-200',
       link: COMPANIES,
-      linkLabel: 'B2B Accounts',
       dataTestId: 'stat-card-total-companies',
     },
     {
@@ -69,7 +65,6 @@ export const DashboardStatCards: React.FC<DashboardStatCardsProps> = ({ stats, i
       bgColor: 'bg-purple-50',
       borderColor: 'border-purple-200',
       link: DRIVERS,
-      linkLabel: 'Fleet Roster',
       dataTestId: 'stat-card-active-drivers',
     },
   ]
@@ -86,43 +81,27 @@ export const DashboardStatCards: React.FC<DashboardStatCardsProps> = ({ stats, i
         {cards.map((card) => {
           const Icon = card.icon
           return (
-            <div
+            <Link
               key={card.id}
+              to={card.link}
               data-testid={card.dataTestId}
-              className={`p-5 rounded-2xl bg-surface border ${card.borderColor} shadow-xs hover:shadow-md transition-all flex flex-col justify-between group`}
+              className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs hover:border-primary/40 hover:shadow-xs transition-all cursor-pointer group"
             >
               <div>
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                    {card.title}
-                  </span>
-                  <div
-                    className={`w-9 h-9 rounded-xl ${card.bgColor} ${card.color} flex items-center justify-center shrink-0 shadow-2xs`}
-                  >
-                    <Icon className="w-4 h-4" />
-                  </div>
-                </div>
-
-                <div className="flex items-baseline gap-2">
-                  <span className="text-2xl font-extrabold tracking-tight text-text">
-                    {card.value}
-                  </span>
-                </div>
-
-                <p className="text-xs text-text-muted mt-1 leading-snug">{card.subtext}</p>
+                <p className="text-xs font-semibold text-text-muted uppercase tracking-wider group-hover:text-primary transition-colors">
+                  {card.title}
+                </p>
+                <p className="text-2xl font-bold text-text mt-1">
+                  {card.value}
+                </p>
+                <p className="text-[11px] text-text-muted mt-0.5">{card.subtext}</p>
               </div>
-
-              <div className="pt-4 mt-3 border-t border-border/60 flex items-center justify-between">
-                <span className="text-[11px] font-medium text-text-muted">Quick View</span>
-                <Link
-                  to={card.link}
-                  className="text-xs font-semibold text-primary hover:text-primary-hover flex items-center gap-1 group-hover:translate-x-0.5 transition-transform"
-                >
-                  <span>{card.linkLabel}</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                </Link>
+              <div
+                className={`w-10 h-10 rounded-xl ${card.bgColor} ${card.borderColor} border flex items-center justify-center shrink-0 ${card.color} group-hover:scale-105 transition-transform`}
+              >
+                <Icon className="w-5 h-5" />
               </div>
-            </div>
+            </Link>
           )
         })}
       </div>

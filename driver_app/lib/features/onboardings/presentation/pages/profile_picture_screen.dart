@@ -1,15 +1,15 @@
 import 'package:driver_app/config/theme/app_colors.dart';
-import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
+import 'package:driver_app/features/onboardings/presentation/content/onboarding_steps.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/profile_picture_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/vehicle_details_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/image_source_sheet.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_step_app_bar.dart';
+import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_step_progress.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/profile_picture_body.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:driver_app/shared/widgets/step_progress_bar.dart';
 import 'package:flutter/material.dart';
 
 /// Mandatory selfie step — shown right after OTP, before vehicle details.
@@ -18,8 +18,8 @@ class ProfilePictureScreen extends StatefulWidget {
     super.key,
     this.driverName,
     this.controller,
-    this.currentStep = 2,
-    this.totalSteps = AppDimensions.onboardingTotalSteps,
+    this.currentStep = OnboardingSteps.profilePicture,
+    this.totalSteps = OnboardingSteps.total,
   });
 
   /// Optional name from registration; otherwise resolved from status.
@@ -38,9 +38,6 @@ class ProfilePictureScreen extends StatefulWidget {
 class _ProfilePictureScreenState extends State<ProfilePictureScreen> {
   late final ProfilePictureController _controller;
   late final bool _ownsController;
-
-  double get _progress =>
-      widget.currentStep.clamp(1, widget.totalSteps) / widget.totalSteps;
 
   @override
   void initState() {
@@ -99,7 +96,7 @@ class _ProfilePictureScreenState extends State<ProfilePictureScreen> {
       context,
       MaterialPageRoute<void>(
         builder: (_) => const VehicleDetailsScreen(
-          currentStep: 3,
+          currentStep: OnboardingSteps.vehicleAndLocation,
           skipProfilePictureGate: true,
         ),
       ),
@@ -114,32 +111,40 @@ class _ProfilePictureScreenState extends State<ProfilePictureScreen> {
         currentStep: widget.currentStep,
         totalSteps: widget.totalSteps,
       ),
-      body: ListenableBuilder(
-        listenable: _controller,
-        builder: (context, _) {
-          return Column(
-            children: [
-              const SizedBox(height: AppDimensions.space8),
-              StepProgressBar(progress: _progress),
-              Expanded(
-                child: ProfilePictureBody(
-                  driverName: _controller.driverName.isEmpty
-                      ? (widget.driverName ?? 'Driver')
-                      : _controller.driverName,
-                  imagePath: _controller.imagePath,
-                  isUploading: _controller.isUploading,
-                  onPickPhoto: _onPickPhoto,
-                ),
-              ),
-              PrimaryBottomBar(
-                label: OnboardingStrings.continueLabel,
-                enabled: _controller.canContinue,
-                isLoading: _controller.isUploading,
-                onPressed: _onContinue,
-              ),
-            ],
-          );
-        },
+      body: Column(
+        children: [
+          OnboardingStepProgress(
+            currentStep: widget.currentStep,
+            totalSteps: widget.totalSteps,
+          ),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: _controller,
+              builder: (context, _) {
+                return Column(
+                  children: [
+                    Expanded(
+                      child: ProfilePictureBody(
+                        driverName: _controller.driverName.isEmpty
+                            ? (widget.driverName ?? 'Driver')
+                            : _controller.driverName,
+                        imagePath: _controller.imagePath,
+                        isUploading: _controller.isUploading,
+                        onPickPhoto: _onPickPhoto,
+                      ),
+                    ),
+                    PrimaryBottomBar(
+                      label: OnboardingStrings.continueLabel,
+                      enabled: _controller.canContinue,
+                      isLoading: _controller.isUploading,
+                      onPressed: _onContinue,
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

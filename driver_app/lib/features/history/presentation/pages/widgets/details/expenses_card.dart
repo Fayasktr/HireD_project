@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/details/receipt_viewer.dart';
 import 'package:driver_app/features/history/presentation/view_models/trip_details_view_model.dart';
@@ -16,36 +17,20 @@ class ExpensesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppDimensions.space16),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-        border: Border.all(color: AppColors.borderDefault),
-      ),
+    return AppSurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  HistoryStrings.expensesTitle,
-                  style: AppTextStyles.bodyMedium(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+          AppSectionHeader(
+            icon: Icons.receipt_long_rounded,
+            title: HistoryStrings.expensesTitle,
+            trailing: Text(
+              data.totalLabel,
+              style: AppTextStyles.bodyMedium(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w700,
               ),
-              Text(
-                data.totalLabel,
-                style: AppTextStyles.bodyMedium(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+            ),
           ),
           if (data.isEmpty) ...[
             const SizedBox(height: AppDimensions.space12),

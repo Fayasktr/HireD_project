@@ -1,3 +1,4 @@
+import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/domain/usecases/get_driver_trips_usecase.dart';
@@ -11,15 +12,23 @@ class TripListController extends ChangeNotifier {
 
   List<Trip> trips = const [];
   String? errorMessage;
+
+  /// The failure behind [errorMessage], so the UI can tell offline from other
+  /// errors. `null` when the last load succeeded.
+  Failure? lastFailure;
   bool isLoading = false;
 
   /// True when the currently open trip was reassigned and the UI should leave.
   bool shouldLeaveOpenTrip = false;
   String? leaveOpenTripMessage;
 
+  /// True when the last load failed because the device is offline.
+  bool get isNoInternet => lastFailure is NetworkFailure;
+
   Future<void> load() async {
     isLoading = true;
     errorMessage = null;
+    lastFailure = null;
     notifyListeners();
 
     final result = await _getDriverTrips();
@@ -28,10 +37,12 @@ class TripListController extends ChangeNotifier {
     result.fold(
       (failure) {
         errorMessage = failure.message;
+        lastFailure = failure;
       },
       (loaded) {
         trips = loaded;
         errorMessage = null;
+        lastFailure = null;
       },
     );
     notifyListeners();

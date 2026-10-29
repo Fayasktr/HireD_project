@@ -1,5 +1,6 @@
+import 'dart:async';
+
 import 'package:driver_app/config/theme/app_colors.dart';
-import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/concern/di/concern_injector.dart';
 import 'package:driver_app/features/concern/domain/entities/concern.dart';
@@ -11,7 +12,6 @@ import 'package:driver_app/features/expenses/presentation/pages/log_expenses_scr
 import 'package:driver_app/features/trips/di/trips_injector.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
-import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/domain/services/trip_time_formatter.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
@@ -20,19 +20,21 @@ import 'package:driver_app/features/trips/presentation/pages/trip_modals/startin
 import 'package:driver_app/features/trips/presentation/selfie/trip_selfie_capture.dart';
 import 'package:driver_app/features/trips/presentation/trip_close_flow.dart';
 import 'package:driver_app/features/trips/presentation/trip_launchers.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_motion.dart';
 import 'package:driver_app/features/trips/presentation/widgets/selfie/trip_selfie_consent_dialog.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_concern_card.dart';
+import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_concern_entry_tile.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_contact_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_details_bottom_bar.dart';
+import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_details_header.dart';
+import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_details_map_header.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_info_section.dart';
-import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_map_preview.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_progress_stepper.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_route_card.dart';
-import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_status_badge.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
 
-/// Trip details — map, route, contact, and status-driven actions.
+/// Trip details â€” map, route, contact, and status-driven actions.
 class TripDetailsScreen extends StatefulWidget {
   const TripDetailsScreen({
     super.key,
@@ -59,6 +61,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 
   Concern? _concernDetail;
   bool _loadingConcern = false;
+  Timer? _startUnlockTimer;
 
   @override
   void initState() {
@@ -68,7 +71,31 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
         widget.actionsController ?? TripsInjector.tripActionsController();
     _getConcernById =
         widget.getConcernById ?? ConcernInjector.getConcernByIdUseCase();
+    _scheduleStartUnlockRefresh();
     _loadConcernDetail();
+  }
+
+  @override
+  void dispose() {
+    _startUnlockTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Rebuild when the 1-hour start buffer opens so Start becomes enabled.
+  void _scheduleStartUnlockRefresh() {
+    _startUnlockTimer?.cancel();
+    if (!_trip.isAssigned || !_trip.startLocked) return;
+
+    final delay = _trip.startUnlockAt.difference(DateTime.now().toUtc());
+    if (delay <= Duration.zero) {
+      setState(() {});
+      return;
+    }
+
+    _startUnlockTimer = Timer(delay + const Duration(milliseconds: 50), () {
+      if (!mounted) return;
+      setState(() {});
+    });
   }
 
   Future<void> _loadConcernDetail() async {
@@ -109,6 +136,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   void _emit(Trip updated) {
     _trip = updated;
     widget.onTripUpdated(updated);
+    _scheduleStartUnlockRefresh();
     setState(() {});
   }
 
@@ -153,6 +181,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     started.fold((failure) => AppSnackBar.error(context, failure.message), (
       trip,
     ) {
+      TripMotion.success();
       _emit(trip);
       AppSnackBar.success(context, TripsStrings.tripStarted);
     });
@@ -198,13 +227,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     );
     if (!mounted || close == null) return;
 
-    final closed = close.trip.status == TripStatus.closed
-        ? close.trip
-        : _trip.copyWith(
-            status: TripStatus.closed,
-            walletCreditAmount: close.walletCreditAmount,
-            completedAt: DateTime.now().toUtc(),
-          );
+    final closed = resolveClosedTrip(_trip, close);
     _emit(closed);
 
     await Navigator.of(context).push<Object?>(
@@ -228,12 +251,12 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   }
 
   Future<void> _onRaiseConcern() async {
+    if (!_trip.canRaisePreTripConcern) return;
     final submitted = await PreTripConcernSheet.show(context, trip: _trip);
     if (!submitted || !mounted) return;
     setState(() {
       _trip = _trip.copyWith(
         latestConcern: TripLatestConcern.pendingReview(),
-        startLocked: true,
       );
       _concernDetail = null;
     });
@@ -256,70 +279,34 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     await _loadConcernDetail();
   }
 
-  /// Raise / emergency entry points — hidden while a concern is pending or approved.
-  List<Widget> _buildConcernActions() {
-    if (_trip.concernPending || _trip.concernApproved) {
-      return const [];
+  /// Raise / emergency entry points â€” hidden while a concern is pending or approved.
+  Widget? _buildConcernEntry() {
+    if (_trip.canRaisePreTripConcern) {
+      return TripConcernEntryTile(
+        kind: TripConcernEntryKind.preTrip,
+        onPressed: _onRaiseConcern,
+      );
     }
-
-    if (_trip.isAssigned) {
-      return [
-        Center(
-          child: TextButton(
-            onPressed: _onRaiseConcern,
-            child: Text.rich(
-              TextSpan(
-                style: AppTextStyles.bodySmall(
-                  color: AppColors.textSecondary,
-                ),
-                children: [
-                  const TextSpan(text: '${TripsStrings.cannotMakeTrip} '),
-                  TextSpan(
-                    text: TripsStrings.raiseConcern,
-                    style: AppTextStyles.bodySmall(
-                      color: AppColors.error,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ];
-    }
-
+    if (_trip.concernPending || _trip.concernApproved) return null;
     if (_trip.isOngoing) {
-      return [
-        Center(
-          child: TextButton(
-            onPressed: _onReportEmergency,
-            child: Text.rich(
-              TextSpan(
-                style: AppTextStyles.bodySmall(color: AppColors.error),
-                children: [
-                  const TextSpan(text: '${TripsStrings.emergencyPrefix} '),
-                  TextSpan(
-                    text: TripsStrings.reportEmergency,
-                    style: AppTextStyles.bodySmall(
-                      color: AppColors.error,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ];
+      return TripConcernEntryTile(
+        kind: TripConcernEntryKind.emergency,
+        onPressed: _onReportEmergency,
+      );
     }
-
-    return const [];
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
     final draft = _draft;
+    final concernEntry = _buildConcernEntry();
+
+    // Staggered entrance order for the content cards.
+    var order = 0;
+    Widget section(Widget child) =>
+        TripFadeSlide(index: order++, child: child);
+
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
       body: Column(
@@ -327,117 +314,67 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           Expanded(
             child: CustomScrollView(
               slivers: [
-                SliverAppBar(
-                  pinned: true,
-                  backgroundColor: AppColors.scaffoldBackground,
-                  leading: IconButton(
-                    onPressed: () => Navigator.pop(context, _trip),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      size: AppDimensions.iconSm,
-                    ),
-                  ),
-                  title: Text(
-                    TripsStrings.tripDetailsTitle,
-                    style: AppTextStyles.titleMedium(),
-                  ),
-                  centerTitle: true,
-                  actions: [
-                    IconButton(
-                      onPressed: () =>
-                          callTripContact(context, _trip.contactPhone),
-                      icon: const Icon(Icons.help_outline_rounded),
-                    ),
-                  ],
+                TripDetailsMapHeader(
+                  trip: _trip,
+                  onBack: () => Navigator.pop(context, _trip),
+                  onHelp: () => callTripContact(context, _trip.contactPhone),
+                  onOpenInMaps: _openMaps,
                 ),
-                SliverToBoxAdapter(
-                  child: TripMapPreview(
-                    pickup: _trip.pickup,
-                    drop: _trip.destination,
-                    onOpenInMaps: _openMaps,
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimensions.screenPaddingH,
+                    AppDimensions.space4,
+                    AppDimensions.screenPaddingH,
+                    AppDimensions.space24,
                   ),
-                ),
-                SliverToBoxAdapter(
-                  child: Transform.translate(
-                    offset: const Offset(0, -16),
-                    child: Container(
-                      width: double.infinity,
-                      decoration: const BoxDecoration(
-                        color: AppColors.scaffoldBackground,
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(AppDimensions.sheetTopRadius),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate([
+                      section(TripDetailsHeader(trip: _trip)),
+                      // Animates in/out as the trip starts.
+                      AnimatedSize(
+                        duration: TripMotion.slow,
+                        curve: TripMotion.enter,
+                        alignment: Alignment.topCenter,
+                        child: _trip.isOngoing
+                            ? Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppDimensions.space16,
+                                ),
+                                child: TripProgressStepper(
+                                  trip: _trip,
+                                  expensesReady: draft.isReady,
+                                  expensesTotal: draft.totalAmount,
+                                  startedAtLabel: _startedAtLabel,
+                                ),
+                              )
+                            : const SizedBox(width: double.infinity),
+                      ),
+                      const SizedBox(height: AppDimensions.space16),
+                      section(TripRouteCard(trip: _trip)),
+                      const SizedBox(height: AppDimensions.space16),
+                      section(
+                        TripContactCard(
+                          name: _trip.contactName,
+                          companyLabel: _trip.contactCompanyLabel,
+                          initials: _trip.contactInitials,
+                          onCall: _callContact,
                         ),
                       ),
-                      padding: const EdgeInsets.fromLTRB(
-                        AppDimensions.screenPaddingH,
-                        AppDimensions.space20,
-                        AppDimensions.screenPaddingH,
-                        AppDimensions.space24,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  TripsStrings.tripCodeLabel(_trip.code),
-                                  style: AppTextStyles.titleLarge(),
-                                ),
-                              ),
-                              TripStatusBadge(status: _trip.status),
-                            ],
-                          ),
-                          const SizedBox(height: AppDimensions.space8),
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.calendar_today_outlined,
-                                size: 16,
-                                color: AppColors.textSecondary,
-                              ),
-                              const SizedBox(width: AppDimensions.space6),
-                              Text(
-                                _trip.scheduledLabel,
-                                style: AppTextStyles.bodySmall(
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (_trip.isOngoing) ...[
-                            const SizedBox(height: AppDimensions.space16),
-                            TripProgressStepper(
-                              trip: _trip,
-                              expensesReady: draft.isReady,
-                              expensesTotal: draft.totalAmount,
-                              startedAtLabel: _startedAtLabel,
-                            ),
-                          ],
-                          const SizedBox(height: AppDimensions.space16),
-                          TripRouteCard(trip: _trip),
-                          const SizedBox(height: AppDimensions.space16),
-                          TripContactCard(
-                            name: _trip.contactName,
-                            companyLabel: _trip.contactCompanyLabel,
-                            initials: _trip.contactInitials,
-                            onCall: _callContact,
-                          ),
-                          const SizedBox(height: AppDimensions.space16),
-                          TripInfoSection(trip: _trip),
-                          if (_trip.latestConcern != null) ...[
-                            const SizedBox(height: AppDimensions.space16),
-                            TripConcernCard.fromLatest(
-                              latest: _trip.latestConcern!,
-                              detail: _concernDetail,
-                              isLoading: _loadingConcern,
-                            ),
-                          ],
-                          const SizedBox(height: AppDimensions.space20),
-                          ..._buildConcernActions(),
-                        ],
-                      ),
-                    ),
+                      const SizedBox(height: AppDimensions.space16),
+                      section(TripInfoSection(trip: _trip)),
+                      if (_trip.latestConcern != null) ...[
+                        const SizedBox(height: AppDimensions.space16),
+                        TripConcernCard.fromLatest(
+                          latest: _trip.latestConcern!,
+                          detail: _concernDetail,
+                          isLoading: _loadingConcern,
+                        ),
+                      ],
+                      if (concernEntry != null) ...[
+                        const SizedBox(height: AppDimensions.space16),
+                        section(concernEntry),
+                      ],
+                    ]),
                   ),
                 ),
               ],

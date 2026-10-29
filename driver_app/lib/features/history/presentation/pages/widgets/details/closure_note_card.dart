@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/history/presentation/view_models/trip_details_view_model.dart';
 import 'package:flutter/material.dart';
 
@@ -14,14 +15,10 @@ class ClosureNoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppDimensions.space16),
-      decoration: BoxDecoration(
-        color: data.fill,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-        border: Border.all(color: data.borderColor),
-      ),
+    return AppSurfaceCard(
+      color: data.fill,
+      borderColor: data.borderColor,
+      elevated: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -31,7 +28,7 @@ class ClosureNoteCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.6),
+                  color: AppColors.surfaceCard.withValues(alpha: 0.6),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(data.icon, size: 20, color: AppColors.textSecondary),

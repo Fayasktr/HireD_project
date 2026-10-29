@@ -227,7 +227,7 @@ class _PassbookReadonlyCard extends StatelessWidget {
                     ? Image.network(
                         imageUrl!,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
+                        errorBuilder: (_, _, _) =>
                             const _PassbookThumbFallback(),
                       )
                     : const _PassbookThumbFallback(),

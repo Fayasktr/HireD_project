@@ -98,21 +98,37 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
 
   private analyticsCounts(orders: AdminOrderEntity[]): OrderAnalyticsCounts {
     return orders.reduce<OrderAnalyticsCounts>((counts, order) => {
-      if (order.status === OrderStatus.RECEIVED) counts.pending += 1;
-      else if ([OrderStatus.ACCEPTED, OrderStatus.ASSIGNED, OrderStatus.ONGOING].includes(order.status)) counts.confirmed += 1;
-      else if ([OrderStatus.COMPLETED, OrderStatus.DELIVERED, OrderStatus.CLOSED].includes(order.status)) counts.completed += 1;
+      const statusStr = String(order.status);
+      if (statusStr === 'COMPLETED' || statusStr === 'DELIVERED' || statusStr === 'CLOSED') {
+        counts.completed += 1;
+      } else if (statusStr === 'REJECTED') {
+        counts.rejected += 1;
+      } else if (statusStr === 'CANCELLED') {
+        counts.cancelled += 1;
+      } else if (statusStr === 'RECEIVED') {
+        counts.pending += 1;
+      } else if (statusStr === 'ACCEPTED' || statusStr === 'ASSIGNED' || statusStr === 'DRIVER_ASSIGNED' || statusStr === 'ONGOING') {
+        counts.confirmed += 1;
+      }
+      counts.total = (counts.total ?? 0) + 1;
       return counts;
-    }, { pending: 0, confirmed: 0, completed: 0 });
+    }, { completed: 0, rejected: 0, cancelled: 0, pending: 0, confirmed: 0, total: 0 });
   }
 
   public async getOrderAnalyticsBuckets(range: OrderAnalyticsRange): Promise<OrderAnalyticsBucketRecord[]> {
     const grouped = new Map<number, AdminOrderEntity[]>();
     for (const order of this.orders.values()) {
       if (order.createdAt < range.startDate || order.createdAt > range.endDate) continue;
+      if (range.companyId && order.companyId !== range.companyId) continue;
       const date = order.createdAt;
-      const bucketTime = range.timeframe === 'YEAR'
-        ? Date.UTC(date.getUTCFullYear(), 0, 1)
-        : Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+      let bucketTime: number;
+      if (range.timeframe === 'YEAR') {
+        bucketTime = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
+      } else if (range.timeframe === 'DAY') {
+        bucketTime = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), date.getUTCHours(), 0, 0);
+      } else {
+        bucketTime = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+      }
       const bucketOrders = grouped.get(bucketTime) ?? [];
       bucketOrders.push(order);
       grouped.set(bucketTime, bucketOrders);
@@ -120,8 +136,12 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     return [...grouped.entries()].map(([bucketTime, orders]) => ({ bucketTime: new Date(bucketTime), ...this.analyticsCounts(orders) }));
   }
 
-  public async getOrderAnalyticsCounts(startDate: Date, endDate: Date): Promise<OrderAnalyticsCounts> {
-    const orders = [...this.orders.values()].filter((order) => order.createdAt >= startDate && order.createdAt <= endDate);
+  public async getOrderAnalyticsCounts(startDate: Date, endDate: Date, companyId?: string): Promise<OrderAnalyticsCounts> {
+    const orders = [...this.orders.values()].filter((order) => {
+      if (order.createdAt < startDate || order.createdAt > endDate) return false;
+      if (companyId && order.companyId !== companyId) return false;
+      return true;
+    });
     return this.analyticsCounts(orders);
   }
 

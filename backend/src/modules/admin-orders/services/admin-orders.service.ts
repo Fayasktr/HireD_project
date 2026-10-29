@@ -66,31 +66,36 @@ function utcDayStart(date: Date): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 }
 
-function utcWeekStart(date: Date): Date {
-  const start = utcDayStart(date);
-  start.setUTCDate(start.getUTCDate() - start.getUTCDay());
-  return start;
+function utcHourStart(date: Date): Date {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), date.getUTCHours(), 0, 0));
 }
 
 function defaultAnalyticsStart(timeframe: OrderAnalyticsTimeframe, endDate: Date): Date {
-  if (timeframe === 'DAY') return utcWeekStart(endDate);
-  if (timeframe === 'WEEK') return new Date(utcWeekStart(endDate).getTime() - 7 * 7 * DAY_MS);
-  if (timeframe === 'MONTH') return new Date(Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth() - 11, 1));
-  return new Date(Date.UTC(endDate.getUTCFullYear() - 4, 0, 1));
+  if (timeframe === 'DAY') return utcDayStart(endDate);
+  if (timeframe === 'WEEK') return new Date(utcDayStart(endDate).getTime() - 6 * DAY_MS);
+  if (timeframe === 'MONTH') return new Date(Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth(), 1));
+  return new Date(Date.UTC(endDate.getUTCFullYear(), 0, 1));
 }
 
 function bucketStartFor(date: Date, timeframe: OrderAnalyticsTimeframe): Date {
-  if (timeframe === 'DAY') return utcDayStart(date);
-  if (timeframe === 'WEEK') return utcWeekStart(date);
-  if (timeframe === 'MONTH') return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
-  return new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  if (timeframe === 'DAY') return utcHourStart(date);
+  if (timeframe === 'WEEK') return utcDayStart(date);
+  if (timeframe === 'MONTH') return utcDayStart(date);
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
 }
 
 function analyticsLabel(date: Date, timeframe: OrderAnalyticsTimeframe): string {
-  if (timeframe === 'DAY') return new Intl.DateTimeFormat('en', { weekday: 'long', timeZone: 'UTC' }).format(date);
-  if (timeframe === 'WEEK') return new Intl.DateTimeFormat('en', { month: 'short', day: '2-digit', timeZone: 'UTC' }).format(date);
-  if (timeframe === 'MONTH') return new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(date);
-  return String(date.getUTCFullYear());
+  if (timeframe === 'DAY') {
+    const hours = String(date.getUTCHours()).padStart(2, '0');
+    return `${hours}:00`;
+  }
+  if (timeframe === 'WEEK') {
+    return new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: '2-digit', timeZone: 'UTC' }).format(date);
+  }
+  if (timeframe === 'MONTH') {
+    return new Intl.DateTimeFormat('en', { month: 'short', day: '2-digit', timeZone: 'UTC' }).format(date);
+  }
+  return new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(date);
 }
 
 /**
@@ -106,9 +111,34 @@ export class AdminOrdersService implements IAdminOrdersService {
     query: OrderAnalyticsQueryDto,
     now: Date = new Date()
   ): Promise<OrderAnalyticsResponseDto> {
-    const timeframe = query.timeframe ?? 'WEEK';
-    const endDate = query.endDate ? new Date(query.endDate) : now;
-    const startDate = query.startDate ? new Date(query.startDate) : defaultAnalyticsStart(timeframe, endDate);
+    const timeframe: OrderAnalyticsTimeframe = query.timeframe
+      ? (String(query.timeframe).toUpperCase() as OrderAnalyticsTimeframe)
+      : 'WEEK';
+
+    let endDate: Date;
+    let startDate: Date;
+
+    if (query.endDate) {
+      endDate = new Date(query.endDate);
+      if (timeframe === 'DAY' && query.endDate.length <= 10) {
+        endDate = new Date(Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth(), endDate.getUTCDate(), 23, 59, 59, 999));
+      }
+    } else if (timeframe === 'DAY' && query.startDate) {
+      const d = new Date(query.startDate);
+      endDate = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 59, 59, 999));
+    } else {
+      endDate = now;
+    }
+
+    if (query.startDate) {
+      startDate = new Date(query.startDate);
+      if (timeframe === 'DAY' && query.startDate.length <= 10) {
+        startDate = utcDayStart(startDate);
+      }
+    } else {
+      startDate = defaultAnalyticsStart(timeframe, endDate);
+    }
+
     const rangeDuration = endDate.getTime() - startDate.getTime() + 1;
     const precedingEndDate = new Date(startDate.getTime() - 1);
     const precedingStartDate = new Date(precedingEndDate.getTime() - rangeDuration + 1);
@@ -120,56 +150,85 @@ export class AdminOrdersService implements IAdminOrdersService {
         precedingStartDate,
         precedingEndDate,
         timeframe,
+        companyId: query.companyId,
       }),
-      this.repo.getOrderAnalyticsCounts(precedingStartDate, precedingEndDate),
+      this.repo.getOrderAnalyticsCounts(precedingStartDate, precedingEndDate, query.companyId),
     ]);
 
     const bucketStarts: Date[] = [];
     let cursor = bucketStartFor(startDate, timeframe);
-    const displayEndDate = timeframe === 'DAY' && !query.startDate && !query.endDate
-      ? new Date(utcWeekStart(startDate).getTime() + 7 * DAY_MS - 1)
-      : endDate;
-    while (cursor.getTime() <= displayEndDate.getTime()) {
-      bucketStarts.push(cursor);
-      if (timeframe === 'MONTH') cursor = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 1));
-      else if (timeframe === 'YEAR') cursor = new Date(Date.UTC(cursor.getUTCFullYear() + 1, 0, 1));
-      else cursor = new Date(cursor.getTime() + (timeframe === 'WEEK' ? 7 : 1) * DAY_MS);
+
+    // If DAY timeframe, ensure 24 full hourly slots are generated
+    let displayEndDate = endDate;
+    if (timeframe === 'DAY') {
+      displayEndDate = new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), startDate.getUTCDate(), 23, 0, 0, 0));
+    } else if (timeframe === 'YEAR') {
+      displayEndDate = new Date(Date.UTC(startDate.getUTCFullYear(), 11, 1));
     }
 
-    const countsByBucket = new Map<number, { pending: number; confirmed: number; completed: number }>();
+    while (cursor.getTime() <= displayEndDate.getTime()) {
+      bucketStarts.push(cursor);
+      if (timeframe === 'DAY') {
+        cursor = new Date(cursor.getTime() + HOUR_MS);
+      } else if (timeframe === 'YEAR') {
+        cursor = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 1));
+      } else {
+        cursor = new Date(cursor.getTime() + DAY_MS);
+      }
+    }
+
+    const countsByBucket = new Map<number, { completed: number; rejected: number; cancelled: number; pending: number; confirmed: number }>();
     for (const record of records) {
       const bucketStart = bucketStartFor(record.bucketTime, timeframe).getTime();
-      const counts = countsByBucket.get(bucketStart) ?? { pending: 0, confirmed: 0, completed: 0 };
-      counts.pending += record.pending;
-      counts.confirmed += record.confirmed;
-      counts.completed += record.completed;
+      const counts = countsByBucket.get(bucketStart) ?? { completed: 0, rejected: 0, cancelled: 0, pending: 0, confirmed: 0 };
+      counts.completed += record.completed || 0;
+      counts.rejected += record.rejected || 0;
+      counts.cancelled += record.cancelled || 0;
+      counts.pending += record.pending || 0;
+      counts.confirmed += record.confirmed || 0;
       countsByBucket.set(bucketStart, counts);
     }
 
     const points = bucketStarts.map((bucketStart) => {
-      const counts = countsByBucket.get(bucketStart.getTime()) ?? { pending: 0, confirmed: 0, completed: 0 };
+      const counts = countsByBucket.get(bucketStart.getTime()) ?? { completed: 0, rejected: 0, cancelled: 0, pending: 0, confirmed: 0 };
+      const total = counts.completed + counts.rejected + counts.cancelled + counts.pending + counts.confirmed;
       return {
         label: analyticsLabel(bucketStart, timeframe),
         timestamp: bucketStart.toISOString(),
         ...counts,
-        total: counts.pending + counts.confirmed + counts.completed,
+        total,
       };
     });
+
+    const completedOrders = points.reduce((sum, point) => sum + point.completed, 0);
+    const rejectedOrders = points.reduce((sum, point) => sum + point.rejected, 0);
+    const cancelledOrders = points.reduce((sum, point) => sum + point.cancelled, 0);
     const pendingOrders = points.reduce((sum, point) => sum + point.pending, 0);
     const confirmedOrders = points.reduce((sum, point) => sum + point.confirmed, 0);
-    const completedOrders = points.reduce((sum, point) => sum + point.completed, 0);
-    const totalOrders = pendingOrders + confirmedOrders + completedOrders;
-    const precedingTotal = precedingCounts.pending + precedingCounts.confirmed + precedingCounts.completed;
-    const peak = points.reduce((best, point) => point.total > best.total ? point : best, points[0]);
+    const totalOrders = completedOrders + rejectedOrders + cancelledOrders + pendingOrders + confirmedOrders;
+
+    const precedingTotal =
+      (precedingCounts.completed || 0) +
+      (precedingCounts.rejected || 0) +
+      (precedingCounts.cancelled || 0) +
+      (precedingCounts.pending || 0) +
+      (precedingCounts.confirmed || 0);
+
+    const defaultPeak = points[0] || { label: 'N/A', total: 0 };
+    const peak = points.reduce((best, point) => (point.total > best.total ? point : best), defaultPeak);
 
     return {
       timeframe,
       summary: {
         totalOrders,
+        completedOrders,
+        rejectedOrders,
+        cancelledOrders,
         pendingOrders,
         confirmedOrders,
-        completedOrders,
-        fulfillmentRate: Number(((completedOrders / Math.max(confirmedOrders + completedOrders, 1)) * 100).toFixed(1)),
+        fulfillmentRate: totalOrders > 0 ? Number(((completedOrders / totalOrders) * 100).toFixed(1)) : 0,
+        rejectionRate: totalOrders > 0 ? Number(((rejectedOrders / totalOrders) * 100).toFixed(1)) : 0,
+        cancellationRate: totalOrders > 0 ? Number(((cancelledOrders / totalOrders) * 100).toFixed(1)) : 0,
         trendPercentage: Number((((totalOrders - precedingTotal) / Math.max(precedingTotal, 1)) * 100).toFixed(1)),
         peakPeriod: { label: peak.label, count: peak.total },
       },

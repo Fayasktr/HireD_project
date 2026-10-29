@@ -4,22 +4,26 @@ import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
 import 'package:driver_app/features/onboardings/domain/entities/kerala_district.dart';
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_operating_location_usecase.dart';
+import 'package:driver_app/features/onboardings/presentation/content/onboarding_steps.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/document_onboarding_flow.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/district_picker_sheet.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_step_app_bar.dart';
+import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_step_progress.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/operating_location_body.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:driver_app/shared/widgets/step_progress_bar.dart';
 import 'package:flutter/material.dart';
 
-/// Operating location (A3) — Step 3 of driver onboarding.
+/// Legacy operating-location-only screen (not in the live flow).
+///
+/// Vehicle details now owns office-zone selection. Kept for parity of cancel /
+/// step chrome if this route is opened from an old deep link.
 class OperatingLocationScreen extends StatefulWidget {
   const OperatingLocationScreen({
     super.key,
-    this.currentStep = 3,
-    this.totalSteps = AppDimensions.onboardingTotalSteps,
+    this.currentStep = OnboardingSteps.vehicleAndLocation,
+    this.totalSteps = OnboardingSteps.total,
   });
 
   final int currentStep;
@@ -36,9 +40,6 @@ class _OperatingLocationScreenState extends State<OperatingLocationScreen> {
   final _pincodeController = TextEditingController();
   final _localityController = TextEditingController();
   bool _isSaving = false;
-
-  double get _progress =>
-      widget.currentStep.clamp(1, widget.totalSteps) / widget.totalSteps;
 
   bool get _canContinue =>
       !_isSaving &&
@@ -114,8 +115,10 @@ class _OperatingLocationScreenState extends State<OperatingLocationScreen> {
       ),
       body: Column(
         children: [
-          const SizedBox(height: AppDimensions.space8),
-          StepProgressBar(progress: _progress),
+          OnboardingStepProgress(
+            currentStep: widget.currentStep,
+            totalSteps: widget.totalSteps,
+          ),
           Expanded(
             child: OperatingLocationBody(
               district: _district,

@@ -1,5 +1,4 @@
 import 'package:driver_app/config/theme/app_colors.dart';
-import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/onboardings/data/datasources/office_zones_datasource.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
@@ -10,15 +9,16 @@ import 'package:driver_app/features/onboardings/domain/entities/operating_locati
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_operating_location_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_vehicle_details_usecase.dart';
+import 'package:driver_app/features/onboardings/presentation/content/onboarding_steps.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/document_onboarding_flow.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/profile_picture_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/office_zone_picker_sheet.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_step_app_bar.dart';
+import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_step_progress.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/vehicle_details_body.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:driver_app/shared/widgets/step_progress_bar.dart';
 import 'package:flutter/material.dart';
 
 /// Operating location + multi-select vehicle capabilities (onboarding).
@@ -29,8 +29,8 @@ import 'package:flutter/material.dart';
 class VehicleDetailsScreen extends StatefulWidget {
   const VehicleDetailsScreen({
     super.key,
-    this.currentStep = 3,
-    this.totalSteps = AppDimensions.onboardingTotalSteps,
+    this.currentStep = OnboardingSteps.vehicleAndLocation,
+    this.totalSteps = OnboardingSteps.total,
     this.saveVehicleDetails,
     this.saveOperatingLocation,
     this.officeZonesDataSource,
@@ -70,9 +70,6 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
   bool _isSaving = false;
   bool _checkingProfileGate = true;
   bool _loadingZones = true;
-
-  double get _progress =>
-      widget.currentStep.clamp(1, widget.totalSteps) / widget.totalSteps;
 
   DriverVehicleCapabilities get _capabilities => DriverVehicleCapabilities(
         vehicleTypes: Set.unmodifiable(_vehicleTypes),
@@ -251,8 +248,10 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
       ),
       body: Column(
         children: [
-          const SizedBox(height: AppDimensions.space8),
-          StepProgressBar(progress: _progress),
+          OnboardingStepProgress(
+            currentStep: widget.currentStep,
+            totalSteps: widget.totalSteps,
+          ),
           Expanded(
             child: VehicleDetailsBody(
               selectedZone: _selectedZone,

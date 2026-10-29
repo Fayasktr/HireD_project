@@ -70,7 +70,7 @@ Returned by list, start, and close.
 |---|---|
 | `scheduledLabel` | Format from `scheduledAt` in device local time |
 | `isToday` | Compare `scheduledAt` (local day) to today |
-| `startLocked` | App disables Start from `scheduledAt` rules; **server must still reject** early starts |
+| `startLocked` | App derives Start lock from `scheduledAt`: unlocked **1 hour before** schedule; **server must still reject** early starts |
 | `contactCompanyLabel` | App can show `company` (e.g. “On-site contact · {company}”) |
 
 ---

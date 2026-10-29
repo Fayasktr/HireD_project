@@ -71,6 +71,10 @@ describe('Operations Dashboard & Executive Analytics Suite', () => {
     expect(within(screen.getByTestId('stat-card-total-companies')).getByText('Total Companies')).toBeInTheDocument()
     expect(within(screen.getByTestId('stat-card-active-drivers')).getByText('Active Fleet Drivers')).toBeInTheDocument()
 
+    // Compact stat cards match concern handling desk sizing and omit Quick View label
+    expect(screen.getByTestId('stat-card-total-orders')).toHaveClass('p-4')
+    expect(screen.queryByText(/quick view/i)).not.toBeInTheDocument()
+
     // Secondary metrics
     expect(screen.getByText('Order Fulfillment')).toBeInTheDocument()
     expect(screen.getByText('Active Trips')).toBeInTheDocument()

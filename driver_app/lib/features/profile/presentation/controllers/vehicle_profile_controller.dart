@@ -21,8 +21,11 @@ class VehicleProfileController extends ChangeNotifier {
     required GetDriverVehicleCapabilities getVehicleCapabilities,
     required UpdateDriverVehicleCapabilities updateVehicleCapabilities,
     OfficeZonesDataSource? officeZonesDataSource,
+    // ignore: prefer_initializing_formals
   })  : _getVehicleProfile = getVehicleProfile,
+        // ignore: prefer_initializing_formals
         _getVehicleCapabilities = getVehicleCapabilities,
+        // ignore: prefer_initializing_formals
         _updateVehicleCapabilities = updateVehicleCapabilities,
         _officeZonesDataSource =
             officeZonesDataSource ?? MockOfficeZonesDataSource();

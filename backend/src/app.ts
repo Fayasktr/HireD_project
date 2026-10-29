@@ -106,6 +106,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   const adminOrdersModule =
     customModules.customAdminOrdersModule ?? createAdminOrdersModule();
   app.use('/api/v1/admin/orders', adminOrdersModule.router);
+  app.use('/api/v1/admin/dashboard', adminOrdersModule.dashboardRouter);
 
   const adminDriversModule =
     customModules.customAdminDriversModule ?? createAdminDriversModule();

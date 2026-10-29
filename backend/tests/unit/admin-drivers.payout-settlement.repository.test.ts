@@ -12,6 +12,8 @@ function setup() {
   const batch = { id: 'batch', ...input, items: [], tripCommercials: [] };
   const entries = new Map<string, any>();
   const tx = {
+    driverMonthlyPayout: { findMany: vi.fn().mockResolvedValue([]) },
+    trip: { findFirst: vi.fn().mockResolvedValue(null) },
     financialTransaction: {
       createMany: vi.fn(async ({ data }: any) => {
         for (const entry of data) if (!entries.has(entry.idempotencyKey)) entries.set(entry.idempotencyKey, entry);
@@ -38,6 +40,13 @@ function setup() {
 }
 
 describe('Payout settlement persistence', () => {
+  it('blocks held periods even when discovery occurred before the hold', async () => {
+    const { repository, tx, input } = setup();
+    tx.driverMonthlyPayout.findMany.mockResolvedValue([{driverId:'driver',month:'2026-01'}] as any);
+    tx.trip.findFirst.mockResolvedValue({id:'trip'} as any);
+    await expect(repository.createPayoutBatch(input)).rejects.toThrow('on hold');
+    expect(tx.driverPayoutBatch.create).not.toHaveBeenCalled();
+  });
   it('records a batch and claims pending earnings in a serializable transaction', async () => {
     const { repository, prisma, tx, input } = setup();
     expect((await repository.createPayoutBatch(input)).id).toBe('batch');

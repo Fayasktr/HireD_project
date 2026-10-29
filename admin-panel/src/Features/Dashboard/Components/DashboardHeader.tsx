@@ -23,7 +23,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   isRefreshing = false,
 }) => {
   return (
-    <div className="flex flex-col md:flex-row md:items-center justify-end gap-4 pb-6 border-b border-border">
+    <div className="flex flex-col md:flex-row md:items-center justify-end gap-4">
       {/* Filter Controls Bar */}
       <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full justify-between md:justify-end">
         {/* Time Filter Segmented Switch */}

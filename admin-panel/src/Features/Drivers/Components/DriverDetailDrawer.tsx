@@ -70,15 +70,29 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
 
       {/* Drawer */}
       <aside
-        className="fixed top-0 right-0 bottom-0 w-full max-w-2xl bg-surface border-l border-border z-50 flex flex-col shadow-2xl animate-in slide-in-from-right duration-200"
+        className="fixed top-0 right-0 bottom-0 w-full max-w-lg bg-surface border-l border-border z-50 flex flex-col shadow-2xl animate-in slide-in-from-right duration-200"
         aria-modal="true"
         role="dialog"
       >
         {/* Header */}
         <div className="p-4 sm:p-6 border-b border-border flex items-start justify-between bg-surface shrink-0">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-primary text-white font-bold text-base flex items-center justify-center shadow-xs">
-              {initials}
+            <div className="relative w-12 h-12 rounded-2xl overflow-hidden bg-primary text-white font-bold text-base flex items-center justify-center shadow-xs shrink-0">
+              {driver.profileImageUrl ? (
+                <img
+                  src={driver.profileImageUrl}
+                  alt={displayName}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none'
+                    const fallback = e.currentTarget.parentElement?.querySelector('.driver-detail-fallback') as HTMLElement | null
+                    if (fallback) fallback.classList.remove('hidden')
+                  }}
+                />
+              ) : null}
+              <span className={`driver-detail-fallback ${driver.profileImageUrl ? 'hidden' : 'block'}`}>
+                {initials}
+              </span>
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -303,7 +317,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                   Verified KYC Document Compliance
                 </h3>
                 <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                  {driver.documents?.length || 0}/6 Verified
+                  {driver.documents?.length || 0}/7 Verified
                 </span>
               </div>
 

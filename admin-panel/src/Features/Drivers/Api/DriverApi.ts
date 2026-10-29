@@ -32,11 +32,19 @@ export function normalizeDriver(raw: unknown): Driver {
     (typeof r.driverCode === 'string' && r.driverCode.trim()) ||
     'Driver'
 
+  const profileImageUrl =
+    (typeof r.profileImageUrl === 'string' && r.profileImageUrl.trim()) ||
+    (typeof r.avatar === 'string' && r.avatar.trim()) ||
+    (typeof r.avatarUrl === 'string' && r.avatarUrl.trim()) ||
+    (typeof r.imageUrl === 'string' && r.imageUrl.trim()) ||
+    null
+
   return {
     ...r,
     fullName,
     driverCode: (typeof r.driverCode === 'string' && r.driverCode) || 'DRV',
     status: (r.status as Driver['status']) || 'PENDING_REVIEW',
+    profileImageUrl,
   } as Driver
 }
 
@@ -47,6 +55,8 @@ export const driverApi = {
       const data = res.data?.data || res.data
       const rawDrivers = data?.items || data?.drivers || (Array.isArray(data) ? data : [])
       const items = rawDrivers.map(normalizeDriver)
+      const rawSummary = (data?.summary || {}) as Record<string, unknown>
+
       return {
         items,
         pagination: data?.pagination || {
@@ -56,6 +66,7 @@ export const driverApi = {
           totalPages: data?.totalPages ?? 1,
         },
         summary: {
+          ...rawSummary,
           totalDrivers:
             typeof data?.summary?.totalDrivers === 'number'
               ? data.summary.totalDrivers
@@ -87,7 +98,21 @@ export const driverApi = {
               ? data.summary.pendingReview
               : typeof data?.summary?.inReview === 'number'
               ? data.summary.inReview
+              : typeof data?.summary?.pending_verification === 'number'
+              ? data.summary.pending_verification
               : items.filter((d: Driver) => d.status === 'PENDING_REVIEW' || d.status === 'PENDING_ONBOARDING').length,
+          pending_verification:
+            typeof rawSummary.pending_verification === 'number'
+              ? (rawSummary.pending_verification as number)
+              : undefined,
+          on_boardings:
+            typeof rawSummary.on_boardings === 'number'
+              ? (rawSummary.on_boardings as number)
+              : undefined,
+          're-uploads':
+            typeof rawSummary['re-uploads'] === 'number'
+              ? (rawSummary['re-uploads'] as number)
+              : undefined,
         },
       }
     } catch (err) {
@@ -103,6 +128,53 @@ export const driverApi = {
       const data = res.data?.data || res.data
       const rawDrivers = data?.items || data?.drivers || (Array.isArray(data) ? data : [])
       const items = rawDrivers.map(normalizeDriver)
+      const rawSummary = (data?.summary || {}) as Record<string, unknown>
+
+      const pendingVerification =
+        typeof rawSummary.pending_verification === 'number'
+          ? (rawSummary.pending_verification as number)
+          : typeof rawSummary.totalVerificationPending === 'number'
+          ? (rawSummary.totalVerificationPending as number)
+          : typeof rawSummary.pendingReview === 'number'
+          ? (rawSummary.pendingReview as number)
+          : items.filter((d: Driver) => d.status === 'PENDING_REVIEW').length
+
+      const onBoardings =
+        typeof rawSummary.on_boardings === 'number'
+          ? (rawSummary.on_boardings as number)
+          : typeof rawSummary.newOnboardings === 'number'
+          ? (rawSummary.newOnboardings as number)
+          : typeof rawSummary.pendingOnboarding === 'number'
+          ? (rawSummary.pendingOnboarding as number)
+          : typeof rawSummary.totalOnboarding === 'number'
+          ? (rawSummary.totalOnboarding as number)
+          : items.filter((d: Driver) => d.status === 'PENDING_ONBOARDING').length
+
+      const reUploads =
+        typeof rawSummary['re-uploads'] === 'number'
+          ? (rawSummary['re-uploads'] as number)
+          : typeof rawSummary['re_uploads'] === 'number'
+          ? (rawSummary['re_uploads'] as number)
+          : typeof rawSummary.reuploads === 'number'
+          ? (rawSummary.reuploads as number)
+          : typeof rawSummary.reuploadPending === 'number'
+          ? (rawSummary.reuploadPending as number)
+          : typeof rawSummary.correctionsNeeded === 'number'
+          ? (rawSummary.correctionsNeeded as number)
+          : items.filter((d: Driver) =>
+              d.documents?.some((doc) => doc.status === 'REJECTED')
+            ).length
+
+      const totalOnboarding =
+        typeof rawSummary.totalOnboarding === 'number'
+          ? (rawSummary.totalOnboarding as number)
+          : onBoardings
+
+      const activatedCount =
+        typeof rawSummary.activatedCount === 'number'
+          ? (rawSummary.activatedCount as number)
+          : items.filter((d: Driver) => d.status === 'ACTIVE').length
+
       return {
         items,
         pagination: data?.pagination || {
@@ -112,28 +184,18 @@ export const driverApi = {
           totalPages: data?.totalPages ?? 1,
         },
         summary: {
-          totalOnboarding:
-            typeof data?.summary?.totalOnboarding === 'number'
-              ? data.summary.totalOnboarding
-              : items.length,
-          pendingReview:
-            typeof data?.summary?.pendingReview === 'number'
-              ? data.summary.pendingReview
-              : items.filter((d: Driver) => d.status === 'PENDING_REVIEW').length,
-          pendingOnboarding:
-            typeof data?.summary?.pendingOnboarding === 'number'
-              ? data.summary.pendingOnboarding
-              : items.filter((d: Driver) => d.status === 'PENDING_ONBOARDING').length,
-          correctionsNeeded:
-            typeof data?.summary?.correctionsNeeded === 'number'
-              ? data.summary.correctionsNeeded
-              : items.filter((d: Driver) =>
-                  d.documents?.some((doc) => doc.status === 'REJECTED')
-                ).length,
-          activatedCount:
-            typeof data?.summary?.activatedCount === 'number'
-              ? data.summary.activatedCount
-              : items.filter((d: Driver) => d.status === 'ACTIVE').length,
+          ...rawSummary,
+          totalOnboarding,
+          pendingReview: pendingVerification,
+          pendingOnboarding: onBoardings,
+          correctionsNeeded: reUploads,
+          activatedCount,
+          totalVerificationPending: pendingVerification,
+          newOnboardings: onBoardings,
+          reuploadPending: reUploads,
+          pending_verification: pendingVerification,
+          on_boardings: onBoardings,
+          're-uploads': reUploads,
         },
       }
     } catch (err) {
@@ -246,7 +308,20 @@ export const driverApi = {
   getOnboardingDocuments: async (driverId: string): Promise<DriverOnboardingDocumentsResponse> => {
     try {
       const res = await httpClient.get(DRIVER_ENDPOINTS.DOCUMENTS(driverId))
-      return res.data?.data || res.data
+      const raw = res.data?.data || res.data
+      const profileImageUrl =
+        (typeof raw?.profileImageUrl === 'string' && raw.profileImageUrl.trim()) ||
+        (typeof raw?.driver?.profileImageUrl === 'string' && raw.driver.profileImageUrl.trim()) ||
+        null
+      const driver = raw?.driver ? normalizeDriver(raw.driver) : undefined
+      if (driver && profileImageUrl && !driver.profileImageUrl) {
+        driver.profileImageUrl = profileImageUrl
+      }
+      return {
+        ...raw,
+        profileImageUrl,
+        driver: driver || (raw?.driver ? normalizeDriver(raw.driver) : undefined),
+      }
     } catch (err) {
       throw toApiError(err)
     }
@@ -275,8 +350,32 @@ export const driverApi = {
 
   submitBatchReview: async (payload: BatchReviewSubmitInput): Promise<BatchReviewResponse> => {
     try {
-      const res = await httpClient.post(DRIVER_ENDPOINTS.SUBMIT_REVIEW(payload.driverId), payload)
-      return res.data?.data || res.data
+      const { driverId, reviews, bankDocument, autoActivate = true } = payload
+      const body: Record<string, unknown> = {
+        autoActivate,
+        reviews,
+      }
+      if (bankDocument) {
+        body.bankDocument = {
+          status: bankDocument.status,
+          ...(bankDocument.rejectionReason ? { rejectionReason: bankDocument.rejectionReason } : {}),
+        }
+      }
+      const res = await httpClient.post(DRIVER_ENDPOINTS.SUBMIT_REVIEW(driverId), body)
+      const raw = res.data?.data || res.data
+      const profileImageUrl =
+        (typeof raw?.profileImageUrl === 'string' && raw.profileImageUrl.trim()) ||
+        (typeof raw?.driver?.profileImageUrl === 'string' && raw.driver.profileImageUrl.trim()) ||
+        null
+      const driver = raw?.driver ? normalizeDriver(raw.driver) : undefined
+      if (driver && profileImageUrl && !driver.profileImageUrl) {
+        driver.profileImageUrl = profileImageUrl
+      }
+      return {
+        ...raw,
+        profileImageUrl,
+        driver: driver || raw?.driver,
+      }
     } catch (err) {
       throw toApiError(err)
     }

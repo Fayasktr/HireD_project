@@ -509,11 +509,9 @@
   background-color: #FFFFFF;
   border: 1px solid #E2E8F0;
   border-radius: 14px;
-  padding: 18px 20px;
-  display: grid;
-  grid-template-columns: 190px minmax(0, 1fr) 290px;
-  gap: 20px;
-  align-items: start;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
   transition: all 0.18s ease-in-out;
   position: relative;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
@@ -524,13 +522,20 @@
   box-shadow: 0 6px 20px rgba(15, 23, 42, 0.07);
 }
 
-/* Card Column 1: Meta & Timings */
-.card-meta-col {
+/* Card Top Header: Ref code & meta on left, Scheduled timing & Status badge on right */
+.card-top-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.card-header-left {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  border-right: 1px dashed #E2E8F0;
-  padding-right: 16px;
+  gap: 3px;
+  min-width: 0;
 }
 
 .card-ref-row {
@@ -556,10 +561,25 @@
   letter-spacing: 0.03em;
 }
 
+.card-submitted-text {
+  font-size: 11px;
+  color: #94A3B8;
+  font-weight: 500;
+}
+
+.card-header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
 .card-timing-block {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
+  text-align: right;
 }
 
 .card-timing-label {
@@ -571,9 +591,47 @@
 }
 
 .card-timing-val {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   color: #0F172A;
+}
+
+.card-status-badge-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+/* Divider separating Top Header and Body */
+.card-divider {
+  height: 0;
+  border-top: 1px dashed #E2E8F0;
+  margin: 12px 0 14px 0;
+}
+
+/* Card Body Content Layout: Journey on left, Vehicle/Driver & Actions on right */
+.card-body-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 320px);
+  gap: 24px;
+  align-items: center;
+}
+
+.card-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  justify-content: center;
+}
+
+/* Legacy Card Column 1: Meta & Timings */
+.card-meta-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-right: 1px dashed #E2E8F0;
+  padding-right: 16px;
 }
 
 .timing-pill-badge {
@@ -1612,17 +1670,32 @@
 }
 
 /* Responsive adjustments */
-@media (max-width: 1024px) {
-  .requests-cards-stack .request-card {
+@media (max-width: 860px) {
+  .card-body-content {
     grid-template-columns: 1fr;
     gap: 16px;
   }
+}
 
-  .card-meta-col {
-    border-right: none;
-    border-bottom: 1px dashed #E2E8F0;
-    padding-right: 0;
-    padding-bottom: 12px;
+@media (max-width: 580px) {
+  .card-top-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .card-header-right {
+    width: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+  }
+
+  .card-timing-block {
+    text-align: left;
+  }
+
+  .card-status-badge-wrap {
+    align-items: flex-end;
   }
 }
 

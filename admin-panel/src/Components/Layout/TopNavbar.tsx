@@ -7,17 +7,6 @@ import {
   LogOut,
   ChevronDown,
   Clock,
-  ShieldCheck,
-  Building2,
-  Inbox,
-  LayoutDashboard,
-  ShieldAlert,
-  Truck,
-  Users,
-  UserPlus,
-  CreditCard,
-  BarChart3,
-  FileText,
   Menu,
 } from 'lucide-react'
 import type { AuthAdmin } from '@/Features/Auth/Types'
@@ -73,46 +62,45 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const getPageInfo = () => {
+  const getPageTitle = (): string => {
     const p = location.pathname
     if (p.startsWith('/trips/live') || p.startsWith('/live-monitor')) {
-      return { title: 'Concern Handling Desk', icon: ShieldAlert }
+      return 'Concern Handling Desk'
     }
     if (p.startsWith('/orders')) {
-      return { title: 'Orders Inbox', icon: Inbox }
+      return 'Orders Inbox'
     }
     if (p.startsWith('/trips')) {
-      return { title: 'Trips Management', icon: Truck }
+      return 'Trips Management'
     }
     if (p.startsWith('/driver-onboarding')) {
-      return { title: 'Driver Onboarding Desk', icon: UserPlus }
+      return 'Driver Onboarding Desk'
     }
     if (p.startsWith('/drivers')) {
-      return { title: 'Driver Fleet Directory', icon: Users }
+      return 'Driver Fleet Directory'
     }
     if (p.startsWith('/companies') || p.startsWith('/b2b-accounts')) {
-      return { title: 'Companies', icon: Building2 }
+      return 'Companies'
     }
     if (p.startsWith('/admin-management') || p.startsWith('/admins')) {
-      return { title: 'Admin Management', icon: ShieldCheck }
+      return 'Admin Management'
     }
     if (p.startsWith('/payroll')) {
-      return { title: 'Commercial Payroll & Driver Settlement Desk', icon: CreditCard }
+      return 'Commercial Payroll & Driver Settlement Desk'
     }
     if (p.startsWith('/invoices')) {
-      return { title: 'Invoices & Statements Desk', icon: FileText }
+      return 'Invoices & Statements Desk'
     }
     if (p.startsWith('/profile')) {
-      return { title: 'Super Admin Profile', icon: User }
+      return 'Super Admin Profile'
     }
     if (p.startsWith('/reports')) {
-      return { title: 'Operational Reports & Analytics', icon: BarChart3 }
+      return 'Operational Reports & Analytics'
     }
-    return { title: 'Dashboard', icon: LayoutDashboard }
+    return 'Dashboard'
   }
 
-  const pageInfo = getPageInfo()
-  const PageIcon = pageInfo.icon
+  const pageTitle = getPageTitle()
 
   const markAllAsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
@@ -140,11 +128,8 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         >
           <Menu className="w-5 h-5" />
         </button>
-        <div className="w-8 h-8 rounded-lg bg-surface-muted flex items-center justify-center text-foreground border border-border shrink-0">
-          <PageIcon className="w-4 h-4 text-primary" />
-        </div>
-        <h1 className="font-bold text-xs sm:text-sm text-foreground truncate max-w-[140px] xs:max-w-[200px] sm:max-w-xs md:max-w-md lg:max-w-none">
-          {pageInfo.title}
+        <h1 className="font-bold text-xs sm:text-sm text-foreground truncate max-w-[160px] xs:max-w-[220px] sm:max-w-xs md:max-w-md lg:max-w-none">
+          {pageTitle}
         </h1>
       </div>
 

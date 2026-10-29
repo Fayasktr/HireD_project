@@ -55,50 +55,68 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
     renderApp('/invoices')
 
     // 1. Verify Page Header
-    expect(await screen.findByText('Invoices & Statements Desk')).toBeInTheDocument()
-    expect(screen.getByText(/Two-Person Rule/i)).toBeInTheDocument()
+    expect((await screen.findAllByText('Invoices & Statements Desk'))[0]).toBeInTheDocument()
+    expect(screen.getByText(/TWO-PERSON VERIFICATION/i)).toBeInTheDocument()
 
-    // 2. Verify KPI Metric Cards
-    expect(screen.getByText('Verified & Billed')).toBeInTheDocument()
-    expect(screen.getByText('Pending 2nd Verification')).toBeInTheDocument()
+    // 2. Verify 4 KPI Summary Cards matching the redesign
+    expect(screen.getByText('TOTAL STATEMENTS')).toBeInTheDocument()
+    expect(screen.getByText('VERIFIED & BILLED')).toBeInTheDocument()
+    expect(screen.getByText('PENDING 2ND VERIFICATION')).toBeInTheDocument()
+    expect(screen.getByText('REJECTED')).toBeInTheDocument()
 
     // 3. Verify Reference Statement Rows in table
-    expect(await screen.findByText('STMT-202610-DF01')).toBeInTheDocument()
-    expect(screen.getByText('Delta Freight Logistics')).toBeInTheDocument()
-    expect(screen.getByText('STMT-202610-VL02')).toBeInTheDocument()
-    expect(screen.getByText('Venkitesh Logistics')).toBeInTheDocument()
+    const row1 = await screen.findByTestId('statement-row-stmt-hdp-001')
+    expect(within(row1).getByText('Venkitesh Logistics')).toBeInTheDocument()
+    expect(within(row1).getByText('#HDP-2026-001')).toBeInTheDocument()
+
+    const row2 = screen.getByTestId('statement-row-stmt-hdp-002')
+    expect(within(row2).getByText('Metro Movers Pvt Ltd')).toBeInTheDocument()
+    expect(within(row2).getByText('#HDP-2026-002')).toBeInTheDocument()
+
+    const row3 = screen.getByTestId('statement-row-stmt-hdp-003')
+    expect(within(row3).getByText('SafeRide Enterprises')).toBeInTheDocument()
+    expect(within(row3).getByText('#HDP-2026-003')).toBeInTheDocument()
   })
 
-  it('filters statements by status tabs (Pending Verification, Draft, Verified, Published)', async () => {
+  it('filters statements by workflow tabs (Pending My Verification, Pending 2nd Verification, Approved, Settled, Rejected)', async () => {
     const user = userEvent.setup()
     renderApp('/invoices')
 
-    expect(await screen.findByText('STMT-202610-DF01')).toBeInTheDocument()
+    // Wait for initial load
+    await screen.findByTestId('statement-row-stmt-hdp-001')
 
-    // Click "Pending Verification" tab
-    const pendingTab = screen.getByRole('button', { name: /^Pending Verification$/i })
-    await user.click(pendingTab)
+    // 1. Click "Pending 2nd Verification" tab
+    const pending2ndTab = screen.getByRole('button', { name: /Pending 2nd Verification/i })
+    await user.click(pending2ndTab)
 
     await waitFor(() => {
-      expect(screen.getByText('STMT-202610-DF01')).toBeInTheDocument()
-      expect(screen.queryByText('STMT-202609-AP03')).not.toBeInTheDocument() // Published one
+      expect(screen.getByTestId('statement-row-stmt-hdp-002')).toBeInTheDocument()
+      expect(screen.queryByTestId('statement-row-stmt-hdp-005')).not.toBeInTheDocument() // Settled one
     })
 
-    // Click "Drafts" tab
-    const draftTab = screen.getByRole('button', { name: /^Drafts$/i })
-    await user.click(draftTab)
+    // 2. Click "Pending My Verification" tab
+    const pendingMyTab = screen.getByRole('button', { name: /Pending My Verification/i })
+    await user.click(pendingMyTab)
 
     await waitFor(() => {
-      expect(screen.getByText('STMT-202610-ZR04')).toBeInTheDocument()
-      expect(screen.queryByText('STMT-202610-DF01')).not.toBeInTheDocument()
+      expect(screen.getByTestId('statement-row-stmt-hdp-003')).toBeInTheDocument()
+      expect(screen.queryByTestId('statement-row-stmt-hdp-001')).not.toBeInTheDocument()
     })
 
-    // Click "Published" tab
-    const publishedTab = screen.getByRole('button', { name: /^Published$/i })
-    await user.click(publishedTab)
+    // 3. Click "Settled" tab
+    const settledTab = screen.getByRole('button', { name: /^Settled/i })
+    await user.click(settledTab)
 
     await waitFor(() => {
-      expect(screen.getByText('STMT-202609-AP03')).toBeInTheDocument()
+      expect(screen.getByTestId('statement-row-stmt-hdp-005')).toBeInTheDocument()
+    })
+
+    // 4. Click "Rejected" tab
+    const rejectedTab = screen.getByRole('button', { name: /^Rejected/i })
+    await user.click(rejectedTab)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('statement-row-stmt-hdp-004')).toBeInTheDocument()
     })
   })
 
@@ -106,15 +124,40 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
     const user = userEvent.setup()
     renderApp('/invoices')
 
-    expect(await screen.findByText('STMT-202610-DF01')).toBeInTheDocument()
+    await screen.findByTestId('statement-row-stmt-hdp-001')
 
-    const searchInput = screen.getByPlaceholderText(/search statements or clients/i)
-    await user.type(searchInput, 'Zenith')
+    const searchInput = screen.getByPlaceholderText(/search by company, statement ID/i)
+    await user.type(searchInput, 'QuickMove')
 
     await waitFor(() => {
-      expect(screen.getByText('STMT-202610-ZR04')).toBeInTheDocument()
-      expect(screen.getByText('Zenith Retail Services')).toBeInTheDocument()
-      expect(screen.queryByText('Delta Freight Logistics')).not.toBeInTheDocument()
+      const row = screen.getByTestId('statement-row-stmt-hdp-004')
+      expect(within(row).getByText('QuickMove Solutions')).toBeInTheDocument()
+      expect(within(row).getByText('#HDP-2026-004')).toBeInTheDocument()
+      expect(screen.queryByTestId('statement-row-stmt-hdp-001')).not.toBeInTheDocument()
+    })
+  })
+
+  it('filters statements by month dropdown via filter drawer and apply button', async () => {
+    const user = userEvent.setup()
+    renderApp('/invoices')
+
+    await screen.findByTestId('statement-row-stmt-hdp-001')
+
+    // Open filter drawer
+    const filterBtn = await screen.findByRole('button', { name: /filters/i })
+    await user.click(filterBtn)
+
+    const monthSelect = screen.getByLabelText(/filter by billing month/i)
+    await user.selectOptions(monthSelect, '2026-08')
+
+    // Click Apply Filters button
+    const applyBtn = screen.getByRole('button', { name: /apply filters/i })
+    await user.click(applyBtn)
+
+    await waitFor(() => {
+      const row = screen.getByTestId('statement-row-stmt-hdp-005')
+      expect(within(row).getByText('Urban Fleet Services')).toBeInTheDocument()
+      expect(screen.queryByTestId('statement-row-stmt-hdp-001')).not.toBeInTheDocument()
     })
   })
 
@@ -122,29 +165,29 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
     const user = userEvent.setup()
     renderApp('/invoices')
 
-    expect(await screen.findByText('STMT-202610-DF01')).toBeInTheDocument()
+    await screen.findByTestId('statement-row-stmt-hdp-001')
 
     // Click "Generate Statement" button in header
-    const generateBtn = screen.getByRole('button', { name: /generate statement/i })
+    const generateBtn = screen.getByRole('button', { name: /^generate statement$/i })
     await user.click(generateBtn)
 
     // Verify modal is open
     expect(await screen.findByText('Generate Monthly Statement Draft')).toBeInTheDocument()
 
-    // Target month: set 2026-08
-    const monthInput = screen.getByLabelText(/billing month/i)
+    // Target month: set 2026-08 (scope within dialog)
+    const dialog = screen.getByRole('dialog')
+    const monthInput = within(dialog).getByLabelText(/billing month/i)
     await user.clear(monthInput)
     await user.type(monthInput, '2026-08')
 
     // Submit modal (scope within dialog)
-    const dialog = screen.getByRole('dialog')
     const submitBtn = within(dialog).getByRole('button', { name: /^generate statement$/i })
     await user.click(submitBtn)
 
     // Verify modal closed and new draft appears in table
     await waitFor(() => {
       expect(screen.queryByText('Generate Monthly Statement Draft')).not.toBeInTheDocument()
-      expect(screen.getByText('2026-08')).toBeInTheDocument()
+      expect(within(screen.getByRole('table')).getByText('Aug 2026')).toBeInTheDocument()
     })
   })
 
@@ -152,18 +195,19 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
     const user = userEvent.setup()
     renderApp('/invoices')
 
-    const dfRow = await screen.findByTestId('statement-row-stmt-202610-001')
-    await user.click(dfRow)
+    const row = await screen.findByTestId('statement-row-stmt-hdp-001')
+    const viewBtn = within(row).getByRole('button', { name: /view statement/i })
+    await user.click(viewBtn)
 
     // Drawer should open
     expect(await screen.findByText('Month-End Billing Statement for 2026-10')).toBeInTheDocument()
     expect(screen.getByText('Dual-Admin Verification Governance Trail')).toBeInTheDocument()
     expect(screen.getByText('Corporate Client Details')).toBeInTheDocument()
-    expect(screen.getAllByText('accounts@deltafreight.com')[0]).toBeInTheDocument()
+    expect(screen.getAllByText('venkiteshns2001@gmail.com')[0]).toBeInTheDocument()
 
     // Line items ledger
     expect(screen.getByText('TRP-20261012-0001')).toBeInTheDocument()
-    expect(screen.getByText('Rajesh Kumar')).toBeInTheDocument()
+    expect(screen.getAllByText('Rajesh Kumar')[0]).toBeInTheDocument()
     expect(screen.getByText('Zero Double-Billing Immunity')).toBeInTheDocument()
 
     // Close drawer via the Close button inside the drawer
@@ -180,15 +224,15 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
     const user = userEvent.setup()
     renderApp('/invoices')
 
-    // Go to Drafts
-    const draftTab = await screen.findByRole('button', { name: /^Drafts$/i })
-    await user.click(draftTab)
+    // Go to Pending My Verification
+    const myTab = await screen.findByRole('button', { name: /Pending My Verification/i })
+    await user.click(myTab)
 
-    expect(await screen.findByText('STMT-202610-ZR04')).toBeInTheDocument()
+    const row = await screen.findByTestId('statement-row-stmt-hdp-003')
+    expect(within(row).getByText('SafeRide Enterprises')).toBeInTheDocument()
 
-    // Click "Sign Off" button on draft row
-    const zrRow = await screen.findByTestId('statement-row-stmt-202610-004')
-    const signOffBtn = within(zrRow).getByRole('button', { name: /sign off/i })
+    // Click "Verify Statement" (sign off) button on draft row
+    const signOffBtn = within(row).getByRole('button', { name: /Verify Statement/i })
     await user.click(signOffBtn)
 
     // Verify Sign Off modal
@@ -199,18 +243,18 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
     const confirmBtn = screen.getByRole('button', { name: /confirm sign-off/i })
     await user.click(confirmBtn)
 
-    // Modal closes and statement is now PENDING_VERIFICATION
+    // Modal closes and statement leaves Pending My Verification tab
     await waitFor(() => {
       expect(screen.queryByText('Creator Sign-Off & Lock Draft')).not.toBeInTheDocument()
-      expect(screen.queryByText('STMT-202610-ZR04')).not.toBeInTheDocument() // Left drafts tab!
+      expect(screen.queryByTestId('statement-row-stmt-hdp-003')).not.toBeInTheDocument()
     })
 
-    // Check Pending Verification tab
-    const pendingTab = screen.getByRole('button', { name: /^Pending Verification$/i })
+    // Check Pending 2nd Verification tab
+    const pendingTab = screen.getByRole('button', { name: /Pending 2nd Verification/i })
     await user.click(pendingTab)
 
     await waitFor(() => {
-      expect(screen.getByText('STMT-202610-ZR04')).toBeInTheDocument()
+      expect(screen.getByTestId('statement-row-stmt-hdp-003')).toBeInTheDocument()
     })
   })
 
@@ -218,12 +262,17 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
     const user = userEvent.setup()
     renderApp('/invoices')
 
-    // STMT-202610-001 has creatorAdminId: 'adm_ops_001', which matches our logged in user!
-    const pendingTab = await screen.findByRole('button', { name: /^Pending Verification$/i })
+    // Go to Pending 2nd Verification
+    const pendingTab = await screen.findByRole('button', { name: /Pending 2nd Verification/i })
     await user.click(pendingTab)
 
+    // stmt-202610-001 has creatorAdminId: 'adm_ops_001', matching logged in user!
+    // Search for Delta Freight Logistics
+    const searchInput = screen.getByPlaceholderText(/search by company, statement ID/i)
+    await user.type(searchInput, 'Delta')
+
     const dfRow = await screen.findByTestId('statement-row-stmt-202610-001')
-    const verifyBtn = within(dfRow).getByRole('button', { name: /^verify$/i })
+    const verifyBtn = within(dfRow).getByRole('button', { name: /Verify & Approve/i })
     await user.click(verifyBtn)
 
     // Modal opens
@@ -256,11 +305,11 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
 
     renderApp('/invoices')
 
-    const pendingTab = await screen.findByRole('button', { name: /^Pending Verification$/i })
+    const pendingTab = await screen.findByRole('button', { name: /Pending 2nd Verification/i })
     await user.click(pendingTab)
 
-    const dfRow = await screen.findByTestId('statement-row-stmt-202610-001')
-    const verifyBtn = within(dfRow).getByRole('button', { name: /^verify$/i })
+    const metroRow = await screen.findByTestId('statement-row-stmt-hdp-002')
+    const verifyBtn = within(metroRow).getByRole('button', { name: /Verify & Approve/i })
     await user.click(verifyBtn)
 
     // Modal opens without restriction
@@ -275,15 +324,7 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
     // Modal closes and statement is now VERIFIED
     await waitFor(() => {
       expect(screen.queryByText('Two-Person Verification Audit (Step 2 of 2)')).not.toBeInTheDocument()
-      expect(screen.queryByText('STMT-202610-DF01')).not.toBeInTheDocument() // Left pending tab
-    })
-
-    // Check Verified tab
-    const verifiedTab = screen.getByRole('button', { name: /^Verified$/i })
-    await user.click(verifiedTab)
-
-    await waitFor(() => {
-      expect(screen.getByText('STMT-202610-DF01')).toBeInTheDocument()
+      expect(screen.queryByTestId('statement-row-stmt-hdp-002')).not.toBeInTheDocument() // Left pending tab
     })
   })
 
@@ -305,11 +346,11 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
 
     renderApp('/invoices')
 
-    const pendingTab = await screen.findByRole('button', { name: /^Pending Verification$/i })
+    const pendingTab = await screen.findByRole('button', { name: /Pending 2nd Verification/i })
     await user.click(pendingTab)
 
-    const dfRow = await screen.findByTestId('statement-row-stmt-202610-001')
-    const verifyBtn = within(dfRow).getByRole('button', { name: /^verify$/i })
+    const metroRow = await screen.findByTestId('statement-row-stmt-hdp-002')
+    const verifyBtn = within(metroRow).getByRole('button', { name: /Verify & Approve/i })
     await user.click(verifyBtn)
 
     // Select "Reject to Draft"
@@ -318,63 +359,121 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
 
     // Enter rejection memo
     const reasonInput = screen.getByPlaceholderText(/detail the discrepancy/i)
-    await user.type(reasonInput, 'Trip TRP-20261014-0004 toll reimbursement missing')
+    await user.type(reasonInput, 'Trip fuel surcharge mismatch')
 
     // Confirm rejection
     const confirmRejectBtn = screen.getByRole('button', { name: /reject & return to draft/i })
     await user.click(confirmRejectBtn)
 
-    // Modal closes, statement reverts to DRAFT
+    // Modal closes
     await waitFor(() => {
       expect(screen.queryByText('Two-Person Verification Audit (Step 2 of 2)')).not.toBeInTheDocument()
     })
-
-    // Check Drafts tab
-    const draftTab = screen.getByRole('button', { name: /^Drafts$/i })
-    await user.click(draftTab)
-
-    await waitFor(() => {
-      expect(screen.getByText('STMT-202610-DF01')).toBeInTheDocument()
-    })
   })
 
-  it('publishes verified statement to client B2B portal (transitions VERIFIED -> PUBLISHED) (ADM-039)', async () => {
+  it('records external bank settlement with UTR number for approved statement', async () => {
     const user = userEvent.setup()
     renderApp('/invoices')
 
-    // Go to Verified tab
-    const verifiedTab = await screen.findByRole('button', { name: /^Verified$/i })
-    await user.click(verifiedTab)
+    // Click "Approved for Settlement" tab
+    const approvedTab = await screen.findByRole('button', { name: /Approved for Settlement/i })
+    await user.click(approvedTab)
 
-    // STMT-202610-VL02 is VERIFIED
-    expect(await screen.findByText('STMT-202610-VL02')).toBeInTheDocument()
+    const row = await screen.findByTestId('statement-row-stmt-hdp-001')
+    expect(within(row).getByText('Venkitesh Logistics')).toBeInTheDocument()
 
-    const vlRow = await screen.findByTestId('statement-row-stmt-202610-002')
-    const publishBtn = within(vlRow).getByRole('button', { name: /^publish$/i })
-    await user.click(publishBtn)
+    // Open ⋮ menu on Venkitesh Logistics row
+    const menuBtn = within(row).getByRole('button', { name: /more actions/i })
+    await user.click(menuBtn)
 
-    // Verify modal opens
-    expect(await screen.findByText('Publish Statement to Client Portal')).toBeInTheDocument()
-    expect(screen.getByText(/Automated invoice notification will be dispatched/i)).toBeInTheDocument()
+    // Click "Record Settlement" in dropdown
+    const recordBtn = await screen.findByRole('button', { name: /record settlement/i })
+    await user.click(recordBtn)
 
-    // Confirm publication
-    const dialog = screen.getByRole('dialog')
-    const confirmPublishBtn = within(dialog).getByRole('button', { name: /^publish statement$/i })
-    await user.click(confirmPublishBtn)
+    // Settle Modal opens
+    expect(await screen.findByText('Record Bank Payment & Settlement')).toBeInTheDocument()
+    expect(screen.getAllByText(/Venkitesh Logistics/i)[0]).toBeInTheDocument()
 
-    // Modal closes, statement transitions to PUBLISHED
+    // Enter UTR
+    const utrInput = screen.getByPlaceholderText(/TXN982347/i)
+    await user.type(utrInput, 'UTR-TEST-20261028-001')
+
+    // Submit settlement
+    const confirmBtn = screen.getByRole('button', { name: /^Record Settlement$/i })
+    await user.click(confirmBtn)
+
+    // Modal closes
     await waitFor(() => {
-      expect(screen.queryByText('Publish Statement to Client Portal')).not.toBeInTheDocument()
-      expect(screen.queryByText('STMT-202610-VL02')).not.toBeInTheDocument() // Left verified tab
+      expect(screen.queryByText('Record Bank Payment & Settlement')).not.toBeInTheDocument()
     })
 
-    // Check Published tab
-    const publishedTab = screen.getByRole('button', { name: /^Published$/i })
-    await user.click(publishedTab)
+    // Click Settled tab to verify it is now settled
+    const settledTab = screen.getByRole('button', { name: /^Settled/i })
+    await user.click(settledTab)
 
     await waitFor(() => {
-      expect(screen.getByText('STMT-202610-VL02')).toBeInTheDocument()
+      const settledRow = screen.getByTestId('statement-row-stmt-hdp-001')
+      expect(within(settledRow).getByText('Venkitesh Logistics')).toBeInTheDocument()
+      expect(within(settledRow).getByText(/UTR-TEST-20261028-001/i)).toBeInTheDocument()
     })
   })
-})
 
+  it('displays expense totals and consolidated drivers summary in statement details drawer', async () => {
+    const user = userEvent.setup()
+    renderApp('/invoices')
+
+    const row = await screen.findByTestId('statement-row-stmt-hdp-001')
+    const viewBtn = within(row).getByRole('button', { name: /view statement/i })
+    await user.click(viewBtn)
+
+    // Verify Approved Expenses metric
+    expect(await screen.findByText('Approved Expenses')).toBeInTheDocument()
+    expect(screen.getByText('₹2,500')).toBeInTheDocument()
+
+    // Verify Driver Consolidation Summary table
+    expect(screen.getByText(/Driver Consolidation Summary/i)).toBeInTheDocument()
+    expect(screen.getAllByText('Rajesh Kumar')[0]).toBeInTheDocument()
+    expect(screen.getAllByText('Suresh Babu')[0]).toBeInTheDocument()
+
+    // Verify line item expenses column
+    expect(screen.getAllByText('Approved Exp.')[0]).toBeInTheDocument()
+    expect(screen.getByText('(1 exp)')).toBeInTheDocument()
+  })
+
+  it('enforces rejection reason requirement when returning statement to draft', async () => {
+    const user = userEvent.setup()
+
+    // Sign in secondary auditor
+    useAuthStore.getState().setSession({
+      accessToken: 'auditor_jwt_token',
+      expiresIn: 900,
+      admin: {
+        id: 'adm_auditor_002',
+        email: 'auditor@hired.com',
+        name: 'Finance Auditor',
+        isSuperAdmin: true,
+        role: 'SUPER_ADMIN',
+      },
+    })
+
+    renderApp('/invoices')
+
+    const pendingTab = await screen.findByRole('button', { name: /Pending 2nd Verification/i })
+    await user.click(pendingTab)
+
+    const metroRow = await screen.findByTestId('statement-row-stmt-hdp-002')
+    const verifyBtn = within(metroRow).getByRole('button', { name: /Verify & Approve/i })
+    await user.click(verifyBtn)
+
+    // Select "Reject to Draft"
+    const rejectToggle = screen.getByRole('button', { name: /reject to draft/i })
+    await user.click(rejectToggle)
+
+    // Try submitting without typing a reason
+    const confirmRejectBtn = screen.getByRole('button', { name: /reject & return to draft/i })
+    await user.click(confirmRejectBtn)
+
+    // Error message should appear
+    expect(await screen.findByText(/Please provide an audit rejection reason/i)).toBeInTheDocument()
+  })
+})

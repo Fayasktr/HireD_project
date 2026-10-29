@@ -84,7 +84,7 @@ export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summar
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 min-[567px]:grid-cols-4 gap-2.5 sm:gap-3">
       {cards.map((card) => {
         const Icon = card.icon
         const style = colorStyles[card.color]
@@ -92,22 +92,22 @@ export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summar
         return (
           <div
             key={card.id}
-            className="p-5 rounded-2xl bg-surface border border-border shadow-2xs select-none"
+            className="p-2.5 sm:p-4 rounded-xl bg-surface border border-border shadow-2xs select-none flex flex-col justify-between"
           >
-            <div className="flex items-center justify-between">
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${style.iconBg} ${style.text}`}>
-                <Icon className="w-5 h-5" />
+            <div className="flex items-center justify-between gap-1.5">
+              <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0 ${style.iconBg} ${style.text}`}>
+                <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
-              <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${style.bg} ${style.text}`}>
+              <span className={`text-[9px] sm:text-[10px] font-semibold px-1.5 sm:px-2 py-0.5 rounded-full truncate shrink min-w-0 ${style.bg} ${style.text}`}>
                 {card.badge}
               </span>
             </div>
 
-            <div className="mt-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+            <div className="mt-2 sm:mt-2.5">
+              <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-text-muted truncate">
                 {card.label}
               </p>
-              <p className="text-2xl font-bold text-text mt-1">
+              <p className="text-lg sm:text-xl font-bold text-text mt-0.5">
                 {(card.count ?? 0).toLocaleString()}
               </p>
             </div>

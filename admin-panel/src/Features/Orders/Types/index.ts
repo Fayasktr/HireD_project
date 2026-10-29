@@ -1,4 +1,4 @@
-export type OrderStatus = 'DRAFT' | 'RECEIVED' | 'ACCEPTED' | 'ASSIGNED' | 'REJECTED' | 'CANCELLED'
+export type OrderStatus = 'DRAFT' | 'RECEIVED' | 'ACCEPTED' | 'ASSIGNED' | 'REJECTED' | 'CANCELLED' | 'COMPLETED'
 
 export type OrderSource = 'PHONE_WHATSAPP' | 'B2B_PORTAL'
 

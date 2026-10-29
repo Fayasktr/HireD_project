@@ -1235,12 +1235,35 @@ export const handlers = [
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
     const status = url.searchParams.get('status')?.toUpperCase().trim() || ''
+    const zone = url.searchParams.get('zone')?.toLowerCase().trim() || url.searchParams.get('district')?.toLowerCase().trim() || ''
     const page = parseInt(url.searchParams.get('page') || '1', 10)
     const limit = parseInt(url.searchParams.get('limit') || '10', 10)
 
     let filtered = [...inMemoryOnboardingDrivers]
     if (status && status !== 'ALL') {
-      filtered = filtered.filter((d) => d.status === status)
+      if (status === 'CORRECTIONS') {
+        filtered = filtered.filter(
+          (d) => d.status === 'PENDING_ONBOARDING' || d.documents?.some((doc) => doc.status === 'REJECTED')
+        )
+      } else {
+        filtered = filtered.filter((d) => d.status === status)
+      }
+    }
+    if (zone && zone !== 'all') {
+      filtered = filtered.filter((d) => {
+        const dist = (d.district || '').toLowerCase()
+        const loc = (d.locality || '').toLowerCase()
+        if (zone === 'kochi' || zone === 'ernakulam') {
+          return dist.includes('ernakulam') || dist.includes('kochi') || loc.includes('kochi') || loc.includes('kakkanad')
+        }
+        if (zone === 'trivandrum' || zone === 'thiruvananthapuram') {
+          return dist.includes('trivandrum') || dist.includes('thiruvananthapuram')
+        }
+        if (zone === 'hyderabad') {
+          return dist.includes('hyderabad') || loc.includes('hyderabad')
+        }
+        return dist.includes(zone) || loc.includes(zone)
+      })
     }
     if (search) {
       filtered = filtered.filter(
@@ -1248,6 +1271,7 @@ export const handlers = [
           d.driverCode.toLowerCase().includes(search) ||
           d.fullName.toLowerCase().includes(search) ||
           d.phone.includes(search) ||
+          (d.email && d.email.toLowerCase().includes(search)) ||
           (d.vehicleNumber && d.vehicleNumber.toLowerCase().includes(search)) ||
           (d.district && d.district.toLowerCase().includes(search))
       )
@@ -1274,6 +1298,12 @@ export const handlers = [
           correctionsNeeded,
           pendingOnboarding,
           activatedCount,
+          totalVerificationPending: pendingReview,
+          newOnboardings: pendingOnboarding,
+          reuploadPending: correctionsNeeded,
+          pending_verification: pendingReview,
+          on_boardings: pendingOnboarding,
+          're-uploads': correctionsNeeded,
         },
       },
     })
@@ -1302,33 +1332,59 @@ export const handlers = [
     }
     const documents = (driver.documents || []).map((doc) => ({
       ...doc,
-      viewUrl: doc.objectKey ? `https://mock-s3.amazonaws.com/${doc.objectKey}` : null,
+      viewUrl: doc.objectKey ? `https://mock-s3.amazonaws.com/${doc.objectKey}` : (doc.viewUrl || null),
     }))
     const approvedCount = documents.filter((d) => d.status === 'APPROVED').length
     const hasBank =
       Boolean(driver.bankAccountNumber) ||
       Boolean(driver.bankAccountName) ||
       Boolean(driver.bankIfscCode)
+    const bankAccount = hasBank
+      ? {
+          accountHolderName: driver.bankAccountName ?? null,
+          accountNumber: driver.bankAccountNumber ?? null,
+          ifscCode: driver.bankIfscCode ?? null,
+          bankName: null,
+          // Use payout verificationStatus — not passbook file status / isBankVerified alone.
+          verificationStatus: driver.isBankVerified ? 'APPROVED' : 'PENDING_REVIEW',
+          rejectedFields: [],
+          rejectionReason: null,
+          fieldRejectionReasons: null,
+          reviewedAt: null,
+        }
+      : null
+
+    const bankDocument = hasBank
+      ? {
+          id: 'mock-passbook-doc-id',
+          documentType: 'PASSBOOK' as const,
+          side: 'SINGLE' as const,
+          status: driver.isBankVerified ? ('APPROVED' as const) : ('PENDING_REVIEW' as const),
+          originalFileName: 'passbook.jpg',
+          contentType: 'image/jpeg',
+          sizeBytes: 204800,
+          submittedAt: driver.createdAt,
+          reviewedAt: null,
+          rejectionReason: null,
+          viewUrl: 'https://images.unsplash.com/photo-1557804506-669a67965ba0?auto=format&fit=crop&w=800&q=80',
+        }
+      : null
+
     return HttpResponse.json({
       status: 'success',
       data: {
         driver,
-        bankAccount: hasBank
-          ? {
-              accountHolderName: driver.bankAccountName ?? null,
-              accountNumber: driver.bankAccountNumber ?? null,
-              ifscCode: driver.bankIfscCode ?? null,
-              bankName: null,
-              // Use payout verificationStatus — not passbook file status / isBankVerified alone.
-              verificationStatus: driver.isBankVerified ? 'APPROVED' : 'PENDING_REVIEW',
-              rejectedFields: [],
-              rejectionReason: null,
-              fieldRejectionReasons: null,
-              reviewedAt: null,
-            }
-          : null,
-        bankDocument: null,
+        bankAccount,
+        bankDocument,
         documents,
+        slots: [
+          { documentType: 'PCC', side: 'SINGLE', status: 'APPROVED', isApproved: true, document: documents.find(d => d.documentType === 'PCC') || null },
+          { documentType: 'PAN', side: 'SINGLE', status: 'APPROVED', isApproved: true, document: documents.find(d => d.documentType === 'PAN') || null },
+          { documentType: 'AADHAAR', side: 'FRONT', status: 'APPROVED', isApproved: true, document: documents.find(d => d.documentType === 'AADHAAR' && d.side === 'FRONT') || null },
+          { documentType: 'AADHAAR', side: 'BACK', status: 'APPROVED', isApproved: true, document: documents.find(d => d.documentType === 'AADHAAR' && d.side === 'BACK') || null },
+          { documentType: 'DRIVING_LICENCE', side: 'FRONT', status: 'APPROVED', isApproved: true, document: documents.find(d => d.documentType === 'DRIVING_LICENCE' && d.side === 'FRONT') || null },
+          { documentType: 'DRIVING_LICENCE', side: 'BACK', status: 'APPROVED', isApproved: true, document: documents.find(d => d.documentType === 'DRIVING_LICENCE' && d.side === 'BACK') || null },
+        ],
         compliance: {
           approvedCount: approvedCount + (hasBank && driver.isBankVerified ? 1 : 0),
           totalRequired: 7,
@@ -1460,16 +1516,25 @@ export const handlers = [
         : bankDecision?.status === 'REJECTED'
           ? false
           : driver.isBankVerified
-    const allApproved = updatedDocs.filter((d) => d.status === 'APPROVED').length === 6
+    const kycApproved = updatedDocs.filter((d) => d.status === 'APPROVED').length
+    const rejectedCount = updatedDocs.filter((d) => d.status === 'REJECTED').length
+    const pendingCount = updatedDocs.filter((d) => d.status === 'PENDING_REVIEW' || d.status === 'UPLOADED').length
+    const allApproved = kycApproved === 6
     const updatedDriver: Driver = {
       ...driver,
       documents: updatedDocs,
       isBankVerified: bankVerified,
       status: allApproved && body.autoActivate !== false ? 'ACTIVE' : driver.status,
       updatedAt: new Date().toISOString(),
+      kycSummary: {
+        totalRequired: 6,
+        approvedCount: kycApproved,
+        pendingCount,
+        rejectedCount,
+        isFullyCompliant: allApproved,
+      },
     }
     inMemoryOnboardingDrivers[driverIndex] = updatedDriver
-    const kycApproved = updatedDocs.filter((d) => d.status === 'APPROVED').length
     const bankApprovedCount = bankVerified ? 1 : 0
     return HttpResponse.json({
       status: 'success',
@@ -1490,26 +1555,26 @@ export const handlers = [
         },
         bankAccount: driver.bankAccountNumber
           ? {
-              accountHolderName: updatedDriver.bankAccountName ?? null,
-              accountNumber: updatedDriver.bankAccountNumber ?? null,
-              ifscCode: updatedDriver.bankIfscCode ?? null,
-              bankName: null,
-              verificationStatus: bankVerified ? 'APPROVED' : 'PENDING_REVIEW',
-              rejectedFields: [],
-              rejectionReason: bankDecision?.status === 'REJECTED' ? bankDecision.rejectionReason || null : null,
-              fieldRejectionReasons: null,
-              reviewedAt: bankDecision ? new Date().toISOString() : null,
-            }
+            accountHolderName: updatedDriver.bankAccountName ?? null,
+            accountNumber: updatedDriver.bankAccountNumber ?? null,
+            ifscCode: updatedDriver.bankIfscCode ?? null,
+            bankName: null,
+            verificationStatus: bankVerified ? 'APPROVED' : 'PENDING_REVIEW',
+            rejectedFields: [],
+            rejectionReason: bankDecision?.status === 'REJECTED' ? bankDecision.rejectionReason || null : null,
+            fieldRejectionReasons: null,
+            reviewedAt: bankDecision ? new Date().toISOString() : null,
+          }
           : null,
         bankDocument: bankDecision
           ? {
-              id: 'mock-passbook',
-              documentType: 'PASSBOOK',
-              side: 'SINGLE',
-              status: bankDecision.status,
-              rejectionReason: bankDecision.rejectionReason || null,
-              reviewedAt: new Date().toISOString(),
-            }
+            id: 'mock-passbook',
+            documentType: 'PASSBOOK',
+            side: 'SINGLE',
+            status: bankDecision.status,
+            rejectionReason: bankDecision.rejectionReason || null,
+            reviewedAt: new Date().toISOString(),
+          }
           : null,
         message: 'Batch review completed.',
       },
@@ -2629,12 +2694,34 @@ export const handlers = [
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
     const status = url.searchParams.get('status')?.trim() || ''
+    const month = url.searchParams.get('month')?.trim() || ''
+    const companyId = url.searchParams.get('companyId')?.trim() || ''
     const page = parseInt(url.searchParams.get('page') || '1', 10)
     const limit = parseInt(url.searchParams.get('limit') || '20', 10)
 
     let filtered = [...inMemoryStatements]
     if (status && status !== 'ALL') {
-      filtered = filtered.filter((s) => s.status === status)
+      if (status === 'DRAFT' || status === 'PENDING_MY_VERIFICATION') {
+        filtered = filtered.filter((s) => s.status === 'DRAFT')
+      } else if (status === 'PENDING_VERIFICATION' || status === 'PENDING_2ND_VERIFICATION') {
+        filtered = filtered.filter((s) => s.status === 'PENDING_VERIFICATION')
+      } else if (status === 'PUBLISHED' || status === 'APPROVED_FOR_SETTLEMENT') {
+        filtered = filtered.filter((s) => s.status === 'PUBLISHED' || s.status === 'VERIFIED')
+      } else if (status === 'PAID' || status === 'SETTLED') {
+        filtered = filtered.filter((s) => s.status === 'PAID' || s.status === 'SETTLED')
+      } else if (status === 'VERIFIED') {
+        filtered = filtered.filter((s) => s.status === 'VERIFIED')
+      } else if (status === 'REJECTED') {
+        filtered = filtered.filter((s) => s.status === 'REJECTED' || (s.status === 'DRAFT' && Boolean(s.rejectionReason)))
+      } else {
+        filtered = filtered.filter((s) => s.status === status)
+      }
+    }
+    if (month) {
+      filtered = filtered.filter((s) => s.month === month)
+    }
+    if (companyId && companyId !== 'ALL') {
+      filtered = filtered.filter((s) => s.companyId === companyId)
     }
     if (search) {
       filtered = filtered.filter(
@@ -2736,6 +2823,8 @@ export const handlers = [
     inMemoryStatements[stmtIndex] = {
       ...inMemoryStatements[stmtIndex],
       status: 'PENDING_VERIFICATION',
+      firstApproverAdminId: currentActiveAdmin?.id || 'adm_akash',
+      firstApproverAdminEmail: currentActiveAdmin?.email || 'akash@hired.com',
       firstVerifiedAt: new Date().toISOString(),
       notes: body.notes || inMemoryStatements[stmtIndex].notes,
     }
@@ -2748,11 +2837,33 @@ export const handlers = [
     if (stmtIndex === -1) {
       return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
     }
-    inMemoryStatements[stmtIndex] = {
-      ...inMemoryStatements[stmtIndex],
-      status: body.action === 'REJECT' ? 'DRAFT' : 'VERIFIED',
-      secondVerifiedAt: body.action === 'REJECT' ? null : new Date().toISOString(),
-      notes: body.notes || inMemoryStatements[stmtIndex].notes,
+    const current = inMemoryStatements[stmtIndex]
+    if (body.action === 'APPROVE') {
+      inMemoryStatements[stmtIndex] = {
+        ...current,
+        status: 'PUBLISHED',
+        verifierAdminId: currentActiveAdmin?.id || 'adm_fathima',
+        verifierAdminEmail: currentActiveAdmin?.email || 'fathima@hired.com',
+        secondVerifiedAt: new Date().toISOString(),
+        publishedAt: new Date().toISOString(),
+        emailDispatched: true,
+        emailRecipient: current.companyContactEmail || 'billing@partner.com',
+        notes: body.notes || current.notes,
+      }
+    } else {
+      inMemoryStatements[stmtIndex] = {
+        ...current,
+        status: 'DRAFT',
+        firstApproverAdminId: null,
+        firstApproverAdminEmail: null,
+        firstVerifiedAt: null,
+        verifierAdminId: null,
+        verifierAdminEmail: null,
+        secondVerifiedAt: null,
+        rejectionReason: body.notes || 'Discrepancy in calculations',
+        rejectedAt: new Date().toISOString(),
+        notes: body.notes || current.notes,
+      }
     }
     return HttpResponse.json({ status: 'success', data: inMemoryStatements[stmtIndex] })
   }),
@@ -2767,6 +2878,34 @@ export const handlers = [
       ...inMemoryStatements[stmtIndex],
       status: 'PUBLISHED',
       publishedAt: new Date().toISOString(),
+      notes: body.notes || inMemoryStatements[stmtIndex].notes,
+    }
+    return HttpResponse.json({ status: 'success', data: inMemoryStatements[stmtIndex] })
+  }),
+
+  http.post('/api/v1/admin/statements/:id/settle-bank-payment', async ({ params, request }) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const body = (await request.json().catch(() => ({}))) as any as {
+      utrNumber: string
+      paymentDate: string
+      bankName: string
+      amountPaid: number
+      notes?: string
+    }
+    const stmtIndex = inMemoryStatements.findIndex((s) => s.id === params.id)
+    if (stmtIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
+    }
+    inMemoryStatements[stmtIndex] = {
+      ...inMemoryStatements[stmtIndex],
+      status: 'PAID',
+      utrNumber: body.utrNumber,
+      paymentDate: body.paymentDate,
+      bankName: body.bankName,
+      amountPaid: body.amountPaid,
+      settledAt: new Date().toISOString(),
+      settledByAdminId: 'adm_super',
+      settledByAdminEmail: 'superadmin@hired.com',
       notes: body.notes || inMemoryStatements[stmtIndex].notes,
     }
     return HttpResponse.json({ status: 'success', data: inMemoryStatements[stmtIndex] })

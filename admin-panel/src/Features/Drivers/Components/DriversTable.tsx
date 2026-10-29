@@ -1,5 +1,5 @@
 import React from 'react'
-import { Users, ChevronRight, Car, MapPin, Star, ShieldAlert, CheckCircle2, Calendar } from 'lucide-react'
+import { Users, ChevronRight, MapPin, ShieldAlert, CheckCircle2, Calendar } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import type { Driver } from '../Types'
 
@@ -64,13 +64,34 @@ export const DriversTable: React.FC<DriversTableProps> = ({
           <div
             key={driver.id}
             data-testid={`driver-card-${driver.id}`}
-            className="w-full bg-surface border border-border rounded-2xl p-5 sm:p-6 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-5"
+            className="w-full bg-surface border border-border hover:border-primary/40 hover:shadow-xs rounded-2xl p-5 sm:p-6 transition-all grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-center"
           >
-            {/* Grid of Essential Driver Details */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 flex-1 items-center">
-              {/* 1. Identity & Contact */}
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
+            {/* Column 1 (Left): Profile picture, Name, Status, Email & Phone Number */}
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="relative w-12 h-12 rounded-2xl overflow-hidden bg-purple-50 border border-purple-200/80 flex items-center justify-center shrink-0 shadow-2xs">
+                {driver.profileImageUrl ? (
+                  <img
+                    src={driver.profileImageUrl}
+                    alt={driver.fullName || 'Driver'}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none'
+                      const fallback = e.currentTarget.parentElement?.querySelector('.driver-avatar-fallback') as HTMLElement | null
+                      if (fallback) fallback.classList.remove('hidden')
+                    }}
+                  />
+                ) : null}
+                <span
+                  className={`driver-avatar-fallback text-xs font-bold text-primary ${
+                    driver.profileImageUrl ? 'hidden' : 'flex'
+                  }`}
+                >
+                  {(driver.fullName?.trim() || 'DR').slice(0, 2).toUpperCase()}
+                </span>
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
                     {driver.driverCode}
                   </span>
@@ -96,7 +117,7 @@ export const DriversTable: React.FC<DriversTableProps> = ({
                   )}
                 </div>
 
-                <div className="flex items-center gap-1.5 mt-2">
+                <div className="flex items-center gap-1.5 mt-1.5">
                   <div className="font-bold text-text text-base truncate">
                     {driver.fullName || 'Driver'}
                   </div>
@@ -105,66 +126,44 @@ export const DriversTable: React.FC<DriversTableProps> = ({
                   )}
                 </div>
 
-                <span className="text-text-muted text-xs font-mono block mt-0.5">
-                  {driver.phone}
-                </span>
-              </div>
-
-              {/* 2. Vehicle Specification */}
-              <div>
-                <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
-                  Vehicle Type & Plate
-                </span>
-                <div className="flex items-center gap-1.5 text-text font-semibold text-sm mt-1">
-                  <Car className="w-4 h-4 text-primary shrink-0" />
-                  <span>{driver.vehicleType || '—'}</span>
-                </div>
-                <span className="font-mono text-text-muted text-xs font-medium block mt-0.5">
-                  {driver.vehicleNumber || '—'}
-                </span>
-              </div>
-
-              {/* 3. Operating District & Locality */}
-              <div>
-                <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
-                  Operating Area
-                </span>
-                <div className="flex items-center gap-1.5 text-text font-semibold text-sm mt-1">
-                  <MapPin className="w-4 h-4 text-primary shrink-0" />
-                  <span>{driver.district || '—'}</span>
-                </div>
-                <span className="text-text-muted text-xs block mt-0.5">
-                  {driver.locality || '—'}
-                </span>
-              </div>
-
-              {/* 4. Performance & Earnings */}
-              <div>
-                <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
-                  Trips & Earnings
-                </span>
-                <div className="flex items-center gap-3 mt-1">
-                  <div className="flex items-center gap-1 text-amber-600 font-bold text-sm">
-                    <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
-                    <span>{driver.rating !== undefined && driver.rating !== null ? driver.rating.toFixed(1) : '—'}</span>
-                  </div>
-                  <span className="font-mono font-bold text-text text-sm">
-                    ₹{driver.walletBalance?.toLocaleString('en-IN') || '0'}
-                  </span>
-                </div>
-                <span className="text-text-muted text-xs block mt-0.5">
-                  {driver.totalTrips || 0} Trips Completed
+                <span className="text-text-muted text-xs font-mono block mt-0.5 truncate">
+                  {driver.phone} {driver.email ? `• ${driver.email}` : ''}
                 </span>
               </div>
             </div>
 
-            {/* Right: Action Buttons */}
-            <div className="flex items-center justify-end shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-border">
+            {/* Column 2 (Center): Operating Area */}
+            <div className="md:text-center">
+              <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
+                Operating Area
+              </span>
+              <div className="flex items-center md:justify-center gap-1.5 text-text font-semibold text-sm mt-1">
+                <MapPin className="w-4 h-4 text-primary shrink-0" />
+                <span>{driver.zone || driver.preferredZone || driver.district || '—'}</span>
+              </div>
+              {driver.locality && (
+                <span className="text-text-muted text-xs block mt-0.5 truncate">
+                  {driver.locality}
+                </span>
+              )}
+            </div>
+
+            {/* Column 3 (Right): Trips Completed & View Profile Button */}
+            <div className="flex items-center justify-between md:justify-end gap-4 shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-border">
+              <div className="md:text-right">
+                <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
+                  Trips Completed
+                </span>
+                <span className="text-sm font-bold text-text block mt-0.5">
+                  {(driver.totalTrips ?? 0).toLocaleString()} Trips
+                </span>
+              </div>
+
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => onSelectDriver(driver)}
-                className="text-xs font-semibold hover:bg-purple-50 hover:text-primary hover:border-purple-200 cursor-pointer"
+                className="text-xs font-semibold hover:bg-purple-50 hover:text-primary hover:border-purple-200 cursor-pointer shrink-0"
               >
                 View Profile
                 <ChevronRight className="w-3.5 h-3.5 ml-1" />

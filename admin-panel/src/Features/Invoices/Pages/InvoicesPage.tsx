@@ -1,20 +1,29 @@
-import { useState } from 'react'
-import { Plus, RefreshCw } from 'lucide-react'
-import { Button } from '@/Components/Ui'
+import { useState, useMemo } from 'react'
+import { Plus, RefreshCw, ShieldCheck } from 'lucide-react'
 import { StatementMetricsCards } from '../Components/StatementMetricsCards'
 import { StatementsTable } from '../Components/StatementsTable'
 import { GenerateStatementModal } from '../Components/GenerateStatementModal'
 import { StatementDetailDrawer } from '../Components/StatementDetailDrawer'
+import { StatementFilterDrawer, type StatementFilterValues } from '../Components/StatementFilterDrawer'
 import { SignOffStatementModal } from '../Components/SignOffStatementModal'
 import { VerifyStatementModal } from '../Components/VerifyStatementModal'
 import { PublishStatementModal } from '../Components/PublishStatementModal'
-import { useStatements, useStatementsSummary } from '../Hooks/UseStatementQueries'
-import type { Statement, StatementStatus } from '../Types'
+import { SettleBankPaymentModal } from '../Components/SettleBankPaymentModal'
+import { useStatements } from '../Hooks/UseStatementQueries'
+import { calculateSummary } from '../Api/StatementApi'
+import type { Statement, StatementWorkflowTab } from '../Types'
 
 export function InvoicesPage() {
-  const [selectedStatus, setSelectedStatus] = useState<StatementStatus | 'ALL'>('ALL')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [selectedMonth, setSelectedMonth] = useState('')
+  const [selectedTab, setSelectedTab] = useState<StatementWorkflowTab>('ALL')
+  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false)
+
+  // Applied query filters that drive the useStatements API call
+  const [appliedFilters, setAppliedFilters] = useState<StatementFilterValues>({
+    searchQuery: '',
+    month: '',
+    companyId: '',
+    status: '',
+  })
 
   // Modals state
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false)
@@ -22,74 +31,150 @@ export function InvoicesPage() {
   const [signingOffStatement, setSigningOffStatement] = useState<Statement | null>(null)
   const [verifyingStatement, setVerifyingStatement] = useState<Statement | null>(null)
   const [publishingStatement, setPublishingStatement] = useState<Statement | null>(null)
+  const [settlingStatement, setSettlingStatement] = useState<Statement | null>(null)
 
+  // Determine query parameters based on tab vs status filter
+  const effectiveStatus = (appliedFilters.status || (selectedTab !== 'ALL' ? selectedTab : undefined)) as StatementWorkflowTab | undefined
+
+  // Single unified API call to statements with query params
   const { data: statementsData, isLoading, refetch } = useStatements({
-    status: selectedStatus,
-    search: searchQuery,
-    month: selectedMonth || undefined,
+    status: effectiveStatus,
+    search: appliedFilters.searchQuery || undefined,
+    month: appliedFilters.month || undefined,
+    companyId: appliedFilters.companyId || undefined,
+    limit: 100,
   })
 
-  const { data: summaryData, isLoading: isSummaryLoading, refetch: refetchSummary } = useStatementsSummary()
+  // Derive KPI summary metrics directly from loaded statements — no duplicate network calls
+  const summaryData = useMemo(() => {
+    return calculateSummary(statementsData?.statements || [])
+  }, [statementsData])
+
+  // Derive unique partner companies for Filter Drawer and Generate Modal
+  const uniqueCompanies = useMemo(() => {
+    if (!statementsData?.statements) return []
+    const map = new Map<string, string>()
+    for (const s of statementsData.statements) {
+      if (s.companyId && s.companyName) {
+        map.set(s.companyId, s.companyName)
+      }
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }))
+  }, [statementsData])
 
   const handleRefresh = () => {
     refetch()
-    refetchSummary()
   }
+
+  const handleApplyFilters = (newFilters: StatementFilterValues) => {
+    setAppliedFilters(newFilters)
+  }
+
+  const handleClearFilters = () => {
+    setAppliedFilters({
+      searchQuery: '',
+      month: '',
+      companyId: '',
+      status: '',
+    })
+    setSelectedTab('ALL')
+  }
+
+  const activeFiltersCount = [
+    Boolean(appliedFilters.month),
+    Boolean(appliedFilters.companyId),
+    Boolean(appliedFilters.status),
+  ].filter(Boolean).length
 
   return (
     <div className="space-y-6">
-      {/* Action Controls Header */}
-      <div className="flex items-center justify-between gap-4">
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase tracking-wider">
-          Two-Person Rule: Dual Admin Sign-Off Required
-        </span>
+      {/* 1. Header Section Matching Visual Reference */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#F3E8FF] text-[#7E22CE] border border-[#E9D5FF] mb-2.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#7E22CE]" />
+            <span>TWO-PERSON VERIFICATION</span>
+            <span className="sr-only">Two-Person Rule: Dual Admin Sign-Off Required</span>
+          </div>
 
-        <div className="flex items-center gap-2.5">
-          <Button
-            variant="secondary"
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            Invoices & Statements Desk
+          </h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Review monthly partner statements, verify in two stages, and release payments after approval.
+          </p>
+        </div>
+
+        {/* Actions */}
+        <div className="flex items-center gap-2.5 self-start md:self-auto">
+          <button
+            type="button"
             onClick={handleRefresh}
-            className="cursor-pointer flex items-center gap-1.5"
             aria-label="Refresh statements"
+            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer flex items-center gap-1.5"
           >
-            <RefreshCw className="w-4 h-4 text-text-muted" />
-            <span className="hidden sm:inline">Refresh</span>
-          </Button>
-          <Button
+            <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
+            <span>Refresh</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setIsGenerateModalOpen(true)}
-            className="bg-primary hover:bg-primary-hover text-white cursor-pointer flex items-center gap-1.5 shadow-xs"
+            aria-label="Generate Statement"
+            className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#6F2794] hover:bg-[#5C1E7D] text-white shadow-2xs transition-colors cursor-pointer flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
             <span>Generate Statement</span>
-          </Button>
+          </button>
         </div>
       </div>
 
-      {/* KPI Metrics Cards */}
-      <StatementMetricsCards summary={summaryData} isLoading={isSummaryLoading} />
+      {/* 2. KPI Metrics Summary Cards */}
+      <StatementMetricsCards summary={summaryData} isLoading={isLoading} />
 
-      {/* Statements Data Table */}
+      {/* 3. Statements Data Table & Workflow Tabs */}
       <StatementsTable
         statements={statementsData?.statements || []}
         isLoading={isLoading}
-        selectedStatus={selectedStatus}
-        onSelectStatus={setSelectedStatus}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        selectedMonth={selectedMonth}
-        onMonthChange={setSelectedMonth}
+        selectedTab={selectedTab}
+        onSelectTab={setSelectedTab}
+        searchQuery={appliedFilters.searchQuery}
+        onSearchChange={(search) => setAppliedFilters((prev) => ({ ...prev, searchQuery: search }))}
+        selectedMonth={appliedFilters.month}
+        onMonthChange={(month) => setAppliedFilters((prev) => ({ ...prev, month }))}
+        selectedCompanyId={appliedFilters.companyId}
+        onCompanyChange={(companyId) => setAppliedFilters((prev) => ({ ...prev, companyId }))}
+        selectedStatusFilter={appliedFilters.status}
+        onStatusFilterChange={(status) => setAppliedFilters((prev) => ({ ...prev, status }))}
+        onClearFilters={handleClearFilters}
         onViewDetails={(s) => setInspectingStatement(s)}
         onSignOff={(s) => setSigningOffStatement(s)}
         onVerify={(s) => setVerifyingStatement(s)}
         onPublish={(s) => setPublishingStatement(s)}
+        onSettle={(s) => setSettlingStatement(s)}
+        summary={summaryData}
+        onOpenFilterDrawer={() => setIsFilterDrawerOpen(true)}
+        activeFiltersCount={activeFiltersCount}
       />
 
-      {/* Generate Statement Modal */}
+      {/* 4. Filter Drawer */}
+      <StatementFilterDrawer
+        isOpen={isFilterDrawerOpen}
+        onClose={() => setIsFilterDrawerOpen(false)}
+        filters={appliedFilters}
+        onApply={handleApplyFilters}
+        onReset={handleClearFilters}
+        companies={uniqueCompanies}
+      />
+
+      {/* 5. Generate Statement Modal */}
       <GenerateStatementModal
         isOpen={isGenerateModalOpen}
         onClose={() => setIsGenerateModalOpen(false)}
+        companies={uniqueCompanies.length > 0 ? uniqueCompanies : undefined}
       />
 
-      {/* Statement Inspection Drawer */}
+      {/* 6. Statement Inspection Drawer */}
       <StatementDetailDrawer
         isOpen={Boolean(inspectingStatement)}
         statement={inspectingStatement}
@@ -106,27 +191,38 @@ export function InvoicesPage() {
           setInspectingStatement(null)
           setPublishingStatement(s)
         }}
+        onSettle={(s) => {
+          setInspectingStatement(null)
+          setSettlingStatement(s)
+        }}
       />
 
-      {/* Sign-Off Modal (Step 1) */}
+      {/* 6. Sign-Off Modal (Step 1) */}
       <SignOffStatementModal
         isOpen={Boolean(signingOffStatement)}
         statement={signingOffStatement}
         onClose={() => setSigningOffStatement(null)}
       />
 
-      {/* Two-Person Verification Modal (Step 2) */}
+      {/* 7. Two-Person Verification Modal (Step 2) */}
       <VerifyStatementModal
         isOpen={Boolean(verifyingStatement)}
         statement={verifyingStatement}
         onClose={() => setVerifyingStatement(null)}
       />
 
-      {/* Publication Modal */}
+      {/* 8. Publication Modal */}
       <PublishStatementModal
         isOpen={Boolean(publishingStatement)}
         statement={publishingStatement}
         onClose={() => setPublishingStatement(null)}
+      />
+
+      {/* 9. Settle Bank Payment Modal */}
+      <SettleBankPaymentModal
+        isOpen={Boolean(settlingStatement)}
+        statement={settlingStatement}
+        onClose={() => setSettlingStatement(null)}
       />
     </div>
   )

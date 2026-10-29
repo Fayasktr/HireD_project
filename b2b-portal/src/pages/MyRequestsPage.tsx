@@ -446,13 +446,8 @@ export const MyRequestsPage: React.FC = () => {
                   totalItems={serverPagination.total}
                   pageSize={serverPagination.limit}
                   onPageChange={(page) => setCurrentPage(page)}
-                  onPageSizeChange={(newSize) => {
-                    setAppliedFilters((prev) => ({ ...prev, pageSize: newSize }));
-                    setCurrentPage(1);
-                  }}
-                  pageSizeOptions={[5, 10, 20, 50]}
                   itemLabel="trip requests"
-                  showPageSizeSelector
+                  showPageSizeSelector={false}
                   showItemCount
                 />
               </div>

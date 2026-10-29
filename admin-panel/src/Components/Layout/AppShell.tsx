@@ -128,26 +128,41 @@ export function AppShell() {
       : []),
   ]
 
-  const renderNavContent = (onItemClick?: () => void) => (
-    <div className="flex-1 overflow-y-auto px-4 py-5 space-y-6">
+  const renderNavContent = (onItemClick?: () => void, isMobile?: boolean) => (
+    <div
+      className={cn(
+        'flex-1 overflow-y-auto',
+        isMobile ? 'px-3 py-3 space-y-3' : 'px-3.5 py-3 space-y-4'
+      )}
+    >
       {navSections.map((section) => (
-        <div key={section.title} className="space-y-1">
-          <p className="px-3 text-[11px] font-bold text-foreground-muted tracking-wider uppercase">
+        <div key={section.title} className="space-y-0.5">
+          <p
+            className={cn(
+              'font-extrabold uppercase tracking-[0.8px] text-[#94A3B8] px-2.5 select-none',
+              isMobile ? 'text-[9.5px] mt-2 mb-1' : 'text-[10px] mt-3 mb-1.5'
+            )}
+          >
             {section.title}
           </p>
-          <div className="space-y-0.5 mt-2">
+          <div className="space-y-[3px]">
             {section.items.map((item) => {
               const Icon = item.icon
-              const isActive = item.path ? location.pathname === item.path : false
+              const isActive = item.path
+                ? location.pathname === item.path ||
+                  (item.path !== DASHBOARD &&
+                    item.path !== '/' &&
+                    location.pathname.startsWith(item.path + '/'))
+                : false
 
               if (item.disabled || !item.path) {
                 return (
                   <div
                     key={item.label}
                     aria-disabled="true"
-                    className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-foreground-muted/50 cursor-not-allowed opacity-60"
+                    className="flex items-center min-h-[38px] px-3 py-2 rounded-[10px] text-[13px] font-medium text-slate-400 cursor-not-allowed opacity-60 gap-2.5 select-none"
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className="w-[17px] h-[17px] shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </div>
                 )
@@ -159,19 +174,23 @@ export function AppShell() {
                   to={item.path}
                   onClick={onItemClick}
                   className={cn(
-                    'flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all group relative',
+                    'sidebar-nav-item flex items-center justify-between w-full min-h-[38px] px-3 py-2 rounded-[10px] text-[13px] leading-5 transition-all group select-none',
                     isActive
-                      ? 'bg-primary text-white font-semibold shadow-sm shadow-primary/20'
-                      : 'text-foreground hover:bg-surface-muted hover:text-foreground'
+                      ? 'active bg-[#F3E8FA] text-[#6F2794] font-semibold'
+                      : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A] font-medium'
                   )}
                 >
-                  <Icon
-                    className={cn(
-                      'h-4 w-4 shrink-0 transition-transform group-hover:scale-105',
-                      isActive ? 'text-white' : 'text-foreground-muted group-hover:text-foreground'
-                    )}
-                  />
-                  <span className="truncate">{item.label}</span>
+                  <div className="sidebar-nav-left flex items-center gap-2.5 min-w-0">
+                    <Icon
+                      className={cn(
+                        'w-[17px] h-[17px] shrink-0 transition-colors',
+                        isActive
+                          ? 'text-[#6F2794]'
+                          : 'text-[#475569] group-hover:text-[#0F172A]'
+                      )}
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </div>
                 </Link>
               )
             })}
@@ -186,11 +205,8 @@ export function AppShell() {
       {/* Desktop Fixed Left Sidebar */}
       <aside className="hidden lg:flex fixed left-0 top-0 bottom-0 w-[260px] bg-surface border-r border-border flex-col justify-between z-20 select-none">
         <div className="flex-1 flex flex-col min-h-0">
-          <div className="h-16 px-6 flex items-center border-b border-border gap-2 shrink-0">
-            <img src="/logo.png" alt="HireD" className="h-10 w-auto object-contain" />
-            <span className="bg-primary/10 text-primary text-[10px] font-semibold tracking-wider px-2 py-0.5 rounded-full uppercase">
-              OPS
-            </span>
+          <div className="h-16 px-6 flex items-center border-b border-border shrink-0">
+            <img src="/logo.png" alt="HireD" className="h-11 sm:h-12 w-auto object-contain" />
           </div>
           {renderNavContent()}
         </div>
@@ -205,17 +221,12 @@ export function AppShell() {
             aria-hidden="true"
           />
           <aside
-            className="lg:hidden fixed left-0 top-0 bottom-0 w-[280px] max-w-[85vw] bg-surface border-r border-border flex flex-col justify-between z-50 select-none shadow-2xl animate-in slide-in-from-left duration-250 ease-in-out"
+            className="lg:hidden fixed left-0 top-0 bottom-0 w-[260px] max-w-[82vw] bg-surface border-r border-border flex flex-col justify-between z-50 select-none shadow-2xl animate-in slide-in-from-left duration-250 ease-in-out"
             aria-label="Mobile Navigation"
           >
             <div className="flex-1 flex flex-col min-h-0">
-              <div className="h-16 px-5 flex items-center justify-between border-b border-border shrink-0">
-                <div className="flex items-center gap-2">
-                  <img src="/logo.png" alt="HireD" className="h-9 w-auto object-contain" />
-                  <span className="bg-primary/10 text-primary text-[10px] font-semibold tracking-wider px-2 py-0.5 rounded-full uppercase">
-                    OPS
-                  </span>
-                </div>
+              <div className="h-14 px-4 flex items-center justify-between border-b border-border shrink-0">
+                <img src="/logo.png" alt="HireD" className="h-9 w-auto object-contain" />
                 <button
                   type="button"
                   onClick={() => setIsMobileSidebarOpen(false)}
@@ -225,7 +236,7 @@ export function AppShell() {
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              {renderNavContent(() => setIsMobileSidebarOpen(false))}
+              {renderNavContent(() => setIsMobileSidebarOpen(false), true)}
             </div>
           </aside>
         </>

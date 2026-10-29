@@ -77,7 +77,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
       />
 
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
-        <div className="w-screen max-w-xl bg-surface border-l border-border shadow-2xl flex flex-col animate-in slide-in-from-right duration-250">
+        <div className="w-screen max-w-md bg-surface border-l border-border shadow-2xl flex flex-col animate-in slide-in-from-right duration-250">
           {/* Header */}
           <div className="p-4 sm:p-6 border-b border-border bg-page/50 flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">
             <div>
@@ -199,7 +199,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                 <Truck className="w-4 h-4 text-gray-500" />
                 Vehicle Details
               </h4>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div className="p-2.5 rounded-lg bg-page/60 border border-border">
                   <span className="text-[10px] font-medium text-text-muted uppercase">Vehicle</span>
                   <p className="text-xs font-bold text-text mt-1">{getVehicleCardLabel(activeOrder)}</p>
@@ -236,7 +236,9 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                   <span className="text-[10px] font-medium text-text-muted uppercase">Package Weight</span>
                   <p className="text-xs font-bold text-text mt-1">{activeOrder.cargoWeightKg.toLocaleString()} kg</p>
                 </div>
-                <div className="p-2.5 rounded-lg bg-page/60 border border-border">
+                <div className={`p-2.5 rounded-lg bg-page/60 border border-border ${
+                  (activeOrder.vehicle?.makeAndModel || activeOrder.makeAndModel) ? 'col-span-2' : ''
+                }`}>
                   <span className="text-[10px] font-medium text-text-muted uppercase">Item Category</span>
                   <p className="text-xs font-bold text-text mt-1">{activeOrder.goodsType.replace(/_/g, ' ')}</p>
                 </div>

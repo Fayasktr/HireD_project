@@ -1,5 +1,5 @@
 import React from 'react'
-import { FileCheck2, ChevronRight, Car, MapPin, AlertTriangle } from 'lucide-react'
+import { FileCheck2, ChevronRight, MapPin, AlertTriangle } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import type { Driver } from '../Types'
 
@@ -40,8 +40,8 @@ export const DriverOnboardingTable: React.FC<DriverOnboardingTableProps> = ({
   return (
     <div className="space-y-4" data-testid="onboarding-list">
       {drivers.map((driver) => {
-        const approvedDocs = driver.documents?.filter((d) => d.status === 'APPROVED').length || 0
-        const rejectedDocs = driver.documents?.filter((d) => d.status === 'REJECTED').length || 0
+        const approvedDocs = driver.kycSummary?.approvedCount ?? (driver.documents?.filter((d) => d.status === 'APPROVED').length || 0)
+        const rejectedDocs = driver.kycSummary?.rejectedCount ?? (driver.documents?.filter((d) => d.status === 'REJECTED').length || 0)
 
         const statusBadgeStyles: Record<string, string> = {
           PENDING_REVIEW: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -55,94 +55,141 @@ export const DriverOnboardingTable: React.FC<DriverOnboardingTableProps> = ({
             key={driver.id}
             data-testid={`applicant-card-${driver.id}`}
             onClick={() => onSelectDriver(driver)}
-            className="w-full bg-surface border border-border hover:border-primary/40 hover:shadow-md rounded-2xl p-5 sm:p-6 transition-all cursor-pointer flex flex-col lg:flex-row lg:items-center justify-between gap-5 group"
+            className="w-full bg-surface border border-border hover:border-primary/40 hover:shadow-md rounded-2xl p-5 sm:p-6 transition-all cursor-pointer flex flex-col gap-4 group"
           >
+            {/* Top Row: Driver Code on Left, 5/7 Approved Tag on Right Top */}
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
+                {driver.driverCode}
+              </span>
+
+              {/* 5/7 Approved Tag moved to Right Top */}
+              <span
+                className={`font-bold px-2.5 py-0.5 rounded-full text-xs border ${
+                  approvedDocs === 7
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : rejectedDocs > 0
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : 'bg-purple-50 text-primary border-purple-200'
+                }`}
+              >
+                {approvedDocs}/7 Approved
+              </span>
+            </div>
+
             {/* Grid of Essential Applicant Details */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 flex-1 items-center">
-              {/* 1. Applicant Profile & Code */}
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
-                    {driver.driverCode}
-                  </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 items-center">
+              {/* 1. Applicant Profile (Name, Phone, Email each in its own row, and Status below them) */}
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div className="relative w-12 h-12 rounded-2xl overflow-hidden bg-purple-50 border border-purple-200/80 flex items-center justify-center shrink-0 shadow-2xs group-hover:border-primary/40 transition-colors mt-0.5">
+                  {driver.profileImageUrl ? (
+                    <img
+                      src={driver.profileImageUrl}
+                      alt={driver.fullName}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none'
+                        const fallback = e.currentTarget.parentElement?.querySelector('.driver-avatar-fallback') as HTMLElement | null
+                        if (fallback) fallback.classList.remove('hidden')
+                      }}
+                    />
+                  ) : null}
                   <span
-                    className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border uppercase tracking-wider ${
-                      statusBadgeStyles[driver.status] || 'bg-gray-100 text-gray-700 border-gray-200'
+                    className={`driver-avatar-fallback text-xs font-bold text-primary ${
+                      driver.profileImageUrl ? 'hidden' : 'flex'
                     }`}
                   >
-                    {driver.status.replace(/_/g, ' ')}
+                    {(driver.fullName?.trim() || 'DR').slice(0, 2).toUpperCase()}
                   </span>
                 </div>
 
-                <div className="font-bold text-text text-base group-hover:text-primary transition-colors mt-2 truncate">
-                  {driver.fullName}
-                </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  {/* Row 1: Full Name */}
+                  <div className="font-bold text-text text-base group-hover:text-primary transition-colors truncate">
+                    {driver.fullName}
+                  </div>
 
-                <span className="text-text-muted text-xs font-mono block mt-0.5">
-                  {driver.phone} {driver.email ? `• ${driver.email}` : ''}
-                </span>
+                  {/* Row 2: Phone */}
+                  <div className="text-text-muted text-xs font-mono truncate">
+                    {driver.phone}
+                  </div>
+
+                  {/* Row 3: Email */}
+                  {driver.email ? (
+                    <div className="text-text-muted text-xs font-mono truncate">
+                      {driver.email}
+                    </div>
+                  ) : null}
+
+                  {/* Row 4: Status below name, email, and phone */}
+                  <div className="pt-0.5">
+                    <span
+                      className={`inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full border uppercase tracking-wider ${
+                        statusBadgeStyles[driver.status] || 'bg-gray-100 text-gray-700 border-gray-200'
+                      }`}
+                    >
+                      {driver.status.replace(/_/g, ' ')}
+                    </span>
+                  </div>
+                </div>
               </div>
 
-              {/* 2. Vehicle Specification */}
-              <div>
-                <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
-                  Vehicle Details
-                </span>
-                <div className="flex items-center gap-1.5 text-text font-semibold text-sm mt-1">
-                  <Car className="w-4 h-4 text-primary shrink-0" />
-                  <span>{driver.vehicleType || '—'}</span>
-                </div>
-                <span className="font-mono text-text-muted text-xs font-medium block mt-0.5">
-                  {driver.vehicleNumber || '—'}
-                </span>
-              </div>
-
-              {/* 3. Location Area */}
-              <div>
-                <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
-                  Location & Area
-                </span>
-                <div className="flex items-center gap-1.5 text-text font-semibold text-sm mt-1">
-                  <MapPin className="w-4 h-4 text-primary shrink-0" />
-                  <span>{driver.district || '—'}</span>
-                </div>
-                <span className="text-text-muted text-xs block mt-0.5">
-                  {[driver.locality, driver.pincode].filter(Boolean).join(', ') || '—'}
-                </span>
-              </div>
-
-              {/* 4. KYC Documents Progress */}
-              <div>
+              {/* 2. KYC Progress & Things moved to Center (Column 2) */}
+              <div className="sm:text-center flex flex-col sm:items-center">
                 <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
                   KYC Progress
                 </span>
-                <div className="flex items-center gap-2 mt-1">
-                  <span
-                    className={`font-bold px-2.5 py-0.5 rounded-full text-xs border ${
-                      approvedDocs === 6
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : rejectedDocs > 0
-                        ? 'bg-rose-50 text-rose-700 border-rose-200'
-                        : 'bg-purple-50 text-primary border-purple-200'
-                    }`}
-                  >
-                    {approvedDocs}/6 Approved
-                  </span>
+
+                <div className="mt-1.5 flex flex-col sm:items-center gap-1">
+                  {/* Mini visual indicator */}
+                  <div className="w-full max-w-[140px] bg-gray-100 rounded-full h-1.5 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        approvedDocs === 7
+                          ? 'bg-emerald-500'
+                          : rejectedDocs > 0
+                          ? 'bg-rose-500'
+                          : 'bg-primary'
+                      }`}
+                      style={{ width: `${Math.round((approvedDocs / 7) * 100)}%` }}
+                    />
+                  </div>
+
                   {rejectedDocs > 0 && (
-                    <span className="flex items-center gap-1 text-[11px] text-rose-600 font-semibold" title={`${rejectedDocs} document(s) rejected`}>
-                      <AlertTriangle className="w-3.5 h-3.5" />
+                    <span
+                      className="flex items-center gap-1 text-[11px] text-rose-600 font-semibold mt-0.5"
+                      title={`${rejectedDocs} document(s) rejected`}
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                       Needs Re-upload
                     </span>
                   )}
+
+                  <span className="text-text-muted text-xs block mt-0.5">
+                    Submitted {new Date(driver.createdAt).toLocaleDateString('en-IN')}
+                  </span>
                 </div>
-                <span className="text-text-muted text-xs block mt-0.5">
-                  Submitted {new Date(driver.createdAt).toLocaleDateString('en-IN')}
+              </div>
+
+              {/* 3. Preferred Working Zone moved to 3rd Column (Last Right) */}
+              <div className="sm:text-right flex flex-col sm:items-end">
+                <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
+                  Preferred Zone
                 </span>
+                <div className="flex items-center sm:justify-end gap-1.5 text-text font-semibold text-sm mt-1">
+                  <MapPin className="w-4 h-4 text-primary shrink-0" />
+                  <span>{driver.zone || driver.preferredZone || driver.district || '—'}</span>
+                </div>
+                {driver.locality && (
+                  <span className="text-text-muted text-xs block mt-0.5 truncate max-w-[160px]">
+                    {driver.locality}
+                  </span>
+                )}
               </div>
             </div>
 
-            {/* Right: Review Action Button */}
-            <div className="flex items-center justify-end shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-border">
+            {/* Bottom: Review Action Button */}
+            <div className="flex items-center justify-end pt-3 border-t border-border">
               <Button
                 variant="secondary"
                 size="sm"

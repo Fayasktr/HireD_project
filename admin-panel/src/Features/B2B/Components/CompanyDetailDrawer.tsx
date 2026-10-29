@@ -125,7 +125,7 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
 
       {/* Slide-over panel */}
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
-        <div className="w-screen max-w-2xl bg-white border-l border-slate-200 shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
+        <div className="w-screen max-w-md bg-white border-l border-slate-200 shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
           {/* Drawer Header */}
           <div className="p-4 sm:p-6 md:p-7 border-b border-slate-100 flex items-start justify-between bg-gradient-to-b from-purple-50/40 via-slate-50/30 to-white">
             <div className="flex items-center gap-4">

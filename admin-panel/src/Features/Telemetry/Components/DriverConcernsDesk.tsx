@@ -12,6 +12,7 @@ import {
   X,
   ShieldAlert,
   RotateCw,
+  Filter,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { toast } from '@/Store/UseToastStore'
@@ -21,6 +22,9 @@ import {
   useRejectConcern,
 } from '../Hooks/UseTelemetryQueries'
 import { RejectConcernModal } from './RejectConcernModal'
+import {
+  DriverConcernsFilterDrawer,
+} from './DriverConcernsFilterDrawer'
 import type {
   DriverConcernItem,
   ConcernType,
@@ -35,6 +39,11 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
   const [selectedType, setSelectedType] = useState<'ALL' | ConcernType>('ALL')
   const [selectedStatus, setSelectedStatus] = useState<'ALL' | ConcernStatus>('PENDING_REVIEW')
   const [search, setSearch] = useState('')
+  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false)
+
+  const activeFiltersCount =
+    (selectedType !== 'ALL' ? 1 : 0) +
+    (selectedStatus !== 'ALL' ? 1 : 0)
 
   const [activeConcernToReject, setActiveConcernToReject] = useState<DriverConcernItem | null>(null)
 
@@ -143,109 +152,135 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
         </div>
       </div>
 
-      {/* 2. Filter Navigation Bar */}
-      <div className="p-4 rounded-2xl bg-surface border border-border space-y-4 shadow-2xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Left: Concern Type Switcher */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-text-muted mr-1">Concern Category:</span>
-            <button
-              type="button"
-              onClick={() => setSelectedType('ALL')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                selectedType === 'ALL'
-                  ? 'bg-primary text-white shadow-xs'
-                  : 'bg-page text-text-muted hover:text-text border border-border'
-              }`}
-            >
-              All Concerns ({summary?.totalConcerns ?? 0})
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedType('EMERGENCY')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-                selectedType === 'EMERGENCY'
-                  ? 'bg-rose-600 text-white shadow-xs'
-                  : 'bg-page text-text-muted hover:text-rose-600 border border-border'
-              }`}
-            >
-              <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
-              <span>Emergency Incidents ({summary?.emergencyCount ?? 0})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedType('PRE_TRIP')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-                selectedType === 'PRE_TRIP'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'bg-page text-text-muted hover:text-indigo-600 border border-border'
-              }`}
-            >
-              <Calendar className="w-3.5 h-3.5 text-indigo-500" />
-              <span>Scheduled Trip / Leave ({summary?.preTripCount ?? 0})</span>
-            </button>
+      {/* 2. Filter Navigation Bar - Aligned Single Row: Search Bar + Filter Trigger + Refresh */}
+      <div className="p-4 rounded-2xl bg-surface border border-border space-y-3 shadow-xs">
+        <div className="flex items-center gap-3">
+          {/* Search Input */}
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Search trip, driver, vehicle..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full text-xs pl-9 pr-3 py-2 rounded-xl border border-border bg-page text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+            />
           </div>
 
-          {/* Right: Search & Refresh */}
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1 sm:w-64">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Search trip, driver, vehicle..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full text-xs pl-9 pr-3 py-2 rounded-xl border border-border bg-page text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-              />
-            </div>
+          {/* Filter Drawer Trigger Button */}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setIsFilterDrawerOpen(true)}
+            className="relative flex items-center gap-2 text-xs font-semibold cursor-pointer h-9 px-3.5 rounded-xl border-border hover:bg-page shrink-0"
+            aria-label="Filters"
+          >
+            <Filter className="w-3.5 h-3.5 text-text-muted" />
+            <span>Filters</span>
+            {activeFiltersCount > 0 && (
+              <span className="flex items-center justify-center min-w-[20px] h-5 px-1 bg-primary text-white text-[10px] rounded-full font-bold">
+                {activeFiltersCount}
+              </span>
+            )}
+          </Button>
+
+          {/* Refresh Button */}
+          <button
+            type="button"
+            onClick={() => {
+              refetch()
+              onRefresh?.()
+            }}
+            disabled={isFetching || isLoading}
+            className="flex items-center justify-center h-9 w-9 rounded-xl border border-border bg-surface hover:bg-page active:bg-surface-muted transition-colors cursor-pointer shrink-0 shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
+            aria-label="Refresh concerns data"
+            title="Refresh"
+          >
+            <RotateCw className={`w-4 h-4 text-text-muted hover:text-text transition-colors ${isFetching ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
+
+        {/* Active Filter Badges */}
+        {activeFiltersCount > 0 && (
+          <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-border text-xs">
+            <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+              Active Filters:
+            </span>
+
+            {selectedType !== 'ALL' && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 text-primary font-medium text-xs border border-primary/20">
+                <span>
+                  Category:{' '}
+                  {selectedType === 'EMERGENCY'
+                    ? 'Emergency Incidents'
+                    : 'Scheduled Trip / Leave'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedType('ALL')}
+                  className="hover:text-primary-dark cursor-pointer"
+                  aria-label="Remove category filter"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {selectedStatus !== 'ALL' && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 text-primary font-medium text-xs border border-primary/20">
+                <span>
+                  Status:{' '}
+                  {selectedStatus === 'PENDING_REVIEW'
+                    ? 'Pending Review'
+                    : selectedStatus === 'APPROVED'
+                    ? 'Approved'
+                    : selectedStatus === 'REJECTED'
+                    ? 'Rejected'
+                    : selectedStatus}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedStatus('ALL')}
+                  className="hover:text-primary-dark cursor-pointer"
+                  aria-label="Remove status filter"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
 
             <button
               type="button"
               onClick={() => {
-                refetch()
-                onRefresh?.()
+                setSelectedType('ALL')
+                setSelectedStatus('ALL')
               }}
-              disabled={isFetching || isLoading}
-              className="flex items-center justify-center h-8.5 w-8.5 rounded-xl border border-border bg-surface hover:bg-page active:bg-surface-muted transition-colors cursor-pointer shrink-0 shadow-2xs disabled:opacity-50"
-              aria-label="Refresh concerns data"
-              title="Refresh"
+              className="text-xs text-text-muted hover:text-text underline cursor-pointer ml-auto"
             >
-              <RotateCw className={`w-3.5 h-3.5 text-text-muted hover:text-text transition-colors ${isFetching ? 'animate-spin' : ''}`} />
+              Clear all
             </button>
           </div>
-        </div>
-
-        {/* Secondary: Status Filter Tabs */}
-        <div className="flex items-center gap-2 pt-3 border-t border-border flex-wrap">
-          <span className="text-xs font-semibold text-text-muted mr-1">Status:</span>
-          {(['PENDING_REVIEW', 'APPROVED', 'REJECTED', 'ALL'] as const).map((st) => {
-            const isSelected = selectedStatus === st
-            const label =
-              st === 'PENDING_REVIEW'
-                ? `Pending Review (${summary?.pendingCount ?? 0})`
-                : st === 'APPROVED'
-                ? `Approved (${summary?.approvedCount ?? 0})`
-                : st === 'REJECTED'
-                ? `Rejected (${summary?.rejectedCount ?? 0})`
-                : 'All Statuses'
-
-            return (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setSelectedStatus(st)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                  isSelected
-                    ? 'bg-text text-page font-bold shadow-2xs'
-                    : 'text-text-muted hover:text-text hover:bg-page'
-                }`}
-              >
-                {label}
-              </button>
-            )
-          })}
-        </div>
+        )}
       </div>
+
+      {/* Filter Drawer */}
+      <DriverConcernsFilterDrawer
+        isOpen={isFilterDrawerOpen}
+        onClose={() => setIsFilterDrawerOpen(false)}
+        filters={{
+          concernType: selectedType,
+          decisionStatus: selectedStatus,
+        }}
+        summary={summary}
+        onApply={(newFilters) => {
+          setSelectedType(newFilters.concernType)
+          setSelectedStatus(newFilters.decisionStatus)
+        }}
+        onReset={() => {
+          setSelectedType('ALL')
+          setSelectedStatus('ALL')
+        }}
+      />
 
       {/* 3. Concerns Stream / List */}
       <div className="space-y-4">

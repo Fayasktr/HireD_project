@@ -126,18 +126,32 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
 
     expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
 
-    // Filter to Emergency Incidents only
+    // Open filter drawer
+    const filtersBtn = screen.getByRole('button', { name: /Filters/i })
+    await user.click(filtersBtn)
+
+    // Filter to Emergency Incidents only inside drawer
     const emergencyFilterBtn = screen.getByRole('button', { name: /Emergency Incidents/i })
     await user.click(emergencyFilterBtn)
+
+    // Apply filters
+    const applyBtn = screen.getByRole('button', { name: /Apply Filters/i })
+    await user.click(applyBtn)
 
     await waitFor(() => {
       expect(screen.getByText('TRP-20261022-0042')).toBeInTheDocument()
       expect(screen.queryByText('TRP-20261024-0089')).not.toBeInTheDocument()
     })
 
+    // Open filters drawer again to switch to Scheduled Trip
+    await user.click(screen.getByRole('button', { name: /Filters/i }))
+
     // Filter to Scheduled Trip / Leave only
     const scheduledFilterBtn = screen.getByRole('button', { name: /Scheduled Trip \/ Leave/i })
     await user.click(scheduledFilterBtn)
+
+    // Apply filters
+    await user.click(screen.getByRole('button', { name: /Apply Filters/i }))
 
     await waitFor(() => {
       expect(screen.queryByText('TRP-20261022-0042')).not.toBeInTheDocument()
@@ -159,9 +173,11 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
     const approveBtn = within(scheduledCard).getByRole('button', { name: /Approve Leave/i })
     await user.click(approveBtn)
 
-    // Once approved, switch to Approved tab to inspect the resolved item
+    // Once approved, open filter drawer and switch to Approved status
+    await user.click(screen.getByRole('button', { name: /Filters/i }))
     const approvedTab = await screen.findByRole('button', { name: /^Approved/i })
     await user.click(approvedTab)
+    await user.click(screen.getByRole('button', { name: /Apply Filters/i }))
 
     await waitFor(() => {
       expect(screen.getByText('TRP-20261024-0089')).toBeInTheDocument()
@@ -198,13 +214,15 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
     expect(submitBtn).toBeEnabled()
     await user.click(submitBtn)
 
-    // Modal closes. Switch to Rejected tab to inspect the rejected concern with reason
+    // Modal closes. Switch to Rejected tab via filter drawer
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
+    await user.click(screen.getByRole('button', { name: /Filters/i }))
     const rejectedTab = screen.getByRole('button', { name: /^Rejected/i })
     await user.click(rejectedTab)
+    await user.click(screen.getByRole('button', { name: /Apply Filters/i }))
 
     await waitFor(() => {
       expect(screen.getByText('TRP-20261022-0042')).toBeInTheDocument()

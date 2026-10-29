@@ -3284,5 +3284,210 @@ export const handlers = [
       },
     })
   }),
+
+  // Monthly Driver Payouts
+  http.get('/api/v1/admin/drivers/payouts/monthly', ({ request }) => {
+    const url = new URL(request.url)
+    const month = url.searchParams.get('month') || '2026-10'
+    const search = url.searchParams.get('search')?.toLowerCase()
+    const status = url.searchParams.get('status')
+    const page = parseInt(url.searchParams.get('page') || '1', 10)
+    const limit = parseInt(url.searchParams.get('limit') || '20', 10)
+
+    let items = [
+      {
+        driverId: 'drv-001',
+        driverCode: 'DRV-1001',
+        driverName: 'Kiran Kumar',
+        phone: '+919876543210',
+        vehicleType: 'TATA_ACE',
+        period: month,
+        totalTrips: 12,
+        totalTripEarnings: '14500.00',
+        totalExpenses: '1200.00',
+        netPayoutAmount: '14500.00',
+        outstandingAmount: '14500.00',
+        status: 'PENDING',
+        walletBalance: '16800.00',
+        settlementAudit: null,
+        holdAudit: null,
+      },
+      {
+        driverId: 'drv-002',
+        driverCode: 'DRV-1002',
+        driverName: 'Ramesh Singh',
+        phone: '+919876543211',
+        vehicleType: 'EICHER_PRO',
+        period: month,
+        totalTrips: 8,
+        totalTripEarnings: '9800.00',
+        totalExpenses: '450.00',
+        netPayoutAmount: '9800.00',
+        outstandingAmount: '0.00',
+        status: 'SETTLED',
+        walletBalance: '25000.00',
+        settlementAudit: {
+          settledAt: '2026-10-28T10:00:00.000Z',
+          settledByAdminId: 'adm-001',
+          settledByAdminName: 'Super Admin',
+          batchId: 'PO-202610-001',
+        },
+        holdAudit: null,
+      },
+      {
+        driverId: 'drv-003',
+        driverCode: 'DRV-1003',
+        driverName: 'Sunil Verma',
+        phone: '+919876543212',
+        vehicleType: 'TATA_ACE',
+        period: month,
+        totalTrips: 4,
+        totalTripEarnings: '4200.00',
+        totalExpenses: '0.00',
+        netPayoutAmount: '4200.00',
+        outstandingAmount: '4200.00',
+        status: 'ON_HOLD',
+        walletBalance: '5000.00',
+        settlementAudit: null,
+        holdAudit: {
+          heldAt: '2026-10-27T14:30:00.000Z',
+          heldByAdminId: 'adm-001',
+          heldByAdminName: 'Super Admin',
+          reason: 'Review required for missing log verification',
+        },
+      },
+    ]
+
+    if (status && status !== 'ALL') {
+      items = items.filter((d) => d.status === status)
+    }
+    if (search) {
+      items = items.filter(
+        (d) =>
+          d.driverName.toLowerCase().includes(search) ||
+          d.driverCode.toLowerCase().includes(search)
+      )
+    }
+
+    const total = items.length
+    const totalPages = Math.max(1, Math.ceil(total / limit))
+    const pagedItems = items.slice((page - 1) * limit, page * limit)
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        items: pagedItems,
+        pagination: { page, limit, total, totalPages },
+      },
+    })
+  }),
+
+  http.get('/api/v1/admin/drivers/payouts/monthly/:driverId', ({ params, request }) => {
+    const url = new URL(request.url)
+    const month = url.searchParams.get('month') || '2026-10'
+    const driverId = params.driverId as string
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        driverId,
+        driverCode: 'DRV-1001',
+        driverName: 'Kiran Kumar',
+        phone: '+919876543210',
+        vehicleType: 'TATA_ACE',
+        period: month,
+        totalTrips: 2,
+        totalTripEarnings: '2400.00',
+        totalExpenses: '350.00',
+        netPayoutAmount: '2400.00',
+        outstandingAmount: '2400.00',
+        status: 'PENDING',
+        walletBalance: '5000.00',
+        settlementAudit: null,
+        holdAudit: null,
+        trips: [
+          {
+            tripId: 'TRP-001',
+            tripCode: 'TRP-101',
+            orderId: 'ORD-901',
+            completionTime: `${month}-05T12:00:00.000Z`,
+            driverEarnings: '1200.00',
+            earningsSource: 'walletCreditAmount',
+            expenses: [
+              {
+                id: 'exp-1',
+                expenseType: 'TOLL',
+                amount: '150.00',
+                approvedAmount: '150.00',
+                status: 'APPROVED',
+                submittedAt: `${month}-05T12:30:00.000Z`,
+              },
+            ],
+            totalExpenses: '150.00',
+            netContribution: '1200.00',
+            closureOutcome: 'COMPLETED',
+          },
+          {
+            tripId: 'TRP-002',
+            tripCode: 'TRP-102',
+            orderId: 'ORD-902',
+            completionTime: `${month}-12T16:00:00.000Z`,
+            driverEarnings: '1200.00',
+            earningsSource: 'walletCreditAmount',
+            expenses: [
+              {
+                id: 'exp-2',
+                expenseType: 'FUEL',
+                amount: '200.00',
+                approvedAmount: '200.00',
+                status: 'APPROVED',
+                submittedAt: `${month}-12T16:45:00.000Z`,
+              },
+            ],
+            totalExpenses: '200.00',
+            netContribution: '1200.00',
+            closureOutcome: 'COMPLETED',
+          },
+        ],
+      },
+    })
+  }),
+
+  http.post('/api/v1/admin/drivers/payouts/monthly/:driverId/settle', async ({ params, request }) => {
+    const body = (await request.json()) as { month: string }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        driverId: params.driverId,
+        driverName: 'Kiran Kumar',
+        period: body.month,
+        status: 'SETTLED',
+        settlementAudit: {
+          settledAt: new Date().toISOString(),
+          settledByAdminId: 'adm-001',
+          settledByAdminName: 'Super Admin',
+        },
+      },
+    })
+  }),
+
+  http.post('/api/v1/admin/drivers/payouts/monthly/:driverId/hold', async ({ params, request }) => {
+    const body = (await request.json()) as { month: string; reason?: string }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        driverId: params.driverId,
+        driverName: 'Kiran Kumar',
+        period: body.month,
+        status: 'ON_HOLD',
+        holdAudit: {
+          heldAt: new Date().toISOString(),
+          heldByAdminId: 'adm-001',
+          heldByAdminName: 'Super Admin',
+          reason: body.reason,
+        },
+      },
+    })
+  }),
 ]
 

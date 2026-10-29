@@ -5,6 +5,9 @@ import type {
   SettlePayoutBatchPayload,
   ReviewExpensePayload,
   MultiDriverSplitPayload,
+  GetMonthlyPayoutsQueryParams,
+  SettleMonthlyPayoutPayload,
+  HoldMonthlyPayoutPayload,
 } from '../Types'
 
 export const PAYROLL_QUERY_KEYS = {
@@ -16,21 +19,27 @@ export const PAYROLL_QUERY_KEYS = {
   batches: () => [...PAYROLL_QUERY_KEYS.all, 'batches'] as const,
   expenses: (type?: string, status?: string) =>
     [...PAYROLL_QUERY_KEYS.all, 'expenses', { type, status }] as const,
+  monthlyPayouts: (params?: GetMonthlyPayoutsQueryParams) =>
+    [...PAYROLL_QUERY_KEYS.all, 'monthlyPayouts', params] as const,
+  monthlyPayoutDetail: (driverId: string, month: string) =>
+    [...PAYROLL_QUERY_KEYS.all, 'monthlyPayoutDetail', driverId, month] as const,
 }
 
-export function usePayrollMetrics() {
+export function usePayrollMetrics(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: PAYROLL_QUERY_KEYS.metrics(),
     queryFn: () => payrollApi.getMetrics(),
     staleTime: 30_000,
+    ...options,
   })
 }
 
-export function usePayrollSettings() {
+export function usePayrollSettings(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: PAYROLL_QUERY_KEYS.settings(),
     queryFn: () => payrollApi.getSettings(),
     staleTime: 60_000,
+    ...options,
   })
 }
 
@@ -45,11 +54,16 @@ export function useUpdatePayrollSettings() {
   })
 }
 
-export function usePendingSettlements(search?: string, status?: string) {
+export function usePendingSettlements(
+  search?: string,
+  status?: string,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: PAYROLL_QUERY_KEYS.settlements(search, status),
     queryFn: () => payrollApi.getPendingSettlements(search, status),
     staleTime: 15_000,
+    ...options,
   })
 }
 
@@ -63,19 +77,25 @@ export function useSettlePayouts() {
   })
 }
 
-export function usePayoutBatches() {
+export function usePayoutBatches(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: PAYROLL_QUERY_KEYS.batches(),
     queryFn: () => payrollApi.getPayoutBatches(),
     staleTime: 30_000,
+    ...options,
   })
 }
 
-export function usePendingExpenses(type?: string, status?: string) {
+export function usePendingExpenses(
+  type?: string,
+  status?: string,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: PAYROLL_QUERY_KEYS.expenses(type, status),
     queryFn: () => payrollApi.getPendingExpenses(type, status),
     staleTime: 15_000,
+    ...options,
   })
 }
 
@@ -109,6 +129,59 @@ export function useSplitOrderPayout() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: PAYROLL_QUERY_KEYS.settlements() })
       queryClient.invalidateQueries({ queryKey: PAYROLL_QUERY_KEYS.metrics() })
+    },
+  })
+}
+
+// -----------------------------------------------------------
+// Monthly Driver Payout Hooks
+// -----------------------------------------------------------
+
+export function useMonthlyDriverPayouts(params?: GetMonthlyPayoutsQueryParams) {
+  return useQuery({
+    queryKey: PAYROLL_QUERY_KEYS.monthlyPayouts(params),
+    queryFn: () => payrollApi.getMonthlyDriverPayouts(params),
+    staleTime: 15_000,
+  })
+}
+
+export function useMonthlyDriverPayoutDetail(driverId: string, month: string) {
+  return useQuery({
+    queryKey: PAYROLL_QUERY_KEYS.monthlyPayoutDetail(driverId, month),
+    queryFn: () => payrollApi.getMonthlyDriverPayoutDetail(driverId, month),
+    enabled: Boolean(driverId && month),
+    staleTime: 15_000,
+  })
+}
+
+export function useSettleMonthlyPayout() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      driverId,
+      payload,
+    }: {
+      driverId: string
+      payload: SettleMonthlyPayoutPayload
+    }) => payrollApi.settleMonthlyDriverPayout(driverId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: PAYROLL_QUERY_KEYS.all })
+    },
+  })
+}
+
+export function useHoldMonthlyPayout() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      driverId,
+      payload,
+    }: {
+      driverId: string
+      payload: HoldMonthlyPayoutPayload
+    }) => payrollApi.holdMonthlyDriverPayout(driverId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: PAYROLL_QUERY_KEYS.all })
     },
   })
 }

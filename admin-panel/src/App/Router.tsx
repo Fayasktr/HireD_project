@@ -17,6 +17,7 @@ import {
   FORGOT_PASSWORD,
   ADMINS,
   PAYROLL,
+  PAYROLL_MONTHLY_DRIVER,
   PROFILE,
   LANDING_ROUTE,
 } from '@/Lib/Constants'
@@ -66,6 +67,11 @@ const InvoicesPage = lazy(() =>
 )
 const PayrollPage = lazy(() =>
   import('@/Features/Payroll/Pages/PayrollPage').then((m) => ({ default: m.PayrollPage }))
+)
+const DriverMonthlyPayoutPage = lazy(() =>
+  import('@/Features/Payroll/Pages/DriverMonthlyPayoutPage').then((m) => ({
+    default: m.DriverMonthlyPayoutPage,
+  }))
 )
 const ReportsPage = lazy(() =>
   import('@/Features/Reports/Pages/ReportsPage').then((m) => ({ default: m.ReportsPage }))
@@ -202,6 +208,14 @@ export const routes: RouteObject[] = [
             element: (
               <Suspense fallback={<PageLoader />}>
                 <PayrollPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: PAYROLL_MONTHLY_DRIVER,
+            element: (
+              <Suspense fallback={<PageLoader />}>
+                <DriverMonthlyPayoutPage />
               </Suspense>
             ),
           },

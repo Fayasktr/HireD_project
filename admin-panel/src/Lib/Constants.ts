@@ -13,5 +13,6 @@ export const SET_PASSWORD = '/set-password'
 export const FORGOT_PASSWORD = '/forgot-password'
 export const ADMINS = '/admin-management'
 export const PAYROLL = '/payroll'
+export const PAYROLL_MONTHLY_DRIVER = '/payroll/monthly/:driverId'
 export const PROFILE = '/profile'
 export const LANDING_ROUTE = DASHBOARD

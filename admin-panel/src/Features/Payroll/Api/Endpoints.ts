@@ -8,4 +8,10 @@ export const PAYROLL_ENDPOINTS = {
   REVIEW_EXPENSE: (id: string) => `/api/v1/admin/payroll/expenses/${encodeURIComponent(id)}/review`,
   FREEZE_ORDER_PAYROLL: (orderId: string) => `/api/v1/admin/orders/${encodeURIComponent(orderId)}/freeze-payroll`,
   SPLIT_ORDER_PAYOUT: (orderId: string) => `/api/v1/admin/orders/${encodeURIComponent(orderId)}/split-payout`,
+  MONTHLY_PAYOUTS: {
+    LIST: '/api/v1/admin/drivers/payouts/monthly',
+    DETAIL: (driverId: string) => `/api/v1/admin/drivers/payouts/monthly/${encodeURIComponent(driverId)}`,
+    SETTLE: (driverId: string) => `/api/v1/admin/drivers/payouts/monthly/${encodeURIComponent(driverId)}/settle`,
+    HOLD: (driverId: string) => `/api/v1/admin/drivers/payouts/monthly/${encodeURIComponent(driverId)}/hold`,
+  },
 } as const

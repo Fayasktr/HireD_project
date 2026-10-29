@@ -68,7 +68,7 @@ export class DriverTripLifecycleService {
       location: dto.location,
       outcome: 'COMPLETED',
       closedBy: 'DRIVER',
-      payoutStatus: 'NONE',
+      payoutStatus: 'CREDITED',
     });
     if (!closedTrip) throw new ConflictError('Trip is no longer available to close');
     return this.mapper.toDriverTrip(closedTrip, completedAt);

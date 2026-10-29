@@ -1,4 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
+import { postTripEarning } from '../../financial-ledger/repositories/ledger-posting.repository.js';
 import { CreateDriverConcernDto, DriverConcern, DriverConcernReason, RaiseTripConcernDto, TripConcernReason, TripHistoryQuery } from '../types/driver-trips.types.js';
 import { ConflictError } from '../../../shared/errors/app.error.js';
 
@@ -79,7 +80,7 @@ export interface CloseOngoingTripInput {
   /** Closure metadata decided by the service layer (not hardcoded in the repo). */
   outcome: 'COMPLETED';
   closedBy: 'DRIVER';
-  payoutStatus: 'NONE';
+  payoutStatus: 'CREDITED';
 }
 
 /** Flat projection used by history mappers (mirrors pre-normalization Trip columns). */
@@ -359,9 +360,27 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
             closeSelfiePath: input.selfiePath,
           },
         },
-        select: { id: true, orderId: true },
+        select: { id: true, orderId: true, commercial: true, order: { select: { fare: { select: { amount: true } }, company: { select: { driverSplitPercent: true, companySplitPercent: true } } } } },
       });
       if (!trip) return null;
+
+      const claimed = await tx.trip.updateMany({
+        where: { id: trip.id, driverId: input.driverId, status: 'ONGOING', execution: { dropOtp: input.otp, closeSelfiePath: input.selfiePath } },
+        data: { status: 'CLOSED' },
+      });
+      if (claimed.count !== 1) return null;
+
+      const amount = trip.commercial?.tripAmount ?? trip.order?.fare?.amount;
+      const company = trip.order?.company;
+      if (trip.commercial?.walletCreditAmount != null || trip.commercial?.payoutBatchId || (trip.commercial?.payoutStatus && trip.commercial.payoutStatus !== 'NONE')) {
+        throw new ConflictError('Trip payout has already been processed');
+      }
+      const credit = amount != null && company ? new Prisma.Decimal(amount).mul(company.driverSplitPercent).div(100).toDecimalPlaces(2) : null;
+      const commercial = credit?.greaterThan(0) && amount != null && company ? {
+        tripAmount: amount, driverSplitPercent: company.driverSplitPercent, companySplitPercent: company.companySplitPercent,
+        walletCreditAmount: credit, companyShareAmount: new Prisma.Decimal(amount).minus(credit),
+        payoutStatus: input.payoutStatus, payoutCreditedAt: input.completedAt,
+      } : { payoutStatus: 'NONE' as const };
 
       const closedTrip = await tx.trip.update({
         where: { id: trip.id },
@@ -399,13 +418,17 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           },
           commercial: {
             upsert: {
-              create: { payoutStatus: input.payoutStatus },
-              update: { payoutStatus: input.payoutStatus },
+              create: commercial,
+              update: commercial,
             },
           },
         },
         include: ACTIVE_TRIP_INCLUDE,
       });
+
+      if (credit?.greaterThan(0)) {
+        await postTripEarning(tx, { id: trip.id, driverId: input.driverId }, credit, input.completedAt);
+      }
 
       if (trip.orderId) {
         await tx.order.update({

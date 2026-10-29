@@ -8,6 +8,7 @@
  */
 
 import { Router } from 'express';
+import { authenticateAdmin } from '../../../shared/middleware/authenticate-admin.middleware.js';
 import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
 import { NotificationController } from '../controllers/notification.controller.js';
 import { createDriverAccessTokenMiddleware } from '../../driver-auth/middlewares/driver-auth.middleware.js';
@@ -51,6 +52,7 @@ export function createCompanyNotificationRouter(
 
 export function createAdminNotificationRouter(controller: NotificationController): Router {
   const router = Router();
+  router.use(authenticateAdmin());
 
   router.get('/unread', asyncHandler(controller.getAdminUnreadNotifications.bind(controller)));
   router.get('/read', asyncHandler(controller.getAdminReadNotifications.bind(controller)));

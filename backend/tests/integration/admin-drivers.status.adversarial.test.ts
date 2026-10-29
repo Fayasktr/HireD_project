@@ -88,7 +88,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
 
   beforeEach(() => {
     repository = new InMemoryAdminDriversRepository();
-    adminModule = createAdminDriversModule(repository);
+    adminModule = createAdminDriversModule(repository, (_req, _res, next) => next());
     app = createApp({ customAdminDriversModule: adminModule });
   });
 

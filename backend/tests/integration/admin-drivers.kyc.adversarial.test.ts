@@ -100,7 +100,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
 
   beforeEach(() => {
     repository = new InMemoryAdminDriversRepository();
-    adminModule = createAdminDriversModule(repository);
+    adminModule = createAdminDriversModule(repository, (_req, _res, next) => next());
     app = createApp({ customAdminDriversModule: adminModule });
   });
 

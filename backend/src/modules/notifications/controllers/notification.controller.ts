@@ -48,16 +48,11 @@ export class NotificationController {
     return String(companyId);
   }
 
-  private getAdminUserId(req: Request, res: Response): string {
-    const userId =
-      (res.locals as any)?.user?.id ||
-      (res.locals as any)?.user?.sub ||
-      (res.locals as any)?.userId ||
-      (res.locals as any)?.adminId ||
-      (req as any).user?.id ||
-      (req.headers['x-admin-id'] as string) ||
-      'admin-system';
-
+  private getAdminUserId(_req: Request, res: Response): string {
+    const userId = res.locals.user?.sub || res.locals.user?.id;
+    if (!userId) {
+      throw new UnauthorizedError('Admin context is required');
+    }
     return String(userId);
   }
 

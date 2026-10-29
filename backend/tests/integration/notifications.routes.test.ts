@@ -10,6 +10,8 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
+import jwt from 'jsonwebtoken';
+import { env } from '../../src/config/env.config.js';
 import { createApp } from '../../src/app.js';
 import { createNotificationModule } from '../../src/modules/notifications/index.js';
 import { NotificationService } from '../../src/modules/notifications/services/notification.service.js';
@@ -267,7 +269,8 @@ describe('Unified Notifications Route Integration Tests', () => {
     it('GET /api/v1/admin/notifications - returns admin personal notifications by default', async () => {
       const res = await request(app)
         .get('/api/v1/admin/notifications')
-        .set('x-admin-id', adminId)
+        .set('x-admin-id', 'another-admin')
+        .set('Authorization', `Bearer ${jwt.sign({ sub: adminId, role: 'ADMIN' }, env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'hired-default-dev-jwt-secret-2026')}`)
         .expect(200);
 
       expect(res.body.status).toBe('success');
@@ -278,7 +281,7 @@ describe('Unified Notifications Route Integration Tests', () => {
     it('GET /api/v1/admin/notifications?all=true - returns all system notifications across all actors', async () => {
       const res = await request(app)
         .get('/api/v1/admin/notifications?all=true')
-        .set('x-admin-id', adminId)
+        .set('Authorization', `Bearer ${jwt.sign({ sub: adminId, role: 'ADMIN' }, env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'hired-default-dev-jwt-secret-2026')}`)
         .expect(200);
 
       expect(res.body.status).toBe('success');
@@ -288,7 +291,7 @@ describe('Unified Notifications Route Integration Tests', () => {
     it('GET /api/v1/admin/notifications?driverId=... - filters by specific driverId', async () => {
       const res = await request(app)
         .get(`/api/v1/admin/notifications?driverId=${driverAId}`)
-        .set('x-admin-id', adminId)
+        .set('Authorization', `Bearer ${jwt.sign({ sub: adminId, role: 'ADMIN' }, env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'hired-default-dev-jwt-secret-2026')}`)
         .expect(200);
 
       expect(res.body.status).toBe('success');
@@ -299,7 +302,7 @@ describe('Unified Notifications Route Integration Tests', () => {
     it('PATCH /api/v1/admin/notifications/:id/read - marks admin notification as read', async () => {
       const res = await request(app)
         .patch(`/api/v1/admin/notifications/${adminNotifId}/read`)
-        .set('x-admin-id', adminId)
+        .set('Authorization', `Bearer ${jwt.sign({ sub: adminId, role: 'ADMIN' }, env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'hired-default-dev-jwt-secret-2026')}`)
         .expect(200);
 
       expect(res.body.status).toBe('success');
@@ -309,7 +312,7 @@ describe('Unified Notifications Route Integration Tests', () => {
     it('PATCH /api/v1/admin/notifications/mark-all-read - marks all admin unread notifications as read', async () => {
       const res = await request(app)
         .patch('/api/v1/admin/notifications/mark-all-read')
-        .set('x-admin-id', adminId)
+        .set('Authorization', `Bearer ${jwt.sign({ sub: adminId, role: 'ADMIN' }, env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'hired-default-dev-jwt-secret-2026')}`)
         .expect(200);
 
       expect(res.body.status).toBe('success');

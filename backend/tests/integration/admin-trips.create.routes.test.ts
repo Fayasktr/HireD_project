@@ -26,7 +26,7 @@ describe('Admin Direct Trips Route Integration Tests (POST /api/v1/admin/trips)'
 
   beforeEach(() => {
     repo = new InMemoryAdminOrdersRepository();
-    const adminOrdersModule = createAdminOrdersModule(repo);
+    const adminOrdersModule = createAdminOrdersModule(repo, undefined, (_req, _res, next) => next());
     app = createApp({ customAdminOrdersModule: adminOrdersModule });
 
     // Seed Eligible Driver

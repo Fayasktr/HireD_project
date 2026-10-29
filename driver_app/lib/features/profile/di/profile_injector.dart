@@ -11,9 +11,14 @@ import 'package:driver_app/features/profile/domain/usecases/get_driver_bank_deta
 import 'package:driver_app/features/profile/domain/usecases/get_driver_documents.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_documents_by_type.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_personal_info.dart';
+import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_profile.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_bank_details.dart';
+import 'package:driver_app/features/profile/domain/usecases/change_driver_password.dart';
+import 'package:driver_app/features/profile/domain/usecases/update_driver_contact.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_profile_picture.dart';
+import 'package:driver_app/features/profile/domain/usecases/update_driver_vehicle_capabilities.dart';
+import 'package:driver_app/features/profile/domain/usecases/upload_driver_document.dart';
 import 'package:driver_app/features/profile/presentation/controllers/bank_details_controller.dart';
 import 'package:driver_app/features/profile/presentation/controllers/personal_info_controller.dart';
 import 'package:driver_app/features/profile/presentation/controllers/profile_documents_controller.dart';
@@ -59,6 +64,13 @@ class ProfileInjector {
   static GetDriverVehicleProfile createGetDriverVehicleProfile() =>
       GetDriverVehicleProfile(createRepository());
 
+  static GetDriverVehicleCapabilities createGetDriverVehicleCapabilities() =>
+      GetDriverVehicleCapabilities(createRepository());
+
+  static UpdateDriverVehicleCapabilities
+      createUpdateDriverVehicleCapabilities() =>
+          UpdateDriverVehicleCapabilities(createRepository());
+
   static GetDriverBankDetails createGetDriverBankDetails() =>
       GetDriverBankDetails(createRepository());
 
@@ -76,11 +88,18 @@ class ProfileInjector {
   static GetDriverDocumentsByType createGetDriverDocumentsByType() =>
       GetDriverDocumentsByType(createRepository());
 
+  static UploadDriverDocument createUploadDriverDocument() =>
+      UploadDriverDocument(createRepository());
+
   static PersonalInfoController createPersonalInfoController() =>
       PersonalInfoController(createGetDriverPersonalInfo());
 
   static VehicleProfileController createVehicleProfileController() =>
-      VehicleProfileController(createGetDriverVehicleProfile());
+      VehicleProfileController(
+        getVehicleProfile: createGetDriverVehicleProfile(),
+        getVehicleCapabilities: createGetDriverVehicleCapabilities(),
+        updateVehicleCapabilities: createUpdateDriverVehicleCapabilities(),
+      );
 
   static BankDetailsController createBankDetailsController() =>
       BankDetailsController(
@@ -105,4 +124,10 @@ class ProfileInjector {
       updateProfilePicture: createUpdateDriverProfilePicture(),
     );
   }
+
+  static UpdateDriverContact createUpdateDriverContact() =>
+      UpdateDriverContact(createRepository());
+
+  static ChangeDriverPassword createChangeDriverPassword() =>
+      ChangeDriverPassword(createRepository());
 }

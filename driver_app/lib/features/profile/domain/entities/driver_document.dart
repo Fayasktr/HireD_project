@@ -39,17 +39,49 @@ class DriverDocument {
       status == DocumentChecklistStatus.rejected ||
       status == DocumentChecklistStatus.missing;
 
+  /// True when this slot has a stored file the driver can open.
+  bool get isViewable =>
+      status != DocumentChecklistStatus.missing &&
+      viewUrl != null &&
+      viewUrl!.trim().isNotEmpty;
+
+  bool get isImage {
+    final type = contentType?.toLowerCase() ?? '';
+    if (type.startsWith('image/')) return true;
+    final name = originalFileName?.toLowerCase() ?? '';
+    return name.endsWith('.jpg') ||
+        name.endsWith('.jpeg') ||
+        name.endsWith('.png') ||
+        name.endsWith('.webp') ||
+        name.endsWith('.heic');
+  }
+
+  /// True when a present signed URL is past [viewUrlExpiresAt].
+  bool isViewUrlExpired([DateTime? now]) {
+    if (status == DocumentChecklistStatus.missing) return false;
+    final url = viewUrl?.trim();
+    if (url == null || url.isEmpty) return false;
+    final expires = viewUrlExpiresAt;
+    if (expires == null) return false;
+    final clock = (now ?? DateTime.now()).toUtc();
+    return !clock.isBefore(expires.toUtc());
+  }
+
   String get displayName {
-    final base = switch (documentType) {
-      DriverDocumentType.drivingLicence => 'Driving Licence',
-      DriverDocumentType.aadhaar => 'Aadhaar',
-      DriverDocumentType.pan => 'PAN',
-      DriverDocumentType.pcc => 'Police Clearance',
-    };
+    final base = typeDisplayName(documentType);
     return switch (side) {
       DriverDocumentSide.front => '$base · Front',
       DriverDocumentSide.back => '$base · Back',
       DriverDocumentSide.single => base,
+    };
+  }
+
+  static String typeDisplayName(DriverDocumentType type) {
+    return switch (type) {
+      DriverDocumentType.drivingLicence => 'Driving Licence',
+      DriverDocumentType.aadhaar => 'Aadhaar Card',
+      DriverDocumentType.pan => 'PAN Card',
+      DriverDocumentType.pcc => 'Police Clearance',
     };
   }
 }

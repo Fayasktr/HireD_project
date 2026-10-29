@@ -101,7 +101,7 @@ export function Modal({
         aria-label={title}
         tabIndex={-1}
         className={cn(
-          'w-full bg-surface rounded-2xl shadow-xl border border-border p-6 sm:p-8 relative focus:outline-none max-h-[90vh] flex flex-col',
+          'w-full bg-surface rounded-2xl shadow-xl border border-border p-4 sm:p-6 md:p-8 relative focus:outline-none max-h-[90vh] flex flex-col',
           !hasCustomMaxWidth && 'max-w-lg',
           className
         )}
@@ -123,7 +123,7 @@ export function Modal({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto pr-1">{children}</div>
+        <div className="flex-1 overflow-y-auto px-1">{children}</div>
       </div>
     </div>
   )

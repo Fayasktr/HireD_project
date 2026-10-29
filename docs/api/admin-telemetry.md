@@ -48,7 +48,7 @@ Retrieves a paginated list of all ongoing commercial freight trips with real-tim
 | `search` | string | No | `null` | Substring search across trip code, driver name, phone, vehicle plate, company, or addresses (max 100 chars). |
 | `company` | string | No | `null` | Filter by client company name (case-insensitive substring). |
 | `driverId` | UUID | No | `null` | Filter by specific driver UUID. |
-| `district` | string | No | `null` | Filter by driver home district. |
+| `zone` | string | No | `null` | Filter by driver home zone. |
 | `vehicleType` | string | No | `null` | Filter by vehicle category (e.g. `TATA_ACE`, `PICKUP_8FT`). |
 | `delayStatus` | enum | No | `ALL` | Filter by delay severity: `ALL`, `ON_TIME`, `DELAYED`, `CRITICAL`. |
 | `hasConcern` | boolean | No | `null` | Filter by emergency concern flag (`true` / `false` / `1` / `0`). |

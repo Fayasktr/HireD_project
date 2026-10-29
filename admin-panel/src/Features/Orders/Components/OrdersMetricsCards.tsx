@@ -47,28 +47,32 @@ export const OrdersMetricsCards: React.FC<OrdersMetricsCardsProps> = ({ summary 
   ]
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4 mb-6">
+    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
       {cards.map((card) => {
         const Icon = card.icon
 
         return (
           <div
             key={card.id}
-            className="bg-surface border border-border p-4 rounded-xl shadow-2xs flex flex-col justify-between"
+            className="bg-surface border border-border p-4 sm:p-5 rounded-2xl shadow-2xs hover:shadow-xs transition-shadow flex flex-col justify-between"
           >
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-semibold text-text-muted">
                 {card.label}
               </span>
-              <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${card.iconBg}`}>
+              <div
+                className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${card.iconBg}`}
+              >
                 <Icon className="w-4 h-4" />
               </div>
             </div>
 
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-text tracking-tight">{card.count}</span>
+            <div className="flex items-baseline justify-between mt-1">
+              <span className="text-2xl font-bold text-text">
+                {card.count}
+              </span>
               {card.badge && (
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
                   {card.badge}
                 </span>
               )}

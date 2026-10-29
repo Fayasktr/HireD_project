@@ -24,7 +24,7 @@ export interface DriverOnboardingRecord {
   id: string;
   fullName: string;
   status: 'PENDING_ONBOARDING' | 'PENDING_REVIEW' | 'ACTIVE' | 'SUSPENDED';
-  district: string | null;
+  zone: string | null;
   pincode: string | null;
   locality: string | null;
   vehicleTypes: DriverVehicleCapability[];
@@ -45,7 +45,7 @@ export const DRIVER_GEAR_CAPABILITIES = ['MANUAL', 'AUTOMATIC'] as const;
 export type DriverGearCapability = (typeof DRIVER_GEAR_CAPABILITIES)[number];
 
 export interface UpdateDriverLocationDto {
-  district: string;
+  zone: string;
   pincode: string;
   locality?: string;
 }
@@ -87,9 +87,10 @@ export interface DriverOnboardingStatus {
   name: string;
   status: DriverOnboardingRecord['status'] | 'REJECTED';
   nextStep: 'LOCATION' | 'VEHICLE' | 'UPLOAD_DOCUMENTS' | 'UNDER_REVIEW' | 'COMPLETE';
-  location: Pick<DriverOnboardingRecord, 'district' | 'pincode' | 'locality'>;
+  location: Pick<DriverOnboardingRecord, 'zone' | 'pincode' | 'locality'>;
   vehicle: DriverVehicleCapabilities;
   documents: Array<{
+    id: string | null;
     documentType: DriverDocumentType;
     side: DriverDocumentSide;
     status: DriverDocumentStatus | 'MISSING';
@@ -97,6 +98,16 @@ export interface DriverOnboardingStatus {
     submittedAt: Date | null;
     rejectionReason: string | null;
   }>;
+  bankDocument: {
+    id: string | null;
+    documentType: 'PASSBOOK';
+    side: 'SINGLE';
+    status: DriverDocumentStatus | 'MISSING';
+    originalFileName: string | null;
+    submittedAt: Date | null;
+    reviewedAt: Date | null;
+    rejectionReason: string | null;
+  };
   accessToken?: string;
   refreshToken?: string;
 }

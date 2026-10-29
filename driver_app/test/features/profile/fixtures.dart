@@ -1,5 +1,8 @@
 import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
+import 'package:driver_app/features/onboardings/domain/entities/fuel_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/gear_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_bank_details.dart';
@@ -12,6 +15,7 @@ import 'package:driver_app/features/profile/domain/entities/profile_vehicle.dart
 
 DriverPersonalInfo samplePersonalInfo({
   String? email = 'anjali@example.com',
+  bool emailVerified = false,
   DriverAccountStatus status = DriverAccountStatus.active,
 }) {
   return DriverPersonalInfo(
@@ -19,6 +23,7 @@ DriverPersonalInfo samplePersonalInfo({
     driverCode: 'DRV-1001',
     fullName: 'Anjali Nair',
     email: email,
+    emailVerified: emailVerified,
     phone: '+919876543210',
     status: status,
     createdAt: DateTime.utc(2026, 10, 1, 8),
@@ -37,8 +42,8 @@ DriverVehicleProfile sampleVehicleProfile({
   }
   return const DriverVehicleProfile(
     location: PreferredLocation(
-      district: 'Ernakulam',
-      pincode: '682030',
+      zone: 'Kochi',
+      pincode: '682001',
       locality: 'Kakkanad',
     ),
     vehicle: ProfileVehicle(
@@ -46,6 +51,23 @@ DriverVehicleProfile sampleVehicleProfile({
       vehicleNumber: 'KL-07-AB-1234',
       vehicleModel: 'Toyota Innova Crysta',
     ),
+  );
+}
+
+DriverVehicleCapabilities sampleVehicleCapabilities({
+  bool empty = false,
+}) {
+  if (empty) {
+    return const DriverVehicleCapabilities(
+      vehicleTypes: {},
+      fuelTypes: {},
+      gearTypes: {},
+    );
+  }
+  return const DriverVehicleCapabilities(
+    vehicleTypes: {VehicleType.car, VehicleType.van},
+    fuelTypes: {FuelType.electric, FuelType.fuel},
+    gearTypes: {GearType.manual},
   );
 }
 
@@ -74,7 +96,7 @@ List<DriverDocument> sampleDocuments() {
       submittedAt: DateTime.utc(2026, 10, 5, 10),
       reviewedAt: DateTime.utc(2026, 10, 6, 10),
       viewUrl: 'https://signed.example/pan',
-      viewUrlExpiresAt: DateTime.utc(2026, 10, 18, 10, 15),
+      viewUrlExpiresAt: DateTime.utc(2099, 1, 1),
     ),
     const DriverDocument(
       documentType: DriverDocumentType.aadhaar,

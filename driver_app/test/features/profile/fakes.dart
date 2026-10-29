@@ -7,15 +7,18 @@ import 'package:driver_app/core/storage/secure_storage_service.dart';
 import 'package:driver_app/core/storage/token_manager.dart';
 import 'package:driver_app/features/onboardings/data/models/upload_url_result_model.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/profile/data/datasources/driver_profile_remote_data_source.dart';
 import 'package:driver_app/features/profile/data/models/driver_bank_details_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_document_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_personal_info_model.dart';
+import 'package:driver_app/features/profile/data/models/driver_vehicle_capabilities_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_vehicle_profile_model.dart';
 import 'package:driver_app/features/profile/domain/entities/bank_account_update.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_document.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_document_side.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_personal_info.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_vehicle_profile.dart';
 import 'package:driver_app/features/profile/domain/repositories/driver_profile_repository.dart';
@@ -37,11 +40,14 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
   FakeDriverProfileRepository({
     Either<Failure, DriverPersonalInfo>? personalInfoResult,
     Either<Failure, DriverVehicleProfile>? vehicleResult,
+    Either<Failure, DriverVehicleCapabilities>? vehicleCapabilitiesResult,
     Either<Failure, DriverBankDetails>? bankResult,
     Either<Failure, List<DriverDocument>>? documentsResult,
     Either<Failure, List<DriverDocument>>? documentsByTypeResult,
   })  : personalInfoResult = personalInfoResult ?? Right(samplePersonalInfo()),
         vehicleResult = vehicleResult ?? Right(sampleVehicleProfile()),
+        vehicleCapabilitiesResult = vehicleCapabilitiesResult ??
+            Right(sampleVehicleCapabilities()),
         bankResult = bankResult ?? Right(sampleBankDetails()),
         documentsResult = documentsResult ?? Right(sampleDocuments()),
         documentsByTypeResult =
@@ -49,6 +55,8 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
 
   Either<Failure, DriverPersonalInfo> personalInfoResult;
   Either<Failure, DriverVehicleProfile> vehicleResult;
+  Either<Failure, DriverVehicleCapabilities> vehicleCapabilitiesResult;
+  Either<Failure, Unit> updateVehicleCapabilitiesResult = const Right(unit);
   Either<Failure, DriverBankDetails> bankResult;
   Either<Failure, DriverBankDetails> updateBankResult =
       Right(sampleBankDetails());
@@ -56,15 +64,22 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
   Either<Failure, List<DriverDocument>> documentsByTypeResult;
   Either<Failure, String> uploadProfilePictureResult =
       const Right('https://cdn.example/profile.jpg');
+  Either<Failure, Unit> uploadDocumentResult = const Right(unit);
 
   int personalInfoCalls = 0;
   int vehicleCalls = 0;
+  int vehicleCapabilitiesCalls = 0;
+  int updateVehicleCapabilitiesCalls = 0;
+  DriverVehicleCapabilities? lastUpdatedCapabilities;
   int bankCalls = 0;
   int updateBankCalls = 0;
   BankAccountUpdate? lastBankUpdate;
   int documentsCalls = 0;
   int documentsByTypeCalls = 0;
   DriverDocumentType? lastDocumentType;
+  int uploadDocumentCalls = 0;
+  DriverDocumentSide? lastUploadedDocumentSide;
+  PickedDocumentImage? lastUploadedDocumentImage;
   int uploadProfilePictureCalls = 0;
   PickedDocumentImage? lastUploadedProfilePicture;
 
@@ -83,6 +98,24 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
     vehicleCalls++;
     await _wait();
     return vehicleResult;
+  }
+
+  @override
+  Future<Either<Failure, DriverVehicleCapabilities>>
+      getVehicleCapabilities() async {
+    vehicleCapabilitiesCalls++;
+    await _wait();
+    return vehicleCapabilitiesResult;
+  }
+
+  @override
+  Future<Either<Failure, Unit>> updateVehicleCapabilities(
+    DriverVehicleCapabilities capabilities,
+  ) async {
+    updateVehicleCapabilitiesCalls++;
+    lastUpdatedCapabilities = capabilities;
+    await _wait();
+    return updateVehicleCapabilitiesResult;
   }
 
   @override
@@ -120,6 +153,20 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
   }
 
   @override
+  Future<Either<Failure, Unit>> uploadDocument({
+    required DriverDocumentType documentType,
+    required DriverDocumentSide side,
+    required PickedDocumentImage image,
+  }) async {
+    uploadDocumentCalls++;
+    lastDocumentType = documentType;
+    lastUploadedDocumentSide = side;
+    lastUploadedDocumentImage = image;
+    await _wait();
+    return uploadDocumentResult;
+  }
+
+  @override
   Future<Either<Failure, String>> uploadProfilePicture(
     PickedDocumentImage image,
   ) async {
@@ -127,6 +174,61 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
     lastUploadedProfilePicture = image;
     await _wait();
     return uploadProfilePictureResult;
+  }
+
+  Either<Failure, Unit> sendEmailOtpResult = const Right(unit);
+  Either<Failure, Unit> verifyEmailOtpResult = const Right(unit);
+  Either<Failure, Unit> sendPhoneOtpResult = const Right(unit);
+  Either<Failure, Unit> verifyPhoneOtpResult = const Right(unit);
+  int sendEmailOtpCalls = 0;
+  int verifyEmailOtpCalls = 0;
+  String? lastEmailOtpEmail;
+  String? lastVerifyEmailOtp;
+
+  @override
+  Future<Either<Failure, Unit>> sendEmailUpdateOtp(String email) async {
+    sendEmailOtpCalls++;
+    lastEmailOtpEmail = email;
+    await _wait();
+    return sendEmailOtpResult;
+  }
+
+  @override
+  Future<Either<Failure, Unit>> verifyEmailUpdateOtp({
+    required String email,
+    required String otp,
+  }) async {
+    verifyEmailOtpCalls++;
+    lastEmailOtpEmail = email;
+    lastVerifyEmailOtp = otp;
+    await _wait();
+    return verifyEmailOtpResult;
+  }
+
+  @override
+  Future<Either<Failure, Unit>> sendPhoneUpdateOtp(String phone) async {
+    await _wait();
+    return sendPhoneOtpResult;
+  }
+
+  @override
+  Future<Either<Failure, Unit>> verifyPhoneUpdateOtp({
+    required String phone,
+    required String otp,
+  }) async {
+    await _wait();
+    return verifyPhoneOtpResult;
+  }
+
+  Either<Failure, Unit> changePasswordResult = const Right(unit);
+
+  @override
+  Future<Either<Failure, Unit>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _wait();
+    return changePasswordResult;
   }
 
   Future<void> _wait() async {
@@ -160,15 +262,21 @@ class FakeDriverProfileRemoteDataSource
   int documentsCalls = 0;
   int documentsByTypeCalls = 0;
   int requestUploadUrlCalls = 0;
+  int requestDocumentUploadUrlCalls = 0;
+  int completeDocumentUploadCalls = 0;
   int uploadToS3Calls = 0;
   int completeUploadCalls = 0;
   String? lastAccessToken;
   String? lastDocumentType;
+  String? lastDocumentSide;
+  String? lastDocumentContentType;
   String? lastUpdatedHolder;
   String? lastUpdatedAccount;
   String? lastUpdatedIfsc;
   String? lastProfilePictureContentType;
   String? lastObjectKey;
+  String? lastOriginalFileName;
+  int? lastSizeBytes;
   String? lastS3ContentType;
   UploadUrlResultModel uploadUrlResult = const UploadUrlResultModel(
     objectKey: 'driver-profile-images/id-1/upload-1',
@@ -209,7 +317,7 @@ class FakeDriverProfileRemoteDataSource
         DriverVehicleProfileModel.fromJson({
           'data': {
             'location': {
-              'district': null,
+              'zone': null,
               'pincode': null,
               'locality': null,
             },
@@ -220,6 +328,43 @@ class FakeDriverProfileRemoteDataSource
             },
           },
         });
+  }
+
+  DriverVehicleCapabilitiesModel? vehicleCapabilities;
+  int vehicleCapabilitiesCalls = 0;
+  int updateVehicleCapabilitiesCalls = 0;
+  List<String>? lastPatchedVehicleTypes;
+  List<String>? lastPatchedFuelTypes;
+  List<String>? lastPatchedGearTypes;
+
+  @override
+  Future<DriverVehicleCapabilitiesModel> getVehicleCapabilities({
+    required String accessToken,
+  }) async {
+    vehicleCapabilitiesCalls++;
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
+    return vehicleCapabilities ??
+        const DriverVehicleCapabilitiesModel(
+          vehicleTypes: ['CAR'],
+          fuelTypes: ['FUEL'],
+          gearTypes: ['MANUAL'],
+        );
+  }
+
+  @override
+  Future<void> updateVehicleCapabilities({
+    required String accessToken,
+    List<String>? vehicleTypes,
+    List<String>? fuelTypes,
+    List<String>? gearTypes,
+  }) async {
+    updateVehicleCapabilitiesCalls++;
+    lastAccessToken = accessToken;
+    lastPatchedVehicleTypes = vehicleTypes;
+    lastPatchedFuelTypes = fuelTypes;
+    lastPatchedGearTypes = gearTypes;
+    _throwIfNeeded();
   }
 
   @override
@@ -243,9 +388,9 @@ class FakeDriverProfileRemoteDataSource
   @override
   Future<DriverBankDetailsModel> updateBankDetails({
     required String accessToken,
-    required String accountHolderName,
-    required String accountNumber,
-    required String ifscCode,
+    String? accountHolderName,
+    String? accountNumber,
+    String? ifscCode,
   }) async {
     updateBankCalls++;
     lastAccessToken = accessToken;
@@ -257,7 +402,7 @@ class FakeDriverProfileRemoteDataSource
         DriverBankDetailsModel.fromJson({
           'data': {
             'accountHolderName': accountHolderName,
-            'accountNumberMasked': 'XXXXXXXX${accountNumber.substring(
+            'accountNumberMasked': 'XXXXXXXX${accountNumber?.substring(
               accountNumber.length > 4 ? accountNumber.length - 4 : 0,
             )}',
             'ifscCode': ifscCode,
@@ -286,6 +431,48 @@ class FakeDriverProfileRemoteDataSource
     lastDocumentType = documentType;
     _throwIfNeeded();
     return documentsByType ?? const [];
+  }
+
+  @override
+  Future<UploadUrlResultModel> requestDocumentUploadUrl({
+    required String accessToken,
+    required String documentType,
+    String? side,
+    required String contentType,
+  }) async {
+    requestDocumentUploadUrlCalls++;
+    lastAccessToken = accessToken;
+    lastDocumentType = documentType;
+    lastDocumentSide = side;
+    lastDocumentContentType = contentType;
+    _throwIfNeeded();
+    return UploadUrlResultModel(
+      objectKey:
+          'driver-documents/id-1/$documentType/${side ?? 'SINGLE'}/upload-1',
+      uploadUrl: 'https://s3.example/document-upload',
+      expiresAt: DateTime.utc(2026, 10, 26, 12),
+    );
+  }
+
+  @override
+  Future<void> completeDocumentUpload({
+    required String accessToken,
+    required String documentType,
+    String? side,
+    required String objectKey,
+    required String originalFileName,
+    required String contentType,
+    required int sizeBytes,
+  }) async {
+    completeDocumentUploadCalls++;
+    lastAccessToken = accessToken;
+    lastDocumentType = documentType;
+    lastDocumentSide = side;
+    lastObjectKey = objectKey;
+    lastOriginalFileName = originalFileName;
+    lastDocumentContentType = contentType;
+    lastSizeBytes = sizeBytes;
+    _throwIfNeeded();
   }
 
   @override
@@ -321,6 +508,54 @@ class FakeDriverProfileRemoteDataSource
     lastObjectKey = objectKey;
     _throwIfNeeded();
     return completedProfileImageUrl;
+  }
+
+  @override
+  Future<void> sendEmailUpdateOtp({
+    required String accessToken,
+    required String email,
+  }) async {
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
+  }
+
+  @override
+  Future<void> verifyEmailUpdateOtp({
+    required String accessToken,
+    required String email,
+    required String otp,
+  }) async {
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
+  }
+
+  @override
+  Future<void> sendPhoneUpdateOtp({
+    required String accessToken,
+    required String phone,
+  }) async {
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
+  }
+
+  @override
+  Future<void> verifyPhoneUpdateOtp({
+    required String accessToken,
+    required String phone,
+    required String otp,
+  }) async {
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
+  }
+
+  @override
+  Future<void> changePassword({
+    required String accessToken,
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
   }
 
   void _throwIfNeeded() {

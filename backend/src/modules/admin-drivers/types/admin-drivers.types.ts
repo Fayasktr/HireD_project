@@ -38,6 +38,7 @@ export enum DriverDocumentSide {
 export enum DriverDocumentStatus {
   PENDING_UPLOAD = 'PENDING_UPLOAD',
   UPLOADED = 'UPLOADED',
+  RE_UPLOADED = 'RE_UPLOADED',
   PENDING_REVIEW = 'PENDING_REVIEW',
   APPROVED = 'APPROVED',
   REJECTED = 'REJECTED',
@@ -57,6 +58,32 @@ export const REQUIRED_KYC_SLOTS: readonly KYCSlotDefinition[] = [
   { documentType: DriverDocumentType.DRIVING_LICENCE, side: DriverDocumentSide.BACK },
 ] as const;
 
+/** Passbook / bank proof — counted in onboarding desk KYC summary (not an activation gate). */
+export const PASSBOOK_DOCUMENT_SLOT = {
+  documentType: 'PASSBOOK' as const,
+  side: DriverDocumentSide.SINGLE,
+};
+
+/** Six KYC slots + passbook (totalRequired = 7 on onboarding desk). */
+export const ONBOARDING_DOCUMENT_SLOTS: readonly {
+  documentType: DriverDocumentType | 'PASSBOOK';
+  side: DriverDocumentSide;
+}[] = [...REQUIRED_KYC_SLOTS, PASSBOOK_DOCUMENT_SLOT];
+
+/** Driver statuses that belong on the onboarding queue (never ACTIVE / SUSPENDED). */
+export const ONBOARDING_QUEUE_STATUSES: readonly DriverStatus[] = [
+  DriverStatus.PENDING_ONBOARDING,
+  DriverStatus.PENDING_REVIEW,
+] as const;
+
+/**
+ * Onboarding desk list filter. `CORRECTIONS` = drivers with ≥1 `RE_UPLOADED` document.
+ */
+export type OnboardingDirectoryStatusFilter =
+  | DriverStatus.PENDING_ONBOARDING
+  | DriverStatus.PENDING_REVIEW
+  | 'CORRECTIONS';
+
 // ==============================================================================
 // Domain Entity: AdminDriverEntity (ADM-007)
 // ==============================================================================
@@ -71,12 +98,14 @@ export interface AdminDriverProps {
   email: string | null;
   phone: string;
   passwordHash: string;
-  district: string | null;
+  zone: string | null;
   pincode: string | null;
   locality: string | null;
   vehicleType: string | null;
   vehicleNumber: string | null;
   vehicleModel: string | null;
+  /** Public profile image URL from `drivers.profile_image_url`. */
+  profileImageUrl?: string | null;
   status: DriverStatus;
   createdAt: Date;
   updatedAt: Date;
@@ -91,12 +120,13 @@ export interface AdminDriverResponseDto {
   fullName: string;
   email: string | null;
   phone: string;
-  district: string | null;
+  zone: string | null;
   pincode: string | null;
   locality: string | null;
   vehicleType: string | null;
   vehicleNumber: string | null;
   vehicleModel: string | null;
+  profileImageUrl: string | null;
   status: DriverStatus;
   createdAt: Date;
   updatedAt: Date;
@@ -112,12 +142,13 @@ export class AdminDriverEntity {
   public readonly email: string | null;
   public readonly phone: string;
   public readonly passwordHash: string;
-  public readonly district: string | null;
+  public readonly zone: string | null;
   public readonly pincode: string | null;
   public readonly locality: string | null;
   public readonly vehicleType: string | null;
   public readonly vehicleNumber: string | null;
   public readonly vehicleModel: string | null;
+  public readonly profileImageUrl: string | null;
   public readonly status: DriverStatus;
   public readonly createdAt: Date;
   public readonly updatedAt: Date;
@@ -129,12 +160,13 @@ export class AdminDriverEntity {
     this.email = props.email ? props.email.toLowerCase().trim() : null;
     this.phone = props.phone.trim();
     this.passwordHash = props.passwordHash;
-    this.district = props.district?.trim() || null;
+    this.zone = props.zone?.trim() || null;
     this.pincode = props.pincode?.trim() || null;
     this.locality = props.locality?.trim() || null;
     this.vehicleType = props.vehicleType?.trim() || null;
     this.vehicleNumber = props.vehicleNumber?.trim() || null;
     this.vehicleModel = props.vehicleModel?.trim() || null;
+    this.profileImageUrl = props.profileImageUrl?.trim() || null;
     this.status = props.status;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
@@ -162,12 +194,13 @@ export class AdminDriverEntity {
       fullName: this.fullName,
       email: this.email,
       phone: this.phone,
-      district: this.district,
+      zone: this.zone,
       pincode: this.pincode,
       locality: this.locality,
       vehicleType: this.vehicleType,
       vehicleNumber: this.vehicleNumber,
       vehicleModel: this.vehicleModel,
+      profileImageUrl: this.profileImageUrl,
       status: this.status,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
@@ -194,6 +227,7 @@ export interface AdminDriverDocumentProps {
   rejectionReason: string | null;
   createdAt: Date;
   updatedAt: Date;
+  viewUrl?: string | null;
 }
 
 export interface AdminDriverDocumentResponseDto {
@@ -257,7 +291,8 @@ export class AdminDriverDocumentEntity {
   public isPendingReview(): boolean {
     return (
       this.status === DriverDocumentStatus.PENDING_REVIEW ||
-      this.status === DriverDocumentStatus.UPLOADED
+      this.status === DriverDocumentStatus.UPLOADED ||
+      this.status === DriverDocumentStatus.RE_UPLOADED
     );
   }
 
@@ -292,7 +327,7 @@ export interface CreateAdminDriverDto {
   fullName: string;
   phone: string;
   email?: string | null;
-  district?: string | null;
+  zone?: string | null;
   pincode?: string | null;
   locality?: string | null;
   vehicleType?: string | null;
@@ -310,7 +345,7 @@ export interface CreateDriverPersistenceInput {
   email: string | null;
   passwordHash: string;
   status: DriverStatus;
-  district: string | null;
+  zone: string | null;
   pincode: string | null;
   locality: string | null;
   vehicleType: string | null;
@@ -331,7 +366,8 @@ export interface CreateAdminDriverResult {
 // ==============================================================================
 
 export interface AdminDriverKYCSlotDto {
-  documentType: DriverDocumentType;
+  /** Six identity KYC types, or `PASSBOOK` for the bank-details (7th) onboarding slot. */
+  documentType: DriverDocumentType | 'PASSBOOK';
   side: DriverDocumentSide;
   status: DriverDocumentStatus | 'NOT_UPLOADED';
   isApproved: boolean;
@@ -364,6 +400,72 @@ export interface ReviewDriverDocumentDto {
   status: DriverDocumentStatus.APPROVED | DriverDocumentStatus.REJECTED;
   side?: DriverDocumentSide;
   rejectionReason?: string | null;
+}
+
+// ==============================================================================
+// Driver Bank Verification Desk (post-onboarding; does not gate DriverStatus)
+// ==============================================================================
+
+export type AdminDriverBankVerificationStatus =
+  | 'PENDING_REVIEW'
+  | 'UNDER_REVIEW'
+  | 'APPROVED'
+  | 'REJECTED';
+
+export type AdminDriverBankRejectedField =
+  | 'ACCOUNT_HOLDER_NAME'
+  | 'ACCOUNT_NUMBER'
+  | 'IFSC_CODE'
+  | 'PASSBOOK';
+
+export type AdminDriverBankFieldRejectionReasons = Partial<
+  Record<AdminDriverBankRejectedField, string>
+>;
+
+export interface AdminDriverBankDetailsDto {
+  driverId: string;
+  driverCode: string;
+  fullName: string;
+  accountHolderName: string;
+  accountNumber: string;
+  ifscCode: string;
+  passbookImageUrl: string | null;
+  /** Passbook row in `driver_documents` — kept in sync on APPROVED/REJECTED bank reviews. */
+  passbookDocumentStatus: DriverDocumentStatus | null;
+  verificationStatus: AdminDriverBankVerificationStatus;
+  rejectedFields: AdminDriverBankRejectedField[];
+  rejectionReason: string | null;
+  fieldRejectionReasons: AdminDriverBankFieldRejectionReasons | null;
+  reviewedAt: string | null;
+  updatedAt: string;
+}
+
+export interface ReviewDriverBankDto {
+  status: 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED';
+  rejectedFields?: AdminDriverBankRejectedField[];
+  rejectionReason?: string | null;
+  fieldRejectionReasons?: AdminDriverBankFieldRejectionReasons | null;
+}
+
+export interface AdminDriverBankAccountRecord {
+  driverId: string;
+  accountHolderName: string | null;
+  accountNumber: string | null;
+  ifscCode: string | null;
+  verificationStatus: AdminDriverBankVerificationStatus;
+  rejectedFields: AdminDriverBankRejectedField[];
+  rejectionReason: string | null;
+  fieldRejectionReasons: AdminDriverBankFieldRejectionReasons | null;
+  reviewedAt: Date | null;
+  updatedAt: Date;
+}
+
+export interface UpdateDriverBankVerificationPersistence {
+  verificationStatus: AdminDriverBankVerificationStatus;
+  rejectedFields: AdminDriverBankRejectedField[];
+  rejectionReason: string | null;
+  fieldRejectionReasons: AdminDriverBankFieldRejectionReasons | null;
+  reviewedAt: Date | null;
 }
 
 export interface ReviewDriverDocumentResult {
@@ -573,17 +675,52 @@ export type DriverDirectorySortOrder = 'asc' | 'desc';
 export interface DriverDirectoryQueryDto {
   page: number;
   limit: number;
-  status?: DriverStatus;
+  /** Driver lifecycle status, or onboarding-only `CORRECTIONS` (RE_UPLOADED docs). */
+  status?: DriverStatus | 'CORRECTIONS';
   vehicleType?: string;
-  district?: string;
+  zone?: string;
   search?: string;
   sortBy: DriverDirectorySortBy;
   sortOrder: DriverDirectorySortOrder;
+  /**
+   * When true (onboarding desk), restrict to PENDING_ONBOARDING | PENDING_REVIEW
+   * and support `CORRECTIONS`. ACTIVE / SUSPENDED never appear.
+   */
+  onboardingQueue?: boolean;
 }
+
+/** Query for GET /api/v1/admin/driver-onboarding */
+export type OnboardingDirectoryQueryDto = Pick<
+  DriverDirectoryQueryDto,
+  'page' | 'limit' | 'status' | 'search' | 'zone'
+>;
 
 /**
  * Dispatcher-enriched item in the Driver Directory listing
  */
+
+export interface DriverDocumentItemDto {
+  id: string;
+  documentType: DriverDocumentType;
+  side: DriverDocumentSide;
+  status: DriverDocumentStatus;
+  originalFileName: string | null;
+  contentType: string | null;
+  sizeBytes: number | null;
+  submittedAt: Date | null;
+  reviewedAt: Date | null;
+  rejectionReason: string | null;
+  viewUrl?: string | null;
+}
+
+export interface AdminDriverKycSummaryDto {
+  totalRequired: number;
+  approvedCount: number;
+  pendingCount: number;
+  rejectedCount: number;
+  isFullyCompliant: boolean;
+}
+
 export interface AdminDriverListItemDto {
   id: string;
   driverCode: string;
@@ -591,20 +728,21 @@ export interface AdminDriverListItemDto {
   phone: string;
   email: string | null;
   status: DriverStatus;
-  district: string | null;
+  zone: string | null;
   pincode: string | null;
   locality: string | null;
   vehicleType: string | null;
   vehicleNumber: string | null;
   vehicleModel: string | null;
+  /** Public URL from `drivers.profile_image_url`; null when not uploaded. */
+  profileImageUrl: string | null;
   createdAt: Date;
   updatedAt: Date;
-  kycSummary: {
-    totalRequired: number;
-    approvedCount: number;
-    isFullyCompliant: boolean;
-  };
-  fleetStats: {
+  /** Present on general directory; omitted on onboarding desk list/detail. */
+  documents?: DriverDocumentItemDto[];
+  kycSummary: AdminDriverKycSummaryDto;
+  /** Present on general directory; omitted on onboarding desk list/detail. */
+  fleetStats?: {
     hasOngoingTrip: boolean;
     activeTripsCount: number;
     completedTripsCount: number;
@@ -626,9 +764,111 @@ export interface DriverDirectoryPaginationDto {
 /**
  * Outbound response payload for GET /api/v1/admin/drivers
  */
+
+/**
+ * KPI strip on GET /api/v1/admin/driver-onboarding.
+ * - pending_verification: queue drivers awaiting admin review (PENDING_REVIEW), including re-uploads
+ * - on_boardings: new applicants still in PENDING_ONBOARDING
+ * - re-uploads: queue drivers with ≥1 REJECTED doc (admin requested a new upload)
+ */
+export interface DriverOnboardingSummaryDto {
+  pending_verification: number;
+  on_boardings: number;
+  're-uploads': number;
+}
+
+export interface ReviewBankDocumentDto {
+  status: DriverDocumentStatus.APPROVED | DriverDocumentStatus.REJECTED;
+  rejectionReason?: string | null;
+}
+
+export interface DriverOnboardingBankAccountDto {
+  accountHolderName: string | null;
+  accountNumber: string | null;
+  ifscCode: string | null;
+  bankName: string | null;
+  /** From `driver_bank_accounts.verification_status` — not passbook document status. */
+  verificationStatus: AdminDriverBankVerificationStatus | null;
+  rejectedFields: AdminDriverBankRejectedField[];
+  rejectionReason: string | null;
+  fieldRejectionReasons: AdminDriverBankFieldRejectionReasons | null;
+  reviewedAt: string | null;
+}
+
+export interface DriverOnboardingBankDocumentDto extends Omit<DriverDocumentItemDto, 'documentType' | 'side'> {
+  documentType: 'PASSBOOK';
+  side: DriverDocumentSide.SINGLE;
+}
+
+export interface DriverOnboardingInspectionRecord {
+  driver: AdminDriverEntity;
+  documents: AdminDriverDocumentEntity[];
+  bankAccount?: DriverOnboardingBankAccountDto | null;
+  bankDocument?: (Omit<DriverOnboardingBankDocumentDto, 'viewUrl'> & { objectKey: string | null }) | null;
+}
+
+/** Onboarding desk driver card — no nested documents / fleetStats. */
+export type AdminOnboardingDriverDto = Omit<
+  AdminDriverListItemDto,
+  'vehicleType' | 'vehicleNumber' | 'vehicleModel' | 'documents' | 'fleetStats'
+>;
+
+export interface DriverOnboardingDirectoryResponseDto extends Omit<DriverDirectoryResponseDto, 'items' | 'drivers'> {
+  drivers: AdminOnboardingDriverDto[];
+}
+
+export interface DriverOnboardingDocumentsResponseDto {
+  driver: AdminOnboardingDriverDto;
+  bankAccount: DriverOnboardingBankAccountDto | null;
+  bankDocument: DriverOnboardingBankDocumentDto | null;
+  documents: DriverDocumentItemDto[];
+  slots: AdminDriverKYCSlotDto[];
+  compliance: AdminDriverKYCComplianceDto;
+}
+
+export interface BatchReviewOnboardingSlotDto {
+  documentType: DriverDocumentType;
+  side: DriverDocumentSide;
+  status: DriverDocumentStatus.APPROVED | DriverDocumentStatus.REJECTED;
+  rejectionReason?: string | null;
+}
+
+export interface BatchReviewOnboardingDocumentsDto {
+  /** KYC slot decisions; may be empty when only `bankDocument` is reviewed. */
+  reviews?: BatchReviewOnboardingSlotDto[];
+  /** Optional passbook review applied in the same request as KYC decisions. */
+  bankDocument?: ReviewBankDocumentDto | null;
+  autoActivate?: boolean;
+}
+
+export interface BatchReviewOnboardingResponseDto {
+  driver: AdminOnboardingDriverDto;
+  activated: boolean;
+  reviewsAppliedCount: number;
+  approvedSlotsCount: number;
+  rejectedSlotsCount: number;
+  compliance: AdminDriverKYCComplianceDto;
+  /** Payout account status — updated together with passbook when `bankDocument` is reviewed. */
+  bankAccount?: DriverOnboardingBankAccountDto | null;
+  bankDocument?: DriverOnboardingBankDocumentDto | null;
+  message: string;
+}
+
+export interface BatchReviewPersistenceResult {
+  driver: AdminDriverEntity;
+  documents: AdminDriverDocumentEntity[];
+  activated: boolean;
+  reviewsAppliedCount: number;
+  approvedSlotsCount: number;
+  rejectedSlotsCount: number;
+  isFullyCompliant: boolean;
+}
+
 export interface DriverDirectoryResponseDto {
+  items?: AdminDriverListItemDto[];
   drivers: AdminDriverListItemDto[];
   pagination: DriverDirectoryPaginationDto;
+  summary?: DriverOnboardingSummaryDto;
 }
 
 // ==============================================================================
@@ -844,7 +1084,20 @@ export interface IAdminDriversRepository {
   // ==============================================================================
   findDriversDirectory(
     query: DriverDirectoryQueryDto
-  ): Promise<{ drivers: AdminDriverListItemDto[]; total: number }>;
+  ): Promise<{ drivers: AdminDriverListItemDto[]; total: number; summary?: DriverOnboardingSummaryDto }>;
+  reviewBankDocument(
+    driverId: string,
+    dto: ReviewBankDocumentDto,
+    options?: { syncBankAccount?: boolean }
+  ): Promise<void>;
+  findDriverWithAllDocuments(
+    driverId: string
+  ): Promise<DriverOnboardingInspectionRecord | null>;
+  batchReviewDocumentsWithAutoActivation(
+    driverId: string,
+    reviews: BatchReviewOnboardingSlotDto[],
+    autoActivate: boolean
+  ): Promise<BatchReviewPersistenceResult>;
 
   // ==============================================================================
   // ADM-034 (US-077): Driver Wallet Settlement & Payout Dispersal Desk
@@ -853,6 +1106,13 @@ export interface IAdminDriversRepository {
   verifyDriversExist(driverIds: string[]): Promise<string[]>;
   findPendingCreditedTrips(driverIds?: string[]): Promise<PendingCreditedTripDto[]>;
   createPayoutBatch(input: CreatePayoutBatchPersistenceInput): Promise<DriverPayoutBatchWithRelations>;
+
+  // Driver Bank Verification Desk
+  findBankAccountByDriverId(driverId: string): Promise<AdminDriverBankAccountRecord | null>;
+  updateBankVerification(
+    driverId: string,
+    data: UpdateDriverBankVerificationPersistence
+  ): Promise<AdminDriverBankAccountRecord>;
 }
 
 // ==============================================================================
@@ -889,12 +1149,26 @@ export interface IAdminDriversService {
   getDriversDirectory(
     query: DriverDirectoryQueryDto
   ): Promise<DriverDirectoryResponseDto>;
+  getOnboardingDirectory(
+    query: OnboardingDirectoryQueryDto
+  ): Promise<DriverOnboardingDirectoryResponseDto>;
+  getOnboardingDocuments(driverId: string): Promise<DriverOnboardingDocumentsResponseDto>;
+  /** Internal/service helper — passbook review is exposed via batch submit, not a dedicated route. */
+  reviewBankDocument(driverId: string, dto: ReviewBankDocumentDto): Promise<DriverOnboardingBankDocumentDto>;
+  batchReviewOnboardingDocuments(
+    driverId: string,
+    dto: BatchReviewOnboardingDocumentsDto
+  ): Promise<BatchReviewOnboardingResponseDto>;
 
   // ADM-034: Driver Wallet Settlement & Payout Dispersal Desk
   settleDriverPayouts(
     adminId: string,
     dto: SettleDriverPayoutsDto
   ): Promise<DriverPayoutBatchResponseDto>;
+
+  // Driver Bank Verification Desk
+  getDriverBankDetails(driverId: string): Promise<AdminDriverBankDetailsDto>;
+  reviewDriverBank(driverId: string, dto: ReviewDriverBankDto): Promise<AdminDriverBankDetailsDto>;
 }
 
 // ==============================================================================
@@ -911,5 +1185,10 @@ export interface IAdminDriversController {
   reactivateDriver(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getDriverProfile(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getDriversDirectory(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  getOnboardingDirectory(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  getOnboardingDocuments(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  batchReviewOnboardingDocuments(req: Request, res: Response, next?: NextFunction): Promise<void>;
   settleDriverPayouts(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  getDriverBankDetails(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  reviewDriverBank(req: Request, res: Response, next?: NextFunction): Promise<void>;
 }

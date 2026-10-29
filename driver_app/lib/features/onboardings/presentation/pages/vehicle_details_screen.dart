@@ -1,14 +1,19 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/onboardings/data/datasources/office_zones_datasource.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/onboardings/domain/entities/fuel_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/gear_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/hired_office_zone.dart';
+import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/save_operating_location_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_vehicle_details_usecase.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
-import 'package:driver_app/features/onboardings/presentation/pages/operating_location_screen.dart';
+import 'package:driver_app/features/onboardings/presentation/pages/document_onboarding_flow.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/profile_picture_screen.dart';
+import 'package:driver_app/features/onboardings/presentation/widgets/office_zone_picker_sheet.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_step_app_bar.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/vehicle_details_body.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
@@ -16,16 +21,19 @@ import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:driver_app/shared/widgets/step_progress_bar.dart';
 import 'package:flutter/material.dart';
 
-/// Multi-select vehicle capabilities — after the profile selfie step.
+/// Operating location + multi-select vehicle capabilities (onboarding).
 ///
-/// Fuel and gear choices appear only when Car is selected (alone or with
-/// other types). Non-car selections default to fuel + manual for the API.
+/// Location office list is mocked. Vehicle save still uses the existing
+/// `PUT /driver-onboarding/profile/vehicle` path unchanged. Location save still
+/// uses `PUT /driver-onboarding/profile/location` with zone + office pincode.
 class VehicleDetailsScreen extends StatefulWidget {
   const VehicleDetailsScreen({
     super.key,
     this.currentStep = 3,
     this.totalSteps = AppDimensions.onboardingTotalSteps,
     this.saveVehicleDetails,
+    this.saveOperatingLocation,
+    this.officeZonesDataSource,
     this.skipProfilePictureGate = false,
   });
 
@@ -34,6 +42,12 @@ class VehicleDetailsScreen extends StatefulWidget {
 
   /// Injectable for widget tests; production uses [OnboardingInjector].
   final SaveVehicleDetailsUseCase? saveVehicleDetails;
+
+  /// Injectable for widget tests; production uses [OnboardingInjector].
+  final SaveOperatingLocationUseCase? saveOperatingLocation;
+
+  /// Injectable for widget tests; production uses [MockOfficeZonesDataSource].
+  final OfficeZonesDataSource? officeZonesDataSource;
 
   /// When false (default), redirects to [ProfilePictureScreen] if the selfie
   /// flag is not set — keeps OTP → profile without editing authentication.
@@ -45,11 +59,17 @@ class VehicleDetailsScreen extends StatefulWidget {
 
 class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
   late final SaveVehicleDetailsUseCase _saveVehicleDetails;
+  late final SaveOperatingLocationUseCase _saveOperatingLocation;
+  late final OfficeZonesDataSource _officeZonesDataSource;
+
+  List<HiredOfficeZone> _zones = const [];
+  HiredOfficeZone? _selectedZone;
   final Set<VehicleType> _vehicleTypes = {};
   final Set<FuelType> _fuelTypes = {};
   final Set<GearType> _gearTypes = {};
   bool _isSaving = false;
   bool _checkingProfileGate = true;
+  bool _loadingZones = true;
 
   double get _progress =>
       widget.currentStep.clamp(1, widget.totalSteps) / widget.totalSteps;
@@ -60,14 +80,26 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
         gearTypes: Set.unmodifiable(_gearTypes),
       );
 
-  bool get _canContinue => !_isSaving && _capabilities.isComplete;
+  bool get _canContinue =>
+      !_isSaving &&
+      !_loadingZones &&
+      _selectedZone != null &&
+      _capabilities.isComplete;
 
   @override
   void initState() {
     super.initState();
     _saveVehicleDetails = widget.saveVehicleDetails ??
         OnboardingInjector.createSaveVehicleDetailsUseCase();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureProfilePicture());
+    _saveOperatingLocation = widget.saveOperatingLocation ??
+        OnboardingInjector.createSaveOperatingLocationUseCase();
+    _officeZonesDataSource =
+        widget.officeZonesDataSource ?? MockOfficeZonesDataSource();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _ensureProfilePicture();
+      if (!mounted || _checkingProfileGate) return;
+      await _loadZones();
+    });
   }
 
   Future<void> _ensureProfilePicture() async {
@@ -91,6 +123,27 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
     }
 
     setState(() => _checkingProfileGate = false);
+  }
+
+  Future<void> _loadZones() async {
+    setState(() => _loadingZones = true);
+    final zones = await _officeZonesDataSource.getOfficeZones();
+    if (!mounted) return;
+    setState(() {
+      _zones = zones;
+      _loadingZones = false;
+    });
+  }
+
+  Future<void> _onZoneTap() async {
+    if (_zones.isEmpty) return;
+    final selected = await OfficeZonePickerSheet.show(
+      context,
+      zones: _zones,
+      initial: _selectedZone,
+    );
+    if (selected == null || !mounted) return;
+    setState(() => _selectedZone = selected);
   }
 
   void _toggleVehicleType(VehicleType type) {
@@ -123,22 +176,50 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
   }
 
   Future<void> _onContinue() async {
-    if (!_canContinue) {
+    final zone = _selectedZone;
+    if (zone == null) {
+      AppSnackBar.error(context, OnboardingStrings.officeZoneRequired);
+      return;
+    }
+    if (!_capabilities.isComplete) {
       AppSnackBar.error(
         context,
         OnboardingStrings.vehicleCapabilitiesRequired,
       );
       return;
     }
+    if (_isSaving) return;
 
     setState(() => _isSaving = true);
 
-    final outcome = await _saveVehicleDetails(_capabilities);
+    // Location first (UI order), then vehicle — vehicle PUT wiring unchanged.
+    final locationOutcome = await _saveOperatingLocation(
+      OperatingLocation(
+        zone: zone.name,
+        pincode: zone.pincode,
+      ),
+    );
+
+    if (!mounted) return;
+
+    final locationFailed = locationOutcome.fold(
+      (failure) {
+        AppSnackBar.error(context, failure.message);
+        return true;
+      },
+      (_) => false,
+    );
+    if (locationFailed) {
+      setState(() => _isSaving = false);
+      return;
+    }
+
+    final vehicleOutcome = await _saveVehicleDetails(_capabilities);
 
     if (!mounted) return;
     setState(() => _isSaving = false);
 
-    await outcome.fold(
+    await vehicleOutcome.fold(
       (failure) async {
         AppSnackBar.error(context, failure.message);
       },
@@ -146,7 +227,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
         Navigator.push(
           context,
           MaterialPageRoute<void>(
-            builder: (_) => const OperatingLocationScreen(currentStep: 4),
+            builder: (_) => const DocumentOnboardingFlow(),
           ),
         );
       },
@@ -155,7 +236,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_checkingProfileGate) {
+    if (_checkingProfileGate || _loadingZones) {
       return const Scaffold(
         backgroundColor: AppColors.scaffoldBackground,
         body: Center(child: CircularProgressIndicator()),
@@ -174,6 +255,8 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
           StepProgressBar(progress: _progress),
           Expanded(
             child: VehicleDetailsBody(
+              selectedZone: _selectedZone,
+              onZoneTap: _onZoneTap,
               selectedVehicleTypes: _vehicleTypes,
               selectedFuelTypes: _fuelTypes,
               selectedGearTypes: _gearTypes,

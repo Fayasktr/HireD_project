@@ -8,6 +8,16 @@ class ServerException implements Exception {
   String toString() => message;
 }
 
+/// Thrown when the API rejects input / business rules (HTTP 400 / 422).
+class ValidationException implements Exception {
+  const ValidationException([this.message = 'Invalid input']);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Thrown when a required device permission (camera, photos) is denied.
 class PermissionException implements Exception {
   const PermissionException([this.message = 'Permission denied']);

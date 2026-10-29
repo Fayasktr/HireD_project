@@ -74,7 +74,7 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                   ) : isStarted ? (
                     <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200 uppercase tracking-wider inline-flex items-center gap-1">
                       <Navigation className="w-3 h-3 animate-pulse" />
-                      In Transit
+                      Active
                     </span>
                   ) : isCompleted ? (
                     <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border bg-gray-100 text-gray-700 border-gray-200 uppercase tracking-wider inline-flex items-center gap-1">
@@ -130,7 +130,7 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                       <span className="truncate">{trip.driverName}</span>
                     </div>
                     <span className="font-mono text-text-muted text-xs block mt-0.5">
-                      {trip.driverVehicleNumber || trip.vehicleType}
+                      {trip.driverVehicleNumber || trip.vehicleNumber || trip.vehicleName || trip.vehicleType}
                     </span>
                   </div>
                 ) : (
@@ -139,7 +139,7 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                       Awaiting Driver
                     </span>
                     <span className="text-text-muted text-[11px] block mt-0.5">
-                      Req: {trip.vehicleType}
+                      Req: {trip.vehicleName ? `${trip.vehicleName} (${trip.vehicleType})` : trip.vehicleType}
                     </span>
                   </div>
                 )}

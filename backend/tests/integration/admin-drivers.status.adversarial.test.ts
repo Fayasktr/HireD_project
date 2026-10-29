@@ -47,7 +47,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       phone: `+9198${Math.floor(10000000 + Math.random() * 90000000)}`,
       passwordHash: 'argon2id$v=19$m=65536,t=3,p=4$dummyhash',
       status,
-      district: 'Kozhikode',
+      zone: 'Kozhikode',
       pincode: '673001',
       locality: 'Beach Road',
       vehicleType: 'Auto',

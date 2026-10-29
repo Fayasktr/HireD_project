@@ -59,26 +59,35 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
       await screen.findByRole('heading', { name: /Orders Inbox/i })
     ).toBeInTheDocument()
 
-    // Verify display metrics summary cards
-    expect(screen.getByText(/Total Orders/i)).toBeInTheDocument()
-    expect(screen.getAllByText(/New Orders/i).length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/Confirmed/i).length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/Assigned/i).length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/Declined/i).length).toBeGreaterThan(0)
+    // Verify Order Trends Graph and KPI metrics
+    expect(await screen.findByTestId('order-analytics-kpi-cards')).toBeInTheDocument()
+    expect(screen.getByText(/Pending Orders/i)).toBeInTheDocument()
+    expect(screen.getByText(/Confirmed Orders/i)).toBeInTheDocument()
 
     // Verify Create Phone Order is not present (direct intake belongs in Trips Management)
     expect(screen.queryByRole('button', { name: /Create Phone Order/i })).not.toBeInTheDocument()
+
+    // Verify vehicleNumber - Make and Model displayed on order cards
+    expect(await screen.findByText('KL-07-CD-5521 - Toyota Innova Crysta')).toBeInTheDocument()
   })
 
-  it('filters orders by clicking status tabs in triage queue', async () => {
+  it('filters orders by selecting status in filter drawer', async () => {
     const user = userEvent.setup()
     renderApp('/orders')
 
-    // Find and click "Confirmed" tab
-    const acceptedTab = await screen.findByRole('button', {
-      name: /^Confirmed$/i,
+    // Open filter drawer
+    const filterBtn = await screen.findByRole('button', { name: /filters/i })
+    await user.click(filterBtn)
+
+    // Select "Confirmed (Accepted)" status
+    const confirmedStatusBtn = await screen.findByRole('button', {
+      name: /confirmed \(accepted\)/i,
     })
-    await user.click(acceptedTab)
+    await user.click(confirmedStatusBtn)
+
+    // Click Apply Filters
+    const applyBtn = screen.getByRole('button', { name: /apply filters/i })
+    await user.click(applyBtn)
 
     // Table should display the confirmed order ORD-261020-0014
     await waitFor(() => {
@@ -106,13 +115,7 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     const user = userEvent.setup()
     renderApp('/orders')
 
-    // Click "New" tab to see orders awaiting triage
-    const pendingTab = await screen.findByRole('button', {
-      name: /^New$/i,
-    })
-    await user.click(pendingTab)
-
-    // Find "Approve Request" button
+    // Find "Approve Request" button (default triage inbox shows pending orders)
     const approveButtons = await screen.findAllByRole('button', { name: /Approve Request/i })
     await user.click(approveButtons[0])
 
@@ -143,13 +146,7 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     const user = userEvent.setup()
     renderApp('/orders')
 
-    // Click "New" tab
-    const pendingTab = await screen.findByRole('button', {
-      name: /^New$/i,
-    })
-    await user.click(pendingTab)
-
-    // Find "Approve Request" button
+    // Find "Approve Request" button (default triage inbox shows pending orders)
     const approveButtons = await screen.findAllByRole('button', { name: /Approve Request/i })
     await user.click(approveButtons[0])
 
@@ -191,12 +188,6 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
   it('declines unserviceable order with mandatory rejection justification (ADM-016)', async () => {
     const user = userEvent.setup()
     renderApp('/orders')
-
-    // Click "New" tab
-    const pendingTab = await screen.findByRole('button', {
-      name: /^New$/i,
-    })
-    await user.click(pendingTab)
 
     // Find "Decline" button in table row
     const declineButtons = await screen.findAllByRole('button', { name: /^Decline$/ })
@@ -269,5 +260,29 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     // Drawer opens: Edit Order button MUST NOT be present for partner orders
     expect(await screen.findByText(/Route Details/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Edit Order/i })).not.toBeInTheDocument()
+  })
+
+  it('creates a corresponding trip when an order is accepted, while retaining the order on the orders page', async () => {
+    const user = userEvent.setup()
+    renderApp('/orders')
+
+    // 1. Locate and accept an incoming order
+    const approveButtons = await screen.findAllByRole('button', { name: /Approve Request/i })
+    await user.click(approveButtons[0])
+
+    const dialog = await screen.findByRole('dialog')
+    const amountInput = within(dialog).getByLabelText(/Approved Fare Amount/i)
+    await user.clear(amountInput)
+    await user.type(amountInput, '1850')
+
+    const submitBtn = within(dialog).getByRole('button', { name: /Approve Request/i })
+    await user.click(submitBtn)
+
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /Approve Trip Request/i })).not.toBeInTheDocument()
+    })
+
+    // 2. Verify order is STILL ON ORDERS PAGE with updated confirmed amount
+    expect(await screen.findByText(/₹1,850/i)).toBeInTheDocument()
   })
 });

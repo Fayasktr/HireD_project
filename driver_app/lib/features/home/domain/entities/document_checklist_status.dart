@@ -3,6 +3,7 @@ enum DocumentChecklistStatus {
   missing,
   pendingUpload,
   uploaded,
+  reUploaded,
   pendingReview,
   approved,
   rejected;
@@ -15,6 +16,8 @@ enum DocumentChecklistStatus {
         return DocumentChecklistStatus.pendingUpload;
       case 'UPLOADED':
         return DocumentChecklistStatus.uploaded;
+      case 'RE_UPLOADED':
+        return DocumentChecklistStatus.reUploaded;
       case 'PENDING_REVIEW':
         return DocumentChecklistStatus.pendingReview;
       case 'APPROVED':
@@ -26,6 +29,7 @@ enum DocumentChecklistStatus {
     }
   }
 
+  /// Human-readable status for UI (maps API enum → friendly copy).
   String get label {
     switch (this) {
       case DocumentChecklistStatus.missing:
@@ -34,8 +38,10 @@ enum DocumentChecklistStatus {
         return 'Pending upload';
       case DocumentChecklistStatus.uploaded:
         return 'Uploaded';
+      case DocumentChecklistStatus.reUploaded:
+        return 'Re uploaded';
       case DocumentChecklistStatus.pendingReview:
-        return 'In review';
+        return 'Pending review';
       case DocumentChecklistStatus.approved:
         return 'Approved';
       case DocumentChecklistStatus.rejected:

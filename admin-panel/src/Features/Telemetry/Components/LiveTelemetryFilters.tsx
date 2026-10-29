@@ -1,5 +1,4 @@
-import { Search, ShieldAlert, Filter, RotateCw } from 'lucide-react'
-import { Button } from '@/Components/Ui'
+import { Search, Filter } from 'lucide-react'
 import type { DelayStatusFilter } from '../Types'
 
 interface LiveTelemetryFiltersProps {
@@ -9,11 +8,11 @@ interface LiveTelemetryFiltersProps {
   onDelayStatusChange: (val: DelayStatusFilter) => void
   vehicleType: string
   onVehicleTypeChange: (val: string) => void
-  hasConcern: boolean | undefined
-  onHasConcernToggle: () => void
+  hasConcern?: boolean | undefined
+  onHasConcernToggle?: () => void
   district: string
   onDistrictChange: (val: string) => void
-  onRefresh: () => void
+  onRefresh?: () => void
   isFetching?: boolean
 }
 
@@ -39,16 +38,12 @@ export function LiveTelemetryFilters({
   onDelayStatusChange,
   vehicleType,
   onVehicleTypeChange,
-  hasConcern,
-  onHasConcernToggle,
   district,
   onDistrictChange,
-  onRefresh,
-  isFetching,
 }: LiveTelemetryFiltersProps) {
   return (
     <div className="space-y-3 bg-surface p-4 rounded-2xl border border-border shadow-xs">
-      {/* Top Row: Search, Concern Toggle, Refresh */}
+      {/* Top Row: Search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
@@ -59,32 +54,6 @@ export function LiveTelemetryFilters({
             placeholder="Search trip code, driver, phone, plate, or client..."
             className="w-full pl-9 pr-4 py-2 text-xs bg-page border border-border rounded-xl text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
           />
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={onHasConcernToggle}
-            className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-              hasConcern
-                ? 'bg-red-500 text-white border-red-600 shadow-xs'
-                : 'bg-page text-text-muted border-border hover:text-red-600 hover:bg-red-50'
-            }`}
-          >
-            <ShieldAlert className={`w-3.5 h-3.5 ${hasConcern ? 'animate-bounce' : ''}`} />
-            <span>Emergency Distress Only</span>
-          </button>
-
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={onRefresh}
-            disabled={isFetching}
-            className="flex items-center gap-1.5 text-xs py-2 px-3"
-          >
-            <RotateCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </Button>
         </div>
       </div>
 

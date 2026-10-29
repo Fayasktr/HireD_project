@@ -18,7 +18,7 @@ export function B2BAccountsPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<CompanyStatus | 'ALL'>('ALL')
   const [page, setPage] = useState(1)
-  const limit = 6 // Matches the reference design (6 items per page)
+  const limit = 10
 
   // 300ms Search Debounce
   useEffect(() => {
@@ -78,23 +78,14 @@ export function B2BAccountsPage() {
   }
 
   return (
-    <div className="py-8 px-6 sm:px-10 max-w-[1440px] mx-auto space-y-8 font-sans">
-      {/* Page Title & Add Company Button */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-gray-900">
-            Companies
-          </h1>
-          <p className="text-sm text-gray-400 mt-1.5 font-normal">
-            B2B partner accounts and their payout splits
-          </p>
-        </div>
-
+    <div className="space-y-6 font-sans">
+      {/* Action Header */}
+      <div className="flex items-center justify-end">
         <button
           type="button"
           aria-label="Onboard Partner"
           onClick={() => setIsCreateModalOpen(true)}
-          className="bg-primary hover:bg-primary-hover active:bg-primary-dark active:scale-[0.98] text-white px-5 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 shadow-sm hover:shadow-md transition-all cursor-pointer self-start sm:self-auto"
+          className="bg-primary hover:bg-primary-hover active:bg-primary-dark active:scale-[0.98] text-white px-5 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 shadow-sm hover:shadow-md transition-all cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>Add Company</span>
@@ -295,3 +286,4 @@ export function B2BAccountsPage() {
     </div>
   )
 }
+

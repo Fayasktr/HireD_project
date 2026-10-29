@@ -2,6 +2,7 @@ import { API_ENDPOINTS } from '../constants/apiEndpoints';
 import { tokenStorage } from './tokenStorage';
 import { notifySessionExpired } from './authService';
 import { apiClient } from './api/apiClient';
+import { calculateDistanceAndEta } from '../utils/distanceUtils';
 
 /**
  * Payload interface for submitting a corporate trip request.
@@ -15,6 +16,10 @@ export interface CreateTripRequestPayload {
   dropAddress: string;
   dropLatitude: number;
   dropLongitude: number;
+  distance?: number;
+  eta?: number;
+  distanceKm?: number;
+  etaMinutes?: number;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm or HH:mm:ss
   vehicleId: string;
@@ -141,6 +146,10 @@ export interface UpdateTripRequestPayload {
   dropAddress?: string;
   dropLatitude?: number;
   dropLongitude?: number;
+  distanceKm?: number;
+  etaMinutes?: number;
+  distance?: number;
+  eta?: number | string;
   date?: string; // YYYY-MM-DD (must be today or future)
   time?: string; // HH:mm or HH:mm:ss
   vehicleId?: string; // UUID of valid company vehicle
@@ -289,6 +298,33 @@ export async function createTripRequestApi(
     );
   }
 
+  // Calculate or resolve distance and ETA from payload or coordinates
+  const resolvedDistanceKm =
+    payload.distanceKm !== undefined
+      ? Number(payload.distanceKm)
+      : payload.distance !== undefined
+        ? Number(payload.distance)
+        : undefined;
+
+  const resolvedEtaMinutes =
+    payload.etaMinutes !== undefined
+      ? Number(payload.etaMinutes)
+      : typeof payload.eta === 'number'
+        ? payload.eta
+        : undefined;
+
+  let distanceKm = resolvedDistanceKm;
+  let etaMinutes = resolvedEtaMinutes;
+
+  if (distanceKm === undefined || etaMinutes === undefined) {
+    const estimate = calculateDistanceAndEta(
+      { lat: Number(payload.pickupLatitude), lng: Number(payload.pickupLongitude) },
+      { lat: Number(payload.dropLatitude), lng: Number(payload.dropLongitude) }
+    );
+    if (distanceKm === undefined) distanceKm = estimate.distanceKm;
+    if (etaMinutes === undefined) etaMinutes = estimate.etaMinutes;
+  }
+
   // Sanitize and normalize payload according to API contract
   const requestBody: Record<string, unknown> = {
     tripType: payload.tripType || 'POINT_TO_POINT',
@@ -298,6 +334,8 @@ export async function createTripRequestApi(
     dropAddress: payload.dropAddress.trim(),
     dropLatitude: Number(payload.dropLatitude),
     dropLongitude: Number(payload.dropLongitude),
+    distance: distanceKm,
+    eta: etaMinutes,
     date: payload.date.trim(),
     time: payload.time.trim(),
     vehicleId: payload.vehicleId.trim(),
@@ -583,6 +621,16 @@ export async function updateTripRequestApi(
   if (payload.dropLongitude !== undefined) {
     requestBody.dropLongitude = Number(payload.dropLongitude);
   }
+  if (payload.distance !== undefined) {
+    requestBody.distance = Number(payload.distance);
+  } else if (payload.distanceKm !== undefined) {
+    requestBody.distance = Number(payload.distanceKm);
+  }
+  if (payload.eta !== undefined) {
+    requestBody.eta = typeof payload.eta === 'number' ? payload.eta : Number(payload.eta) || 0;
+  } else if (payload.etaMinutes !== undefined) {
+    requestBody.eta = Number(payload.etaMinutes);
+  }
   if (payload.date !== undefined) {
     requestBody.date = payload.date.trim();
   }
@@ -756,6 +804,10 @@ export interface SaveDraftPayload {
   dropAddress?: string;
   dropLatitude?: number;
   dropLongitude?: number;
+  distanceKm?: number;
+  etaMinutes?: number;
+  distance?: number;
+  eta?: number | string;
   date?: string;
   time?: string;
   vehicleId?: string;
@@ -827,6 +879,8 @@ export function updateLocalDraft(id: string, payload: SaveDraftPayload): TripReq
       ...(payload.vehicleType !== undefined ? { vehicleType: payload.vehicleType } : {}),
       transmission: null,
       fuelType: null,
+      ...(payload.distance !== undefined ? { distanceKm: payload.distance } : payload.distanceKm !== undefined ? { distanceKm: payload.distanceKm } : {}),
+      ...(payload.eta !== undefined ? { etaMinutes: typeof payload.eta === 'number' ? payload.eta : Number(payload.eta) || null } : payload.etaMinutes !== undefined ? { etaMinutes: payload.etaMinutes } : {}),
       ...(payload.notes !== undefined ? { notes: payload.notes } : payload.note !== undefined ? { notes: payload.note } : {}),
       updatedAt: now,
     };
@@ -1107,6 +1161,8 @@ export async function createDraftTripRequestApi(
     scheduledAt: payload.date && payload.time ? `${payload.date}T${payload.time}` : undefined,
     vehicleType: payload.vehicleType || '',
     vehicleId: payload.vehicleId,
+    distanceKm: (payload.distance !== undefined ? Number(payload.distance) : payload.distanceKm) ?? null,
+    etaMinutes: (typeof payload.eta === 'number' ? payload.eta : payload.etaMinutes) ?? null,
     transmission: null,
     fuelType: null,
     notes: payload.notes || payload.note || '',

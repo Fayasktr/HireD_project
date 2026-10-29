@@ -1,7 +1,8 @@
-import { CreditCard, Receipt, Settings, GitFork, History } from 'lucide-react'
+import { CreditCard, Receipt, Settings, GitFork, History, CalendarCheck } from 'lucide-react'
 
 export type PayrollTabType =
   | 'settlements'
+  | 'monthly-payouts'
   | 'expenses'
   | 'settings'
   | 'split-allocations'
@@ -27,6 +28,11 @@ export function PayrollTabs({
       icon: CreditCard,
       badge: pendingSettlementsCount > 0 ? pendingSettlementsCount : null,
       badgeColor: 'bg-amber-500/20 text-amber-700',
+    },
+    {
+      id: 'monthly-payouts' as const,
+      label: 'Monthly Payouts',
+      icon: CalendarCheck,
     },
     {
       id: 'expenses' as const,

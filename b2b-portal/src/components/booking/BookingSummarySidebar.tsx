@@ -14,6 +14,7 @@ import type {
 } from './bookingTypes';
 import { VEHICLE_CATEGORIES } from './bookingTypes';
 import type { CompanyVehicle } from '../dashboard/fleetTypes';
+import { calculateDistanceAndEta } from '../../utils/distanceUtils';
 
 export interface BookingSummarySidebarProps {
   vehicleName?: string;
@@ -60,37 +61,9 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
   const categoryData = VEHICLE_CATEGORIES.find((c) => c.id === activeCategory);
 
   // Dynamic Distance & ETA based on coordinates
-  const distanceKm = React.useMemo(() => {
-    if (!pickupCoords || !destinationCoords) return 25.4;
-    const R = 6371;
-    const dLat = ((destinationCoords.lat - pickupCoords.lat) * Math.PI) / 180;
-    const dLon = ((destinationCoords.lng - pickupCoords.lng) * Math.PI) / 180;
-    const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos((pickupCoords.lat * Math.PI) / 180) *
-        Math.cos((destinationCoords.lat * Math.PI) / 180) *
-        Math.sin(dLon / 2) *
-        Math.sin(dLon / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    // Road factor 1.25
-    return Math.max(1, Math.round(R * c * 1.25 * 10) / 10);
+  const { distanceKm, formattedEta } = React.useMemo(() => {
+    return calculateDistanceAndEta(pickupCoords, destinationCoords);
   }, [pickupCoords, destinationCoords]);
-
-  const etaMinutes = React.useMemo(() => {
-    return Math.max(10, Math.round(distanceKm * 2.1 + 6));
-  }, [distanceKm]);
-
-  const formattedEta = React.useMemo(() => {
-    if (etaMinutes < 60) {
-      return `${etaMinutes} mins`;
-    }
-    const hours = Math.floor(etaMinutes / 60);
-    const remainingMins = etaMinutes % 60;
-    if (remainingMins === 0) {
-      return `${hours} hr${hours > 1 ? 's' : ''}`;
-    }
-    return `${hours} hr ${remainingMins} min${remainingMins > 1 ? 's' : ''}`;
-  }, [etaMinutes]);
 
   return (
     <aside className="booking-summary-column" aria-label="Booking Summary">

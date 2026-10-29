@@ -117,7 +117,8 @@ jobs:
 
       - name: Build backend
         working-directory: backend
-        run: npm run build
+        # Prisma Client was generated before tests; skip the duplicate prebuild hook.
+        run: npm run build --ignore-scripts
 
   verify-b2b:
     name: Verify B2B portal
@@ -320,6 +321,16 @@ jobs:
           command -v npx >/dev/null
           export NODE_OPTIONS="--max-old-space-size=512"
 
+          # Keep the five newest images; Docker preserves images used by containers.
+          fifth_image=$(sudo docker image ls --no-trunc --format '{{.ID}}' | awk '!seen[$0]++ { if (++count == 5) print }')
+          if [ -n "$fifth_image" ]; then
+            image_cutoff=$(sudo docker image inspect --format '{{.Created}}' "$fifth_image")
+            sudo docker image prune -af --filter "until=$image_cutoff"
+          fi
+
+          # Retain up to 2 GB of removable build cache.
+          sudo docker builder prune -af --keep-storage 2GB
+
           sudo docker compose --env-file .env up -d --wait --wait-timeout 60
 
           cd backend
@@ -329,7 +340,7 @@ jobs:
             sha256sum package-lock.json > node_modules/.codecrew-package-lock.sha256
           fi
 
-          npm run prisma:generate
+          # The build's prebuild hook generates Prisma Client.
           npm run build
           npx prisma migrate deploy
           NODE_ENV=development npm run prisma:seed

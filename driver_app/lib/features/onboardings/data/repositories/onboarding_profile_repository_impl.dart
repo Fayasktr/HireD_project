@@ -166,7 +166,7 @@ class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
       final token = await _requireOnboardingToken();
       await _remote.saveOperatingLocation(
         token: token,
-        district: location.district,
+        zone: location.zone,
         pincode: location.pincode,
         locality: location.locality,
       );

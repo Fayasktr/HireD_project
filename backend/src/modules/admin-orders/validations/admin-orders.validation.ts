@@ -93,6 +93,13 @@ export type CreateAdminOrderInput = z.infer<typeof createAdminOrderSchema>;
  * Zod validation schema for GET /api/v1/admin/orders/triage query parameters
  * Enforces defensive boundary validation with .strict() per GEMINI.md Commandment 3.
  */
+const triageDateSchema = z.string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format')
+  .refine((value) => {
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  }, 'Date must be a valid calendar date');
+
 export const listTriageOrdersQuerySchema = z
   .object({
     page: z.coerce
@@ -122,10 +129,9 @@ export const listTriageOrdersQuerySchema = z
       .min(1, 'vehicleNeeded cannot be empty')
       .max(100, 'vehicleNeeded must not exceed 100 characters')
       .optional(),
-    date: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be in YYYY-MM-DD format')
-      .optional(),
+    date: triageDateSchema.optional(),
+    fromDate: triageDateSchema.optional(),
+    toDate: triageDateSchema.optional(),
     search: z
       .string()
       .trim()
@@ -136,11 +142,39 @@ export const listTriageOrdersQuerySchema = z
         errorMap: () => ({ message: "sort must be either 'asc' or 'desc'" }),
       })
       .optional()
-      .default('asc'),
+      .default('desc'),
   })
-  .strict();
+  .strict()
+  .superRefine((query, ctx) => {
+    if (query.fromDate && query.toDate && query.fromDate > query.toDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['toDate'],
+        message: 'toDate must be on or after fromDate',
+      });
+    }
+  });
 
 export type ListTriageOrdersQueryInput = z.infer<typeof listTriageOrdersQuerySchema>;
+
+export const orderAnalyticsQuerySchema = z
+  .object({
+    timeframe: z.enum(['DAY', 'WEEK', 'MONTH', 'YEAR']).optional().default('WEEK'),
+    startDate: z.string().datetime({ offset: true, message: 'startDate must be an ISO-8601 datetime' }).optional(),
+    endDate: z.string().datetime({ offset: true, message: 'endDate must be an ISO-8601 datetime' }).optional(),
+  })
+  .strict()
+  .superRefine((query, ctx) => {
+    if (query.startDate && query.endDate && new Date(query.startDate) > new Date(query.endDate)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['endDate'],
+        message: 'endDate must be greater than or equal to startDate',
+      });
+    }
+  });
+
+export type OrderAnalyticsQueryInput = z.infer<typeof orderAnalyticsQuerySchema>;
 
 /**
  * Zod validation schema for order ID path parameter (RFC 4122 UUID)
@@ -169,6 +203,11 @@ export const acceptAdminOrderSchema = z
       .string()
       .trim()
       .max(500, 'note must not exceed 500 characters')
+      .optional()
+      .nullable(),
+    driverId: z
+      .string()
+      .uuid('driverId must be a valid UUID')
       .optional()
       .nullable(),
   })
@@ -242,7 +281,15 @@ export type DispatchAdminOrderInput = z.infer<typeof dispatchAdminOrderSchema>;
  */
 export const tripIdParamSchema = z
   .object({
-    id: z.string().uuid('Invalid trip ID format. Must be an RFC 4122 UUID.'),
+    id: z
+      .string()
+      .trim()
+      .refine(
+        (val) => val === 'trp-current' || z.string().uuid().safeParse(val).success,
+        {
+          message: 'Invalid trip ID format. Must be an RFC 4122 UUID.',
+        }
+      ),
   })
   .strict();
 
@@ -260,7 +307,7 @@ export const reassignTripSchema = z
     reason: z
       .string({ required_error: 'reason is required' })
       .trim()
-      .min(10, 'reason must be at least 10 characters')
+      .min(5, 'reason must be at least 5 characters')
       .max(500, 'reason must not exceed 500 characters'),
   })
   .strict();

@@ -80,4 +80,13 @@ enum VehicleType {
     van,
     traveller,
   ];
+
+  static VehicleType? fromApiValue(String? value) {
+    if (value == null) return null;
+    final normalized = value.trim().toUpperCase();
+    for (final type in values) {
+      if (type.apiValue == normalized) return type;
+    }
+    return null;
+  }
 }

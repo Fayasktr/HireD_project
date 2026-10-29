@@ -82,6 +82,7 @@ void main() {
 
   test('saveAccount requires matching account numbers', () async {
     await controller.load();
+    controller.enterEditMode();
     controller
       ..updateHolderName('Ravi Kumar')
       ..updateAccountNumber('123456789012')
@@ -96,6 +97,7 @@ void main() {
 
   test('saveAccount succeeds and clears re-entered account fields', () async {
     await controller.load();
+    controller.enterEditMode();
     controller
       ..updateHolderName('Ravi Kumar')
       ..updateAccountNumber('123456789012')
@@ -109,15 +111,29 @@ void main() {
     expect(repository.lastBankUpdate?.accountNumber, '123456789012');
     expect(controller.accountNumber, isEmpty);
     expect(controller.confirmAccountNumber, isEmpty);
+    expect(controller.isEditing, isFalse);
   });
 
   test('pickPassbook stores pending preview image', () async {
     await controller.load();
+    controller.enterEditMode();
 
     final failure = await controller.pickPassbook(ImagePickSource.gallery);
 
     expect(failure, isNull);
     expect(controller.pendingPassbook, isNotNull);
+  });
+
+  test('enterEditMode switches from read-only to editing', () async {
+    await controller.load();
+
+    expect(controller.isEditing, isFalse);
+    expect(controller.showUpdateCta, isTrue);
+
+    controller.enterEditMode();
+
+    expect(controller.isEditing, isTrue);
+    expect(controller.showUpdateCta, isFalse);
   });
 
   test('savePassbookUnavailable explains API is not ready yet', () {

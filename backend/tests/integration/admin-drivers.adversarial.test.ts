@@ -487,18 +487,18 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
         expect(JSON.stringify(res.body.error.details)).toContain('Full name must not exceed 150 characters');
       });
 
-      it('should reject district exceeding 100 characters with 400', async () => {
+      it('should reject zone exceeding 100 characters with 400', async () => {
         const res = await request(app)
           .post('/api/v1/admin/drivers')
           .send({
             fullName: 'Valid Name',
             phone: '+919876599012',
-            district: 'D'.repeat(101),
+            zone: 'D'.repeat(101),
           })
           .expect(400);
 
         expect(res.body.error.code).toBe('VALIDATION_ERROR');
-        expect(JSON.stringify(res.body.error.details)).toContain('District must not exceed 100 characters');
+        expect(JSON.stringify(res.body.error.details)).toContain('Zone must not exceed 100 characters');
       });
 
       it('should reject locality exceeding 150 characters with 400', async () => {

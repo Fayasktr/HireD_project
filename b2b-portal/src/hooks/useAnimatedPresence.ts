@@ -11,20 +11,27 @@ import { useState, useEffect } from 'react';
 export function useAnimatedPresence(isOpen: boolean, exitDurationMs = 450) {
   const [shouldRender, setShouldRender] = useState(isOpen);
   const [isClosing, setIsClosing] = useState(false);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
 
-  useEffect(() => {
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
       setShouldRender(true);
       setIsClosing(false);
     } else if (shouldRender) {
       setIsClosing(true);
+    }
+  }
+
+  useEffect(() => {
+    if (isClosing) {
       const timer = setTimeout(() => {
         setShouldRender(false);
         setIsClosing(false);
       }, exitDurationMs);
       return () => clearTimeout(timer);
     }
-  }, [isOpen, shouldRender, exitDurationMs]);
+  }, [isClosing, exitDurationMs]);
 
   return { shouldRender, isClosing };
 }

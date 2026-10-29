@@ -5,6 +5,11 @@ import {
   DriverDocumentSide,
 } from '../../../shared/driver-documents/index.js';
 import {
+  DriverBankFieldRejectionReasons,
+  DriverBankRejectedField,
+  DriverBankVerificationStatus,
+} from '../../../shared/driver-bank/index.js';
+import {
   DriverFuelCapability,
   DriverGearCapability,
   DriverVehicleCapability,
@@ -15,9 +20,10 @@ export interface DriverDetailsRecord {
   driverCode: string;
   fullName: string;
   email: string | null;
+  emailVerified: boolean;
   phone: string;
   status: 'PENDING_ONBOARDING' | 'PENDING_REVIEW' | 'ACTIVE' | 'SUSPENDED';
-  district: string | null;
+  zone: string | null;
   pincode: string | null;
   locality: string | null;
   vehicleTypes: DriverVehicleCapability[];
@@ -26,20 +32,32 @@ export interface DriverDetailsRecord {
   bankAccountHolderName: string | null;
   bankAccountNumber: string | null;
   bankIfscCode: string | null;
+  bankVerificationStatus: DriverBankVerificationStatus | null;
+  bankRejectedFields: DriverBankRejectedField[];
+  bankRejectionReason: string | null;
+  bankFieldRejectionReasons: DriverBankFieldRejectionReasons | null;
   profileImageObjectKey: string | null;
   profileImageUrl: string | null;
-  pendingProfileImageObjectKey: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
 export type DriverPersonalInfo = Pick<
   DriverDetailsRecord,
-  'id' | 'driverCode' | 'fullName' | 'email' | 'phone' | 'status' | 'profileImageUrl' | 'createdAt' | 'updatedAt'
+  | 'id'
+  | 'driverCode'
+  | 'fullName'
+  | 'email'
+  | 'emailVerified'
+  | 'phone'
+  | 'status'
+  | 'profileImageUrl'
+  | 'createdAt'
+  | 'updatedAt'
 >;
 
 export interface DriverVehicleInfo {
-  location: Pick<DriverDetailsRecord, 'district' | 'pincode' | 'locality'>;
+  location: Pick<DriverDetailsRecord, 'zone' | 'pincode' | 'locality'>;
   vehicle: Pick<DriverDetailsRecord, 'vehicleTypes' | 'fuelTypes' | 'gearTypes'>;
 }
 
@@ -48,12 +66,26 @@ export interface DriverBankDetails {
   accountNumberMasked: string;
   ifscCode: string;
   passbookImageUrl: string | null;
+  verificationStatus: DriverBankVerificationStatus;
+  rejectedFields: DriverBankRejectedField[];
+  rejectionReason: string | null;
+  fieldRejectionReasons: DriverBankFieldRejectionReasons | null;
 }
 
 export interface UpdateDriverBankDetailsDto {
   accountHolderName: string;
   accountNumber: string;
   ifscCode: string;
+}
+
+export interface UpdateDriverBankDetailsPersistence {
+  accountHolderName: string;
+  accountNumber: string;
+  ifscCode: string;
+  verificationStatus?: DriverBankVerificationStatus;
+  rejectedFields?: DriverBankRejectedField[];
+  rejectionReason?: string | null;
+  fieldRejectionReasons?: DriverBankFieldRejectionReasons | null;
 }
 
 export interface RequestProfilePictureUploadDto {
@@ -68,6 +100,27 @@ export interface ProfilePictureUploadUrl {
   objectKey: string;
   uploadUrl: string;
   expiresAt: string;
+}
+
+export interface RequestDocumentUploadDto {
+  documentType: DriverDocumentType;
+  contentType: 'application/pdf' | 'image/jpeg' | 'image/png';
+  side?: DriverDocumentSide;
+}
+
+export interface CompleteDocumentUploadDto {
+  documentType: DriverDocumentType;
+  objectKey: string;
+  originalFileName: string;
+  contentType: 'application/pdf' | 'image/jpeg' | 'image/png';
+  sizeBytes: number;
+  side?: DriverDocumentSide;
+}
+
+export interface CompleteDocumentUploadResult {
+  documentType: DriverDocumentType;
+  side: DriverDocumentSide;
+  status: 'PENDING_REVIEW';
 }
 
 export interface DriverDocumentDetails {

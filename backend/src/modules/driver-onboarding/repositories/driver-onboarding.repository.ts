@@ -16,7 +16,6 @@ export interface IDriverOnboardingRepository {
   updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<DriverOnboardingRecord>;
   findDocuments(driverId: string): Promise<DriverDocumentRecord[]>;
   findDocument(driverId: string, documentType: StoredDriverDocumentType, side: DriverDocumentSide): Promise<DriverDocumentRecord | null>;
-  startDocumentUpload(driverId: string, documentType: StoredDriverDocumentType, side: DriverDocumentSide, objectKey: string): Promise<DriverDocumentRecord>;
   completeDocumentUpload(driverId: string, documentType: StoredDriverDocumentType, side: DriverDocumentSide, details: { objectKey: string; originalFileName: string; contentType: string; sizeBytes: number }): Promise<DriverDocumentRecord>;
   submitDocumentsForReview(driverId: string): Promise<void>;
   activateDriver(driverId: string): Promise<boolean>;
@@ -28,28 +27,50 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
   private get db(): any { return this.prisma as any; }
 
   async findDriver(driverId: string): Promise<DriverOnboardingRecord | null> {
-    return this.db.driver.findUnique({ where: { id: driverId }, select: this.driverSelect });
+    const record = await this.db.driver.findUnique({ where: { id: driverId }, select: this.driverSelect });
+    return record ? this.mapDriver(record) : null;
   }
 
   async updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<DriverOnboardingRecord> {
-    return this.db.driver.update({ where: { id: driverId }, data: dto, select: this.driverSelect });
+    const record = await this.db.driver.update({ where: { id: driverId }, data: dto, select: this.driverSelect });
+    return this.mapDriver(record);
   }
 
   async updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<DriverOnboardingRecord> {
-    return this.db.driver.update({ where: { id: driverId }, data: dto, select: this.driverSelect });
+    const record = await this.db.driver.update({ where: { id: driverId }, data: dto, select: this.driverSelect });
+    return this.mapDriver(record);
   }
 
   async updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<DriverOnboardingRecord> {
     const { accountHolderName, accountNumber, ifscCode } = dto;
-    return this.db.driver.update({
-      where: { id: driverId },
-      data: {
-        bankAccountHolderName: accountHolderName,
-        bankAccountNumber: accountNumber,
-        bankIfscCode: ifscCode,
+    // First save (and onboarding re-saves) always queue bank details for admin review.
+    // Bank verificationStatus is independent of DriverStatus / KYC activation.
+    await this.db.driverBankAccount.upsert({
+      where: { driverId },
+      create: {
+        driverId,
+        accountHolderName,
+        accountNumber,
+        ifscCode,
+        verificationStatus: 'PENDING_REVIEW',
+        rejectedFields: [],
+        rejectionReason: null,
+        fieldRejectionReasons: null,
+        reviewedAt: null,
       },
-      select: this.driverSelect,
+      update: {
+        accountHolderName,
+        accountNumber,
+        ifscCode,
+        verificationStatus: 'PENDING_REVIEW',
+        rejectedFields: [],
+        rejectionReason: null,
+        fieldRejectionReasons: null,
+        reviewedAt: null,
+      },
     });
+    const record = await this.db.driver.findUnique({ where: { id: driverId }, select: this.driverSelect });
+    return this.mapDriver(record);
   }
 
   async findDocuments(driverId: string): Promise<DriverDocumentRecord[]> {
@@ -60,25 +81,27 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
     return this.db.driverDocument.findUnique({ where: { driverId_documentType_side: { driverId, documentType, side } } });
   }
 
-  async startDocumentUpload(driverId: string, documentType: StoredDriverDocumentType, side: DriverDocumentSide, objectKey: string): Promise<DriverDocumentRecord> {
+  async completeDocumentUpload(driverId: string, documentType: StoredDriverDocumentType, side: DriverDocumentSide, details: { objectKey: string; originalFileName: string; contentType: string; sizeBytes: number }): Promise<DriverDocumentRecord> {
     return this.db.driverDocument.upsert({
       where: { driverId_documentType_side: { driverId, documentType, side } },
-      create: { driverId, documentType, side, objectKey, status: 'PENDING_UPLOAD' },
-      update: { objectKey, originalFileName: null, contentType: null, sizeBytes: null, status: 'PENDING_UPLOAD', submittedAt: null, reviewedAt: null, rejectionReason: null },
-    });
-  }
-
-  async completeDocumentUpload(driverId: string, documentType: StoredDriverDocumentType, side: DriverDocumentSide, details: { objectKey: string; originalFileName: string; contentType: string; sizeBytes: number }): Promise<DriverDocumentRecord> {
-    return this.db.driverDocument.update({
-      where: { driverId_documentType_side: { driverId, documentType, side } },
-      data: { ...details, status: 'UPLOADED' },
+      create: { driverId, documentType, side, ...details, status: 'UPLOADED' },
+      update: {
+        ...details,
+        status: 'RE_UPLOADED',
+        submittedAt: null,
+        reviewedAt: null,
+        rejectionReason: null,
+      },
     });
   }
 
   async submitDocumentsForReview(driverId: string): Promise<void> {
     await this.db.$transaction(async (tx: any) => {
       await tx.driver.update({ where: { id: driverId }, data: { status: 'PENDING_REVIEW' } });
-      await tx.driverDocument.updateMany({ where: { driverId, status: 'UPLOADED' }, data: { status: 'PENDING_REVIEW', submittedAt: new Date() } });
+      await tx.driverDocument.updateMany({
+        where: { driverId, status: { in: ['UPLOADED', 'RE_UPLOADED'] } },
+        data: { status: 'PENDING_REVIEW', submittedAt: new Date() },
+      });
     });
   }
 
@@ -90,20 +113,45 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
     return result.count === 1;
   }
 
+  private mapDriver(record: any): DriverOnboardingRecord {
+    return {
+      id: record.id,
+      fullName: record.user?.fullName ?? '',
+      status: record.status,
+      zone: record.zone,
+      pincode: record.pincode,
+      locality: record.locality,
+      vehicleTypes: record.vehicleTypes ?? [],
+      fuelTypes: record.fuelTypes ?? [],
+      gearTypes: record.gearTypes ?? [],
+      bankAccountHolderName: record.bankAccount?.accountHolderName ?? null,
+      bankAccountNumber: record.bankAccount?.accountNumber ?? null,
+      bankIfscCode: record.bankAccount?.ifscCode ?? null,
+    };
+  }
+
   private get driverSelect() {
     return {
       id: true,
-      fullName: true,
       status: true,
-      district: true,
+      zone: true,
       pincode: true,
       locality: true,
       vehicleTypes: true,
       fuelTypes: true,
       gearTypes: true,
-      bankAccountHolderName: true,
-      bankAccountNumber: true,
-      bankIfscCode: true,
+      user: {
+        select: {
+          fullName: true,
+        },
+      },
+      bankAccount: {
+        select: {
+          accountHolderName: true,
+          accountNumber: true,
+          ifscCode: true,
+        },
+      },
     };
   }
 }

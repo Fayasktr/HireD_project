@@ -35,6 +35,7 @@ import {
 class InMemoryAuthTestRepository implements IAuthRepository {
   public users = new Map<string, UserEntity>();
   public refreshTokens = new Map<string, RefreshTokenEntity>();
+  private resetTokens = new Map<string, { userId: string; expiresAt: Date; usedAt: Date | null }>();
 
   public async findById(id: string): Promise<UserEntity | null> {
     return this.users.get(id) ?? null;
@@ -98,6 +99,28 @@ class InMemoryAuthTestRepository implements IAuthRepository {
 
   public async updateStatus(id: string, status: UserStatus): Promise<UserEntity> {
     return this.update(id, { status });
+  }
+
+  public async invalidateAdminPasswordResetTokens(userId: string): Promise<void> {
+    for (const token of this.resetTokens.values()) {
+      if (token.userId === userId && !token.usedAt) token.usedAt = new Date();
+    }
+  }
+
+  public async createAdminPasswordResetToken(userId: string, tokenHash: string, expiresAt: Date): Promise<void> {
+    this.resetTokens.set(tokenHash, { userId, expiresAt, usedAt: null });
+  }
+
+  public async resetAdminPassword(tokenHash: string, passwordHash: string, now = new Date()): Promise<boolean> {
+    const token = this.resetTokens.get(tokenHash);
+    if (!token || token.usedAt || token.expiresAt <= now) return false;
+    token.usedAt = now;
+    const user = this.users.get(token.userId);
+    if (!user) return false;
+    await this.update(token.userId, { passwordHash });
+    await this.revokeAllUserTokens(token.userId);
+    await this.invalidateAdminPasswordResetTokens(token.userId);
+    return true;
   }
 
   public async delete(id: string): Promise<boolean> {
@@ -214,7 +237,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     expect(res.body.statusCode).toBe(200);
     expect(res.body.message).toBe('Admin authenticated successfully.');
     expect(res.body.data.accessToken).toBeDefined();
-    expect(res.body.data.refreshToken).toEqual(expect.any(String));
+    expect(res.body.data).not.toHaveProperty('refreshToken');
     expect(res.body.data.expiresIn).toBe(900);
     expect(res.body.data.user.email).toBe('ops@hired.com');
     expect(res.body.data.user.role).toBe(UserRole.SUPER_ADMIN);
@@ -251,10 +274,27 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     const rotatedCookie = (refresh.headers['set-cookie'] as string[]).find((cookie) => cookie.startsWith('admin_refresh='));
 
     expect(refresh.body.data.accessToken).toEqual(expect.any(String));
-    expect(refresh.body.data.refreshToken).toEqual(expect.any(String));
-    expect(refresh.body.data.refreshToken).not.toBe(login.body.data.refreshToken);
+    expect(refresh.body.data).not.toHaveProperty('refreshToken');
+    expect(rotatedCookie).toBeDefined();
+    expect(rotatedCookie!.split(';')[0]).not.toBe(loginCookie!.split(';')[0]);
     expect(rotatedCookie).toContain('Path=/api/v1/admin/auth');
     expect(rotatedCookie).toContain('HttpOnly');
+  });
+
+  it('does not accept a refresh token from the admin refresh request body', async () => {
+    const login = await request(app)
+      .post('/api/v1/admin/auth/login')
+      .send({ email: 'ops@hired.com', password: testPassword })
+      .expect(200);
+    const refreshCookie = (login.headers['set-cookie'] as string[]).find((cookie) => cookie.startsWith('admin_refresh='));
+    const refreshToken = refreshCookie!.split(';')[0].slice('admin_refresh='.length);
+
+    const refresh = await request(app)
+      .post('/api/v1/admin/auth/refresh')
+      .send({ refreshToken })
+      .expect(401);
+
+    expect(refresh.body.error.code).toBe('REFRESH_TOKEN_REQUIRED');
   });
 
   it('returns the authenticated admin profile from a valid Bearer token', async () => {
@@ -282,6 +322,21 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
       .expect(200);
 
     const refreshCookie = (res.headers['set-cookie'] as string[]).find((cookie) => cookie.startsWith('admin_refresh='));
+    expect(refreshCookie).toContain('SameSite=None');
+    expect(refreshCookie).toContain('Secure');
+  });
+
+  it('sets SameSite=None for cross-host local panels without HTTPS (localhost vs 127.0.0.1)', async () => {
+    // Supertest hosts as 127.0.0.1; Origin on localhost is cross-site without HTTPS.
+    const res = await request(app)
+      .post('/api/v1/admin/auth/login')
+      .set('Origin', 'http://localhost:5173')
+      .send({ email: 'ops@hired.com', password: testPassword })
+      .expect(200);
+
+    const refreshCookie = (res.headers['set-cookie'] as string[]).find((cookie) =>
+      cookie.startsWith('admin_refresh=')
+    );
     expect(refreshCookie).toContain('SameSite=None');
     expect(refreshCookie).toContain('Secure');
   });

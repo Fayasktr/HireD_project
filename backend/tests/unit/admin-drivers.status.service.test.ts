@@ -40,7 +40,7 @@ describe('AdminDriversService - Driver Status Transition Desk (ADM-009)', () => 
       phone: '+919876543210',
       passwordHash: 'argon2id$v=19$m=65536,t=3,p=4$dummyhash',
       status,
-      district: 'Ernakulam',
+      zone: 'Ernakulam',
       pincode: '682001',
       locality: 'Marine Drive',
       vehicleType: 'Sedan',

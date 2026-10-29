@@ -1,3 +1,5 @@
+/* eslint-disable react-refresh/only-export-components */
+import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom'
 import {
   LOGIN,
@@ -15,26 +17,76 @@ import {
   FORGOT_PASSWORD,
   ADMINS,
   PAYROLL,
+  PAYROLL_MONTHLY_DRIVER,
+  PROFILE,
   LANDING_ROUTE,
 } from '@/Lib/Constants'
-import { LoginPage } from '@/Features/Auth/Pages/LoginPage'
-import { SetPasswordPage } from '@/Features/Auth/Pages/SetPasswordPage'
-import { ForgotPasswordPage } from '@/Features/Auth/Pages/ForgotPasswordPage'
 import { PublicRoute, PrivateRoute, RequireSuperAdmin } from '@/Features/Auth/Guards'
 import { ErrorFallback } from '@/Components/Error'
 import { AppShell } from '@/Components/Layout/AppShell'
-import { DashboardPage } from '@/Components/Layout/DashboardPage'
-import { OrdersPage } from '@/Components/Layout/OrdersPage'
-import { TripsPage } from '@/Features/Trips/Pages/TripsPage'
-import { LiveMonitorPage } from '@/Features/Telemetry/Pages/LiveMonitorPage'
-import { AdminManagementPage } from '@/Features/AdminManagement/Pages/AdminManagementPage'
-import { B2BAccountsPage } from '@/Features/B2B/Pages/B2BAccountsPage'
-import { DriverDirectoryPage } from '@/Features/Drivers/Pages/DriverDirectoryPage'
-import { DriverOnboardingPage } from '@/Features/Drivers/Pages/DriverOnboardingPage'
-import { ReportsPage } from '@/Features/Reports/Pages/ReportsPage'
-import { InvoicesPage } from '@/Features/Invoices/Pages/InvoicesPage'
-import { PayrollPage } from '@/Features/Payroll/Pages/PayrollPage'
-import { NotFoundPage } from '@/Components/Layout/NotFoundPage'
+import { PageLoader } from '@/Components/Layout/PageLoader'
+import { AuthLoadingScreen } from '@/Features/Auth/Components/AuthLoadingScreen'
+
+// Auth Pages (Lazy-Loaded)
+const LoginPage = lazy(() =>
+  import('@/Features/Auth/Pages/LoginPage').then((m) => ({ default: m.LoginPage }))
+)
+const ForgotPasswordPage = lazy(() =>
+  import('@/Features/Auth/Pages/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage }))
+)
+const SetPasswordPage = lazy(() =>
+  import('@/Features/Auth/Pages/SetPasswordPage').then((m) => ({ default: m.SetPasswordPage }))
+)
+
+// Operations Pages (Lazy-Loaded)
+const DashboardPage = lazy(() =>
+  import('@/Components/Layout/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+)
+const OrdersPage = lazy(() =>
+  import('@/Components/Layout/OrdersPage').then((m) => ({ default: m.OrdersPage }))
+)
+const TripsPage = lazy(() =>
+  import('@/Features/Trips/Pages/TripsPage').then((m) => ({ default: m.TripsPage }))
+)
+const LiveMonitorPage = lazy(() =>
+  import('@/Features/Telemetry/Pages/LiveMonitorPage').then((m) => ({ default: m.LiveMonitorPage }))
+)
+const DriverDirectoryPage = lazy(() =>
+  import('@/Features/Drivers/Pages/DriverDirectoryPage').then((m) => ({ default: m.DriverDirectoryPage }))
+)
+const DriverOnboardingPage = lazy(() =>
+  import('@/Features/Drivers/Pages/DriverOnboardingPage').then((m) => ({ default: m.DriverOnboardingPage }))
+)
+
+// Management & Analytics Pages (Lazy-Loaded)
+const B2BAccountsPage = lazy(() =>
+  import('@/Features/B2B/Pages/B2BAccountsPage').then((m) => ({ default: m.B2BAccountsPage }))
+)
+const InvoicesPage = lazy(() =>
+  import('@/Features/Invoices/Pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage }))
+)
+const PayrollPage = lazy(() =>
+  import('@/Features/Payroll/Pages/PayrollPage').then((m) => ({ default: m.PayrollPage }))
+)
+const DriverMonthlyPayoutPage = lazy(() =>
+  import('@/Features/Payroll/Pages/DriverMonthlyPayoutPage').then((m) => ({
+    default: m.DriverMonthlyPayoutPage,
+  }))
+)
+const ReportsPage = lazy(() =>
+  import('@/Features/Reports/Pages/ReportsPage').then((m) => ({ default: m.ReportsPage }))
+)
+
+// Administration & Security Pages (Lazy-Loaded)
+const AdminManagementPage = lazy(() =>
+  import('@/Features/AdminManagement/Pages/AdminManagementPage').then((m) => ({ default: m.AdminManagementPage }))
+)
+const SuperAdminProfilePage = lazy(() =>
+  import('@/Features/Profile/Pages/SuperAdminProfilePage').then((m) => ({ default: m.SuperAdminProfilePage }))
+)
+const NotFoundPage = lazy(() =>
+  import('@/Components/Layout/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
+)
 
 export const routes: RouteObject[] = [
   {
@@ -48,15 +100,27 @@ export const routes: RouteObject[] = [
     children: [
       {
         path: LOGIN,
-        element: <LoginPage />,
+        element: (
+          <Suspense fallback={<AuthLoadingScreen />}>
+            <LoginPage />
+          </Suspense>
+        ),
       },
       {
         path: FORGOT_PASSWORD,
-        element: <ForgotPasswordPage />,
+        element: (
+          <Suspense fallback={<AuthLoadingScreen />}>
+            <ForgotPasswordPage />
+          </Suspense>
+        ),
       },
       {
         path: SET_PASSWORD,
-        element: <SetPasswordPage />,
+        element: (
+          <Suspense fallback={<AuthLoadingScreen />}>
+            <SetPasswordPage />
+          </Suspense>
+        ),
       },
     ],
   },
@@ -69,58 +133,126 @@ export const routes: RouteObject[] = [
         children: [
           {
             path: DASHBOARD,
-            element: <DashboardPage />,
+            element: (
+              <Suspense fallback={<PageLoader />}>
+                <DashboardPage />
+              </Suspense>
+            ),
           },
           {
             path: ORDERS,
-            element: <OrdersPage />,
+            element: (
+              <Suspense fallback={<PageLoader />}>
+                <OrdersPage />
+              </Suspense>
+            ),
           },
           {
             path: TRIPS,
-            element: <TripsPage />,
+            element: (
+              <Suspense fallback={<PageLoader />}>
+                <TripsPage />
+              </Suspense>
+            ),
           },
           {
             path: LIVE_MONITOR,
-            element: <LiveMonitorPage />,
+            element: (
+              <Suspense fallback={<PageLoader />}>
+                <LiveMonitorPage />
+              </Suspense>
+            ),
           },
           {
             path: '/live-monitor',
-            element: <LiveMonitorPage />,
+            element: (
+              <Suspense fallback={<PageLoader />}>
+                <LiveMonitorPage />
+              </Suspense>
+            ),
           },
           {
             path: DRIVERS,
-            element: <DriverDirectoryPage />,
+            element: (
+              <Suspense fallback={<PageLoader />}>
+                <DriverDirectoryPage />
+              </Suspense>
+            ),
           },
           {
             path: DRIVER_ONBOARDING,
-            element: <DriverOnboardingPage />,
+            element: (
+              <Suspense fallback={<PageLoader />}>
+                <DriverOnboardingPage />
+              </Suspense>
+            ),
           },
           {
             path: COMPANIES,
-            element: <B2BAccountsPage />,
+            element: (
+              <Suspense fallback={<PageLoader />}>
+                <B2BAccountsPage />
+              </Suspense>
+            ),
           },
           {
             path: B2B_ACCOUNTS,
-            element: <B2BAccountsPage />,
+            element: (
+              <Suspense fallback={<PageLoader />}>
+                <B2BAccountsPage />
+              </Suspense>
+            ),
           },
           {
             path: PAYROLL,
-            element: <PayrollPage />,
+            element: (
+              <Suspense fallback={<PageLoader />}>
+                <PayrollPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: PAYROLL_MONTHLY_DRIVER,
+            element: (
+              <Suspense fallback={<PageLoader />}>
+                <DriverMonthlyPayoutPage />
+              </Suspense>
+            ),
           },
           {
             path: INVOICES,
-            element: <InvoicesPage />,
+            element: (
+              <Suspense fallback={<PageLoader />}>
+                <InvoicesPage />
+              </Suspense>
+            ),
           },
           {
             path: REPORTS,
-            element: <ReportsPage />,
+            element: (
+              <Suspense fallback={<PageLoader />}>
+                <ReportsPage />
+              </Suspense>
+            ),
           },
           {
             element: <RequireSuperAdmin />,
             children: [
               {
                 path: ADMINS,
-                element: <AdminManagementPage />,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <AdminManagementPage />
+                  </Suspense>
+                ),
+              },
+              {
+                path: PROFILE,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <SuperAdminProfilePage />
+                  </Suspense>
+                ),
               },
             ],
           },
@@ -130,7 +262,11 @@ export const routes: RouteObject[] = [
   },
   {
     path: '*',
-    element: <NotFoundPage />,
+    element: (
+      <Suspense fallback={<PageLoader />}>
+        <NotFoundPage />
+      </Suspense>
+    ),
   },
 ]
 

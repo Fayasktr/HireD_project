@@ -1,8 +1,13 @@
 import { useState, useMemo } from 'react'
-import { Search, DollarSign } from 'lucide-react'
+import { Search, DollarSign, SlidersHorizontal, X } from 'lucide-react'
 import { Button } from '@/Components/Ui'
+import { useDebounce } from '@/Hooks/UseDebounce'
 import { SettleBatchModal } from './SettleBatchModal'
-import type { DriverSettlementItem, DriverSettlementStatus } from '../Types'
+import {
+  DriverSettlementFilterDrawer,
+  type DriverSettlementFilterValues,
+} from './DriverSettlementFilterDrawer'
+import type { DriverSettlementItem } from '../Types'
 
 interface DriverSettlementDeskProps {
   settlements: DriverSettlementItem[]
@@ -18,24 +23,60 @@ export function DriverSettlementDesk({
   isSettling,
 }: DriverSettlementDeskProps) {
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'ALL' | DriverSettlementStatus>('PENDING')
+  const debouncedSearch = useDebounce(search, 300)
+  const [filterValues, setFilterValues] = useState<DriverSettlementFilterValues>({
+    status: 'PENDING',
+    month: '',
+    pendingAmountFilter: 'ALL',
+    tripsFilter: 'ALL',
+  })
+  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [isSettleModalOpen, setIsSettleModalOpen] = useState(false)
 
   // Filter settlements
   const filteredSettlements = useMemo(() => {
     return settlements.filter((item) => {
-      const matchesStatus = statusFilter === 'ALL' || item.status === statusFilter
-      const q = search.toLowerCase().trim()
+      const matchesStatus = filterValues.status === 'ALL' || item.status === filterValues.status
+
+      let matchesMonth = true
+      if (filterValues.month) {
+        matchesMonth = Boolean(item.lastSettledAt && item.lastSettledAt.startsWith(filterValues.month))
+      }
+
+      let matchesAmount = true
+      if (filterValues.pendingAmountFilter === 'HAS_PENDING') {
+        matchesAmount = item.pendingAmount > 0
+      } else if (filterValues.pendingAmountFilter === 'HIGH_DUE') {
+        matchesAmount = item.pendingAmount >= 5000
+      }
+
+      let matchesTrips = true
+      if (filterValues.tripsFilter === 'WITH_TRIPS') {
+        matchesTrips = item.eligibleTripsCount > 0
+      }
+
+      const q = debouncedSearch.toLowerCase().trim()
       const matchesSearch =
         !q ||
         item.driverName.toLowerCase().includes(q) ||
         item.driverCode.toLowerCase().includes(q) ||
-        item.phone.includes(q) ||
-        item.vehicleType.toLowerCase().includes(q)
-      return matchesStatus && matchesSearch
+        item.phone.includes(q)
+
+      return matchesStatus && matchesMonth && matchesAmount && matchesTrips && matchesSearch
     })
-  }, [settlements, statusFilter, search])
+  }, [settlements, filterValues, debouncedSearch])
+
+  const activeFiltersCount =
+    (filterValues.status !== 'ALL' ? 1 : 0) +
+    (filterValues.month ? 1 : 0) +
+    (filterValues.pendingAmountFilter !== 'ALL' ? 1 : 0) +
+    (filterValues.tripsFilter !== 'ALL' ? 1 : 0)
+
+  const hasExtraFilters =
+    Boolean(filterValues.month) ||
+    filterValues.pendingAmountFilter !== 'ALL' ||
+    filterValues.tripsFilter !== 'ALL'
 
   // Selected driver objects
   const selectedDrivers = useMemo(() => {
@@ -91,24 +132,117 @@ export function DriverSettlementDesk({
           />
         </div>
 
-        {/* Status Filters */}
-        <div className="flex items-center gap-1 overflow-x-auto">
-          {(['ALL', 'PENDING', 'SETTLED', 'HELD'] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                statusFilter === st
-                  ? 'bg-primary text-white shadow-sm'
-                  : 'bg-surface-muted text-foreground-muted hover:text-foreground'
-              }`}
-            >
-              {st}
-            </button>
-          ))}
+        {/* Status Filters & Drawer Trigger */}
+        <div className="flex items-center gap-2 overflow-x-auto">
+          <div className="flex items-center gap-1">
+            {(['ALL', 'PENDING', 'SETTLED', 'HELD'] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setFilterValues((prev) => ({ ...prev, status: st }))}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  filterValues.status === st
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'bg-surface-muted text-foreground-muted hover:text-foreground'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+
+          <Button
+            type="button"
+            variant={activeFiltersCount > 0 ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={() => setIsFilterDrawerOpen(true)}
+            className="flex items-center gap-1.5 text-xs font-semibold shrink-0 cursor-pointer h-8.5 px-3 rounded-lg border border-border hover:bg-surface-muted"
+            aria-label="Filters"
+            data-testid="open-settlement-filters-button"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Filters</span>
+            {activeFiltersCount > 0 && (
+              <span
+                data-testid="active-filter-count-badge"
+                className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                  activeFiltersCount > 0 && filterValues.status !== 'ALL'
+                    ? 'bg-white text-primary'
+                    : 'bg-primary text-white'
+                }`}
+              >
+                {activeFiltersCount}
+              </span>
+            )}
+          </Button>
         </div>
       </div>
+
+      {/* Active Filter Chips Bar */}
+      {hasExtraFilters && (
+        <div className="bg-surface/80 rounded-xl border border-border p-2.5 px-3 flex flex-wrap items-center gap-2 text-xs shadow-2xs">
+          <span className="text-foreground-muted text-[11px] font-medium mr-1 flex items-center gap-1">
+            <SlidersHorizontal className="w-3 h-3 text-primary" /> Active filters:
+          </span>
+
+          {filterValues.month && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs font-medium">
+              Month: {filterValues.month}
+              <button
+                type="button"
+                onClick={() => setFilterValues((prev) => ({ ...prev, month: '' }))}
+                className="hover:text-primary-dark cursor-pointer ml-0.5"
+                aria-label="Remove month filter"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          )}
+
+          {filterValues.pendingAmountFilter !== 'ALL' && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs font-medium">
+              Balance: {filterValues.pendingAmountFilter === 'HAS_PENDING' ? 'Pending Dues' : '≥ ₹5,000'}
+              <button
+                type="button"
+                onClick={() => setFilterValues((prev) => ({ ...prev, pendingAmountFilter: 'ALL' }))}
+                className="hover:text-primary-dark cursor-pointer ml-0.5"
+                aria-label="Remove balance filter"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          )}
+
+          {filterValues.tripsFilter !== 'ALL' && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs font-medium">
+              Trips: Has Trips (≥ 1)
+              <button
+                type="button"
+                onClick={() => setFilterValues((prev) => ({ ...prev, tripsFilter: 'ALL' }))}
+                className="hover:text-primary-dark cursor-pointer ml-0.5"
+                aria-label="Remove trips filter"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={() =>
+              setFilterValues({
+                status: 'PENDING',
+                month: '',
+                pendingAmountFilter: 'ALL',
+                tripsFilter: 'ALL',
+              })
+            }
+            className="text-[11px] font-semibold text-primary hover:underline ml-auto cursor-pointer"
+          >
+            Clear all
+          </button>
+        </div>
+      )}
 
       {/* Floating Batch Action Bar when drivers selected */}
       {selectedIds.size > 0 && (
@@ -167,7 +301,6 @@ export function DriverSettlementDesk({
                   />
                 </th>
                 <th className="p-4">Driver Code & Name</th>
-                <th className="p-4">Vehicle Category</th>
                 <th className="p-4">Eligible Trips</th>
                 <th className="p-4">Pending Settlement</th>
                 <th className="p-4">Status</th>
@@ -177,13 +310,13 @@ export function DriverSettlementDesk({
             <tbody className="divide-y divide-border">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-foreground-muted">
+                  <td colSpan={6} className="p-8 text-center text-foreground-muted">
                     Loading driver settlement records...
                   </td>
                 </tr>
               ) : filteredSettlements.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-foreground-muted">
+                  <td colSpan={6} className="p-8 text-center text-foreground-muted">
                     No driver settlements found matching your filter criteria.
                   </td>
                 </tr>
@@ -216,11 +349,6 @@ export function DriverSettlementDesk({
                           <span>•</span>
                           <span>{item.phone}</span>
                         </div>
-                      </td>
-                      <td className="p-4">
-                        <span className="text-xs font-medium px-2 py-1 bg-surface-muted rounded-md text-foreground">
-                          {item.vehicleType}
-                        </span>
                       </td>
                       <td className="p-4">
                         <span className="font-mono text-foreground font-semibold">
@@ -284,6 +412,22 @@ export function DriverSettlementDesk({
         selectedDrivers={selectedDrivers}
         onConfirm={onSettleBatch}
         isSubmitting={isSettling}
+      />
+
+      {/* Filter Drawer */}
+      <DriverSettlementFilterDrawer
+        isOpen={isFilterDrawerOpen}
+        onClose={() => setIsFilterDrawerOpen(false)}
+        filters={filterValues}
+        onApply={(newFilters) => setFilterValues(newFilters)}
+        onReset={() =>
+          setFilterValues({
+            status: 'ALL',
+            month: '',
+            pendingAmountFilter: 'ALL',
+            tripsFilter: 'ALL',
+          })
+        }
       />
     </div>
   )

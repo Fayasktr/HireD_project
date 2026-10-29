@@ -143,3 +143,94 @@ export interface PayrollMetrics {
   totalDisbursedThisMonth: number
   activeCommissionRate: number
 }
+
+// -------------------------------------------------------------
+// Monthly Driver Payouts (API: /api/v1/admin/drivers/payouts/monthly)
+// -------------------------------------------------------------
+
+export type MonthlyPayoutStatus = 'PENDING' | 'SETTLED' | 'ON_HOLD'
+export type MonthlyPayoutFilterStatus = 'ALL' | MonthlyPayoutStatus
+
+export interface MonthlyDriverPayoutItem {
+  driverId: string
+  driverCode?: string
+  driverName: string
+  phone?: string
+  vehicleType?: string
+  period: string // YYYY-MM
+  totalTrips: number
+  totalTripEarnings: string | number
+  totalExpenses: string | number
+  netPayoutAmount: string | number
+  outstandingAmount: string | number
+  status: MonthlyPayoutStatus
+  walletBalance: string | number
+  settlementAudit?: {
+    settledAt: string
+    settledByAdminId?: string
+    settledByAdminName?: string
+    batchId?: string
+  } | null
+  holdAudit?: {
+    heldAt: string
+    heldByAdminId?: string
+    heldByAdminName?: string
+    reason?: string
+  } | null
+}
+
+export interface MonthlyDriverPayoutListResponse {
+  items: MonthlyDriverPayoutItem[]
+  pagination: {
+    page: number
+    limit: number
+    total: number
+    totalPages: number
+  }
+}
+
+export interface MonthlyPayoutTripExpense {
+  id: string
+  expenseType: string
+  amount: string | number
+  approvedAmount?: string | number
+  receiptUrl?: string
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  submittedAt: string
+  notes?: string
+}
+
+export interface MonthlyPayoutTrip {
+  tripId: string
+  tripCode?: string
+  orderId?: string
+  completionTime: string
+  driverEarnings: string | number
+  earningsSource?: string
+  expenses: MonthlyPayoutTripExpense[]
+  totalExpenses: string | number // approved total expenses
+  netContribution: string | number // walletCreditAmount
+  closureOutcome?: string
+}
+
+export interface MonthlyDriverPayoutDetail extends MonthlyDriverPayoutItem {
+  trips: MonthlyPayoutTrip[]
+}
+
+export interface GetMonthlyPayoutsQueryParams {
+  month?: string // YYYY-MM
+  search?: string
+  status?: MonthlyPayoutFilterStatus
+  page?: number
+  limit?: number
+}
+
+export interface SettleMonthlyPayoutPayload {
+  month: string // YYYY-MM
+}
+
+export interface HoldMonthlyPayoutPayload {
+  month: string // YYYY-MM
+  reason?: string
+}
+

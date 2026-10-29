@@ -82,7 +82,7 @@ void main() {
       result.fold(
         (_) => fail('expected success'),
         (profile) {
-          expect(profile.location.district, isNull);
+          expect(profile.location.zone, isNull);
           expect(profile.vehicle.vehicleType, isNull);
           expect(profile.vehicle.vehicleNumber, isNull);
         },

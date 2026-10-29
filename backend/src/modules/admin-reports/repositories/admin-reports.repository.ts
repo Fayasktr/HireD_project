@@ -17,6 +17,7 @@ import {
   DriverStatus,
   OrderSource,
   DriverVehicleCapability,
+  Prisma,
 } from '@prisma/client';
 import {
   IAdminReportsRepository,
@@ -26,91 +27,114 @@ import {
   RawCompanyReportEntity,
 } from '../types/admin-reports.types.js';
 
+const tripReportInclude = {
+  driver: {
+    select: {
+      id: true,
+      driverCode: true,
+      vehicleTypes: true,
+      status: true,
+      user: {
+        select: {
+          fullName: true,
+          phone: true,
+        },
+      },
+    },
+  },
+  route: true,
+  execution: true,
+  closure: true,
+  commercial: true,
+  order: {
+    include: {
+      company: {
+        include: {
+          user: {
+            select: {
+              email: true,
+            },
+          },
+        },
+      },
+    },
+  },
+  expenses: true,
+  concerns: true,
+} satisfies Prisma.TripInclude;
+
+type TripReportRow = Prisma.TripGetPayload<{ include: typeof tripReportInclude }>;
+
+const orderReportInclude = {
+  company: {
+    include: {
+      user: {
+        select: {
+          email: true,
+          phone: true,
+        },
+      },
+    },
+  },
+  route: true,
+  trip: {
+    include: {
+      closure: true,
+      commercial: true,
+      execution: true,
+    },
+  },
+} satisfies Prisma.OrderInclude;
+
+type OrderReportRow = Prisma.OrderGetPayload<{ include: typeof orderReportInclude }>;
+
 export class PrismaAdminReportsRepository implements IAdminReportsRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  public async findTripsForReports(filters: {
-    startDate?: Date;
-    endDate?: Date;
-    driverId?: string;
-    companyId?: string;
-    statuses?: TripStatus[];
-  }): Promise<RawTripReportEntity[]> {
-    const where: Record<string, any> = {};
+  private mapTripRow(t: TripReportRow, driverOverride?: TripReportRow['driver']): RawTripReportEntity {
+    const driver = driverOverride ?? t.driver;
+    const route = t.route;
+    const execution = t.execution;
+    const closure = t.closure;
+    const commercial = t.commercial;
 
-    if (filters.startDate || filters.endDate) {
-      where.scheduledAt = {};
-      if (filters.startDate) where.scheduledAt.gte = filters.startDate;
-      if (filters.endDate) where.scheduledAt.lte = filters.endDate;
-    }
-
-    if (filters.driverId) where.driverId = filters.driverId;
-    if (filters.statuses && filters.statuses.length > 0) {
-      where.status = { in: filters.statuses };
-    }
-    if (filters.companyId) {
-      where.order = { companyId: filters.companyId };
-    }
-
-    const records = await this.prisma.trip.findMany({
-      where,
-      include: {
-        driver: {
-          select: {
-            id: true,
-            driverCode: true,
-            fullName: true,
-            phone: true,
-            vehicleTypes: true,
-            fuelTypes: true,
-            gearTypes: true,
-            status: true,
-          },
-        },
-        order: {
-          include: {
-            company: true,
-          },
-        },
-        expenses: true,
-        concerns: true,
-      },
-      orderBy: { scheduledAt: 'desc' },
-    });
-
-    return records.map((t) => ({
+    return {
       id: t.id,
       code: t.code,
       orderId: t.orderId,
       driverId: t.driverId,
       status: t.status,
-      outcome: t.outcome,
+      outcome: closure?.outcome ?? null,
       scheduledAt: t.scheduledAt,
-      startedAt: t.startedAt,
-      completedAt: t.completedAt,
-      endedAt: t.endedAt,
-      etaMinutes: t.etaMinutes,
-      distanceKm: t.distanceKm ? Number(t.distanceKm) : 0,
-      tripAmount: t.tripAmount ? Number(t.tripAmount) : null,
-      walletCreditAmount: t.walletCreditAmount ? Number(t.walletCreditAmount) : null,
-      companyShareAmount: t.companyShareAmount ? Number(t.companyShareAmount) : null,
-      driverSplitPercent: t.driverSplitPercent ? Number(t.driverSplitPercent) : null,
-      companySplitPercent: t.companySplitPercent ? Number(t.companySplitPercent) : null,
-      closedBy: t.closedBy,
-      payoutStatus: t.payoutStatus,
-      closureNote: t.closureNote,
-      pickupAddress: t.pickupAddress,
-      dropAddress: t.dropAddress,
-      routeShortLabel: t.routeShortLabel,
+      startedAt: execution?.startedAt ?? null,
+      completedAt: execution?.completedAt ?? null,
+      endedAt: execution?.endedAt ?? null,
+      etaMinutes: route?.etaMinutes ?? 0,
+      distanceKm: route?.distanceKm ? Number(route.distanceKm) : 0,
+      tripAmount: commercial?.tripAmount != null ? Number(commercial.tripAmount) : null,
+      walletCreditAmount:
+        commercial?.walletCreditAmount != null ? Number(commercial.walletCreditAmount) : null,
+      companyShareAmount:
+        commercial?.companyShareAmount != null ? Number(commercial.companyShareAmount) : null,
+      driverSplitPercent:
+        commercial?.driverSplitPercent != null ? Number(commercial.driverSplitPercent) : null,
+      companySplitPercent:
+        commercial?.companySplitPercent != null ? Number(commercial.companySplitPercent) : null,
+      closedBy: closure?.closedBy ?? null,
+      payoutStatus: commercial?.payoutStatus ?? null,
+      closureNote: closure?.closureNote ?? null,
+      pickupAddress: route?.pickupAddress ?? '',
+      dropAddress: route?.dropAddress ?? '',
+      routeShortLabel: route?.routeShortLabel ?? null,
       company: t.company,
       driver: {
-        id: t.driver.id,
-        driverCode: t.driver.driverCode,
-        fullName: t.driver.fullName,
-        phone: t.driver.phone,
-        vehicleType: t.driver.vehicleTypes.length > 0 ? t.driver.vehicleTypes.join(', ') : null,
+        id: driver.id,
+        driverCode: driver.driverCode,
+        fullName: driver.user?.fullName ?? '',
+        phone: driver.user?.phone ?? '',
+        vehicleType: driver.vehicleTypes.length > 0 ? driver.vehicleTypes.join(', ') : null,
         vehicleNumber: null,
-        status: t.driver.status,
+        status: driver.status,
       },
       order: t.order
         ? {
@@ -124,7 +148,7 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
                   id: t.order.company.id,
                   companyName: t.order.company.companyName,
                   contactPerson: t.order.company.contactPerson,
-                  contactEmail: t.order.company.contactEmail,
+                  contactEmail: t.order.company.user?.email ?? '',
                 }
               : null,
           }
@@ -144,7 +168,70 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
         description: c.description,
         createdAt: c.createdAt,
       })),
-    }));
+    };
+  }
+
+  private mapOrderRow(o: OrderReportRow): RawOrderReportEntity {
+    return {
+      id: o.id,
+      code: o.code,
+      status: o.status,
+      source: o.source,
+      companyId: o.companyId,
+      scheduledAt: o.route?.scheduledAt ?? null,
+      createdAt: o.createdAt,
+      company: o.company
+        ? {
+            id: o.company.id,
+            companyName: o.company.companyName,
+            contactPerson: o.company.contactPerson,
+            contactEmail: o.company.user?.email ?? '',
+          }
+        : null,
+      trip: o.trip
+        ? {
+            id: o.trip.id,
+            code: o.trip.code,
+            status: o.trip.status,
+            outcome: o.trip.closure?.outcome ?? null,
+            tripAmount:
+              o.trip.commercial?.tripAmount != null ? Number(o.trip.commercial.tripAmount) : null,
+            completedAt: o.trip.execution?.completedAt ?? null,
+          }
+        : null,
+    };
+  }
+
+  public async findTripsForReports(filters: {
+    startDate?: Date;
+    endDate?: Date;
+    driverId?: string;
+    companyId?: string;
+    statuses?: TripStatus[];
+  }): Promise<RawTripReportEntity[]> {
+    const where: Prisma.TripWhereInput = {};
+
+    if (filters.startDate || filters.endDate) {
+      where.scheduledAt = {};
+      if (filters.startDate) where.scheduledAt.gte = filters.startDate;
+      if (filters.endDate) where.scheduledAt.lte = filters.endDate;
+    }
+
+    if (filters.driverId) where.driverId = filters.driverId;
+    if (filters.statuses && filters.statuses.length > 0) {
+      where.status = { in: filters.statuses };
+    }
+    if (filters.companyId) {
+      where.order = { companyId: filters.companyId };
+    }
+
+    const records = await this.prisma.trip.findMany({
+      where,
+      include: tripReportInclude,
+      orderBy: { scheduledAt: 'desc' },
+    });
+
+    return records.map((t) => this.mapTripRow(t));
   }
 
   public async findOrdersForReports(filters: {
@@ -154,7 +241,7 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
     source?: OrderSource;
     statuses?: OrderStatus[];
   }): Promise<RawOrderReportEntity[]> {
-    const where: Record<string, any> = {};
+    const where: Prisma.OrderWhereInput = {};
 
     if (filters.startDate || filters.endDate) {
       where.createdAt = {};
@@ -170,40 +257,11 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
 
     const records = await this.prisma.order.findMany({
       where,
-      include: {
-        company: true,
-        trip: true,
-      },
+      include: orderReportInclude,
       orderBy: { createdAt: 'desc' },
     });
 
-    return records.map((o) => ({
-      id: o.id,
-      code: o.code,
-      status: o.status,
-      source: o.source,
-      companyId: o.companyId,
-      scheduledAt: o.scheduledAt,
-      createdAt: o.createdAt,
-      company: o.company
-        ? {
-            id: o.company.id,
-            companyName: o.company.companyName,
-            contactPerson: o.company.contactPerson,
-            contactEmail: o.company.contactEmail,
-          }
-        : null,
-      trip: o.trip
-        ? {
-            id: o.trip.id,
-            code: o.trip.code,
-            status: o.trip.status,
-            outcome: o.trip.outcome,
-            tripAmount: o.trip.tripAmount ? Number(o.trip.tripAmount) : null,
-            completedAt: o.trip.completedAt,
-          }
-        : null,
-    }));
+    return records.map((o) => this.mapOrderRow(o));
   }
 
   public async findDriversForReports(filters: {
@@ -213,14 +271,14 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
     startDate?: Date;
     endDate?: Date;
   }): Promise<RawDriverReportEntity[]> {
-    const where: Record<string, any> = {};
+    const where: Prisma.DriverWhereInput = {};
     if (filters.driverId) where.id = filters.driverId;
     if (filters.vehicleType) {
       where.vehicleTypes = { has: filters.vehicleType as DriverVehicleCapability };
     }
     if (filters.status) where.status = filters.status;
 
-    const tripWhere: Record<string, any> = {};
+    const tripWhere: Prisma.TripWhereInput = {};
     if (filters.startDate || filters.endDate) {
       tripWhere.scheduledAt = {};
       if (filters.startDate) tripWhere.scheduledAt.gte = filters.startDate;
@@ -230,36 +288,26 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
     const records = await this.prisma.driver.findMany({
       where,
       include: {
+        user: {
+          select: {
+            fullName: true,
+            phone: true,
+          },
+        },
         trips: {
           where: tripWhere,
-          include: {
-            driver: {
-              select: {
-                id: true,
-                driverCode: true,
-                fullName: true,
-                phone: true,
-                vehicleTypes: true,
-                fuelTypes: true,
-                gearTypes: true,
-                status: true,
-              },
-            },
-            order: { include: { company: true } },
-            expenses: true,
-            concerns: true,
-          },
+          include: tripReportInclude,
         },
         tripExpenses: true,
       },
-      orderBy: { fullName: 'asc' },
+      orderBy: { user: { fullName: 'asc' } },
     });
 
     return records.map((d) => ({
       id: d.id,
       driverCode: d.driverCode,
-      fullName: d.fullName,
-      phone: d.phone,
+      fullName: d.user?.fullName ?? '',
+      phone: d.user?.phone ?? '',
       status: d.status,
       vehicleType: d.vehicleTypes.length > 0 ? d.vehicleTypes.join(', ') : null,
       vehicleNumber: null,
@@ -270,73 +318,15 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
         type: e.type,
         createdAt: e.createdAt,
       })),
-      trips: d.trips.map((t) => ({
-        id: t.id,
-        code: t.code,
-        orderId: t.orderId,
-        driverId: t.driverId,
-        status: t.status,
-        outcome: t.outcome,
-        scheduledAt: t.scheduledAt,
-        startedAt: t.startedAt,
-        completedAt: t.completedAt,
-        endedAt: t.endedAt,
-        etaMinutes: t.etaMinutes,
-        distanceKm: t.distanceKm ? Number(t.distanceKm) : 0,
-        tripAmount: t.tripAmount ? Number(t.tripAmount) : null,
-        walletCreditAmount: t.walletCreditAmount ? Number(t.walletCreditAmount) : null,
-        companyShareAmount: t.companyShareAmount ? Number(t.companyShareAmount) : null,
-        driverSplitPercent: t.driverSplitPercent ? Number(t.driverSplitPercent) : null,
-        companySplitPercent: t.companySplitPercent ? Number(t.companySplitPercent) : null,
-        closedBy: t.closedBy,
-        payoutStatus: t.payoutStatus,
-        closureNote: t.closureNote,
-        pickupAddress: t.pickupAddress,
-        dropAddress: t.dropAddress,
-        routeShortLabel: t.routeShortLabel,
-        company: t.company,
-        driver: {
+      trips: d.trips.map((t) =>
+        this.mapTripRow(t as TripReportRow, {
           id: d.id,
           driverCode: d.driverCode,
-          fullName: d.fullName,
-          phone: d.phone,
-          vehicleType: d.vehicleTypes.length > 0 ? d.vehicleTypes.join(', ') : null,
-          vehicleNumber: null,
+          vehicleTypes: d.vehicleTypes,
           status: d.status,
-        },
-        order: t.order
-          ? {
-              id: t.order.id,
-              code: t.order.code,
-              companyId: t.order.companyId,
-              source: t.order.source,
-              status: t.order.status,
-              company: t.order.company
-                ? {
-                    id: t.order.company.id,
-                    companyName: t.order.company.companyName,
-                    contactPerson: t.order.company.contactPerson,
-                    contactEmail: t.order.company.contactEmail,
-                  }
-                : null,
-            }
-          : null,
-        expenses: t.expenses.map((e) => ({
-          id: e.id,
-          amount: Number(e.amount),
-          type: e.type,
-          description: e.description,
-          createdAt: e.createdAt,
-        })),
-        concerns: t.concerns.map((c) => ({
-          id: c.id,
-          type: c.type,
-          reason: c.reason,
-          status: c.status,
-          description: c.description,
-          createdAt: c.createdAt,
-        })),
-      })),
+          user: d.user,
+        })
+      ),
     }));
   }
 
@@ -345,10 +335,10 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
     startDate?: Date;
     endDate?: Date;
   }): Promise<RawCompanyReportEntity[]> {
-    const where: Record<string, any> = {};
+    const where: Prisma.CompanyWhereInput = {};
     if (filters.companyId) where.id = filters.companyId;
 
-    const orderWhere: Record<string, any> = {};
+    const orderWhere: Prisma.OrderWhereInput = {};
     if (filters.startDate || filters.endDate) {
       orderWhere.createdAt = {};
       if (filters.startDate) orderWhere.createdAt.gte = filters.startDate;
@@ -358,12 +348,15 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
     const records = await this.prisma.company.findMany({
       where,
       include: {
+        user: {
+          select: {
+            email: true,
+            phone: true,
+          },
+        },
         orders: {
           where: orderWhere,
-          include: {
-            company: true,
-            trip: true,
-          },
+          include: orderReportInclude,
         },
       },
       orderBy: { companyName: 'asc' },
@@ -373,34 +366,10 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
       id: c.id,
       companyName: c.companyName,
       contactPerson: c.contactPerson,
-      contactEmail: c.contactEmail,
-      contactPhone: c.contactPhone,
+      contactEmail: c.user?.email ?? '',
+      contactPhone: c.user?.phone ?? '',
       isActive: c.isActive,
-      orders: c.orders.map((o) => ({
-        id: o.id,
-        code: o.code,
-        status: o.status,
-        source: o.source,
-        companyId: o.companyId,
-        scheduledAt: o.scheduledAt,
-        createdAt: o.createdAt,
-        company: {
-          id: c.id,
-          companyName: c.companyName,
-          contactPerson: c.contactPerson,
-          contactEmail: c.contactEmail,
-        },
-        trip: o.trip
-          ? {
-              id: o.trip.id,
-              code: o.trip.code,
-              status: o.trip.status,
-              outcome: o.trip.outcome,
-              tripAmount: o.trip.tripAmount ? Number(o.trip.tripAmount) : null,
-              completedAt: o.trip.completedAt,
-            }
-          : null,
-      })),
+      orders: c.orders.map((o) => this.mapOrderRow(o as OrderReportRow)),
     }));
   }
 

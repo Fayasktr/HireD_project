@@ -7,17 +7,7 @@ import {
   LogOut,
   ChevronDown,
   Clock,
-  ShieldCheck,
-  Building2,
-  Inbox,
-  LayoutDashboard,
-  Radio,
-  Truck,
-  Users,
-  UserPlus,
-  CreditCard,
-  BarChart3,
-  FileText,
+  Menu,
 } from 'lucide-react'
 import type { AuthAdmin } from '@/Features/Auth/Types'
 
@@ -27,6 +17,7 @@ interface TopNavbarProps {
   onOpenSignOut?: () => void
   onSignOutClick?: () => void
   onOpenProfile?: () => void
+  onToggleMobileSidebar?: () => void
 }
 
 interface NotificationItem {
@@ -45,6 +36,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   onOpenSignOut,
   onSignOutClick,
   onOpenProfile,
+  onToggleMobileSidebar,
 }) => {
   const location = useLocation()
   const [isAccountOpen, setIsAccountOpen] = useState(false)
@@ -70,43 +62,45 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const getPageInfo = () => {
+  const getPageTitle = (): string => {
     const p = location.pathname
     if (p.startsWith('/trips/live') || p.startsWith('/live-monitor')) {
-      return { title: 'Live Fleet Telemetry', icon: Radio }
+      return 'Concern Handling Desk'
     }
     if (p.startsWith('/orders')) {
-      return { title: 'Orders Inbox', icon: Inbox }
+      return 'Orders Inbox'
     }
     if (p.startsWith('/trips')) {
-      return { title: 'Trips Management', icon: Truck }
+      return 'Trips Management'
     }
     if (p.startsWith('/driver-onboarding')) {
-      return { title: 'Driver Onboarding Queue', icon: UserPlus }
+      return 'Driver Onboarding Desk'
     }
     if (p.startsWith('/drivers')) {
-      return { title: 'Driver Directory', icon: Users }
+      return 'Driver Fleet Directory'
     }
     if (p.startsWith('/companies') || p.startsWith('/b2b-accounts')) {
-      return { title: 'Companies & Payouts', icon: Building2 }
+      return 'Companies'
     }
     if (p.startsWith('/admin-management') || p.startsWith('/admins')) {
-      return { title: 'Admin Directory', icon: ShieldCheck }
+      return 'Admin Management'
     }
     if (p.startsWith('/payroll')) {
-      return { title: 'Payroll Settings & Settlements', icon: CreditCard }
+      return 'Commercial Payroll & Driver Settlement Desk'
     }
     if (p.startsWith('/invoices')) {
-      return { title: 'Invoices & Statements', icon: FileText }
+      return 'Invoices & Statements Desk'
+    }
+    if (p.startsWith('/profile')) {
+      return 'Super Admin Profile'
     }
     if (p.startsWith('/reports')) {
-      return { title: 'Reports & Analytics', icon: BarChart3 }
+      return 'Operational Reports & Analytics'
     }
-    return { title: 'Operations Dashboard', icon: LayoutDashboard }
+    return 'Dashboard'
   }
 
-  const pageInfo = getPageInfo()
-  const PageIcon = pageInfo.icon
+  const pageTitle = getPageTitle()
 
   const markAllAsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
@@ -123,21 +117,24 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   }
 
   return (
-    <header className="h-16 border-b border-border bg-surface px-6 flex items-center justify-between sticky top-0 z-10 select-none">
-      {/* Left: Route Title & Section Breadcrumb */}
-      <div className="flex items-center gap-2.5">
-        <div className="w-8 h-8 rounded-lg bg-surface-muted flex items-center justify-center text-foreground border border-border">
-          <PageIcon className="w-4 h-4 text-primary" />
-        </div>
-        <div className="flex items-center gap-2 text-xs">
-          <span className="text-foreground-muted font-medium">Operations</span>
-          <span className="text-foreground-muted/40">/</span>
-          <span className="font-bold text-foreground">{pageInfo.title}</span>
-        </div>
+    <header className="h-16 border-b border-border bg-surface px-3.5 sm:px-6 flex items-center justify-between sticky top-0 z-30 select-none">
+      {/* Left: Mobile Menu Trigger & Route Title */}
+      <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+        <button
+          type="button"
+          onClick={onToggleMobileSidebar}
+          aria-label="Open mobile navigation menu"
+          className="lg:hidden p-2 -ml-1 rounded-xl text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors cursor-pointer shrink-0"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+        <h1 className="font-bold text-xs sm:text-sm text-foreground truncate max-w-[160px] xs:max-w-[220px] sm:max-w-xs md:max-w-md lg:max-w-none">
+          {pageTitle}
+        </h1>
       </div>
 
       {/* Right Controls */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         {/* Notifications Dropdown */}
         <div className="relative" ref={notifRef}>
           <button
@@ -153,7 +150,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           </button>
 
           {isNotifOpen && (
-            <div className="absolute right-0 mt-2 w-80 bg-surface border border-border rounded-2xl shadow-xl py-3 z-30 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="absolute right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-2rem)] bg-surface border border-border rounded-2xl shadow-xl py-3 z-30 animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="px-4 pb-2 border-b border-border flex items-center justify-between">
                 <span className="text-xs font-bold text-foreground">Notifications</span>
                 {unreadCount > 0 && (
@@ -287,3 +284,4 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     </header>
   )
 }
+

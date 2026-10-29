@@ -43,7 +43,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       phone: '+919876543210',
       passwordHash: 'argon2id-dummy-hash',
       status,
-      district: 'Ernakulam',
+      zone: 'Ernakulam',
       pincode: '682030',
       locality: 'Kakkanad',
       vehicleType: 'SEDAN',

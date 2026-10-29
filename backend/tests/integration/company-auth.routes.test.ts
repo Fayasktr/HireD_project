@@ -6,6 +6,7 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
+import type { RequestHandler } from 'express';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { createAdminCompanyManagementModule } from '../../src/modules/admin-company-management/index.js';
@@ -16,7 +17,13 @@ import { createInMemoryCompanyTestHarness } from '../helpers/in-memory-company.r
 describe('Company Auth API Routes Integration Tests', () => {
   const { store, companiesRepo, companyAuthRepo, prismaMock } = createInMemoryCompanyTestHarness();
   const prisma = prismaMock;
-  const companyManagementModule = createAdminCompanyManagementModule(companiesRepo);
+  const allowTestAdmin: RequestHandler = (_req, _res, next) => next();
+  const companyManagementModule = createAdminCompanyManagementModule(
+    companiesRepo,
+    undefined,
+    undefined,
+    allowTestAdmin,
+  );
   const companyAuthModule = createCompanyAuthModule(companyAuthRepo);
   const app = createApp({
     customAdminCompanyModule: companyManagementModule,

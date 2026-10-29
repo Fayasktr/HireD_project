@@ -277,7 +277,7 @@ describe('AdminOrdersService - Direct Driver Dispatch Unit Tests (ADM-018 / US-0
       expect(response).toBeDefined();
       expect(response.orderId).toBe(acceptedOrderId);
       expect(response.orderCode).toBe('ORD-20261025-0001');
-      expect(response.orderStatus).toBe(OrderStatus.ACCEPTED);
+      expect(response.orderStatus).toBe(OrderStatus.ASSIGNED);
 
       const { trip } = response;
       expect(trip.id).toBeDefined();
@@ -288,7 +288,8 @@ describe('AdminOrdersService - Direct Driver Dispatch Unit Tests (ADM-018 / US-0
       expect(trip.driverPhone).toBe('+919876543211');
       expect(trip.vehicleNumber).toBe('KL-07-CD-1234');
       expect(trip.scheduledAt).toBe(defaultScheduledAt.toISOString());
-      expect(trip.dropOtp).toBe('4321');
+      expect(trip.dropOtp).toBe('004321');
+      expect(trip.dropOtp).toMatch(/^\d{6}$/);
     });
 
     it('generates delivery OTP if order had null deliveryOtp', async () => {
@@ -296,7 +297,7 @@ describe('AdminOrdersService - Direct Driver Dispatch Unit Tests (ADM-018 / US-0
         driverId: activeDriverId,
       });
 
-      expect(response.trip.dropOtp).toMatch(/^\d{4}$/);
+      expect(response.trip.dropOtp).toMatch(/^\d{6}$/);
 
       // Verify repository updated order with this OTP
       const updatedOrder = await repo.findOrderById(acceptedOrderIdNoOtp);

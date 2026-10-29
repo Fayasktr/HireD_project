@@ -455,7 +455,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
       expect(spoofRes.body.error.code).toBe('VALIDATION_ERROR');
     });
 
-    it('forbids second verification once statement is already VERIFIED (409 Conflict)', async () => {
+    it('forbids second verification once statement is already PUBLISHED (409 Conflict)', async () => {
       const admin1Token = generateAdminToken(admin1Id);
       const admin2Token = generateAdminToken(admin2Id);
       const admin3Id = 'a0000000-0000-4000-a000-000000000003';
@@ -480,7 +480,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
         .set('Authorization', `Bearer ${admin2Token}`)
         .send({ action: 'APPROVE' });
       expect(v2Res.status).toBe(200);
-      expect(v2Res.body.data.status).toBe('VERIFIED');
+      expect(v2Res.body.data.status).toBe('PUBLISHED');
 
       // Step 4: Admin 3 attempts duplicate verification -> 409 Conflict
       const v3Res = await request(app)
@@ -650,7 +650,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
         .set('Authorization', `Bearer ${admin2Token}`)
         .send({ action: 'APPROVE', notes: 'Audit verified' });
       expect(approveRes.status).toBe(200);
-      expect(approveRes.body.data.status).toBe('VERIFIED');
+      expect(approveRes.body.data.status).toBe('PUBLISHED');
     });
   });
 

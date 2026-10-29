@@ -124,6 +124,8 @@ export class InMemoryAdminStatementsRepository implements IAdminStatementsReposi
       driverId: item.driverId,
       driverName: item.driverName,
       driverCode: item.driverCode,
+      expenses: item.expenses,
+      expenseAmount: item.expenseAmount,
       tripAmount: item.tripAmount,
       driverSplitPercent: item.driverSplitPercent,
       companySplitPercent: item.companySplitPercent,
@@ -139,6 +141,7 @@ export class InMemoryAdminStatementsRepository implements IAdminStatementsReposi
       companyId: input.companyId,
       month: input.month,
       status: 'DRAFT',
+      totalExpenses: input.totalExpenses,
       totalTripAmount: input.totalTripAmount,
       totalDriverShare: input.totalDriverShare,
       totalCompanyShare: input.totalCompanyShare,
@@ -165,7 +168,7 @@ export class InMemoryAdminStatementsRepository implements IAdminStatementsReposi
         contactPhone: company.contactPhone,
       },
       creatorAdmin: {
-        id: input.creatorAdminId,
+        id: input.creatorAdminId ?? 'system',
         email: 'creator.admin@hired.com',
       },
       verifierAdmin: null,
@@ -189,6 +192,7 @@ export class InMemoryAdminStatementsRepository implements IAdminStatementsReposi
     const updated: StatementDetailWithRelations = {
       ...existing,
       status: input.status,
+      firstApproverAdminId: input.firstApproverAdminId !== undefined ? input.firstApproverAdminId : existing.firstApproverAdminId,
       firstVerifiedAt:
         input.firstVerifiedAt !== undefined ? input.firstVerifiedAt : existing.firstVerifiedAt,
       verifierAdminId:

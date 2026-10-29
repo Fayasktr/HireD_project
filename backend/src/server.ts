@@ -1,3 +1,4 @@
+import { startMonthlyStatementsJob } from './jobs/monthly-statements.job.js';
 // ==============================================================================
 // Server Lifecycle & Startup Harness
 // Handles HTTP binding, database connectivity, and graceful shutdown
@@ -26,6 +27,8 @@ async function bootstrap(): Promise<void> {
     logger.warn({ error }, 'Database connection could not be established at boot. Server will start in degraded mode.');
   }
 
+  const stopStatementsJob = startMonthlyStatementsJob(prismaService.client);
+
   const server = app.listen(env.PORT, () => {
     logger.info(
       {
@@ -39,6 +42,7 @@ async function bootstrap(): Promise<void> {
 
   const shutdown = async (signal: string) => {
     logger.info({ signal }, 'Graceful shutdown initiated');
+    stopStatementsJob();
 
     server.close(async () => {
       logger.info('HTTP server closed');

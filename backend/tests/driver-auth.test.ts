@@ -198,7 +198,7 @@ describe('Driver authentication', () => {
   it('returns the authenticated driver profile without authentication secrets', async () => {
     const profile: DriverProfile = {
       id: 'driver-1', driverCode: 'DRV-12345678', fullName: 'Driver Name', email: 'driver@example.com', phone: '+919999999999', status: 'ACTIVE',
-      district: 'Pune', pincode: '411001', locality: 'Shivajinagar', vehicleTypes: ['PICKUP'], fuelTypes: ['FUEL'], gearTypes: ['MANUAL'],
+      zone: 'Pune', pincode: '411001', locality: 'Shivajinagar', vehicleTypes: ['PICKUP'], fuelTypes: ['FUEL'], gearTypes: ['MANUAL'],
     };
     const repository = makeRepository();
     repository.findProfileById = vi.fn().mockResolvedValue(profile);

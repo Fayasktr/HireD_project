@@ -1,0 +1,143 @@
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom'
+import {
+  LOGIN,
+  DASHBOARD,
+  ORDERS,
+  TRIPS,
+  LIVE_MONITOR,
+  COMPANIES,
+  B2B_ACCOUNTS,
+  DRIVERS,
+  DRIVER_ONBOARDING,
+  INVOICES,
+  REPORTS,
+  SET_PASSWORD,
+  FORGOT_PASSWORD,
+  ADMINS,
+  PAYROLL,
+  PROFILE,
+  LANDING_ROUTE,
+} from '@/Lib/Constants'
+import { LoginPage } from '@/Features/Auth/Pages/LoginPage'
+import { SetPasswordPage } from '@/Features/Auth/Pages/SetPasswordPage'
+import { ForgotPasswordPage } from '@/Features/Auth/Pages/ForgotPasswordPage'
+import { PublicRoute, PrivateRoute, RequireSuperAdmin } from '@/Features/Auth/Guards'
+import { ErrorFallback } from '@/Components/Error'
+import { AppShell } from '@/Components/Layout/AppShell'
+import { DashboardPage } from '@/Components/Layout/DashboardPage'
+import { OrdersPage } from '@/Components/Layout/OrdersPage'
+import { TripsPage } from '@/Features/Trips/Pages/TripsPage'
+import { LiveMonitorPage } from '@/Features/Telemetry/Pages/LiveMonitorPage'
+import { AdminManagementPage } from '@/Features/AdminManagement/Pages/AdminManagementPage'
+import { SuperAdminProfilePage } from '@/Features/Profile/Pages/SuperAdminProfilePage'
+import { B2BAccountsPage } from '@/Features/B2B/Pages/B2BAccountsPage'
+import { DriverDirectoryPage } from '@/Features/Drivers/Pages/DriverDirectoryPage'
+import { DriverOnboardingPage } from '@/Features/Drivers/Pages/DriverOnboardingPage'
+import { ReportsPage } from '@/Features/Reports/Pages/ReportsPage'
+import { InvoicesPage } from '@/Features/Invoices/Pages/InvoicesPage'
+import { PayrollPage } from '@/Features/Payroll/Pages/PayrollPage'
+import { NotFoundPage } from '@/Components/Layout/NotFoundPage'
+
+export const routes: RouteObject[] = [
+  {
+    path: '/',
+    element: <Navigate to={LANDING_ROUTE} replace />,
+    errorElement: <ErrorFallback />,
+  },
+  {
+    element: <PublicRoute />,
+    errorElement: <ErrorFallback />,
+    children: [
+      {
+        path: LOGIN,
+        element: <LoginPage />,
+      },
+      {
+        path: FORGOT_PASSWORD,
+        element: <ForgotPasswordPage />,
+      },
+      {
+        path: SET_PASSWORD,
+        element: <SetPasswordPage />,
+      },
+    ],
+  },
+  {
+    element: <PrivateRoute />,
+    errorElement: <ErrorFallback />,
+    children: [
+      {
+        element: <AppShell />,
+        children: [
+          {
+            path: DASHBOARD,
+            element: <DashboardPage />,
+          },
+          {
+            path: ORDERS,
+            element: <OrdersPage />,
+          },
+          {
+            path: TRIPS,
+            element: <TripsPage />,
+          },
+          {
+            path: LIVE_MONITOR,
+            element: <LiveMonitorPage />,
+          },
+          {
+            path: '/live-monitor',
+            element: <LiveMonitorPage />,
+          },
+          {
+            path: DRIVERS,
+            element: <DriverDirectoryPage />,
+          },
+          {
+            path: DRIVER_ONBOARDING,
+            element: <DriverOnboardingPage />,
+          },
+          {
+            path: COMPANIES,
+            element: <B2BAccountsPage />,
+          },
+          {
+            path: B2B_ACCOUNTS,
+            element: <B2BAccountsPage />,
+          },
+          {
+            path: PAYROLL,
+            element: <PayrollPage />,
+          },
+          {
+            path: INVOICES,
+            element: <InvoicesPage />,
+          },
+          {
+            path: REPORTS,
+            element: <ReportsPage />,
+          },
+          {
+            element: <RequireSuperAdmin />,
+            children: [
+              {
+                path: ADMINS,
+                element: <AdminManagementPage />,
+              },
+              {
+                path: PROFILE,
+                element: <SuperAdminProfilePage />,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    path: '*',
+    element: <NotFoundPage />,
+  },
+]
+
+export const router = createBrowserRouter(routes)

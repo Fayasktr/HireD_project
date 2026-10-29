@@ -236,6 +236,31 @@ export interface PaginatedResult<T> {
   };
 }
 
+export interface CompanyDirectoryMetrics {
+  totalOrders: number;
+  completedOrders: number;
+  rejectedOrders: number;
+  cancelledOrders: number;
+  totalTripAmount: number;
+  averageTripAmount: number | null;
+}
+
+export interface CompanyDirectoryVehicle {
+  name: string;
+  number: string;
+}
+
+export interface CompanyDirectoryItemDto extends CompanyPublicDto, CompanyDirectoryMetrics {
+  billingAddress: string;
+  contactName: string;
+  contactNumber: string;
+  payoutSplit: {
+    driverPercent: number;
+    companyPercent: number;
+  };
+  vehicles: CompanyDirectoryVehicle[];
+}
+
 export interface ICompaniesRepository {
   findById(id: string): Promise<CompanyEntity | null>;
   findByEmail(email: string): Promise<CompanyEntity | null>;
@@ -243,6 +268,7 @@ export interface ICompaniesRepository {
   findByName(companyName: string): Promise<CompanyEntity | null>;
   findAll(filter?: Record<string, unknown>): Promise<CompanyEntity[]>;
   findAndCountAll(options: FindCompaniesQueryOptions): Promise<{ items: CompanyEntity[]; total: number }>;
+  findDetailsById(id: string): Promise<CompanyDirectoryItemDto | null>;
   create(data: CreateCompanyRepoInput): Promise<CompanyEntity>;
   update(id: string, data: Partial<CompanyProps> | Partial<CompanyEntity>): Promise<CompanyEntity>;
   updateStatus(id: string, isActive: boolean): Promise<CompanyEntity>;
@@ -258,5 +284,6 @@ export interface ICompaniesService {
   updateCompanyStatus(id: string, dto: UpdateCompanyStatusDto): Promise<CompanyPublicDto>;
   updateCompanyDetails(id: string, dto: UpdateCompanyDetailsDto): Promise<CompanyPublicDto>;
   updateCompanySplits(id: string, dto: UpdateCompanySplitsDto): Promise<CompanyPublicDto>;
+  getCompanyDetails(id: string): Promise<CompanyDirectoryItemDto>;
   listCompanies(query: ListCompaniesQueryDto): Promise<PaginatedResult<CompanyPublicDto>>;
 }

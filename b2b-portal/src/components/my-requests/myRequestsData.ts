@@ -1072,9 +1072,7 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
     status: mappedStatus,
     statusDisplay,
     statusColor,
-    billingCode: item.companyName
-      ? `Company: ${item.companyName}`
-      : `Company: ${item.companyId?.slice(0, 8)}`,
+    billingCode: (item as any).billingCode || undefined,
     metaText: `Submitted ${new Intl.DateTimeFormat('en-IN', {
       day: 'numeric',
       month: 'short',

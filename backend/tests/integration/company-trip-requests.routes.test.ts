@@ -175,6 +175,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       date: schedule.date,
       time: schedule.time,
       note: 'Executive airport transfer',
+      eta: 48,
+      distance: 20.1,
       vehicleType: 'car',
       automatic: true,
       isElectric: true,
@@ -205,6 +207,11 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(tripReq).not.toHaveProperty('automatic');
     expect(tripReq).not.toHaveProperty('isElectric');
     expect(tripReq.notes).toBe('Executive airport transfer');
+    expect(tripReq.etaMinutes).toBe(48);
+    expect(tripReq.distanceKm).toBe(20.1);
+    const saved = await repository.findByIdAndCompanyId(tripReq.id, companyId);
+    expect(saved?.etaMinutes).toBe(48);
+    expect(saved?.distanceKm).toBe(20.1);
   });
 
   it('lists trip requests for authenticated company with 200', async () => {

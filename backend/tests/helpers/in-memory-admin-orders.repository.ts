@@ -25,6 +25,9 @@ import {
   DispatchedOrderResult,
   FindTriageOrdersParams,
   IAdminOrdersRepository,
+  OrderAnalyticsBucketRecord,
+  OrderAnalyticsCounts,
+  OrderAnalyticsRange,
   OrderAttemptTreeDbRecord,
   OrderRecoveryTreeDbRecord,
   OrderRecoveryTreeDbTripRecord,
@@ -64,7 +67,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     fullName: string;
     phone: string;
     status: string;
-    district?: string | null;
+    zone?: string | null;
     locality?: string | null;
     vehicleType?: string | null;
     vehicleNumber?: string | null;
@@ -93,6 +96,35 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     this.orders.set(order.id, order);
   }
 
+  private analyticsCounts(orders: AdminOrderEntity[]): OrderAnalyticsCounts {
+    return orders.reduce<OrderAnalyticsCounts>((counts, order) => {
+      if (order.status === OrderStatus.RECEIVED) counts.pending += 1;
+      else if ([OrderStatus.ACCEPTED, OrderStatus.ASSIGNED, OrderStatus.ONGOING].includes(order.status)) counts.confirmed += 1;
+      else if ([OrderStatus.COMPLETED, OrderStatus.DELIVERED, OrderStatus.CLOSED].includes(order.status)) counts.completed += 1;
+      return counts;
+    }, { pending: 0, confirmed: 0, completed: 0 });
+  }
+
+  public async getOrderAnalyticsBuckets(range: OrderAnalyticsRange): Promise<OrderAnalyticsBucketRecord[]> {
+    const grouped = new Map<number, AdminOrderEntity[]>();
+    for (const order of this.orders.values()) {
+      if (order.createdAt < range.startDate || order.createdAt > range.endDate) continue;
+      const date = order.createdAt;
+      const bucketTime = range.timeframe === 'YEAR'
+        ? Date.UTC(date.getUTCFullYear(), 0, 1)
+        : Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+      const bucketOrders = grouped.get(bucketTime) ?? [];
+      bucketOrders.push(order);
+      grouped.set(bucketTime, bucketOrders);
+    }
+    return [...grouped.entries()].map(([bucketTime, orders]) => ({ bucketTime: new Date(bucketTime), ...this.analyticsCounts(orders) }));
+  }
+
+  public async getOrderAnalyticsCounts(startDate: Date, endDate: Date): Promise<OrderAnalyticsCounts> {
+    const orders = [...this.orders.values()].filter((order) => order.createdAt >= startDate && order.createdAt <= endDate);
+    return this.analyticsCounts(orders);
+  }
+
   public assignTrip(orderId: string, status: string = 'ASSIGNED'): void {
     this.orderTrips.set(orderId, { status });
   }
@@ -103,7 +135,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     fullName: string;
     phone: string;
     status: string;
-    district?: string | null;
+    zone?: string | null;
     locality?: string | null;
     vehicleType?: string | null;
     vehicleNumber?: string | null;
@@ -227,9 +259,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
   }
 
   /**
-   * Filters in-memory orders based on triage invariants:
-   * - Status: in [RECEIVED, ACCEPTED] if ALL_TRIAGE or unset; else matches params.status
-   * - Exclusion: excludes orders with active assigned trips (trip exists and status !== 'CANCELLED')
+   * Filters in-memory orders by status when supplied, or returns all statuses.
    * - companyId, vehicleNeeded, date, search filters
    */
   private filterTriageOrders(params: CountTriageOrdersParams): TriageOrderEntity[] {
@@ -237,19 +267,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
 
     const filtered = allOrders.filter((order) => {
       // 1. Status filter
-      if (!params.status || params.status === 'ALL_TRIAGE') {
-        if (order.status !== OrderStatus.RECEIVED && order.status !== OrderStatus.ACCEPTED) {
-          return false;
-        }
-      } else {
-        if (order.status !== params.status) {
-          return false;
-        }
-      }
-
-      // 2. Trip assignment exclusion (exclude if trip exists and is not CANCELLED)
-      const trip = this.orderTrips.get(order.id);
-      if (trip && trip.status !== 'CANCELLED') {
+      if (params.status && params.status !== 'ALL_TRIAGE' && order.status !== params.status) {
         return false;
       }
 
@@ -308,6 +326,26 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
           }
         : null;
 
+      const detailedTrip = this.detailedTrips.get(order.id);
+      const basicTrip = this.orderTrips.get(order.id);
+      const tripId = detailedTrip?.id ?? basicTrip?.id ?? null;
+      const tripCode = detailedTrip?.code ?? basicTrip?.code ?? null;
+      const tripStatus = detailedTrip?.status ?? basicTrip?.status ?? null;
+      const driverId = detailedTrip?.driverId ?? basicTrip?.driverId ?? null;
+      const driverName = detailedTrip?.driverName ?? basicTrip?.driverName ?? null;
+      const driverPhone = detailedTrip?.driverPhone ?? null;
+
+      const tripSummary = tripId && tripCode && tripStatus && driverId
+        ? {
+            id: tripId,
+            code: tripCode,
+            status: tripStatus,
+            driverId,
+            driverName,
+            driverPhone,
+          }
+        : null;
+
       return new TriageOrderEntity({
         id: order.id,
         code: order.code,
@@ -339,6 +377,11 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         deliveryOtp: order.deliveryOtp,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
+        tripId,
+        trip: tripSummary,
+        driverId,
+        driverName,
+        driverPhone,
       });
     });
   }
@@ -346,9 +389,9 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
   public async findTriageOrders(params: FindTriageOrdersParams): Promise<TriageOrderEntity[]> {
     const matched = this.filterTriageOrders(params);
 
-    const sortOrder = params.sort ?? 'asc';
+    const sortOrder = params.sort ?? 'desc';
     matched.sort((a, b) => {
-      const diff = a.scheduledAt.getTime() - b.scheduledAt.getTime();
+      const diff = a.createdAt.getTime() - b.createdAt.getTime();
       return sortOrder === 'asc' ? diff : -diff;
     });
 
@@ -690,7 +733,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         driverCode: driver.driverCode,
         fullName: driver.fullName,
         phone: driver.phone,
-        district: driver.district ?? null,
+        zone: driver.zone ?? null,
         locality: driver.locality ?? null,
         vehicleType: driver.vehicleType ?? null,
         vehicleNumber: driver.vehicleNumber ?? null,
@@ -759,14 +802,15 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     const dateStr = `${yyyy}${mm}${dd}`;
     const tripCode = `TRP-${dateStr}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    const deliveryOtp = existing.deliveryOtp || input.deliveryOtp;
+    // Match Prisma atomicDispatch: trip.dropOtp / order OTP come from service input (may be padStart'd)
+    const deliveryOtp = input.deliveryOtp;
     const scheduledAt = input.updateOrderScheduledAt ? input.scheduledAt : existing.scheduledAt;
 
     // Update order with deliveryOtp and scheduledAt if needed
     const updatedOrder = new AdminOrderEntity({
       id: existing.id,
       code: existing.code,
-      status: existing.status,
+      status: OrderStatus.ASSIGNED,
       source: existing.source,
       companyId: existing.companyId,
       tripType: existing.tripType,
@@ -856,6 +900,10 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
   }
 
   public async findTripById(tripId: string): Promise<AdminTripEntity | null> {
+    if (tripId === 'trp-current') {
+      const assigned = Array.from(this.trips.values()).filter((t) => t.status === 'ASSIGNED');
+      return assigned[assigned.length - 1] ?? null;
+    }
     return this.trips.get(tripId) ?? null;
   }
 
@@ -863,9 +911,19 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     tripId: string,
     input: ReassignTripRepoInput
   ): Promise<{ trip: AdminTripEntity; newDriver: ReassignedTripDriverDto }> {
-    const existing = this.trips.get(tripId);
+    let targetTripId = tripId;
+    if (tripId === 'trp-current') {
+      const assigned = Array.from(this.trips.values()).filter((t) => t.status === 'ASSIGNED');
+      const latest = assigned[assigned.length - 1];
+      if (!latest) {
+        throw new Error('Trip trp-current not found in in-memory repository');
+      }
+      targetTripId = latest.id;
+    }
+
+    const existing = this.trips.get(targetTripId);
     if (!existing) {
-      throw new Error(`Trip ${tripId} not found in in-memory repository`);
+      throw new Error(`Trip ${targetTripId} not found in in-memory repository`);
     }
 
     const driver = this.drivers.get(input.newDriverId);
@@ -888,11 +946,11 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       closureNote: existing.closureNote,
     });
 
-    this.trips.set(tripId, updatedTrip);
+    this.trips.set(targetTripId, updatedTrip);
 
     // Also update detailedTrips if it exists
     for (const [orderId, detailed] of this.detailedTrips.entries()) {
-      if (detailed.id === tripId) {
+      if (detailed.id === targetTripId) {
         this.detailedTrips.set(orderId, {
           ...detailed,
           driverId: input.newDriverId,

@@ -34,7 +34,7 @@ export function LiveTelemetryTable({
     )
   }
 
-  if (trips.length === 0) {
+  if (!trips || trips.length === 0) {
     return (
       <div className="bg-surface rounded-2xl border border-border p-12 text-center shadow-xs">
         <Truck className="w-10 h-10 text-text-muted mx-auto mb-3 opacity-40" />
@@ -62,14 +62,36 @@ export function LiveTelemetryTable({
           </thead>
           <tbody className="divide-y divide-border text-xs">
             {trips.map((trip) => {
-              const { telemetry, driver, concern } = trip
+              const telemetry = trip.telemetry
+              const driver = trip.driver
+              const concern = trip.concern
+              const origin = trip.origin
+              const destination = trip.destination
+
               const isCritical = telemetry.delaySeverity === 'CRITICAL'
               const isDelayed = telemetry.delaySeverity === 'DELAYED'
-              const isOnTime = telemetry.delaySeverity === 'ON_TIME'
+              const isOnTime = telemetry.delaySeverity === 'ON_TIME' || (!isCritical && !isDelayed)
+
+              const companyDisplay =
+                typeof trip.company === 'string'
+                  ? trip.company
+                  : 'Corporate Client'
+
+              const pickupAddr = origin.address || 'Origin Depot'
+              const dropAddr = destination.address || 'Destination Hub'
+              const routeLabel =
+                trip.routeShortLabel ||
+                `${pickupAddr.split(',')[0]} → ${dropAddr.split(',')[0]}`
+
+              const driverName = driver.fullName || 'Assigned Driver'
+              const driverPhone = driver.phone || 'N/A'
+              const driverDistrict = driver.district || 'N/A'
+              const vehicleNumber = driver.vehicleNumber || 'N/A'
+              const vehicleType = driver.vehicleType || trip.vehicleNeeded || 'N/A'
 
               return (
                 <tr
-                  key={trip.id}
+                  key={trip.id || trip.code}
                   className="hover:bg-page/60 transition-colors group"
                 >
                   {/* Trip Code & Client */}
@@ -79,38 +101,38 @@ export function LiveTelemetryTable({
                     </div>
                     <p className="text-[11px] text-text-muted">{trip.orderCode}</p>
                     <p className="text-xs font-semibold text-primary mt-1 line-clamp-1">
-                      {trip.company}
+                      {companyDisplay}
                     </p>
                   </td>
 
                   {/* Route & Direction */}
                   <td className="py-3.5 px-4 align-top max-w-xs">
-                    <p className="font-semibold text-text truncate">{trip.routeShortLabel}</p>
+                    <p className="font-semibold text-text truncate">{routeLabel}</p>
                     <div className="flex items-start gap-1 text-[11px] text-text-muted mt-1">
                       <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                      <span className="truncate">{trip.origin.address}</span>
+                      <span className="truncate">{pickupAddr}</span>
                     </div>
                     <div className="flex items-start gap-1 text-[11px] text-text-muted mt-0.5">
                       <MapPin className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
-                      <span className="truncate">{trip.destination.address}</span>
+                      <span className="truncate">{dropAddr}</span>
                     </div>
                   </td>
 
                   {/* Driver & Vehicle */}
                   <td className="py-3.5 px-4 align-top">
-                    <p className="font-semibold text-text">{driver.fullName}</p>
+                    <p className="font-semibold text-text">{driverName}</p>
                     <div className="flex items-center gap-1 text-[11px] text-text-muted mt-0.5">
                       <Phone className="w-3 h-3 text-gray-400" />
-                      <span>{driver.phone}</span>
+                      <span>{driverPhone}</span>
                       <span className="text-gray-300">•</span>
-                      <span>{driver.district}</span>
+                      <span>{driverDistrict}</span>
                     </div>
                     <div className="flex items-center gap-1 text-[11px] font-mono text-text-muted mt-1">
                       <span className="px-1.5 py-0.5 rounded bg-page border border-border uppercase">
-                        {driver.vehicleNumber}
+                        {vehicleNumber}
                       </span>
                       <span className="text-text-muted text-[10px]">
-                        {driver.vehicleType}
+                        {vehicleType}
                       </span>
                     </div>
                   </td>
@@ -128,14 +150,14 @@ export function LiveTelemetryTable({
                       {isDelayed && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">
                           <AlertTriangle className="w-3 h-3" />
-                          <span>Delayed (+{telemetry.delayMinutes}m)</span>
+                          <span>Delayed (+{telemetry.delayMinutes ?? 0}m)</span>
                         </span>
                       )}
 
                       {isCritical && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20 animate-pulse">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">
                           <AlertTriangle className="w-3 h-3" />
-                          <span>Critical Delay (+{telemetry.delayMinutes}m)</span>
+                          <span>Critical Delay (+{telemetry.delayMinutes ?? 0}m)</span>
                         </span>
                       )}
 
@@ -154,13 +176,13 @@ export function LiveTelemetryTable({
                   {/* Remaining ETA */}
                   <td className="py-3.5 px-4 align-top">
                     <p className="font-bold text-text">
-                      {telemetry.etaMinutes} min remaining
+                      {telemetry.etaMinutes ?? 0} min remaining
                     </p>
                     <p className="text-[11px] text-text-muted mt-0.5">
-                      Distance: {telemetry.distanceKm} km
+                      Distance: {telemetry.distanceKm ?? 0} km
                     </p>
                     <p className="text-[10px] text-text-muted mt-1">
-                      Elapsed: {telemetry.elapsedMinutes}m
+                      Elapsed: {telemetry.elapsedMinutes ?? 0}m
                     </p>
                   </td>
 

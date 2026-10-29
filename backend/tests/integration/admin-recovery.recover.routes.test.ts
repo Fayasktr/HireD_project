@@ -172,26 +172,30 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
       expect(response.body.success).toBe(false);
     });
 
-    it('should allow ADMIN to recover trip and spawn a rescue trip', async () => {
+    it('should allow ADMIN past RBAC then soft-reject recover (linkage removed)', async () => {
       const response = await request(app)
         .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${dispatcherToken}`)
         .send({ rescueDriverId: validRescueDriverId, notes: 'Dispatched nearby backup driver' });
 
-      expect(response.status).toBe(201);
-      expect(response.body.success).toBe(true);
-      expect(response.body.data.status).toBe('ASSIGNED');
-      expect(response.body.data.parentTripId).toBe(validParentTripId);
+      expect(response.status).toBe(400);
+      expect(response.body.success).toBe(false);
+      expect(response.body.error.message).toContain(
+        'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed'
+      );
     });
 
-    it('should allow ADMIN to recover a trip using a distinct session', async () => {
+    it('should allow ADMIN past RBAC then soft-reject recover using a distinct session', async () => {
       const response = await request(app)
         .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${financeToken}`)
         .send({ rescueDriverId: validRescueDriverId });
 
-      expect(response.status).toBe(201);
-      expect(response.body.success).toBe(true);
+      expect(response.status).toBe(400);
+      expect(response.body.success).toBe(false);
+      expect(response.body.error.message).toContain(
+        'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed'
+      );
     });
   });
 
@@ -253,7 +257,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
       expect(response.body.error.message).toContain('Trip not found');
     });
 
-    it('should return 400 BAD_REQUEST when parent trip is not in INTERRUPTED status', async () => {
+    it('should return 400 BAD_REQUEST (soft-disabled) when parent trip is not in INTERRUPTED status', async () => {
       const ongoingTripId = 'e0000000-0000-0000-0000-000000000099';
       repository.seedTrip({
         ...mockInterruptedTrip,
@@ -268,22 +272,26 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
 
       expect(response.status).toBe(400);
       expect(response.body.success).toBe(false);
-      expect(response.body.error.message).toContain('Rescue recovery trip can only be spawned for interrupted trips');
+      expect(response.body.error.message).toContain(
+        'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed'
+      );
     });
 
-    it('should return 404 NOT_FOUND when rescue driver does not exist', async () => {
+    it('should return 400 BAD_REQUEST (soft-disabled) when rescue driver does not exist', async () => {
       const nonExistentDriverId = 'd9999999-9999-9999-9999-999999999999';
       const response = await request(app)
         .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ rescueDriverId: nonExistentDriverId });
 
-      expect(response.status).toBe(404);
+      expect(response.status).toBe(400);
       expect(response.body.success).toBe(false);
-      expect(response.body.error.message).toContain('Rescue driver not found');
+      expect(response.body.error.message).toContain(
+        'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed'
+      );
     });
 
-    it('should return 400 BAD_REQUEST when rescue driver is the same as the original driver', async () => {
+    it('should return 400 BAD_REQUEST (soft-disabled) when rescue driver is the same as the original driver', async () => {
       repository.seedDriver({
         id: originalDriverId,
         fullName: 'Original Driver',
@@ -300,10 +308,12 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
 
       expect(response.status).toBe(400);
       expect(response.body.success).toBe(false);
-      expect(response.body.error.message).toContain('Rescue driver cannot be the same as the interrupted trip driver');
+      expect(response.body.error.message).toContain(
+        'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed'
+      );
     });
 
-    it('should return 400 BAD_REQUEST when rescue driver is suspended or inactive', async () => {
+    it('should return 400 BAD_REQUEST (soft-disabled) when rescue driver is suspended or inactive', async () => {
       const response = await request(app)
         .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${adminToken}`)
@@ -311,10 +321,12 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
 
       expect(response.status).toBe(400);
       expect(response.body.success).toBe(false);
-      expect(response.body.error.message).toContain('Rescue driver is not active or verified');
+      expect(response.body.error.message).toContain(
+        'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed'
+      );
     });
 
-    it('should return 400 BAD_REQUEST when rescue driver is already assigned to an ongoing trip', async () => {
+    it('should return 400 BAD_REQUEST (soft-disabled) when rescue driver is already assigned to an ongoing trip', async () => {
       const response = await request(app)
         .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${adminToken}`)
@@ -322,10 +334,12 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
 
       expect(response.status).toBe(400);
       expect(response.body.success).toBe(false);
-      expect(response.body.error.message).toContain('Rescue driver is currently engaged in another active trip');
+      expect(response.body.error.message).toContain(
+        'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed'
+      );
     });
 
-    it('should successfully spawn a rescue trip and return 201 with standard envelope', async () => {
+    it('should soft-reject recover with 400 instead of spawning a rescue trip', async () => {
       const response = await request(app)
         .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${adminToken}`)
@@ -334,27 +348,11 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
           notes: 'Driver dispatched with heavy tow truck.',
         });
 
-      expect(response.status).toBe(201);
-      expect(response.body.success).toBe(true);
-      expect(response.body.message).toBe('Rescue recovery trip spawned successfully.');
-
-      const data = response.body.data;
-      expect(data.parentTripId).toBe(validParentTripId);
-      expect(data.parentTripCode).toBe('TRP-20261023-1001');
-      expect(data.rescueTripId).toBeDefined();
-      expect(data.rescueTripCode).toMatch(/^TRP-/);
-      expect(data.status).toBe('ASSIGNED');
-      expect(data.pickupCoordinates.latitude).toBe(mockInterruptedTrip.strandedLatitude);
-      expect(data.pickupCoordinates.longitude).toBe(mockInterruptedTrip.strandedLongitude);
-      expect(data.destinationCoordinates.latitude).toBe(mockInterruptedTrip.destinationLatitude);
-      expect(data.destinationCoordinates.longitude).toBe(mockInterruptedTrip.destinationLongitude);
-      expect(data.rescueDriver).toEqual({
-        id: validRescueDriverId,
-        fullName: 'Suresh Kumar',
-        phone: '+919876543210',
-        driverCode: 'DRV-1002',
-        vehicleNumber: 'KA-01-AB-9999',
-      });
+      expect(response.status).toBe(400);
+      expect(response.body.success).toBe(false);
+      expect(response.body.error.message).toContain(
+        'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed'
+      );
     });
   });
 });

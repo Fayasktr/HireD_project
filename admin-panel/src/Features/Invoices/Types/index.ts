@@ -1,4 +1,59 @@
-export type StatementStatus = 'DRAFT' | 'PENDING_VERIFICATION' | 'VERIFIED' | 'PUBLISHED'
+export type StatementStatus =
+  | 'DRAFT'
+  | 'PENDING_VERIFICATION'
+  | 'VERIFIED'
+  | 'PUBLISHED'
+  | 'PAID'
+  | 'SETTLED'
+  | 'REJECTED'
+
+/**
+ * Backend API valid statement statuses for query parameters and database records.
+ * | Status | Meaning |
+ * | DRAFT | Generated and awaiting first approval, or returned after rejection. |
+ * | PENDING_VERIFICATION | First admin approved; awaiting a different admin. |
+ * | VERIFIED | Legacy status retained for compatibility. |
+ * | PUBLISHED | Second admin approved; automatically visible to the company. |
+ * | PAID | Admin recorded the bank payment. |
+ */
+export type BackendStatementStatus =
+  | 'DRAFT'
+  | 'PENDING_VERIFICATION'
+  | 'VERIFIED'
+  | 'PUBLISHED'
+  | 'PAID'
+
+export type StatementWorkflowTab =
+  | 'ALL'
+  | 'PENDING_MY_VERIFICATION'
+  | 'PENDING_2ND_VERIFICATION'
+  | 'APPROVED_FOR_SETTLEMENT'
+  | 'SETTLED'
+  | 'REJECTED'
+  | 'DRAFT' // Retained for backwards compatibility with legacy tests
+  | 'VERIFIED'
+  | 'PUBLISHED'
+  | 'PENDING_VERIFICATION'
+
+export interface StatementExpenseSnapshot {
+  id: string
+  type: string
+  amount: string | number
+  approvedAmount?: string | number | null
+  status: 'APPROVED' | 'SUBMITTED' | 'REJECTED' | string
+  description?: string | null
+}
+
+export interface StatementDriverSummary {
+  driverId: string
+  driverName: string
+  driverCode: string
+  tripsCount: number
+  tripAmount: number
+  driverShare: number
+  companyShare: number
+  expenseAmount: number
+}
 
 export interface StatementLineItem {
   id: string
@@ -13,6 +68,8 @@ export interface StatementLineItem {
   companySplitPercent: number
   driverShare: number
   companyShare: number
+  expenseAmount?: number
+  expenses?: StatementExpenseSnapshot[]
   completedAt: string
   createdAt: string
 }
@@ -30,16 +87,31 @@ export interface Statement {
   totalTripAmount: number
   totalDriverShare: number
   totalCompanyShare: number
+  totalExpenses?: number
   tripsCount: number
-  creatorAdminId: string
+  creatorAdminId: string | null
   creatorAdminEmail?: string
+  firstApproverAdminId?: string | null
+  firstApproverAdminEmail?: string | null
   verifierAdminId?: string | null
   verifierAdminEmail?: string | null
   firstVerifiedAt?: string | null
   secondVerifiedAt?: string | null
   publishedAt?: string | null
+  emailDispatched?: boolean
+  emailRecipient?: string | null
   notes?: string | null
   rejectionReason?: string | null
+  rejectedAt?: string | null
+  rejectedByAdminEmail?: string | null
+  utrNumber?: string | null
+  bankName?: string | null
+  paymentDate?: string | null
+  amountPaid?: number | null
+  settledAt?: string | null
+  settledByAdminId?: string | null
+  settledByAdminEmail?: string | null
+  drivers?: StatementDriverSummary[]
   lineItems?: StatementLineItem[]
   createdAt: string
   updatedAt?: string
@@ -64,12 +136,20 @@ export interface PublishStatementInput {
   notes?: string
 }
 
+export interface SettleBankPaymentInput {
+  utrNumber: string
+  paymentDate: string
+  bankName: string
+  amountPaid: number
+  notes?: string
+}
+
 export interface StatementListParams {
   page?: number
   limit?: number
   companyId?: string
   month?: string
-  status?: StatementStatus | 'ALL'
+  status?: StatementStatus | StatementWorkflowTab | 'ALL'
   search?: string
 }
 
@@ -87,4 +167,12 @@ export interface StatementsSummary {
   verifiedCount: number
   publishedCount: number
   draftCount: number
+  totalStatements: number
+  rejectedCount: number
+  settledCount: number
+  settledAmount: number
+  pendingSecondVerificationCount: number
+  pendingMyVerificationCount: number
+  approvedForSettlementCount: number
+  growthRate?: string
 }

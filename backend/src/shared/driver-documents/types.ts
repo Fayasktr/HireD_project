@@ -14,7 +14,14 @@ export const REQUIRED_DOCUMENTS = [
   { documentType: 'DRIVING_LICENCE', side: 'BACK' },
 ] as const satisfies ReadonlyArray<{ documentType: DriverDocumentType; side: DriverDocumentSide }>;
 
-export const DRIVER_DOCUMENT_STATUSES = ['PENDING_UPLOAD', 'UPLOADED', 'PENDING_REVIEW', 'APPROVED', 'REJECTED'] as const;
+export const DRIVER_DOCUMENT_STATUSES = [
+  'PENDING_UPLOAD',
+  'UPLOADED',
+  'RE_UPLOADED',
+  'PENDING_REVIEW',
+  'APPROVED',
+  'REJECTED',
+] as const;
 export type DriverDocumentStatus = (typeof DRIVER_DOCUMENT_STATUSES)[number];
 
 export const DRIVER_VEHICLE_TYPES = ['CAR', 'PICKUP', 'VAN', 'TRAVELLER'] as const;

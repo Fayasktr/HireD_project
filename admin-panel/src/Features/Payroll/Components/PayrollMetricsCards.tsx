@@ -25,14 +25,14 @@ export function PayrollMetricsCards({ metrics, isLoading }: PayrollMetricsCardsP
     {
       title: 'Expense Audit Queue',
       value: metrics ? `₹${metrics.pendingExpensesAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '₹0.00',
-      subtitle: `${metrics?.pendingExpensesCount || 0} in-flight claims pending review`,
+      subtitle: `${metrics?.pendingExpensesCount || 0} claims awaiting approval`,
       icon: Receipt,
       color: 'text-blue-600 bg-blue-500/10',
     },
     {
       title: 'Disbursed This Month',
       value: metrics ? `₹${metrics.totalDisbursedThisMonth.toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '₹0.00',
-      subtitle: 'Verified bank batch disbursements',
+      subtitle: 'Verified payments sent to drivers',
       icon: Users,
       color: 'text-indigo-600 bg-indigo-500/10',
     },
@@ -55,7 +55,7 @@ export function PayrollMetricsCards({ metrics, isLoading }: PayrollMetricsCardsP
         return (
           <div
             key={c.title}
-            className="bg-surface rounded-xl border border-border p-5 flex flex-col justify-between shadow-sm"
+            className="bg-surface rounded-2xl border border-border p-5 flex flex-col justify-between shadow-2xs hover:shadow-xs transition-shadow"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-foreground-muted uppercase tracking-wider">

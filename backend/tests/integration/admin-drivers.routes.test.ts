@@ -54,7 +54,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
         fullName: 'Vikram Singh',
         phone: '+919876501234',
         email: 'vikram.singh@example.com',
-        district: 'Ernakulam',
+        zone: 'Ernakulam',
         pincode: '682001',
         locality: 'MG Road',
         vehicleType: 'Sedan',
@@ -71,7 +71,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
       expect(res.body.data.driver.fullName).toBe('Vikram Singh');
       expect(res.body.data.driver.phone).toBe('+919876501234');
       expect(res.body.data.driver.email).toBe('vikram.singh@example.com');
-      expect(res.body.data.driver.district).toBe('Ernakulam');
+      expect(res.body.data.driver.zone).toBe('Ernakulam');
       expect(res.body.data.driver.pincode).toBe('682001');
       expect(res.body.data.driver.locality).toBe('MG Road');
       expect(res.body.data.driver.vehicleType).toBe('Sedan');

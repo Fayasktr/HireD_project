@@ -13,6 +13,11 @@ import type {
   MultiDriverSplitPayload,
   MultiDriverSplitResult,
   PayrollMetrics,
+  GetMonthlyPayoutsQueryParams,
+  MonthlyDriverPayoutListResponse,
+  MonthlyDriverPayoutDetail,
+  SettleMonthlyPayoutPayload,
+  HoldMonthlyPayoutPayload,
 } from '../Types'
 
 export const payrollApi = {
@@ -133,5 +138,79 @@ export const payrollApi = {
 
   async splitOrderPayout(payload: MultiDriverSplitPayload): Promise<MultiDriverSplitResult> {
     return this.allocateSplitPayout(payload.orderId, payload)
+  },
+
+  // -----------------------------------------------------------
+  // Monthly Driver Payouts
+  // -----------------------------------------------------------
+
+  async getMonthlyDriverPayouts(
+    params?: GetMonthlyPayoutsQueryParams
+  ): Promise<MonthlyDriverPayoutListResponse> {
+    try {
+      const res = await httpClient.get(PAYROLL_ENDPOINTS.MONTHLY_PAYOUTS.LIST, {
+        params: {
+          month: params?.month,
+          search: params?.search,
+          status: params?.status === 'ALL' ? undefined : params?.status,
+          page: params?.page ?? 1,
+          limit: params?.limit ?? 20,
+        },
+      })
+      const body = res.data?.data || res.data
+      if (body && Array.isArray(body.items)) {
+        return body as MonthlyDriverPayoutListResponse
+      }
+      return {
+        items: Array.isArray(body) ? body : [],
+        pagination: body?.pagination || { page: 1, limit: 20, total: 0, totalPages: 1 },
+      }
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  async getMonthlyDriverPayoutDetail(
+    driverId: string,
+    month: string
+  ): Promise<MonthlyDriverPayoutDetail> {
+    try {
+      const res = await httpClient.get(PAYROLL_ENDPOINTS.MONTHLY_PAYOUTS.DETAIL(driverId), {
+        params: { month },
+      })
+      return res.data?.data || res.data
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  async settleMonthlyDriverPayout(
+    driverId: string,
+    payload: SettleMonthlyPayoutPayload
+  ): Promise<MonthlyDriverPayoutDetail> {
+    try {
+      const res = await httpClient.post(
+        PAYROLL_ENDPOINTS.MONTHLY_PAYOUTS.SETTLE(driverId),
+        payload
+      )
+      return res.data?.data || res.data
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  async holdMonthlyDriverPayout(
+    driverId: string,
+    payload: HoldMonthlyPayoutPayload
+  ): Promise<MonthlyDriverPayoutDetail> {
+    try {
+      const res = await httpClient.post(
+        PAYROLL_ENDPOINTS.MONTHLY_PAYOUTS.HOLD(driverId),
+        payload
+      )
+      return res.data?.data || res.data
+    } catch (err) {
+      throw toApiError(err)
+    }
   },
 }

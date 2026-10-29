@@ -13,6 +13,7 @@ import { AppError } from '../../../shared/errors/app.error.js';
 
 export interface ICompaniesController {
   createCompany(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  getCompanyDetails(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getCompanyById(req: Request, res: Response, next?: NextFunction): Promise<void>;
   updateStatus(req: Request, res: Response, next?: NextFunction): Promise<void>;
   updateDetails(req: Request, res: Response, next?: NextFunction): Promise<void>;
@@ -75,6 +76,20 @@ export class CompaniesController implements ICompaniesController {
       } else {
         sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
       }
+    }
+  }
+
+  public async getCompanyDetails(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const company = await this.companiesService.getCompanyDetails(req.params.id);
+      sendSuccess(res, { company }, 'Company details retrieved successfully.', 200);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) next(error);
+      else sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
     }
   }
 

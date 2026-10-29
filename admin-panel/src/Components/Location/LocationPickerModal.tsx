@@ -1,4 +1,12 @@
+/* eslint-disable react-hooks/set-state-in-effect, react-hooks/purity */
 import React, { useState, useEffect, useRef, useCallback } from 'react'
+import {
+  APIProvider,
+  Map as GoogleMap,
+  AdvancedMarker,
+  useMap as useGoogleMap,
+  useAdvancedMarkerRef,
+} from '@vis.gl/react-google-maps'
 import {
   MapContainer,
   TileLayer,
@@ -8,6 +16,7 @@ import {
 } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import './LocationPicker.css'
 import {
   Search,
   MapPin,
@@ -24,8 +33,12 @@ import {
   type GeocodingResult,
   POPULAR_CORPORATE_HUBS,
 } from '@/Services/GeocodingService'
+import {
+  GOOGLE_MAPS_API_KEY,
+  GOOGLE_MAPS_MAP_ID,
+  GMP_INTERNAL_USAGE_ATTRIBUTION_ID,
+} from '@/Config/Maps'
 import { useDebounce } from '@/Hooks/UseDebounce'
-import './LocationPicker.css'
 
 const SEARCH_DEBOUNCE_DELAY_MS = 350
 
@@ -44,8 +57,7 @@ const DEFAULT_CENTER: [number, number] = [9.9816, 76.2755]
 
 /**
  * High-Precision Map Pinpoint with Ground Target Reticle.
- * Tapered needle pin with sharp tip pointing directly at ground focal point.
- * Royal Violet brand gradient (#6F2794 -> #9D4EDD).
+ * Royal Violet brand gradient (#6F2794 -> #9D4EDD) for destination or Emerald (#10B981 -> #059669) for pickup.
  */
 const createPinIcon = (isPickup: boolean) => {
   const color1 = isPickup ? '#10B981' : '#6F2794'
@@ -83,9 +95,6 @@ const createPinIcon = (isPickup: boolean) => {
   })
 }
 
-/**
- * Child component to handle map click events
- */
 const MapEventsBridge: React.FC<{
   onMapClick: (lat: number, lng: number) => void
 }> = ({ onMapClick }) => {
@@ -97,22 +106,29 @@ const MapEventsBridge: React.FC<{
   return null
 }
 
+export interface CameraFlyTarget {
+  lat: number
+  lng: number
+  zoom?: number
+  timestamp: number
+}
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+}
+
 /**
- * Controls map sizing, initial zoom centering, and smooth flying animations
+ * Leaflet camera animation controller
  */
-const MapController: React.FC<{
-  flyTarget: [number, number] | null
+const LeafletMapController: React.FC<{
+  flyTarget: CameraFlyTarget | null
   zoom: number
 }> = ({ flyTarget, zoom }) => {
   const map = useMap()
 
   useEffect(() => {
     const handleResize = () => {
-      try {
-        map.invalidateSize()
-      } catch {
-        // Safe fallback in test environments
-      }
+      map.invalidateSize()
     }
 
     handleResize()
@@ -131,11 +147,119 @@ const MapController: React.FC<{
 
   useEffect(() => {
     if (flyTarget) {
-      try {
-        map.invalidateSize()
-        map.flyTo(flyTarget, zoom, { duration: 0.9 })
-      } catch {
-        // Safe fallback in test environments
+      map.invalidateSize()
+      map.flyTo([flyTarget.lat, flyTarget.lng], flyTarget.zoom ?? zoom, {
+        duration: 1.1,
+        easeLinearity: 0.25,
+      })
+    }
+  }, [flyTarget, zoom, map])
+
+  return null
+}
+
+/**
+ * Google Maps Camera animation controller
+ */
+const GoogleMapController: React.FC<{
+  flyTarget: CameraFlyTarget | null
+  zoom: number
+}> = ({ flyTarget, zoom }) => {
+  const map = useGoogleMap()
+  const animationFrameRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (!map || !flyTarget) return
+
+    if (animationFrameRef.current !== null) {
+      cancelAnimationFrame(animationFrameRef.current)
+      animationFrameRef.current = null
+    }
+
+    const currentCenter = map.getCenter()
+    if (!currentCenter) {
+      map.setCenter({ lat: flyTarget.lat, lng: flyTarget.lng })
+      map.setZoom(flyTarget.zoom ?? zoom)
+      return
+    }
+
+    const startLat = currentCenter.lat()
+    const startLng = currentCenter.lng()
+    const targetLat = flyTarget.lat
+    const targetLng = flyTarget.lng
+    const targetZoom = flyTarget.zoom ?? zoom
+    const currentZoom = map.getZoom() ?? targetZoom
+
+    const dLat = targetLat - startLat
+    const dLng = targetLng - startLng
+    const distance = Math.hypot(dLat, dLng)
+
+    if (distance < 0.00003) {
+      if (typeof map.panTo === 'function') {
+        map.panTo({ lat: targetLat, lng: targetLng })
+      } else {
+        map.setCenter({ lat: targetLat, lng: targetLng })
+      }
+      if (map.getZoom() !== targetZoom) {
+        map.setZoom(targetZoom)
+      }
+      return
+    }
+
+    const duration = distance < 0.04 ? 750 : 1100
+    const startTime = performance.now()
+    const shouldZoomArc = distance >= 0.015
+    const zoomDip = shouldZoomArc ? Math.min(3, Math.max(1, Math.log2(distance * 80 + 1))) : 0
+    const minZoom = Math.max(9, Math.min(currentZoom, targetZoom) - zoomDip)
+
+    const step = (currentTime: number) => {
+      const elapsed = currentTime - startTime
+      const progress = Math.min(elapsed / duration, 1)
+      const eased = easeInOutCubic(progress)
+
+      const curLat = startLat + dLat * eased
+      const curLng = startLng + dLng * eased
+
+      let curZoom = targetZoom
+      if (shouldZoomArc) {
+        const flightFactor = Math.sin(Math.PI * progress)
+        const baselineZoom = currentZoom + (targetZoom - currentZoom) * progress
+        curZoom = baselineZoom - (currentZoom - minZoom) * flightFactor
+      }
+
+      if (typeof map.moveCamera === 'function') {
+        map.moveCamera({
+          center: { lat: curLat, lng: curLng },
+          zoom: Math.round(curZoom * 10) / 10,
+        })
+      } else {
+        map.setCenter({ lat: curLat, lng: curLng })
+        if (Math.abs((map.getZoom() ?? 0) - curZoom) >= 0.5) {
+          map.setZoom(Math.round(curZoom))
+        }
+      }
+
+      if (progress < 1) {
+        animationFrameRef.current = requestAnimationFrame(step)
+      } else {
+        animationFrameRef.current = null
+        if (typeof map.panTo === 'function') {
+          map.panTo({ lat: targetLat, lng: targetLng })
+        } else {
+          map.setCenter({ lat: targetLat, lng: targetLng })
+        }
+        if (map.getZoom() !== targetZoom) {
+          map.setZoom(targetZoom)
+        }
+      }
+    }
+
+    animationFrameRef.current = requestAnimationFrame(step)
+
+    return () => {
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current)
+        animationFrameRef.current = null
       }
     }
   }, [flyTarget, zoom, map])
@@ -151,19 +275,31 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
   initialCoords,
   onConfirm,
 }) => {
+  const [markerRef, marker] = useAdvancedMarkerRef()
+  const streetZoomLevel = 16
+  const isPickup = pointType === 'pickup'
+
   const [coords, setCoords] = useState<[number, number]>(() =>
-    initialCoords && initialCoords.lat && initialCoords.lng
-      ? [initialCoords.lat, initialCoords.lng]
-      : DEFAULT_CENTER
+    initialCoords ? [initialCoords.lat, initialCoords.lng] : DEFAULT_CENTER
   )
-  const [flyTarget, setFlyTarget] = useState<[number, number] | null>(null)
+  const [flyTarget, setFlyTarget] = useState<CameraFlyTarget | null>(() =>
+    initialCoords
+      ? {
+          lat: initialCoords.lat,
+          lng: initialCoords.lng,
+          zoom: streetZoomLevel,
+          timestamp: Date.now(),
+        }
+      : null
+  )
+
   const [address, setAddress] = useState<string>(() => currentAddress || '')
   const [searchQuery, setSearchQuery] = useState<string>(() => currentAddress || '')
   const [suggestions, setSuggestions] = useState<GeocodingResult[]>(POPULAR_CORPORATE_HUBS)
   const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false)
   const [isReverseGeocoding, setIsReverseGeocoding] = useState(false)
+  const [isLocatingGPS, setIsLocatingGPS] = useState(false)
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
-  const streetZoomLevel = 15
 
   const [isUserInput, setIsUserInput] = useState(false)
   const isUserInputRef = useRef(false)
@@ -174,7 +310,36 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
 
   const debouncedSearchQuery = useDebounce(searchQuery, SEARCH_DEBOUNCE_DELAY_MS)
 
-  // Click outside listener for dropdown
+  const prevCurrentAddressRef = useRef(currentAddress)
+  useEffect(() => {
+    if (currentAddress && currentAddress !== prevCurrentAddressRef.current) {
+      prevCurrentAddressRef.current = currentAddress
+      setIsUserInput(false)
+      isUserInputRef.current = false
+      setAddress(currentAddress)
+      setSearchQuery(currentAddress)
+      lastSearchedRef.current = currentAddress.trim()
+    }
+  }, [currentAddress])
+
+  const prevCoordsRef = useRef(initialCoords)
+  useEffect(() => {
+    if (
+      initialCoords?.lat &&
+      initialCoords?.lng &&
+      (initialCoords.lat !== prevCoordsRef.current?.lat || initialCoords.lng !== prevCoordsRef.current?.lng)
+    ) {
+      prevCoordsRef.current = initialCoords
+      setCoords([initialCoords.lat, initialCoords.lng])
+      setFlyTarget({
+        lat: initialCoords.lat,
+        lng: initialCoords.lng,
+        zoom: streetZoomLevel,
+        timestamp: Date.now(),
+      })
+    }
+  }, [initialCoords])
+
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (inputContainerRef.current && !inputContainerRef.current.contains(e.target as Node)) {
@@ -185,17 +350,19 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  // Debounced search for suggestions
   useEffect(() => {
     if (!isUserInputRef.current) return
 
     const trimmed = debouncedSearchQuery.trim()
     if (!trimmed || trimmed.length < 2) {
+      setSuggestions(POPULAR_CORPORATE_HUBS)
+      setIsLoadingSuggestions(false)
       lastSearchedRef.current = ''
       return
     }
 
     if (trimmed.toLowerCase() === lastSearchedRef.current.toLowerCase()) {
+      setIsLoadingSuggestions(false)
       return
     }
 
@@ -229,7 +396,6 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
     }
   }, [debouncedSearchQuery])
 
-  // Selecting a suggestion
   const handleSelectSuggestion = async (item: GeocodingResult) => {
     setIsUserInput(false)
     isUserInputRef.current = false
@@ -239,19 +405,28 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
     setIsDropdownOpen(false)
 
     if (item.lat !== 0 && item.lng !== 0) {
-      const targetCoord: [number, number] = [item.lat, item.lng]
-      setCoords(targetCoord)
-      setFlyTarget(targetCoord)
+      setCoords([item.lat, item.lng])
+      setFlyTarget({
+        lat: item.lat,
+        lng: item.lng,
+        zoom: streetZoomLevel,
+        timestamp: Date.now(),
+      })
       return
     }
 
     setIsReverseGeocoding(true)
     try {
-      const result = await getPlaceCoordinatesApi(item.placeId, item.displayName)
+      const placeInstance = typeof item.toPlace === 'function' ? (item.toPlace() as Parameters<typeof getPlaceCoordinatesApi>[2]) : undefined
+      const result = await getPlaceCoordinatesApi(item.placeId, item.displayName, placeInstance)
       if (result) {
-        const targetCoord: [number, number] = [result.lat, result.lng]
-        setCoords(targetCoord)
-        setFlyTarget(targetCoord)
+        setCoords([result.lat, result.lng])
+        setFlyTarget({
+          lat: result.lat,
+          lng: result.lng,
+          zoom: streetZoomLevel,
+          timestamp: Date.now(),
+        })
         if (result.address) {
           setAddress(result.address)
           setSearchQuery(result.address)
@@ -263,60 +438,73 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
     }
   }
 
-  // Pinpointing coordinates on map click or marker drag
-  const handlePinpointCoordinates = useCallback(async (lat: number, lng: number) => {
-    setIsUserInput(false)
-    isUserInputRef.current = false
-    setCoords([lat, lng])
-    setFlyTarget(null)
-    setIsDropdownOpen(false)
-
-    const instantLabel = `Pinpointed Location (${lat.toFixed(4)}, ${lng.toFixed(4)})`
-    setSearchQuery(instantLabel)
-    setAddress(instantLabel)
-    lastSearchedRef.current = instantLabel
-
-    if (reverseAbortRef.current) {
-      reverseAbortRef.current.abort()
-    }
-    const controller = new AbortController()
-    reverseAbortRef.current = controller
-
-    setIsReverseGeocoding(true)
-    try {
-      const resolved = await reverseGeocodeApi(lat, lng, controller.signal)
-      if (resolved) {
-        setAddress(resolved)
-        setSearchQuery(resolved)
-        lastSearchedRef.current = resolved.trim()
+  const handlePinpointCoordinates = useCallback(
+    async (lat: number, lng: number, placeId?: string | null, shouldResetFlyTarget = true) => {
+      setIsUserInput(false)
+      isUserInputRef.current = false
+      setCoords([lat, lng])
+      if (shouldResetFlyTarget) {
+        setFlyTarget(null)
       }
-    } catch {
-      // Abort is expected during fast drag
-    } finally {
-      if (reverseAbortRef.current === controller) {
-        setIsReverseGeocoding(false)
-      }
-    }
-  }, [])
+      setIsDropdownOpen(false)
 
-  // Browser geolocation
+      const instantLabel = `Pinpointed Location (${lat.toFixed(4)}, ${lng.toFixed(4)})`
+      setSearchQuery(instantLabel)
+      setAddress(instantLabel)
+      lastSearchedRef.current = instantLabel
+
+      if (reverseAbortRef.current) {
+        reverseAbortRef.current.abort()
+      }
+      const controller = new AbortController()
+      reverseAbortRef.current = controller
+
+      setIsReverseGeocoding(true)
+      try {
+        const resolvedAddress = await reverseGeocodeApi(lat, lng, controller.signal, placeId)
+        if (resolvedAddress) {
+          setAddress(resolvedAddress)
+          setSearchQuery(resolvedAddress)
+          lastSearchedRef.current = resolvedAddress.trim()
+        }
+      } catch {
+        // AbortError is normal
+      } finally {
+        if (reverseAbortRef.current === controller) {
+          setIsReverseGeocoding(false)
+        }
+      }
+    },
+    []
+  )
+
   const handleUseCurrentLocation = () => {
     if (!navigator.geolocation) {
       alert('Geolocation is not supported by your browser.')
       return
     }
 
+    setIsLocatingGPS(true)
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        setIsLocatingGPS(false)
         setIsUserInput(false)
         isUserInputRef.current = false
-        const target: [number, number] = [pos.coords.latitude, pos.coords.longitude]
-        setCoords(target)
-        setFlyTarget(target)
-        handlePinpointCoordinates(pos.coords.latitude, pos.coords.longitude)
+        const targetLat = pos.coords.latitude
+        const targetLng = pos.coords.longitude
+        setCoords([targetLat, targetLng])
+        setFlyTarget({
+          lat: targetLat,
+          lng: targetLng,
+          zoom: streetZoomLevel,
+          timestamp: Date.now(),
+        })
+        handlePinpointCoordinates(targetLat, targetLng, null, false)
       },
-      () => {
-        alert('Unable to retrieve GPS location. Please check browser permissions.')
+      (err) => {
+        setIsLocatingGPS(false)
+        console.warn('[LocationPickerModal] GPS error:', err)
+        alert('Unable to retrieve current GPS location. Please check browser permissions.')
       },
       { timeout: 10000, enableHighAccuracy: true }
     )
@@ -344,12 +532,9 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
     onClose()
   }
 
-  const isPickup = pointType === 'pickup'
-  const trimmed = debouncedSearchQuery.trim()
-  const displaySuggestions =
-    !isUserInput || !trimmed || trimmed.length < 2
-      ? POPULAR_CORPORATE_HUBS
-      : suggestions
+  const color1 = isPickup ? '#10B981' : '#6F2794'
+  const color2 = isPickup ? '#059669' : '#9D4EDD'
+  const reticleColor = isPickup ? '#10B981' : '#6F2794'
 
   return (
     <div className="location-picker-overlay">
@@ -423,26 +608,30 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
               )}
             </div>
 
-            {/* Current GPS Locate Button */}
             <button
               type="button"
               onClick={handleUseCurrentLocation}
-              className="location-picker-gps-btn"
+              disabled={isLocatingGPS}
+              className={`location-picker-gps-btn ${isLocatingGPS ? 'opacity-70 cursor-wait' : ''}`}
               title="Locate Current Device GPS Position"
             >
-              <Navigation size={13} className="text-primary" />
-              <span>Current GPS</span>
+              {isLocatingGPS ? (
+                <Loader2 size={13} className="text-primary animate-spin shrink-0" />
+              ) : (
+                <Navigation size={13} className="text-primary shrink-0" />
+              )}
+              <span>{isLocatingGPS ? 'Locating...' : 'Current GPS'}</span>
             </button>
           </div>
 
           {/* Autocomplete Suggestions Dropdown */}
-          {isDropdownOpen && displaySuggestions.length > 0 && (
+          {isDropdownOpen && suggestions.length > 0 && (
             <div className="location-picker-dropdown">
               <div className="location-picker-dropdown-header">
                 <span>{searchQuery ? 'Search Suggestions' : 'Popular Suggestions'}</span>
-                <span>{displaySuggestions.length} results</span>
+                <span>{suggestions.length} results</span>
               </div>
-              {displaySuggestions.map((item) => (
+              {suggestions.map((item) => (
                 <button
                   key={`${item.lat}-${item.lng}-${item.displayName}`}
                   type="button"
@@ -464,49 +653,156 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
           )}
         </div>
 
-        {/* 3. Interactive Map Canvas */}
+        {/* 3. Interactive Map Canvas (Google Maps Platform or Leaflet Fallback) */}
         <div className="location-picker-map-wrap" data-testid="leaflet-map-container">
-          <MapContainer
-            center={coords}
-            zoom={streetZoomLevel}
-            scrollWheelZoom={true}
-            style={{ width: '100%', height: '100%', minHeight: '240px' }}
-          >
-            <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-              maxZoom={19}
-            />
+          {GOOGLE_MAPS_API_KEY ? (
+            <APIProvider apiKey={GOOGLE_MAPS_API_KEY} libraries={['places', 'marker', 'geometry']}>
+              <GoogleMap
+                mapId={GOOGLE_MAPS_MAP_ID}
+                defaultCenter={{ lat: coords[0], lng: coords[1] }}
+                defaultZoom={streetZoomLevel}
+                clickableIcons={true}
+                controlSize={28}
+                mapTypeControl={true}
+                mapTypeControlOptions={{
+                  style: 2 as google.maps.MapTypeControlStyle,
+                }}
+                streetViewControl={false}
+                fullscreenControl={false}
+                internalUsageAttributionIds={[GMP_INTERNAL_USAGE_ATTRIBUTION_ID]}
+                style={{ width: '100%', height: '100%', minHeight: '240px' }}
+                gestureHandling="greedy"
+                onClick={(e) => {
+                  const placeId = e.detail?.placeId || (e as unknown as { placeId?: string }).placeId || null
+                  const latLng = e.detail?.latLng || (e as unknown as { latLng?: google.maps.LatLng }).latLng
+                  if (latLng) {
+                    const lat = typeof latLng.lat === 'function' ? latLng.lat() : (latLng as unknown as { lat: number }).lat
+                    const lng = typeof latLng.lng === 'function' ? latLng.lng() : (latLng as unknown as { lng: number }).lng
+                    if (typeof lat === 'number' && typeof lng === 'number' && !isNaN(lat) && !isNaN(lng)) {
+                      handlePinpointCoordinates(lat, lng, placeId)
+                    }
+                  }
+                }}
+              >
+                <GoogleMapController flyTarget={flyTarget} zoom={streetZoomLevel} />
+                <AdvancedMarker
+                  ref={markerRef}
+                  position={{ lat: coords[0], lng: coords[1] }}
+                  anchorPoint={['20px', '50px']}
+                  draggable={true}
+                  onDragStart={() => {
+                    setIsReverseGeocoding(true)
+                  }}
+                  onDrag={(e) => {
+                    setIsReverseGeocoding(true)
+                    const pos =
+                      marker?.position ||
+                      (e as unknown as { target?: { position?: google.maps.LatLngLiteral } })?.target?.position ||
+                      (e as unknown as { latLng?: google.maps.LatLng })?.latLng
+                    if (pos) {
+                      const lat = typeof pos.lat === 'function' ? pos.lat() : pos.lat
+                      const lng = typeof pos.lng === 'function' ? pos.lng() : pos.lng
+                      if (typeof lat === 'number' && typeof lng === 'number' && !isNaN(lat) && !isNaN(lng)) {
+                        setCoords([lat, lng])
+                        const liveLabel = `Pinpointed Location (${lat.toFixed(4)}, ${lng.toFixed(4)})`
+                        setSearchQuery(liveLabel)
+                        setAddress(liveLabel)
+                      }
+                    }
+                  }}
+                  onDragEnd={(e) => {
+                    const pos =
+                      marker?.position ||
+                      (e as unknown as { target?: { position?: google.maps.LatLngLiteral } })?.target?.position ||
+                      (e as unknown as { latLng?: google.maps.LatLng })?.latLng
+                    let lat: number | undefined
+                    let lng: number | undefined
+                    if (pos) {
+                      lat = typeof pos.lat === 'function' ? pos.lat() : pos.lat
+                      lng = typeof pos.lng === 'function' ? pos.lng() : pos.lng
+                    }
+                    if (typeof lat === 'number' && typeof lng === 'number' && !isNaN(lat) && !isNaN(lng)) {
+                      handlePinpointCoordinates(lat, lng)
+                    } else {
+                      handlePinpointCoordinates(coords[0], coords[1])
+                    }
+                  }}
+                  title="Selected Location Pinpoint"
+                >
+                  <div style={{ width: 40, height: 52, position: 'relative', cursor: 'grab' }}>
+                    <svg
+                      width="40"
+                      height="52"
+                      viewBox="0 0 40 52"
+                      fill="none"
+                      xmlns="http://www.w3.org/2000/svg"
+                      style={{ filter: 'drop-shadow(0 4px 10px rgba(111, 39, 148, 0.35))' }}
+                    >
+                      <defs>
+                        <linearGradient id={`gmapPrecisionPinGrad_${isPickup ? 'p' : 'd'}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stopColor={color1} />
+                          <stop offset="100%" stopColor={color2} />
+                        </linearGradient>
+                      </defs>
+                      <ellipse cx="20" cy="50" rx="8" ry="2.5" fill="none" stroke={reticleColor} strokeWidth="1.2" opacity="0.6" />
+                      <ellipse cx="20" cy="50" rx="3" ry="1.2" fill={reticleColor} />
+                      <path
+                        d="M20 48C20 48 35 28 35 17.5C35 9.21573 28.2843 2.5 20 2.5C11.7157 2.5 5 9.21573 5 17.5C5 28 20 48 20 48Z"
+                        fill={`url(#gmapPrecisionPinGrad_${isPickup ? 'p' : 'd'})`}
+                        stroke="#FFFFFF"
+                        strokeWidth="2.2"
+                        strokeLinejoin="round"
+                      />
+                      <circle cx="20" cy="17.5" r="6.5" fill="#FFFFFF" />
+                      <circle cx="20" cy="17.5" r="3" fill={color1} />
+                    </svg>
+                  </div>
+                </AdvancedMarker>
+              </GoogleMap>
+            </APIProvider>
+          ) : (
+            <MapContainer
+              center={coords}
+              zoom={streetZoomLevel}
+              scrollWheelZoom={true}
+              style={{ width: '100%', height: '100%', minHeight: '240px' }}
+            >
+              <TileLayer
+                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                maxZoom={19}
+              />
 
-            <MapEventsBridge onMapClick={handlePinpointCoordinates} />
+              <MapEventsBridge onMapClick={handlePinpointCoordinates} />
 
-            <MapController flyTarget={flyTarget} zoom={streetZoomLevel} />
+              <LeafletMapController flyTarget={flyTarget} zoom={streetZoomLevel} />
 
-            <Marker
-              position={coords}
-              icon={createPinIcon(isPickup)}
-              draggable={true}
-              eventHandlers={{
-                dragstart: () => {
-                  setIsReverseGeocoding(true)
-                },
-                drag: (e) => {
-                  setIsReverseGeocoding(true)
-                  const m = e.target
-                  const latLng = m.getLatLng()
-                  setCoords([latLng.lat, latLng.lng])
-                  const liveLabel = `Pinpointed Location (${latLng.lat.toFixed(4)}, ${latLng.lng.toFixed(4)})`
-                  setSearchQuery(liveLabel)
-                  setAddress(liveLabel)
-                },
-                dragend: (e) => {
-                  const m = e.target
-                  const latLng = m.getLatLng()
-                  handlePinpointCoordinates(latLng.lat, latLng.lng)
-                },
-              }}
-            />
-          </MapContainer>
+              <Marker
+                position={coords}
+                icon={createPinIcon(isPickup)}
+                draggable={true}
+                eventHandlers={{
+                  dragstart: () => {
+                    setIsReverseGeocoding(true)
+                  },
+                  drag: (e) => {
+                    setIsReverseGeocoding(true)
+                    const m = e.target
+                    const latLng = m.getLatLng()
+                    setCoords([latLng.lat, latLng.lng])
+                    const liveLabel = `Pinpointed Location (${latLng.lat.toFixed(4)}, ${latLng.lng.toFixed(4)})`
+                    setSearchQuery(liveLabel)
+                    setAddress(liveLabel)
+                  },
+                  dragend: (e) => {
+                    const m = e.target
+                    const latLng = m.getLatLng()
+                    handlePinpointCoordinates(latLng.lat, latLng.lng)
+                  },
+                }}
+              />
+            </MapContainer>
+          )}
 
           {/* Floating Instructions Pill */}
           <div className="location-picker-hint-pill">
@@ -517,7 +813,7 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
           {/* Reverse Geocoding Indicator */}
           {isReverseGeocoding && (
             <div className="location-picker-reverse-pill">
-              <Loader2 size={13} className="animate-spin text-purple-300" />
+              <Loader2 size={13} className="animate-spin text-primary" />
               <span>Updating address from pin...</span>
             </div>
           )}

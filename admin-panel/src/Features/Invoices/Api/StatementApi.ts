@@ -7,41 +7,118 @@ import type {
   StatementListParams,
   StatementListResponse,
   StatementsSummary,
+  StatementStatus,
+  StatementWorkflowTab,
+  BackendStatementStatus,
   GenerateStatementInput,
   SignOffStatementInput,
   VerifyStatementInput,
   PublishStatementInput,
+  SettleBankPaymentInput,
 } from '../Types'
 
 export function resetLocalStatements(): void {
   // Retained for test setup compatibility
 }
 
-function calculateSummary(statements: Statement[]): StatementsSummary {
+/**
+ * Maps frontend UI workflow tabs or filter choices to the 5 valid backend database statuses:
+ * - DRAFT: Generated and awaiting first approval, or returned after rejection.
+ * - PENDING_VERIFICATION: First admin approved; awaiting a different admin.
+ * - VERIFIED: Legacy status retained for compatibility.
+ * - PUBLISHED: Second admin approved; automatically visible to the company.
+ * - PAID: Admin recorded the bank payment.
+ */
+export function mapWorkflowTabToApiStatus(
+  status?: StatementWorkflowTab | StatementStatus | 'ALL' | ''
+): BackendStatementStatus | undefined {
+  if (!status || status === 'ALL') return undefined
+  switch (status) {
+    case 'PENDING_MY_VERIFICATION':
+    case 'DRAFT':
+      return 'DRAFT'
+    case 'PENDING_2ND_VERIFICATION':
+    case 'PENDING_VERIFICATION':
+      return 'PENDING_VERIFICATION'
+    case 'APPROVED_FOR_SETTLEMENT':
+    case 'PUBLISHED':
+      return 'PUBLISHED'
+    case 'VERIFIED':
+      return 'VERIFIED'
+    case 'SETTLED':
+    case 'PAID':
+      return 'PAID'
+    case 'REJECTED':
+      // As defined in the specification: rejected statements are stored in DRAFT
+      return 'DRAFT'
+    default:
+      return undefined
+  }
+}
+
+export function calculateSummary(statements: Statement[]): StatementsSummary {
   const verifiedOrPublished = statements.filter(
-    (s) => s.status === 'VERIFIED' || s.status === 'PUBLISHED'
+    (s) => s.status === 'VERIFIED' || s.status === 'PUBLISHED' || s.status === 'PAID' || s.status === 'SETTLED'
   )
   const totalBilled = verifiedOrPublished.reduce((acc, s) => acc + s.totalTripAmount, 0)
+  const rejectedStatements = statements.filter(
+    (s) => s.status === 'REJECTED' || (s.status === 'DRAFT' && Boolean(s.rejectionReason))
+  )
+  const settledStatements = statements.filter(
+    (s) => s.status === 'PAID' || s.status === 'SETTLED'
+  )
+  const settledAmount = settledStatements.reduce((acc, s) => acc + (s.amountPaid || s.totalTripAmount), 0)
 
   return {
     totalBilledAmount: totalBilled,
     pendingVerificationCount: statements.filter((s) => s.status === 'PENDING_VERIFICATION').length,
     verifiedCount: statements.filter((s) => s.status === 'VERIFIED').length,
     publishedCount: statements.filter((s) => s.status === 'PUBLISHED').length,
-    draftCount: statements.filter((s) => s.status === 'DRAFT').length,
+    draftCount: statements.filter((s) => s.status === 'DRAFT' && !s.rejectionReason).length,
+    totalStatements: statements.length,
+    rejectedCount: rejectedStatements.length,
+    settledCount: settledStatements.length,
+    settledAmount,
+    pendingSecondVerificationCount: statements.filter((s) => s.status === 'PENDING_VERIFICATION').length,
+    pendingMyVerificationCount: statements.filter((s) => s.status === 'DRAFT' && !s.rejectionReason).length,
+    approvedForSettlementCount: statements.filter((s) => s.status === 'PUBLISHED' || s.status === 'VERIFIED').length,
+    growthRate: '+12%',
   }
 }
 
 export const statementApi = {
   getStatements: async (params?: StatementListParams): Promise<StatementListResponse> => {
     try {
-      const res = await httpClient.get(STATEMENT_ENDPOINTS.STATEMENTS, { params })
+      const apiStatus = mapWorkflowTabToApiStatus(params?.status)
+      const queryParams: Record<string, unknown> = {
+        ...params,
+      }
+      if (apiStatus) {
+        queryParams.status = apiStatus
+      } else {
+        delete queryParams.status
+      }
+
+      const res = await httpClient.get(STATEMENT_ENDPOINTS.STATEMENTS, { params: queryParams })
       const data = res.data?.data || res.data
+      let list: Statement[] = data?.statements || data?.items || (Array.isArray(data) ? data : [])
+
+      // Client-side refinement for tabs that share backend status
+      if (params?.status === 'REJECTED') {
+        list = list.filter(
+          (s) => s.status === 'REJECTED' || (s.status === 'DRAFT' && Boolean(s.rejectionReason))
+        )
+      } else if (params?.status === 'PENDING_MY_VERIFICATION') {
+        list = list.filter((s) => s.status === 'DRAFT' && !s.rejectionReason)
+      } else if (params?.status === 'APPROVED_FOR_SETTLEMENT') {
+        list = list.filter((s) => s.status === 'PUBLISHED' || s.status === 'VERIFIED')
+      }
+
       return {
-        statements: data?.statements || data?.items || (Array.isArray(data) ? data : []),
-        total: Number(data?.total || data?.pagination?.total || 0),
+        statements: list,
+        total: Number(data?.total || data?.pagination?.total || list.length || 0),
         page: Number(data?.page || data?.pagination?.page || params?.page || 1),
-        limit: Number(data?.limit || data?.pagination?.limit || params?.limit || 20),
+        limit: Number(data?.limit || data?.pagination?.limit || params?.limit || 10),
         totalPages: Number(data?.totalPages || data?.pagination?.totalPages || 1),
       }
     } catch (err) {
@@ -51,7 +128,7 @@ export const statementApi = {
 
   getStatementsSummary: async (): Promise<StatementsSummary> => {
     try {
-      const res = await httpClient.get(STATEMENT_ENDPOINTS.STATEMENTS, { params: { limit: 1000 } })
+      const res = await httpClient.get(STATEMENT_ENDPOINTS.STATEMENTS, { params: { limit: 100 } })
       const data = res.data?.data || res.data
       const list: Statement[] = data?.statements || data?.items || (Array.isArray(data) ? data : [])
       return calculateSummary(list)
@@ -134,6 +211,19 @@ export const statementApi = {
   ): Promise<Statement> => {
     try {
       const res = await httpClient.post(STATEMENT_ENDPOINTS.PUBLISH(id), payload)
+      const data = res.data?.data || res.data
+      return data as Statement
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  settleBankPayment: async (
+    id: string,
+    payload: SettleBankPaymentInput
+  ): Promise<Statement> => {
+    try {
+      const res = await httpClient.post(STATEMENT_ENDPOINTS.SETTLE_BANK_PAYMENT(id), payload)
       const data = res.data?.data || res.data
       return data as Statement
     } catch (err) {

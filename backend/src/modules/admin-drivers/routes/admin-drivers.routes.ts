@@ -15,12 +15,15 @@ import {
   driverIdParamSchema,
   reviewDocumentParamsSchema,
   reviewDriverDocumentSchema,
+  reviewDriverBankSchema,
   updateDriverStatusParamsSchema,
   updateDriverStatusSchema,
   suspendDriverSchema,
   activateDriverSchema,
   driverDirectoryQuerySchema,
+  onboardingDirectoryQuerySchema,
   settleDriverPayoutsSchema,
+  batchReviewOnboardingDocumentsSchema,
 } from '../validations/admin-drivers.validation.js';
 import {
   authenticateAdmin,
@@ -51,6 +54,7 @@ export function createAdminDriversRouter(
   // ============================================================================
   router.get(
     '/',
+    adminAuth,
     validateQuery(driverDirectoryQuerySchema),
     (req, res, next) => controller.getDriversDirectory(req, res, next)
   );
@@ -81,6 +85,21 @@ export function createAdminDriversRouter(
     honeypotTrap,
     validateBody(reviewDriverDocumentSchema),
     (req, res, next) => controller.reviewDriverDocument(req, res, next)
+  );
+
+  // Driver Bank Verification Desk (does not gate DriverStatus / KYC activation)
+  router.get(
+    '/:id/bank',
+    validateParams(driverIdParamSchema),
+    (req, res, next) => controller.getDriverBankDetails(req, res, next)
+  );
+
+  router.patch(
+    '/:id/bank',
+    validateParams(driverIdParamSchema),
+    honeypotTrap,
+    validateBody(reviewDriverBankSchema),
+    (req, res, next) => controller.reviewDriverBank(req, res, next)
   );
 
   // ADM-009 PATCH Driver Status Transition Desk
@@ -139,13 +158,45 @@ export function createAdminDriverOnboardingRouter(
   authMiddleware?: RequestHandler
 ): Router {
   const router = Router();
-  const adminAuth = authMiddleware ?? authenticateAdmin();
+  const adminAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'FINANCE_ADMIN'] });
 
+  // 1. GET / - List pending driver onboarding items with pagination & KPI summary
   router.get(
     '/',
     adminAuth,
-    validateQuery(driverDirectoryQuerySchema),
-    (req, res, next) => controller.getDriversDirectory(req, res, next)
+    validateQuery(onboardingDirectoryQuerySchema),
+    (req, res, next) => controller.getOnboardingDirectory(req, res, next)
+  );
+
+  // 2. GET /:id/documents - Fetch enriched KYC documents for a driver
+  router.get(
+    '/:id/documents',
+    adminAuth,
+    validateParams(driverIdParamSchema),
+    (req, res, next) => controller.getOnboardingDocuments(req, res, next)
+  );
+
+  // 3. POST /:id/submit - Batch review KYC slots (+ optional bankDocument) with auto-activation
+  const handleBatchReview = (req: any, res: any, next: any) =>
+    controller.batchReviewOnboardingDocuments(req, res, next);
+
+  router.post(
+    '/:id/submit',
+    adminAuth,
+    validateParams(driverIdParamSchema),
+    honeypotTrap,
+    validateBody(batchReviewOnboardingDocumentsSchema),
+    handleBatchReview
+  );
+
+  // Backward-compatible alias
+  router.post(
+    '/:id/review',
+    adminAuth,
+    validateParams(driverIdParamSchema),
+    honeypotTrap,
+    validateBody(batchReviewOnboardingDocumentsSchema),
+    handleBatchReview
   );
 
   return router;

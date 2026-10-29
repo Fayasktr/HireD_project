@@ -3,15 +3,49 @@ import { Users, UserCheck, ShieldAlert, Clock } from 'lucide-react'
 import type { DriverDirectorySummary } from '../Types'
 
 interface DriversMetricsCardsProps {
-  summary: DriverDirectorySummary
+  summary?: Partial<DriverDirectorySummary> | Record<string, unknown> | null
 }
 
 export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summary }) => {
+  const raw = summary as Record<string, unknown> | null | undefined
+
+  const safeTotal =
+    typeof summary?.totalDrivers === 'number'
+      ? summary.totalDrivers
+      : typeof raw?.total === 'number'
+      ? (raw.total as number)
+      : 0
+
+  const safeActive =
+    typeof summary?.activeCount === 'number'
+      ? summary.activeCount
+      : typeof raw?.active === 'number'
+      ? (raw.active as number)
+      : typeof raw?.activatedCount === 'number'
+      ? (raw.activatedCount as number)
+      : 0
+
+  const safeSuspended =
+    typeof summary?.suspendedCount === 'number'
+      ? summary.suspendedCount
+      : typeof raw?.suspended === 'number'
+      ? (raw.suspended as number)
+      : 0
+
+  const safeInReview =
+    typeof summary?.inReviewCount === 'number'
+      ? summary.inReviewCount
+      : typeof raw?.pendingReview === 'number'
+      ? (raw.pendingReview as number)
+      : typeof raw?.inReview === 'number'
+      ? (raw.inReview as number)
+      : 0
+
   const cards = [
     {
       id: 'ALL',
       label: 'Total Fleet Drivers',
-      count: summary.totalDrivers,
+      count: safeTotal,
       icon: Users,
       color: 'indigo',
       badge: 'Registered',
@@ -19,7 +53,7 @@ export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summar
     {
       id: 'ACTIVE',
       label: 'Active On-Duty Fleet',
-      count: summary.activeCount,
+      count: safeActive,
       icon: UserCheck,
       color: 'emerald',
       badge: 'Ready for Trips',
@@ -27,7 +61,7 @@ export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summar
     {
       id: 'SUSPENDED',
       label: 'Suspended Accounts',
-      count: summary.suspendedCount,
+      count: safeSuspended,
       icon: ShieldAlert,
       color: 'rose',
       badge: 'Restricted',
@@ -35,7 +69,7 @@ export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summar
     {
       id: 'IN_REVIEW',
       label: 'Onboarding Pipeline',
-      count: summary.inReviewCount,
+      count: safeInReview,
       icon: Clock,
       color: 'amber',
       badge: 'In Review',
@@ -50,7 +84,7 @@ export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summar
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 min-[567px]:grid-cols-4 gap-2.5 sm:gap-3">
       {cards.map((card) => {
         const Icon = card.icon
         const style = colorStyles[card.color]
@@ -58,23 +92,23 @@ export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summar
         return (
           <div
             key={card.id}
-            className="p-5 rounded-2xl bg-surface border border-border shadow-2xs select-none"
+            className="p-2.5 sm:p-4 rounded-xl bg-surface border border-border shadow-2xs select-none flex flex-col justify-between"
           >
-            <div className="flex items-center justify-between">
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${style.iconBg} ${style.text}`}>
-                <Icon className="w-5 h-5" />
+            <div className="flex items-center justify-between gap-1.5">
+              <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0 ${style.iconBg} ${style.text}`}>
+                <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
-              <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${style.bg} ${style.text}`}>
+              <span className={`text-[9px] sm:text-[10px] font-semibold px-1.5 sm:px-2 py-0.5 rounded-full truncate shrink min-w-0 ${style.bg} ${style.text}`}>
                 {card.badge}
               </span>
             </div>
 
-            <div className="mt-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+            <div className="mt-2 sm:mt-2.5">
+              <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-text-muted truncate">
                 {card.label}
               </p>
-              <p className="text-2xl font-bold text-text mt-1">
-                {card.count.toLocaleString()}
+              <p className="text-lg sm:text-xl font-bold text-text mt-0.5">
+                {(card.count ?? 0).toLocaleString()}
               </p>
             </div>
           </div>

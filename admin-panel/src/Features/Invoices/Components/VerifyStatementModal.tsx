@@ -23,19 +23,20 @@ export function VerifyStatementModal({ isOpen, onClose, statement }: VerifyState
 
   if (!statement) return null
 
-  // Dual-admin separation of duty invariant
-  const isCreator = Boolean(
-    currentAdmin &&
-      statement.creatorAdminId &&
-      currentAdmin.id === statement.creatorAdminId
+  // Dual-admin separation of duty invariant: first approver / creator cannot perform second review or rejection
+  const isFirstApprover = Boolean(
+    currentAdmin && (
+      (statement.firstApproverAdminId && currentAdmin.id === statement.firstApproverAdminId) ||
+      (statement.creatorAdminId && currentAdmin.id === statement.creatorAdminId)
+    )
   )
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
 
-    if (action === 'APPROVE' && isCreator) {
-      const msg = 'Dual-admin governance violation: Creator cannot verify own statement. Two-person rule enforced.'
+    if (isFirstApprover) {
+      const msg = 'Dual-admin governance violation: First approver cannot perform secondary verification or rejection. Two-person rule enforced.'
       setErrorMessage(msg)
       toast.warning(msg)
       return
@@ -57,7 +58,7 @@ export function VerifyStatementModal({ isOpen, onClose, statement }: VerifyState
       {
         onSuccess: () => {
           if (action === 'APPROVE') {
-            toast.success(`Statement ${statement.statementNumber} approved and verified`)
+            toast.success(`Statement ${statement.statementNumber} approved and published`)
           } else {
             toast.delete(`Statement ${statement.statementNumber} rejected back to draft`)
           }
@@ -84,13 +85,13 @@ export function VerifyStatementModal({ isOpen, onClose, statement }: VerifyState
           </Alert>
         )}
 
-        {isCreator ? (
+        {isFirstApprover ? (
           <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
             <ShieldAlert className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
             <div className="text-xs text-amber-900 leading-relaxed">
               <p className="font-bold">Dual-Admin Separation of Duty Guard:</p>
               <p className="mt-0.5">
-                You signed off on this statement as its creator (<span className="font-mono">{statement.creatorAdminEmail || 'creator'}</span>). The two-person verification rule mandates that a secondary administrator audit and verify this batch.
+                You signed off on this statement as its creator or initial reviewer (<span className="font-mono">{statement.firstApproverAdminEmail || statement.creatorAdminEmail || 'first approver'}</span>). The two-person verification rule mandates that a secondary administrator perform the audit, approval, or rejection.
               </p>
             </div>
           </div>
@@ -198,7 +199,7 @@ export function VerifyStatementModal({ isOpen, onClose, statement }: VerifyState
                 ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
                 : 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer'
             }
-            disabled={verifyMutation.isPending || (action === 'APPROVE' && isCreator)}
+            disabled={verifyMutation.isPending || isFirstApprover}
           >
             {verifyMutation.isPending
               ? 'Recording Audit...'

@@ -39,7 +39,7 @@ describe('AdminDriversService - Driver Wallet Settlement (ADM-034 / US-077)', ()
       phone,
       email: `${code.toLowerCase()}@example.com`,
       passwordHash: 'argon2id$hashedpassword',
-      district: 'Ernakulam',
+      zone: 'Ernakulam',
       pincode: '682001',
       locality: 'Kaloor',
       vehicleType: 'Tata Ace',

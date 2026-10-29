@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   X,
   Calendar,
@@ -87,28 +87,30 @@ export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
 
   const selectedVehicle = vehicles.find((v) => v.id === form.vehicleId) || null;
 
+  const handleModalClose = useCallback(() => {
+    setIsSuccess(false);
+    setActivePicker(null);
+    setIsSubmitting(false);
+    onClose();
+  }, [onClose]);
+
   // Initialize or reset form based on cached/fetched trip details
   useEffect(() => {
     if (isOpen && rawRequest) {
       resetForm(rawRequest);
-      setIsSuccess(false);
-      setActivePicker(null);
     } else if (!isOpen) {
       resetForm(null);
-      setIsSubmitting(false);
-      setIsSuccess(false);
-      setActivePicker(null);
     }
   }, [isOpen, rawRequest, resetForm]);
 
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && activePicker === null) onClose();
+      if (e.key === 'Escape' && activePicker === null) handleModalClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, activePicker, onClose]);
+  }, [isOpen, activePicker, handleModalClose]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -170,7 +172,7 @@ export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
       setIsSuccess(true);
       toast.success(`Request ${rawRequest.code} updated successfully!`, 'Request Updated');
       onSuccess();
-      setTimeout(() => onClose(), 1200);
+      setTimeout(() => handleModalClose(), 1200);
     } catch (err) {
       const message =
         err instanceof TripRequestApiError
@@ -188,7 +190,7 @@ export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
 
   return (
     <>
-      <div className="etrm-backdrop" onClick={onClose} aria-hidden="true" />
+      <div className="etrm-backdrop" onClick={handleModalClose} aria-hidden="true" />
       <div className="etrm-panel" role="dialog" aria-modal="true" aria-labelledby="etrm-title">
         {/* Header */}
         <div className="etrm-header">
@@ -201,7 +203,7 @@ export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
               {rawRequest?.code && <p className="etrm-ref-code">{rawRequest.code}</p>}
             </div>
           </div>
-          <button type="button" className="etrm-close-btn" onClick={onClose} aria-label="Close modal">
+          <button type="button" className="etrm-close-btn" onClick={handleModalClose} aria-label="Close modal">
             <X size={18} />
           </button>
         </div>
@@ -219,7 +221,7 @@ export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
             <div className="etrm-state-center">
               <AlertCircle size={32} className="text-rose-500" />
               <p className="etrm-state-text" style={{ color: '#be123c' }}>{fetchError}</p>
-              <button type="button" className="etrm-btn-secondary" onClick={onClose}>Close</button>
+              <button type="button" className="etrm-btn-secondary" onClick={handleModalClose}>Close</button>
             </div>
           )}
 
@@ -325,7 +327,7 @@ export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
         {/* Footer */}
         {!isFetchingRequest && !fetchError && !isSuccess && rawRequest && (
           <div className="etrm-footer">
-            <button type="button" className="etrm-btn-secondary" onClick={onClose} disabled={isSubmitting}>
+            <button type="button" className="etrm-btn-secondary" onClick={handleModalClose} disabled={isSubmitting}>
               Cancel
             </button>
             <button type="submit" form="etrm-form" className="etrm-btn-primary" disabled={isSubmitting}>

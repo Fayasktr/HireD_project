@@ -1,30 +1,48 @@
 import { describe, expect, it, vi } from 'vitest';
-import { NotFoundError } from '../src/shared/errors/app.error.js';
+import { ConflictError, NotFoundError } from '../src/shared/errors/app.error.js';
 import { IDriverDetailsRepository } from '../src/modules/driver-details/repositories/driver-details.repository.js';
 import { DriverDetailsService } from '../src/modules/driver-details/services/driver-details.service.js';
 import { DriverDocumentStorage } from '../src/modules/driver-onboarding/services/s3-document-storage.service.js';
 import { DriverProfileImageStorage } from '../src/modules/driver-details/services/s3-profile-image-storage.service.js';
 
 function makeRepository(): IDriverDetailsRepository {
+  const documents = [
+    { documentType: 'PAN', side: 'SINGLE', status: 'APPROVED', objectKey: 'driver-documents/driver-1/PAN/SINGLE/file', originalFileName: 'pan.pdf', contentType: 'application/pdf', sizeBytes: 1234, submittedAt: new Date(), reviewedAt: new Date(), rejectionReason: null },
+    { documentType: 'PCC', side: 'SINGLE', status: 'PENDING_UPLOAD', objectKey: 'driver-documents/driver-1/PCC/SINGLE/file', originalFileName: null, contentType: null, sizeBytes: null, submittedAt: null, reviewedAt: null, rejectionReason: null },
+    { documentType: 'PASSBOOK', side: 'SINGLE', status: 'APPROVED', objectKey: 'driver-documents/driver-1/PASSBOOK/SINGLE/file', originalFileName: 'passbook.jpg', contentType: 'image/jpeg', sizeBytes: 1234, submittedAt: new Date(), reviewedAt: new Date(), rejectionReason: null },
+    { documentType: 'AADHAAR', side: 'FRONT', status: 'REJECTED', objectKey: 'driver-documents/driver-1/AADHAAR/FRONT/old', originalFileName: 'aadhaar-front.jpg', contentType: 'image/jpeg', sizeBytes: 2000, submittedAt: new Date(), reviewedAt: new Date(), rejectionReason: 'Blurry' },
+    { documentType: 'AADHAAR', side: 'BACK', status: 'APPROVED', objectKey: 'driver-documents/driver-1/AADHAAR/BACK/file', originalFileName: 'aadhaar-back.jpg', contentType: 'image/jpeg', sizeBytes: 2000, submittedAt: new Date(), reviewedAt: new Date(), rejectionReason: null },
+  ] as const;
+
   return {
     findById: vi.fn().mockResolvedValue({
-      id: 'driver-1', driverCode: 'DRV-1001', fullName: 'Driver Name', email: 'driver@example.test', phone: '+919876543210',
-      status: 'ACTIVE', district: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
+      id: 'driver-1', driverCode: 'DRV-1001', fullName: 'Driver Name', email: 'driver@example.test', emailVerified: false, phone: '+919876543210',
+      status: 'ACTIVE', zone: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
       vehicleTypes: ['CAR', 'TRAVELLER'], fuelTypes: ['FUEL'], gearTypes: ['MANUAL'],
       bankAccountHolderName: 'Driver Name', bankAccountNumber: '123456789012', bankIfscCode: 'TEST0123456',
-      profileImageObjectKey: null, profileImageUrl: null, pendingProfileImageObjectKey: null,
+      bankVerificationStatus: 'PENDING_REVIEW', bankRejectedFields: [], bankRejectionReason: null, bankFieldRejectionReasons: null,
+      profileImageObjectKey: null, profileImageUrl: null,
       createdAt: new Date('2026-10-01T00:00:00.000Z'), updatedAt: new Date('2026-10-10T00:00:00.000Z'),
     }),
-    findDocuments: vi.fn().mockResolvedValue([
-      { documentType: 'PAN', side: 'SINGLE', status: 'APPROVED', objectKey: 'driver-documents/driver-1/PAN/SINGLE/file', originalFileName: 'pan.pdf', contentType: 'application/pdf', sizeBytes: 1234, submittedAt: new Date(), reviewedAt: new Date(), rejectionReason: null },
-      { documentType: 'PCC', side: 'SINGLE', status: 'PENDING_UPLOAD', objectKey: 'driver-documents/driver-1/PCC/SINGLE/file', originalFileName: null, contentType: null, sizeBytes: null, submittedAt: null, reviewedAt: null, rejectionReason: null },
-      { documentType: 'PASSBOOK', side: 'SINGLE', status: 'APPROVED', objectKey: 'driver-documents/driver-1/PASSBOOK/SINGLE/file', originalFileName: 'passbook.jpg', contentType: 'image/jpeg', sizeBytes: 1234, submittedAt: new Date(), reviewedAt: new Date(), rejectionReason: null },
-    ]),
+    findDocuments: vi.fn().mockResolvedValue([...documents]),
+    findDocument: vi.fn().mockImplementation(async (driverId: string, documentType: string, side: string) => {
+      return documents.find((document) => document.documentType === documentType && document.side === side) ?? null;
+    }),
     updateBankDetails: vi.fn(),
-    setPendingProfileImageObjectKey: vi.fn(),
     completeProfileImageUpload: vi.fn(),
-    startPassbookUpload: vi.fn(),
     completePassbookUpload: vi.fn(),
+    completeDocumentUpload: vi.fn().mockImplementation(async (_driverId, documentType, side, details) => ({
+      documentType,
+      side,
+      status: 'PENDING_REVIEW',
+      objectKey: details.objectKey,
+      originalFileName: details.originalFileName,
+      contentType: details.contentType,
+      sizeBytes: details.sizeBytes,
+      submittedAt: new Date(),
+      reviewedAt: null,
+      rejectionReason: null,
+    })),
   };
 }
 
@@ -38,9 +56,9 @@ function makeProfileImageStorage(): DriverProfileImageStorage {
 
 function makeStorage(): DriverDocumentStorage {
   return {
-    createUploadUrl: vi.fn(),
+    createUploadUrl: vi.fn().mockResolvedValue({ uploadUrl: 'https://s3.example.test/upload', expiresAt: '2026-10-20T00:00:00.000Z' }),
     createDownloadUrl: vi.fn().mockResolvedValue({ viewUrl: 'https://s3.example.test/view', expiresAt: '2026-10-20T00:00:00.000Z' }),
-    getObjectMetadata: vi.fn(),
+    getObjectMetadata: vi.fn().mockResolvedValue({ contentType: 'image/jpeg', sizeBytes: 2048 }),
   };
 }
 
@@ -67,8 +85,9 @@ describe('Driver details', () => {
     expect(result).toHaveLength(6);
     expect(result.find((document) => document.documentType === 'PAN')).toMatchObject({ viewUrl: 'https://s3.example.test/view', viewUrlExpiresAt: '2026-10-20T00:00:00.000Z' });
     expect(result.find((document) => document.documentType === 'PCC')).toMatchObject({ status: 'PENDING_UPLOAD', viewUrl: 'https://s3.example.test/view', viewUrlExpiresAt: '2026-10-20T00:00:00.000Z' });
-    expect(result.find((document) => document.documentType === 'AADHAAR' && document.side === 'FRONT')).toMatchObject({ status: 'MISSING', viewUrl: null });
-    expect(storage.createDownloadUrl).toHaveBeenCalledTimes(2);
+    expect(result.find((document) => document.documentType === 'DRIVING_LICENCE' && document.side === 'FRONT')).toMatchObject({ status: 'MISSING', viewUrl: null });
+    expect(result.find((document) => document.documentType === 'AADHAAR' && document.side === 'FRONT')).toMatchObject({ status: 'REJECTED', viewUrl: 'https://s3.example.test/view' });
+    expect(storage.createDownloadUrl).toHaveBeenCalledTimes(4);
     expect(storage.createDownloadUrl).toHaveBeenCalledWith('driver-documents/driver-1/PAN/SINGLE/file');
     expect(storage.createDownloadUrl).toHaveBeenCalledWith('driver-documents/driver-1/PCC/SINGLE/file');
   });
@@ -76,7 +95,16 @@ describe('Driver details', () => {
   it('returns masked bank details and a signed private passbook URL', async () => {
     const storage = makeStorage();
     const result = await new DriverDetailsService(makeRepository(), storage, makeProfileImageStorage()).getBankDetails('driver-1');
-    expect(result).toEqual({ accountHolderName: 'Driver Name', accountNumberMasked: 'XXXXXXXX9012', ifscCode: 'TEST0123456', passbookImageUrl: 'https://s3.example.test/view' });
+    expect(result).toEqual({
+      accountHolderName: 'Driver Name',
+      accountNumberMasked: 'XXXXXXXX9012',
+      ifscCode: 'TEST0123456',
+      passbookImageUrl: 'https://s3.example.test/view',
+      verificationStatus: 'PENDING_REVIEW',
+      rejectedFields: [],
+      rejectionReason: null,
+      fieldRejectionReasons: null,
+    });
     expect(storage.createDownloadUrl).toHaveBeenCalledWith('driver-documents/driver-1/PASSBOOK/SINGLE/file');
   });
 
@@ -95,14 +123,15 @@ describe('Driver details', () => {
     const storage = makeStorage();
     const service = new DriverDetailsService(repository, storage, makeProfileImageStorage());
     const upload = await service.requestPassbookUploadUrl('driver-1', 'image/jpeg');
-    (repository.findDocuments as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
-      { documentType: 'PASSBOOK', side: 'SINGLE', status: 'PENDING_UPLOAD', objectKey: upload.objectKey, originalFileName: null, contentType: null, sizeBytes: null, submittedAt: null, reviewedAt: null, rejectionReason: null },
-    ]);
     (storage.getObjectMetadata as ReturnType<typeof vi.fn>).mockResolvedValue({ contentType: 'image/jpeg', sizeBytes: 1024 });
 
     await service.completePassbookUpload('driver-1', { objectKey: upload.objectKey, originalFileName: 'replacement.jpg', contentType: 'image/jpeg' });
-    expect(repository.startPassbookUpload).toHaveBeenCalledWith('driver-1', upload.objectKey);
-    expect(repository.completePassbookUpload).toHaveBeenCalledWith('driver-1', { objectKey: upload.objectKey, originalFileName: 'replacement.jpg', contentType: 'image/jpeg' }, 1024);
+    expect(repository.completePassbookUpload).toHaveBeenCalledWith(
+      'driver-1',
+      { objectKey: upload.objectKey, originalFileName: 'replacement.jpg', contentType: 'image/jpeg' },
+      1024,
+      undefined,
+    );
   });
 
   it('returns both Aadhaar sides when only Aadhaar is requested', async () => {
@@ -122,29 +151,179 @@ describe('Driver details', () => {
     const profileStorage = makeProfileImageStorage();
     const service = new DriverDetailsService(repository, makeStorage(), profileStorage);
     const upload = await service.requestProfilePictureUpload('driver-1', { contentType: 'image/jpeg' });
-    (repository.findById as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-      ...(await repository.findById('driver-1')),
-      pendingProfileImageObjectKey: upload.objectKey,
-    });
 
     await expect(service.completeProfilePictureUpload('driver-1', { objectKey: upload.objectKey })).resolves.toEqual({
       profileImageUrl: 'https://hired-driver-profile.s3.example.test/driver-profile-images/driver-1/image',
     });
-    expect(repository.setPendingProfileImageObjectKey).toHaveBeenCalledWith('driver-1', upload.objectKey);
     expect(repository.completeProfileImageUpload).toHaveBeenCalledWith('driver-1', upload.objectKey, 'https://hired-driver-profile.s3.example.test/driver-profile-images/driver-1/image');
   });
 
   it('rejects a profile image larger than 5 MB before persisting its URL', async () => {
     const repository = makeRepository();
     const profileStorage = makeProfileImageStorage();
-    const objectKey = 'driver-profile-images/driver-1/11111111-1111-1111-1111-111111111111';
-    (repository.findById as ReturnType<typeof vi.fn>).mockResolvedValue({
-      ...(await repository.findById('driver-1')),
-      pendingProfileImageObjectKey: objectKey,
-    });
+    const objectKey = 'driver-profile-images/driver-1/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
     (profileStorage.getObjectMetadata as ReturnType<typeof vi.fn>).mockResolvedValue({ contentType: 'image/png', sizeBytes: 5 * 1024 * 1024 + 1 });
 
     await expect(new DriverDetailsService(repository, makeStorage(), profileStorage).completeProfilePictureUpload('driver-1', { objectKey })).rejects.toThrow('Profile picture must be no larger than 5 MB');
     expect(repository.completeProfileImageUpload).not.toHaveBeenCalled();
+  });
+
+  it('creates a profile document upload URL for a rejected side', async () => {
+    const repository = makeRepository();
+    const storage = makeStorage();
+    const upload = await new DriverDetailsService(repository, storage, makeProfileImageStorage()).requestDocumentUploadUrl('driver-1', {
+      documentType: 'AADHAAR',
+      side: 'FRONT',
+      contentType: 'image/jpeg',
+    });
+
+    expect(upload.uploadUrl).toBe('https://s3.example.test/upload');
+    expect(upload.objectKey).toMatch(/^driver-documents\/driver-1\/AADHAAR\/FRONT\/[0-9a-f-]{36}$/i);
+    expect(storage.createUploadUrl).toHaveBeenCalledWith(upload.objectKey, 'image/jpeg');
+  });
+
+  it('completes a rejected document upload as pending review', async () => {
+    const repository = makeRepository();
+    const storage = makeStorage();
+    const service = new DriverDetailsService(repository, storage, makeProfileImageStorage());
+    const upload = await service.requestDocumentUploadUrl('driver-1', {
+      documentType: 'AADHAAR',
+      side: 'FRONT',
+      contentType: 'image/jpeg',
+    });
+
+    await expect(service.completeDocumentUpload('driver-1', {
+      documentType: 'AADHAAR',
+      side: 'FRONT',
+      objectKey: upload.objectKey,
+      originalFileName: 'aadhaar-front.jpg',
+      contentType: 'image/jpeg',
+      sizeBytes: 2048,
+    })).resolves.toEqual({
+      documentType: 'AADHAAR',
+      side: 'FRONT',
+      status: 'PENDING_REVIEW',
+    });
+    expect(repository.completeDocumentUpload).toHaveBeenCalledWith(
+      'driver-1',
+      'AADHAAR',
+      'FRONT',
+      {
+        objectKey: upload.objectKey,
+        originalFileName: 'aadhaar-front.jpg',
+        contentType: 'image/jpeg',
+        sizeBytes: 2048,
+      },
+    );
+  });
+
+  it('blocks replacing an approved document from profile', async () => {
+    const repository = makeRepository();
+    await expect(new DriverDetailsService(repository, makeStorage(), makeProfileImageStorage()).requestDocumentUploadUrl('driver-1', {
+      documentType: 'PAN',
+      contentType: 'image/jpeg',
+    })).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it('allows uploading a missing document slot from profile', async () => {
+    const repository = makeRepository();
+    const storage = makeStorage();
+    const service = new DriverDetailsService(repository, storage, makeProfileImageStorage());
+    const upload = await service.requestDocumentUploadUrl('driver-1', {
+      documentType: 'DRIVING_LICENCE',
+      side: 'FRONT',
+      contentType: 'image/jpeg',
+    });
+
+    await expect(service.completeDocumentUpload('driver-1', {
+      documentType: 'DRIVING_LICENCE',
+      side: 'FRONT',
+      objectKey: upload.objectKey,
+      originalFileName: 'dl-front.jpg',
+      contentType: 'image/jpeg',
+      sizeBytes: 2048,
+    })).resolves.toMatchObject({ status: 'PENDING_REVIEW', side: 'FRONT' });
+  });
+
+  it('blocks document updates while the driver is suspended', async () => {
+    const repository = makeRepository();
+    (repository.findById as ReturnType<typeof vi.fn>).mockResolvedValue({
+      id: 'driver-1',
+      driverCode: 'DRV-1001',
+      fullName: 'Driver Name',
+      email: 'driver@example.test',
+      emailVerified: false,
+      phone: '+919876543210',
+      status: 'SUSPENDED',
+      zone: 'Ernakulam',
+      pincode: '682030',
+      locality: 'Kakkanad',
+      vehicleTypes: ['CAR'],
+      fuelTypes: ['FUEL'],
+      gearTypes: ['MANUAL'],
+      bankAccountHolderName: 'Driver Name',
+      bankAccountNumber: '123456789012',
+      bankIfscCode: 'TEST0123456',
+      bankVerificationStatus: 'PENDING_REVIEW',
+      bankRejectedFields: [],
+      bankRejectionReason: null,
+      bankFieldRejectionReasons: null,
+      profileImageObjectKey: null,
+      profileImageUrl: null,
+      createdAt: new Date('2026-10-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-10-10T00:00:00.000Z'),
+    });
+
+    await expect(new DriverDetailsService(repository, makeStorage(), makeProfileImageStorage()).requestDocumentUploadUrl('driver-1', {
+      documentType: 'AADHAAR',
+      side: 'FRONT',
+      contentType: 'image/jpeg',
+    })).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it('blocks replacing a document that is already pending review', async () => {
+    const repository = makeRepository();
+    (repository.findDocument as ReturnType<typeof vi.fn>).mockResolvedValue({
+      documentType: 'PCC',
+      side: 'SINGLE',
+      status: 'PENDING_REVIEW',
+      objectKey: 'driver-documents/driver-1/PCC/SINGLE/file',
+      originalFileName: 'pcc.jpg',
+      contentType: 'image/jpeg',
+      sizeBytes: 1000,
+      submittedAt: new Date(),
+      reviewedAt: null,
+      rejectionReason: null,
+    });
+
+    await expect(new DriverDetailsService(repository, makeStorage(), makeProfileImageStorage()).requestDocumentUploadUrl('driver-1', {
+      documentType: 'PCC',
+      contentType: 'image/jpeg',
+    })).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it('rejects complete when uploaded size does not match metadata', async () => {
+    const repository = makeRepository();
+    const storage = makeStorage();
+    const service = new DriverDetailsService(repository, storage, makeProfileImageStorage());
+    const upload = await service.requestDocumentUploadUrl('driver-1', {
+      documentType: 'AADHAAR',
+      side: 'FRONT',
+      contentType: 'image/jpeg',
+    });
+    (storage.getObjectMetadata as ReturnType<typeof vi.fn>).mockResolvedValue({
+      contentType: 'image/jpeg',
+      sizeBytes: 9999,
+    });
+
+    await expect(service.completeDocumentUpload('driver-1', {
+      documentType: 'AADHAAR',
+      side: 'FRONT',
+      objectKey: upload.objectKey,
+      originalFileName: 'aadhaar-front.jpg',
+      contentType: 'image/jpeg',
+      sizeBytes: 2048,
+    })).rejects.toThrow('Uploaded file size does not match the submitted metadata');
+    expect(repository.completeDocumentUpload).not.toHaveBeenCalled();
   });
 });

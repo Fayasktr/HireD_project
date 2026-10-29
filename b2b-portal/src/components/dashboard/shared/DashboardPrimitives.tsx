@@ -58,7 +58,7 @@ export const RouteDisplay: React.FC<RouteDisplayProps> = ({
         <div className="route-display__dot route-display__dot--pickup" />
         <div className="route-display__text">
           <span className="route-display__label">PICKUP</span>
-          <span className="route-display__location">{pickupLocation}</span>
+          <span className="route-display__location">{pickupLocation || 'Pickup location not specified'}</span>
           {pickupSub && <span className="route-display__sub">{pickupSub}</span>}
         </div>
       </div>
@@ -69,7 +69,7 @@ export const RouteDisplay: React.FC<RouteDisplayProps> = ({
         <div className="route-display__dot route-display__dot--drop" />
         <div className="route-display__text">
           <span className="route-display__label">DESTINATION</span>
-          <span className="route-display__location">{dropLocation}</span>
+          <span className="route-display__location">{dropLocation || 'Destination not specified'}</span>
           {dropSub && <span className="route-display__sub">{dropSub}</span>}
         </div>
       </div>

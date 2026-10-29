@@ -5,11 +5,13 @@ import { DriverOnboardingService } from '../src/modules/driver-onboarding/servic
 import { DriverDocumentStorage } from '../src/modules/driver-onboarding/services/s3-document-storage.service.js';
 import { DriverSessionIssuer } from '../src/modules/driver-auth/services/driver-session.service.js';
 
+const VALID_UUID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+
 const driver = {
   id: 'driver-1',
   fullName: 'Driver Name',
   status: 'PENDING_ONBOARDING' as const,
-  district: 'Ernakulam',
+  zone: 'Ernakulam',
   pincode: '682030',
   locality: 'Kakkanad',
   vehicleTypes: ['CAR', 'TRAVELLER'] as const,
@@ -28,7 +30,6 @@ function makeRepository(documents: any[] = [], status: typeof driver.status | 'P
     updateBankAccount: vi.fn(),
     findDocuments: vi.fn().mockResolvedValue(documents),
     findDocument: vi.fn().mockImplementation(async (driverId, documentType, side) => driverId === 'driver-1' ? documents.find((document) => document.documentType === documentType && document.side === side) ?? null : null),
-    startDocumentUpload: vi.fn().mockImplementation(async (driverId, documentType, side, objectKey) => ({ id: 'document-1', driverId, documentType, side, objectKey, status: 'PENDING_UPLOAD' })),
     completeDocumentUpload: vi.fn(),
     submitDocumentsForReview: vi.fn(),
     activateDriver: vi.fn().mockResolvedValue(status === 'PENDING_REVIEW'),
@@ -44,6 +45,13 @@ function makeStorage(): DriverDocumentStorage {
 }
 
 describe('Driver onboarding', () => {
+  it('exposes passbook rejection status and reason to the driver', async () => {
+    const repository = makeRepository([{ id: 'passbook-document-id', documentType: 'PASSBOOK', side: 'SINGLE', status: 'REJECTED', originalFileName: 'passbook.jpg', submittedAt: new Date(), reviewedAt: new Date(), rejectionReason: 'Account number is unreadable' }]);
+    const result = await new DriverOnboardingService(repository, makeStorage()).getStatus('driver-1');
+    expect(result.bankDocument).toMatchObject({ id: 'passbook-document-id', documentType: 'PASSBOOK', status: 'REJECTED', rejectionReason: 'Account number is unreadable' });
+    expect(result.documents).toHaveLength(6);
+  });
+
   it('saves vehicle capabilities while onboarding is pending', async () => {
     const repository = makeRepository();
     const capabilities = {
@@ -60,10 +68,10 @@ describe('Driver onboarding', () => {
   it('saves location details after vehicle details while onboarding is pending', async () => {
     const repository = makeRepository();
     await new DriverOnboardingService(repository, makeStorage()).updateLocation('driver-1', {
-      district: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
+      zone: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
     });
     expect(repository.updateLocation).toHaveBeenCalledWith('driver-1', {
-      district: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
+      zone: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
     });
   });
 
@@ -71,7 +79,7 @@ describe('Driver onboarding', () => {
     const repository = makeRepository();
     (repository.findDriver as ReturnType<typeof vi.fn>).mockResolvedValue({ ...driver, vehicleTypes: [] });
     await expect(new DriverOnboardingService(repository, makeStorage()).updateLocation('driver-1', {
-      district: 'Ernakulam', pincode: '682030',
+      zone: 'Ernakulam', pincode: '682030',
     })).rejects.toBeInstanceOf(BadRequestError);
   });
 
@@ -103,9 +111,13 @@ describe('Driver onboarding', () => {
 
   it('blocks document uploads until location details are complete', async () => {
     const repository = makeRepository();
-    (repository.findDriver as ReturnType<typeof vi.fn>).mockResolvedValue({ ...driver, district: null });
-    await expect(new DriverOnboardingService(repository, makeStorage()).requestUploadUrl('driver-1', {
-      documentType: 'PAN', contentType: 'application/pdf',
+    (repository.findDriver as ReturnType<typeof vi.fn>).mockResolvedValue({ ...driver, zone: null });
+    await expect(new DriverOnboardingService(repository, makeStorage()).completeUpload('driver-1', {
+      documentType: 'PAN',
+      objectKey: `driver-documents/driver-1/PAN/SINGLE/${VALID_UUID}`,
+      originalFileName: 'pan.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 100,
     })).rejects.toBeInstanceOf(ConflictError);
   });
 
@@ -116,7 +128,7 @@ describe('Driver onboarding', () => {
 
     expect(result.uploadUrl).toBe('https://s3.example.test/upload');
     expect(result.objectKey).toMatch(/^driver-documents\/driver-1\/PAN\/SINGLE\//);
-    expect(repository.startDocumentUpload).toHaveBeenCalledWith('driver-1', 'PAN', 'SINGLE', result.objectKey);
+    expect(storage.createUploadUrl).toHaveBeenCalledWith(result.objectKey, 'application/pdf');
   });
 
   it('creates a private signed upload URL for a passbook image', async () => {
@@ -126,34 +138,37 @@ describe('Driver onboarding', () => {
 
     expect(result.objectKey).toMatch(/^drivers\/driver-1\/passbook\/.+\.jpg$/);
     expect(storage.createUploadUrl).toHaveBeenCalledWith(result.objectKey, 'image/jpeg');
-    expect(repository.startDocumentUpload).toHaveBeenCalledWith('driver-1', 'PASSBOOK', 'SINGLE', result.objectKey);
   });
 
   it('completes only a matching pending passbook upload after S3 metadata validation', async () => {
-    const passbook = { documentType: 'PASSBOOK', side: 'SINGLE', status: 'PENDING_UPLOAD', objectKey: 'drivers/driver-1/passbook/file.jpg' };
+    const objectKey = `drivers/driver-1/passbook/${VALID_UUID}.jpg`;
+    const passbook = { documentType: 'PASSBOOK', side: 'SINGLE', status: 'PENDING_UPLOAD', objectKey };
     const storage = makeStorage();
     (storage.getObjectMetadata as ReturnType<typeof vi.fn>).mockResolvedValue({ contentType: 'image/jpeg', sizeBytes: 100 });
     const repository = makeRepository([passbook]);
     await new DriverOnboardingService(repository, storage).completePassbookUpload('driver-1', {
-      objectKey: passbook.objectKey, originalFileName: 'passbook.jpg', contentType: 'image/jpeg',
+      objectKey, originalFileName: 'passbook.jpg', contentType: 'image/jpeg',
     });
-    expect(repository.completeDocumentUpload).toHaveBeenCalledWith('driver-1', 'PASSBOOK', 'SINGLE', expect.objectContaining({ objectKey: passbook.objectKey }));
+    expect(repository.completeDocumentUpload).toHaveBeenCalledWith('driver-1', 'PASSBOOK', 'SINGLE', expect.objectContaining({ objectKey }));
   });
 
-  it('allows a rejected document to be replaced while documents are under review using the existing S3 key', async () => {
-    const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', side: 'SINGLE', objectKey: 'driver-documents/driver-1/PAN/SINGLE/old', status: 'REJECTED' };
+  it('allows a rejected document to be replaced while documents are under review using a new S3 key', async () => {
+    const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', side: 'SINGLE', objectKey: `driver-documents/driver-1/PAN/SINGLE/${VALID_UUID}`, status: 'REJECTED' };
     const repository = makeRepository([document], 'PENDING_REVIEW');
     const storage = makeStorage();
     const result = await new DriverOnboardingService(repository, storage).requestUploadUrl('driver-1', { documentType: 'PAN', contentType: 'application/pdf' });
 
-    expect(result.objectKey).toBe(document.objectKey);
-    expect(repository.startDocumentUpload).toHaveBeenCalledWith('driver-1', 'PAN', 'SINGLE', document.objectKey);
+    expect(result.objectKey).toMatch(/^driver-documents\/driver-1\/PAN\/SINGLE\//);
+    expect(result.objectKey).not.toBe(document.objectKey);
+    expect(storage.createUploadUrl).toHaveBeenCalledWith(result.objectKey, 'application/pdf');
   });
 
   it('does not allow an approved document to be replaced', async () => {
-    const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', side: 'SINGLE', objectKey: 'driver-documents/driver-1/PAN/SINGLE/approved', status: 'APPROVED' };
-    await expect(new DriverOnboardingService(makeRepository([document], 'PENDING_REVIEW'), makeStorage()).requestUploadUrl('driver-1', {
-      documentType: 'PAN', contentType: 'application/pdf',
+    const objectKey = `driver-documents/driver-1/PAN/SINGLE/${VALID_UUID}`;
+    const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', side: 'SINGLE', objectKey, status: 'APPROVED' };
+    const storage = makeStorage();
+    await expect(new DriverOnboardingService(makeRepository([document], 'PENDING_REVIEW'), storage).completeUpload('driver-1', {
+      documentType: 'PAN', objectKey, originalFileName: 'pan.pdf', contentType: 'application/pdf', sizeBytes: 100,
     })).rejects.toBeInstanceOf(ConflictError);
   });
 
@@ -163,10 +178,11 @@ describe('Driver onboarding', () => {
   });
 
   it('accepts completion only for the pending object after S3 metadata validation', async () => {
-    const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', side: 'SINGLE', objectKey: 'driver-documents/driver-1/PAN/SINGLE/file', status: 'PENDING_UPLOAD' };
+    const objectKey = `driver-documents/driver-1/PAN/SINGLE/${VALID_UUID}`;
+    const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', side: 'SINGLE', objectKey, status: 'PENDING_UPLOAD' };
     const repository = makeRepository([document]);
     await new DriverOnboardingService(repository, makeStorage()).completeUpload('driver-1', {
-      documentType: 'PAN', objectKey: document.objectKey, originalFileName: 'pan.pdf', contentType: 'application/pdf', sizeBytes: 100,
+      documentType: 'PAN', objectKey, originalFileName: 'pan.pdf', contentType: 'application/pdf', sizeBytes: 100,
     });
     expect(repository.completeDocumentUpload).toHaveBeenCalled();
   });
@@ -191,10 +207,11 @@ describe('Driver onboarding', () => {
   });
 
   it('does not accept an object reserved for a different driver', async () => {
-    const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', side: 'SINGLE', objectKey: 'driver-documents/driver-1/PAN/SINGLE/file', status: 'PENDING_UPLOAD' };
+    const objectKey = `driver-documents/driver-1/PAN/SINGLE/${VALID_UUID}`;
+    const document = { id: 'document-1', driverId: 'driver-1', documentType: 'PAN', side: 'SINGLE', objectKey, status: 'PENDING_UPLOAD' };
     await expect(new DriverOnboardingService(makeRepository([document]), makeStorage()).completeUpload('driver-2', {
-      documentType: 'PAN', objectKey: document.objectKey, originalFileName: 'pan.pdf', contentType: 'application/pdf', sizeBytes: 100,
-    })).rejects.toBeInstanceOf(ConflictError);
+      documentType: 'PAN', objectKey, originalFileName: 'pan.pdf', contentType: 'application/pdf', sizeBytes: 100,
+    })).rejects.toBeInstanceOf(BadRequestError);
   });
 
   it('requires front and back uploads for Aadhaar and driving licence before submission', async () => {
@@ -227,6 +244,42 @@ describe('Driver onboarding', () => {
     await new DriverOnboardingService(repository, makeStorage()).submit('driver-1');
 
     expect(repository.submitDocumentsForReview).toHaveBeenCalledWith('driver-1');
+  });
+
+  it('accepts RE_UPLOADED documents as complete for onboarding submit', async () => {
+    const documents = [
+      { documentType: 'PCC', side: 'SINGLE', status: 'RE_UPLOADED' },
+      { documentType: 'PAN', side: 'SINGLE', status: 'RE_UPLOADED' },
+      { documentType: 'AADHAAR', side: 'FRONT', status: 'RE_UPLOADED' },
+      { documentType: 'AADHAAR', side: 'BACK', status: 'RE_UPLOADED' },
+      { documentType: 'DRIVING_LICENCE', side: 'FRONT', status: 'RE_UPLOADED' },
+      { documentType: 'DRIVING_LICENCE', side: 'BACK', status: 'RE_UPLOADED' },
+      { documentType: 'PASSBOOK', side: 'SINGLE', status: 'RE_UPLOADED' },
+    ];
+    const repository = makeRepository(documents, 'PENDING_REVIEW');
+    await new DriverOnboardingService(repository, makeStorage()).submit('driver-1');
+    expect(repository.submitDocumentsForReview).toHaveBeenCalledWith('driver-1');
+  });
+
+  it('allows bank details save when passbook status is RE_UPLOADED', async () => {
+    const objectKey = 'drivers/driver-1/passbook/file.jpg';
+    const passbook = {
+      documentType: 'PASSBOOK',
+      side: 'SINGLE',
+      status: 'RE_UPLOADED',
+      objectKey,
+    };
+    const repository = makeRepository([passbook]);
+    await new DriverOnboardingService(repository, makeStorage()).updateBankAccount('driver-1', {
+      accountHolderName: 'Driver Name',
+      accountNumber: '123456789012',
+      ifscCode: 'HDFC0001234',
+      passbookObjectKey: objectKey,
+    });
+    expect(repository.updateBankAccount).toHaveBeenCalledWith(
+      'driver-1',
+      expect.objectContaining({ passbookObjectKey: objectKey })
+    );
   });
 
   it('requires a side when uploading Aadhaar or driving licence', async () => {

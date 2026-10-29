@@ -19,6 +19,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
+import type { RequestHandler } from 'express';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../../src/app.js';
@@ -38,6 +39,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
   let repository: InMemoryAdminDriversRepository;
   let adminModule: AdminDriversModule;
   let app: ReturnType<typeof createApp>;
+  const allowTestAdmin: RequestHandler = (_req, _res, next) => next();
 
   const createDriverFixture = (props: Partial<AdminDriverEntity> = {}): AdminDriverEntity => {
     const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
@@ -49,7 +51,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       phone: props.phone || `+91987${Math.floor(1000000 + Math.random() * 9000000)}`,
       passwordHash: props.passwordHash || 'argon2id$v=19$m=65536,t=3,p=4$super_confidential_argon2_hash',
       status: props.status || DriverStatus.ACTIVE,
-      district: props.district ?? 'Ernakulam',
+      zone: props.zone ?? 'Ernakulam',
       pincode: props.pincode ?? '682001',
       locality: props.locality ?? 'Panampilly Nagar',
       vehicleType: props.vehicleType ?? 'Tata Ace',
@@ -90,7 +92,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
 
   beforeEach(() => {
     repository = new InMemoryAdminDriversRepository();
-    adminModule = createAdminDriversModule(repository);
+    adminModule = createAdminDriversModule(repository, allowTestAdmin);
     app = createApp({ customAdminDriversModule: adminModule });
   });
 
@@ -282,12 +284,12 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
     beforeEach(() => {
       createDriverFixture({
         fullName: 'Vikram Merchant',
-        district: 'Ernakulam',
+        zone: 'Ernakulam',
         vehicleType: 'Tata Ace',
       });
       createDriverFixture({
         fullName: 'Ananya Roy',
-        district: 'Thrissur',
+        zone: 'Thrissur',
         vehicleType: 'Mahindra Bolero Maxi',
       });
     });
@@ -323,7 +325,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       ['%2e%2e%2f%2e%2e%2f', 'URL encoded directory traversal'],
     ])('should safely handle path traversal payload: %s (%s) without file system error or 500', async (pathPayload) => {
       const res = await request(app)
-        .get(`/api/v1/admin/drivers?district=${encodeURIComponent(pathPayload)}`)
+        .get(`/api/v1/admin/drivers?zone=${encodeURIComponent(pathPayload)}`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -347,22 +349,22 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       expect(res.headers['content-type']).toMatch(/application\/json/);
     });
 
-    it('should match special regex / meta-characters in district and vehicleType strictly literally', async () => {
+    it('should match special regex / meta-characters in zone and vehicleType strictly literally', async () => {
       createDriverFixture({
         fullName: 'Literal Regex Driver',
-        district: 'Kozhikode (Special Zone)',
+        zone: 'Kozhikode (Special Zone)',
         vehicleType: 'Auto [LPG-4S]',
       });
 
       // Wildcard regex .* should NOT match all drivers
       const wildcardRes = await request(app)
-        .get('/api/v1/admin/drivers?district=.*')
+        .get('/api/v1/admin/drivers?zone=.*')
         .expect(200);
       expect(wildcardRes.body.data.drivers.length).toBe(0);
 
       // Anchored regex ^Ernakulam$ should NOT match Ernakulam
       const anchorRes = await request(app)
-        .get('/api/v1/admin/drivers?district=^Ernakulam$')
+        .get('/api/v1/admin/drivers?zone=^Ernakulam$')
         .expect(200);
       expect(anchorRes.body.data.drivers.length).toBe(0);
 
@@ -374,7 +376,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
 
       // Exact literal string containing parentheses should match strictly
       const literalDistRes = await request(app)
-        .get('/api/v1/admin/drivers?district=Kozhikode%20(Special%20Zone)')
+        .get('/api/v1/admin/drivers?zone=Kozhikode%20(Special%20Zone)')
         .expect(200);
       expect(literalDistRes.body.data.drivers.length).toBe(1);
       expect(literalDistRes.body.data.drivers[0].fullName).toBe('Literal Regex Driver');
@@ -387,7 +389,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       expect(literalVehRes.body.data.drivers[0].fullName).toBe('Literal Regex Driver');
     });
 
-    it('should enforce length boundary limits on search, district, and vehicleType filters', async () => {
+    it('should enforce length boundary limits on search, zone, and vehicleType filters', async () => {
       // search: 100 characters max
       const search100 = 'A'.repeat(100);
       await request(app)
@@ -408,10 +410,10 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
         ])
       );
 
-      // district: 100 characters max
-      const district101 = 'D'.repeat(101);
+      // zone: 100 characters max
+      const zone101 = 'D'.repeat(101);
       const distRes101 = await request(app)
-        .get(`/api/v1/admin/drivers?district=${district101}`)
+        .get(`/api/v1/admin/drivers?zone=${zone101}`)
         .expect(400);
       expect(distRes101.body.error.code).toBe('VALIDATION_ERROR');
 
@@ -472,7 +474,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
         fullName: 'Aarav Nair',
         driverCode: 'DRV-100',
         status: DriverStatus.ACTIVE,
-        district: 'Ernakulam',
+        zone: 'Ernakulam',
         vehicleType: 'Tata Ace',
         createdAt: new Date('2026-01-01T10:00:00Z'),
         updatedAt: new Date('2026-03-01T10:00:00Z'),
@@ -481,7 +483,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
         fullName: 'Deepak Pillai',
         driverCode: 'DRV-200',
         status: DriverStatus.SUSPENDED,
-        district: 'Kozhikode',
+        zone: 'Kozhikode',
         vehicleType: 'Mahindra Bolero',
         createdAt: new Date('2026-01-02T10:00:00Z'),
         updatedAt: new Date('2026-01-01T10:00:00Z'),
@@ -490,7 +492,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
         fullName: 'Zara Thomas',
         driverCode: 'DRV-300',
         status: DriverStatus.PENDING_ONBOARDING,
-        district: 'Kottayam',
+        zone: 'Kottayam',
         vehicleType: 'Auto',
         createdAt: new Date('2026-01-03T10:00:00Z'),
         updatedAt: new Date('2026-02-01T10:00:00Z'),
@@ -594,7 +596,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       expect(actualIdentifiers).toEqual(expectedIdentifiers);
     });
 
-    it('should verify case-insensitivity on vehicleType, district, and search query filters', async () => {
+    it('should verify case-insensitivity on vehicleType, zone, and search query filters', async () => {
       // 1. vehicleType case-insensitivity: 'tata ace' and 'TATA ACE'
       const lowerVeh = await request(app)
         .get('/api/v1/admin/drivers?vehicleType=tata%20ace')
@@ -608,15 +610,15 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       expect(upperVeh.body.data.drivers.length).toBe(1);
       expect(upperVeh.body.data.drivers[0].fullName).toBe('Aarav Nair');
 
-      // 2. district case-insensitivity: 'kozhikode' and 'KOZHIKODE'
+      // 2. zone case-insensitivity: 'kozhikode' and 'KOZHIKODE'
       const lowerDist = await request(app)
-        .get('/api/v1/admin/drivers?district=kozhikode')
+        .get('/api/v1/admin/drivers?zone=kozhikode')
         .expect(200);
       expect(lowerDist.body.data.drivers.length).toBe(1);
       expect(lowerDist.body.data.drivers[0].fullName).toBe('Deepak Pillai');
 
       const upperDist = await request(app)
-        .get('/api/v1/admin/drivers?district=KOZHIKODE')
+        .get('/api/v1/admin/drivers?zone=KOZHIKODE')
         .expect(200);
       expect(upperDist.body.data.drivers.length).toBe(1);
       expect(upperDist.body.data.drivers[0].fullName).toBe('Deepak Pillai');
@@ -650,9 +652,9 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       expect(vehRes.body.data.drivers.length).toBe(1);
       expect(vehRes.body.data.drivers[0].fullName).toBe('Aarav Nair');
 
-      // Padded district string '  Ernakulam  ' should match
+      // Padded zone string '  Ernakulam  ' should match
       const distRes = await request(app)
-        .get('/api/v1/admin/drivers?district=%20%20Ernakulam%20%20')
+        .get('/api/v1/admin/drivers?zone=%20%20Ernakulam%20%20')
         .expect(200);
       expect(distRes.body.data.drivers.length).toBe(1);
       expect(distRes.body.data.drivers[0].fullName).toBe('Aarav Nair');
@@ -666,7 +668,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
 
     it('should return 200 OK with total: 0 and totalPages: 0 on extreme empty state (zero seeded drivers)', async () => {
       const freshRepo = new InMemoryAdminDriversRepository();
-      const freshModule = createAdminDriversModule(freshRepo);
+      const freshModule = createAdminDriversModule(freshRepo, allowTestAdmin);
       const freshApp = createApp({ customAdminDriversModule: freshModule });
 
       const res = await request(freshApp)
@@ -721,7 +723,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       expect(item).toHaveProperty('phone');
       expect(item).toHaveProperty('email');
       expect(item).toHaveProperty('status');
-      expect(item).toHaveProperty('district');
+      expect(item).toHaveProperty('zone');
       expect(item).toHaveProperty('pincode');
       expect(item).toHaveProperty('locality');
       expect(item).toHaveProperty('vehicleType');
@@ -732,11 +734,13 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       expect(item).toHaveProperty('kycSummary');
       expect(item).toHaveProperty('fleetStats');
 
-      // KYC summary shape verification
+      // KYC summary shape verification (6 identity slots + bank/passbook = 7)
       expect(item.kycSummary).toEqual({
-        totalRequired: 6,
+        totalRequired: 7,
         approvedCount: 6,
-        isFullyCompliant: true,
+        pendingCount: 0,
+        rejectedCount: 0,
+        isFullyCompliant: false,
       });
 
       // Fleet stats shape verification

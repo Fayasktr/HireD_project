@@ -39,7 +39,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
       phone: '+919876543210',
       passwordHash: 'dummy-hash',
       status,
-      district: 'Ernakulam',
+      zone: 'Ernakulam',
       pincode: '682030',
       locality: 'Palarivattom',
       vehicleType: 'SUV',

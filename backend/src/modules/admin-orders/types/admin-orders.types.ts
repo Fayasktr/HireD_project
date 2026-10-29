@@ -72,6 +72,55 @@ export interface CreateAdminOrderDto {
   amount?: number | null;
 }
 
+export type OrderAnalyticsTimeframe = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR';
+
+export interface OrderAnalyticsQueryDto {
+  timeframe?: OrderAnalyticsTimeframe;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface OrderAnalyticsBucketRecord {
+  bucketTime: Date;
+  pending: number;
+  confirmed: number;
+  completed: number;
+}
+
+export interface OrderAnalyticsCounts {
+  pending: number;
+  confirmed: number;
+  completed: number;
+}
+
+export interface OrderAnalyticsPointDto extends OrderAnalyticsCounts {
+  label: string;
+  timestamp: string;
+  total: number;
+}
+
+export interface OrderAnalyticsResponseDto {
+  timeframe: OrderAnalyticsTimeframe;
+  summary: {
+    totalOrders: number;
+    pendingOrders: number;
+    confirmedOrders: number;
+    completedOrders: number;
+    fulfillmentRate: number;
+    trendPercentage: number;
+    peakPeriod: { label: string; count: number };
+  };
+  points: OrderAnalyticsPointDto[];
+}
+
+export interface OrderAnalyticsRange {
+  startDate: Date;
+  endDate: Date;
+  precedingStartDate: Date;
+  precedingEndDate: Date;
+  timeframe: OrderAnalyticsTimeframe;
+}
+
 /**
  * Serialized HTTP JSON Response DTO for an Admin Order
  */
@@ -280,6 +329,7 @@ export class AdminOrderEntity {
 export interface AcceptAdminOrderDto {
   amount: number;
   note?: string | null;
+  driverId?: string | null;
 }
 
 /**
@@ -304,6 +354,7 @@ export interface AcceptedOrderResponseDto {
   deliveryOtp: string;
   fareConfirmedAt: string;
   fareAdjustmentNote: string | null;
+  trip?: DispatchedTripDetailsDto;
 }
 
 /**
@@ -423,6 +474,7 @@ export interface CreateTripFromOrderRepoInput {
   deliveryOtp: string;
   routeShortLabel?: string | null;
   updateOrderScheduledAt?: boolean;
+  acceptance?: Pick<AcceptOrderRepoInput, 'amount' | 'fareConfirmedAt' | 'fareAdjustmentNote'>;
 }
 
 /**
@@ -487,6 +539,15 @@ export interface TriageVehicleSummaryDto {
   makeAndModel: string;
 }
 
+export interface TriageTripSummaryDto {
+  id: string;
+  code: string;
+  status: string;
+  driverId: string;
+  driverName?: string | null;
+  driverPhone?: string | null;
+}
+
 /**
  * Serialized HTTP JSON Response item for an Order in the Triage Inbox
  */
@@ -505,7 +566,7 @@ export interface TriageOrderItemDto {
   dropAddress: string;
   dropLatitude: number;
   dropLongitude: number;
-  scheduledAt: string;
+  scheduledAt: string | null;
   vehicleNeeded: string;
   automatic: boolean;
   isElectric: boolean;
@@ -517,9 +578,14 @@ export interface TriageOrderItemDto {
   amount: number | null;
   fareConfirmedAt: string | null;
   deliveryOtp: string | null;
-  slaBadge: TriageSlaBadge;
+  slaBadge: TriageSlaBadge | null;
   createdAt: string;
   updatedAt: string;
+  tripId?: string | null;
+  trip?: TriageTripSummaryDto | null;
+  driverId?: string | null;
+  driverName?: string | null;
+  driverPhone?: string | null;
 }
 
 /**
@@ -550,6 +616,8 @@ export interface ListTriageOrdersQueryDto {
   companyId?: string;
   vehicleNeeded?: string;
   date?: string;
+  fromDate?: string;
+  toDate?: string;
   search?: string;
   sort?: 'asc' | 'desc';
 }
@@ -562,6 +630,8 @@ export interface CountTriageOrdersParams {
   companyId?: string;
   vehicleNeeded?: string;
   date?: string;
+  fromDate?: string;
+  toDate?: string;
   search?: string;
 }
 
@@ -580,6 +650,12 @@ export interface FindTriageOrdersParams extends CountTriageOrdersParams {
 export interface TriageOrderProps extends AdminOrderProps {
   company: TriageCompanySummaryDto | null;
   vehicle?: TriageVehicleSummaryDto | null;
+  hasScheduledAt?: boolean;
+  tripId?: string | null;
+  trip?: TriageTripSummaryDto | null;
+  driverId?: string | null;
+  driverName?: string | null;
+  driverPhone?: string | null;
 }
 
 /**
@@ -596,6 +672,26 @@ export class TriageOrderEntity extends AdminOrderEntity {
 
   public get vehicle(): TriageVehicleSummaryDto | null {
     return this.triageProps.vehicle ?? null;
+  }
+
+  public get tripId(): string | null {
+    return this.triageProps.tripId ?? null;
+  }
+
+  public get trip(): TriageTripSummaryDto | null {
+    return this.triageProps.trip ?? null;
+  }
+
+  public get driverId(): string | null {
+    return this.triageProps.driverId ?? null;
+  }
+
+  public get driverName(): string | null {
+    return this.triageProps.driverName ?? null;
+  }
+
+  public get driverPhone(): string | null {
+    return this.triageProps.driverPhone ?? null;
   }
 
   /**
@@ -637,7 +733,7 @@ export class TriageOrderEntity extends AdminOrderEntity {
       dropAddress: base.dropAddress,
       dropLatitude: base.dropLatitude,
       dropLongitude: base.dropLongitude,
-      scheduledAt: base.scheduledAt,
+      scheduledAt: this.triageProps.hasScheduledAt === false ? null : base.scheduledAt,
       vehicleNeeded: base.vehicleNeeded,
       automatic: base.automatic,
       isElectric: base.isElectric,
@@ -649,9 +745,14 @@ export class TriageOrderEntity extends AdminOrderEntity {
       amount: base.amount,
       fareConfirmedAt: base.fareConfirmedAt,
       deliveryOtp: base.deliveryOtp,
-      slaBadge: this.computeSla(now),
+      slaBadge: this.triageProps.hasScheduledAt === false ? null : this.computeSla(now),
       createdAt: base.createdAt,
       updatedAt: base.updatedAt,
+      tripId: this.triageProps.tripId ?? null,
+      trip: this.triageProps.trip ?? null,
+      driverId: this.triageProps.driverId ?? null,
+      driverName: this.triageProps.driverName ?? null,
+      driverPhone: this.triageProps.driverPhone ?? null,
     };
   }
 }
@@ -712,7 +813,7 @@ export interface SuggestedDriverDto {
   driverCode: string;
   fullName: string;
   phone: string;
-  district: string | null;
+  zone: string | null;
   locality: string | null;
   vehicleType: string | null;
   vehicleNumber: string | null;
@@ -900,6 +1001,8 @@ export class AdminTripEntity {
  * Abstract Repository interface for Admin Orders (Dependency Inversion)
  */
 export interface IAdminOrdersRepository {
+  getOrderAnalyticsBuckets(range: OrderAnalyticsRange): Promise<OrderAnalyticsBucketRecord[]>;
+  getOrderAnalyticsCounts(startDate: Date, endDate: Date): Promise<OrderAnalyticsCounts>;
   findCompanyById(companyId: string): Promise<AdminCompanySummaryDto | null>;
   createOrder(data: CreateAdminOrderRepoInput): Promise<AdminOrderEntity>;
   existsByCode(code: string): Promise<boolean>;
@@ -1115,6 +1218,7 @@ export interface OrderAttemptTreeDbRecord {
  * Abstract Service interface for Admin Orders (Dependency Inversion)
  */
 export interface IAdminOrdersService {
+  getOrderAnalytics(query: OrderAnalyticsQueryDto, now?: Date): Promise<OrderAnalyticsResponseDto>;
   createOrder(dto: CreateAdminOrderDto): Promise<AdminOrderResponseDto>;
   getTriageOrders(query: ListTriageOrdersQueryDto, now?: Date): Promise<TriageOrdersResponseDto>;
   getOrderDetailsWithSuggestions(orderId: string): Promise<OrderDetailsWithSuggestionsDto>;
@@ -1135,6 +1239,7 @@ export interface IAdminOrdersService {
  * Abstract Controller interface for Admin Orders (Dependency Inversion)
  */
 export interface IAdminOrdersController {
+  getOrderAnalytics(req: Request, res: Response, next: NextFunction): Promise<void>;
   createOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   getTriageOrders(req: Request, res: Response, next: NextFunction): Promise<void>;
   getOrderDetails(req: Request, res: Response, next: NextFunction): Promise<void>;

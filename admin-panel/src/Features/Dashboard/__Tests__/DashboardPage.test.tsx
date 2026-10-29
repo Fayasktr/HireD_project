@@ -51,11 +51,12 @@ describe('Operations Dashboard & Executive Analytics Suite', () => {
     })
   })
 
-  it('1. renders dashboard header, live telemetry badge, and all primary stat cards', async () => {
+  it('1. renders executive dashboard header and all primary stat cards without telemetry telemetry badge', async () => {
     renderApp('/dashboard')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
-    expect(screen.getByText('Live Telemetry')).toBeInTheDocument()
+    // Telemetry badge has been moved exclusively to live tracking desk per user specifications
+    expect(screen.queryByText('Live Telemetry')).not.toBeInTheDocument()
 
     // Primary View Stat Cards: no of orders, total revenue, total companies, active drivers
     await waitFor(() => {
@@ -72,7 +73,7 @@ describe('Operations Dashboard & Executive Analytics Suite', () => {
 
     // Secondary metrics
     expect(screen.getByText('Order Fulfillment')).toBeInTheDocument()
-    expect(screen.getByText('In-Transit Freight')).toBeInTheDocument()
+    expect(screen.getByText('Active Trips')).toBeInTheDocument()
     expect(screen.getByText('Average Order Size')).toBeInTheDocument()
   })
 

@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 /**
  * ==============================================================================
  * Admin Statements Service Domain Logic (EPIC-16: ADM-035 to ADM-039)
@@ -59,7 +60,7 @@ export class AdminStatementsService implements IAdminStatementsService {
    * Enforces INV-1, INV-2, INV-3, and INV-6
    */
   public async generateStatementDraft(
-    creatorAdminId: string,
+    creatorAdminId: string | null,
     dto: GenerateStatementDraftDto
   ): Promise<StatementDetailDto> {
     const { companyId, month, notes } = dto;
@@ -97,6 +98,7 @@ export class AdminStatementsService implements IAdminStatementsService {
     }
 
     // INV-6 (Relational Decimal Precision & Exact Penny Conservation)
+    let totalExpensesCents = 0;
     let totalTripAmountCents = 0;
     let totalDriverShareCents = 0;
     let totalCompanyShareCents = 0;
@@ -115,7 +117,14 @@ export class AdminStatementsService implements IAdminStatementsService {
       totalDriverShareCents += driverShareCents;
       totalCompanyShareCents += companyShareCents;
 
+      const expenses = trip.expenses ?? [];
+      const expenseCents = expenses
+        .filter(expense => expense.status === 'APPROVED')
+        .reduce((sum, expense) => sum + Math.round(Number(expense.approvedAmount ?? expense.amount) * 100), 0);
+      totalExpensesCents += expenseCents;
       return {
+        expenses,
+        expenseAmount: (expenseCents / 100).toFixed(2),
         tripId: trip.id,
         tripCode: trip.code,
         driverId: trip.driverId,
@@ -139,6 +148,7 @@ export class AdminStatementsService implements IAdminStatementsService {
       statementNumber,
       companyId,
       month,
+      totalExpenses: (totalExpensesCents / 100).toFixed(2),
       totalTripAmount: (totalTripAmountCents / 100).toFixed(2),
       totalDriverShare: (totalDriverShareCents / 100).toFixed(2),
       totalCompanyShare: (totalCompanyShareCents / 100).toFixed(2),
@@ -213,12 +223,12 @@ export class AdminStatementsService implements IAdminStatementsService {
   }
 
   /**
-   * ADM-037 (US-083): Creator Admin signs off statement (DRAFT -> PENDING_VERIFICATION)
+   * ADM-037 (US-083): Any admin gives the first approval (DRAFT -> PENDING_VERIFICATION)
    * Enforces INV-5
    */
   public async signOffStatement(
     id: string,
-    _creatorAdminId: string,
+    firstApproverAdminId: string,
     dto: SignOffStatementDto
   ): Promise<StatementDetailDto> {
     const statement = await this.repository.findById(id);
@@ -236,6 +246,9 @@ export class AdminStatementsService implements IAdminStatementsService {
     const updated = await this.repository.updateStatus(id, {
       status: 'PENDING_VERIFICATION',
       firstVerifiedAt: new Date(),
+      firstApproverAdminId,
+      expectedStatus: 'DRAFT',
+      expectedUpdatedAt: new Date(statement.updatedAt),
       notes: dto.notes ?? statement.notes ?? undefined,
     });
 
@@ -244,7 +257,7 @@ export class AdminStatementsService implements IAdminStatementsService {
 
   /**
    * ADM-038 (US-085): Two-Person Verification Desk
-   * Enforces INV-4, INV-5 (APPROVE -> VERIFIED, REJECT -> DRAFT)
+   * Enforces distinct approvers (APPROVE -> PUBLISHED, REJECT -> DRAFT)
    */
   public async verifyStatement(
     id: string,
@@ -263,25 +276,35 @@ export class AdminStatementsService implements IAdminStatementsService {
       );
     }
 
-    // INV-4 (Two-Person Separation of Duty): Creator cannot verify own statement!
-    if (statement.creatorAdminId === verifierAdminId) {
+    if (!statement.firstApproverAdminId || !statement.firstVerifiedAt) {
+      throw new ConflictError('Statement must receive a recorded first approval before verification');
+    }
+    // The second reviewer must differ from the recorded first approver.
+    if (statement.firstApproverAdminId === verifierAdminId) {
       throw new ForbiddenError(
-        'Dual-admin governance violation: Creator cannot verify own statement. Two-person rule enforced.'
+        'Dual-admin governance violation: First approver cannot verify own statement. Two-person rule enforced.'
       );
     }
 
     if (dto.action === 'APPROVE') {
       const updated = await this.repository.updateStatus(id, {
-        status: 'VERIFIED',
+        status: 'PUBLISHED',
+        expectedStatus: 'PENDING_VERIFICATION',
+        expectedUpdatedAt: new Date(statement.updatedAt),
+        publishedAt: new Date(),
         verifierAdminId,
         secondVerifiedAt: new Date(),
         notes: dto.notes ?? statement.notes ?? undefined,
       });
-      return this.mapToDetailDto(updated);
+      return this.notifyPublication(updated);
     } else {
+      if (!dto.notes?.trim()) throw new BadRequestError('A rejection reason is required');
       // Rejection reverts status to DRAFT and resets firstVerifiedAt per state machine
       const updated = await this.repository.updateStatus(id, {
         status: 'DRAFT',
+        expectedStatus: 'PENDING_VERIFICATION',
+        expectedUpdatedAt: new Date(statement.updatedAt),
+        firstApproverAdminId: null,
         firstVerifiedAt: null,
         verifierAdminId: null,
         secondVerifiedAt: null,
@@ -305,6 +328,10 @@ export class AdminStatementsService implements IAdminStatementsService {
       throw new NotFoundError('Statement', id);
     }
 
+    if (statement.status === 'PUBLISHED' || statement.status === 'PAID') {
+      return { ...this.mapToDetailDto(statement), emailDispatched: false, emailRecipient: statement.company?.contactEmail };
+    }
+
     // INV-5 (Sequential State Transitions): Must be in VERIFIED state
     if (statement.status !== 'VERIFIED') {
       throw new ConflictError(
@@ -312,14 +339,26 @@ export class AdminStatementsService implements IAdminStatementsService {
       );
     }
 
+    if (!statement.firstApproverAdminId || !statement.verifierAdminId ||
+        statement.firstApproverAdminId === statement.verifierAdminId ||
+        !statement.firstVerifiedAt || !statement.secondVerifiedAt) {
+      throw new ConflictError('Two distinct recorded admin approvals are required before publication');
+    }
+
     // Transition state to PUBLISHED
     const updated = await this.repository.updateStatus(id, {
       status: 'PUBLISHED',
+      expectedStatus: 'VERIFIED',
+      expectedUpdatedAt: new Date(statement.updatedAt),
       publishedAt: new Date(),
       notes: dto.notes ?? statement.notes ?? undefined,
     });
 
-    // INV-7 (Resilient Brevo Email Dispatch): Fail-safe email delivery
+    return this.notifyPublication(updated);
+  }
+
+  private async notifyPublication(updated: StatementDetailWithRelations): Promise<PublishStatementResultDto> {
+    // Email failures do not roll back publication.
     let emailDispatched = false;
     const recipientEmail = updated.company?.contactEmail;
 
@@ -335,7 +374,7 @@ export class AdminStatementsService implements IAdminStatementsService {
         emailDispatched = Boolean(emailResult?.success);
       } catch (error) {
         logger.error(
-          { error: error instanceof Error ? error.message : String(error), statementId: id },
+          { error: error instanceof Error ? error.message : String(error), statementId: updated.id },
           'Resilient Brevo email dispatch failed during statement publication'
         );
         emailDispatched = false;
@@ -373,9 +412,9 @@ export class AdminStatementsService implements IAdminStatementsService {
     }
 
     // Invariant 3: Exact Penny Conservation & Billed Amount Match
-    const amountPaidCents = Math.round(dto.amountPaid * 100);
-    const billedAmountCents = Math.round(Number(statement.totalTripAmount) * 100);
-    if (amountPaidCents !== billedAmountCents) {
+    const amountPaid = new Prisma.Decimal(dto.amountPaid.toString());
+    const billedAmount = new Prisma.Decimal(statement.totalTripAmount);
+    if (!amountPaid.equals(billedAmount)) {
       throw new BadRequestError(
         `Amount paid (₹${dto.amountPaid.toFixed(2)}) must exactly equal the total statement amount (₹${Number(statement.totalTripAmount).toFixed(2)})`
       );
@@ -405,7 +444,7 @@ export class AdminStatementsService implements IAdminStatementsService {
       utrNumber: normalizedUtr,
       paymentDate: new Date(dto.paymentDate),
       bankName: dto.bankName.trim(),
-      amountPaid: dto.amountPaid.toFixed(2),
+      amountPaid: amountPaid.toFixed(2),
       settledAt: new Date(),
       settledByAdminId: adminId,
       notes: finalNotes,
@@ -432,6 +471,8 @@ export class AdminStatementsService implements IAdminStatementsService {
       totalCompanyShare: Number(entity.totalCompanyShare),
       tripsCount: entity.tripsCount,
       creatorAdminId: entity.creatorAdminId,
+      firstApproverAdminId: entity.firstApproverAdminId ?? null,
+      totalExpenses: Number(entity.totalExpenses ?? 0),
       creatorAdminEmail: entity.creatorAdmin?.email,
       verifierAdminId: entity.verifierAdminId || null,
       verifierAdminEmail: entity.verifierAdmin?.email || null,
@@ -459,6 +500,8 @@ export class AdminStatementsService implements IAdminStatementsService {
       driverId: item.driverId,
       driverName: item.driverName,
       driverCode: item.driverCode,
+      expenses: item.expenses ?? [],
+      expenseAmount: Number(item.expenseAmount ?? 0),
       tripAmount: Number(item.tripAmount),
       driverSplitPercent: Number(item.driverSplitPercent),
       companySplitPercent: Number(item.companySplitPercent),
@@ -470,7 +513,26 @@ export class AdminStatementsService implements IAdminStatementsService {
   }
 
   private mapToDetailDto(entity: StatementDetailWithRelations): StatementDetailDto {
+    const drivers = new Map<string, StatementDetailDto['drivers'][number]>();
+    for (const item of entity.lineItems ?? []) {
+      const driver = drivers.get(item.driverId) ?? {
+        driverId: item.driverId,
+        driverName: item.driverName,
+        driverCode: item.driverCode,
+        tripsCount: 0,
+        tripAmount: 0,
+        driverShare: 0,
+        companyShare: 0,
+        expenseAmount: 0,
+      };
+      driver.tripsCount += 1;
+      for (const key of ['tripAmount', 'driverShare', 'companyShare', 'expenseAmount'] as const) {
+        driver[key] = (Math.round(driver[key] * 100) + Math.round(Number(item[key] ?? 0) * 100)) / 100;
+      }
+      drivers.set(item.driverId, driver);
+    }
     return {
+      drivers: [...drivers.values()],
       ...this.mapToSummaryDto(entity),
       companyContactPerson: entity.company?.contactPerson || '',
       companyContactEmail: entity.company?.contactEmail || '',

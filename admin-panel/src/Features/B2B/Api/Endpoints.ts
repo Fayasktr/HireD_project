@@ -5,6 +5,7 @@ export const COMPANY_ENDPOINTS = {
   ADMIN_COMPANIES: `${API_PREFIX}/admin/companies`,
   CREATE_COMPANY: `${API_PREFIX}/admin/companies`,
   COMPANY: (id: string) => `${API_PREFIX}/admin/companies/${id}`,
+  DETAILS: (id: string) => `${API_PREFIX}/admin/companies/${id}/details`,
   STATUS: (id: string) => `${API_PREFIX}/admin/companies/${id}/status`,
   SPLITS: (id: string) => `${API_PREFIX}/admin/companies/${id}/splits`,
   COMMISSION_CONFIG: (id: string) => `${API_PREFIX}/admin/companies/${id}/commission-config`,

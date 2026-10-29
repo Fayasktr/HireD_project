@@ -187,8 +187,8 @@ describe('Commercial Payroll & Driver Settlement Desk (PRD A-11 / Epic 15 / ADM-
     )
   })
 
-  it('1. renders Payroll Management dashboard with KPI metrics cards and tab navigation', async () => {
-    renderApp('/payroll')
+  it('1. renders Payroll Management dashboard directly with Driver Settlements desk when tab=settlements', async () => {
+    renderApp('/payroll?tab=settlements')
 
     await waitFor(() => {
       expect(
@@ -196,25 +196,28 @@ describe('Commercial Payroll & Driver Settlement Desk (PRD A-11 / Epic 15 / ADM-
       ).toBeInTheDocument()
     })
 
-    // Metric cards
+    // Driver Settlements desk renders directly
     await waitFor(() => {
-      expect(screen.getByText('Pending Driver Pool')).toBeInTheDocument()
-      expect(screen.getByText('Active Commission Rate')).toBeInTheDocument()
-      expect(screen.getAllByText('Expense Audit Queue')[0]).toBeInTheDocument()
-      expect(screen.getByText('Disbursed This Month')).toBeInTheDocument()
+      expect(screen.getByPlaceholderText(/Search driver name, DRV code, phone/i)).toBeInTheDocument()
     })
 
-    // Sub-desk tabs
-    expect(screen.getByRole('button', { name: /Driver Settlements/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Expense Audit Queue/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Split Rates & Rules/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Multi-Driver Splits/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Disbursement Batches/i })).toBeInTheDocument()
+    // Tab navigation bar is completely removed
+    expect(screen.queryByRole('button', { name: /^Driver Settlements$/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Monthly Payouts$/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Expense Audit Queue$/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Split Rates & Rules$/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Multi-Driver Splits$/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Disbursement Batches$/i })).not.toBeInTheDocument()
+
+    // Metric cards removed
+    expect(screen.queryByText('Pending Driver Pool')).not.toBeInTheDocument()
+    expect(screen.queryByText('Active Commission Rate')).not.toBeInTheDocument()
+    expect(screen.queryByText('Disbursed This Month')).not.toBeInTheDocument()
   })
 
   it('2. filters driver settlements by search input and status tabs', async () => {
     const user = userEvent.setup()
-    renderApp('/payroll')
+    renderApp('/payroll?tab=settlements')
 
     await waitFor(() => {
       expect(screen.getByText('Kiran Kumar')).toBeInTheDocument()
@@ -231,9 +234,15 @@ describe('Commercial Payroll & Driver Settlement Desk (PRD A-11 / Epic 15 / ADM-
 
     await user.clear(searchInput)
 
-    // Filter by HELD status
-    const heldTab = screen.getByRole('button', { name: 'HELD' })
-    await user.click(heldTab)
+    // Filter by HELD status via filter drawer
+    const filtersBtn = screen.getByTestId('open-settlement-filters-button')
+    await user.click(filtersBtn)
+
+    const heldOption = screen.getByRole('button', { name: /On Hold/i })
+    await user.click(heldOption)
+
+    const applyBtn = screen.getByRole('button', { name: /Apply Filters/i })
+    await user.click(applyBtn)
 
     await waitFor(() => {
       expect(screen.getByText('Amit Verma')).toBeInTheDocument()
@@ -241,9 +250,56 @@ describe('Commercial Payroll & Driver Settlement Desk (PRD A-11 / Epic 15 / ADM-
     })
   })
 
+  it('2b. opens driver settlements filter drawer and applies month selection filter', async () => {
+    const user = userEvent.setup()
+    renderApp('/payroll?tab=settlements')
+
+    await waitFor(() => {
+      expect(screen.getByText('Kiran Kumar')).toBeInTheDocument()
+    })
+
+    // Verify Vehicle Category column is not in the table header
+    expect(screen.queryByText('Vehicle Category')).not.toBeInTheDocument()
+
+    // Click Filters button
+    const filtersBtn = screen.getByRole('button', { name: 'Filters' })
+    await user.click(filtersBtn)
+
+    // Verify filter drawer opens
+    expect(screen.getByTestId('driver-settlement-filter-drawer')).toBeInTheDocument()
+    expect(screen.getByText('Filter Driver Settlements')).toBeInTheDocument()
+
+    // Verify Vehicle Category section is removed from filter drawer
+    expect(screen.queryByText('Vehicle Category')).not.toBeInTheDocument()
+
+    // Verify future month selection displays validation error
+    const monthInput = screen.getByLabelText(/Settlement Month/i) as HTMLInputElement
+    expect(monthInput).toHaveAttribute('max')
+
+    // Try selecting a future month
+    fireEvent.change(monthInput, { target: { value: '2099-12' } })
+    expect(
+      screen.getByText(/Please select the current month or an earlier period\. Future months cannot be selected\./i)
+    ).toBeInTheDocument()
+
+    // Select valid current/past month
+    fireEvent.change(monthInput, { target: { value: '2026-10' } })
+    expect(
+      screen.queryByText(/Please select the current month or an earlier period\. Future months cannot be selected\./i)
+    ).not.toBeInTheDocument()
+
+    // Click Apply Filters
+    const applyBtn = screen.getByRole('button', { name: 'Apply Filters' })
+    await user.click(applyBtn)
+
+    // Drawer closes and active month filter chip is visible
+    expect(screen.queryByTestId('driver-settlement-filter-drawer')).not.toBeInTheDocument()
+    expect(screen.getByText(/Month: 2026-10/i)).toBeInTheDocument()
+  })
+
   it('3. multi-driver selection calculates exact penny batch total and opens disbursement modal', async () => {
     const user = userEvent.setup()
-    renderApp('/payroll')
+    renderApp('/payroll?tab=settlements')
 
     await waitFor(() => {
       expect(screen.getByText('Kiran Kumar')).toBeInTheDocument()
@@ -281,7 +337,7 @@ describe('Commercial Payroll & Driver Settlement Desk (PRD A-11 / Epic 15 / ADM-
 
   it('4. US-077: disperses settlement batch with idempotency key and updates settlement status', async () => {
     const user = userEvent.setup()
-    renderApp('/payroll')
+    renderApp('/payroll?tab=settlements')
 
     await waitFor(() => {
       expect(screen.getByText('Kiran Kumar')).toBeInTheDocument()
@@ -306,14 +362,7 @@ describe('Commercial Payroll & Driver Settlement Desk (PRD A-11 / Epic 15 / ADM-
 
   it('5. switches to Expense Audit Queue and approves an in-flight driver expense claim', async () => {
     const user = userEvent.setup()
-    renderApp('/payroll')
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Expense Audit Queue/i })).toBeInTheDocument()
-    })
-
-    const expensesTab = screen.getByRole('button', { name: /Expense Audit Queue/i })
-    await user.click(expensesTab)
+    renderApp('/payroll?tab=expenses')
 
     await waitFor(() => {
       expect(screen.getByText(/US-031 Expense Reimbursement Policy/i)).toBeInTheDocument()
@@ -333,10 +382,7 @@ describe('Commercial Payroll & Driver Settlement Desk (PRD A-11 / Epic 15 / ADM-
 
   it('6. rejects driver expense claim with mandatory rejection justification (>= 5 chars)', async () => {
     const user = userEvent.setup()
-    renderApp('/payroll')
-
-    const expensesTab = screen.getByRole('button', { name: /Expense Audit Queue/i })
-    await user.click(expensesTab)
+    renderApp('/payroll?tab=expenses')
 
     await waitFor(() => {
       expect(screen.getByText('exp-1001')).toBeInTheDocument()
@@ -376,10 +422,7 @@ describe('Commercial Payroll & Driver Settlement Desk (PRD A-11 / Epic 15 / ADM-
 
   it('7. updates system split configuration with valid ratio and mandatory audit reason (>= 10 chars)', async () => {
     const user = userEvent.setup()
-    renderApp('/payroll')
-
-    const settingsTab = screen.getByRole('button', { name: /Split Rates & Rules/i })
-    await user.click(settingsTab)
+    renderApp('/payroll?tab=settings')
 
     await waitFor(() => {
       expect(screen.getByText(/Commercial Split Rates & Financial Floors/i)).toBeInTheDocument()
@@ -404,10 +447,7 @@ describe('Commercial Payroll & Driver Settlement Desk (PRD A-11 / Epic 15 / ADM-
 
   it('8. ADM-032: enforces exact mathematical penny conservation in multi-driver split desk', async () => {
     const user = userEvent.setup()
-    renderApp('/payroll')
-
-    const splitTab = screen.getByRole('button', { name: /Multi-Driver Splits/i })
-    await user.click(splitTab)
+    renderApp('/payroll?tab=split-allocations')
 
     await waitFor(() => {
       expect(screen.getByText(/ADM-032 Multi-Driver Split Policy/i)).toBeInTheDocument()
@@ -449,10 +489,7 @@ describe('Commercial Payroll & Driver Settlement Desk (PRD A-11 / Epic 15 / ADM-
 
   it('9. displays historical disbursement batches and opens details modal', async () => {
     const user = userEvent.setup()
-    renderApp('/payroll')
-
-    const batchesTab = screen.getByRole('button', { name: /Disbursement Batches/i })
-    await user.click(batchesTab)
+    renderApp('/payroll?tab=batches')
 
     await waitFor(() => {
       expect(screen.getByText('PO-20261023-A9X2')).toBeInTheDocument()
@@ -467,6 +504,42 @@ describe('Commercial Payroll & Driver Settlement Desk (PRD A-11 / Epic 15 / ADM-
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /Disbursement Batch: PO-20261023-A9X2/i })).toBeInTheDocument()
       expect(screen.getByText(/Recipient Wallet Allocations/i)).toBeInTheDocument()
+    })
+  })
+
+  it('10. renders monthly driver payouts desk and allows filtering', async () => {
+    const user = userEvent.setup()
+    renderApp('/payroll?tab=monthly-payouts')
+
+    // Monthly Driver Payouts Desk renders with search bar
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText(/Search driver by name/i)).toBeInTheDocument()
+    })
+
+    // Open filter drawer
+    const filterBtn = screen.getByRole('button', { name: /Filters/i })
+    await user.click(filterBtn)
+
+    await waitFor(() => {
+      expect(screen.getByText('Filter Driver Payouts')).toBeInTheDocument()
+    })
+  })
+
+  it('11. renders monthly driver payouts desk directly at root /payroll without calling old APIs', async () => {
+    const user = userEvent.setup()
+    renderApp('/payroll')
+
+    // Monthly Driver Payouts Desk renders by default at /payroll
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText(/Search driver by name/i)).toBeInTheDocument()
+    })
+
+    // Filter button is available
+    const filterBtn = screen.getByRole('button', { name: /Filters/i })
+    await user.click(filterBtn)
+
+    await waitFor(() => {
+      expect(screen.getByText('Filter Driver Payouts')).toBeInTheDocument()
     })
   })
 })

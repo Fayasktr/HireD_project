@@ -23,27 +23,14 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   isRefreshing = false,
 }) => {
   return (
-    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border">
-      {/* Title & Subtitle */}
-      <div>
-        <div className="flex items-center gap-2.5">
-          <h1 className="text-2xl font-bold tracking-tight text-text">Dashboard</h1>
-          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 uppercase tracking-wide">
-            Live Telemetry
-          </span>
-        </div>
-        <p className="text-xs text-text-muted mt-1">
-          Real-time order throughput, platform revenue metrics, and enterprise fleet tracking.
-        </p>
-      </div>
-
+    <div className="flex flex-col md:flex-row md:items-center justify-end gap-4 pb-6 border-b border-border">
       {/* Filter Controls Bar */}
-      <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
+      <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full justify-between md:justify-end">
         {/* Time Filter Segmented Switch */}
         <div
           role="tablist"
           aria-label="Timeframe Filters"
-          className="bg-surface border border-border p-1 rounded-xl flex items-center shadow-2xs"
+          className="bg-surface border border-border p-1 rounded-xl flex items-center shadow-2xs overflow-x-auto max-w-full"
         >
           <button
             type="button"

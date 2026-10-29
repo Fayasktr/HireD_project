@@ -83,6 +83,13 @@ class ApiConstants {
   /// `GET /driver/me/vehicle`
   static const String driverVehicle = '$driverMe/vehicle';
 
+  /// Vehicle capabilities for ACTIVE drivers (profile editing).
+  ///
+  /// - `GET` — read saved `vehicleTypes` / `fuelTypes` / `gearTypes`
+  /// - `PATCH` — partial update (at least one array required)
+  static const String driverVehicleCapabilities =
+      '$driverMe/vehicle-capabilities';
+
   /// `GET /driver/me/bank` — payout account + passbook for the profile screen.
   static const String driverBank = '$driverMe/bank';
 
@@ -92,6 +99,14 @@ class ApiConstants {
   /// `GET /driver/me/documents/{type}` — `PCC` | `PAN` | `AADHAAR` | `DRIVING_LICENCE`
   static String driverDocumentByType(String documentType) =>
       '$driverDocuments/$documentType';
+
+  /// `POST /driver/me/documents/{type}/upload-url` — signed-in re-upload.
+  static String driverDocumentUploadUrl(String documentType) =>
+      '$driverDocuments/$documentType/upload-url';
+
+  /// `POST /driver/me/documents/{type}/complete` — confirm re-upload → pending review.
+  static String driverDocumentComplete(String documentType) =>
+      '$driverDocuments/$documentType/complete';
 
   /// `POST /driver-onboarding/profile-picture/upload-url`
   ///
@@ -115,4 +130,19 @@ class ApiConstants {
 
   /// `GET` / `PUT /driver/me/online-status` — Trips home Online/Offline toggle.
   static const String driverOnlineStatus = '$driverMe/online-status';
+
+  /// `POST /driver/me/email/send-otp` — start email update verification.
+  static const String driverEmailSendOtp = '$driverMe/email/send-otp';
+
+  /// `POST /driver/me/email/verify-otp` — confirm email update.
+  static const String driverEmailVerifyOtp = '$driverMe/email/verify-otp';
+
+  /// `POST /driver/me/phone/send-otp` — start phone update verification.
+  static const String driverPhoneSendOtp = '$driverMe/phone/send-otp';
+
+  /// `POST /driver/me/phone/verify-otp` — confirm phone update.
+  static const String driverPhoneVerifyOtp = '$driverMe/phone/verify-otp';
+
+  /// `POST /driver/me/password` — change password with current password check.
+  static const String driverChangePassword = '$driverMe/password';
 }

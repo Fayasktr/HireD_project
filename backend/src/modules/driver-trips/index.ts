@@ -34,6 +34,5 @@ function createDriverDriverRouter(controller: DriverTripsController): Router {
   const router = Router();
   router.use(createDriverAccessTokenMiddleware());
   router.get('/concerns/:concernId', asyncHandler(controller.getConcern.bind(controller)));
-  router.get('/support-contact', asyncHandler(controller.getSupportContact.bind(controller)));
   return router;
 }

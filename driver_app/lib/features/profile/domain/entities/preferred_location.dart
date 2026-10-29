@@ -3,12 +3,12 @@
 /// Every field may be null until saved during onboarding.
 class PreferredLocation {
   const PreferredLocation({
-    this.district,
+    this.zone,
     this.pincode,
     this.locality,
   });
 
-  final String? district;
+  final String? zone;
   final String? pincode;
   final String? locality;
 }

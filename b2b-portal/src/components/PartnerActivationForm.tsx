@@ -22,7 +22,7 @@ import { resolveCompanyName } from '../utils/companyName';
 const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
 
 // Zod Schema with strict RFC-compliant email & password constraints
-export const loginSchema = z.object({
+const loginSchema = z.object({
   email: z
     .string()
     .trim()

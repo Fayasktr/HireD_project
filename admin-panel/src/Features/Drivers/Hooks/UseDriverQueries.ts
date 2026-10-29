@@ -1,6 +1,12 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { driverApi } from '../Api/DriverApi'
-import type { DriverListParams, RejectDocumentInput, SuspendDriverInput } from '../Types'
+import type {
+  DriverListParams,
+  RejectDocumentInput,
+  SuspendDriverInput,
+  BatchReviewSubmitInput,
+  ReviewDriverBankInput,
+} from '../Types'
 
 export const DRIVER_QUERY_KEYS = {
   all: ['drivers'] as const,
@@ -91,6 +97,82 @@ export function useReactivateDriver() {
     onSuccess: (updatedDriver) => {
       queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
       queryClient.setQueryData(DRIVER_QUERY_KEYS.detail(updatedDriver.id), updatedDriver)
+    },
+  })
+}
+
+export function useOnboardingDocuments(driverId: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: [...DRIVER_QUERY_KEYS.all, 'onboarding-documents', driverId] as const,
+    queryFn: () => driverApi.getOnboardingDocuments(driverId),
+    enabled: Boolean(driverId) && (options?.enabled ?? true),
+  })
+}
+
+export function useDriverBankDetails(driverId: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: [...DRIVER_QUERY_KEYS.all, 'bank', driverId] as const,
+    queryFn: () => driverApi.getDriverBankDetails(driverId),
+    enabled: Boolean(driverId) && (options?.enabled ?? true),
+  })
+}
+
+export function useReviewDriverBank() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      driverId,
+      payload,
+    }: {
+      driverId: string
+      payload: ReviewDriverBankInput
+    }) => driverApi.reviewDriverBank(driverId, payload),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
+      queryClient.invalidateQueries({
+        queryKey: [...DRIVER_QUERY_KEYS.all, 'bank', variables.driverId],
+      })
+      queryClient.invalidateQueries({
+        queryKey: [...DRIVER_QUERY_KEYS.all, 'onboarding-documents', variables.driverId],
+      })
+    },
+  })
+}
+
+export function useSubmitBatchReview() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: BatchReviewSubmitInput) => driverApi.submitBatchReview(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
+    },
+  })
+}
+
+export function useReviewOnboardingBankDocument() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      driverId,
+      status,
+      rejectionReason,
+    }: {
+      driverId: string
+      status: 'APPROVED' | 'REJECTED'
+      rejectionReason?: string | null
+    }) =>
+      driverApi.reviewOnboardingBankDocument(driverId, {
+        status,
+        rejectionReason: rejectionReason ?? null,
+      }),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
+      queryClient.invalidateQueries({
+        queryKey: [...DRIVER_QUERY_KEYS.all, 'onboarding-documents', variables.driverId],
+      })
+      queryClient.invalidateQueries({
+        queryKey: [...DRIVER_QUERY_KEYS.all, 'bank', variables.driverId],
+      })
     },
   })
 }

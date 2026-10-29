@@ -1,33 +1,73 @@
 import 'dart:async';
 
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/onboardings/data/datasources/office_zones_datasource.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
+import 'package:driver_app/features/onboardings/domain/entities/fuel_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/gear_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/hired_office_zone.dart';
+import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_vehicle_profile.dart';
+import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_profile.dart';
+import 'package:driver_app/features/profile/domain/usecases/update_driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/profile/presentation/controllers/profile_load_phase.dart';
 import 'package:flutter/foundation.dart';
 
-/// Screen state for Profile → Vehicle details.
+/// Screen state for Profile → Vehicle details (location + capabilities).
 class VehicleProfileController extends ChangeNotifier {
-  VehicleProfileController(this._getVehicleProfile);
+  VehicleProfileController({
+    required GetDriverVehicleProfile getVehicleProfile,
+    required GetDriverVehicleCapabilities getVehicleCapabilities,
+    required UpdateDriverVehicleCapabilities updateVehicleCapabilities,
+    OfficeZonesDataSource? officeZonesDataSource,
+  })  : _getVehicleProfile = getVehicleProfile,
+        _getVehicleCapabilities = getVehicleCapabilities,
+        _updateVehicleCapabilities = updateVehicleCapabilities,
+        _officeZonesDataSource =
+            officeZonesDataSource ?? MockOfficeZonesDataSource();
 
   final GetDriverVehicleProfile _getVehicleProfile;
+  final GetDriverVehicleCapabilities _getVehicleCapabilities;
+  final UpdateDriverVehicleCapabilities _updateVehicleCapabilities;
+  final OfficeZonesDataSource _officeZonesDataSource;
 
   ProfileLoadPhase _phase = ProfileLoadPhase.initial;
-  DriverVehicleProfile? _profile;
   String? _errorMessage;
   int _requestSerial = 0;
 
+  List<HiredOfficeZone> _zones = const [];
+  HiredOfficeZone? _selectedZone;
+  final Set<VehicleType> _vehicleTypes = {};
+  final Set<FuelType> _fuelTypes = {};
+  final Set<GearType> _gearTypes = {};
+  bool _isSaving = false;
+
   ProfileLoadPhase get phase => _phase;
-
-  DriverVehicleProfile? get profile => _profile;
-
   String? get errorMessage => _errorMessage;
+  List<HiredOfficeZone> get zones => _zones;
+  HiredOfficeZone? get selectedZone => _selectedZone;
+  Set<VehicleType> get vehicleTypes => Set.unmodifiable(_vehicleTypes);
+  Set<FuelType> get fuelTypes => Set.unmodifiable(_fuelTypes);
+  Set<GearType> get gearTypes => Set.unmodifiable(_gearTypes);
+  bool get isSaving => _isSaving;
+
+  DriverVehicleCapabilities get capabilities => DriverVehicleCapabilities(
+        vehicleTypes: Set.unmodifiable(_vehicleTypes),
+        fuelTypes: Set.unmodifiable(_fuelTypes),
+        gearTypes: Set.unmodifiable(_gearTypes),
+      );
+
+  bool get canSave =>
+      !_isSaving &&
+      _phase == ProfileLoadPhase.loaded &&
+      _selectedZone != null &&
+      capabilities.isComplete;
 
   Future<void> load() {
     final serial = ++_requestSerial;
     _phase = ProfileLoadPhase.loading;
     _errorMessage = null;
-    _profile = null;
     notifyListeners();
 
     final done = Completer<void>();
@@ -37,24 +77,59 @@ class VehicleProfileController extends ChangeNotifier {
         return;
       }
 
-      final result = await _getVehicleProfile();
+      final zones = await _officeZonesDataSource.getOfficeZones();
       if (serial != _requestSerial) {
         if (!done.isCompleted) done.complete();
         return;
       }
 
-      result.fold(
-        (failure) {
-          _phase = _mapFailure(failure);
-          _errorMessage = failure.message;
-          _profile = null;
-        },
-        (profile) {
-          _profile = profile;
-          _phase = ProfileLoadPhase.loaded;
-          _errorMessage = null;
-        },
-      );
+      final profileResult = await _getVehicleProfile();
+      if (serial != _requestSerial) {
+        if (!done.isCompleted) done.complete();
+        return;
+      }
+
+      final capabilitiesResult = await _getVehicleCapabilities();
+      if (serial != _requestSerial) {
+        if (!done.isCompleted) done.complete();
+        return;
+      }
+
+      Failure? failure;
+      DriverVehicleProfile? profile;
+      DriverVehicleCapabilities? caps;
+
+      profileResult.fold((f) => failure = f, (p) => profile = p);
+      if (failure == null) {
+        capabilitiesResult.fold((f) => failure = f, (c) => caps = c);
+      }
+
+      if (failure != null || profile == null || caps == null) {
+        _phase = _mapFailure(failure ?? const ServerFailure());
+        _errorMessage = failure?.message;
+        notifyListeners();
+        if (!done.isCompleted) done.complete();
+        return;
+      }
+
+      _zones = zones;
+      _selectedZone = _matchZone(zones, profile!.location.zone);
+      _vehicleTypes
+        ..clear()
+        ..addAll(caps!.vehicleTypes);
+      _fuelTypes
+        ..clear()
+        ..addAll(caps!.fuelTypes);
+      _gearTypes
+        ..clear()
+        ..addAll(caps!.gearTypes);
+      if (!_vehicleTypes.contains(VehicleType.car)) {
+        _fuelTypes.clear();
+        _gearTypes.clear();
+      }
+
+      _phase = ProfileLoadPhase.loaded;
+      _errorMessage = null;
       notifyListeners();
       if (!done.isCompleted) done.complete();
     });
@@ -64,6 +139,62 @@ class VehicleProfileController extends ChangeNotifier {
   Future<void> retry() => load();
 
   Future<void> refresh() => load();
+
+  void selectZone(HiredOfficeZone zone) {
+    _selectedZone = zone;
+    notifyListeners();
+  }
+
+  void toggleVehicleType(VehicleType type) {
+    if (!_vehicleTypes.add(type)) {
+      _vehicleTypes.remove(type);
+    }
+    if (!_vehicleTypes.contains(VehicleType.car)) {
+      _fuelTypes.clear();
+      _gearTypes.clear();
+    }
+    notifyListeners();
+  }
+
+  void toggleFuelType(FuelType type) {
+    if (!_fuelTypes.add(type)) {
+      _fuelTypes.remove(type);
+    }
+    notifyListeners();
+  }
+
+  void toggleGearType(GearType type) {
+    if (!_gearTypes.add(type)) {
+      _gearTypes.remove(type);
+    }
+    notifyListeners();
+  }
+
+  /// Persists vehicle capabilities via PATCH. Zone update API is not wired yet.
+  ///
+  /// Returns `null` on success, otherwise an error message for the snackbar.
+  Future<String?> save() async {
+    if (!canSave) return 'Please complete all required fields before saving.';
+
+    _isSaving = true;
+    notifyListeners();
+
+    final result = await _updateVehicleCapabilities(capabilities);
+
+    _isSaving = false;
+    notifyListeners();
+
+    return result.fold((failure) => failure.message, (_) => null);
+  }
+
+  HiredOfficeZone? _matchZone(List<HiredOfficeZone> zones, String? zoneName) {
+    if (zoneName == null || zoneName.trim().isEmpty) return null;
+    final normalized = zoneName.trim().toLowerCase();
+    for (final zone in zones) {
+      if (zone.name.toLowerCase() == normalized) return zone;
+    }
+    return null;
+  }
 
   ProfileLoadPhase _mapFailure(Failure failure) {
     if (failure is NetworkFailure) return ProfileLoadPhase.noInternet;

@@ -9,6 +9,7 @@ export type DriverDocumentType =
   | 'PAN'
   | 'AADHAAR'
   | 'DRIVING_LICENCE'
+  | 'PASSBOOK'
 
 export type DriverDocumentSide =
   | 'SINGLE'
@@ -22,12 +23,14 @@ export type DriverDocumentStatus =
   | 'APPROVED'
   | 'REJECTED'
   | 'MISSING'
+  | 'NOT_UPLOADED'
 
 export interface DriverDocumentItem {
   id: string
   documentType: DriverDocumentType
   side: DriverDocumentSide
   status: DriverDocumentStatus
+  objectKey?: string | null
   originalFileName?: string | null
   contentType?: string | null
   sizeBytes?: number | null
@@ -50,6 +53,22 @@ export interface DriverVehicle {
   vehicleModel?: string | null
 }
 
+export interface KycSummary {
+  totalRequired: number
+  approvedCount: number
+  pendingCount: number
+  rejectedCount: number
+  missingCount?: number
+  isFullyCompliant: boolean
+}
+
+export interface DriverBankAccount {
+  accountHolderName?: string | null
+  accountNumber?: string | null
+  ifscCode?: string | null
+  bankName?: string | null
+}
+
 export interface Driver {
   id: string
   driverCode: string
@@ -58,8 +77,11 @@ export interface Driver {
   phone: string
   status: DriverStatus
   district?: string | null
+  zone?: string | null
+  preferredZone?: string | null
   pincode?: string | null
   locality?: string | null
+  profileImageUrl?: string | null
   vehicleType?: string | null
   vehicleNumber?: string | null
   vehicleModel?: string | null
@@ -72,6 +94,7 @@ export interface Driver {
   bankAccountName?: string | null
   upiId?: string | null
   isBankVerified?: boolean
+  kycSummary?: KycSummary
   documents?: DriverDocumentItem[]
   unavailableDates?: string[]
   tripAssignedDates?: string[]
@@ -82,11 +105,18 @@ export interface Driver {
 }
 
 export interface DriverOnboardingSummary {
-  totalOnboarding: number
-  pendingReview: number
-  pendingOnboarding: number
-  correctionsNeeded: number
-  activatedCount: number
+  totalOnboarding?: number
+  pendingReview?: number
+  pendingOnboarding?: number
+  correctionsNeeded?: number
+  activatedCount?: number
+  totalVerificationPending?: number
+  newOnboardings?: number
+  reuploadPending?: number
+  pending_verification?: number
+  on_boardings?: number
+  're-uploads'?: number
+  reuploads?: number
 }
 
 export interface DriverDirectorySummary {
@@ -94,6 +124,16 @@ export interface DriverDirectorySummary {
   activeCount: number
   suspendedCount: number
   inReviewCount: number
+  // Alternative backend payload keys
+  total?: number
+  active?: number
+  activatedCount?: number
+  suspended?: number
+  pendingReview?: number
+  inReview?: number
+  pending_verification?: number
+  on_boardings?: number
+  're-uploads'?: number
 }
 
 export interface DriverPagination {
@@ -110,7 +150,9 @@ export interface DriverListParams {
   search?: string
   vehicleType?: string
   district?: string
+  zone?: string
   sort?: string
+  availableDate?: string
 }
 
 export interface DriverListResponse {
@@ -144,4 +186,125 @@ export interface ActivateDriverInput {
 
 export interface SuspendDriverInput {
   reason: string
+}
+
+export interface BatchReviewSlot {
+  documentType: 'PCC' | 'PAN' | 'AADHAAR' | 'DRIVING_LICENCE'
+  side: DriverDocumentSide
+  status: 'APPROVED' | 'REJECTED'
+  rejectionReason?: string | null
+}
+
+export interface BatchReviewBankDocument {
+  status: 'APPROVED' | 'REJECTED'
+  rejectionReason?: string | null
+}
+export type BankDocumentReviewSlot = BatchReviewBankDocument
+
+export interface BatchReviewSubmitInput {
+  driverId: string
+  reviews: BatchReviewSlot[]
+  /** Approves/rejects passbook + bank account verification together. */
+  bankDocument?: BatchReviewBankDocument | null
+  autoActivate?: boolean
+}
+
+export interface BatchReviewResponse {
+  driver: Driver
+  profileImageUrl?: string | null
+  activated: boolean
+  reviewsAppliedCount: number
+  approvedSlotsCount: number
+  rejectedSlotsCount: number
+  compliance: {
+    totalRequired: number
+    approvedCount: number
+    pendingCount: number
+    rejectedCount: number
+    missingCount: number
+    isFullyCompliant: boolean
+  }
+  bankAccount?: DriverOnboardingBankAccount | null
+  bankDocument?: DriverOnboardingBankDocument | DriverDocumentItem | null
+  message: string
+}
+
+export type DriverBankVerificationStatus =
+  | 'PENDING_REVIEW'
+  | 'UNDER_REVIEW'
+  | 'APPROVED'
+  | 'REJECTED'
+
+export interface DriverOnboardingBankAccount {
+  accountHolderName: string | null
+  accountNumber: string | null
+  ifscCode: string | null
+  bankName: string | null
+  verificationStatus: DriverBankVerificationStatus | null
+  rejectedFields: string[]
+  rejectionReason: string | null
+  fieldRejectionReasons: Record<string, string> | null
+  reviewedAt: string | null
+}
+
+export interface DriverOnboardingBankDocument {
+  id: string
+  documentType: 'PASSBOOK'
+  side: 'SINGLE'
+  status: DriverDocumentStatus | string
+  originalFileName?: string | null
+  contentType?: string | null
+  sizeBytes?: number | null
+  submittedAt?: string | null
+  reviewedAt?: string | null
+  rejectionReason?: string | null
+  viewUrl?: string | null
+}
+
+export interface DriverBankDetails {
+  driverId: string
+  driverCode: string
+  fullName: string
+  accountHolderName: string
+  accountNumber: string
+  ifscCode: string
+  passbookImageUrl: string | null
+  /** Passbook row in driver_documents — synced with verificationStatus on approve/reject. */
+  passbookDocumentStatus: DriverDocumentStatus | string | null
+  verificationStatus: DriverBankVerificationStatus
+  rejectedFields: string[]
+  rejectionReason: string | null
+  fieldRejectionReasons: Record<string, string> | null
+  reviewedAt: string | null
+  updatedAt: string
+}
+
+export interface ReviewDriverBankInput {
+  status: 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED'
+  rejectedFields?: string[]
+  rejectionReason?: string | null
+  fieldRejectionReasons?: Record<string, string> | null
+}
+
+export interface DriverOnboardingDocumentsResponse {
+  driver: Driver
+  profileImageUrl?: string | null
+  bankAccount: DriverOnboardingBankAccount | null
+  bankDocument: DriverOnboardingBankDocument | null
+  documents: DriverDocumentItem[]
+  slots: Array<{
+    documentType: DriverDocumentType
+    side: DriverDocumentSide
+    status: string
+    isApproved: boolean
+    document: DriverDocumentItem | null
+  }>
+  compliance: {
+    totalRequired: number
+    approvedCount: number
+    pendingCount: number
+    rejectedCount: number
+    missingCount: number
+    isFullyCompliant: boolean
+  }
 }

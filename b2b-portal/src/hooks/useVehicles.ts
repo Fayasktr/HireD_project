@@ -12,6 +12,7 @@ import {
 } from '../services/vehicleService';
 import type { CompanyVehicle } from '../components/dashboard/fleetTypes';
 import { useDashboardCountsActions } from './useDashboardCounts';
+import { QUERY_KEYS } from '../config/queryKeys';
 
 /**
  * Hook to retrieve the list of vehicles belonging to the authenticated company.
@@ -133,6 +134,7 @@ export function useVehicleMutations() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.searchRoot });
       // Update sidebar fleet badge
       invalidateCounts();
     },

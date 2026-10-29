@@ -1,6 +1,16 @@
 import { useLocation, Link } from 'react-router-dom'
 import { useState, useRef, useEffect, type FormEvent, type ChangeEvent } from 'react'
-import { Mail, Lock, Eye, EyeOff } from 'lucide-react'
+import {
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  Radio,
+  FileSpreadsheet,
+  ArrowRight,
+  Shield,
+} from 'lucide-react'
 import { Button, Input, Alert } from '@/Components/Ui'
 import { useLogin } from '@/Features/Auth/Hooks/UseLogin'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
@@ -149,124 +159,217 @@ export function LoginPage() {
   const isPending = loginMutation.isPending || isBotPending
 
   return (
-    <div className="min-h-screen bg-page flex flex-col justify-between items-center py-12 px-4 sm:px-6 lg:px-8 font-sans">
-      <div className="w-full flex-1 flex flex-col items-center justify-center">
-        <div className="w-full max-w-[420px] bg-surface rounded-2xl shadow-card border border-border p-8">
-          {/* Header */}
-          <div className="text-center mb-8">
-            <div className="inline-flex items-center gap-2 mb-4">
-              <img src="/logo.png" alt="HireD" className="h-12 w-auto object-contain" />
-              <span className="bg-primary/10 text-primary text-[11px] font-semibold tracking-wider px-2 py-0.5 rounded-full uppercase">
-                OPS
-              </span>
-            </div>
-            <h1 className="text-xl font-bold text-text">Admin Sign In</h1>
-            <p className="text-sm text-text-muted mt-1.5">
-              Sign in to manage orders, trips, drivers and invoices.
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} noValidate className="space-y-5">
-            {/* Honeypot field */}
-            <div
-              aria-hidden="true"
-              className="absolute -left-[9999px] top-0 opacity-0 pointer-events-none"
-            >
-              <label htmlFor="company_website">Company Website</label>
-              <input
-                id="company_website"
-                type="text"
-                name="company_website"
-                tabIndex={-1}
-                autoComplete="off"
-                value={companyWebsite}
-                onChange={(e) => setCompanyWebsite(e.target.value)}
-              />
-            </div>
-
-            {sessionExpired && !activeError && (
-              <Alert variant="warning" className="py-3">
-                Your session expired. Please sign in again.
-              </Alert>
-            )}
-
-            {infoMessage && !activeError && (
-              <Alert variant="info" className="py-3">
-                {infoMessage}
-              </Alert>
-            )}
-
-            <Input
-              label="Email Address"
-              type="email"
-              autoComplete="username"
-              placeholder="admin@hired.com"
-              value={email}
-              onChange={handleEmailChange}
-              error={emailError || undefined}
-              leftIcon={<Mail className="h-4 w-4" />}
-            />
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label
-                  htmlFor="login-password-input"
-                  className="block text-xs font-semibold uppercase tracking-wider text-text-muted"
-                >
-                  Password
-                </label>
-                <Link
-                  to={FORGOT_PASSWORD}
-                  className="text-xs font-medium text-primary hover:text-primary-hover hover:underline"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <Input
-                id="login-password-input"
-                ref={passwordInputRef}
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={handlePasswordChange}
-                error={passwordError || undefined}
-                leftIcon={<Lock className="h-4 w-4" />}
-                rightElement={
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="text-text-muted hover:text-text cursor-pointer p-1"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                }
-              />
-            </div>
-
-            {activeError && (
-              <Alert variant="error" className="py-3">
-                {activeError}
-              </Alert>
-            )}
-
-            <Button
-              type="submit"
-              variant="primary"
-              fullWidth
-              size="lg"
-              loading={isPending}
-              disabled={isPending}
-            >
-              Sign In
-            </Button>
-          </form>
-        </div>
+    <div className="min-h-screen w-full bg-slate-50 text-slate-900 flex flex-col justify-between font-sans relative overflow-x-hidden">
+      {/* Background ambient lighting accents */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
+        <div className="absolute -top-32 -left-32 w-[500px] h-[500px] rounded-full bg-primary/10 blur-[120px]" />
+        <div className="absolute top-1/3 -right-32 w-[450px] h-[450px] rounded-full bg-indigo-500/10 blur-[100px]" />
+        <div className="absolute -bottom-32 left-1/4 w-[500px] h-[500px] rounded-full bg-blue-500/10 blur-[120px]" />
       </div>
 
-      <footer className="mt-8 text-center text-xs text-text-muted">
-        &copy; HireD
+      {/* Main Content Container */}
+      <main className="w-full flex-1 flex items-center justify-center px-4 sm:px-6 lg:px-12 py-10 sm:py-14 relative z-10">
+        <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+          
+          {/* Left Column: Brand & Operations Command Showcase (Desktop: lg+) */}
+          <div className="hidden lg:flex lg:col-span-7 flex-col justify-center space-y-8 pr-2">
+            <div>
+              {/* Top Operational Pill */}
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold uppercase tracking-wider mb-6 shadow-2xs">
+                <ShieldCheck className="w-4 h-4 text-primary" />
+                <span>HireD Admin Portal</span>
+              </div>
+
+              {/* Punchy Headline in Simple Basic English */}
+              <h1 className="text-4xl xl:text-5xl font-extrabold text-slate-900 tracking-tight leading-[1.18]">
+                Manage trips, drivers, <br />
+                <span className="text-primary bg-gradient-to-r from-primary via-purple-600 to-indigo-600 bg-clip-text text-transparent">
+                  and billing
+                </span> in one place.
+              </h1>
+
+              <p className="text-base text-slate-600 mt-4 max-w-xl leading-relaxed">
+                Track active trips in real time, help drivers with road issues, and handle company invoices easily.
+              </p>
+            </div>
+
+            {/* Feature Highlights in Simple Basic English */}
+            <div className="space-y-4 pt-1 max-w-lg">
+              <div className="flex items-center gap-4 group">
+                <div className="w-11 h-11 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-primary flex items-center justify-center shrink-0 shadow-2xs transition-transform group-hover:scale-105">
+                  <Radio className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Live Trip Tracking</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">See active trips on the road and help drivers when issues arise.</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-4 group">
+                <div className="w-11 h-11 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-600 flex items-center justify-center shrink-0 shadow-2xs transition-transform group-hover:scale-105">
+                  <FileSpreadsheet className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Invoices & Payouts</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Check monthly bills for companies and driver earnings.</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-4 group">
+                <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 flex items-center justify-center shrink-0 shadow-2xs transition-transform group-hover:scale-105">
+                  <Shield className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Safe & Secure</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Protected access for authorized staff only.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column: High-Polished Sign-In Card (Always Light Mode) */}
+          <div className="w-full lg:col-span-5 flex justify-center lg:justify-end">
+            <div className="w-full max-w-[430px] bg-white rounded-3xl border border-slate-200/90 shadow-[0_20px_50px_rgba(15,23,42,0.06)] p-7 sm:p-9 relative z-10 transition-shadow">
+              
+              {/* Card Header */}
+              <div className="text-left mb-7">
+                <div className="inline-flex items-center gap-2 mb-4">
+                  <img src="/logo.png" alt="HireD" className="h-10 w-auto object-contain" />
+                  <span className="bg-primary/10 text-primary text-[10px] font-bold tracking-wider px-2 py-0.5 rounded-full uppercase border border-primary/20">
+                    OPS
+                  </span>
+                </div>
+                <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight">
+                  Admin Sign In
+                </h1>
+                <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                  Enter your email and password to sign in.
+                </p>
+              </div>
+
+              {/* Login Form */}
+              <form onSubmit={handleSubmit} noValidate className="space-y-4 sm:space-y-5">
+                {/* Honeypot field for bot trap */}
+                <div
+                  aria-hidden="true"
+                  className="absolute -left-[9999px] top-0 opacity-0 pointer-events-none"
+                >
+                  <label htmlFor="company_website">Company Website</label>
+                  <input
+                    id="company_website"
+                    type="text"
+                    name="company_website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={companyWebsite}
+                    onChange={(e) => setCompanyWebsite(e.target.value)}
+                  />
+                </div>
+
+                {/* Session Expired Alert */}
+                {sessionExpired && !activeError && (
+                  <Alert variant="warning" className="py-2.5 text-xs">
+                    Your session expired. Please sign in again.
+                  </Alert>
+                )}
+
+                {/* Info Message Alert */}
+                {infoMessage && !activeError && (
+                  <Alert variant="info" className="py-2.5 text-xs">
+                    {infoMessage}
+                  </Alert>
+                )}
+
+                {/* Email Input */}
+                <Input
+                  label="Email Address"
+                  type="email"
+                  autoComplete="username"
+                  placeholder="admin@hired.com"
+                  value={email}
+                  onChange={handleEmailChange}
+                  error={emailError || undefined}
+                  leftIcon={<Mail className="h-4 w-4" />}
+                />
+
+                {/* Password Input with Toggle */}
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label
+                      htmlFor="login-password-input"
+                      className="block text-xs font-semibold uppercase tracking-wider text-slate-600"
+                    >
+                      Password
+                    </label>
+                    <Link
+                      to={FORGOT_PASSWORD}
+                      className="text-xs font-medium text-primary hover:text-primary-hover hover:underline"
+                    >
+                      Forgot password?
+                    </Link>
+                  </div>
+                  <Input
+                    id="login-password-input"
+                    ref={passwordInputRef}
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    value={password}
+                    onChange={handlePasswordChange}
+                    error={passwordError || undefined}
+                    leftIcon={<Lock className="h-4 w-4" />}
+                    rightElement={
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="text-slate-400 hover:text-slate-600 cursor-pointer p-1"
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    }
+                  />
+                </div>
+
+                {/* Active Error Alert */}
+                {activeError && (
+                  <Alert variant="error" className="py-2.5 text-xs">
+                    {activeError}
+                  </Alert>
+                )}
+
+                {/* Sign In Button */}
+                <Button
+                  type="submit"
+                  variant="primary"
+                  fullWidth
+                  size="lg"
+                  loading={isPending}
+                  disabled={isPending}
+                  className="rounded-xl shadow-md shadow-primary/25 hover:shadow-lg hover:shadow-primary/30 transition-all font-semibold flex items-center justify-center gap-2"
+                >
+                  <span>Sign In</span>
+                  {!isPending && <ArrowRight className="w-4 h-4" />}
+                </Button>
+              </form>
+
+              {/* Bottom Security Assurance in Simple Basic English */}
+              <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 mt-6 pt-5 border-t border-slate-100">
+                <ShieldCheck className="w-3.5 h-3.5 text-primary" />
+                <span>Authorized staff only • Secure login</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </main>
+
+      {/* Footer */}
+      <footer className="py-4 text-center text-xs text-slate-400 relative z-10">
+        &copy; {new Date().getFullYear()} HireD Logistics. All rights reserved.
       </footer>
     </div>
   )

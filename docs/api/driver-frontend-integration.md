@@ -37,7 +37,7 @@ Every path below is relative to this origin. The currently available driver rout
 | Filter wallet transactions | `GET /api/v1/driver/wallet/transactions/range?from={from}&to={to}` | Access token |
 | Create a trip concern | `POST /api/v1/driver/trips/:tripId/concerns` | Access token |
 | Load a concern's details | `GET /api/v1/driver/concerns/:concernId` | Access token |
-| Load support contact | `GET /api/v1/driver/support-contact` | Access token |
+| Load support contact | `GET /api/v1/support` | None (public company contact details) |
 | Request start-selfie upload | `POST /api/v1/driver/trips/:tripId/start-selfie/upload-url` | Access token |
 | Start a trip | `POST /api/v1/driver/trips/:tripId/start` | Access token |
 | Request expense-receipt upload | `POST /api/v1/driver/trips/:tripId/expenses/receipt/upload-url` | Access token |
@@ -316,7 +316,7 @@ It returns the currently authenticated driver, never a driver ID provided by the
     "phone": "+919999999999",
     "status": "ACTIVE",
     "profileImageUrl": "https://hired-driver-profile.s3.ap-south-1.amazonaws.com/driver-profile-images/...",
-    "district": "Ernakulam",
+    "zone": "Ernakulam",
     "pincode": "682030",
     "locality": "Kakkanad",
     "vehicleTypes": ["CAR", "TRAVELLER"],
@@ -384,7 +384,7 @@ Save location before starting document uploads:
 
 ```json
 {
-  "district": "Ernakulam",
+  "zone": "Ernakulam",
   "pincode": "682030",
   "locality": "Kakkanad"
 }
@@ -428,12 +428,38 @@ Content-Type: application/json
 { "side": "FRONT", "contentType": "image/jpeg" }
 ```
 
+The CodeCrew response is `200 OK` with `data.objectKey`, `data.uploadUrl`, and `data.expiresAt`.
+The URL request does not access the database. The returned key has this shape:
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Upload URL created",
+  "data": {
+    "objectKey": "driver-documents/3a15a7da-3dc1-4772-b218-150e6376fc88/AADHAAR/FRONT/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2",
+    "uploadUrl": "https://private-driver-documents.s3.ap-south-1.amazonaws.com/...signed-query...",
+    "expiresAt": "2026-10-27T10:15:00.000Z"
+  },
+  "meta": { "timestamp": "2026-10-27T10:00:00.000Z" }
+}
+```
+
 For `PCC` and `PAN`, omit `side` (or use `SINGLE`). Aadhaar and driving licence require `FRONT` or
 `BACK`.
 
 2. Upload the selected file directly to the returned `uploadUrl` using HTTP `PUT`. Set the exact
 same `Content-Type` supplied in step 1. Send the raw file body, not JSON and not multipart form data.
-Do not change the returned `objectKey`, and do not attach application credentials.
+Do not change the returned `objectKey`, and do not attach application credentials. S3 success:
+
+```http
+HTTP/1.1 200 OK
+ETag: "<opaque-etag>"
+Content-Length: 0
+```
+
+The response body is empty. A failed S3 PUT has no completion call; report it through the failure
+callback below.
 
 3. Confirm that upload with the same `objectKey`, MIME type, and the file's byte count:
 
@@ -444,22 +470,89 @@ Content-Type: application/json
 
 {
   "side": "FRONT",
-  "objectKey": "driver-documents/driver-id/AADHAAR/FRONT/uuid",
+  "objectKey": "driver-documents/3a15a7da-3dc1-4772-b218-150e6376fc88/AADHAAR/FRONT/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2",
   "originalFileName": "aadhaar-front.jpg",
   "contentType": "image/jpeg",
   "sizeBytes": 123456
 }
 ```
 
-The backend checks that the S3 object exists and that its actual MIME type and exact size match.
-If confirmation fails, do not mark the document complete in the UI. Request a new signed URL and
-upload again when appropriate.
+After verification, CodeCrew returns `200 OK` with this response; it does not return a document
+body from this endpoint:
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Document upload completed",
+  "meta": { "timestamp": "2026-10-27T10:01:00.000Z" }
+}
+```
+
+The upload-URL request does not write to the database. Upload directly to S3; if it fails, report
+the failure through the callback below. After S3 succeeds, call the completion endpoint; the backend
+checks that the object exists and that its actual MIME type and exact size match before saving the
+key. If confirmation fails, do not mark the document complete in the UI.
 
 A document can be replaced while onboarding is pending or under review, except when its status is
-already `APPROVED`. Replacement uses the same object key, so the new direct upload overwrites the
-previous object.
+already `APPROVED`. Replacement uses a fresh object key, and the existing database record changes
+only after the new upload is confirmed.
 
-### 6.4 Status, review, and resubmission
+### 6.4 Report a failed S3 upload
+
+S3 reports a failed PUT directly to the app as an HTTP error, usually with an XML body:
+
+```http
+HTTP/1.1 403 Forbidden
+Content-Type: application/xml
+x-amz-request-id: 79104EXAMPLEB723
+
+<Error>
+  <Code>SignatureDoesNotMatch</Code>
+  <Message>The request signature we calculated does not match.</Message>
+  <RequestId>79104EXAMPLEB723</RequestId>
+</Error>
+```
+
+The app should parse the HTTP status, XML `Code`, and S3 request ID, then send a failure callback
+to CodeCrew. Use the onboarding route with an onboarding token or the driver route with an access
+token; both accept the same JSON body:
+
+```http
+POST /api/v1/driver-onboarding/upload-failures
+Authorization: Bearer <onboardingToken>
+Content-Type: application/json
+
+{
+  "objectKey": "driver-documents/3a15a7da-3dc1-4772-b218-150e6376fc88/AADHAAR/FRONT/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2",
+  "httpStatus": 403,
+  "s3ErrorCode": "SignatureDoesNotMatch",
+  "s3RequestId": "79104EXAMPLEB723"
+}
+```
+
+After sign-in, use `POST /api/v1/driver/uploads/failures` with the driver access token and the
+same body. Do not send the signed URL, AWS credentials, or file contents.
+
+CodeCrew validates that the object key belongs to the authenticated driver and returns:
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "S3 upload failure logged",
+  "data": { "logged": true },
+  "meta": { "timestamp": "2026-10-27T10:01:00.000Z" }
+}
+```
+
+CodeCrew writes a structured server log for the reported failure; it does not create a pending
+upload or change the successful document/trip records. If the request never receives an S3 HTTP
+response, send `httpStatus: 0`, `s3ErrorCode: "NETWORK_ERROR"`, and omit `s3RequestId`. After a
+failed upload, request a new signed URL and key before retrying. Do not call the completion endpoint
+for the failed key.
+
+### 6.5 Status, review, and resubmission
 
 Load `GET /api/v1/driver-onboarding/status` whenever the onboarding screen opens and after every
 mutation. Render the returned `documents` list as the source of truth; do not infer completion from
@@ -479,7 +572,7 @@ Document status meanings:
 | Status | Meaning |
 | --- | --- |
 | `MISSING` | No upload record exists yet. |
-| `PENDING_UPLOAD` | URL was requested; upload has not been confirmed. |
+| `PENDING_UPLOAD` | Legacy status for an older record; new signed-URL requests do not create it. |
 | `UPLOADED` | File is confirmed and ready for submission. |
 | `PENDING_REVIEW` | Submitted to the review process. |
 | `APPROVED` | Accepted and cannot be replaced. |

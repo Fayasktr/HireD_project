@@ -4,15 +4,17 @@ import type { LiveTelemetrySummary } from '../Types'
 interface LiveTelemetryMetricsCardsProps {
   summary?: LiveTelemetrySummary
   isLoading?: boolean
+  onDistressClick?: () => void
 }
 
 export function LiveTelemetryMetricsCards({
   summary,
   isLoading,
+  onDistressClick,
 }: LiveTelemetryMetricsCardsProps) {
   const cards = [
     {
-      title: 'Active Hauls En Route',
+      title: 'Active Trips on Road',
       value: summary?.totalOngoing ?? 0,
       icon: Radio,
       color: 'text-primary',
@@ -20,36 +22,37 @@ export function LiveTelemetryMetricsCards({
       badge: 'Live Fleet',
     },
     {
-      title: 'En Route (On Time)',
+      title: 'Running on Time',
       value: summary?.onTimeCount ?? 0,
       icon: CheckCircle2,
       color: 'text-emerald-600',
       bg: 'bg-emerald-500/10',
-      badge: 'Nominal',
+      badge: 'On Track',
     },
     {
-      title: 'Moderate Delays',
+      title: 'Minor Delays',
       value: summary?.delayedCount ?? 0,
       icon: Clock,
       color: 'text-amber-600',
       bg: 'bg-amber-500/10',
-      badge: 'Attention',
+      badge: 'Minor',
     },
     {
-      title: 'Critical Delays',
+      title: 'Major Delays',
       value: summary?.criticalDelayCount ?? 0,
       icon: AlertTriangle,
       color: 'text-rose-600',
       bg: 'bg-rose-500/10',
-      badge: 'Action Required',
+      badge: 'Action Needed',
     },
     {
-      title: 'Active Distress Alerts',
+      title: 'Emergency Help Calls',
       value: summary?.concernsCount ?? 0,
       icon: ShieldAlert,
       color: 'text-red-600',
       bg: 'bg-red-500/10',
       badge: 'Emergency',
+      onClick: onDistressClick,
     },
   ]
 
@@ -57,10 +60,16 @@ export function LiveTelemetryMetricsCards({
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
       {cards.map((c) => {
         const Icon = c.icon
+        const isClickable = Boolean(c.onClick)
         return (
           <div
             key={c.title}
-            className="p-4 rounded-2xl bg-surface border border-border shadow-xs flex flex-col justify-between"
+            onClick={c.onClick}
+            role={isClickable ? 'button' : undefined}
+            tabIndex={isClickable ? 0 : undefined}
+            className={`p-4 rounded-2xl bg-surface border border-border shadow-xs flex flex-col justify-between transition-all ${
+              isClickable ? 'cursor-pointer hover:border-red-500/50 hover:shadow-md' : ''
+            }`}
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">

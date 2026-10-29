@@ -62,8 +62,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
             leftIcon ? 'pl-10' : 'pl-3.5',
             rightElement ? 'pr-10' : 'pr-3.5',
             hasError
-              ? 'border-danger focus:border-danger focus:ring-danger'
-              : 'border-border focus:border-transparent focus:ring-primary',
+              ? 'border-danger focus:border-danger focus:ring-danger/20'
+              : 'border-border focus:border-primary focus:ring-primary/20',
             className
           )}
           {...props}

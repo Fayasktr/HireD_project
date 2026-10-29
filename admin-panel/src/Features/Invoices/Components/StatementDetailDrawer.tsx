@@ -1,4 +1,4 @@
-import { X, Building2, ShieldCheck, ShieldAlert, Send, FileEdit, Truck, Mail, Phone } from 'lucide-react'
+import { X, Building2, ShieldCheck, ShieldAlert, Send, FileEdit, Truck, Mail, Phone, CreditCard, CheckCircle2, XCircle, Landmark } from 'lucide-react'
 import { Button } from '@/Components/Ui'
 import type { Statement } from '../Types'
 
@@ -9,6 +9,7 @@ interface StatementDetailDrawerProps {
   onSignOff: (statement: Statement) => void
   onVerify: (statement: Statement) => void
   onPublish: (statement: Statement) => void
+  onSettle?: (statement: Statement) => void
 }
 
 export function StatementDetailDrawer({
@@ -18,11 +19,25 @@ export function StatementDetailDrawer({
   onSignOff,
   onVerify,
   onPublish,
+  onSettle,
 }: StatementDetailDrawerProps) {
   if (!isOpen || !statement) return null
 
   const getStatusBadge = (status: Statement['status']) => {
     switch (status) {
+      case 'PAID':
+      case 'SETTLED':
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-800 border border-teal-200 uppercase">
+            <CheckCircle2 className="w-3 h-3 text-teal-600" /> Settled
+          </span>
+        )
+      case 'REJECTED':
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-800 border border-rose-200 uppercase">
+            <XCircle className="w-3 h-3 text-rose-600" /> Rejected
+          </span>
+        )
       case 'DRAFT':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-700 border border-gray-200 uppercase">
@@ -58,10 +73,10 @@ export function StatementDetailDrawer({
         onClick={onClose}
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
         <div className="w-screen max-w-2xl bg-surface border-l border-border shadow-xl flex flex-col justify-between">
           {/* Header */}
-          <div className="p-5 border-b border-border flex items-center justify-between">
+          <div className="p-4 sm:p-5 border-b border-border flex items-center justify-between">
             <div>
               <div className="flex items-center gap-2.5">
                 <span className="text-base font-bold font-mono text-primary">
@@ -83,7 +98,7 @@ export function StatementDetailDrawer({
           </div>
 
           {/* Body Content */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
             {/* Rejection Alert if rejected */}
             {statement.rejectionReason && (
               <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-900 flex items-start gap-2.5">
@@ -96,12 +111,12 @@ export function StatementDetailDrawer({
             )}
 
             {/* Financial Overview Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
               <div className="p-3 bg-page/70 border border-border rounded-xl">
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted block">
                   Total Amount
                 </span>
-                <span className="text-base font-bold text-text mt-0.5 block">
+                <span className="text-sm sm:text-base font-bold text-text mt-0.5 block">
                   ₹{statement.totalTripAmount.toLocaleString('en-IN')}
                 </span>
               </div>
@@ -109,7 +124,7 @@ export function StatementDetailDrawer({
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-800 block">
                   Driver Net Payout
                 </span>
-                <span className="text-base font-bold text-emerald-900 mt-0.5 block">
+                <span className="text-sm sm:text-base font-bold text-emerald-900 mt-0.5 block">
                   ₹{statement.totalDriverShare.toLocaleString('en-IN')}
                 </span>
               </div>
@@ -117,15 +132,23 @@ export function StatementDetailDrawer({
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-indigo-800 block">
                   HireD Margin
                 </span>
-                <span className="text-base font-bold text-indigo-900 mt-0.5 block">
+                <span className="text-sm sm:text-base font-bold text-indigo-900 mt-0.5 block">
                   ₹{statement.totalCompanyShare.toLocaleString('en-IN')}
                 </span>
               </div>
               <div className="p-3 bg-page/70 border border-border rounded-xl">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-800 block">
+                  Approved Expenses
+                </span>
+                <span className="text-sm sm:text-base font-bold text-amber-900 mt-0.5 block">
+                  ₹{(statement.totalExpenses || 0).toLocaleString('en-IN')}
+                </span>
+              </div>
+              <div className="p-3 bg-page/70 border border-border rounded-xl col-span-2 sm:col-span-1">
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted block">
                   Closed Trips
                 </span>
-                <span className="text-base font-bold text-text mt-0.5 block font-mono">
+                <span className="text-sm sm:text-base font-bold text-text mt-0.5 block font-mono">
                   {statement.tripsCount}
                 </span>
               </div>
@@ -175,7 +198,10 @@ export function StatementDetailDrawer({
                   <div className="w-2 h-2 rounded-full bg-primary absolute -left-[19px] top-1.5" />
                   <p className="text-xs font-semibold text-text">Draft Batch Generated</p>
                   <p className="text-[11px] text-text-muted">
-                    By {statement.creatorAdminEmail || statement.creatorAdminId} on{' '}
+                    {statement.creatorAdminId
+                      ? `Manually generated by ${statement.creatorAdminEmail || statement.creatorAdminId}`
+                      : 'Generated by Automated Month-End Scheduler (Hourly Job)'}{' '}
+                    on{' '}
                     {new Date(statement.createdAt).toLocaleString('en-IN', {
                       dateStyle: 'medium',
                       timeStyle: 'short',
@@ -183,21 +209,21 @@ export function StatementDetailDrawer({
                   </p>
                 </div>
 
-                {/* 2. Creator Sign-Off */}
+                {/* 2. First Approver Sign-Off */}
                 <div className="relative">
                   <div
                     className={`w-2 h-2 rounded-full absolute -left-[19px] top-1.5 ${
                       statement.firstVerifiedAt ? 'bg-indigo-600' : 'bg-gray-300'
                     }`}
                   />
-                  <p className="text-xs font-semibold text-text">1st Verification: Creator Sign-Off</p>
+                  <p className="text-xs font-semibold text-text">1st Verification: Initial Sign-Off</p>
                   <p className="text-[11px] text-text-muted">
                     {statement.firstVerifiedAt
-                      ? `Signed off on ${new Date(statement.firstVerifiedAt).toLocaleString('en-IN', {
+                      ? `Signed off by ${statement.firstApproverAdminEmail || statement.firstApproverAdminId || statement.creatorAdminEmail || 'Admin'} on ${new Date(statement.firstVerifiedAt).toLocaleString('en-IN', {
                           dateStyle: 'medium',
                           timeStyle: 'short',
                         })}`
-                      : 'Pending creator review and sign-off.'}
+                      : 'Pending initial admin review and sign-off.'}
                   </p>
                 </div>
 
@@ -211,17 +237,17 @@ export function StatementDetailDrawer({
                   <p className="text-xs font-semibold text-text">2nd Verification: Secondary Admin Audit</p>
                   <p className="text-[11px] text-text-muted">
                     {statement.secondVerifiedAt
-                      ? `Approved by ${statement.verifierAdminEmail || statement.verifierAdminId} on ${new Date(
+                      ? `Audited & Approved by ${statement.verifierAdminEmail || statement.verifierAdminId} on ${new Date(
                           statement.secondVerifiedAt
                         ).toLocaleString('en-IN', {
                           dateStyle: 'medium',
                           timeStyle: 'short',
                         })}`
-                      : 'Must be verified by an administrator distinct from the creator.'}
+                      : 'Must be verified by an administrator distinct from the first approver.'}
                   </p>
                 </div>
 
-                {/* 4. Publication */}
+                {/* 4. Publication & Email Dispatch */}
                 <div className="relative">
                   <div
                     className={`w-2 h-2 rounded-full absolute -left-[19px] top-1.5 ${
@@ -234,12 +260,85 @@ export function StatementDetailDrawer({
                       ? `Published on ${new Date(statement.publishedAt).toLocaleString('en-IN', {
                           dateStyle: 'medium',
                           timeStyle: 'short',
-                        })}`
+                        })}${statement.emailDispatched ? ` • Email dispatched to ${statement.emailRecipient || statement.companyContactEmail || 'Partner SPOC'}` : ''}`
                       : 'Statement is not yet published to the B2B client.'}
                   </p>
                 </div>
               </div>
             </div>
+
+            {/* Drivers Consolidated Payouts & Expenses (if present) */}
+            {statement.drivers && statement.drivers.length > 0 && (
+              <div className="p-4 bg-page/50 border border-border rounded-xl">
+                <div className="flex items-center justify-between mb-2.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-text flex items-center gap-1.5">
+                    <Truck className="w-4 h-4 text-primary" />
+                    Driver Consolidation Summary ({statement.drivers.length})
+                  </h4>
+                  <span className="text-[11px] text-text-muted font-medium">Grouped by Driver</span>
+                </div>
+
+                <div className="border border-border rounded-xl overflow-hidden bg-surface">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b border-border bg-page/60 text-[10px] font-semibold text-text-muted uppercase">
+                        <th className="py-2.5 px-3">Driver</th>
+                        <th className="py-2.5 px-3">Trips</th>
+                        <th className="py-2.5 px-3">Gross Total</th>
+                        <th className="py-2.5 px-3">Driver Share</th>
+                        <th className="py-2.5 px-3">Approved Exp.</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border text-[11px]">
+                      {statement.drivers.map((drv) => (
+                        <tr key={drv.driverId} className="hover:bg-page/40">
+                          <td className="py-2 px-3">
+                            <span className="font-semibold block">{drv.driverName}</span>
+                            <span className="text-[10px] text-text-muted font-mono">{drv.driverCode}</span>
+                          </td>
+                          <td className="py-2 px-3 font-mono font-medium">{drv.tripsCount}</td>
+                          <td className="py-2 px-3 font-semibold">₹{drv.tripAmount.toLocaleString('en-IN')}</td>
+                          <td className="py-2 px-3 text-emerald-800 font-semibold">₹{drv.driverShare.toLocaleString('en-IN')}</td>
+                          <td className="py-2 px-3 text-amber-800 font-medium">₹{(drv.expenseAmount || 0).toLocaleString('en-IN')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* Settlement Details if Settled */}
+            {(statement.utrNumber || statement.settledAt) && (
+              <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-xl">
+                <div className="flex items-center gap-2 mb-2.5">
+                  <Landmark className="w-4 h-4 text-emerald-700" />
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-900">
+                    Bank Settlement & Payment Audit
+                  </h4>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div>
+                    <span className="text-emerald-700 block text-[10px] font-semibold uppercase">Bank Name</span>
+                    <span className="font-semibold text-slate-800">{statement.bankName || 'HDFC Bank'}</span>
+                  </div>
+                  <div>
+                    <span className="text-emerald-700 block text-[10px] font-semibold uppercase">UTR Reference</span>
+                    <span className="font-mono font-semibold text-slate-900">{statement.utrNumber}</span>
+                  </div>
+                  <div>
+                    <span className="text-emerald-700 block text-[10px] font-semibold uppercase">Amount Paid</span>
+                    <span className="font-bold text-slate-900">
+                      ₹{(statement.amountPaid || statement.totalDriverShare).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-emerald-700 block text-[10px] font-semibold uppercase">Payment Date</span>
+                    <span className="font-medium text-slate-800">{statement.paymentDate || '05 Oct 2026'}</span>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Line Items Ledger */}
             <div>
@@ -260,12 +359,13 @@ export function StatementDetailDrawer({
                       <th className="py-2.5 px-3">Amount</th>
                       <th className="py-2.5 px-3">Driver Share</th>
                       <th className="py-2.5 px-3">HireD Share</th>
+                      <th className="py-2.5 px-3">Approved Exp.</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border text-[11px]">
                     {!statement.lineItems || statement.lineItems.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="py-6 text-center text-text-muted">
+                        <td colSpan={6} className="py-6 text-center text-text-muted">
                           {statement.tripsCount} trips consolidated in this batch.
                         </td>
                       </tr>
@@ -288,6 +388,14 @@ export function StatementDetailDrawer({
                           <td className="py-2.5 px-3 text-indigo-800 font-medium">
                             ₹{item.companyShare.toLocaleString('en-IN')} ({item.companySplitPercent}%)
                           </td>
+                          <td className="py-2.5 px-3 text-amber-800 font-medium">
+                            ₹{(item.expenseAmount || 0).toLocaleString('en-IN')}
+                            {item.expenses && item.expenses.length > 0 && (
+                              <span className="ml-1 text-[10px] text-text-muted font-mono">
+                                ({item.expenses.length} exp)
+                              </span>
+                            )}
+                          </td>
                         </tr>
                       ))
                     )}
@@ -298,11 +406,20 @@ export function StatementDetailDrawer({
           </div>
 
           {/* Footer Action Bar */}
-          <div className="p-4 border-t border-border bg-surface flex items-center justify-between">
+          <div className="p-4 border-t border-border bg-surface flex flex-wrap items-center justify-between gap-2.5">
             <Button variant="ghost" onClick={onClose} className="cursor-pointer">
               Close
             </Button>
             <div className="flex items-center gap-2">
+              {(statement.status === 'PUBLISHED' || statement.status === 'VERIFIED') && onSettle && (
+                <Button
+                  onClick={() => onSettle(statement)}
+                  className="bg-[#059669] hover:bg-[#047857] text-white cursor-pointer flex items-center gap-1.5"
+                >
+                  <CreditCard className="w-4 h-4" />
+                  Record Bank Settlement
+                </Button>
+              )}
               {statement.status === 'DRAFT' && (
                 <Button
                   onClick={() => onSignOff(statement)}

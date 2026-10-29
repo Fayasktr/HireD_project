@@ -7,6 +7,7 @@ import type {
   SignOffStatementInput,
   VerifyStatementInput,
   PublishStatementInput,
+  SettleBankPaymentInput,
 } from '../Types'
 
 export const statementKeys = {
@@ -42,7 +43,7 @@ export function useStatement(id: string | null | undefined) {
   })
 }
 
-export function useStatementLineItems(id: string | null | undefined, page = 1, limit = 50) {
+export function useStatementLineItems(id: string | null | undefined, page = 1, limit = 10) {
   return useQuery({
     queryKey: statementKeys.lineItems(id || '', page, limit),
     queryFn: () => statementApi.getStatementLineItems(id!, { page, limit }),
@@ -96,6 +97,19 @@ export function usePublishStatement() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload?: PublishStatementInput }) =>
       statementApi.publishStatement(id, payload),
+    onSuccess: (_data, { id }) => {
+      queryClient.invalidateQueries({ queryKey: statementKeys.all })
+      queryClient.invalidateQueries({ queryKey: statementKeys.detail(id) })
+    },
+  })
+}
+
+export function useSettleBankPayment() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: SettleBankPaymentInput }) =>
+      statementApi.settleBankPayment(id, payload),
     onSuccess: (_data, { id }) => {
       queryClient.invalidateQueries({ queryKey: statementKeys.all })
       queryClient.invalidateQueries({ queryKey: statementKeys.detail(id) })

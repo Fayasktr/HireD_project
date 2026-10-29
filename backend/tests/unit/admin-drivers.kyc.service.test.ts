@@ -36,7 +36,7 @@ describe('AdminDriversService - KYC Inspection & Review Desk (ADM-008)', () => {
       phone: '+919876543210',
       passwordHash: 'dummy-hash',
       status,
-      district: 'Kochi',
+      zone: 'Kochi',
       pincode: '682001',
       locality: 'MG Road',
       vehicleType: 'Sedan',

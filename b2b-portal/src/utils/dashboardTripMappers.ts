@@ -17,25 +17,40 @@ import type { ScheduledDeparture } from '../components/dashboard/ScheduleCard';
  * Maps a Recent Transportation Request to a full TransportationRequestItem
  */
 export function mapTransportRequestToItem(req: TransportRequest): TransportationRequestItem {
-  const isReceived = req.status === 'Received';
-  const isAccepted = req.status === 'Accepted';
-  const isCancelled = req.status === 'Cancelled';
+  const upperStatus = (req.status || '').toUpperCase();
+  const isCancelled = upperStatus === 'CANCELLED';
+  const isRejected = upperStatus === 'REJECTED';
+  const isAccepted = upperStatus === 'ACCEPTED';
+  const isReceived = upperStatus === 'RECEIVED';
+  const isDriverAssigned = upperStatus === 'DRIVER_ASSIGNED';
+  const isOngoing = upperStatus === 'ONGOING';
+  const isCompleted = upperStatus === 'COMPLETED';
 
   const normalizedStatus: RequestStatus = isCancelled
     ? 'CANCELLED'
-    : isAccepted
-      ? 'ACCEPTED'
-      : isReceived
-        ? 'RECEIVED'
-        : 'PENDING_REVIEW';
+    : isRejected
+      ? 'REJECTED'
+      : isCompleted
+        ? 'COMPLETED'
+        : isOngoing
+          ? 'ONGOING'
+          : isDriverAssigned
+            ? 'DRIVER_ASSIGNED'
+            : isAccepted
+              ? 'ACCEPTED'
+              : isReceived
+                ? 'RECEIVED'
+                : 'PENDING_REVIEW';
 
-  const statusColor: TransportationRequestItem['statusColor'] = isCancelled
-    ? 'slate'
-    : isAccepted
-      ? 'green'
-      : isReceived
-        ? 'blue'
-        : 'amber';
+  const statusColor: TransportationRequestItem['statusColor'] = isCancelled || isRejected
+    ? 'rose'
+    : isCompleted
+      ? 'purple'
+      : isOngoing || isDriverAssigned || isAccepted
+        ? 'green'
+        : isReceived
+          ? 'blue'
+          : 'amber';
 
   const cleanCode = req.code.replace(/^#/, '');
 
@@ -80,8 +95,8 @@ export function mapTransportRequestToItem(req: TransportRequest): Transportation
     refCode: req.code.startsWith('#') ? req.code : `#${req.code}`,
     tripType: 'POINT_TO_POINT',
     tripTypeDisplay: 'Corporate Point-to-Point Commute',
-    scheduledDateLabel: req.pickupTime,
-    scheduledTripDate: req.pickupTime,
+    scheduledDateLabel: req.pickupTime || 'Today',
+    scheduledTripDate: req.pickupTime || 'Today',
     timingLabel: 'SCHEDULED PICKUP',
     timingBadge: req.timeRemaining
       ? {
@@ -92,11 +107,11 @@ export function mapTransportRequestToItem(req: TransportRequest): Transportation
     origin: {
       label: 'PICKUP',
       address: req.pickupLocation,
-      time: req.pickupTime,
+      time: req.pickupTime || 'As scheduled',
     },
     destination: {
       label: 'DESTINATION',
-      address: req.dropLocation,
+      address: req.dropLocation || (req as any).destination || (req as any).dropAddress || '',
     },
     vehicle: {
       name: req.vehicleCategory,
@@ -108,12 +123,22 @@ export function mapTransportRequestToItem(req: TransportRequest): Transportation
     lifecycleTimeline,
     journeyDetails: {
       pickupFullAddress: req.pickupLocation,
-      pickupTime: req.pickupTime,
-      dropFullAddress: req.dropLocation,
+      pickupTime: req.pickupTime || 'As scheduled',
+      dropFullAddress: req.dropLocation || (req as any).destination || (req as any).dropAddress || '',
       dropTime: req.timeRemaining ? `Est. ${req.timeRemaining}` : 'As Scheduled',
       routeStats: req.timeRemaining ? `Time Remaining: ${req.timeRemaining}` : 'Corporate Scheduled Commute',
       etaBadge: req.timeRemaining || 'Scheduled',
     },
+    assignedDriver: req.driver && req.driver.name ? {
+      name: req.driver.name,
+      phone: req.driver.phone || '',
+      avatarUrl: req.driver.avatarUrl,
+      vehicleText: req.driver.vehicleModel
+        ? `${req.driver.vehicleModel}${req.driver.plateNumber ? ` · ${req.driver.plateNumber}` : ''}`
+        : req.vehicle?.model
+        ? `${req.vehicle.model}${req.vehicle.plateNumber ? ` · ${req.vehicle.plateNumber}` : ''}`
+        : 'Assigned Vehicle',
+    } : undefined,
     requestedBy: 'Transport Admin (Corporate Desk)',
     createdOn: 'Today, 10:30',
     businessPurpose: 'Executive Corporate Commute',
@@ -215,8 +240,9 @@ export function mapActiveJourneyToItem(journey: ActiveJourneyItem): Transportati
  * Maps a Scheduled Departure to a full TransportationRequestItem
  */
 export function mapScheduledDepartureToItem(dep: ScheduledDeparture): TransportationRequestItem {
-  const isAssigned = dep.status === 'DRIVER_ASSIGNED';
-  const isPending = dep.status === 'PENDING_ASSIGNMENT';
+  const upperStatus = (dep.status || '').toUpperCase();
+  const isAssigned = upperStatus === 'DRIVER_ASSIGNED' || upperStatus === 'ASSIGNED';
+  const isPending = upperStatus === 'PENDING_ASSIGNMENT' || upperStatus === 'RECEIVED';
 
   const normalizedStatus: RequestStatus = isAssigned
     ? 'DRIVER_ASSIGNED'
@@ -282,9 +308,9 @@ export function mapScheduledDepartureToItem(dep: ScheduledDeparture): Transporta
       address: dep.dropSub ? `${dep.dropLocation}, ${dep.dropSub}` : dep.dropLocation,
     },
     vehicle: {
-      name: dep.driver?.vehicleModel || dep.vehicleCategory,
-      plateNumber: dep.driver?.plateNumber,
-      tier: dep.vehicleCategory,
+      name: dep.vehicle?.model || dep.driver?.vehicleModel || dep.vehicleCategory,
+      plateNumber: dep.vehicle?.plateNumber || dep.driver?.plateNumber,
+      tier: dep.vehicle?.category || dep.vehicleCategory,
     },
     assignedDriver: dep.driver
       ? {

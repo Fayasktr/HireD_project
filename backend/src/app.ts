@@ -1,3 +1,5 @@
+import { createFinancialLedgerModule } from './modules/financial-ledger/index.js';
+import { createCompanyStatementsRouter } from './modules/company-statements/index.js';
 // ==============================================================================
 // Express Application Scaffolding
 // Configures middlewares, health check, auth routes, and error handlers
@@ -8,6 +10,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { env } from './config/env.config.js';
 import { prismaService } from './shared/database/prisma.js';
+import { createAdminProfileRouter } from './modules/admin-profile/index.js';
 import { requestLoggerMiddleware } from './shared/middleware/request.logger.middleware.js';
 import { errorHandlerMiddleware } from './shared/middleware/error.handler.middleware.js';
 import { createAuthModule, AuthModule } from './modules/auth/index.js';
@@ -20,6 +23,7 @@ import { createDriverOnlineStatusModule } from './modules/driver-online-status/i
 import { createDriverTripsModule } from './modules/driver-trips/index.js';
 import { createDriverWalletModule } from './modules/driver-wallet/index.js';
 import { createDriverDetailsModule } from './modules/driver-details/index.js';
+import { createSupportContactsModule } from './modules/support-contacts/index.js';
 import { createCompanyTripRequestsModule, CompanyTripRequestsModule } from './modules/company-trip-requests/index.js';
 import { createCompanyVehiclesModule, CompanyVehiclesModule } from './modules/company-vehicles/index.js';
 import { createCompanyDashboardModule, CompanyDashboardModule } from './modules/company-dashboard/index.js';
@@ -84,7 +88,12 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
 
   // Request Correlation & Logging
   app.use(requestLoggerMiddleware);
+  const ledger = createFinancialLedgerModule();
+  app.use('/api/v1/admin/transactions', ledger.adminRouter);
+  app.use('/api/v1/company/transactions', ledger.companyRouter);
+  app.use('/api/v1/driver/transactions', ledger.driverRouter);
   const driverDetailsModule = createDriverDetailsModule();
+  const supportContactsModule = createSupportContactsModule();
   const driverOnboardingModule = createDriverOnboardingModule(undefined, {
     profilePictureController: driverDetailsModule.controller,
   });
@@ -112,6 +121,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     customModules.customCompanyTripRequestsModule?.router ?? createCompanyTripRequestsModule().router;
   app.use('/api/v1/company/trip-requests', companyTripRequestsRouter);
   app.use('/api/v1/company/orders', companyTripRequestsRouter);
+  app.use('/api/v1/company/statements', createCompanyStatementsRouter());
   app.use(
     '/api/v1/company/vehicles',
     customModules.customCompanyVehiclesModule?.router ?? createCompanyVehiclesModule().router
@@ -120,9 +130,18 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     '/api/v1/company/badge-counts',
     customModules.customCompanyDashboardModule?.router ?? createCompanyDashboardModule().router
   );
+  app.use(
+    '/api/v1/company/dashboard/overview',
+    customModules.customCompanyDashboardModule?.overviewRouter ?? createCompanyDashboardModule().overviewRouter
+  );
+  app.use(
+    '/api/v1/company/dashboard/analytics',
+    customModules.customCompanyDashboardModule?.analyticsRouter ?? createCompanyDashboardModule().analyticsRouter
+  );
 
   app.use('/api/v1/driver', createDriverAvailabilityModule().router);
   app.use('/api/v1/driver', createDriverOnlineStatusModule().router);
+  app.use('/api/v1', supportContactsModule.publicRouter);
   const driverTripsModule = createDriverTripsModule();
   app.use('/api/v1/driver/trips', driverTripsModule.router);
   app.use('/api/v1/drivers/me/trips', driverTripsModule.historyRouter);
@@ -157,6 +176,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     '/api/v1/admin/admins',
     customModules.customSuperAdminManagementModule?.router ?? createSuperAdminManagementModule().router
   );
+  app.use('/api/v1/admin/support-contact', supportContactsModule.adminRouter);
 
   // Scaffolding Health Check Endpoint (Verifies Database Liveness)
   app.get('/health', async (_req: Request, res: Response) => {
@@ -178,6 +198,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   const authModule = customModules.customAuthModule ?? createAuthModule();
   app.use('/api/v1/auth', authModule.router);
   app.use('/api/v1/admin/auth', authModule.adminRouter);
+  app.use('/api/v1/admin/profile', createAdminProfileRouter(prismaService.client));
 
   // Fallback 404 Handler for Unmounted Routes
   app.use((req: Request, res: Response) => {

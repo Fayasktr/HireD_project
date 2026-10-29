@@ -17,6 +17,9 @@ import { Button } from '@/Components/Ui/Button'
 import { SuspendDriverModal } from './SuspendDriverModal'
 import { ReactivateDriverModal } from './ReactivateDriverModal'
 import { DocumentViewerModal } from './DocumentViewerModal'
+import { useDriverBankDetails, useReviewDriverBank } from '../Hooks/UseDriverQueries'
+import { getApiErrorMessage } from '@/Lib/Http/Errors'
+import { toast } from '@/Store/UseToastStore'
 import type { Driver, DriverDocumentItem } from '../Types'
 
 interface DriverDetailDrawerProps {
@@ -38,9 +41,15 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
   const [viewingDoc, setViewingDoc] = useState<DriverDocumentItem | null>(null)
   const [isDocModalOpen, setIsDocModalOpen] = useState(false)
 
+  const { data: bankDetails } = useDriverBankDetails(driver?.id || '', {
+    enabled: isOpen && Boolean(driver?.id),
+  })
+  const reviewBankMutation = useReviewDriverBank()
+
   if (!isOpen || !driver) return null
 
   const isSuspended = driver.status === 'SUSPENDED'
+  const bankVerificationStatus = bankDetails?.verificationStatus
 
   const displayName =
     driver.fullName ||
@@ -61,15 +70,29 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
 
       {/* Drawer */}
       <aside
-        className="fixed top-0 right-0 bottom-0 w-full max-w-2xl bg-surface border-l border-border z-50 flex flex-col shadow-2xl animate-in slide-in-from-right duration-200"
+        className="fixed top-0 right-0 bottom-0 w-full max-w-lg bg-surface border-l border-border z-50 flex flex-col shadow-2xl animate-in slide-in-from-right duration-200"
         aria-modal="true"
         role="dialog"
       >
         {/* Header */}
-        <div className="p-6 border-b border-border flex items-start justify-between bg-surface shrink-0">
+        <div className="p-4 sm:p-6 border-b border-border flex items-start justify-between bg-surface shrink-0">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-primary text-white font-bold text-base flex items-center justify-center shadow-xs">
-              {initials}
+            <div className="relative w-12 h-12 rounded-2xl overflow-hidden bg-primary text-white font-bold text-base flex items-center justify-center shadow-xs shrink-0">
+              {driver.profileImageUrl ? (
+                <img
+                  src={driver.profileImageUrl}
+                  alt={displayName}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none'
+                    const fallback = e.currentTarget.parentElement?.querySelector('.driver-detail-fallback') as HTMLElement | null
+                    if (fallback) fallback.classList.remove('hidden')
+                  }}
+                />
+              ) : null}
+              <span className={`driver-detail-fallback ${driver.profileImageUrl ? 'hidden' : 'block'}`}>
+                {initials}
+              </span>
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -111,7 +134,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-border bg-gray-50/70 px-6 shrink-0">
+        <div className="flex border-b border-border bg-gray-50/70 px-4 sm:px-6 overflow-x-auto scrollbar-none shrink-0">
           {[
             { id: 'OVERVIEW', label: 'Profile & Vehicle' },
             { id: 'KYC', label: 'KYC Documents' },
@@ -135,7 +158,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
         </div>
 
         {/* Tab Contents */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
           {activeTab === 'OVERVIEW' && (
             <div className="space-y-6">
               {/* Quick Stat Tiles */}
@@ -205,24 +228,82 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                 <div className="p-4 bg-surface rounded-xl border border-border grid grid-cols-2 gap-4 text-xs">
                   <div>
                     <span className="text-text-muted">Bank Account Name:</span>
-                    <p className="font-medium text-text mt-0.5">{driver.bankAccountName || displayName}</p>
+                    <p className="font-medium text-text mt-0.5">
+                      {bankDetails?.accountHolderName || driver.bankAccountName || displayName}
+                    </p>
                   </div>
                   <div>
                     <span className="text-text-muted">Account Number:</span>
                     <p className="font-mono font-bold text-text mt-0.5">
-                      {typeof driver.bankAccountNumber === 'string' && driver.bankAccountNumber.length > 0
-                        ? `•••• •••• ${driver.bankAccountNumber.slice(-4)}`
-                        : 'Not provided'}
+                      {bankDetails?.accountNumber ||
+                        (typeof driver.bankAccountNumber === 'string' &&
+                        driver.bankAccountNumber.length > 0
+                          ? `•••• •••• ${driver.bankAccountNumber.slice(-4)}`
+                          : 'Not provided')}
                     </p>
                   </div>
                   <div>
                     <span className="text-text-muted">IFSC Code:</span>
-                    <p className="font-mono font-medium text-text mt-0.5">{driver.bankIfscCode || 'Not provided'}</p>
+                    <p className="font-mono font-medium text-text mt-0.5">
+                      {bankDetails?.ifscCode || driver.bankIfscCode || 'Not provided'}
+                    </p>
                   </div>
                   <div>
-                    <span className="text-text-muted">UPI ID:</span>
-                    <p className="font-mono text-text font-medium mt-0.5">{driver.upiId || 'Not provided'}</p>
+                    <span className="text-text-muted">Bank verification:</span>
+                    <p className="font-medium text-text mt-0.5">
+                      {(bankVerificationStatus || 'PENDING_REVIEW').replace(/_/g, ' ')}
+                    </p>
+                    {bankDetails?.passbookDocumentStatus && (
+                      <p className="text-[11px] text-text-muted mt-0.5">
+                        Passbook:{' '}
+                        {String(bankDetails.passbookDocumentStatus).replace(/_/g, ' ')}
+                      </p>
+                    )}
                   </div>
+                  {bankVerificationStatus &&
+                    bankVerificationStatus !== 'APPROVED' &&
+                    bankVerificationStatus !== 'UNDER_REVIEW' && (
+                      <div className="col-span-2 flex flex-wrap gap-2 pt-1">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={reviewBankMutation.isPending}
+                          onClick={async () => {
+                            try {
+                              await reviewBankMutation.mutateAsync({
+                                driverId: driver.id,
+                                payload: { status: 'UNDER_REVIEW' },
+                              })
+                              toast.success('Bank review started')
+                              onSuccess?.()
+                            } catch (err) {
+                              toast.error(getApiErrorMessage(err, 'Could not start bank review'))
+                            }
+                          }}
+                        >
+                          Start review
+                        </Button>
+                        <Button
+                          size="sm"
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                          disabled={reviewBankMutation.isPending}
+                          onClick={async () => {
+                            try {
+                              await reviewBankMutation.mutateAsync({
+                                driverId: driver.id,
+                                payload: { status: 'APPROVED' },
+                              })
+                              toast.success('Bank details approved')
+                              onSuccess?.()
+                            } catch (err) {
+                              toast.error(getApiErrorMessage(err, 'Could not approve bank details'))
+                            }
+                          }}
+                        >
+                          Approve bank
+                        </Button>
+                      </div>
+                    )}
                 </div>
               </div>
             </div>
@@ -236,7 +317,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                   Verified KYC Document Compliance
                 </h3>
                 <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                  {driver.documents?.length || 0}/6 Verified
+                  {driver.documents?.length || 0}/7 Verified
                 </span>
               </div>
 
@@ -366,7 +447,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-5 border-t border-border bg-surface shrink-0 flex items-center justify-between">
+        <div className="p-4 sm:p-5 border-t border-border bg-surface shrink-0 flex flex-wrap items-center justify-between gap-2.5">
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>

@@ -464,6 +464,21 @@ export const handlers = [
       liveTrip.concern.hasConcern = false
     }
 
+    // If emergency concern accepted, mark trip as CLOSED and order as COMPLETED
+    if (concern.type === 'EMERGENCY') {
+      const trip = inMemoryTrips.find((t) => t.id === concern.tripId || t.tripCode === concern.tripCode)
+      if (trip) {
+        trip.status = 'CLOSED' as any
+        const tripOrderId = (trip as any).orderId
+        if (tripOrderId) {
+          const order = inMemoryOrders.find((o) => o.id === tripOrderId)
+          if (order) {
+            order.status = 'COMPLETED'
+          }
+        }
+      }
+    }
+
     return HttpResponse.json({
       success: true,
       message: 'Concern approved successfully',

@@ -178,11 +178,22 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
     const scheduledCard = await screen.findByTestId('concern-card-concern-pt-001')
     expect(scheduledCard).toBeInTheDocument()
 
-    // Click Approve Leave button
+    // Click Approve Leave button -> opens confirmation modal
     const approveBtn = within(scheduledCard).getByRole('button', { name: /Approve Leave/i })
     await user.click(approveBtn)
 
-    // Once approved, open filter drawer and switch to Approved status
+    // Modal appears
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByText(/Approve Driver Leave \/ Pre-Trip Concern/i)).toBeInTheDocument()
+    const confirmApproveBtn = screen.getByRole('button', { name: /Approve Leave & Proceed to Reassign/i })
+    await user.click(confirmApproveBtn)
+
+    // Once approved, modal closes
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    // Open filter drawer and switch to Approved status
     await user.click(screen.getByRole('button', { name: /Filters/i }))
     const approvedTab = await screen.findByRole('button', { name: /^Approved/i })
     await user.click(approvedTab)
@@ -190,7 +201,10 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
 
     await waitFor(() => {
       expect(screen.getByText('TRP-20261024-0089')).toBeInTheDocument()
-      expect(screen.getByTestId('concern-card-concern-pt-001')).toBeInTheDocument()
+      const approvedCard = screen.getByTestId('concern-card-concern-pt-001')
+      expect(approvedCard).toBeInTheDocument()
+      // "Reassign a Driver" button is visible inside the approved concern card
+      expect(within(approvedCard).getByRole('button', { name: /Reassign a Driver/i })).toBeInTheDocument()
     })
   })
 
@@ -414,4 +428,72 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
       expect(screen.queryByText('TRP-PAG-011')).not.toBeInTheDocument()
     })
   }, 45000)
+
+  it('11. accepts an emergency incident via confirmation modal and closes the trip', async () => {
+    const { user } = renderApp('/trips/live')
+
+    const concernsTab = screen.getByRole('tab', { name: /Driver Concerns/i })
+    await user.click(concernsTab)
+
+    // Locate emergency card for TRP-20261022-0042
+    const emergencyCard = await screen.findByTestId('concern-card-concern-em-001')
+    expect(emergencyCard).toBeInTheDocument()
+
+    // Click Accept Incident button
+    const acceptBtn = within(emergencyCard).getByRole('button', { name: /Accept Incident/i })
+    await user.click(acceptBtn)
+
+    // Confirmation modal should open
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByText(/Accept Emergency Distress Incident/i)).toBeInTheDocument()
+    expect(screen.getByText(/Trip Closure Notice/i)).toBeInTheDocument()
+
+    // Confirm acceptance
+    const confirmBtn = screen.getByRole('button', { name: /Confirm & Close Trip/i })
+    await user.click(confirmBtn)
+
+    // Modal closes
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+  })
+
+  it('12. reassigns a driver from an approved leave request through ReassignDriverConcernModal', async () => {
+    const { user } = renderApp('/trips/live')
+
+    const concernsTab = screen.getByRole('tab', { name: /Driver Concerns/i })
+    await user.click(concernsTab)
+
+    // Open filter drawer and switch to Approved status
+    await user.click(screen.getByRole('button', { name: /Filters/i }))
+    const approvedTab = await screen.findByRole('button', { name: /^Approved/i })
+    await user.click(approvedTab)
+    await user.click(screen.getByRole('button', { name: /Apply Filters/i }))
+
+    // Approved card TRP-20261021-0012 should be visible
+    const approvedCard = await screen.findByTestId('concern-card-concern-pt-003')
+    expect(approvedCard).toBeInTheDocument()
+
+    // Find and click "Reassign a Driver" button
+    const reassignBtn = within(approvedCard).getByRole('button', { name: /Reassign a Driver/i })
+    await user.click(reassignBtn)
+
+    // Reassignment modal opens
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByText(/Reassign Trip Driver \(TRP-20261021-0012\)/i)).toBeInTheDocument()
+
+    // Select available driver
+    const driverRadios = await screen.findAllByRole('radio')
+    expect(driverRadios.length).toBeGreaterThan(0)
+    await user.click(driverRadios[0])
+
+    // Submit reassignment
+    const submitBtn = screen.getByRole('button', { name: /Confirm Reassignment/i })
+    await user.click(submitBtn)
+
+    // Modal closes
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+  })
 })

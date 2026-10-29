@@ -1,5 +1,8 @@
 import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
+import 'package:driver_app/features/onboardings/domain/entities/fuel_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/gear_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_bank_details.dart';
@@ -39,8 +42,8 @@ DriverVehicleProfile sampleVehicleProfile({
   }
   return const DriverVehicleProfile(
     location: PreferredLocation(
-      zone: 'Ernakulam',
-      pincode: '682030',
+      zone: 'Kochi',
+      pincode: '682001',
       locality: 'Kakkanad',
     ),
     vehicle: ProfileVehicle(
@@ -48,6 +51,23 @@ DriverVehicleProfile sampleVehicleProfile({
       vehicleNumber: 'KL-07-AB-1234',
       vehicleModel: 'Toyota Innova Crysta',
     ),
+  );
+}
+
+DriverVehicleCapabilities sampleVehicleCapabilities({
+  bool empty = false,
+}) {
+  if (empty) {
+    return const DriverVehicleCapabilities(
+      vehicleTypes: {},
+      fuelTypes: {},
+      gearTypes: {},
+    );
+  }
+  return const DriverVehicleCapabilities(
+    vehicleTypes: {VehicleType.car, VehicleType.van},
+    fuelTypes: {FuelType.electric, FuelType.fuel},
+    gearTypes: {GearType.manual},
   );
 }
 

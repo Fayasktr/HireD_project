@@ -1594,26 +1594,26 @@ export const handlers = [
         },
         bankAccount: driver.bankAccountNumber
           ? {
-            accountHolderName: updatedDriver.bankAccountName ?? null,
-            accountNumber: updatedDriver.bankAccountNumber ?? null,
-            ifscCode: updatedDriver.bankIfscCode ?? null,
-            bankName: null,
-            verificationStatus: bankVerified ? 'APPROVED' : 'PENDING_REVIEW',
-            rejectedFields: [],
-            rejectionReason: bankDecision?.status === 'REJECTED' ? bankDecision.rejectionReason || null : null,
-            fieldRejectionReasons: null,
-            reviewedAt: bankDecision ? new Date().toISOString() : null,
-          }
+              accountHolderName: updatedDriver.bankAccountName ?? null,
+              accountNumber: updatedDriver.bankAccountNumber ?? null,
+              ifscCode: updatedDriver.bankIfscCode ?? null,
+              bankName: null,
+              verificationStatus: bankVerified ? 'APPROVED' : 'PENDING_REVIEW',
+              rejectedFields: [],
+              rejectionReason: bankDecision?.status === 'REJECTED' ? bankDecision.rejectionReason || null : null,
+              fieldRejectionReasons: null,
+              reviewedAt: bankDecision ? new Date().toISOString() : null,
+            }
           : null,
         bankDocument: bankDecision
           ? {
-            id: 'mock-passbook',
-            documentType: 'PASSBOOK',
-            side: 'SINGLE',
-            status: bankDecision.status,
-            rejectionReason: bankDecision.rejectionReason || null,
-            reviewedAt: new Date().toISOString(),
-          }
+              id: 'mock-passbook',
+              documentType: 'PASSBOOK',
+              side: 'SINGLE',
+              status: bankDecision.status,
+              rejectionReason: bankDecision.rejectionReason || null,
+              reviewedAt: new Date().toISOString(),
+            }
           : null,
         message: 'Batch review completed.',
       },

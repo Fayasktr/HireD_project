@@ -275,6 +275,96 @@ void main() {
     });
   });
 
+  group('DriverProfileRemoteDataSourceImpl vehicle capabilities', () {
+    test('should GET vehicle-capabilities and parse arrays', () async {
+      http.Request? captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'vehicleTypes': ['CAR', 'TRAVELLER'],
+              'fuelTypes': ['ELECTRIC', 'FUEL'],
+              'gearTypes': ['MANUAL'],
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final model = await DriverProfileRemoteDataSourceImpl(client: client)
+          .getVehicleCapabilities(accessToken: 'token-1');
+
+      expect(captured!.method, 'GET');
+      expect(
+        captured!.url.path,
+        endsWith('/driver/me/vehicle-capabilities'),
+      );
+      expect(model.vehicleTypes, ['CAR', 'TRAVELLER']);
+      expect(model.fuelTypes, ['ELECTRIC', 'FUEL']);
+      expect(model.gearTypes, ['MANUAL']);
+      expect(model.toEntity().vehicleTypes, contains(VehicleType.car));
+    });
+
+    test('should PATCH vehicle-capabilities with supplied arrays', () async {
+      http.Request? captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'statusCode': 200,
+            'message': 'Vehicle capabilities updated',
+            'data': null,
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      await DriverProfileRemoteDataSourceImpl(client: client)
+          .updateVehicleCapabilities(
+        accessToken: 'token-1',
+        vehicleTypes: ['VAN'],
+        fuelTypes: ['FUEL'],
+        gearTypes: ['MANUAL'],
+      );
+
+      expect(captured!.method, 'PATCH');
+      expect(
+        captured!.url.path,
+        endsWith('/driver/me/vehicle-capabilities'),
+      );
+      final body = jsonDecode(captured!.body) as Map<String, dynamic>;
+      expect(body['vehicleTypes'], ['VAN']);
+      expect(body['fuelTypes'], ['FUEL']);
+      expect(body['gearTypes'], ['MANUAL']);
+    });
+
+    test('should map 409 Conflict when driver is not ACTIVE', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'error': {'message': 'Driver is not ACTIVE'},
+          }),
+          409,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      expect(
+        () => DriverProfileRemoteDataSourceImpl(client: client)
+            .updateVehicleCapabilities(
+          accessToken: 'token-1',
+          fuelTypes: ['FUEL'],
+        ),
+        throwsA(isA<ConflictException>()),
+      );
+    });
+  });
+
   group('DriverProfileRemoteDataSourceImpl getDocuments', () {
     test('should parse document list with missing slots', () async {
       http.Request? captured;

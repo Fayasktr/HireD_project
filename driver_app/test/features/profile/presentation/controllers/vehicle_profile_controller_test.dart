@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
+import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_profile.dart';
+import 'package:driver_app/features/profile/domain/usecases/update_driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/profile/presentation/controllers/profile_load_phase.dart';
 import 'package:driver_app/features/profile/presentation/controllers/vehicle_profile_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,16 +17,21 @@ void main() {
   late FakeDriverProfileRepository repository;
   late VehicleProfileController controller;
 
+  VehicleProfileController buildController() => VehicleProfileController(
+        getVehicleProfile: GetDriverVehicleProfile(repository),
+        getVehicleCapabilities: GetDriverVehicleCapabilities(repository),
+        updateVehicleCapabilities: UpdateDriverVehicleCapabilities(repository),
+      );
+
   setUp(() {
     repository = FakeDriverProfileRepository();
-    controller = VehicleProfileController(GetDriverVehicleProfile(repository));
+    controller = buildController();
   });
 
   tearDown(() => controller.dispose());
 
   group('VehicleProfileController load', () {
-    test('should expose loading then loaded when vehicle profile succeeds',
-        () async {
+    test('should expose loading then loaded when both APIs succeed', () async {
       repository.delay = const Duration(milliseconds: 30);
       final future = controller.load();
 
@@ -32,18 +40,20 @@ void main() {
       await future;
 
       expect(controller.phase, ProfileLoadPhase.loaded);
-      expect(controller.profile?.vehicle.vehicleNumber, 'KL-07-AB-1234');
+      expect(controller.selectedZone?.name, 'Kochi');
+      expect(controller.vehicleTypes, contains(VehicleType.car));
+      expect(controller.canSave, isTrue);
     });
 
-    test('should keep null vehicle and location fields when API returns nulls',
+    test('should leave zone null when saved zone is not an office city',
         () async {
       repository.vehicleResult = Right(sampleVehicleProfile(nullFields: true));
 
       await controller.load();
 
       expect(controller.phase, ProfileLoadPhase.loaded);
-      expect(controller.profile?.location.zone, isNull);
-      expect(controller.profile?.vehicle.vehicleType, isNull);
+      expect(controller.selectedZone, isNull);
+      expect(controller.canSave, isFalse);
     });
 
     test('should map NetworkFailure to noInternet phase', () async {
@@ -54,8 +64,8 @@ void main() {
       expect(controller.phase, ProfileLoadPhase.noInternet);
     });
 
-    test('should map ServerFailure to error phase', () async {
-      repository.vehicleResult = const Left(ServerFailure('boom'));
+    test('should map ServerFailure from capabilities to error phase', () async {
+      repository.vehicleCapabilitiesResult = const Left(ServerFailure('boom'));
 
       await controller.load();
 
@@ -80,6 +90,7 @@ void main() {
       await Future.wait([first, second]);
 
       expect(repository.vehicleCalls, 1);
+      expect(repository.vehicleCapabilitiesCalls, 1);
     });
 
     test('should reload when retry is called after failure', () async {
@@ -91,6 +102,31 @@ void main() {
 
       expect(controller.phase, ProfileLoadPhase.loaded);
       expect(repository.vehicleCalls, 2);
+    });
+  });
+
+  group('VehicleProfileController save', () {
+    test('should PATCH capabilities when form is complete', () async {
+      await controller.load();
+
+      final error = await controller.save();
+
+      expect(error, isNull);
+      expect(repository.updateVehicleCapabilitiesCalls, 1);
+      expect(
+        repository.lastUpdatedCapabilities?.vehicleTypes,
+        contains(VehicleType.car),
+      );
+    });
+
+    test('should return failure message when update fails', () async {
+      await controller.load();
+      repository.updateVehicleCapabilitiesResult =
+          const Left(ConflictFailure('Driver is not ACTIVE'));
+
+      final error = await controller.save();
+
+      expect(error, 'Driver is not ACTIVE');
     });
   });
 }

@@ -7,11 +7,13 @@ import 'package:driver_app/core/storage/secure_storage_service.dart';
 import 'package:driver_app/core/storage/token_manager.dart';
 import 'package:driver_app/features/onboardings/data/models/upload_url_result_model.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/profile/data/datasources/driver_profile_remote_data_source.dart';
 import 'package:driver_app/features/profile/data/models/driver_bank_details_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_document_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_personal_info_model.dart';
+import 'package:driver_app/features/profile/data/models/driver_vehicle_capabilities_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_vehicle_profile_model.dart';
 import 'package:driver_app/features/profile/domain/entities/bank_account_update.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_bank_details.dart';
@@ -38,11 +40,14 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
   FakeDriverProfileRepository({
     Either<Failure, DriverPersonalInfo>? personalInfoResult,
     Either<Failure, DriverVehicleProfile>? vehicleResult,
+    Either<Failure, DriverVehicleCapabilities>? vehicleCapabilitiesResult,
     Either<Failure, DriverBankDetails>? bankResult,
     Either<Failure, List<DriverDocument>>? documentsResult,
     Either<Failure, List<DriverDocument>>? documentsByTypeResult,
   })  : personalInfoResult = personalInfoResult ?? Right(samplePersonalInfo()),
         vehicleResult = vehicleResult ?? Right(sampleVehicleProfile()),
+        vehicleCapabilitiesResult = vehicleCapabilitiesResult ??
+            Right(sampleVehicleCapabilities()),
         bankResult = bankResult ?? Right(sampleBankDetails()),
         documentsResult = documentsResult ?? Right(sampleDocuments()),
         documentsByTypeResult =
@@ -50,6 +55,8 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
 
   Either<Failure, DriverPersonalInfo> personalInfoResult;
   Either<Failure, DriverVehicleProfile> vehicleResult;
+  Either<Failure, DriverVehicleCapabilities> vehicleCapabilitiesResult;
+  Either<Failure, Unit> updateVehicleCapabilitiesResult = const Right(unit);
   Either<Failure, DriverBankDetails> bankResult;
   Either<Failure, DriverBankDetails> updateBankResult =
       Right(sampleBankDetails());
@@ -61,6 +68,9 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
 
   int personalInfoCalls = 0;
   int vehicleCalls = 0;
+  int vehicleCapabilitiesCalls = 0;
+  int updateVehicleCapabilitiesCalls = 0;
+  DriverVehicleCapabilities? lastUpdatedCapabilities;
   int bankCalls = 0;
   int updateBankCalls = 0;
   BankAccountUpdate? lastBankUpdate;
@@ -88,6 +98,24 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
     vehicleCalls++;
     await _wait();
     return vehicleResult;
+  }
+
+  @override
+  Future<Either<Failure, DriverVehicleCapabilities>>
+      getVehicleCapabilities() async {
+    vehicleCapabilitiesCalls++;
+    await _wait();
+    return vehicleCapabilitiesResult;
+  }
+
+  @override
+  Future<Either<Failure, Unit>> updateVehicleCapabilities(
+    DriverVehicleCapabilities capabilities,
+  ) async {
+    updateVehicleCapabilitiesCalls++;
+    lastUpdatedCapabilities = capabilities;
+    await _wait();
+    return updateVehicleCapabilitiesResult;
   }
 
   @override
@@ -300,6 +328,43 @@ class FakeDriverProfileRemoteDataSource
             },
           },
         });
+  }
+
+  DriverVehicleCapabilitiesModel? vehicleCapabilities;
+  int vehicleCapabilitiesCalls = 0;
+  int updateVehicleCapabilitiesCalls = 0;
+  List<String>? lastPatchedVehicleTypes;
+  List<String>? lastPatchedFuelTypes;
+  List<String>? lastPatchedGearTypes;
+
+  @override
+  Future<DriverVehicleCapabilitiesModel> getVehicleCapabilities({
+    required String accessToken,
+  }) async {
+    vehicleCapabilitiesCalls++;
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
+    return vehicleCapabilities ??
+        const DriverVehicleCapabilitiesModel(
+          vehicleTypes: ['CAR'],
+          fuelTypes: ['FUEL'],
+          gearTypes: ['MANUAL'],
+        );
+  }
+
+  @override
+  Future<void> updateVehicleCapabilities({
+    required String accessToken,
+    List<String>? vehicleTypes,
+    List<String>? fuelTypes,
+    List<String>? gearTypes,
+  }) async {
+    updateVehicleCapabilitiesCalls++;
+    lastAccessToken = accessToken;
+    lastPatchedVehicleTypes = vehicleTypes;
+    lastPatchedFuelTypes = fuelTypes;
+    lastPatchedGearTypes = gearTypes;
+    _throwIfNeeded();
   }
 
   @override

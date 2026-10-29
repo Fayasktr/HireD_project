@@ -83,6 +83,13 @@ class ApiConstants {
   /// `GET /driver/me/vehicle`
   static const String driverVehicle = '$driverMe/vehicle';
 
+  /// Vehicle capabilities for ACTIVE drivers (profile editing).
+  ///
+  /// - `GET` — read saved `vehicleTypes` / `fuelTypes` / `gearTypes`
+  /// - `PATCH` — partial update (at least one array required)
+  static const String driverVehicleCapabilities =
+      '$driverMe/vehicle-capabilities';
+
   /// `GET /driver/me/bank` — payout account + passbook for the profile screen.
   static const String driverBank = '$driverMe/bank';
 

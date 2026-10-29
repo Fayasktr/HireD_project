@@ -3,20 +3,25 @@ import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/onboardings/domain/entities/fuel_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/gear_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/hired_office_zone.dart';
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/capability_choice_card.dart';
+import 'package:driver_app/features/onboardings/presentation/widgets/office_zone_dropdown_field.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_info_card.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/required_field_label.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/vehicle_type_grid.dart';
 import 'package:flutter/material.dart';
 
-/// Scrollable multi-select form for vehicle / fuel / gear capabilities.
+/// Scrollable form: operating location first, then vehicle capabilities.
 ///
 /// Fuel and gear rows appear only when [VehicleType.car] is selected.
+/// Shared by onboarding and profile — only the save APIs differ per screen.
 class VehicleDetailsBody extends StatelessWidget {
   const VehicleDetailsBody({
     super.key,
+    required this.selectedZone,
+    required this.onZoneTap,
     required this.selectedVehicleTypes,
     required this.selectedFuelTypes,
     required this.selectedGearTypes,
@@ -25,6 +30,8 @@ class VehicleDetailsBody extends StatelessWidget {
     required this.onToggleGearType,
   });
 
+  final HiredOfficeZone? selectedZone;
+  final VoidCallback onZoneTap;
   final Set<VehicleType> selectedVehicleTypes;
   final Set<FuelType> selectedFuelTypes;
   final Set<GearType> selectedGearTypes;
@@ -38,6 +45,7 @@ class VehicleDetailsBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         AppDimensions.screenPaddingH,
         AppDimensions.space20,
@@ -47,6 +55,31 @@ class VehicleDetailsBody extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            OnboardingStrings.locationTitle,
+            style: AppTextStyles.titleLarge(color: AppColors.textPrimary),
+          ),
+          const SizedBox(height: AppDimensions.space6),
+          Text(
+            OnboardingStrings.locationSubtitle,
+            style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: AppDimensions.space20),
+          const RequiredFieldLabel(
+            label: OnboardingStrings.officeZoneLabel,
+            isRequired: true,
+          ),
+          const SizedBox(height: AppDimensions.space8),
+          OfficeZoneDropdownField(
+            value: selectedZone,
+            onTap: onZoneTap,
+          ),
+          const SizedBox(height: AppDimensions.space16),
+          const OnboardingInfoCard(
+            title: OnboardingStrings.locationWhyTitle,
+            message: OnboardingStrings.locationWhyMessage,
+          ),
+          const SizedBox(height: AppDimensions.space32),
           Text(
             OnboardingStrings.vehicleTitle,
             style: AppTextStyles.titleLarge(color: AppColors.textPrimary),

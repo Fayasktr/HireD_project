@@ -8,6 +8,7 @@ import 'package:driver_app/features/onboardings/data/models/upload_url_result_mo
 import 'package:driver_app/features/profile/data/models/driver_bank_details_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_document_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_personal_info_model.dart';
+import 'package:driver_app/features/profile/data/models/driver_vehicle_capabilities_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_vehicle_profile_model.dart';
 import 'package:http/http.dart' as http;
 
@@ -19,6 +20,19 @@ abstract class DriverProfileRemoteDataSource {
 
   Future<DriverVehicleProfileModel> getVehicleProfile({
     required String accessToken,
+  });
+
+  /// `GET /driver/me/vehicle-capabilities`
+  Future<DriverVehicleCapabilitiesModel> getVehicleCapabilities({
+    required String accessToken,
+  });
+
+  /// `PATCH /driver/me/vehicle-capabilities` — at least one array required.
+  Future<void> updateVehicleCapabilities({
+    required String accessToken,
+    List<String>? vehicleTypes,
+    List<String>? fuelTypes,
+    List<String>? gearTypes,
   });
 
   Future<DriverBankDetailsModel> getBankDetails({
@@ -136,6 +150,39 @@ class DriverProfileRemoteDataSourceImpl
       fallbackMessage: 'Failed to load vehicle information',
     );
     return DriverVehicleProfileModel.fromJson(decoded);
+  }
+
+  @override
+  Future<DriverVehicleCapabilitiesModel> getVehicleCapabilities({
+    required String accessToken,
+  }) async {
+    final decoded = await _sendJson(
+      path: ApiConstants.driverVehicleCapabilities,
+      accessToken: accessToken,
+      fallbackMessage: 'Failed to load vehicle capabilities',
+    );
+    return DriverVehicleCapabilitiesModel.fromJson(decoded);
+  }
+
+  @override
+  Future<void> updateVehicleCapabilities({
+    required String accessToken,
+    List<String>? vehicleTypes,
+    List<String>? fuelTypes,
+    List<String>? gearTypes,
+  }) async {
+    final body = <String, dynamic>{};
+    if (vehicleTypes != null) body['vehicleTypes'] = vehicleTypes;
+    if (fuelTypes != null) body['fuelTypes'] = fuelTypes;
+    if (gearTypes != null) body['gearTypes'] = gearTypes;
+
+    await _sendJson(
+      method: 'PATCH',
+      path: ApiConstants.driverVehicleCapabilities,
+      accessToken: accessToken,
+      body: body,
+      fallbackMessage: 'Failed to update vehicle capabilities',
+    );
   }
 
   @override
@@ -423,6 +470,12 @@ class DriverProfileRemoteDataSourceImpl
       switch (method) {
         case 'PUT':
           response = await _client.put(
+            uri,
+            headers: headers,
+            body: jsonEncode(body ?? const <String, dynamic>{}),
+          );
+        case 'PATCH':
+          response = await _client.patch(
             uri,
             headers: headers,
             body: jsonEncode(body ?? const <String, dynamic>{}),

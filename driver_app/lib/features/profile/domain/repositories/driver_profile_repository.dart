@@ -1,5 +1,6 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/profile/domain/entities/bank_account_update.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_bank_details.dart';
@@ -16,6 +17,14 @@ abstract class DriverProfileRepository {
 
   /// Vehicle Details menu — `GET /driver/me/vehicle`.
   Future<Either<Failure, DriverVehicleProfile>> getVehicleProfile();
+
+  /// `GET /driver/me/vehicle-capabilities` — ACTIVE drivers only.
+  Future<Either<Failure, DriverVehicleCapabilities>> getVehicleCapabilities();
+
+  /// `PATCH /driver/me/vehicle-capabilities` — ACTIVE drivers only.
+  Future<Either<Failure, Unit>> updateVehicleCapabilities(
+    DriverVehicleCapabilities capabilities,
+  );
 
   /// Bank details menu — `GET /driver/me/bank` (masked account + passbook URL).
   Future<Either<Failure, DriverBankDetails>> getBankDetails();

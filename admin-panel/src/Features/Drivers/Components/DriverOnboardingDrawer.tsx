@@ -178,9 +178,11 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
   // 1 Bank Document Slot (Passbook)
   const isBankApproved =
     draftBankDecision?.status === 'APPROVED' ||
-    (!draftBankDecision && bankDocument?.status === 'APPROVED')
+    (!draftBankDecision &&
+      bankDocument?.status === 'APPROVED' &&
+      bankAccount?.verificationStatus === 'APPROVED')
 
-  const TOTAL_DOCUMENTS_COUNT = 7
+  const TOTAL_DOCUMENTS_COUNT = onboardingData?.compliance?.totalRequired ?? 7
   const approvedCount = approvedKycCount + (isBankApproved ? 1 : 0)
   const allApproved = approvedCount === TOTAL_DOCUMENTS_COUNT
   const canActivate = allApproved || approvedKycCount === 6
@@ -467,10 +469,10 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
             <div className="flex items-center justify-between text-xs mb-2">
               <span className="font-bold text-primary-dark flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-primary" />
-                KYC Verification Checklist
+                Onboarding Verification Checklist
               </span>
               <span className="font-bold text-primary">
-                {approvedCount} of 7 Documents Approved
+                {approvedCount} of {TOTAL_DOCUMENTS_COUNT} Documents Approved
               </span>
             </div>
             <div className="w-full bg-purple-200/50 h-2 rounded-full overflow-hidden">

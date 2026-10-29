@@ -237,3 +237,10 @@ real PostgreSQL instance have not been verified by these suites.
 - Service: `src/modules/admin-drivers/services/admin-drivers.service.ts`
 - Repository: `src/modules/admin-drivers/repositories/admin-drivers.repository.ts`
 - Models: `prisma/schema.prisma`
+
+## Proposed unified ledger
+
+For the proposed cross-application ledger covering trip earnings, payouts,
+company settlements, reimbursements, and adjustments, see
+[Unified financial ledger architecture](financial-ledger-architecture.md).
+That document distinguishes planned ledger work from the existing settlement API.

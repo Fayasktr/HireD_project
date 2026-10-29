@@ -52,7 +52,7 @@ export function LiveTelemetryMetricsCards({
   ]
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+    <div className="grid grid-cols-2 min-[576px]:grid-cols-4 gap-3.5">
       {cards.map((c) => {
         const Icon = c.icon
         const isClickable = Boolean(c.onClick)

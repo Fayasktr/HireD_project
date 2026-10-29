@@ -113,7 +113,7 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
   return (
     <div className="space-y-6">
       {/* 1. Header & Summary Overview Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 min-[576px]:grid-cols-4 gap-3.5">
         {/* Pending Review Card */}
         <div className="p-3.5 rounded-xl bg-surface border border-border shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">

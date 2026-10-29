@@ -9,11 +9,11 @@ export const TELEMETRY_QUERY_KEYS = {
   concerns: (params?: ConcernsQueryParams) => ['telemetry', 'concerns', params] as const,
 }
 
-export function useLiveTrips(params?: LiveTripsQueryParams, pollIntervalMs = 15000) {
+export function useLiveTrips(params?: LiveTripsQueryParams) {
   return useQuery({
     queryKey: TELEMETRY_QUERY_KEYS.liveTrips(params),
     queryFn: () => telemetryApi.getLiveTrips(params),
-    refetchInterval: import.meta.env.MODE === 'test' ? false : pollIntervalMs,
+    refetchInterval: false,
     staleTime: 5000,
   })
 }
@@ -27,11 +27,11 @@ export function useLiveTripDetail(id: string | null) {
   })
 }
 
-export function useDriverConcerns(params?: ConcernsQueryParams, pollIntervalMs = 15000) {
+export function useDriverConcerns(params?: ConcernsQueryParams) {
   return useQuery({
     queryKey: TELEMETRY_QUERY_KEYS.concerns(params),
     queryFn: () => telemetryApi.getConcerns(params),
-    refetchInterval: import.meta.env.MODE === 'test' ? false : pollIntervalMs,
+    refetchInterval: false,
     staleTime: 5000,
   })
 }

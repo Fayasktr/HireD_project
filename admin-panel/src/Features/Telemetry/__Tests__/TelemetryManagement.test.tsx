@@ -95,9 +95,17 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
 
     expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
 
-    // Click Critical Delay tab
+    // Open filter drawer
+    const filtersBtn = screen.getByRole('button', { name: /Filters/i })
+    await user.click(filtersBtn)
+
+    // Click Critical Delay option inside drawer
     const criticalTab = screen.getByRole('button', { name: /^Critical Delay$/i })
     await user.click(criticalTab)
+
+    // Apply filters
+    const applyBtn = screen.getByRole('button', { name: /Apply Filters/i })
+    await user.click(applyBtn)
 
     // Only critically delayed trip should be visible
     await waitFor(() => {
@@ -114,9 +122,17 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
 
     expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
 
-    // Filter by vehicle type dropdown
+    // Open filter drawer
+    const filtersBtn = screen.getByRole('button', { name: /Filters/i })
+    await user.click(filtersBtn)
+
+    // Filter by vehicle type dropdown inside drawer
     const select = screen.getByRole('combobox')
     await user.selectOptions(select, 'van')
+
+    // Apply filters
+    const applyBtn = screen.getByRole('button', { name: /Apply Filters/i })
+    await user.click(applyBtn)
 
     // Should show Force Urbania Van (TRP-20261022-0045)
     await waitFor(() => {

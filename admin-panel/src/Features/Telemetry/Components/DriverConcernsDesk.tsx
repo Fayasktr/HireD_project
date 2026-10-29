@@ -31,14 +31,14 @@ interface DriverConcernsDeskProps {
   onRefresh?: () => void
 }
 
-export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = () => {
+export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefresh }) => {
   const [selectedType, setSelectedType] = useState<'ALL' | ConcernType>('ALL')
   const [selectedStatus, setSelectedStatus] = useState<'ALL' | ConcernStatus>('PENDING_REVIEW')
   const [search, setSearch] = useState('')
 
   const [activeConcernToReject, setActiveConcernToReject] = useState<DriverConcernItem | null>(null)
 
-  const { data, isLoading } = useDriverConcerns({
+  const { data, isLoading, isFetching, refetch } = useDriverConcerns({
     type: selectedType,
     status: selectedStatus,
     search: search.trim() || undefined,
@@ -186,18 +186,32 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = () => {
             </button>
           </div>
 
-          {/* Right: Search */}
-          <div className="flex items-center gap-2.5">
+          {/* Right: Search & Refresh */}
+          <div className="flex items-center gap-2">
             <div className="relative flex-1 sm:w-64">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search trip, driver, vehicle..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full text-xs pl-9 pr-3 py-1.5 rounded-xl border border-border bg-page text-text focus:outline-none focus:ring-1 focus:ring-primary"
+                className="w-full text-xs pl-9 pr-3 py-2 rounded-xl border border-border bg-page text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
               />
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                refetch()
+                onRefresh?.()
+              }}
+              disabled={isFetching || isLoading}
+              className="flex items-center justify-center h-8.5 w-8.5 rounded-xl border border-border bg-surface hover:bg-page active:bg-surface-muted transition-colors cursor-pointer shrink-0 shadow-2xs disabled:opacity-50"
+              aria-label="Refresh concerns data"
+              title="Refresh"
+            >
+              <RotateCw className={`w-3.5 h-3.5 text-text-muted hover:text-text transition-colors ${isFetching ? 'animate-spin' : ''}`} />
+            </button>
           </div>
         </div>
 

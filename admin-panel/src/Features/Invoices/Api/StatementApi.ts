@@ -18,7 +18,7 @@ import type {
 } from '../Types'
 
 export function resetLocalStatements(): void {
-  // Retained for test setup compatibility
+  // Retained for test compatibility
 }
 
 /**
@@ -49,7 +49,6 @@ export function mapWorkflowTabToApiStatus(
     case 'PAID':
       return 'PAID'
     case 'REJECTED':
-      // As defined in the specification: rejected statements are stored in DRAFT
       return 'DRAFT'
     default:
       return undefined
@@ -60,14 +59,14 @@ export function calculateSummary(statements: Statement[]): StatementsSummary {
   const verifiedOrPublished = statements.filter(
     (s) => s.status === 'VERIFIED' || s.status === 'PUBLISHED' || s.status === 'PAID' || s.status === 'SETTLED'
   )
-  const totalBilled = verifiedOrPublished.reduce((acc, s) => acc + s.totalTripAmount, 0)
+  const totalBilled = verifiedOrPublished.reduce((acc, s) => acc + (Number(s.totalTripAmount) || 0), 0)
   const rejectedStatements = statements.filter(
     (s) => s.status === 'REJECTED' || (s.status === 'DRAFT' && Boolean(s.rejectionReason))
   )
   const settledStatements = statements.filter(
     (s) => s.status === 'PAID' || s.status === 'SETTLED'
   )
-  const settledAmount = settledStatements.reduce((acc, s) => acc + (s.amountPaid || s.totalTripAmount), 0)
+  const settledAmount = settledStatements.reduce((acc, s) => acc + (Number(s.amountPaid) || Number(s.totalTripAmount) || 0), 0)
 
   return {
     totalBilledAmount: totalBilled,

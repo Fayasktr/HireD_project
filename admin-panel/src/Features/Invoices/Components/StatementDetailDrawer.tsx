@@ -72,13 +72,8 @@ export function StatementDetailDrawer({
     }
   }
 
-  const handleExportPdf = async () => {
-    try {
-      const blob = await statementApi.downloadStatementExport(statement.id, 'pdf')
-      triggerDownload(blob, `invoice_${statement.statementNumber}.pdf`, 'application/pdf')
-    } catch {
-      printOrDownloadInvoicePdf(statement, statement.lineItems || [])
-    }
+  const handleExportPdf = () => {
+    printOrDownloadInvoicePdf(statement, statement.lineItems || [])
   }
 
   const handleExportExcel = async () => {

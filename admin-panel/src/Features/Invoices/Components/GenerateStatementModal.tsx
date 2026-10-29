@@ -10,15 +10,10 @@ interface GenerateStatementModalProps {
   companies?: { id: string; name: string }[]
 }
 
-const DEFAULT_COMPANIES = [
-  { id: '20550156-5036-45cc-a82e-9230a961ecc3', name: 'BlueDart Express Logistics' },
-  { id: '652324af-9fb2-42da-aafc-cfd4a9e40aed', name: 'Apex Freight Logistics Ltd' },
-]
-
 export function GenerateStatementModal({
   isOpen,
   onClose,
-  companies = DEFAULT_COMPANIES,
+  companies = [],
 }: GenerateStatementModalProps) {
   const currentMonthStr = new Date().toISOString().slice(0, 7) // YYYY-MM
   const [companyId, setCompanyId] = useState(companies[0]?.id || '')
@@ -105,11 +100,15 @@ export function GenerateStatementModal({
                 fieldErrors.companyId ? 'border-danger' : 'border-border'
               }`}
             >
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
+              {companies.length === 0 ? (
+                <option value="" disabled>No partner companies available</option>
+              ) : (
+                companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))
+              )}
             </select>
           </div>
         </div>

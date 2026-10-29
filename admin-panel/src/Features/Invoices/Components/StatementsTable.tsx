@@ -78,27 +78,27 @@ export function StatementsTable({
     {
       label: 'Pending My Verification',
       value: 'PENDING_MY_VERIFICATION',
-      count: summary?.pendingMyVerificationCount ?? 8,
+      count: summary?.pendingMyVerificationCount ?? 0,
     },
     {
       label: 'Pending 2nd Verification',
       value: 'PENDING_2ND_VERIFICATION',
-      count: summary?.pendingSecondVerificationCount ?? 6,
+      count: summary?.pendingSecondVerificationCount ?? 0,
     },
     {
       label: 'Approved for Settlement',
       value: 'APPROVED_FOR_SETTLEMENT',
-      count: summary?.approvedForSettlementCount ?? 8,
+      count: summary?.approvedForSettlementCount ?? 0,
     },
     {
       label: 'Settled',
       value: 'SETTLED',
-      count: summary?.settledCount ?? 12,
+      count: summary?.settledCount ?? 0,
     },
     {
       label: 'Rejected',
       value: 'REJECTED',
-      count: summary?.rejectedCount ?? 2,
+      count: summary?.rejectedCount ?? 0,
     },
   ]
 

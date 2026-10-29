@@ -476,10 +476,21 @@ export function printOrDownloadInvoicePdf(statement: Statement, lineItems: State
           HireD Logistics Platform &bull; Dual-Admin Verified Enterprise Invoicing &bull; Generated on ${new Date().toLocaleDateString('en-IN')}
         </div>
       </div>
+      <script>
+        window.addEventListener('load', function() {
+          setTimeout(function() {
+            window.print();
+          }, 150);
+        });
+      </script>
     </body>
     </html>
   `
 
   printWindow.document.write(html)
   printWindow.document.close()
+  printWindow.focus()
+  setTimeout(() => {
+    printWindow.print()
+  }, 250)
 }

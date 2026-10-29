@@ -6,7 +6,15 @@
  * ==============================================================================
  */
 
-import { PrismaClient, Prisma, ConcernType, ConcernStatus } from '@prisma/client';
+import {
+  PrismaClient,
+  Prisma,
+  ConcernType,
+  ConcernStatus,
+  TripStatus,
+  TripOutcome,
+  OrderStatus,
+} from '@prisma/client';
 import {
   IAdminConcernsRepository,
   AdminConcernsQueryDto,
@@ -212,16 +220,50 @@ export class PrismaAdminConcernsRepository implements IAdminConcernsRepository {
   }
 
   public async approveConcern(id: string, remark?: string): Promise<AdminConcernItemDto> {
-    const updated = await this.prisma.concern.update({
-      where: { id },
-      data: {
-        status: ConcernStatus.APPROVED,
-        ...(remark !== undefined ? { remark } : {}),
-      },
-      include: concernInclude,
-    });
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.concern.findUnique({
+        where: { id },
+        include: {
+          trip: {
+            select: {
+              id: true,
+              orderId: true,
+            },
+          },
+        },
+      });
 
-    return this.mapRowToDto(updated);
+      const updated = await tx.concern.update({
+        where: { id },
+        data: {
+          status: ConcernStatus.APPROVED,
+          ...(remark !== undefined ? { remark } : {}),
+        },
+        include: concernInclude,
+      });
+
+      // If Emergency Incident, close the trip and mark associated order completed
+      if (existing?.type === ConcernType.EMERGENCY && existing.tripId) {
+        await tx.trip.update({
+          where: { id: existing.tripId },
+          data: {
+            status: TripStatus.CLOSED,
+            outcome: TripOutcome.CLOSED_BY_ADMIN,
+          },
+        });
+
+        if (existing.trip?.orderId) {
+          await tx.order.update({
+            where: { id: existing.trip.orderId },
+            data: {
+              status: OrderStatus.COMPLETED,
+            },
+          });
+        }
+      }
+
+      return this.mapRowToDto(updated);
+    });
   }
 
   public async rejectConcern(id: string, reason: string): Promise<AdminConcernItemDto> {

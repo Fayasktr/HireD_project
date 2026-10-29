@@ -105,13 +105,15 @@ export const DriverConcernsFilterDrawer: React.FC<DriverConcernsFilterDrawerProp
 }) => {
   const [draftType, setDraftType] = useState<'ALL' | ConcernType>(filters.concernType)
   const [draftStatus, setDraftStatus] = useState<'ALL' | ConcernStatus>(filters.decisionStatus)
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen)
 
-  useEffect(() => {
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen)
     if (isOpen) {
       setDraftType(filters.concernType)
       setDraftStatus(filters.decisionStatus)
     }
-  }, [isOpen, filters])
+  }
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

@@ -13,6 +13,7 @@ import {
   ShieldAlert,
   RotateCw,
   Filter,
+  UserCheck,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { toast } from '@/Store/UseToastStore'
@@ -23,6 +24,9 @@ import {
   useRejectConcern,
 } from '../Hooks/UseTelemetryQueries'
 import { RejectConcernModal } from './RejectConcernModal'
+import { AcceptIncidentModal } from './AcceptIncidentModal'
+import { ApproveLeaveModal } from './ApproveLeaveModal'
+import { ReassignDriverConcernModal } from './ReassignDriverConcernModal'
 import {
   DriverConcernsFilterDrawer,
 } from './DriverConcernsFilterDrawer'
@@ -65,6 +69,9 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
     (selectedStatus !== 'ALL' ? 1 : 0)
 
   const [activeConcernToReject, setActiveConcernToReject] = useState<DriverConcernItem | null>(null)
+  const [activeConcernToAccept, setActiveConcernToAccept] = useState<DriverConcernItem | null>(null)
+  const [activeConcernToApproveLeave, setActiveConcernToApproveLeave] = useState<DriverConcernItem | null>(null)
+  const [activeConcernToReassign, setActiveConcernToReassign] = useState<DriverConcernItem | null>(null)
 
   const { data, isLoading, isFetching, refetch } = useDriverConcerns({
     type: selectedType,
@@ -88,26 +95,45 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
     hasPreviousPage: false,
   }
 
-  const handleApprove = async (concern: DriverConcernItem) => {
+  const handleConfirmAcceptIncident = async (concern: DriverConcernItem) => {
     try {
       await approveMutation.mutateAsync({
         id: concern.id,
         remark:
-          concern.type === 'EMERGENCY'
-            ? 'Emergency incident accepted and logged by operational dispatch.'
-            : 'Pre-trip leave request approved. Relief driver reassignment initiated.',
+          'Emergency incident accepted and logged by operational dispatch. Trip closed and order marked completed.',
       })
       toast.success(
-        `Concern for trip ${concern.tripCode} approved successfully.`
+        `Emergency incident for trip ${concern.tripCode} accepted. Trip closed and order completed.`
       )
+      setActiveConcernToAccept(null)
+      refetch()
     } catch {
-      toast.error('Could not approve concern. Please try again.')
+      toast.error('Could not accept emergency incident. Please try again.')
+    }
+  }
+
+  const handleConfirmApproveLeave = async (concern: DriverConcernItem) => {
+    try {
+      await approveMutation.mutateAsync({
+        id: concern.id,
+        remark:
+          'Pre-trip leave request approved. Relief driver reassignment initiated.',
+      })
+      toast.success(
+        `Pre-trip leave for trip ${concern.tripCode} approved. Please reassign the trip.`
+      )
+      setActiveConcernToApproveLeave(null)
+      refetch()
+    } catch {
+      toast.error('Could not approve leave request. Please try again.')
     }
   }
 
   const handleRejectConfirm = async (id: string, reason: string) => {
     await rejectMutation.mutateAsync({ id, reason })
     toast.success('Concern rejection reason recorded successfully.')
+    setActiveConcernToReject(null)
+    refetch()
   }
 
   return (
@@ -360,6 +386,7 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
         ) : (
           concerns.map((item) => {
             const isEmergency = item.type === 'EMERGENCY'
+            const isPreTrip = item.type === 'PRE_TRIP'
             const isPending = item.status === 'PENDING_REVIEW'
             const isApproved = item.status === 'APPROVED'
             const isRejected = item.status === 'REJECTED'
@@ -528,7 +555,7 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
                   </div>
                 )}
 
-                {/* 6. Action Buttons Bar (When status is PENDING_REVIEW) */}
+                {/* 6. Action Buttons Bar */}
                 {isPending && (
                   <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
                     <Button
@@ -536,7 +563,7 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
                       variant="secondary"
                       onClick={() => setActiveConcernToReject(item)}
                       disabled={rejectMutation.isPending || approveMutation.isPending}
-                      className="h-8 px-3.5 text-xs font-semibold text-rose-600 border-rose-500/30 hover:bg-rose-500/10 gap-1.5"
+                      className="h-8 px-3.5 text-xs font-semibold text-rose-600 border-rose-500/30 hover:bg-rose-500/10 gap-1.5 cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                       <span>Reject</span>
@@ -544,14 +571,31 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
 
                     <Button
                       type="button"
-                      onClick={() => handleApprove(item)}
+                      onClick={() =>
+                        isEmergency
+                          ? setActiveConcernToAccept(item)
+                          : setActiveConcernToApproveLeave(item)
+                      }
                       disabled={approveMutation.isPending || rejectMutation.isPending}
-                      className="h-8 px-4 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 shadow-xs"
+                      className="h-8 px-4 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 shadow-xs cursor-pointer"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>
                         {isEmergency ? 'Accept Incident' : 'Approve Leave'}
                       </span>
+                    </Button>
+                  </div>
+                )}
+
+                {isApproved && isPreTrip && (
+                  <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
+                    <Button
+                      type="button"
+                      onClick={() => setActiveConcernToReassign(item)}
+                      className="h-8 px-4 text-xs font-semibold bg-primary hover:bg-primary/90 text-white gap-1.5 shadow-xs cursor-pointer"
+                    >
+                      <UserCheck className="w-3.5 h-3.5" />
+                      <span>Reassign a Driver</span>
                     </Button>
                   </div>
                 )}
@@ -630,6 +674,32 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
         onClose={() => setActiveConcernToReject(null)}
         onConfirm={handleRejectConfirm}
         isSubmitting={rejectMutation.isPending}
+      />
+
+      {/* Accept Emergency Incident Modal */}
+      <AcceptIncidentModal
+        concern={activeConcernToAccept}
+        isOpen={Boolean(activeConcernToAccept)}
+        onClose={() => setActiveConcernToAccept(null)}
+        onConfirm={handleConfirmAcceptIncident}
+        isSubmitting={approveMutation.isPending}
+      />
+
+      {/* Approve Leave Modal */}
+      <ApproveLeaveModal
+        concern={activeConcernToApproveLeave}
+        isOpen={Boolean(activeConcernToApproveLeave)}
+        onClose={() => setActiveConcernToApproveLeave(null)}
+        onConfirm={handleConfirmApproveLeave}
+        isSubmitting={approveMutation.isPending}
+      />
+
+      {/* Reassign Driver Modal */}
+      <ReassignDriverConcernModal
+        concern={activeConcernToReassign}
+        isOpen={Boolean(activeConcernToReassign)}
+        onClose={() => setActiveConcernToReassign(null)}
+        onSuccess={() => refetch()}
       />
     </div>
   )

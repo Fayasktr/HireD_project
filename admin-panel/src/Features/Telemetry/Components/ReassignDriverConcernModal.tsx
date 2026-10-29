@@ -14,10 +14,11 @@ import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Textarea } from '@/Components/Ui/Textarea'
 import { useDrivers } from '@/Features/Drivers/Hooks/UseDriverQueries'
-import { useReassignTrip } from '@/Features/Trips/Hooks/UseTripQueries'
+import { useReassignTrip, useTripsList } from '@/Features/Trips/Hooks/UseTripQueries'
 import { isVehicleTypeMatching } from '@/Features/Trips/Utils/DriverEligibility'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
+import type { Trip } from '@/Features/Trips/Types'
 import type { DriverConcernItem } from '../Types'
 
 interface ReassignDriverConcernModalProps {
@@ -45,7 +46,10 @@ export const ReassignDriverConcernModal: React.FC<ReassignDriverConcernModalProp
     { enabled: isOpen && Boolean(concern) }
   )
 
+  const { data: tripsData } = useTripsList({ limit: 100 })
+
   const allDrivers = useMemo(() => driversData?.items || [], [driversData?.items])
+  const activeTrips: Trip[] = useMemo(() => tripsData?.data || [], [tripsData?.data])
 
   // Extract scheduled date YYYY-MM-DD
   const scheduledDateStr = useMemo(() => {
@@ -69,8 +73,15 @@ export const ReassignDriverConcernModal: React.FC<ReassignDriverConcernModalProp
         return false
       }
 
-      // Exclude the currently assigned driver
+      // Exclude the driver who reported the concern
       if (driver.id === concern.driver.id || driver.driverCode === concern.driver.driverCode) {
+        ineligible++
+        return false
+      }
+
+      // Exclude the trip's currently assigned driver
+      const tripInList = activeTrips.find((t) => t.id === concern.tripId)
+      if (tripInList && tripInList.driverId === driver.id) {
         ineligible++
         return false
       }
@@ -95,6 +106,25 @@ export const ReassignDriverConcernModal: React.FC<ReassignDriverConcernModalProp
         return false
       }
 
+      // Buffer check: Conflict with trips scheduled within +/- 3 hours
+      if (concern.route?.scheduledAt) {
+        const concernTimeMs = new Date(concern.route.scheduledAt).getTime()
+        const THREE_HOURS_MS = 3 * 60 * 60 * 1000
+        const hasTripConflict = activeTrips.some((t) => {
+          if (t.id === concern.tripId) return false
+          if (t.driverId !== driver.id) return false
+          if (t.status !== 'ASSIGNED' && t.status !== 'STARTED') return false
+          const tripTime = t.scheduledDatetime
+          if (!tripTime) return false
+          const tTimeMs = new Date(tripTime).getTime()
+          return Math.abs(tTimeMs - concernTimeMs) <= THREE_HOURS_MS
+        })
+        if (hasTripConflict) {
+          ineligible++
+          return false
+        }
+      }
+
       return true
     })
 
@@ -106,7 +136,7 @@ export const ReassignDriverConcernModal: React.FC<ReassignDriverConcernModalProp
     })
 
     return { availableDrivers: available, ineligibleCount: ineligible }
-  }, [allDrivers, concern, scheduledDateStr])
+  }, [allDrivers, activeTrips, concern, scheduledDateStr])
 
   if (!concern) return null
 
@@ -150,7 +180,7 @@ export const ReassignDriverConcernModal: React.FC<ReassignDriverConcernModalProp
       })
 
       toast.success(
-        `Driver ${selectedDriver?.fullName || 'Replacement Driver'} successfully reassigned to trip ${concern.tripCode}.`
+        `Driver ${selectedDriver?.fullName || 'Replacement Driver'} successfully reassigned to trip ${concern.tripCode}. Concern marked completed.`
       )
       onSuccess?.()
       onClose()

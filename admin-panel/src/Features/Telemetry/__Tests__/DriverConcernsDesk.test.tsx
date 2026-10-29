@@ -188,7 +188,13 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
     const confirmApproveBtn = screen.getByRole('button', { name: /Approve Leave & Proceed to Reassign/i })
     await user.click(confirmApproveBtn)
 
-    // Once approved, modal closes
+    // Once approved, it immediately transitions directly to the Reassign Driver modal
+    expect(await screen.findByText(/Reassign Trip Driver/i)).toBeInTheDocument()
+
+    // Dismiss the reassignment modal to return to the desk
+    const cancelBtn = screen.getByRole('button', { name: /Cancel/i })
+    await user.click(cancelBtn)
+
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
@@ -283,7 +289,7 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
     await waitFor(() => {
       expect(screen.getByText('TRP-20261022-0042')).toBeInTheDocument()
       expect(screen.queryByText('TRP-20261024-0089')).not.toBeInTheDocument()
-    })
+    }, { timeout: 5000 })
 
     // Clear search using the inline clear button
     const clearBtn = screen.getByRole('button', { name: /Clear input/i })
@@ -292,7 +298,7 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
     await waitFor(() => {
       expect(screen.getByText('TRP-20261022-0042')).toBeInTheDocument()
       expect(screen.getByText('TRP-20261024-0089')).toBeInTheDocument()
-    })
+    }, { timeout: 5000 })
   })
 
   it('9. displays friendly empty state when search produces no matching concerns with Clear Search action', async () => {

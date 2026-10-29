@@ -1008,6 +1008,19 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
     });
 
     const driverFlat = flattenDriverIdentity(updated.driver)!;
+
+    // Update any pending/approved concerns for this trip: mark them CLOSED_BY_ADMIN with reassignment note
+    await this.prisma.concern.updateMany({
+      where: {
+        tripId: targetTripId,
+        status: { in: ['PENDING_REVIEW', 'APPROVED'] },
+      },
+      data: {
+        status: 'CLOSED_BY_ADMIN',
+        remark: `Relief driver reassigned: ${driverFlat.fullName} (${driverFlat.driverCode}). Reason: ${input.auditNote}`,
+      },
+    });
+
     return {
       trip: this.toTripDomain(updated),
       newDriver: {

@@ -187,7 +187,9 @@ export class PrismaAdminConcernsRepository implements IAdminConcernsRepository {
         this.prisma.concern.count({ where: { status: ConcernStatus.PENDING_REVIEW } }),
         this.prisma.concern.count({ where: { type: ConcernType.EMERGENCY } }),
         this.prisma.concern.count({ where: { type: ConcernType.PRE_TRIP } }),
-        this.prisma.concern.count({ where: { status: ConcernStatus.APPROVED } }),
+        this.prisma.concern.count({
+          where: { status: { in: [ConcernStatus.APPROVED, ConcernStatus.CLOSED_BY_ADMIN] } },
+        }),
         this.prisma.concern.count({ where: { status: ConcernStatus.REJECTED } }),
       ]);
 

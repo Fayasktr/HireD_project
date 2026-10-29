@@ -1255,6 +1255,13 @@ export const handlers = [
         updatedAt: new Date().toISOString(),
       }
     }
+    // Sync related driver concerns to CLOSED_BY_ADMIN
+    inMemoryConcerns.forEach((concern) => {
+      if (concern.tripId === params.id) {
+        concern.status = 'CLOSED_BY_ADMIN'
+        concern.remark = `Relief driver reassigned: Replacement Driver (DRV-102). Reassignment completed by operations.`
+      }
+    })
     return HttpResponse.json({
       status: 'success',
       data: {

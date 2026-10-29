@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   XCircle,
   Layers,
+  UserCheck,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import type { ConcernType, ConcernStatus, ConcernsSummary } from '../Types'
@@ -92,6 +93,13 @@ const STATUS_OPTIONS: Array<{
     desc: 'Declined with mandatory operational reason',
     icon: XCircle,
     color: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+  },
+  {
+    id: 'CLOSED_BY_ADMIN',
+    label: 'Closed / Reassigned',
+    desc: 'Relief driver reassigned or trip closed by operations',
+    icon: UserCheck,
+    color: 'text-purple-500 bg-purple-500/10 border-purple-500/20',
   },
 ]
 

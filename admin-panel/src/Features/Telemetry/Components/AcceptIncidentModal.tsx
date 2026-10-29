@@ -115,3 +115,4 @@ export const AcceptIncidentModal: React.FC<AcceptIncidentModalProps> = ({
     </Modal>
   )
 }
+

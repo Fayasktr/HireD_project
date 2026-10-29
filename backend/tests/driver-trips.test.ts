@@ -750,6 +750,7 @@ describe('Close trip', () => {
       tripId: assignedTrip.id,
       driverId: assignedTrip.driverId,
       otp: otpDto.otp,
+      confirmZeroExpenses: false,
       selfiePath,
       completedAt: serverTime,
       location: otpDto.location,
@@ -778,7 +779,7 @@ describe('Close trip', () => {
   });
 
   it('uses an atomic ongoing-trip update with the supplied OTP', async () => {
-    const findFirst = vi.fn().mockResolvedValue({ id: assignedTrip.id, orderId: null, commercial: null, order: { fare: { amount: '100.01' }, company: { driverSplitPercent: '70', companySplitPercent: '30' } } });
+    const findFirst = vi.fn().mockResolvedValue({ id: assignedTrip.id, expenses: [{ id: 'expense' }], orderId: null, commercial: null, order: { fare: { amount: '100.01' }, company: { driverSplitPercent: '70', companySplitPercent: '30' } } });
     const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const createMany = vi.fn().mockResolvedValue({ count: 1 });
     const findUnique = vi.fn().mockImplementation(async () => ({ requestHash: createMany.mock.calls[0][0].data[0].requestHash }));
@@ -808,8 +809,9 @@ describe('Close trip', () => {
           closeSelfiePath: selfiePath,
         },
       },
-      select: { id: true, orderId: true, commercial: true, order: { select: { fare: { select: { amount: true } }, company: { select: { driverSplitPercent: true, companySplitPercent: true } } } } },
+      select: { id: true, orderId: true, commercial: true, expenses: { select: { id: true }, take: 1 }, order: { select: { fare: { select: { amount: true } }, company: { select: { driverSplitPercent: true, companySplitPercent: true } } } } },
     });
+    expect(updateMany.mock.calls[0][0].where.expenses).toEqual({ some: {} });
     expect(createMany.mock.calls[0][0].data[0]).toMatchObject({ partyId: assignedTrip.driverId, amount: '70.01', category: 'TRIP_EARNING', referenceId: assignedTrip.id });
     expect(update).toHaveBeenCalledWith({
       where: { id: assignedTrip.id },
@@ -855,7 +857,7 @@ describe('Close trip', () => {
     const createMany = vi.fn();
     const repository = new PrismaDriverTripsRepository({
       $transaction: async (operation: any) => operation({
-        trip: { findFirst: vi.fn().mockResolvedValue({ id: assignedTrip.id }), updateMany: vi.fn().mockResolvedValue({ count: 0 }), update },
+        trip: { findFirst: vi.fn().mockResolvedValue({ id: assignedTrip.id, expenses: [{ id: 'expense' }] }), updateMany: vi.fn().mockResolvedValue({ count: 0 }), update },
         financialTransaction: { createMany },
       }),
     } as any);
@@ -868,8 +870,26 @@ describe('Close trip', () => {
     expect(createMany).not.toHaveBeenCalled();
   });
 
+  it('requires explicit zero-expense confirmation when no expenses exist', async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 0 });
+    const repository = new PrismaDriverTripsRepository({
+      $transaction: async (operation: any) => operation({
+        trip: { findFirst: vi.fn().mockResolvedValue({ id: assignedTrip.id, expenses: [] }), updateMany },
+      }),
+    } as any);
+    const input = {
+      tripId: assignedTrip.id, driverId: assignedTrip.driverId, otp: otpDto.otp, selfiePath,
+      completedAt: serverTime, outcome: 'COMPLETED' as const, closedBy: 'DRIVER' as const, payoutStatus: 'CREDITED' as const,
+    };
+    await expect(repository.closeOngoingTrip(input)).rejects.toMatchObject({ statusCode: 400 });
+    await expect(repository.closeOngoingTrip({ ...input, confirmZeroExpenses: false })).rejects.toMatchObject({ statusCode: 400 });
+    expect(updateMany).not.toHaveBeenCalled();
+    await expect(repository.closeOngoingTrip({ ...input, confirmZeroExpenses: true })).resolves.toBeNull();
+    expect(updateMany.mock.calls[0][0].where).not.toHaveProperty('expenses');
+  });
+
   it('synchronizes order status to COMPLETED when closing a trip with an orderId', async () => {
-    const findFirst = vi.fn().mockResolvedValue({ id: assignedTrip.id, orderId: 'order-123-uuid', commercial: null, order: null });
+    const findFirst = vi.fn().mockResolvedValue({ id: assignedTrip.id, expenses: [{ id: 'expense' }], orderId: 'order-123-uuid', commercial: null, order: null });
     const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const update = vi.fn().mockResolvedValue(toPrismaTrip({
       ...ongoingTrip,
@@ -993,6 +1013,8 @@ describe('Close trip', () => {
   });
 
   it('validates the separate end-selfie and OTP requests, then returns the closed trip response', async () => {
+    expect(() => parseCloseTripRequest(assignedTrip.id, { otp: '482193', confirmZeroExpenses: 'true' })).toThrowError();
+    expect(parseCloseTripRequest(assignedTrip.id, { otp: '482193', confirmZeroExpenses: true }).dto.confirmZeroExpenses).toBe(true);
     expect(() => parseCloseTripRequest(assignedTrip.id, { otp: '48219' })).toThrowError();
     expect(() => parseCloseTripRequest(assignedTrip.id, { selfiePath, otp: '482193' })).toThrowError();
     expect(() => parseCloseTripRequest(assignedTrip.id, {

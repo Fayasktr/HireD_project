@@ -44,6 +44,7 @@ export interface StartTripDto {
 
 export interface CloseTripDto {
   otp: string;
+  confirmZeroExpenses?: boolean;
   location?: Coordinates | null;
 }
 

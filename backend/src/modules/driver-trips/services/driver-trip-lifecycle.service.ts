@@ -63,6 +63,7 @@ export class DriverTripLifecycleService {
       tripId,
       driverId,
       otp: dto.otp,
+      confirmZeroExpenses: dto.confirmZeroExpenses === true,
       selfiePath: trip.closeSelfiePath,
       completedAt,
       location: dto.location,

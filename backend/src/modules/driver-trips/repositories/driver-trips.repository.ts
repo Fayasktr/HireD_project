@@ -1,7 +1,7 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { postTripEarning } from '../../financial-ledger/repositories/ledger-posting.repository.js';
 import { CreateDriverConcernDto, DriverConcern, DriverConcernReason, RaiseTripConcernDto, TripConcernReason, TripHistoryQuery } from '../types/driver-trips.types.js';
-import { ConflictError } from '../../../shared/errors/app.error.js';
+import { BadRequestError, ConflictError } from '../../../shared/errors/app.error.js';
 
 type DecimalLike = number | string | { toString(): string };
 
@@ -74,6 +74,7 @@ export interface CloseOngoingTripInput {
   tripId: string;
   driverId: string;
   otp: string;
+  confirmZeroExpenses?: boolean;
   selfiePath: string;
   completedAt: Date;
   location?: { latitude: number; longitude: number } | null;
@@ -360,12 +361,15 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
             closeSelfiePath: input.selfiePath,
           },
         },
-        select: { id: true, orderId: true, commercial: true, order: { select: { fare: { select: { amount: true } }, company: { select: { driverSplitPercent: true, companySplitPercent: true } } } } },
+        select: { id: true, orderId: true, commercial: true, expenses: { select: { id: true }, take: 1 }, order: { select: { fare: { select: { amount: true } }, company: { select: { driverSplitPercent: true, companySplitPercent: true } } } } },
       });
       if (!trip) return null;
+      if (!input.confirmZeroExpenses && trip.expenses.length === 0) {
+        throw new BadRequestError('Add trip expenses or confirm there are no expenses before closing the trip');
+      }
 
       const claimed = await tx.trip.updateMany({
-        where: { id: trip.id, driverId: input.driverId, status: 'ONGOING', execution: { dropOtp: input.otp, closeSelfiePath: input.selfiePath } },
+        where: { id: trip.id, driverId: input.driverId, status: 'ONGOING', execution: { dropOtp: input.otp, closeSelfiePath: input.selfiePath }, ...(!input.confirmZeroExpenses ? { expenses: { some: {} } } : {}) },
         data: { status: 'CLOSED' },
       });
       if (claimed.count !== 1) return null;

@@ -66,6 +66,13 @@ const STATUS_OPTIONS: Array<{
   color: string
 }> = [
   {
+    id: 'ALL',
+    label: 'All Statuses',
+    desc: 'Show all historical and active concerns',
+    icon: Layers,
+    color: 'text-text-muted bg-surface border-border',
+  },
+  {
     id: 'PENDING_REVIEW',
     label: 'Pending Review',
     desc: 'Awaiting operational action & dispatch decision',
@@ -85,13 +92,6 @@ const STATUS_OPTIONS: Array<{
     desc: 'Declined with mandatory operational reason',
     icon: XCircle,
     color: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
-  },
-  {
-    id: 'ALL',
-    label: 'All Statuses',
-    desc: 'Show all historical and active concerns',
-    icon: Layers,
-    color: 'text-text-muted bg-surface border-border',
   },
 ]
 

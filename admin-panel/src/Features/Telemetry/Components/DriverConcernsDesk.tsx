@@ -38,7 +38,7 @@ interface DriverConcernsDeskProps {
 
 export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefresh }) => {
   const [selectedType, setSelectedType] = useState<'ALL' | ConcernType>('ALL')
-  const [selectedStatus, setSelectedStatus] = useState<'ALL' | ConcernStatus>('PENDING_REVIEW')
+  const [selectedStatus, setSelectedStatus] = useState<'ALL' | ConcernStatus>('ALL')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const limit = 10

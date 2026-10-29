@@ -55,7 +55,7 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
     })
   })
 
-  it('1. navigates to Driver Concerns Desk and displays summary cards and pending concerns', async () => {
+  it('1. navigates to Driver Concerns Desk and displays summary cards and all concerns across all statuses initially', async () => {
     const { user } = renderApp('/trips/live')
 
     // Expect Live Tracking Desk heading
@@ -71,9 +71,15 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
     expect(screen.getByText('Resolved')).toBeInTheDocument()
     expect(screen.getAllByText('Pending Review').length).toBeGreaterThan(0)
 
-    // Verify presence of pending emergency and scheduled trip concerns
-    expect(screen.getByText('TRP-20261022-0042')).toBeInTheDocument()
-    expect(screen.getByText('TRP-20261024-0089')).toBeInTheDocument()
+    // Verify NO default active filter badge is applied (status should not default to Pending Review)
+    expect(screen.queryByText('ACTIVE FILTERS:')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Status: Pending Review/i)).not.toBeInTheDocument()
+
+    // Verify presence of all concerns across all statuses (pending, approved, rejected)
+    expect(screen.getByText('TRP-20261022-0042')).toBeInTheDocument() // PENDING emergency
+    expect(screen.getByText('TRP-20261024-0089')).toBeInTheDocument() // PENDING leave
+    expect(screen.getByText('TRP-20261021-0012')).toBeInTheDocument() // APPROVED leave
+    expect(screen.getByText('TRP-20261020-0062')).toBeInTheDocument() // REJECTED leave
   })
 
   it('2. renders emergency concerns with driver contact details and one-click call link', async () => {

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { httpClient } from '@/Lib/Http/Client'
 import { TELEMETRY_ENDPOINTS } from './Endpoints'
+import { formatConcernRemark } from '../Utils/FormatRemark'
 import type {
   LiveTripsResponse,
   LiveTripsQueryParams,
@@ -157,7 +158,7 @@ export function normalizeLiveTrip(raw: any): LiveTrip {
         reason: rawConcern.reason || raw.concernReason || 'DISTRESS_ALERT',
         description: rawConcern.description || raw.concernDescription || 'Driver reported incident en route',
         status: rawConcern.status || 'PENDING_REVIEW',
-        remark: rawConcern.remark || null,
+        remark: rawConcern.remark ? formatConcernRemark(rawConcern.remark) : null,
         raisedAt: rawConcern.raisedAt || rawConcern.createdAt || raw.concernRaisedAt || new Date().toISOString(),
       }
     }
@@ -271,7 +272,7 @@ export function normalizeConcernItem(raw: any): DriverConcernItem {
     reason: raw.reason || 'OTHER',
     description: String(raw.description || ''),
     status: raw.status || 'PENDING_REVIEW',
-    remark: raw.remark || null,
+    remark: raw.remark ? formatConcernRemark(raw.remark) : null,
     raisedAt: raw.raisedAt || raw.createdAt || new Date().toISOString(),
     latitude: raw.latitude !== null && raw.latitude !== undefined ? Number(raw.latitude) : null,
     longitude: raw.longitude !== null && raw.longitude !== undefined ? Number(raw.longitude) : null,

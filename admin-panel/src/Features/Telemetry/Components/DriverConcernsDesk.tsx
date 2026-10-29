@@ -14,6 +14,7 @@ import {
   RotateCw,
   Filter,
   UserCheck,
+  CheckCheck,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { toast } from '@/Store/UseToastStore'
@@ -27,6 +28,7 @@ import { RejectConcernModal } from './RejectConcernModal'
 import { AcceptIncidentModal } from './AcceptIncidentModal'
 import { ApproveLeaveModal } from './ApproveLeaveModal'
 import { ReassignDriverConcernModal } from './ReassignDriverConcernModal'
+import { formatConcernRemark } from '../Utils/FormatRemark'
 import {
   DriverConcernsFilterDrawer,
 } from './DriverConcernsFilterDrawer'
@@ -120,9 +122,11 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
           'Pre-trip leave request approved. Relief driver reassignment initiated.',
       })
       toast.success(
-        `Pre-trip leave for trip ${concern.tripCode} approved. Please reassign the trip.`
+        `Pre-trip leave for trip ${concern.tripCode} approved.`
       )
       setActiveConcernToApproveLeave(null)
+      // Automatically transition to driver reassignment modal
+      setActiveConcernToReassign(concern)
       refetch()
     } catch {
       toast.error('Could not approve leave request. Please try again.')
@@ -305,6 +309,8 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
                     ? 'Approved'
                     : selectedStatus === 'REJECTED'
                     ? 'Rejected'
+                    : selectedStatus === 'CLOSED_BY_ADMIN'
+                    ? 'Closed / Reassigned'
                     : selectedStatus}
                 </span>
                 <button
@@ -390,6 +396,7 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
             const isPending = item.status === 'PENDING_REVIEW'
             const isApproved = item.status === 'APPROVED'
             const isRejected = item.status === 'REJECTED'
+            const isClosed = item.status === 'CLOSED_BY_ADMIN'
 
             return (
               <div
@@ -446,6 +453,12 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/10 text-rose-700 border border-rose-500/30">
                         <X className="w-3.5 h-3.5" />
                         <span>Rejected</span>
+                      </span>
+                    )}
+                    {isClosed && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/30">
+                        <CheckCheck className="w-3.5 h-3.5" />
+                        <span>{isPreTrip ? 'Driver Reassigned' : 'Closed • Resolved'}</span>
                       </span>
                     )}
                   </div>
@@ -540,7 +553,7 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
                       <XCircle className="w-3.5 h-3.5 text-rose-600" />
                       <span>Rejection Reason / Operational Justification:</span>
                     </p>
-                    <p className="pl-5 text-text-muted">{item.remark}</p>
+                    <p className="pl-5 text-text-muted">{formatConcernRemark(item.remark)}</p>
                   </div>
                 )}
 
@@ -551,7 +564,18 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                       <span>Approval Note:</span>
                     </p>
-                    <p className="pl-5 text-text-muted">{item.remark}</p>
+                    <p className="pl-5 text-text-muted">{formatConcernRemark(item.remark)}</p>
+                  </div>
+                )}
+
+                {/* 5b. Reassignment & Resolution Note (if closed/reassigned and remark exists) */}
+                {isClosed && item.remark && (
+                  <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/30 text-xs text-purple-900 dark:text-purple-200 space-y-1">
+                    <p className="font-bold flex items-center gap-1.5 text-purple-700 dark:text-purple-300">
+                      <UserCheck className="w-3.5 h-3.5 text-purple-600" />
+                      <span>{isPreTrip ? 'Relief Driver Reassigned:' : 'Resolution & Closure Summary:'}</span>
+                    </p>
+                    <p className="pl-5 text-text-muted">{formatConcernRemark(item.remark)}</p>
                   </div>
                 )}
 
@@ -587,7 +611,7 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
                   </div>
                 )}
 
-                {isApproved && isPreTrip && (
+                {isApproved && isPreTrip && !isClosed && (
                   <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
                     <Button
                       type="button"

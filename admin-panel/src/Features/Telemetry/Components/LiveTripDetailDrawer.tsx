@@ -14,6 +14,7 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui'
+import { formatDelayTime } from '@/Lib/Utils'
 import { toast } from '@/Store/UseToastStore'
 import {
   useApproveConcern,
@@ -245,13 +246,13 @@ export function LiveTripDetailDrawer({
                 {isDelayed && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    <span>Delayed (+{telemetry.delayMinutes ?? 0}m)</span>
+                    <span>Delayed (+{formatDelayTime(telemetry.delayMinutes)})</span>
                   </span>
                 )}
                 {isCritical && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    <span>Critical (+{telemetry.delayMinutes ?? 0}m)</span>
+                    <span>Critical (+{formatDelayTime(telemetry.delayMinutes)})</span>
                   </span>
                 )}
               </div>

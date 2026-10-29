@@ -7,6 +7,7 @@ import {
   Eye,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui'
+import { formatDelayTime } from '@/Lib/Utils'
 import type { LiveTrip, LiveTripsPagination } from '../Types'
 
 interface LiveTelemetryTableProps {
@@ -139,14 +140,14 @@ export function LiveTelemetryTable({
                 {isDelayed && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
                     <AlertTriangle className="w-3 h-3 shrink-0" />
-                    <span>Delayed (+{telemetry.delayMinutes ?? 0}m)</span>
+                    <span>Delayed (+{formatDelayTime(telemetry.delayMinutes)})</span>
                   </span>
                 )}
 
                 {isCritical && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20">
                     <AlertTriangle className="w-3 h-3 shrink-0" />
-                    <span>Critical Delay (+{telemetry.delayMinutes ?? 0}m)</span>
+                    <span>Critical Delay (+{formatDelayTime(telemetry.delayMinutes)})</span>
                   </span>
                 )}
               </div>

@@ -119,7 +119,7 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
       expect(screen.queryByText('TRP-20261022-0056')).not.toBeInTheDocument()
     })
 
-    expect(screen.getByText(/Critical Delay \(\+60m\)/i)).toBeInTheDocument()
+    expect(screen.getByText(/Critical Delay \(\+1h\)/i)).toBeInTheDocument()
   })
 
   it('3. filters live fleet by vehicle category (van)', async () => {

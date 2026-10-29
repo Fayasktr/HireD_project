@@ -73,6 +73,12 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
     expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
     expect(screen.getByText('TRP-20261022-0045')).toBeInTheDocument()
     expect(screen.getByText('TRP-20261022-0051')).toBeInTheDocument()
+
+    // Verify sidebar active state: Concern Handling Desk is active, Trips Management is NOT active
+    const concernLink = screen.getAllByRole('link', { name: /Concern Handling Desk/i })[0]
+    const tripsLink = screen.getAllByRole('link', { name: /Trips Management/i })[0]
+    expect(concernLink).toHaveClass('active')
+    expect(tripsLink).not.toHaveClass('active')
     expect(screen.getByText('TRP-20261022-0056')).toBeInTheDocument()
 
     // Drivers & Clients

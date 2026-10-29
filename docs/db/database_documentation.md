@@ -169,11 +169,10 @@ Stores internal administrative users with credentials, roles, and active statuse
 * **Primary Key:** `id` (`UUID`)
 * **Key Columns:**
   * `email` (`VARCHAR(255)` UNIQUE): Unique admin login identifier.
-  * `password_hash` (`VARCHAR(255)`): Stored using Bcrypt (work factor 12) or Argon2id.
-  * `full_name` (`VARCHAR(150)`): Administrator's legal name.
+  * `password_hash` (`VARCHAR(255)`): Stored using Argon2id.
   * `phone` (`VARCHAR(30)`): Contact number.
-  * `role` (`admin_role_enum`): `'SUPER_ADMIN'`, `'DISPATCHER'`, `'FINANCE_ADMIN'`.
-  * `is_active` (`BOOLEAN` DEFAULT `TRUE`): Administrative disable toggle.
+  * `role` (`Role`): `'SUPER_ADMIN'` or `'ADMIN'`.
+  * `status` (`UserStatus`): Administrative lifecycle state; `ACTIVE` grants access and `DEACTIVATED` revokes it.
   * `created_at`, `updated_at` (`TIMESTAMPTZ NOT NULL DEFAULT NOW()`)
 
 #### 5.1.2 `companies`
@@ -220,7 +219,7 @@ Stores professional driver profiles, onboarding lifecycle status, real-time GPS 
 #### 5.1.4 Production Authentication Validation Pipeline & Rules
 1. **Driver Mobile Phone Standard:** Verified against Indian E.164 standard: `^\+91[6-9]\d{9}$`. Stored internationally formatted to prevent SMS gateway delivery drops.
 2. **SMS OTP Security:** 6-digit numeric OTP, 5-minute TTL, maximum 3 verification attempts before an automatic 15-minute lockout.
-3. **Admin & Corporate Credentials:** Validated against RFC 5322 regex. Passwords require minimum 10 characters, mixed case, numbers, and symbols, salted and hashed with **Bcrypt (work factor 12)**.
+3. **Admin & Corporate Credentials:** Validated against RFC 5322 regex. Passwords require minimum 10 characters, mixed case, numbers, and symbols, salted and hashed with **Argon2id**.
 4. **Access Tokens (JWT):** 15-minute lifespan containing `user_id`, `role`, and standard claims.
 5. **Token Family Reuse Detection:** Refresh tokens are single-use. When a refresh token is exchanged, it is replaced. If an already-used token is replayed, the backend revokes the entire token family (`family_id`), protecting against token theft attacks.
 6. **Device Token Management:** On driver logout, the `fcm_token` column is cleared to prevent private ride notifications from reaching shared phones.

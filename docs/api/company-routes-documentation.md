@@ -9,10 +9,12 @@
 
 ## 1. Architectural Overview & Design Decisions
 
-The HireD B2B Company domain is structured as an enterprise-grade, modular monolith subsystem decoupled into three distinct operational contexts:
-1. **Admin Company Management (`/api/v1/companies`)**: Platform administration layer responsible for onboarding corporate freight partners, negotiating revenue splits, adjusting operational status, and auditing accounts.
+The HireD B2B Company domain is structured as an enterprise-grade, modular monolith subsystem decoupled into five distinct operational contexts:
+1. **Admin Company Management (`/api/v1/admin/companies`)**: Platform administration layer responsible for onboarding corporate freight partners, negotiating revenue splits, adjusting operational status, and auditing accounts.
 2. **Company Self-Service Authentication (`/api/v1/company/auth`)**: Corporate partner portal layer responsible for identity verification, credential lifecycle, first-time account activation, session rotation, password reset flows, and FIDO2/WebAuthn biometric passkey authentication.
-3. **Company Trip Requests (`/api/v1/company/trip-requests`)**: Corporate self-service order portal for requesting dedicated point-to-point fleet trips, specifying pickup/drop addresses and coordinates, schedule dates, vehicle types, transmission, and electric vehicle preferences.
+3. **Company Trip Requests (`/api/v1/company/trip-requests`)**: Corporate self-service order portal for requesting a driver for a selected company vehicle, specifying pickup/drop addresses, coordinates, and schedule. The API derives vehicle type, transmission, and fuel details from `vehicleId`.
+4. **Company Vehicles (`/api/v1/company/vehicles`)**: Corporate self-service fleet registry for adding company-owned vehicles with validated make/model, registration number, category, transmission, and fuel type.
+5. **Company Dashboard (`/api/v1/company/badge-counts`)**: Corporate dashboard summary for fleet, pending-request, active-trip, and total-request counts.
 
 ### Core Architectural Patterns
 * **MVCS + Repository Pattern**: Controllers handle HTTP transport; Services encapsulate business rules, token issuance, and password hashing; Repositories isolate Prisma ORM persistence; Routes enforce fail-fast Zod validation.
@@ -39,7 +41,7 @@ backend/src/modules/
 │   ├── repositories/
 │   │   └── companies.repository.ts            # Prisma ORM persistence layer
 │   ├── routes/
-│   │   └── companies.routes.ts                # Express router mounted at /api/v1/companies
+│   │   └── companies.routes.ts                # Express router mounted at /api/v1/admin/companies
 │   ├── services/
 │   │   └── companies.service.ts               # Temporary credential generation & Brevo dispatch
 │   ├── types/
@@ -67,7 +69,7 @@ backend/src/modules/
 │   │   └── company-auth.validation.ts         # Zod schemas for login, setup, reset & passkeys
 │   └── index.ts                               # Public module facade & DI factory
 │
-└── company-trip-requests/                    # B2B Corporate Trip Requests (Orders)
+├── company-trip-requests/                    # B2B Corporate Trip Requests (Orders)
     ├── controllers/
     │   └── company-trip-requests.controller.ts # Trip request creation, detail & listing handlers
     ├── repositories/
@@ -80,6 +82,34 @@ backend/src/modules/
     │   └── company-trip-requests.types.ts      # Domain entities, DTOs & query filters
     ├── validations/
     │   └── company-trip-requests.validation.ts # Strict Zod schemas for coordinates, dates & flags
+    └── index.ts                               # Public module facade & DI factory
+│
+├── company-vehicles/                         # B2B Company Fleet Vehicles
+    ├── controllers/
+    │   └── company-vehicles.controller.ts     # Add vehicle HTTP handler
+    ├── repositories/
+    │   └── company-vehicles.repository.ts     # Prisma vehicle persistence
+    ├── routes/
+    │   └── company-vehicles.routes.ts         # Router mounted at /api/v1/company/vehicles
+    ├── services/
+    │   └── company-vehicles.service.ts        # Duplicate registration handling
+    ├── types/
+    │   └── company-vehicles.types.ts          # Vehicle DTOs and enum contracts
+    ├── validations/
+    │   └── company-vehicles.validation.ts     # Strict Zod vehicle payload validation
+    └── index.ts                               # Public module facade & DI factory
+│
+└── company-dashboard/                        # B2B Dashboard Badge Counts
+    ├── controllers/
+    │   └── company-dashboard.controller.ts    # Authenticated HTTP response mapping
+    ├── repositories/
+    │   └── company-dashboard.repository.ts    # Prisma count aggregation
+    ├── routes/
+    │   └── company-dashboard.routes.ts        # Router mounted at /api/v1/company/badge-counts
+    ├── services/
+    │   └── company-dashboard.service.ts       # Dashboard query orchestration
+    ├── types/
+    │   └── company-dashboard.types.ts         # Badge-count response contract
     └── index.ts                               # Public module facade & DI factory
 ```
 
@@ -152,14 +182,14 @@ backend/src/modules/
 
 ## 4. API Reference: Admin Company Management
 
-**Base Path:** `/api/v1/companies`  
-**Authorization:** Admin Authorization / Platform Operator  
+**Base Path:** `/api/v1/admin/companies`
+**Authorization:** `Authorization: Bearer <accessToken>` for an allowed admin role. See [Admin Authentication API](admin-auth.md).
 
 ### 4.1. Register / Provision B2B Company
 Creates a new corporate partner record, generates a temporary password, persists default commission splits, and dispatches a welcome email via Brevo.
 
 * **Method:** `POST`
-* **Path:** `/api/v1/companies`
+* **Path:** `/api/v1/admin/companies`
 * **Headers:** `Content-Type: application/json`
 * **Request Body:**
   ```json
@@ -223,7 +253,7 @@ Creates a new corporate partner record, generates a temporary password, persists
 Retrieves paginated company records with optional filtering by search terms and active status.
 
 * **Method:** `GET`
-* **Path:** `/api/v1/companies?page=1&limit=10&search=Apex&isActive=true`
+* **Path:** `/api/v1/admin/companies?page=1&limit=10&search=Apex&isActive=true`
 * **Query Parameters:**
   * `page` *(optional, integer, default 1)*: Page number.
   * `limit` *(optional, integer, default 10, max 100)*: Items per page.
@@ -263,11 +293,20 @@ Retrieves paginated company records with optional filtering by search terms and 
 
 ---
 
+### Company details overview
+
+* **Method:** `GET`
+* **Path:** `/api/v1/admin/companies/:id/details`
+* **Response:** `data.company` contains the company profile, billing/contact details, payout split, order status counts, total/average recorded trip amounts, and vehicle names/registration numbers.
+* **Documentation:** [Admin company details](admin-company-details.md) includes the full response example, calculation rules, and errors.
+
+---
+
 ### 4.3. Get Company by ID
 Fetches complete details for a specific company, including its active revenue split and passkey inventory.
 
 * **Method:** `GET`
-* **Path:** `/api/v1/companies/:id`
+* **Path:** `/api/v1/admin/companies/:id`
 * **Path Parameters:**
   * `id`: Valid UUIDv4 company identifier.
 * **Success Response (200 OK):**
@@ -307,7 +346,7 @@ Fetches complete details for a specific company, including its active revenue sp
 Allows partial updates to corporate metadata.
 
 * **Method:** `PATCH`
-* **Path:** `/api/v1/companies/:id`
+* **Path:** `/api/v1/admin/companies/:id`
 * **Request Body:**
   ```json
   {
@@ -341,7 +380,7 @@ Allows partial updates to corporate metadata.
 Suspends or reactivates partner access across the platform.
 
 * **Method:** `PATCH`
-* **Path:** `/api/v1/companies/:id/status`
+* **Path:** `/api/v1/admin/companies/:id/status`
 * **Request Body:**
   ```json
   {
@@ -369,7 +408,7 @@ Suspends or reactivates partner access across the platform.
 Closes current revenue split record and establishes a new effective split agreement.
 
 * **Method:** `PATCH`
-* **Path:** `/api/v1/companies/:id/splits`
+* **Path:** `/api/v1/admin/companies/:id/splits`
 * **Request Body:**
   ```json
   {
@@ -887,7 +926,7 @@ All transactional dispatches are routed through **Brevo REST API v3** (`https://
 
 ### Email Channels
 1. **Corporate Welcome Email (`sendCompanyWelcomeEmail`)**:
-   * Dispatched on `POST /api/v1/companies`.
+   * Dispatched on `POST /api/v1/admin/companies`.
    * Delivers corporate portal URL, registered login email, agreed revenue splits, and temporary CSPRNG password.
    * Prompts the recipient to sign in immediately and activate their account.
 2. **Password Recovery Email (`sendCompanyPasswordResetEmail`)**:
@@ -940,9 +979,8 @@ export async function createTripRequest(accessToken: string, payload: {
   dropLongitude: number;
   date: string;
   time: string;
-  vehicleType: string;
-  automatic: boolean;
-  isElectric: boolean;
+  vehicleId: string;
+  draft?: boolean;
   notes?: string;
 }) {
   const response = await apiClient.post('/company/trip-requests', payload, {
@@ -952,6 +990,49 @@ export async function createTripRequest(accessToken: string, payload: {
 }
 ```
 For complete endpoint and schema documentation, see [B2B Company Trip Requests API](./company-trip-requests.md).
+
+### 8.4. Registering a Company Vehicle
+
+To add a vehicle to the authenticated company's fleet:
+
+```typescript
+export async function createCompanyVehicle(accessToken: string, payload: {
+  makeAndModel: string;
+  registrationNumber: string;
+  transmission: 'automatic' | 'manual';
+  fuelType: 'diesel' | 'petrol' | 'electric' | 'cng';
+  vehicleType: 'sedan' | 'suv' | 'luxury' | 'hatchback' | 'van';
+  isAvailable: boolean;
+}) {
+  const response = await apiClient.post('/company/vehicles', payload, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  return response.data;
+}
+```
+
+For the endpoint contract, validation rules, and error responses, see [B2B Company Vehicles API](./company-vehicles.md).
+
+Use `GET /api/v1/company/vehicles?page=1&limit=20` to list the authenticated company's vehicles.
+It supports `isAvailable`, `vehicleType`, `transmission`, `fuelType`, and `search` filters.
+Use `PATCH /api/v1/company/vehicles/:id` for partial changes and `DELETE /api/v1/company/vehicles/:id`
+to soft-delete a vehicle.
+
+### 8.5. Loading Dashboard Badge Counts
+
+Use the company access token to load the current dashboard summary:
+
+```typescript
+export async function getCompanyBadgeCounts(accessToken: string) {
+  const response = await apiClient.get('/company/badge-counts', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  return response.data;
+}
+```
+
+For count semantics, response shape, and error handling, see
+[B2B Company Dashboard Badge Counts API](./company-dashboard.md).
 
 ---
 

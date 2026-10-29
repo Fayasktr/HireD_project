@@ -37,6 +37,14 @@ export interface SendCompanyPasswordResetEmailInput {
   expiresInMinutes?: number;
 }
 
+export interface SendOrderRejectionEmailInput {
+  toEmail: string;
+  toName: string;
+  companyName: string;
+  orderCode: string;
+  rejectionReason: string;
+}
+
 export interface SendEmailResult {
   success: boolean;
   messageId?: string;
@@ -47,6 +55,7 @@ export interface IEmailService {
   sendEmail(options: SendEmailOptions): Promise<SendEmailResult>;
   sendCompanyWelcomeEmail(input: SendCompanyWelcomeEmailInput): Promise<SendEmailResult>;
   sendCompanyPasswordResetEmail(input: SendCompanyPasswordResetEmailInput): Promise<SendEmailResult>;
+  sendOrderRejectionEmail(input: SendOrderRejectionEmailInput): Promise<SendEmailResult>;
 }
 
 export class EmailUtil implements IEmailService {
@@ -58,7 +67,8 @@ export class EmailUtil implements IEmailService {
   constructor(
     apiKey: string = env.BREVO_API_KEY,
     defaultSenderEmail: string = env.BREVO_SENDER_EMAIL,
-    defaultSenderName: string = env.BREVO_SENDER_NAME
+    defaultSenderName: string = env.BREVO_SENDER_NAME,
+    private readonly companyPortalBaseUrl: string = env.FRONTEND_URL
   ) {
     this.apiKey = apiKey;
     this.defaultSenderEmail = defaultSenderEmail;
@@ -70,6 +80,7 @@ export class EmailUtil implements IEmailService {
    */
   private generateWelcomeHtml(input: SendCompanyWelcomeEmailInput): string {
     const { companyName, toName, toEmail, password, driverSplitPercent, companySplitPercent } = input;
+    const companyPortalLoginUrl = `${this.companyPortalBaseUrl.replace(/\/$/, '')}/login`;
     const splitInfo =
       driverSplitPercent !== undefined && companySplitPercent !== undefined
         ? `<div style="background-color: #f3f4f6; padding: 12px 16px; border-radius: 6px; margin: 16px 0;">
@@ -135,7 +146,7 @@ export class EmailUtil implements IEmailService {
               <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 28px 0;">
                 <tr>
                   <td align="center" style="border-radius: 6px; background-color: #2563eb;">
-                    <a href="https://portal.hiredlogistics.com/login" target="_blank" style="font-size: 15px; font-family: sans-serif; font-weight: 600; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; display: inline-block;">
+                    <a href="${companyPortalLoginUrl}" target="_blank" style="font-size: 15px; font-family: sans-serif; font-weight: 600; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; display: inline-block;">
                       Access B2B Partner Portal &rarr;
                     </a>
                   </td>
@@ -339,6 +350,92 @@ export class EmailUtil implements IEmailService {
 
     return result;
   }
+
+  /**
+   * Generates modern responsive HTML email notifying corporate partner of order rejection
+   */
+  private generateOrderRejectionHtml(input: SendOrderRejectionEmailInput): string {
+    const { toName, companyName, orderCode, rejectionReason } = input;
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order Update: ${orderCode} Declined</title>
+</head>
+<body style="margin: 0; padding: 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; color: #1e293b;">
+  <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
+    <div style="background-color: #0f172a; padding: 24px; text-align: left;">
+      <h1 style="color: #ffffff; margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.5px;">HireD Logistics Platform</h1>
+      <p style="color: #94a3b8; margin: 4px 0 0 0; font-size: 13px;">Enterprise B2B Partner Portal &bull; Order Desk</p>
+    </div>
+    <div style="padding: 32px 24px;">
+      <h2 style="color: #b91c1c; margin-top: 0; font-size: 20px;">Order Declined Notification</h2>
+      <p style="font-size: 15px; line-height: 1.6; color: #334155;">
+        Hello <strong>${toName}</strong> (${companyName}),
+      </p>
+      <p style="font-size: 15px; line-height: 1.6; color: #334155;">
+        We regret to inform you that your order with reference code <strong>${orderCode}</strong> could not be accommodated by our operations team and has been declined.
+      </p>
+
+      <!-- Reason Callout Card -->
+      <div style="background-color: #fef2f2; border-left: 4px solid #ef4444; border-radius: 0 6px 6px 0; padding: 16px; margin: 24px 0;">
+        <p style="margin: 0 0 8px 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #991b1b;">
+          Operations Decline Reason
+        </p>
+        <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #7f1d1d; white-space: pre-wrap;">
+          ${rejectionReason}
+        </p>
+      </div>
+
+      <p style="font-size: 14px; line-height: 1.6; color: #475569;">
+        If you would like to revise the pickup schedule, route, or vehicle specifications, please submit a new order request via the B2B Partner Portal or contact our central dispatch desk.
+      </p>
+
+      <div style="text-align: center; margin: 28px 0;">
+        <a href="https://portal.hiredlogistics.com/orders" target="_blank" style="background-color: #0f172a; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">
+          Open B2B Partner Portal &rarr;
+        </a>
+      </div>
+
+      <p style="margin: 24px 0 0 0; color: #64748b; font-size: 13px; line-height: 1.5;">
+        For urgent assistance regarding this order, please quote reference <strong>${orderCode}</strong> when contacting customer support.
+      </p>
+    </div>
+    <div style="background-color: #f1f5f9; padding: 16px 24px; text-align: center; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b;">
+      <p style="margin: 0;">&copy; ${new Date().getFullYear()} HireD Logistics Network. All rights reserved.</p>
+      <p style="margin: 4px 0 0 0; color: #94a3b8;">Automated Operational Notice &bull; Central Dispatch Management</p>
+    </div>
+  </div>
+</body>
+</html>`.trim();
+  }
+
+  /**
+   * Specialized helper to send corporate order rejection email with mandatory explanation
+   */
+  public async sendOrderRejectionEmail(
+    input: SendOrderRejectionEmailInput
+  ): Promise<SendEmailResult> {
+    const htmlContent = this.generateOrderRejectionHtml(input);
+    const subject = `Order ${input.orderCode} Declined - HireD Logistics`;
+
+    const result = await this.sendEmail({
+      toEmail: input.toEmail,
+      toName: input.toName,
+      subject,
+      htmlContent,
+    });
+
+    if (result.success) {
+      logger.info(
+        { messageId: result.messageId, recipient: input.toEmail, orderCode: input.orderCode },
+        'Brevo order rejection email dispatched successfully'
+      );
+    }
+
+    return result;
+  }
 }
 
 // Global shared singleton instance
@@ -351,4 +448,5 @@ export const sendCompanyWelcomeEmail = (input: SendCompanyWelcomeEmailInput) =>
   emailUtil.sendCompanyWelcomeEmail(input);
 export const sendCompanyPasswordResetEmail = (input: SendCompanyPasswordResetEmailInput) =>
   emailUtil.sendCompanyPasswordResetEmail(input);
-
+export const sendOrderRejectionEmail = (input: SendOrderRejectionEmailInput) =>
+  emailUtil.sendOrderRejectionEmail(input);

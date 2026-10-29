@@ -99,9 +99,13 @@ After registration, the response includes a seven-day `onboardingToken`. Send it
 `Authorization: Bearer <onboardingToken>` for the onboarding endpoints. It only grants
 access to the newly registered driver's document workflow.
 
-Required document types are `PCC`, `PAN`, `AADHAAR`, and `DRIVING_LICENCE`. Documents
+Upload the passbook image through `/driver-onboarding/profile/bank/passbook/*`, then save its key
+with `PUT /api/v1/driver-onboarding/profile/bank`. It requires `accountHolderName`, `accountNumber`,
+`ifscCode`, and `passbookObjectKey`. Required document types are `PCC`, `PAN`, `AADHAAR`, and
+`DRIVING_LICENCE`. Documents
 must be private PDF, JPEG, or PNG files no larger than 10 MiB. The server stores only S3
-object keys and file metadata; it does not store document numbers or permanent public URLs.
+object keys and file metadata; it does not store permanent public document URLs. The onboarding
+status exposes only the final four digits of an account number.
 
 1. Call `POST /api/v1/driver-onboarding/documents/:type/upload-url` with
    `{ "contentType": "application/pdf" }` to obtain `objectKey` and a signed S3 PUT URL.
@@ -150,3 +154,7 @@ curl -X POST http://localhost:3000/api/v1/driver-auth/register \
   -H 'Content-Type: application/json' \
   -d '{"name":"Driver Name","email":"driver@example.com","phone":"+919999999999","password":"password123","otp":"123456"}'
 ```
+
+## Admin profile API
+
+See [Admin profile API](../docs/api/admin-profile.md) for authentication, profile fields, and update examples.

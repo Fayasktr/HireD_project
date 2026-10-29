@@ -7,12 +7,13 @@ class AuthenticatedDriver {
     this.fullName,
     this.email,
     this.phone,
-    this.district,
+    this.zone,
     this.pincode,
     this.locality,
     this.vehicleType,
     this.vehicleNumber,
     this.vehicleModel,
+    this.profileImageUrl,
   });
 
   final String id;
@@ -21,12 +22,13 @@ class AuthenticatedDriver {
   final String? fullName;
   final String? email;
   final String? phone;
-  final String? district;
+  final String? zone;
   final String? pincode;
   final String? locality;
   final String? vehicleType;
   final String? vehicleNumber;
   final String? vehicleModel;
+  final String? profileImageUrl;
 
   String get displayName {
     final value = fullName?.trim();
@@ -61,12 +63,13 @@ class AuthenticatedDriver {
     String? fullName,
     String? email,
     String? phone,
-    String? district,
+    String? zone,
     String? pincode,
     String? locality,
     String? vehicleType,
     String? vehicleNumber,
     String? vehicleModel,
+    String? profileImageUrl,
   }) {
     return AuthenticatedDriver(
       id: id ?? this.id,
@@ -75,12 +78,13 @@ class AuthenticatedDriver {
       fullName: fullName ?? this.fullName,
       email: email ?? this.email,
       phone: phone ?? this.phone,
-      district: district ?? this.district,
+      zone: zone ?? this.zone,
       pincode: pincode ?? this.pincode,
       locality: locality ?? this.locality,
       vehicleType: vehicleType ?? this.vehicleType,
       vehicleNumber: vehicleNumber ?? this.vehicleNumber,
       vehicleModel: vehicleModel ?? this.vehicleModel,
+      profileImageUrl: profileImageUrl ?? this.profileImageUrl,
     );
   }
 }

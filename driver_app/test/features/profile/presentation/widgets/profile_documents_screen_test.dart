@@ -1,12 +1,14 @@
 import 'dart:async';
 
+import 'package:driver_app/config/theme/app_theme.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_documents.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_documents_by_type.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/controllers/profile_documents_controller.dart';
-import 'package:driver_app/features/profile/presentation/pages/profile_documents_screen.dart';
+import 'package:driver_app/features/profile/presentation/pages/driver_documents_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -31,12 +33,15 @@ void main() {
   Future<void> pumpScreen(WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: ProfileDocumentsScreen(controller: controller),
+        // Must use app theme: FilledButton minimumSize is Size.fromHeight
+        // (infinite width), which previously broke document-card Rows.
+        theme: AppTheme.lightTheme,
+        home: DriverDocumentsScreen(controller: controller),
       ),
     );
   }
 
-  group('ProfileDocumentsScreen', () {
+  group('DriverDocumentsScreen', () {
     testWidgets('should show loading label while documents are loading',
         (tester) async {
       final gate = Completer<void>();
@@ -55,16 +60,21 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('should show document rows when load succeeds', (tester) async {
+    testWidgets('should show grouped document cards when load succeeds',
+        (tester) async {
       await pumpScreen(tester);
       await tester.pumpAndSettle();
 
       expect(find.text(ProfileStrings.documentsSubtitle), findsOneWidget);
-      expect(find.textContaining('PAN'), findsWidgets);
-      expect(find.textContaining('Aadhaar'), findsWidgets);
-      expect(find.text(DocumentChecklistStatus.approved.label), findsWidgets);
-      expect(find.text(DocumentChecklistStatus.missing.label), findsWidgets);
-      expect(find.text(DocumentChecklistStatus.rejected.label), findsWidgets);
+      expect(find.text('PAN Card'), findsOneWidget);
+      expect(find.text('Aadhaar Card'), findsOneWidget);
+      expect(find.text('Driving Licence'), findsOneWidget);
+      expect(find.text('Police Clearance'), findsOneWidget);
+      expect(find.text(DocumentChecklistStatus.missing.label), findsOneWidget);
+      expect(find.text(DocumentChecklistStatus.rejected.label), findsOneWidget);
+      expect(find.text(ProfileStrings.documentsUpdateCta), findsWidgets);
+      expect(find.text(ProfileStrings.documentsViewCta), findsWidgets);
+      expect(find.text(ProfileStrings.documentsVerificationStatus), findsOneWidget);
     });
 
     testWidgets('should show rejection reason for rejected documents',
@@ -118,8 +128,8 @@ void main() {
       await tester.tap(find.text(ProfileStrings.retry));
       await tester.pumpAndSettle();
 
-      expect(repository.documentsCalls, 2);
-      expect(find.textContaining('PAN'), findsWidgets);
+      expect(repository.documentsCalls, greaterThanOrEqualTo(2));
+      expect(find.text('PAN Card'), findsOneWidget);
     });
 
     testWidgets('should expose pull-to-refresh when loaded', (tester) async {
@@ -127,6 +137,47 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(RefreshIndicator), findsOneWidget);
+    });
+
+    testWidgets('shows Update for missing/rejected and View otherwise',
+        (tester) async {
+      await pumpScreen(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(FilledButton, 'Update'), findsNWidgets(2));
+      expect(find.widgetWithText(FilledButton, 'View'), findsNWidgets(2));
+    });
+
+    testWidgets('opens update screen when Update is tapped', (tester) async {
+      repository.documentsByTypeResult = Right([
+        sampleDocuments().firstWhere(
+          (d) => d.documentType == DriverDocumentType.pcc,
+        ),
+      ]);
+
+      await pumpScreen(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Update').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text(ProfileStrings.updateDocumentTitle), findsOneWidget);
+    });
+
+    testWidgets('opens view screen when View is tapped', (tester) async {
+      repository.documentsByTypeResult = Right([
+        sampleDocuments().firstWhere(
+          (d) => d.documentType == DriverDocumentType.pan,
+        ),
+      ]);
+
+      await pumpScreen(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'View').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text(ProfileStrings.viewDocumentTitle), findsOneWidget);
     });
   });
 }

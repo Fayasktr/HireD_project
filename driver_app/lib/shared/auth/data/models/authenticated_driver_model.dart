@@ -8,12 +8,13 @@ class AuthenticatedDriverModel extends AuthenticatedDriver {
     super.fullName,
     super.email,
     super.phone,
-    super.district,
+    super.zone,
     super.pincode,
     super.locality,
     super.vehicleType,
     super.vehicleNumber,
     super.vehicleModel,
+    super.profileImageUrl,
   });
 
   factory AuthenticatedDriverModel.fromJson(Map<String, dynamic> json) {
@@ -27,12 +28,13 @@ class AuthenticatedDriverModel extends AuthenticatedDriver {
       email: map['email'] as String?,
       phone: map['phone'] as String?,
       status: map['status'] as String? ?? '',
-      district: map['district'] as String?,
+      zone: map['zone'] as String?,
       pincode: map['pincode'] as String?,
       locality: map['locality'] as String?,
       vehicleType: map['vehicleType'] as String?,
       vehicleNumber: map['vehicleNumber'] as String?,
       vehicleModel: map['vehicleModel'] as String?,
+      profileImageUrl: map['profileImageUrl'] as String?,
     );
   }
 

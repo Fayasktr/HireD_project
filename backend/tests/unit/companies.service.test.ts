@@ -23,6 +23,26 @@ import { DuplicateError, NotFoundError, BadRequestError } from '../../src/shared
 class InMemoryCompaniesRepository implements ICompaniesRepository {
   public companies = new Map<string, CompanyEntity>();
 
+  public async findDetailsById(id: string) {
+    const company = await this.findById(id);
+    if (!company) return null;
+    const profile = company.toJSON();
+    return {
+      ...profile,
+      billingAddress: profile.address,
+      contactName: profile.contactPerson,
+      contactNumber: profile.contactPhone,
+      payoutSplit: { driverPercent: profile.driverSplitPercent, companyPercent: profile.companySplitPercent },
+      totalOrders: 0,
+      completedOrders: 0,
+      rejectedOrders: 0,
+      cancelledOrders: 0,
+      totalTripAmount: 0,
+      averageTripAmount: null,
+      vehicles: [],
+    };
+  }
+
   public async findById(id: string): Promise<CompanyEntity | null> {
     return this.companies.get(id) ?? null;
   }
@@ -31,6 +51,14 @@ class InMemoryCompaniesRepository implements ICompaniesRepository {
     const normalized = email.toLowerCase().trim();
     for (const c of this.companies.values()) {
       if (c.contactEmail === normalized) return c;
+    }
+    return null;
+  }
+
+  public async findByPhone(phone: string): Promise<CompanyEntity | null> {
+    const normalized = phone.trim();
+    for (const c of this.companies.values()) {
+      if (c.contactPhone === normalized) return c;
     }
     return null;
   }
@@ -224,6 +252,17 @@ describe('CompaniesService Unit Tests', () => {
       expect(emailService.dispatchedEmails).toHaveLength(1);
       expect(emailService.dispatchedEmails[0].toEmail).toBe(validDto.contactEmail);
       expect(emailService.dispatchedEmails[0].password).toBe(result.generatedPassword);
+    });
+
+    it('sends the welcome email only after the company is persisted', async () => {
+      const sendWelcomeEmail = vi.spyOn(emailService, 'sendCompanyWelcomeEmail').mockImplementation(async (input) => {
+        expect(await repo.findByEmail(input.toEmail)).not.toBeNull();
+        return { success: true, messageId: 'msg_test_12345' };
+      });
+
+      await service.createCompany(validDto);
+
+      expect(sendWelcomeEmail).toHaveBeenCalledOnce();
     });
 
     it('returns emailDispatched: false when Brevo email service returns failure without crashing', async () => {

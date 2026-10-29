@@ -1,30 +1,22 @@
 /**
  * ==============================================================================
- * Company Auth Service
- * File: company-auth.service.ts
- * Implements B2B partner password authentication, first-time activation,
- * refresh token rotation with single-use replay protection, and profile management.
- * Strict Dependency Inversion on ICompanyAuthRepository.
+ * Company Auth Service (facade)
+ * Password login, first-time activation, refresh rotation, profile.
+ * Password-reset use cases delegate to CompanyPasswordResetService.
  * ==============================================================================
  */
 
-import crypto from 'node:crypto';
-import argon2 from 'argon2';
-import { env } from '../../../config/env.config.js';
 import {
   AccountSuspendedError,
-  BadRequestError,
   InvalidCredentialsError,
   NotFoundError,
   UnauthorizedError,
 } from '../../../shared/errors/app.error.js';
+import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
 import {
-  IEmailService,
-  emailUtil,
-  SendCompanyPasswordResetEmailInput,
-  SendEmailResult,
-} from '../../../shared/utils/email.util.js';
-import { logger } from '../../../shared/utils/logger.util.js';
+  argon2PasswordHasher,
+  IPasswordHasher,
+} from '../../../shared/security/password-hasher.js';
 import {
   CompanyAuthResult,
   CompanyLoginInput,
@@ -35,22 +27,29 @@ import {
   ForgotPasswordInput,
   ICompanyAuthRepository,
   ICompanyAuthService,
+  ICompanyPasswordResetService,
+  ICompanyTokenService,
   ResetPasswordInput,
   VerifyResetTokenResult,
 } from '../types/company-auth.types.js';
-import { CompanyTokenService, companyTokenService } from './company-token.service.js';
+import { companyTokenService } from './company-token.service.js';
+import { CompanyPasswordResetService } from './company-password-reset.service.js';
 
 export class CompanyAuthService implements ICompanyAuthService {
+  private readonly passwordResetService: ICompanyPasswordResetService;
+
   constructor(
     private readonly repository: ICompanyAuthRepository,
-    private readonly tokenService: CompanyTokenService = companyTokenService,
-    private readonly emailService: IEmailService = emailUtil
-  ) {}
+    private readonly tokenService: ICompanyTokenService = companyTokenService,
+    emailService: IEmailService = emailUtil,
+    private readonly passwordHasher: IPasswordHasher = argon2PasswordHasher,
+    passwordResetService?: ICompanyPasswordResetService
+  ) {
+    this.passwordResetService =
+      passwordResetService ??
+      new CompanyPasswordResetService(repository, emailService, passwordHasher);
+  }
 
-
-  /**
-   * Traditional email and password login flow
-   */
   public async loginWithPassword(
     input: CompanyLoginInput,
     ip?: string,
@@ -64,17 +63,15 @@ export class CompanyAuthService implements ICompanyAuthService {
       throw new InvalidCredentialsError('Invalid email or password.');
     }
 
-    // Verify password, with whitespace trimming fallback to tolerate copy-paste artifacts
-    let isPasswordValid = await argon2.verify(company.passwordHash, input.password);
+    let isPasswordValid = await this.passwordHasher.verify(company.passwordHash, input.password);
     if (!isPasswordValid && input.password !== input.password.trim()) {
-      isPasswordValid = await argon2.verify(company.passwordHash, input.password.trim());
+      isPasswordValid = await this.passwordHasher.verify(company.passwordHash, input.password.trim());
     }
 
     if (!isPasswordValid) {
       throw new InvalidCredentialsError('Invalid email or password.');
     }
 
-    // Branch A: First-time setup login (must change temporary password)
     if (company.mustChangePassword) {
       const setupToken = await this.tokenService.issueSetupToken(company.id, company.contactEmail);
 
@@ -105,20 +102,16 @@ export class CompanyAuthService implements ICompanyAuthService {
       };
     }
 
-    // Branch B: Subsequent login - Verify account is not suspended
     if (!company.isActive) {
       throw new AccountSuspendedError('Account suspended. Please contact operations.');
     }
 
-    // Generate tokens
     const accessToken = await this.tokenService.issueAccessToken(company.id, company.companyName);
     const { token: refreshToken, expiresAt } = await this.tokenService.issueRefreshToken(company.id);
 
-    // Persist hashed refresh token for single-use rotation
     const tokenHash = this.tokenService.hashRefreshToken(refreshToken);
     await this.repository.saveRefreshToken(company.id, tokenHash, expiresAt, ip, ua);
 
-    // Audit log
     await this.repository.createLoginLog({
       companyId: company.id,
       loginMethod: CompanyLoginMethod.PASSWORD,
@@ -146,11 +139,6 @@ export class CompanyAuthService implements ICompanyAuthService {
     };
   }
 
-
-  /**
-   * First-time activation: verifies temporary password, hashes permanent password,
-   * sets mustChangePassword = false and isActive = true atomically.
-   */
   public async setupInitialPassword(
     companyId: string,
     input: CompanySetupPasswordInput,
@@ -162,21 +150,17 @@ export class CompanyAuthService implements ICompanyAuthService {
       throw new NotFoundError('Company', companyId);
     }
 
-    const isCurrentValid = await argon2.verify(company.passwordHash, input.currentPassword);
+    const isCurrentValid = await this.passwordHasher.verify(company.passwordHash, input.currentPassword);
     if (!isCurrentValid) {
       throw new InvalidCredentialsError('Current password is incorrect.');
     }
 
-    // Argon2id hash for permanent password
-    const newPasswordHash = await argon2.hash(input.newPassword, { type: argon2.argon2id });
+    const newPasswordHash = await this.passwordHasher.hash(input.newPassword);
 
-    // Atomic update & activation
     const updatedCompany = await this.repository.updatePasswordAndActivate(companyId, newPasswordHash);
 
-    // Invalidate any existing refresh tokens
     await this.repository.revokeAllCompanyRefreshTokens(companyId);
 
-    // Issue full session tokens
     const accessToken = await this.tokenService.issueAccessToken(
       updatedCompany.id,
       updatedCompany.companyName
@@ -188,7 +172,6 @@ export class CompanyAuthService implements ICompanyAuthService {
     const tokenHash = this.tokenService.hashRefreshToken(refreshToken);
     await this.repository.saveRefreshToken(updatedCompany.id, tokenHash, expiresAt, ip, ua);
 
-    // Audit log
     await this.repository.createLoginLog({
       companyId: updatedCompany.id,
       loginMethod: CompanyLoginMethod.PASSWORD,
@@ -215,11 +198,6 @@ export class CompanyAuthService implements ICompanyAuthService {
     };
   }
 
-
-  /**
-   * Refresh token rotation: verifies cryptographic signature, checks hash in DB,
-   * revokes old token, issues new token pair.
-   */
   public async refreshToken(
     oldRefreshToken: string,
     ip?: string,
@@ -230,16 +208,13 @@ export class CompanyAuthService implements ICompanyAuthService {
 
     const stored = await this.repository.findRefreshToken(tokenHash);
 
-    // Detect replay attack or invalid token
     if (!stored || stored.isRevoked || stored.expiresAt < new Date()) {
       if (stored && stored.isRevoked) {
-        // Potential token reuse / compromise: revoke all active sessions for security
         await this.repository.revokeAllCompanyRefreshTokens(companyId);
       }
       throw new UnauthorizedError('Invalid, expired, or revoked refresh token');
     }
 
-    // Revoke old token immediately
     await this.repository.revokeRefreshToken(tokenHash);
 
     const company = await this.repository.findCompanyById(companyId);
@@ -247,7 +222,6 @@ export class CompanyAuthService implements ICompanyAuthService {
       throw new UnauthorizedError('Company account is inactive or requires setup');
     }
 
-    // Issue rotated tokens
     const accessToken = await this.tokenService.issueAccessToken(company.id, company.companyName);
     const { token: newRefreshToken, expiresAt } = await this.tokenService.issueRefreshToken(company.id);
 
@@ -257,9 +231,6 @@ export class CompanyAuthService implements ICompanyAuthService {
     return { accessToken, newRefreshToken };
   }
 
-  /**
-   * Logout: revokes the refresh token
-   */
   public async logout(refreshToken?: string): Promise<void> {
     if (refreshToken) {
       const tokenHash = this.tokenService.hashRefreshToken(refreshToken);
@@ -267,9 +238,6 @@ export class CompanyAuthService implements ICompanyAuthService {
     }
   }
 
-  /**
-   * Returns authenticated company profile details and passkey metrics
-   */
   public async getProfile(companyId: string): Promise<CompanyProfileDto> {
     const company = await this.repository.findCompanyById(companyId);
     if (!company) {
@@ -289,190 +257,23 @@ export class CompanyAuthService implements ICompanyAuthService {
     };
   }
 
-  /**
-   * Helper to mask email for user confirmation without leaking full address
-   * e.g. "operations@company.com" -> "o*********s@company.com"
-   */
-  private maskEmail(email: string): string {
-    const parts = email.split('@');
-    if (parts.length !== 2) return '***@***';
-    const [local, domain] = parts;
-    if (local.length <= 2) {
-      return `${local.charAt(0)}***@${domain}`;
-    }
-    return `${local.charAt(0)}${'*'.repeat(Math.max(local.length - 2, 3))}${local.charAt(local.length - 1)}@${domain}`;
-  }
-
-  /**
-   * Zero-enumeration password reset request:
-   * Always returns 200 OK with identical confirmation message regardless of whether
-   * the email exists, with timing jitter to prevent side-channel timing analysis.
-   */
-  public async requestPasswordReset(
+  public requestPasswordReset(
     input: ForgotPasswordInput,
     ip?: string,
     ua?: string
   ): Promise<{ message: string }> {
-    const normalizedEmail = input.email.trim().toLowerCase();
-    const company = await this.repository.findCompanyByEmail(normalizedEmail);
-
-    const blindResponseMessage =
-      'If an account is associated with this email, password reset instructions have been sent.';
-
-    // Timing jitter defense: 100ms - 250ms
-    const jitter = Math.floor(Math.random() * 150) + 100;
-
-    // Account eligibility: Active companies OR companies in pending initial password setup
-    const isPendingSetup = Boolean(company && !company.isActive && company.mustChangePassword);
-    const isEligible = Boolean(company && (company.isActive || isPendingSetup));
-
-    if (!company || !isEligible) {
-      await new Promise((resolve) => setTimeout(resolve, jitter));
-      return { message: blindResponseMessage };
-    }
-
-    // Generate 256-bit CSPRNG token (64 hex characters)
-    const rawToken = crypto.randomBytes(32).toString('hex');
-    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-
-    // Invalidate any existing pending reset tokens for this company
-    await this.repository.invalidatePendingResetTokens(company.id);
-
-    // Persist hashed token with 15-minute TTL
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
-    await this.repository.createPasswordResetToken(
-      company.id,
-      tokenHash,
-      expiresAt,
-      ip,
-      ua
-    );
-
-    // Build reset URL pointing to frontend reset password page
-    const frontendBaseUrl = env.FRONTEND_URL || env.WEBAUTHN_ORIGIN || 'http://localhost:5173';
-    const resetUrl = `${frontendBaseUrl.replace(/\/$/, '')}/reset-password?token=${rawToken}`;
-
-    // retry sending email up to 3 times
-    await this.dispatchResetEmailWithRetry({
-      toEmail: company.contactEmail,
-      toName: company.contactPerson,
-      companyName: company.companyName,
-      resetUrl,
-      expiresInMinutes: 15,
-    });
-
-    await new Promise((resolve) => setTimeout(resolve, jitter));
-    return { message: blindResponseMessage };
+    return this.passwordResetService.requestPasswordReset(input, ip, ua);
   }
 
-  // retry email sending
-  private async dispatchResetEmailWithRetry(
-    input: SendCompanyPasswordResetEmailInput,
-    maxRetries = 3,
-    baseDelayMs = env.NODE_ENV === 'test' ? 10 : 200
-  ): Promise<SendEmailResult> {
-    let result: SendEmailResult = { success: false, error: 'Email dispatch failed' };
-
-    for (let attempt = 1; attempt <= maxRetries; attempt++) {
-      try {
-        result = await this.emailService.sendCompanyPasswordResetEmail(input);
-        if (result.success) {
-          return result;
-        }
-      } catch (error) {
-        result = {
-          success: false,
-          error: error instanceof Error ? error.message : String(error),
-        };
-      }
-
-      if (attempt < maxRetries) {
-        // exponential backoff
-        const delay = baseDelayMs * Math.pow(2, attempt - 1);
-        await new Promise((resolve) => setTimeout(resolve, delay));
-      }
-    }
-
-    logger.error(
-      { recipient: input.toEmail, attempts: maxRetries, error: result.error },
-      'Failed to dispatch password reset email after retries'
-    );
-    return result;
+  public verifyResetToken(rawToken: string): Promise<VerifyResetTokenResult> {
+    return this.passwordResetService.verifyResetToken(rawToken);
   }
 
-  /**
-   * Verifies the cryptographic token without consuming it.
-   * Returns validity status and masked email address.
-   */
-  public async verifyResetToken(rawToken: string): Promise<VerifyResetTokenResult> {
-    if (!rawToken || typeof rawToken !== 'string') {
-      return { valid: false, message: 'Invalid or missing reset token.' };
-    }
-
-    const tokenHash = crypto.createHash('sha256').update(rawToken.trim()).digest('hex');
-    const tokenRecord = await this.repository.findResetTokenByHash(tokenHash);
-
-    if (!tokenRecord || !tokenRecord.isValid()) {
-      return { valid: false, message: 'Invalid or expired password reset link.' };
-    }
-
-    const company = await this.repository.findCompanyById(tokenRecord.companyId);
-    const isPendingSetup = Boolean(company && !company.isActive && company.mustChangePassword);
-    const isEligible = Boolean(company && (company.isActive || isPendingSetup));
-
-    if (!company || !isEligible) {
-      return { valid: false, message: 'Company account is suspended or not found.' };
-    }
-
-    return {
-      valid: true,
-      maskedEmail: this.maskEmail(company.contactEmail),
-    };
-  }
-
-  /**
-   * Consumes the reset token, verifies password complexity, enforces password difference,
-   * hashes new password with Argon2id, activates account if previously pending,
-   * and revokes all active refresh tokens across all devices.
-   */
-  public async resetPassword(
+  public resetPassword(
     input: ResetPasswordInput,
     ip?: string,
     ua?: string
   ): Promise<{ message: string }> {
-    if (input.newPassword !== input.confirmPassword) {
-      throw new BadRequestError('Passwords do not match');
-    }
-
-    const tokenHash = crypto.createHash('sha256').update(input.token.trim()).digest('hex');
-    const tokenRecord = await this.repository.findResetTokenByHash(tokenHash);
-
-    if (!tokenRecord || !tokenRecord.isValid()) {
-      throw new BadRequestError('Invalid or expired password reset link.');
-    }
-
-    const company = await this.repository.findCompanyById(tokenRecord.companyId);
-    const isPendingSetup = Boolean(company && !company.isActive && company.mustChangePassword);
-    const isEligible = Boolean(company && (company.isActive || isPendingSetup));
-
-    if (!company || !isEligible) {
-      throw new BadRequestError('Company account is suspended or not found.');
-    }
-
-    // Enforce difference from current password
-    const isSamePassword = await argon2.verify(company.passwordHash, input.newPassword);
-    if (isSamePassword) {
-      throw new BadRequestError('New password cannot be the same as the previous password.');
-    }
-
-    // Hash with Argon2id
-    const newPasswordHash = await argon2.hash(input.newPassword, { type: argon2.argon2id });
-
-    // Execute atomic PostgreSQL transaction (token consumption + password update + session revocation + audit)
-    await this.repository.executeAtomicPasswordReset(tokenHash, newPasswordHash, ip, ua);
-
-    return {
-      message: 'Password has been reset successfully. Please log in with your new password.',
-    };
+    return this.passwordResetService.resetPassword(input, ip, ua);
   }
 }

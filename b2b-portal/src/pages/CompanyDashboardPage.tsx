@@ -1,236 +1,301 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import {
-  Car,
-  TrendingUp,
-  Clock,
-  ShieldCheck,
-  LogOut,
-  MapPin,
-  ArrowRight,
-  UserCheck,
-  Building2,
-  CheckCircle,
-} from 'lucide-react';
-import { HeaderLogo } from '../components/HeaderLogo';
-import { Button } from '../components/ui/Button';
-import { useAuthStore } from '../store/useAuthStore';
-import { getCompanyProfileApi } from '../services/authService';
+import React, { useState } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { defaultStorageProvider } from '../services/storage/storageProvider';
+import { useCompanyProfile } from '../hooks/useCompanyProfile';
+import { useVehicleMutations } from '../hooks/useVehicles';
+import { useDashboardOverview } from '../hooks/useDashboardOverview';
+import { useLogout } from '../hooks/useLogout';
+import { ROUTES } from '../routes/paths';
 
-const CURRENT_YEAR = new Date().getFullYear();
+// Modular Dashboard Components
+import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
+import { DashboardTopbar } from '../components/dashboard/DashboardTopbar';
+import { WelcomeBanner } from '../components/dashboard/WelcomeBanner';
+import { SpendingTrendGraph } from '../components/dashboard/SpendingTrendGraph';
+import { ActiveJourneysSection } from '../components/dashboard/ActiveJourneysSection';
+import { RequestsTable } from '../components/dashboard/RequestsTable';
+import { ScheduleCard } from '../components/dashboard/ScheduleCard';
+import { DriverCallModal } from '../components/dashboard/DriverCallModal';
+
+// Lazily load heavy map-dependent modal to prevent Leaflet/Google Maps from blocking initial dashboard refresh
+const LiveTrackingModal = React.lazy(() =>
+  import('../components/dashboard/LiveTrackingModal').then((m) => ({ default: m.LiveTrackingModal }))
+);
+import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDrawer';
+import type { TransportationRequestItem } from '../components/my-requests/myRequestsTypes';
+import {
+  mapTransportRequestToItem,
+  mapActiveJourneyToItem,
+  mapScheduledDepartureToItem,
+} from '../utils/dashboardTripMappers';
+import { toast } from '../store/useToastStore';
+import { FleetManagementSection } from '../components/dashboard/FleetManagementSection';
+
+// Dedicated Dashboard Styles
+import '../components/dashboard/dashboard.css';
+import '../components/my-requests/myRequests.css';
 
 export const CompanyDashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const user = useAuthStore((state) => state.user);
-  const company = useAuthStore((state) => state.company);
-  const accessToken = useAuthStore((state) => state.accessToken);
-  const logout = useAuthStore((state) => state.logout);
+  const location = useLocation();
+  const { logout: handleSignOut, isLoggingOut } = useLogout();
+  const { companyName, userRole } = useCompanyProfile();
+  const { deleteVehicleMutation } = useVehicleMutations();
 
-  // Step 3: Fetch active company profile via /api/v1/company/auth/me
-  const profileQuery = useQuery({
-    queryKey: ['companyProfile', accessToken],
-    queryFn: () => getCompanyProfileApi(accessToken!),
-    enabled: Boolean(accessToken),
-    retry: 1,
-  });
+  // Clean up any legacy fallback data from storage provider
+  React.useEffect(() => {
+    try {
+      defaultStorageProvider.removeItem('hired_b2b_fleet');
+    } catch { }
+  }, []);
 
-  const activeCompany = profileQuery.data?.data || company;
-  const companyName = activeCompany?.companyName || user?.companyName || 'HireD Enterprise Partner';
-  const companyEmail = activeCompany?.contactEmail || user?.email || 'partner@example.com';
-  const isCompanyActive = activeCompany?.isActive ?? true;
+  // Real-time authoritative dashboard overview (Today's departures, live journeys, recent requests)
+  const {
+    data: overview,
+    isLoading: isOverviewLoading,
+    isError: isOverviewError,
+    error: overviewError,
+    refetch: refetchOverview,
+  } = useDashboardOverview();
 
-  const handleSignOut = () => {
-    logout();
-    navigate('/login');
+  const scheduledDepartures = overview?.scheduledDepartures?.items ?? [];
+  const activeJourneys = overview?.activeJourneys?.items ?? [];
+  const recentTransportRequests = overview?.recentTransportRequests?.items ?? [];
+
+  // Interactive UI State (Route-driven tab synchronization)
+  const isFleetRoute =
+    location.pathname.startsWith(ROUTES.VEHICLES) ||
+    location.pathname.startsWith('/vehicle') ||
+    location.pathname.startsWith('/fleet') ||
+    location.pathname.startsWith('/dashboard/fleet');
+  const activeTab = isFleetRoute ? 'fleet' : 'dashboard';
+
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [activeTrackingTripId, setActiveTrackingTripId] = useState<string | null>(null);
+  const [callDriverData, setCallDriverData] = useState<{ name: string; phone: string } | null>(null);
+  const [activeDrawerRequest, setActiveDrawerRequest] = useState<TransportationRequestItem | null>(null);
+  const [activeDrawerRequestId, setActiveDrawerRequestId] = useState<string | null>(null);
+  const [helpNoticeModal, setHelpNoticeModal] = useState<boolean>(false);
+
+  // Active tracking journey object for live modal
+  const activeTrackingJourney =
+    activeJourneys.find((j) => j.id === activeTrackingTripId) || null;
+
+  const handleAddVehicle = () => {
+    // Cache invalidation and refetch is already handled by AddVehicleModal
+  };
+
+  const handleEditVehicle = () => {
+    // Cache invalidation and refetch is already handled by AddVehicleModal
+  };
+
+  const handleDeleteVehicle = (vehicleId: string) => {
+    deleteVehicleMutation.mutate(vehicleId);
+  };
+
+  const handleSelectTab = (tabId: string) => {
+    if (tabId === 'fleet' || tabId === 'vehicles') {
+      navigate(ROUTES.VEHICLES);
+    } else if (tabId === 'dashboard') {
+      navigate(ROUTES.DASHBOARD);
+    } else if (tabId === 'book-driver') {
+      navigate(ROUTES.BOOK_DRIVER);
+    } else if (tabId === 'requests') {
+      navigate(ROUTES.MY_REQUESTS);
+    } else if (tabId === 'active-trips') {
+      navigate(ROUTES.ACTIVE_TRIPS);
+    } else if (tabId === 'history' || tabId === 'trip-history') {
+      navigate(ROUTES.TRIP_HISTORY);
+    } else {
+      if (isFleetRoute) {
+        navigate(ROUTES.DASHBOARD);
+      }
+    }
+  };
+
+  const openBookDriverPage = () => {
+    navigate(ROUTES.BOOK_DRIVER);
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800">
-      {/* Top Navbar */}
-      <header className="bg-white border-b border-slate-200 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xs">
-        <div className="flex items-center gap-3">
-          <HeaderLogo />
-          <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-full border border-indigo-100">
-            <Building2 size={12} />
-            <span>{companyName}</span>
-          </span>
-          {isCompanyActive && (
-            <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full border border-emerald-100">
-              <CheckCircle size={10} /> Active Partner
-            </span>
+    <div className="dashboard-shell">
+      {/* 1. Left Persistent Sidebar */}
+      <DashboardSidebar
+        activeTab={activeTab}
+        onSelectTab={handleSelectTab}
+        onOpenBooking={openBookDriverPage}
+        isOpenMobile={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+      />
+
+      {/* 2. Main Scrollable Content Area */}
+      <div className="dashboard-main-area">
+        {/* Top Navigation Bar */}
+        <DashboardTopbar
+          companyName={companyName}
+          userRole={userRole}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onSignOut={handleSignOut}
+          isSigningOut={isLoggingOut}
+          onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
+          onOpenHelp={() => setHelpNoticeModal(true)}
+        />
+
+        {/* Dashboard Body Content */}
+        <main className="dashboard-content-container">
+          {activeTab === 'fleet' ? (
+            <FleetManagementSection
+              onAddVehicle={handleAddVehicle}
+              onEditVehicle={handleEditVehicle}
+              onDeleteVehicle={handleDeleteVehicle}
+            />
+          ) : (
+            <>
+              {/* Welcome Banner */}
+              <WelcomeBanner
+                companyName={companyName}
+                onBookDriverClick={openBookDriverPage}
+              />
+
+              {/* Corporate Spending & Scheduled Trips Analytics Graph with integrated KPI stats cards */}
+              <SpendingTrendGraph />
+
+              {/* Main Operational Feed: 1. Today's Schedule, 2. Live Active Journeys, 3. Transportation Requests */}
+              <div className="flex flex-col gap-6">
+                {/* 1. Today's Schedule */}
+                <ScheduleCard
+                  departures={scheduledDepartures}
+                  isLoading={isOverviewLoading}
+                  error={isOverviewError ? overviewError?.message || 'Failed to load scheduled departures.' : null}
+                  onRetry={() => refetchOverview()}
+                  onCallDriver={(name, phone) => setCallDriverData({ name, phone })}
+                  onViewDetails={(dep) => {
+                    setActiveDrawerRequestId(dep.id || dep.orderCode);
+                    setActiveDrawerRequest(mapScheduledDepartureToItem(dep));
+                  }}
+                />
+
+                {/* 2. Live Active Journeys */}
+                <ActiveJourneysSection
+                  journeys={activeJourneys}
+                  isLoading={isOverviewLoading}
+                  error={isOverviewError ? overviewError?.message || 'Failed to load active journeys.' : null}
+                  onRetry={() => refetchOverview()}
+                  onOpenLiveTracking={(tripId) => setActiveTrackingTripId(tripId)}
+                  onCallDriver={(name, phone) => setCallDriverData({ name, phone })}
+                  onViewDetails={(journey) => {
+                    setActiveDrawerRequestId(journey.id);
+                    setActiveDrawerRequest(mapActiveJourneyToItem(journey));
+                  }}
+                />
+
+                {/* 3. Recent Transportation Requests */}
+                <RequestsTable
+                  requests={recentTransportRequests}
+                  isLoading={isOverviewLoading}
+                  error={isOverviewError ? overviewError?.message || 'Failed to load transport requests.' : null}
+                  onRetry={() => refetchOverview()}
+                  searchQuery={searchQuery}
+                  onCallDriver={(name, phone) => setCallDriverData({ name, phone })}
+                  onViewDetails={(req) => {
+                    setActiveDrawerRequestId(req.id || req.code.replace(/^#/, ''));
+                    setActiveDrawerRequest(mapTransportRequestToItem(req));
+                  }}
+                  onViewAllRequests={() => {
+                    navigate(ROUTES.MY_REQUESTS);
+                  }}
+                />
+              </div>
+            </>
           )}
-        </div>
+        </main>
+      </div>
 
-        <div className="flex items-center gap-3">
-          <div className="text-right hidden md:block">
-            <p className="text-sm font-semibold text-slate-900">{companyName}</p>
-            <p className="text-xs text-slate-500">{companyEmail}</p>
-          </div>
-          <Button
-            type="button"
-            variant="secondary"
-            className="text-xs px-3 py-1.5 h-9"
-            rightIcon={<LogOut size={14} />}
-            onClick={handleSignOut}
-          >
-            Sign Out
-          </Button>
-        </div>
-      </header>
+      {/* Modals & Overlays */}
+      <React.Suspense fallback={null}>
+        {activeTrackingTripId && (
+          <LiveTrackingModal
+            tripId={activeTrackingTripId}
+            journey={activeTrackingJourney}
+            onClose={() => setActiveTrackingTripId(null)}
+            onCallDriver={(name, phone) => {
+              setActiveTrackingTripId(null);
+              setCallDriverData({ name, phone });
+            }}
+          />
+        )}
+      </React.Suspense>
 
-      {/* Main Forward Dashboard Content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-        {/* Welcome Banner */}
-        <div className="bg-gradient-to-r from-indigo-600 to-blue-600 rounded-2xl p-6 sm:p-8 text-white shadow-lg relative overflow-hidden">
-          <div className="relative z-10 max-w-2xl space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/15 backdrop-blur-sm rounded-full text-xs font-medium text-white mb-1">
-              <ShieldCheck size={14} />
-              <span>HireD Enterprise Partner Session • {companyName}</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Welcome to Company Operations
-            </h1>
-            <p className="text-blue-100 text-sm sm:text-base leading-relaxed">
-              Your real-time operations command center for {companyName}. Track corporate drop-offs, assign drivers, and monitor live transit routes seamlessly.
+      <DriverCallModal
+        driverData={callDriverData}
+        onClose={() => setCallDriverData(null)}
+      />
+
+      {/* Shared Trip Details Drawer with Lifecycle Timeline (Reusing My Requests Drawer) */}
+      <RequestDetailsDrawer
+        requestId={activeDrawerRequestId}
+        request={activeDrawerRequest}
+        onClose={() => {
+          setActiveDrawerRequestId(null);
+          setActiveDrawerRequest(null);
+        }}
+        onEditRequest={() => {
+          setActiveDrawerRequestId(null);
+          setActiveDrawerRequest(null);
+          navigate(ROUTES.MY_REQUESTS);
+        }}
+        onCancelRequest={() => {
+          setActiveDrawerRequestId(null);
+          setActiveDrawerRequest(null);
+          navigate(ROUTES.MY_REQUESTS);
+        }}
+        onCallOps={() => toast.info('Connecting to HireD Operations Desk: +91 80 4000 8899', 'Operations Desk')}
+        onDownloadVoucher={(r) =>
+          toast.success(`Generating PDF travel voucher for ${r.refCode}...`, 'Voucher Ready')
+        }
+      />
+
+      {/* Operations Help & SLA Modal */}
+      {helpNoticeModal && (
+        <div
+          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-5 text-left">
+            <h3 className="text-base font-bold text-slate-900 mb-1">
+              HireD B2B Operations SLA &amp; Support Guide
+            </h3>
+            <p className="text-xs text-slate-600 mb-4 leading-relaxed">
+              Your company account is backed by Tier-1 Corporate SLA guarantees:
             </p>
-            <div className="pt-2 flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => alert('Dispatching real-time corporate route coordination.')}
-                className="inline-flex items-center gap-2 bg-white text-indigo-600 hover:bg-slate-100 text-sm font-semibold px-4 py-2.5 rounded-xl shadow-xs transition"
-              >
-                <span>Live Route Monitor</span>
-                <ArrowRight size={15} />
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/login')}
-                className="inline-flex items-center gap-2 bg-indigo-700/60 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl border border-white/20 transition"
-              >
-                <span>Switch Company Account</span>
-              </button>
-            </div>
+            <ul className="space-y-2 text-xs text-slate-700 mb-4">
+              <li className="flex items-start gap-2">
+                <span className="text-emerald-600 font-bold">&bull;</span>
+                <span><strong>Instant Dispatch:</strong> Confirmed chauffeur matching within 15 minutes.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-emerald-600 font-bold">&bull;</span>
+                <span><strong>Zero-Surge Guarantee:</strong> Predetermined corporate tariff across airport transfers and daily drops.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-emerald-600 font-bold">&bull;</span>
+                <span><strong>24/7 Dedicated Ops Desk:</strong> Telephone and WhatsApp hotline for flight delays and executive route changes.</span>
+              </li>
+            </ul>
+
+            <button
+              type="button"
+              onClick={() => setHelpNoticeModal(false)}
+              className="w-full py-2 bg-[#6F2794] hover:bg-[#5B1F7A] text-white font-semibold text-xs rounded-xl transition cursor-pointer"
+            >
+              Understood
+            </button>
           </div>
         </div>
-
-        {/* Operational Metrics Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-              <Car size={24} />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">Active Fleet Trips</p>
-              <p className="text-2xl font-extrabold text-slate-900">48</p>
-              <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
-                <TrendingUp size={12} /> +12% from yesterday
-              </span>
-            </div>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-              <UserCheck size={24} />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">Assigned Drivers</p>
-              <p className="text-2xl font-extrabold text-slate-900">32</p>
-              <span className="text-[11px] text-indigo-600 font-semibold">96% on-time dispatch</span>
-            </div>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <MapPin size={24} />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">Transit Milestones</p>
-              <p className="text-2xl font-extrabold text-slate-900">140</p>
-              <span className="text-[11px] text-slate-500">Completed today</span>
-            </div>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-              <Clock size={24} />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">Avg. Pickup Wait</p>
-              <p className="text-2xl font-extrabold text-slate-900">4.2m</p>
-              <span className="text-[11px] text-emerald-600 font-semibold">-0.8m improvement</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Live Operations Overview */}
-        <section className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">Real-Time Corporate Dispatches</h2>
-              <p className="text-xs text-slate-500">Active drop-offs and partner company fleet status</p>
-            </div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-full w-fit">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              Live Feed Connected
-            </span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-slate-600">
-              <thead className="text-xs text-slate-400 bg-slate-50 uppercase tracking-wider">
-                <tr>
-                  <th className="py-3 px-4 rounded-l-lg">Trip ID</th>
-                  <th className="py-3 px-4">Route</th>
-                  <th className="py-3 px-4">Driver</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 rounded-r-lg">ETA</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                <tr className="hover:bg-slate-50/60 transition">
-                  <td className="py-3.5 px-4 font-mono font-medium text-indigo-600 text-xs">#HRD-9402</td>
-                  <td className="py-3.5 px-4 font-semibold text-slate-800">Tech Park → Airport Terminal 2</td>
-                  <td className="py-3.5 px-4">Dev Sharma</td>
-                  <td className="py-3.5 px-4">
-                    <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">
-                      In Transit
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4 font-medium text-slate-700">14 mins</td>
-                </tr>
-                <tr className="hover:bg-slate-50/60 transition">
-                  <td className="py-3.5 px-4 font-mono font-medium text-indigo-600 text-xs">#HRD-9398</td>
-                  <td className="py-3.5 px-4 font-semibold text-slate-800">Cyber City → Central Station</td>
-                  <td className="py-3.5 px-4">Anil Kumar</td>
-                  <td className="py-3.5 px-4">
-                    <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700">
-                      Boarding
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4 font-medium text-slate-700">5 mins</td>
-                </tr>
-                <tr className="hover:bg-slate-50/60 transition">
-                  <td className="py-3.5 px-4 font-mono font-medium text-indigo-600 text-xs">#HRD-9385</td>
-                  <td className="py-3.5 px-4 font-semibold text-slate-800">North Campus → Business Bay</td>
-                  <td className="py-3.5 px-4">Priya Menon</td>
-                  <td className="py-3.5 px-4">
-                    <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">
-                      In Transit
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4 font-medium text-slate-700">22 mins</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </main>
-
-      {/* Footer */}
-      <footer className="border-t border-slate-200 py-4 text-center text-xs text-slate-400 bg-white">
-        Hire-D Company Operations Portal &copy; {CURRENT_YEAR} &middot; All Rights Reserved
-      </footer>
+      )}
     </div>
   );
 };

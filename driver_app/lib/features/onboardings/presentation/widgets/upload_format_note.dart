@@ -6,7 +6,7 @@ import 'package:driver_app/features/onboardings/presentation/content/onboarding_
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-/// Centered "JPG, PNG or PDF · Max 5 MB" hint below the upload slots.
+/// Centered "JPG or PNG · Max 10 MB" hint below the upload slots.
 class UploadFormatNote extends StatelessWidget {
   const UploadFormatNote({super.key});
 

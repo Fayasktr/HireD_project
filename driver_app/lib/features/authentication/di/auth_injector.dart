@@ -25,22 +25,22 @@ class AuthInjector {
 
   static RegisterDriverUseCase createRegisterDriverUseCase() =>
       RegisterDriverUseCase(
-        repository: createAuthRepository(),
-        pushCredentials: createPushDeviceCredentialsReader(),
+        createAuthRepository(),
+        createPushDeviceCredentialsReader(),
       );
 
   static LoginDriverUseCase createLoginDriverUseCase() {
     final local = OnboardingInjector.createLocalDataSource();
     return LoginDriverUseCase(
-      authRepository: createAuthRepository(),
-      local: local,
-      getOnboardingStatus: GetOnboardingStatusUseCase(
+      createAuthRepository(),
+      local,
+      GetOnboardingStatusUseCase(
         OnboardingStatusRepositoryImpl(
           remote: OnboardingInjector.createRemoteDataSource(),
           local: local,
         ),
       ),
-      pushCredentials: createPushDeviceCredentialsReader(),
+      createPushDeviceCredentialsReader(),
     );
   }
 
@@ -58,8 +58,8 @@ class AuthInjector {
 
   static ResetPasswordUseCase createResetPasswordUseCase() =>
       ResetPasswordUseCase(
-        authRepository: createAuthRepository(),
-        local: OnboardingInjector.createLocalDataSource(),
+        createAuthRepository(),
+        OnboardingInjector.createLocalDataSource(),
       );
 
   /// Same resume routing used by splash after a successful login.

@@ -1,0 +1,711 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/Test/Setup'
+import { routes } from '@/App/Router'
+import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { resetTestDatabase } from '@/Test/Handlers'
+import { resetDriverTestStore } from '@/Features/Drivers/Api/DriverApi'
+import { DRIVER_ENDPOINTS } from '../Api/DriverEndpoints'
+import { DriverDetailDrawer } from '../Components/DriverDetailDrawer'
+
+function renderApp(initialPath = '/drivers') {
+  const testQueryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  })
+
+  const memoryRouter = createMemoryRouter(routes, {
+    initialEntries: [initialPath],
+  })
+
+  const renderResult = render(
+    <QueryClientProvider client={testQueryClient}>
+      <RouterProvider router={memoryRouter} />
+    </QueryClientProvider>
+  )
+
+  return {
+    ...renderResult,
+    queryClient: testQueryClient,
+    router: memoryRouter,
+  }
+}
+
+describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () => {
+  beforeEach(() => {
+    resetTestDatabase()
+    resetDriverTestStore()
+    useAuthStore.getState().clearSession()
+
+    // Sign in an active operations admin
+    useAuthStore.getState().setSession({
+      accessToken: 'valid_admin_token',
+      expiresIn: 900,
+      admin: {
+        id: 'adm_001',
+        email: 'admin@hired.com',
+        name: 'Fleet Ops Admin',
+        role: 'admin',
+        isSuperAdmin: false,
+      },
+    })
+  })
+
+  describe('Driver Fleet Directory (/drivers)', () => {
+    it('renders fleet directory with KPI summary cards and driver table', async () => {
+      renderApp('/drivers')
+
+      expect(await screen.findByRole('heading', { name: /Driver Fleet Directory/i })).toBeInTheDocument()
+
+      // KPI Metrics Cards
+      expect(screen.getByText('Total Fleet Drivers')).toBeInTheDocument()
+      expect(screen.getByText('Active On-Duty Fleet')).toBeInTheDocument()
+      expect(screen.getByText('Suspended Accounts')).toBeInTheDocument()
+      expect(screen.getByText('Onboarding Pipeline')).toBeInTheDocument()
+
+      // Table drivers from reference seed
+      expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
+      expect(screen.getByText('DRV-1001')).toBeInTheDocument()
+      expect(screen.getByText('Anjali Nair')).toBeInTheDocument()
+      expect(screen.getByText('Rajesh Varma')).toBeInTheDocument()
+    })
+
+    it('filters drivers by search query', async () => {
+      const user = userEvent.setup()
+      renderApp('/drivers')
+
+      expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
+
+      const searchInput = screen.getByPlaceholderText(/Search code, name, plate/i)
+      await user.type(searchInput, 'Sunil')
+
+      await waitFor(() => {
+        expect(screen.getByText('Sunil Kulkarni')).toBeInTheDocument()
+        expect(screen.queryByText('Anjali Nair')).not.toBeInTheDocument()
+        expect(screen.queryByText('Rajesh Varma')).not.toBeInTheDocument()
+      })
+
+      await user.clear(searchInput)
+      await waitFor(() => {
+        expect(screen.getByText('Anjali Nair')).toBeInTheDocument()
+      })
+    })
+
+    it('filters drivers by status tabs and vehicle type dropdown in filter drawer', async () => {
+      const user = userEvent.setup()
+      renderApp('/drivers')
+
+      expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
+
+      // Open filter drawer
+      const filterBtn = screen.getByRole('button', { name: /Filter drivers/i })
+      await user.click(filterBtn)
+
+      // Filter by SUSPENDED tab in drawer
+      const suspendedTab = screen.getByRole('button', { name: /^Suspended$/i })
+      await user.click(suspendedTab)
+
+      // Click Apply Filters
+      const applyBtn = screen.getByRole('button', { name: /Apply Filters/i })
+      await user.click(applyBtn)
+
+      await waitFor(() => {
+        expect(screen.getByText('Rajesh Varma')).toBeInTheDocument()
+        expect(screen.queryByText('Sunil Kulkarni')).not.toBeInTheDocument()
+      })
+
+      // Switch back to All Fleet via drawer
+      await user.click(screen.getByRole('button', { name: /Filter drivers/i }))
+      const allTab = screen.getByRole('button', { name: /^All Fleet$/i })
+      await user.click(allTab)
+      await user.click(screen.getByRole('button', { name: /Apply Filters/i }))
+
+      await waitFor(() => {
+        expect(screen.getByText('Sunil Kulkarni')).toBeInTheDocument()
+      })
+
+      // Filter by Vehicle Type: select Sedan via drawer
+      await user.click(screen.getByRole('button', { name: /Filter drivers/i }))
+      const vehicleSelect = screen.getByRole('combobox', { name: /Vehicle Type/i })
+      await user.selectOptions(vehicleSelect, 'SEDAN')
+      await user.click(screen.getByRole('button', { name: /Apply Filters/i }))
+
+      await waitFor(() => {
+        expect(screen.getByText('Anjali Nair')).toBeInTheDocument()
+        expect(screen.queryByText('Sunil Kulkarni')).not.toBeInTheDocument()
+      })
+    })
+
+    it('filters fleet by availability date, excluding off-duty, busy, and suspended drivers', async () => {
+      const user = userEvent.setup()
+      renderApp('/drivers')
+
+      expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
+      expect(screen.getByText('Anjali Nair')).toBeInTheDocument()
+      expect(screen.getByText('Rajesh Varma')).toBeInTheDocument()
+
+      // Open filter drawer
+      const filterBtn = screen.getByRole('button', { name: /Filter drivers/i })
+      await user.click(filterBtn)
+
+      // Select date 2026-10-28 (Sunil is off-duty on 2026-10-28 & 2026-10-29, Rajesh is SUSPENDED)
+      const dateInput = screen.getByLabelText(/Filter by available date/i)
+      await user.type(dateInput, '2026-10-28')
+
+      // Apply Filters
+      const applyBtn = screen.getByRole('button', { name: /Apply Filters/i })
+      await user.click(applyBtn)
+
+      await waitFor(() => {
+        expect(screen.getByTestId('availability-date-banner')).toBeInTheDocument()
+        expect(screen.getByText('Anjali Nair')).toBeInTheDocument()
+        expect(screen.queryByText('Sunil Kulkarni')).not.toBeInTheDocument()
+        expect(screen.queryByText('Rajesh Varma')).not.toBeInTheDocument()
+      })
+    })
+
+    it('clears date filter and restores all fleet drivers', async () => {
+      const user = userEvent.setup()
+      renderApp('/drivers')
+
+      expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
+
+      // Open filter drawer
+      const filterBtn = screen.getByRole('button', { name: /Filter drivers/i })
+      await user.click(filterBtn)
+
+      const dateInput = screen.getByLabelText(/Filter by available date/i)
+      await user.type(dateInput, '2026-10-28')
+
+      const applyBtn = screen.getByRole('button', { name: /Apply Filters/i })
+      await user.click(applyBtn)
+
+      await waitFor(() => {
+        expect(screen.queryByText('Sunil Kulkarni')).not.toBeInTheDocument()
+      })
+
+      // Click reset date button
+      const clearBtn = screen.getByRole('button', { name: /Reset date/i })
+      await user.click(clearBtn)
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('availability-date-banner')).not.toBeInTheDocument()
+        expect(screen.getByText('Sunil Kulkarni')).toBeInTheDocument()
+        expect(screen.getByText('Anjali Nair')).toBeInTheDocument()
+      })
+    })
+
+    it('does not open drawer when clicking on the driver card body itself', async () => {
+      const user = userEvent.setup()
+      renderApp('/drivers')
+
+      expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
+
+      const card = screen.getByText('DRV-1001').closest('[data-testid^="driver-card"]') as HTMLElement
+      await user.click(card)
+
+      // Drawer should not be opened
+      expect(screen.queryByRole('heading', { name: 'Sunil Kulkarni' })).not.toBeInTheDocument()
+    })
+
+    it('opens Driver 360 drawer and inspects overview, KYC documents, and availability calendar', async () => {
+      const user = userEvent.setup()
+      renderApp('/drivers')
+
+      expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
+
+      // Find card for Sunil Kulkarni and click View Profile
+      const card = screen.getByText('DRV-1001').closest('[data-testid^="driver-card"]') as HTMLElement
+      const profileButton = within(card).getByRole('button', { name: /View Profile/i })
+      await user.click(profileButton)
+
+      // Drawer opens with driver heading & details
+      expect(await screen.findByRole('heading', { name: 'Sunil Kulkarni' })).toBeInTheDocument()
+      expect(screen.getAllByText('KL-07-CC-8821').length).toBeGreaterThan(0)
+
+      // Check KYC Documents tab
+      const kycTab = screen.getByRole('button', { name: /KYC Documents/i })
+      await user.click(kycTab)
+      expect(screen.getByText('Verified KYC Document Compliance')).toBeInTheDocument()
+      expect(screen.getAllByText('Verified').length).toBeGreaterThan(0)
+
+      // Test inspecting a verified document in the modal viewer
+      const viewDocButtons = screen.getAllByRole('button', { name: /View Document/i })
+      expect(viewDocButtons.length).toBeGreaterThan(0)
+      await user.click(viewDocButtons[0])
+
+      // Document modal opens showing document preview and file details
+      expect(await screen.findByText('Verified document for driver Sunil Kulkarni')).toBeInTheDocument()
+      const docModal = screen.getByText('Verified document for driver Sunil Kulkarni').closest('[role="dialog"]') as HTMLElement
+      expect(within(docModal).getByRole('link', { name: /Open Original/i })).toBeInTheDocument()
+
+      // Close document preview modal
+      const closeDocModalBtn = within(docModal).getByRole('button', { name: 'Close' })
+      await user.click(closeDocModalBtn)
+      await waitFor(() => {
+        expect(screen.queryByText('Verified document for driver Sunil Kulkarni')).not.toBeInTheDocument()
+      })
+
+      // Check Availability & Shifts tab
+      const calendarTab = screen.getByRole('button', { name: /Availability & Shifts/i })
+      await user.click(calendarTab)
+      expect(screen.getByText(/Availability Schedule & Reserved Shifts/i)).toBeInTheDocument()
+      expect(screen.getByText(/Marked Unavailable/i)).toBeInTheDocument()
+    })
+
+    it('suspends an active driver with mandatory audit justification (>= 10 chars)', async () => {
+      const user = userEvent.setup()
+      renderApp('/drivers')
+
+      expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
+
+      // Open Sunil Kulkarni View Profile drawer
+      const card = screen.getByText('DRV-1001').closest('[data-testid^="driver-card"]') as HTMLElement
+      const profileBtn = within(card).getByRole('button', { name: /View Profile/i })
+      await user.click(profileBtn)
+
+      // In drawer footer, click Suspend Account
+      const suspendAccountBtn = await screen.findByRole('button', { name: /Suspend Account/i })
+      await user.click(suspendAccountBtn)
+
+      // Modal opens
+      expect(await screen.findByText('Suspend Driver Account')).toBeInTheDocument()
+
+      const submitBtn = screen.getByRole('button', { name: /Suspend Driver/i })
+      expect(submitBtn).toBeDisabled()
+
+      const reasonInput = screen.getByLabelText(/Mandatory Suspension Audit Reason/i)
+      // Short reason (< 10 chars)
+      await user.type(reasonInput, 'Bad')
+      expect(submitBtn).toBeDisabled()
+
+      // Valid reason (>= 10 chars)
+      await user.type(reasonInput, ' behavior and repeated customer complaints')
+      expect(submitBtn).toBeEnabled()
+
+      await user.click(submitBtn)
+
+      // Verify status updated to SUSPENDED in list
+      await waitFor(() => {
+        const list = screen.getByTestId('drivers-list')
+        const updatedCard = within(list).getByText('DRV-1001').closest('[data-testid^="driver-card"]') as HTMLElement
+        expect(within(updatedCard).getByText('Suspended')).toBeInTheDocument()
+      })
+    })
+
+    it('reactivates a suspended driver', async () => {
+      const user = userEvent.setup()
+      renderApp('/drivers')
+
+      // Rajesh Varma is suspended by default
+      expect(await screen.findByText('Rajesh Varma')).toBeInTheDocument()
+      const card = screen.getByText('DRV-1003').closest('[data-testid^="driver-card"]') as HTMLElement
+      const profileBtn = within(card).getByRole('button', { name: /View Profile/i })
+      await user.click(profileBtn)
+
+      // In drawer footer, click Reactivate Driver
+      const reactivateBtn = await screen.findByRole('button', { name: /Reactivate Driver/i })
+      await user.click(reactivateBtn)
+
+      // Modal opens
+      expect(await screen.findByText('Reactivate Driver Account')).toBeInTheDocument()
+      const confirmBtn = screen.getByRole('button', { name: /Confirm Reactivation/i })
+      await user.click(confirmBtn)
+
+      // Verify updated to Active
+      await waitFor(() => {
+        const list = screen.getByTestId('drivers-list')
+        const updatedCard = within(list).getByText('DRV-1003').closest('[data-testid^="driver-card"]') as HTMLElement
+        expect(within(updatedCard).getByText('Active')).toBeInTheDocument()
+      })
+    })
+  })
+
+  describe('Driver Onboarding & Document Verification Desk (/driver-onboarding)', () => {
+    it('renders onboarding queue with KPI metrics and applicant items', async () => {
+      renderApp('/driver-onboarding')
+
+      expect(await screen.findByRole('heading', { name: /Driver Onboarding Desk/i })).toBeInTheDocument()
+
+      // KPI Metrics Cards
+      expect(screen.getByText('Pending Verification')).toBeInTheDocument()
+      expect(screen.getByText('New Onboardings')).toBeInTheDocument()
+      expect(screen.getByText('Re-upload Pending')).toBeInTheDocument()
+
+      // Applicants from reference seed
+      expect(await screen.findByText('Ramesh Pillai')).toBeInTheDocument()
+      expect(screen.getByText('DRV-ONB-101')).toBeInTheDocument()
+      expect(screen.getByText('Manoj Kumar')).toBeInTheDocument()
+      expect(screen.getByText('4/7 Approved')).toBeInTheDocument()
+    })
+
+    it('displays summary metrics matching pending_verification, on_boardings, and re-uploads from API response', async () => {
+      server.use(
+        http.get(DRIVER_ENDPOINTS.ONBOARDING, () => {
+          return HttpResponse.json({
+            success: true,
+            statusCode: 200,
+            message: 'Drivers directory retrieved successfully.',
+            data: {
+              drivers: [],
+              pagination: {
+                page: 1,
+                limit: 10,
+                total: 0,
+                totalPages: 0,
+                hasNextPage: false,
+                hasPrevPage: false,
+              },
+              summary: {
+                pending_verification: 15,
+                on_boardings: 24,
+                're-uploads': 7,
+              },
+            },
+            meta: {
+              timestamp: '2026-10-28T19:50:42.839Z',
+              requestId: 'test-req-summary-1',
+            },
+          })
+        })
+      )
+
+      renderApp('/driver-onboarding')
+
+      expect(await screen.findByRole('heading', { name: /Driver Onboarding Desk/i })).toBeInTheDocument()
+
+      expect(await screen.findByText('15')).toBeInTheDocument()
+      expect(await screen.findByText('24')).toBeInTheDocument()
+      expect(await screen.findByText('7')).toBeInTheDocument()
+
+      const pendingCard = screen.getByText('Pending Verification').closest('div')
+      expect(within(pendingCard!).getByText('15')).toBeInTheDocument()
+
+      const newOnboardingCard = screen.getByText('New Onboardings').closest('div')
+      expect(within(newOnboardingCard!).getByText('24')).toBeInTheDocument()
+
+      const reuploadCard = screen.getByText('Re-upload Pending').closest('div')
+      expect(within(reuploadCard!).getByText('7')).toBeInTheDocument()
+    })
+
+    it('filters applicant queue by search and status tabs', async () => {
+      const user = userEvent.setup()
+      renderApp('/driver-onboarding')
+
+      expect(await screen.findByText('Ramesh Pillai')).toBeInTheDocument()
+
+      const searchInput = screen.getByPlaceholderText(/Search by code, name, phone, plate/i)
+      await user.type(searchInput, 'Ramesh')
+
+      await waitFor(() => {
+        expect(screen.getByText('Ramesh Pillai')).toBeInTheDocument()
+        expect(screen.queryByText('Manoj Kumar')).not.toBeInTheDocument()
+      })
+
+      await user.clear(searchInput)
+      await waitFor(() => {
+        expect(screen.getByText('Manoj Kumar')).toBeInTheDocument()
+      })
+    })
+
+    it('searches applicants by driver code, phone number, and email with debouncing', async () => {
+      const user = userEvent.setup()
+      renderApp('/driver-onboarding')
+
+      expect(await screen.findByText('Ramesh Pillai')).toBeInTheDocument()
+
+      const searchInput = screen.getByPlaceholderText(/Search by code, name, phone, plate, or email/i)
+
+      // 1. Search by driver code
+      await user.type(searchInput, 'DRV-ONB-102')
+      await waitFor(() => {
+        expect(screen.getByText('Manoj Kumar')).toBeInTheDocument()
+        expect(screen.queryByText('Ramesh Pillai')).not.toBeInTheDocument()
+      })
+
+      // 2. Clear and search by phone number
+      await user.clear(searchInput)
+      await user.type(searchInput, '9847112233')
+      await waitFor(() => {
+        expect(screen.getByText('Ramesh Pillai')).toBeInTheDocument()
+        expect(screen.queryByText('Manoj Kumar')).not.toBeInTheDocument()
+      })
+
+      // 3. Clear and search by email address
+      await user.clear(searchInput)
+      await user.type(searchInput, 'deepu.thomas@gmail.com')
+      await waitFor(() => {
+        expect(screen.getByText('Deepu Thomas')).toBeInTheDocument()
+        expect(screen.queryByText('Ramesh Pillai')).not.toBeInTheDocument()
+      })
+    })
+
+    it('filters applicant queue using the filter drawer by status and preferred zone', async () => {
+      const user = userEvent.setup()
+      renderApp('/driver-onboarding')
+
+      expect(await screen.findByText('Ramesh Pillai')).toBeInTheDocument()
+
+      // Open filter drawer
+      const filterBtn = screen.getByRole('button', { name: /Filter applications/i })
+      await user.click(filterBtn)
+
+      expect(await screen.findByRole('heading', { name: /Filter Applications/i })).toBeInTheDocument()
+
+      // Select status and zone
+      const statusSelect = screen.getByLabelText(/Application Status/i)
+      await user.selectOptions(statusSelect, 'PENDING_REVIEW')
+
+      const zoneSelect = screen.getByLabelText(/Preferred Zone/i)
+      await user.selectOptions(zoneSelect, 'Kochi')
+
+      // Click Apply Filters
+      const applyBtn = screen.getByRole('button', { name: /Apply Filters/i })
+      await user.click(applyBtn)
+
+      // Drawer closes, active filter tags render
+      await waitFor(() => {
+        expect(screen.getByText(/Status: Awaiting Verification/i)).toBeInTheDocument()
+        expect(screen.getByText(/Zone: Kochi/i)).toBeInTheDocument()
+      })
+
+      // Verify Ernakulam/Kochi applicants are visible, others are not
+      expect(screen.getByText('Ramesh Pillai')).toBeInTheDocument()
+      expect(screen.queryByText('Deepu Thomas')).not.toBeInTheDocument()
+
+      // Click Clear all
+      const clearAllBtn = screen.getByRole('button', { name: /Clear all/i })
+      await user.click(clearAllBtn)
+
+      await waitFor(() => {
+        expect(screen.queryByText(/Status: Awaiting Verification/i)).not.toBeInTheDocument()
+        expect(screen.getByText('Deepu Thomas')).toBeInTheDocument()
+      })
+    })
+
+    it('renders onboarding pagination bar and supports page navigation and limit change via filter drawer', async () => {
+      const user = userEvent.setup()
+      renderApp('/driver-onboarding')
+
+      expect(await screen.findByText('Ramesh Pillai')).toBeInTheDocument()
+
+      // Pagination bar is visible
+      const paginationBar = await screen.findByTestId('onboarding-pagination')
+      expect(paginationBar).toBeInTheDocument()
+
+      // Showing X to Y of Z applicants
+      expect(within(paginationBar).getByText(/Showing/i)).toBeInTheDocument()
+      expect(within(paginationBar).getByText(/applicants/i)).toBeInTheDocument()
+
+      // Previous button is initially disabled on page 1
+      const prevBtn = within(paginationBar).getByRole('button', { name: /Previous page/i })
+      expect(prevBtn).toBeDisabled()
+
+      // Open filter drawer to change per-page limit
+      const filterBtn = screen.getByRole('button', { name: /Filter applications/i })
+      await user.click(filterBtn)
+
+      expect(await screen.findByRole('heading', { name: /Filter Applications/i })).toBeInTheDocument()
+      const limitGroup = screen.getByRole('group', { name: /Applicants Per Page/i })
+      const limit5Btn = within(limitGroup).getByRole('button', { name: '5' })
+      await user.click(limit5Btn)
+
+      // Apply filters
+      const applyBtn = screen.getByRole('button', { name: /Apply Filters/i })
+      await user.click(applyBtn)
+
+      // Active chip shows Per Page: 5
+      await waitFor(() => {
+        expect(screen.getByText(/Per Page: 5/i)).toBeInTheDocument()
+      })
+    })
+
+    it('opens 6-item KYC inspection drawer and shows locked activation gate when documents incomplete', async () => {
+      const user = userEvent.setup()
+      renderApp('/driver-onboarding')
+
+      expect(await screen.findByText('Ramesh Pillai')).toBeInTheDocument()
+
+      // Open drawer for Ramesh Pillai (has 4/6 approved, 2 pending)
+      const row = screen.getByText('DRV-ONB-101').closest('[data-testid^="applicant-card"]') as HTMLElement
+      const reviewBtn = within(row).getByRole('button', { name: /Review KYC/i })
+      await user.click(reviewBtn)
+
+      expect(await screen.findByText('Document Inspection Checklist (7 Items)')).toBeInTheDocument()
+      expect(screen.getByText('5 of 7 Documents Approved')).toBeInTheDocument()
+
+      // Verify the 6 required items are listed
+      expect(screen.getByText('Police Clearance Certificate (PCC)')).toBeInTheDocument()
+      expect(screen.getByText('Permanent Account Number (PAN)')).toBeInTheDocument()
+      expect(screen.getByText('Aadhaar Card (Front Face)')).toBeInTheDocument()
+      expect(screen.getByText('Aadhaar Card (Back / Address)')).toBeInTheDocument()
+      expect(screen.getByText('Commercial Driving Licence (Front)')).toBeInTheDocument()
+      expect(screen.getByText('Commercial Driving Licence (Back)')).toBeInTheDocument()
+
+      // Verification button must be disabled
+      const submitBtn = screen.getByRole('button', { name: /Update Verification Status/i })
+      expect(submitBtn).toBeDisabled()
+    })
+
+    it('approves a pending document and unlocks activation gate when all 6 approved', async () => {
+      const user = userEvent.setup()
+      renderApp('/driver-onboarding')
+
+      // Deepu Thomas (DRV-ONB-103) has all 6 documents approved in seed
+      expect(await screen.findByText('Deepu Thomas')).toBeInTheDocument()
+
+      const row = screen.getByText('DRV-ONB-103').closest('[data-testid^="applicant-card"]') as HTMLElement
+      const reviewBtn = within(row).getByRole('button', { name: /Review KYC/i })
+      await user.click(reviewBtn)
+
+      expect(await screen.findByText('Document Inspection Checklist (7 Items)')).toBeInTheDocument()
+      expect(screen.getByText('7 of 7 Documents Approved')).toBeInTheDocument()
+
+      // Verification button should now be enabled
+      const submitBtn = screen.getByRole('button', { name: /Update Verification Status/i })
+      expect(submitBtn).toBeEnabled()
+
+      // Click Update Verification Status to activate driver
+      await user.click(submitBtn)
+
+      // Verified active status badge in card list
+      await waitFor(() => {
+        const list = screen.getByTestId('onboarding-list')
+        const updatedRow = within(list).getByText('DRV-ONB-103').closest('[data-testid^="applicant-card"]') as HTMLElement
+        expect(within(updatedRow).getByText('ACTIVE')).toBeInTheDocument()
+      })
+    })
+
+    it('rejects a document with mandatory justification (>= 5 chars)', async () => {
+      const user = userEvent.setup()
+      renderApp('/driver-onboarding')
+
+      expect(await screen.findByText('Ramesh Pillai')).toBeInTheDocument()
+
+      // Open drawer for Ramesh Pillai
+      const row = screen.getByText('DRV-ONB-101').closest('[data-testid^="applicant-card"]') as HTMLElement
+      const reviewBtn = within(row).getByRole('button', { name: /Review KYC/i })
+      await user.click(reviewBtn)
+
+      expect(await screen.findByText('Document Inspection Checklist (7 Items)')).toBeInTheDocument()
+
+      // Click Reject on Aadhaar Card (Back / Address)
+      const aadhaarBackHeader = screen.getByText('Aadhaar Card (Back / Address)')
+      const aadhaarCard = aadhaarBackHeader.closest('div[class*="border"]') as HTMLElement
+      const rejectBtn = within(aadhaarCard).getByRole('button', { name: /Reject/i })
+      await user.click(rejectBtn)
+
+      // Reject Document Modal opens
+      expect(await screen.findByText('Reject KYC Document')).toBeInTheDocument()
+      const confirmRejectBtn = screen.getByRole('button', { name: /Confirm Rejection/i })
+      expect(confirmRejectBtn).toBeDisabled()
+
+      const reasonInput = screen.getByLabelText(/Mandatory Rejection Justification/i)
+      await user.type(reasonInput, 'Blur')
+      expect(confirmRejectBtn).toBeDisabled()
+
+      await user.type(reasonInput, 'ry image, corner cut off')
+      expect(confirmRejectBtn).toBeEnabled()
+
+      await user.click(confirmRejectBtn)
+
+      // Verify document marked as REJECTED in drawer with reason displayed
+      await waitFor(() => {
+        expect(screen.getByText(/Blurry image, corner cut off/i)).toBeInTheDocument()
+      })
+    })
+
+    it('supports batch review staging and submission via POST /api/v1/admin/driver-onboarding/:id/submit', async () => {
+      const user = userEvent.setup()
+      renderApp('/driver-onboarding')
+
+      expect(await screen.findByText('Ramesh Pillai')).toBeInTheDocument()
+
+      const row = screen.getByText('DRV-ONB-101').closest('[data-testid^="applicant-card"]') as HTMLElement
+      const reviewBtn = within(row).getByRole('button', { name: /Review KYC/i })
+      await user.click(reviewBtn)
+
+      expect(await screen.findByText('Document Inspection Checklist (7 Items)')).toBeInTheDocument()
+
+      // Payout Bank Account Details section is visible
+      expect(screen.getByText('Payout Bank Account & Passbook')).toBeInTheDocument()
+      expect(screen.getByText('Passbook')).toBeInTheDocument()
+
+      // Approve passbook in draft
+      const markVerifiedLabels = screen.getAllByText(/Mark as Verified/i)
+      expect(markVerifiedLabels.length).toBeGreaterThan(0)
+      await user.click(markVerifiedLabels[markVerifiedLabels.length - 1])
+
+      // Update Verification Status button is enabled
+      const submitBtn = await screen.findByRole('button', { name: /Update Verification Status/i })
+      expect(submitBtn).toBeEnabled()
+
+      // Click Update Verification Status
+      await user.click(submitBtn)
+
+      // Verified state reset: button becomes disabled
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Update Verification Status/i })).toBeDisabled()
+      })
+    })
+
+    it('renders DriverDetailDrawer safely without throwing when driver.fullName is undefined', () => {
+      const mockDriverWithoutFullName = {
+        id: 'drv_test_no_name',
+        driverCode: 'DRV-999',
+        fullName: undefined as unknown as string,
+        phone: '+91 9876543210',
+        status: 'ACTIVE' as const,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }
+
+      render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <DriverDetailDrawer
+            driver={mockDriverWithoutFullName}
+            isOpen={true}
+            onClose={() => {}}
+          />
+        </QueryClientProvider>
+      )
+
+      expect(screen.getAllByText('DRV-999').length).toBeGreaterThan(0)
+      expect(screen.getByText('DR')).toBeInTheDocument()
+    })
+
+    it('displays driver profileImageUrl in both the onboarding list card and the KYC drawer header', async () => {
+      const user = userEvent.setup()
+      renderApp('/driver-onboarding')
+
+      // Wait for drivers list to load
+      expect(await screen.findByText('Ramesh Pillai')).toBeInTheDocument()
+
+      // Verify avatar image in onboarding list card
+      const applicantCard = screen.getByText('DRV-ONB-101').closest('[data-testid^="applicant-card"]') as HTMLElement
+      const listAvatarImg = within(applicantCard).getByRole('img', { name: /Ramesh Pillai/i })
+      expect(listAvatarImg).toBeInTheDocument()
+      expect(listAvatarImg).toHaveAttribute('src', expect.stringContaining('images.unsplash.com'))
+
+      // Open KYC drawer
+      const reviewBtn = within(applicantCard).getByRole('button', { name: /Review KYC/i })
+      await user.click(reviewBtn)
+
+      // Verify avatar image in KYC Drawer header
+      expect(await screen.findByText('Document Inspection Checklist (7 Items)')).toBeInTheDocument()
+      const drawerHeaderAvatarImg = screen.getAllByRole('img', { name: /Ramesh Pillai/i })
+      expect(drawerHeaderAvatarImg.length).toBeGreaterThanOrEqual(2)
+      expect(drawerHeaderAvatarImg[drawerHeaderAvatarImg.length - 1]).toHaveAttribute(
+        'src',
+        expect.stringContaining('images.unsplash.com')
+      )
+    })
+  })
+})
+

@@ -2,17 +2,18 @@
  * ==============================================================================
  * Integration Test: US-001 Admin Secure Login Routes
  * File: backend/tests/integration/auth.admin.routes.test.ts (Standardized Full Dot Notation per agent.md)
- * Validates Happy Path, Bcrypt Verification, JWT Issuance, HttpOnly Cookie,
+ * Validates Happy Path, Argon2id Verification, JWT Issuance, HttpOnly Cookie,
  * Brute-Force Lockout (5 attempts), Honeypot Trap (Tarpit Delay), and Zod Validation
  * ==============================================================================
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import request from 'supertest';
-import bcrypt from 'bcryptjs';
+import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../../src/app.js';
+import { env } from '../../src/config/env.config.js';
 import {
   IAuthRepository,
   UserEntity,
@@ -21,10 +22,11 @@ import {
   RefreshTokenEntity,
   AuthService,
   AuthController,
+  createAdminAuthRouter,
   createAuthRouter,
   AuthModule,
   CreateUserDto,
-  LockoutStatus,
+  InMemoryLoginLockoutStore,
 } from '../../src/modules/auth/index.js';
 
 /**
@@ -33,7 +35,7 @@ import {
 class InMemoryAuthTestRepository implements IAuthRepository {
   public users = new Map<string, UserEntity>();
   public refreshTokens = new Map<string, RefreshTokenEntity>();
-  public lockoutEntries = new Map<string, { attempts: number; lockedUntil: number | null; lastAttemptAt: number }>();
+  private resetTokens = new Map<string, { userId: string; expiresAt: Date; usedAt: Date | null }>();
 
   public async findById(id: string): Promise<UserEntity | null> {
     return this.users.get(id) ?? null;
@@ -99,6 +101,28 @@ class InMemoryAuthTestRepository implements IAuthRepository {
     return this.update(id, { status });
   }
 
+  public async invalidateAdminPasswordResetTokens(userId: string): Promise<void> {
+    for (const token of this.resetTokens.values()) {
+      if (token.userId === userId && !token.usedAt) token.usedAt = new Date();
+    }
+  }
+
+  public async createAdminPasswordResetToken(userId: string, tokenHash: string, expiresAt: Date): Promise<void> {
+    this.resetTokens.set(tokenHash, { userId, expiresAt, usedAt: null });
+  }
+
+  public async resetAdminPassword(tokenHash: string, passwordHash: string, now = new Date()): Promise<boolean> {
+    const token = this.resetTokens.get(tokenHash);
+    if (!token || token.usedAt || token.expiresAt <= now) return false;
+    token.usedAt = now;
+    const user = this.users.get(token.userId);
+    if (!user) return false;
+    await this.update(token.userId, { passwordHash });
+    await this.revokeAllUserTokens(token.userId);
+    await this.invalidateAdminPasswordResetTokens(token.userId);
+    return true;
+  }
+
   public async delete(id: string): Promise<boolean> {
     return this.users.delete(id);
   }
@@ -156,57 +180,35 @@ class InMemoryAuthTestRepository implements IAuthRepository {
     }
     return count;
   }
-
-  public async recordFailedAttempt(identifier: string): Promise<number> {
-    const key = identifier.toLowerCase().trim();
-    const entry = this.lockoutEntries.get(key) || { attempts: 0, lockedUntil: null, lastAttemptAt: Date.now() };
-    entry.attempts += 1;
-    entry.lastAttemptAt = Date.now();
-    if (entry.attempts >= 5) {
-      entry.lockedUntil = Date.now() + 15 * 60 * 1000;
-    }
-    this.lockoutEntries.set(key, entry);
-    return entry.attempts;
-  }
-
-  public async getFailedAttempts(identifier: string): Promise<number> {
-    return this.lockoutEntries.get(identifier.toLowerCase().trim())?.attempts || 0;
-  }
-
-  public async isLocked(identifier: string): Promise<LockoutStatus> {
-    const entry = this.lockoutEntries.get(identifier.toLowerCase().trim());
-    if (!entry || !entry.lockedUntil) return { locked: false, retryAfterSeconds: 0 };
-    if (Date.now() >= entry.lockedUntil) {
-      this.lockoutEntries.delete(identifier.toLowerCase().trim());
-      return { locked: false, retryAfterSeconds: 0 };
-    }
-    return { locked: true, retryAfterSeconds: Math.ceil((entry.lockedUntil - Date.now()) / 1000) };
-  }
-
-  public async resetFailedAttempts(identifier: string): Promise<void> {
-    this.lockoutEntries.delete(identifier.toLowerCase().trim());
-  }
 }
 
 describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
   let inMemoryRepo: InMemoryAuthTestRepository;
+  let lockoutStore: InMemoryLoginLockoutStore;
   let authModule: AuthModule;
   let app: any;
   const testPassword = 'SecurePassword123!';
-  const hashedPassword = bcrypt.hashSync(testPassword, 10);
+  let hashedPassword: string;
   const jwtSecret = 'test-jwt-secret-key-12345';
+
+  beforeAll(async () => {
+    hashedPassword = await argon2.hash(testPassword, { type: argon2.argon2id });
+  });
 
   beforeEach(async () => {
     inMemoryRepo = new InMemoryAuthTestRepository();
-    const authService = new AuthService(inMemoryRepo, jwtSecret);
+    lockoutStore = new InMemoryLoginLockoutStore();
+    const authService = new AuthService(inMemoryRepo, jwtSecret, undefined, undefined, lockoutStore);
     const authController = new AuthController(authService);
     const authRouter = createAuthRouter(authController);
+    const adminAuthRouter = createAdminAuthRouter(authController);
 
     authModule = {
       repository: inMemoryRepo,
       service: authService,
       controller: authController,
       router: authRouter,
+      adminRouter: adminAuthRouter,
     };
 
     app = createApp(authModule);
@@ -223,7 +225,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
 
   it('Scenario 1 (Happy Path): Authenticates valid admin, returns standard envelope, JWT, and sets HttpOnly cookie', async () => {
     const res = await request(app)
-      .post('/api/v1/auth/admin/login')
+      .post('/api/v1/admin/auth/login')
       .send({
         email: 'ops@hired.com',
         password: testPassword,
@@ -235,6 +237,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     expect(res.body.statusCode).toBe(200);
     expect(res.body.message).toBe('Admin authenticated successfully.');
     expect(res.body.data.accessToken).toBeDefined();
+    expect(res.body.data).not.toHaveProperty('refreshToken');
     expect(res.body.data.expiresIn).toBe(900);
     expect(res.body.data.user.email).toBe('ops@hired.com');
     expect(res.body.data.user.role).toBe(UserRole.SUPER_ADMIN);
@@ -250,16 +253,97 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     // Verify Set-Cookie header
     const cookies = res.headers['set-cookie'];
     expect(cookies).toBeDefined();
-    const refreshCookie = (cookies as string[]).find((c) => c.startsWith('hired_refresh='));
+    const refreshCookie = (cookies as string[]).find((c) => c.startsWith('admin_refresh='));
     expect(refreshCookie).toBeDefined();
     expect(refreshCookie).toContain('HttpOnly');
-    expect(refreshCookie).toContain('Path=/api/v1/auth');
+    expect(refreshCookie).toContain('Path=/api/v1/admin/auth');
     expect(refreshCookie).toContain('SameSite=Strict');
+  });
+
+  it('rotates the admin_refresh cookie on the admin refresh route', async () => {
+    const login = await request(app)
+      .post('/api/v1/admin/auth/login')
+      .send({ email: 'ops@hired.com', password: testPassword })
+      .expect(200);
+    const loginCookie = (login.headers['set-cookie'] as string[]).find((cookie) => cookie.startsWith('admin_refresh='));
+
+    const refresh = await request(app)
+      .post('/api/v1/admin/auth/refresh')
+      .set('Cookie', loginCookie!.split(';')[0])
+      .expect(200);
+    const rotatedCookie = (refresh.headers['set-cookie'] as string[]).find((cookie) => cookie.startsWith('admin_refresh='));
+
+    expect(refresh.body.data.accessToken).toEqual(expect.any(String));
+    expect(refresh.body.data).not.toHaveProperty('refreshToken');
+    expect(rotatedCookie).toBeDefined();
+    expect(rotatedCookie!.split(';')[0]).not.toBe(loginCookie!.split(';')[0]);
+    expect(rotatedCookie).toContain('Path=/api/v1/admin/auth');
+    expect(rotatedCookie).toContain('HttpOnly');
+  });
+
+  it('does not accept a refresh token from the admin refresh request body', async () => {
+    const login = await request(app)
+      .post('/api/v1/admin/auth/login')
+      .send({ email: 'ops@hired.com', password: testPassword })
+      .expect(200);
+    const refreshCookie = (login.headers['set-cookie'] as string[]).find((cookie) => cookie.startsWith('admin_refresh='));
+    const refreshToken = refreshCookie!.split(';')[0].slice('admin_refresh='.length);
+
+    const refresh = await request(app)
+      .post('/api/v1/admin/auth/refresh')
+      .send({ refreshToken })
+      .expect(401);
+
+    expect(refresh.body.error.code).toBe('REFRESH_TOKEN_REQUIRED');
+  });
+
+  it('returns the authenticated admin profile from a valid Bearer token', async () => {
+    const accessToken = jwt.sign(
+      { sub: 'adm_12345678', role: UserRole.SUPER_ADMIN },
+      env.JWT_ACCESS_SECRET,
+      { expiresIn: '1h' }
+    );
+
+    const res = await request(app)
+      .get('/api/v1/admin/auth/me')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+
+    expect(res.body.data.user.id).toBe('adm_12345678');
+    expect(res.body.data.user.email).toBe('ops@hired.com');
+  });
+
+  it('sets a cross-site compatible admin refresh cookie for HTTPS proxied admin panels', async () => {
+    const res = await request(app)
+      .post('/api/v1/admin/auth/login')
+      .set('Origin', 'http://localhost:5173')
+      .set('X-Forwarded-Proto', 'https')
+      .send({ email: 'ops@hired.com', password: testPassword })
+      .expect(200);
+
+    const refreshCookie = (res.headers['set-cookie'] as string[]).find((cookie) => cookie.startsWith('admin_refresh='));
+    expect(refreshCookie).toContain('SameSite=None');
+    expect(refreshCookie).toContain('Secure');
+  });
+
+  it('sets SameSite=None for cross-host local panels without HTTPS (localhost vs 127.0.0.1)', async () => {
+    // Supertest hosts as 127.0.0.1; Origin on localhost is cross-site without HTTPS.
+    const res = await request(app)
+      .post('/api/v1/admin/auth/login')
+      .set('Origin', 'http://localhost:5173')
+      .send({ email: 'ops@hired.com', password: testPassword })
+      .expect(200);
+
+    const refreshCookie = (res.headers['set-cookie'] as string[]).find((cookie) =>
+      cookie.startsWith('admin_refresh=')
+    );
+    expect(refreshCookie).toContain('SameSite=None');
+    expect(refreshCookie).toContain('Secure');
   });
 
   it('Scenario 2: Returns 401 INVALID_CREDENTIALS for incorrect password with standard error envelope', async () => {
     const res = await request(app)
-      .post('/api/v1/auth/admin/login')
+      .post('/api/v1/admin/auth/login')
       .send({
         email: 'ops@hired.com',
         password: 'WrongPassword999!',
@@ -271,13 +355,13 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
     expect(res.body.error.message).toBe('Invalid email or password.');
 
-    const failedAttempts = await inMemoryRepo.getFailedAttempts('ops@hired.com');
+    const failedAttempts = await lockoutStore.getFailedAttempts('ops@hired.com');
     expect(failedAttempts).toBe(1);
   });
 
   it('Scenario 3: Returns 401 INVALID_CREDENTIALS for non-existent admin (prevents enumeration)', async () => {
     const res = await request(app)
-      .post('/api/v1/auth/admin/login')
+      .post('/api/v1/admin/auth/login')
       .send({
         email: 'nonexistent@hired.com',
         password: 'SomePassword123!',
@@ -288,11 +372,11 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
   });
 
-  it('Scenario 4 (Brute-Force Lockout): Locks account after 5 failed attempts with 429 response', async () => {
+  it('Scenario 4 (Brute-Force Lockout): Keeps the locked response indistinguishable from invalid credentials', async () => {
     // 5 consecutive failed attempts
     for (let i = 0; i < 5; i++) {
       const res = await request(app)
-        .post('/api/v1/auth/admin/login')
+        .post('/api/v1/admin/auth/login')
         .send({
           email: 'ops@hired.com',
           password: 'IncorrectPassword!',
@@ -302,23 +386,23 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
 
     // 6th attempt should be blocked by lockout guard
     const lockoutRes = await request(app)
-      .post('/api/v1/auth/admin/login')
+      .post('/api/v1/admin/auth/login')
       .send({
         email: 'ops@hired.com',
         password: testPassword, // Even with correct password
       });
 
-    expect(lockoutRes.status).toBe(429);
+    expect(lockoutRes.status).toBe(401);
     expect(lockoutRes.body.success).toBe(false);
-    expect(lockoutRes.body.statusCode).toBe(429);
-    expect(lockoutRes.body.error.code).toBe('ACCOUNT_TEMPORARILY_LOCKED');
-    expect(lockoutRes.headers['retry-after']).toBeDefined();
+    expect(lockoutRes.body.statusCode).toBe(401);
+    expect(lockoutRes.body.error.code).toBe('INVALID_CREDENTIALS');
+    expect(lockoutRes.headers['retry-after']).toBeUndefined();
   });
 
   it('Scenario 5 (Honeypot Bot Trap): Triggers 2500ms tarpit delay and silent 401 when bot fills field', async () => {
     const startTime = Date.now();
     const res = await request(app)
-      .post('/api/v1/auth/admin/login')
+      .post('/api/v1/admin/auth/login')
       .send({
         email: 'ops@hired.com',
         password: testPassword,
@@ -332,18 +416,20 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
   });
 
-  it('Scenario 6: Validates payload and rejects short password or invalid email format with 400', async () => {
+  it('Scenario 6: Treats malformed credentials as an invalid login without field-level details', async () => {
     const res = await request(app)
-      .post('/api/v1/auth/admin/login')
+      .post('/api/v1/admin/auth/login')
       .send({
         email: 'not-an-email',
         password: 'short',
       });
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(401);
     expect(res.body.success).toBe(false);
-    expect(res.body.error.code).toBe('VALIDATION_ERROR');
-    expect(res.body.error.details.length).toBeGreaterThanOrEqual(2);
+    expect(res.body.statusCode).toBe(401);
+    expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
+    expect(res.body.error.message).toBe('Invalid email or password.');
+    expect(res.body.error.details).toBeNull();
   });
 
   it('Scenario 7: Rejects non-admin users attempting to log in via admin desk', async () => {
@@ -356,7 +442,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     });
 
     const res = await request(app)
-      .post('/api/v1/auth/admin/login')
+      .post('/api/v1/admin/auth/login')
       .send({
         email: 'driver@hired.com',
         password: testPassword,
@@ -367,7 +453,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
   });
 
-  it('Scenario 8: Rejects suspended admin account with 403 ACCOUNT_SUSPENDED', async () => {
+  it('Scenario 8: Returns a suspended-account error for suspended admins', async () => {
     await inMemoryRepo.create({
       id: 'adm_suspended_1',
       email: 'suspended.admin@hired.com',
@@ -377,7 +463,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     });
 
     const res = await request(app)
-      .post('/api/v1/auth/admin/login')
+      .post('/api/v1/admin/auth/login')
       .send({
         email: 'suspended.admin@hired.com',
         password: testPassword,
@@ -385,6 +471,31 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
 
     expect(res.status).toBe(403);
     expect(res.body.success).toBe(false);
+    expect(res.body.statusCode).toBe(403);
     expect(res.body.error.code).toBe('ACCOUNT_SUSPENDED');
+    expect(res.body.error.message).toBe('Account suspended. Please contact operations.');
+  });
+
+  it('returns the suspended-account error when an admin has been deactivated', async () => {
+    await inMemoryRepo.create({
+      id: 'adm_deactivated_1',
+      email: 'deactivated.admin@hired.com',
+      passwordHash: hashedPassword,
+      role: UserRole.ADMIN,
+      status: UserStatus.DEACTIVATED,
+    });
+
+    const res = await request(app)
+      .post('/api/v1/admin/auth/login')
+      .send({
+        email: 'deactivated.admin@hired.com',
+        password: testPassword,
+      });
+
+    expect(res.status).toBe(403);
+    expect(res.body.success).toBe(false);
+    expect(res.body.statusCode).toBe(403);
+    expect(res.body.error.code).toBe('ACCOUNT_SUSPENDED');
+    expect(res.body.error.message).toBe('Account has been deactivated. Please contact operations.');
   });
 });

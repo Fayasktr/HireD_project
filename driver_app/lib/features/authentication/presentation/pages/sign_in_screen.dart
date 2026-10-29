@@ -110,16 +110,22 @@ class _SignInScreenState extends State<SignInScreen> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
+    final canPop = Navigator.canPop(context);
+
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          onPressed: () => Navigator.maybePop(context),
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            size: AppDimensions.iconSm,
-            color: AppColors.textPrimary,
-          ),
-        ),
+        automaticallyImplyLeading: false,
+        // Only show back when there is a previous route (e.g. from Sign up).
+        leading: canPop
+            ? IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  size: AppDimensions.iconSm,
+                  color: AppColors.textPrimary,
+                ),
+              )
+            : null,
       ),
       body: Column(
         children: [

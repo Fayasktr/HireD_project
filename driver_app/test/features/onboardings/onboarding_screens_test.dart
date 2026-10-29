@@ -1,11 +1,15 @@
 import 'package:driver_app/config/theme/app_theme.dart';
+import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/domain/entities/document_slot.dart';
 import 'package:driver_app/features/onboardings/domain/entities/document_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/image_pick_source.dart';
+import 'package:driver_app/features/onboardings/presentation/content/onboarding_steps.dart';
+import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/document_onboarding_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/consent_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/document_upload_screen.dart';
+import 'package:driver_app/features/onboardings/presentation/widgets/cancel_onboarding_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -46,6 +50,16 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text('Upload Documents'), findsOneWidget);
+        expect(find.byType(CancelOnboardingButton), findsOneWidget);
+        expect(
+          find.text(
+            OnboardingStrings.stepLabel(
+              type.step,
+              AppDimensions.onboardingTotalSteps,
+            ),
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Tap to upload'), findsNWidgets(type.sides.length));
         expect(_ctaButton(tester).onPressed, isNull);
       });
@@ -129,6 +143,16 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('Accept and submit'), findsOneWidget);
+      expect(find.byType(CancelOnboardingButton), findsOneWidget);
+      expect(
+        find.text(
+          OnboardingStrings.stepLabel(
+            OnboardingSteps.consent,
+            OnboardingSteps.total,
+          ),
+        ),
+        findsOneWidget,
+      );
       expect(_ctaButton(tester).onPressed, isNull);
     });
 
@@ -171,7 +195,7 @@ List<String> _slotLabels(DocumentType type) {
     case DocumentType.pan:
       return ['PAN card (front)'];
     case DocumentType.policeClearance:
-      return ['Certificate (photo or PDF)'];
+      return ['Certificate photo'];
   }
 }
 

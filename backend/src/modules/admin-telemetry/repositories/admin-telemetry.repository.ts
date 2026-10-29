@@ -1,0 +1,331 @@
+/**
+ * ==============================================================================
+ * Admin Telemetry Repository: Prisma ORM Implementation (ADM-020 / US-047)
+ * File: admin-telemetry.repository.ts (Full Dot Notation per agent.md)
+ * Encapsulates all database queries for live ongoing trips and telemetry
+ * ==============================================================================
+ */
+
+import { PrismaClient, Prisma } from '@prisma/client';
+import {
+  IAdminTelemetryRepository,
+  LiveTripDelayInput,
+  LiveTripRecord,
+  LiveTripsQueryDto,
+} from '../types/admin-telemetry.types.js';
+
+const liveTripInclude = {
+  driver: {
+    select: {
+      id: true,
+      driverCode: true,
+      vehicleTypes: true,
+      fuelTypes: true,
+      gearTypes: true,
+      status: true,
+      user: {
+        select: {
+          fullName: true,
+          phone: true,
+        },
+      },
+    },
+  },
+  route: true,
+  contact: true,
+  execution: true,
+  order: {
+    select: {
+      id: true,
+      code: true,
+      status: true,
+      companyId: true,
+      company: {
+        select: {
+          id: true,
+          companyName: true,
+          contactPerson: true,
+          user: {
+            select: {
+              phone: true,
+            },
+          },
+        },
+      },
+      vehicleRequirement: {
+        select: {
+          vehicle: {
+            select: {
+              id: true,
+              makeAndModel: true,
+              registrationNumber: true,
+              vehicleType: true,
+              fuelType: true,
+              transmission: true,
+            },
+          },
+        },
+      },
+    },
+  },
+  concerns: {
+    orderBy: { createdAt: 'desc' as const },
+    take: 1,
+    select: {
+      id: true,
+      type: true,
+      reason: true,
+      description: true,
+      status: true,
+      createdAt: true,
+    },
+  },
+} satisfies Prisma.TripInclude;
+
+type LiveTripPrismaRow = Prisma.TripGetPayload<{ include: typeof liveTripInclude }>;
+
+export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  /**
+   * Builds the Prisma where clause based on query filters
+   */
+  private buildWhereClause(query: LiveTripsQueryDto): Prisma.TripWhereInput {
+    const where: Prisma.TripWhereInput = {};
+
+    // Status filter
+    if (query.status === 'ASSIGNED') {
+      where.status = 'ASSIGNED';
+    } else if (query.status === 'ALL_ACTIVE') {
+      where.status = { in: ['ONGOING', 'ASSIGNED'] };
+    } else {
+      // Default to ONGOING
+      where.status = 'ONGOING';
+    }
+
+    // Company filter
+    if (query.companyId) {
+      where.order = {
+        companyId: query.companyId,
+      };
+    }
+
+    // Driver filter
+    if (query.driverId) {
+      where.driverId = query.driverId;
+    }
+
+    // In-transit concern filter (concernPending column removed — use Concern rows)
+    if (typeof query.hasConcern === 'boolean') {
+      where.concerns = query.hasConcern
+        ? { some: { status: 'PENDING_REVIEW' } }
+        : { none: { status: 'PENDING_REVIEW' } };
+    }
+
+    // Full-text search across relevant identifiers and text fields
+    if (query.search && query.search.trim().length > 0) {
+      const term = query.search.trim();
+      where.OR = [
+        { code: { contains: term, mode: 'insensitive' } },
+        { route: { pickupAddress: { contains: term, mode: 'insensitive' } } },
+        { route: { dropAddress: { contains: term, mode: 'insensitive' } } },
+        { company: { contains: term, mode: 'insensitive' } },
+        { driver: { user: { fullName: { contains: term, mode: 'insensitive' } } } },
+        { driver: { driverCode: { contains: term, mode: 'insensitive' } } },
+        { order: { code: { contains: term, mode: 'insensitive' } } },
+        {
+          order: {
+            vehicleRequirement: {
+              vehicle: { registrationNumber: { contains: term, mode: 'insensitive' } },
+            },
+          },
+        },
+      ];
+    }
+
+    return where;
+  }
+
+  private buildOrderBy(
+    sortBy: LiveTripsQueryDto['sortBy'],
+    sortOrder: 'asc' | 'desc'
+  ): Prisma.TripOrderByWithRelationInput {
+    if (sortBy === 'startedAt') {
+      return { execution: { startedAt: sortOrder } };
+    }
+    if (sortBy === 'etaMinutes') {
+      return { route: { etaMinutes: sortOrder } };
+    }
+    return { [sortBy ?? 'scheduledAt']: sortOrder };
+  }
+
+  private mapToLiveTripRecord(row: LiveTripPrismaRow): LiveTripRecord {
+    const route = row.route;
+    const execution = row.execution;
+    const latestConcern = row.concerns?.[0] ?? null;
+    const vehicle = row.order?.vehicleRequirement?.vehicle ?? null;
+
+    return {
+      id: row.id,
+      code: row.code,
+      orderId: row.orderId,
+      driverId: row.driverId,
+      status: row.status as LiveTripRecord['status'],
+      scheduledAt: row.scheduledAt,
+      pickupLatitude: route?.pickupLatitude ?? 0,
+      pickupLongitude: route?.pickupLongitude ?? 0,
+      destinationLatitude: route?.destinationLatitude ?? 0,
+      destinationLongitude: route?.destinationLongitude ?? 0,
+      pickupAddress: route?.pickupAddress ?? '',
+      dropAddress: route?.dropAddress ?? '',
+      routeShortLabel: route?.routeShortLabel ?? null,
+      company: row.company,
+      vehicleNeeded: route?.vehicleNeeded ?? '',
+      distanceKm: route?.distanceKm ?? 0,
+      etaMinutes: route?.etaMinutes ?? 0,
+      contactName: row.contact?.contactName ?? '',
+      contactPhone: row.contact?.contactPhone ?? '',
+      contactCompanyLabel: row.contact?.contactCompanyLabel ?? '',
+      notes: row.notes,
+      concernPending: latestConcern?.status === 'PENDING_REVIEW',
+      concernReason: latestConcern?.reason ?? null,
+      concernDescription: latestConcern?.description ?? null,
+      concernRaisedAt: latestConcern?.createdAt ?? null,
+      startSelfiePath: execution?.startSelfiePath ?? null,
+      dropOtp: execution?.dropOtp ?? null,
+      startLatitude: execution?.startLatitude ?? null,
+      startLongitude: execution?.startLongitude ?? null,
+      startedAt: execution?.startedAt ?? null,
+      completedAt: execution?.completedAt ?? null,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      driver: {
+        id: row.driver.id,
+        driverCode: row.driver.driverCode,
+        fullName: row.driver.user?.fullName ?? '',
+        phone: row.driver.user?.phone ?? '',
+        vehicleTypes: row.driver.vehicleTypes,
+        fuelTypes: row.driver.fuelTypes,
+        gearTypes: row.driver.gearTypes,
+        status: row.driver.status,
+      },
+      order: row.order
+        ? {
+            id: row.order.id,
+            code: row.order.code,
+            status: row.order.status,
+            companyId: row.order.companyId,
+            company: row.order.company
+              ? {
+                  id: row.order.company.id,
+                  companyName: row.order.company.companyName,
+                  contactPerson: row.order.company.contactPerson,
+                  contactPhone: row.order.company.user?.phone ?? null,
+                }
+              : null,
+            vehicle: vehicle
+              ? {
+                  id: vehicle.id,
+                  makeAndModel: vehicle.makeAndModel,
+                  registrationNumber: vehicle.registrationNumber,
+                  vehicleType: vehicle.vehicleType,
+                  fuelType: vehicle.fuelType,
+                  transmission: vehicle.transmission,
+                }
+              : null,
+          }
+        : null,
+      concerns: row.concerns?.map((c) => ({
+        id: c.id,
+        type: c.type,
+        reason: c.reason,
+        description: c.description,
+        status: c.status,
+        createdAt: c.createdAt,
+      })),
+    };
+  }
+
+  /**
+   * Retrieves active ongoing trips matching filters with pagination and aggregates
+   */
+  public async findLiveTrips(query: LiveTripsQueryDto): Promise<{
+    records: LiveTripRecord[];
+    total: number;
+    summary: { totalOngoing: number; totalAssigned: number; totalWithConcerns: number };
+    delayInputs: LiveTripDelayInput[];
+  }> {
+    const where = this.buildWhereClause(query);
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 50;
+    const skip = (page - 1) * limit;
+
+    const sortBy = query.sortBy ?? 'scheduledAt';
+    const sortOrder = query.sortOrder ?? 'desc';
+    const orderBy = this.buildOrderBy(sortBy, sortOrder);
+
+    // Execute queries in parallel — delayInputs are unpaginated so summary.totalDelayed is accurate
+    const [records, total, totalOngoing, totalAssigned, totalWithConcerns, delayRows] =
+      await Promise.all([
+        this.prisma.trip.findMany({
+          where,
+          orderBy,
+          skip,
+          take: limit,
+          include: liveTripInclude,
+        }),
+        this.prisma.trip.count({ where }),
+        this.prisma.trip.count({ where: { status: 'ONGOING' } }),
+        this.prisma.trip.count({ where: { status: 'ASSIGNED' } }),
+        this.prisma.trip.count({
+          where: {
+            status: { in: ['ONGOING', 'ASSIGNED'] },
+            concerns: { some: { status: 'PENDING_REVIEW' } },
+          },
+        }),
+        this.prisma.trip.findMany({
+          where: { status: { in: ['ONGOING', 'ASSIGNED'] } },
+          select: {
+            status: true,
+            scheduledAt: true,
+            execution: { select: { startedAt: true } },
+            route: { select: { etaMinutes: true } },
+          },
+        }),
+      ]);
+
+    const delayInputs: LiveTripDelayInput[] = delayRows.map((row) => ({
+      status: row.status,
+      startedAt: row.execution?.startedAt ?? null,
+      scheduledAt: row.scheduledAt,
+      etaMinutes: row.route?.etaMinutes ?? 0,
+    }));
+
+    return {
+      records: records.map((row) => this.mapToLiveTripRecord(row)),
+      total,
+      summary: {
+        totalOngoing,
+        totalAssigned,
+        totalWithConcerns,
+      },
+      delayInputs,
+    };
+  }
+
+  /**
+   * Finds a single live trip by ID with full relations
+   */
+  public async findLiveTripById(tripId: string): Promise<LiveTripRecord | null> {
+    const record = await this.prisma.trip.findUnique({
+      where: { id: tripId },
+      include: liveTripInclude,
+    });
+
+    if (!record) {
+      return null;
+    }
+
+    return this.mapToLiveTripRecord(record);
+  }
+}

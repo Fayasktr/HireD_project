@@ -8,7 +8,8 @@ class StorageKeys {
   /// Driver session JWT returned once when onboarding is activated.
   static const String accessToken = 'accessToken';
 
-  /// Refresh JWT returned with [accessToken] on activation.
+  /// Single refresh JWT slot — registration, login, and token refresh all
+  /// overwrite this same key (no separate onboarding refresh storage).
   static const String refreshToken = 'refreshToken';
 
   /// `true` after a successful login; `false` after logout.
@@ -22,6 +23,9 @@ class StorageKeys {
 
   /// `true` after operating location was saved during onboarding.
   static const String operatingLocationSaved = 'operatingLocationSaved';
+
+  /// `true` after bank / passbook details were saved during onboarding.
+  static const String bankDetailsSaved = 'bankDetailsSaved';
 
   static const String documentDrivingLicenceUploaded =
       'documentDrivingLicenceUploaded';

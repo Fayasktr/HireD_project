@@ -6,6 +6,7 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
+import type { RequestHandler } from 'express';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { createAdminCompanyManagementModule } from '../../src/modules/admin-company-management/index.js';
@@ -16,7 +17,13 @@ import { createInMemoryCompanyTestHarness } from '../helpers/in-memory-company.r
 describe('Company Auth API Routes Integration Tests', () => {
   const { store, companiesRepo, companyAuthRepo, prismaMock } = createInMemoryCompanyTestHarness();
   const prisma = prismaMock;
-  const companyManagementModule = createAdminCompanyManagementModule(companiesRepo);
+  const allowTestAdmin: RequestHandler = (_req, _res, next) => next();
+  const companyManagementModule = createAdminCompanyManagementModule(
+    companiesRepo,
+    undefined,
+    undefined,
+    allowTestAdmin,
+  );
   const companyAuthModule = createCompanyAuthModule(companyAuthRepo);
   const app = createApp({
     customAdminCompanyModule: companyManagementModule,
@@ -44,7 +51,7 @@ describe('Company Auth API Routes Integration Tests', () => {
 
   it('1. Step 1: Admin creates company - sets isActive=false, mustChangePassword=true', async () => {
     const res = await request(app)
-      .post('/api/v1/companies')
+      .post('/api/v1/admin/companies')
       .send(testCompanyPayload)
       .expect(201);
 
@@ -305,7 +312,8 @@ describe('Company Auth API Routes Integration Tests', () => {
       .expect(400);
 
     expect(res.body.success).toBe(false);
-    expect(res.body.error.message).toContain('New password cannot be the same as the previous password.');
+    expect(res.body.error.code).toBe('PASSWORD_REUSED');
+    expect(res.body.error.message).toBe('Please choose a password you have not used before.');
   });
 
   it('15. Reset Password: Consumes token, updates password, and allows login with new password', async () => {

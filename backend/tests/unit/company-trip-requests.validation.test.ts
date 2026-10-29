@@ -26,10 +26,24 @@ describe('Company Trip Request Validation Tests', () => {
     date: schedule.date,
     time: schedule.time,
     note: 'Handle with care',
-    vehicleType: 'sedan',
+    vehicleType: 'car',
     automatic: true,
     isElectric: true,
   };
+
+  it('preserves supplied ETA in minutes and distance in kilometres', () => {
+    const result = createCompanyTripRequestSchema.parse({ ...validPayload, eta: 48, distance: 20.1 });
+    expect(result.eta).toBe(48);
+    expect(result.distance).toBe(20.1);
+  });
+
+  it.each([-1, 1.5, '48', null, Infinity, 2147483648])('rejects invalid ETA %s', (eta) => {
+    expect(createCompanyTripRequestSchema.safeParse({ ...validPayload, eta }).success).toBe(false);
+  });
+
+  it.each([-1, '20.1', null, Infinity, 100000000])('rejects invalid distance %s', (distance) => {
+    expect(createCompanyTripRequestSchema.safeParse({ ...validPayload, distance }).success).toBe(false);
+  });
 
   it('accepts valid payload with all mandatory fields and valid note', () => {
     const result = createCompanyTripRequestSchema.safeParse(validPayload);
@@ -39,6 +53,16 @@ describe('Company Trip Request Validation Tests', () => {
   it('accepts valid payload without note (note is optional)', () => {
     const { note, ...payload } = validPayload;
     const result = createCompanyTripRequestSchema.safeParse(payload);
+    expect(result.success).toBe(true);
+  });
+
+  it('accepts a vehicle ID without legacy vehicle specification fields', () => {
+    const { vehicleType, automatic, isElectric, ...payload } = validPayload;
+    const result = createCompanyTripRequestSchema.safeParse({
+      ...payload,
+      vehicleId: 'd64a3888-87db-4b38-983c-ec4cca6f5461',
+    });
+
     expect(result.success).toBe(true);
   });
 
@@ -168,7 +192,7 @@ describe('Company Trip Request Draft Validation Tests', () => {
   it('accepts partial fields for draft', () => {
     const result = saveCompanyTripRequestDraftSchema.safeParse({
       pickupAddress: 'Infopark, Kakkanad',
-      vehicleType: 'sedan',
+      vehicleType: 'car',
     });
     expect(result.success).toBe(true);
   });
@@ -195,4 +219,3 @@ describe('Company Trip Request Draft Validation Tests', () => {
     expect(result.success).toBe(false);
   });
 });
-

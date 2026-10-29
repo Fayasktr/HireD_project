@@ -1,0 +1,374 @@
+/**
+ * ==============================================================================
+ * Admin Statements Module Types & Contracts (EPIC-16: ADM-035 to ADM-039)
+ * File: src/modules/admin-statements/types/admin-statements.types.ts
+ * Strict SOLID interfaces, domain entities, DTOs, and Service/Repository contracts
+ * ==============================================================================
+ */
+
+import { Request, Response, NextFunction } from 'express';
+
+// ------------------------------------------------------------------------------
+// Enums & Literals
+// ------------------------------------------------------------------------------
+
+export type StatementStatus = 'DRAFT' | 'PENDING_VERIFICATION' | 'VERIFIED' | 'PUBLISHED' | 'PAID';
+
+export type VerificationAction = 'APPROVE' | 'REJECT';
+
+// ------------------------------------------------------------------------------
+// Domain Entities
+// ------------------------------------------------------------------------------
+
+export interface StatementEntity {
+  id: string;
+  statementNumber: string;
+  companyId: string;
+  month: string; // "YYYY-MM"
+  status: StatementStatus;
+  totalTripAmount: string; // PostgreSQL DECIMAL(12, 2)
+  totalDriverShare: string; // PostgreSQL DECIMAL(12, 2)
+  totalCompanyShare: string; // PostgreSQL DECIMAL(12, 2)
+  tripsCount: number;
+  creatorAdminId: string | null;
+  firstApproverAdminId?: string | null;
+  totalExpenses?: number | string;
+  firstVerifiedAt: Date | null;
+  verifierAdminId: string | null;
+  secondVerifiedAt: Date | null;
+  publishedAt: Date | null;
+  utrNumber?: string | null;
+  paymentDate?: Date | null;
+  bankName?: string | null;
+  amountPaid?: string | null;
+  settledAt?: Date | null;
+  settledByAdminId?: string | null;
+  notes: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface StatementLineItemEntity {
+  id: string;
+  statementId: string;
+  tripId: string;
+  tripCode: string;
+  driverId: string;
+  driverName: string;
+  driverCode: string;
+  expenses?: Array<{ id: string; type: string; amount: string; approvedAmount: string | null; status: string; description: string | null }>;
+  expenseAmount?: string;
+  tripAmount: string;
+  driverSplitPercent: string;
+  companySplitPercent: string;
+  driverShare: string;
+  companyShare: string;
+  completedAt: Date;
+  createdAt: Date;
+}
+
+/**
+ * Raw persisted trip fields eligible for billing.
+ * Amount/split resolution belongs to StatementBillingCalculator — not the repository.
+ */
+export interface EligibleTripEntity {
+  id: string;
+  code: string;
+  driverId: string;
+  driverName: string;
+  driverCode: string;
+  /** Raw trip.tripAmount from DB; null when unset */
+  tripAmount: string | null;
+  /** Raw trip.driverSplitPercent; null when unset */
+  driverSplitPercent: string | null;
+  /** Raw trip.companySplitPercent; null when unset */
+  companySplitPercent: string | null;
+  /** Raw trip.companyShareAmount; null when unset */
+  companyShareAmount: string | null;
+  /** Raw trip.walletCreditAmount; null when unset */
+  walletCreditAmount: string | null;
+  expenses?: StatementLineItemEntity["expenses"];
+  completedAt: Date;
+}
+
+export interface CompanyBillingInfoEntity {
+  id: string;
+  companyName: string;
+  contactPerson: string;
+  contactEmail: string;
+  contactPhone: string;
+  driverSplitPercent: string;
+  companySplitPercent: string;
+}
+
+// ------------------------------------------------------------------------------
+// Input DTOs
+// ------------------------------------------------------------------------------
+
+export interface GenerateStatementDraftDto {
+  companyId: string;
+  month: string; // "YYYY-MM"
+  notes?: string;
+}
+
+export interface ListStatementsQueryDto {
+  companyId?: string;
+  month?: string; // "YYYY-MM"
+  status?: StatementStatus;
+  page?: number;
+  limit?: number;
+}
+
+export interface StatementIdParamDto {
+  id: string;
+}
+
+export interface SignOffStatementDto {
+  notes?: string;
+}
+
+export interface VerifyStatementDto {
+  action: VerificationAction;
+  notes?: string;
+}
+
+export interface PublishStatementDto {
+  notes?: string;
+}
+
+export interface SettleBankPaymentDto {
+  utrNumber: string;
+  paymentDate: string;
+  bankName: string;
+  amountPaid: number;
+  notes?: string;
+}
+
+export interface ListLineItemsQueryDto {
+  page?: number;
+  limit?: number;
+}
+
+// ------------------------------------------------------------------------------
+// Output DTOs
+// ------------------------------------------------------------------------------
+
+export interface StatementSummaryDto {
+  id: string;
+  statementNumber: string;
+  companyId: string;
+  companyName: string;
+  month: string;
+  status: StatementStatus;
+  totalTripAmount: number;
+  totalDriverShare: number;
+  totalCompanyShare: number;
+  tripsCount: number;
+  creatorAdminId: string | null;
+  creatorAdminEmail?: string;
+  verifierAdminId: string | null;
+  verifierAdminEmail?: string | null;
+  firstApproverAdminId?: string | null;
+  totalExpenses?: number | string;
+  firstVerifiedAt: string | null;
+  secondVerifiedAt: string | null;
+  publishedAt: string | null;
+  utrNumber: string | null;
+  paymentDate: string | null;
+  bankName: string | null;
+  amountPaid: number | null;
+  settledAt: string | null;
+  settledByAdminId: string | null;
+  settledByAdminEmail?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StatementLineItemDto {
+  id: string;
+  statementId: string;
+  tripId: string;
+  tripCode: string;
+  driverId: string;
+  driverName: string;
+  driverCode: string;
+  expenses?: EligibleTripEntity["expenses"];
+  expenseAmount?: number;
+  tripAmount: number;
+  driverSplitPercent: number;
+  companySplitPercent: number;
+  driverShare: number;
+  companyShare: number;
+  completedAt: string;
+  createdAt: string;
+}
+
+export interface StatementDetailDto extends StatementSummaryDto {
+  companyContactPerson: string;
+  companyContactEmail: string;
+  companyContactPhone: string;
+  notes: string | null;
+  lineItems: StatementLineItemDto[];
+  drivers: Array<{ driverId: string; driverName: string; driverCode: string; tripsCount: number; tripAmount: number; driverShare: number; companyShare: number; expenseAmount: number }>;
+}
+
+export interface PaginatedStatementsDto {
+  statements: StatementSummaryDto[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface PaginatedLineItemsDto {
+  lineItems: StatementLineItemDto[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface PublishStatementResultDto extends StatementDetailDto {
+  emailDispatched: boolean;
+  emailRecipient?: string;
+}
+
+// ------------------------------------------------------------------------------
+// Repository Input / Query Contracts
+// ------------------------------------------------------------------------------
+
+export interface CreateStatementDraftInput {
+  statementNumber: string;
+  companyId: string;
+  month: string;
+  totalExpenses?: string;
+  totalTripAmount: string;
+  totalDriverShare: string;
+  totalCompanyShare: string;
+  tripsCount: number;
+  creatorAdminId: string | null;
+  notes?: string;
+  lineItems: Array<{
+    tripId: string;
+    tripCode: string;
+    driverId: string;
+    driverName: string;
+    driverCode: string;
+    expenses?: StatementLineItemEntity["expenses"];
+    expenseAmount?: string;
+    tripAmount: string;
+    driverSplitPercent: string;
+    companySplitPercent: string;
+    driverShare: string;
+    companyShare: string;
+    completedAt: Date;
+  }>;
+}
+
+export interface UpdateStatementStatusInput {
+  status: StatementStatus;
+  expectedStatus?: StatementStatus;
+  expectedUpdatedAt?: Date;
+  firstApproverAdminId?: string | null;
+  firstVerifiedAt?: Date | null;
+  verifierAdminId?: string | null;
+  secondVerifiedAt?: Date | null;
+  publishedAt?: Date | null;
+  notes?: string;
+}
+
+export interface SettleBankPaymentInput {
+  status: 'PAID';
+  utrNumber: string;
+  paymentDate: Date;
+  bankName: string;
+  amountPaid: string;
+  settledAt: Date;
+  settledByAdminId: string;
+  notes?: string;
+}
+
+export interface StatementDetailWithRelations extends StatementEntity {
+  company: {
+    id: string;
+    companyName: string;
+    contactPerson: string;
+    contactEmail: string;
+    contactPhone: string;
+  };
+  creatorAdmin: {
+    id: string;
+    email: string;
+  } | null;
+  verifierAdmin?: {
+    id: string;
+    email: string;
+  } | null;
+  settledByAdmin?: {
+    id: string;
+    email: string;
+  } | null;
+  lineItems: StatementLineItemEntity[];
+}
+
+// ------------------------------------------------------------------------------
+// Port Interfaces (Repository, Service, Controller)
+// ------------------------------------------------------------------------------
+
+export interface IAdminStatementsRepository {
+  findByCompanyAndMonth(companyId: string, month: string): Promise<StatementEntity | null>;
+  findById(id: string): Promise<StatementDetailWithRelations | null>;
+  findByUtrNumber(utrNumber: string): Promise<StatementEntity | null>;
+  findCompanyById(companyId: string): Promise<CompanyBillingInfoEntity | null>;
+  findEligibleTripsForBilling(
+    companyId: string,
+    companyName: string,
+    startDate: Date,
+    endDate: Date
+  ): Promise<EligibleTripEntity[]>;
+  createDraftWithLineItems(input: CreateStatementDraftInput): Promise<StatementDetailWithRelations>;
+  updateStatus(id: string, input: UpdateStatementStatusInput): Promise<StatementDetailWithRelations>;
+  settleBankPayment(id: string, input: SettleBankPaymentInput): Promise<StatementDetailWithRelations>;
+  list(query: ListStatementsQueryDto): Promise<{
+    statements: StatementDetailWithRelations[];
+    total: number;
+  }>;
+  findLineItemsByStatementId(
+    statementId: string,
+    pagination?: { skip?: number; take?: number }
+  ): Promise<{ lineItems: StatementLineItemEntity[]; total: number }>;
+}
+
+export interface IAdminStatementsService {
+  generateStatementDraft(creatorAdminId: string | null, dto: GenerateStatementDraftDto): Promise<StatementDetailDto>;
+  listStatements(query: ListStatementsQueryDto): Promise<PaginatedStatementsDto>;
+  getStatementById(id: string): Promise<StatementDetailDto>;
+  getStatementLineItems(id: string, query?: ListLineItemsQueryDto): Promise<PaginatedLineItemsDto>;
+  signOffStatement(id: string, creatorAdminId: string, dto: SignOffStatementDto): Promise<StatementDetailDto>;
+  verifyStatement(id: string, verifierAdminId: string, dto: VerifyStatementDto): Promise<StatementDetailDto>;
+  publishStatement(id: string, adminId: string, dto: PublishStatementDto): Promise<PublishStatementResultDto>;
+  settleBankPayment(id: string, adminId: string, dto: SettleBankPaymentDto): Promise<StatementDetailDto>;
+  exportStatement(id: string, format?: ExportFormat): Promise<ExportStatementResultDto>;
+  exportStatements(query: ListStatementsQueryDto, format?: ExportFormat): Promise<ExportStatementResultDto>;
+}
+
+export type ExportFormat = 'pdf' | 'csv' | 'excel' | 'xlsx';
+
+export interface ExportStatementResultDto {
+  buffer: Buffer | string;
+  contentType: string;
+  filename: string;
+}
+
+export interface IAdminStatementsController {
+  generateDraft(req: Request, res: Response, next: NextFunction): Promise<void>;
+  listStatements(req: Request, res: Response, next: NextFunction): Promise<void>;
+  getStatementById(req: Request, res: Response, next: NextFunction): Promise<void>;
+  getStatementLineItems(req: Request, res: Response, next: NextFunction): Promise<void>;
+  signOffStatement(req: Request, res: Response, next: NextFunction): Promise<void>;
+  verifyStatement(req: Request, res: Response, next: NextFunction): Promise<void>;
+  publishStatement(req: Request, res: Response, next: NextFunction): Promise<void>;
+  settleBankPayment(req: Request, res: Response, next: NextFunction): Promise<void>;
+  exportStatement(req: Request, res: Response, next: NextFunction, formatOverride?: ExportFormat): Promise<void>;
+  exportStatements(req: Request, res: Response, next: NextFunction): Promise<void>;
+}

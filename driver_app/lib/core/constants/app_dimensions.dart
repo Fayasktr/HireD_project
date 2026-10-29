@@ -34,7 +34,7 @@ class AppDimensions {
   static const double otpBorderWidth = 1.5;
   static const double otpFocusRingWidth = 3;
   static const int otpLength = 6;
-  static const int onboardingTotalSteps = 8;
+  static const int onboardingTotalSteps = 9;
 
   // Document onboarding
   static const double space2 = 2;
@@ -56,7 +56,7 @@ class AppDimensions {
   static const double dashLength = 6;
   static const double dashGap = 4;
   static const double removeButtonSize = 32;
-  static const double vehicleTypeTileHeight = 92;
+  static const double vehicleTypeTileHeight = 76;
   static const double vehicleTypeTileGap = 8;
   static const double vehicleTypeIconBadge = 12.8;
   static const double locationHeroSize = 56;

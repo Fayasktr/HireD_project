@@ -101,6 +101,12 @@ class AppColors {
   static const Color borderBrand = Color(0xFFD8B4E2);
   static const Color divider = Color(0xFFE2E8F0);
 
+  /// Neutral slate fill for chips and quoted message blocks (`#F1F5F9`).
+  static const Color slateFill = Color(0xFFF1F5F9);
+
+  /// Emergency card outline, error tint at ~30% (rgba(239, 68, 68, 0.30)).
+  static const Color errorOutline = Color(0x4DEF4444);
+
   // ===========================================================================
   // 6. FUNCTIONAL & STATUS COLORS
   // ===========================================================================

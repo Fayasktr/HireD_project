@@ -33,6 +33,7 @@ class TripHistoryListController extends ChangeNotifier {
   String? _nextCursor;
   bool _isLoadingMore = false;
   bool _loadMoreError = false;
+  bool _refreshFailed = false;
   Failure? _lastFailure;
   int _requestSerial = 0;
   StreamSubscription<void>? _changesSub;
@@ -51,6 +52,10 @@ class TripHistoryListController extends ChangeNotifier {
 
   bool get loadMoreError => _loadMoreError;
 
+  /// True when a refresh failed while trips were already on screen. The list
+  /// keeps its last loaded items; cleared by the next successful load.
+  bool get refreshFailed => _refreshFailed;
+
   /// Last first-page failure (network / unauthorized / server).
   Failure? get lastFailure => _lastFailure;
 
@@ -67,6 +72,7 @@ class TripHistoryListController extends ChangeNotifier {
     if (showLoading) {
       _phase = TripHistoryListPhase.loading;
       _loadMoreError = false;
+      _refreshFailed = false;
       notifyListeners();
     }
 
@@ -80,8 +86,16 @@ class TripHistoryListController extends ChangeNotifier {
 
     result.fold(
       (failure) {
-        _phase = TripHistoryListPhase.error;
         _lastFailure = failure;
+        if (!showLoading && _items.isNotEmpty) {
+          // A background refresh failed: keep what the driver is looking at
+          // and let the UI show a non-blocking notice instead of wiping it.
+          _refreshFailed = true;
+          notifyListeners();
+          return;
+        }
+        _phase = TripHistoryListPhase.error;
+        _refreshFailed = false;
         _items.clear();
         _nextCursor = null;
         _loadMoreError = false;
@@ -90,6 +104,7 @@ class TripHistoryListController extends ChangeNotifier {
       (page) {
         _phase = TripHistoryListPhase.loaded;
         _lastFailure = null;
+        _refreshFailed = false;
         _items
           ..clear()
           ..addAll(page.items);

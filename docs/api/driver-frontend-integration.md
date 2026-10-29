@@ -37,13 +37,18 @@ Every path below is relative to this origin. The currently available driver rout
 | Filter wallet transactions | `GET /api/v1/driver/wallet/transactions/range?from={from}&to={to}` | Access token |
 | Create a trip concern | `POST /api/v1/driver/trips/:tripId/concerns` | Access token |
 | Load a concern's details | `GET /api/v1/driver/concerns/:concernId` | Access token |
-| Load support contact | `GET /api/v1/driver/support-contact` | Access token |
+| Load support contact | `GET /api/v1/support` | None (public company contact details) |
 | Request start-selfie upload | `POST /api/v1/driver/trips/:tripId/start-selfie/upload-url` | Access token |
 | Start a trip | `POST /api/v1/driver/trips/:tripId/start` | Access token |
 | Request expense-receipt upload | `POST /api/v1/driver/trips/:tripId/expenses/receipt/upload-url` | Access token |
 | Add trip expense | `POST /api/v1/driver/trips/:tripId/expenses` | Access token |
-| Save vehicle | `PUT /api/v1/driver-onboarding/profile/vehicle` | Onboarding token |
+| Save vehicle capabilities (onboarding) | `PUT /api/v1/driver-onboarding/profile/vehicle` | Onboarding token |
 | Save driving location | `PUT /api/v1/driver-onboarding/profile/location` | Onboarding token |
+| Load vehicle capabilities (active) | `GET /api/v1/driver/me/vehicle-capabilities` | Access token |
+| Partially update vehicle capabilities (active) | `PATCH /api/v1/driver/me/vehicle-capabilities` | Access token |
+| Request passbook upload | `POST /api/v1/driver-onboarding/profile/bank/passbook/upload-url` | Onboarding token |
+| Confirm passbook upload | `POST /api/v1/driver-onboarding/profile/bank/passbook/complete` | Onboarding token |
+| Save bank account | `PUT /api/v1/driver-onboarding/profile/bank` | Onboarding token |
 | Start document upload | `POST /api/v1/driver-onboarding/documents/:type/upload-url` | Onboarding token |
 | Confirm document upload | `POST /api/v1/driver-onboarding/documents/:type/complete` | Onboarding token |
 | Read onboarding progress | `GET /api/v1/driver-onboarding/status` | Onboarding token |
@@ -101,7 +106,7 @@ The backend has three different JWTs. They are not interchangeable.
 | Token | Returned by | Send it to | Lifetime / behavior |
 | --- | --- | --- | --- |
 | `accessToken` | Login, refresh, first approved onboarding status | Driver authenticated endpoints, including `/driver-auth/me` and `/driver/trips` | Short-lived (default: 15 minutes) |
-| `refreshToken` | Login, refresh, first approved onboarding status | Only `/driver-auth/refresh` and `/driver-auth/logout`, in JSON body | Default: 7 days; rotated after a successful refresh |
+| `refreshToken` | Registration, login, refresh, first approved onboarding status | Only `/driver-auth/refresh` and `/driver-auth/logout`, in JSON body | Default: 7 days; rotated after a successful refresh |
 | `onboardingToken` | Registration, login/refresh while pending | Only `/driver-onboarding/*` as a bearer token | Default: 7 days |
 
 For bearer endpoints use the exact header:
@@ -180,13 +185,15 @@ Successful registration returns:
     "driverId": "driver-id",
     "status": "PENDING",
     "nextStep": "VEHICLE",
-    "onboardingToken": "eyJ..."
+    "onboardingToken": "eyJ...",
+    "refreshToken": "eyJ..."
   }
 }
 ```
 
-Persist the `onboardingToken` and immediately open the vehicle step. Registration does **not**
-return an access or refresh token; those are issued after login or the first approved status poll.
+Persist the `onboardingToken` and `refreshToken` in secure storage, then open the first onboarding
+step. Registration does not return an access token. Use the refresh token to obtain a new session
+and onboarding token if the onboarding token expires.
 
 Common registration errors:
 
@@ -308,18 +315,22 @@ It returns the currently authenticated driver, never a driver ID provided by the
     "email": "driver@example.com",
     "phone": "+919999999999",
     "status": "ACTIVE",
-    "district": "Ernakulam",
+    "profileImageUrl": "https://hired-driver-profile.s3.ap-south-1.amazonaws.com/driver-profile-images/...",
+    "zone": "Ernakulam",
     "pincode": "682030",
     "locality": "Kakkanad",
-    "vehicleType": "SUV_XL",
-    "vehicleNumber": "KL-07-AB-1234",
-    "vehicleModel": "Toyota Innova Crysta"
+    "vehicleTypes": ["CAR", "TRAVELLER"],
+    "fuelTypes": ["FUEL"],
+    "gearTypes": ["MANUAL"]
   }
 }
 ```
 
-Location and vehicle fields are `null` until saved. This endpoint rejects missing, invalid, or
-expired access tokens with `401`; it returns `403` if the driver has since been suspended.
+Location fields are `null` until saved; capability arrays are empty until saved. `profileImageUrl` is
+`null` until a profile picture upload completes. This endpoint rejects missing, invalid, or expired
+access tokens with `401`; it returns `403` if the driver has since been suspended. For the
+profile-picture direct-upload flow, see
+[`driver-details.md`](./driver-details.md#profile-picture).
 
 ## 6. Onboarding flow
 
@@ -327,17 +338,18 @@ Onboarding uses `onboardingToken`, not the normal access token. Follow this orde
 
 ```text
 register or login
-  → save vehicle
+  → save vehicle capabilities
   → save location
-  → upload six required document sides
+  → upload six required document entries
+  → upload passbook and save bank account
   → submit for review
   → poll status
   → approved: save returned session tokens and enter active app
 ```
 
-### 6.1 Vehicle and location
+### 6.1 Vehicle capabilities and location
 
-Save vehicle first:
+Save vehicle capabilities first while onboarding is pending:
 
 ```http
 PUT /api/v1/driver-onboarding/profile/vehicle
@@ -347,20 +359,32 @@ Content-Type: application/json
 
 ```json
 {
-  "vehicleType": "SUV_XL",
-  "vehicleNumber": "KL-07-AB-1234",
-  "vehicleModel": "Toyota Innova Crysta"
+  "vehicleTypes": ["CAR", "TRAVELLER"],
+  "fuelTypes": ["ELECTRIC", "FUEL"],
+  "gearTypes": ["MANUAL", "AUTOMATIC"]
 }
 ```
 
-Allowed `vehicleType` values are `HATCHBACK`, `SEDAN`, `SUV_XL`, `VAN`, `TRAVELLER`, and `LUXURY`.
-`vehicleNumber` must be a valid Indian registration format. `vehicleModel` is optional.
+All three arrays are required and must be non-empty. Allowed values are:
 
-Then save location:
+- `vehicleTypes`: `CAR`, `PICKUP`, `VAN`, `TRAVELLER`
+- `fuelTypes`: `ELECTRIC`, `FUEL`
+- `gearTypes`: `MANUAL`, `AUTOMATIC`
+
+Repeated selections are stored once. The driver does not submit a registration number or model,
+because vehicles belong to the business. Full field rules:
+[Driver Onboarding API — Save vehicle capabilities](./driver-onboarding.md#save-vehicle-capabilities).
+
+After the driver is **ACTIVE**, read or partially update capabilities with the access token on
+`GET` / `PATCH /api/v1/driver/me/vehicle-capabilities` — see
+[Driver Details API — Vehicle capabilities](./driver-details.md#vehicle-capabilities). There is no
+onboarding `GET` or `PATCH` for vehicle capabilities.
+
+Save location before starting document uploads:
 
 ```json
 {
-  "district": "Ernakulam",
+  "zone": "Ernakulam",
   "pincode": "682030",
   "locality": "Kakkanad"
 }
@@ -370,9 +394,16 @@ Send it to `PUT /api/v1/driver-onboarding/profile/location`. District and a six-
 required; locality is optional. Vehicle and location can be changed only while the driver is
 `PENDING_ONBOARDING`.
 
-### 6.2 Required documents
+### 6.2 Bank account
 
-The complete checklist is exactly six uploads:
+After normal document uploads, request and complete a passbook image upload through
+`/driver-onboarding/profile/bank/passbook/upload-url` and `/complete`, then send the returned key,
+account-holder name, account number, and IFSC code to `PUT /api/v1/driver-onboarding/profile/bank`.
+The backend accepts a 9–18 digit account number and a valid IFSC code.
+
+### 6.3 Required documents
+
+The complete document checklist is exactly six uploads; passbook is a separate private bank-image upload:
 
 | Document | Required sides |
 | --- | --- |
@@ -397,12 +428,38 @@ Content-Type: application/json
 { "side": "FRONT", "contentType": "image/jpeg" }
 ```
 
+The CodeCrew response is `200 OK` with `data.objectKey`, `data.uploadUrl`, and `data.expiresAt`.
+The URL request does not access the database. The returned key has this shape:
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Upload URL created",
+  "data": {
+    "objectKey": "driver-documents/3a15a7da-3dc1-4772-b218-150e6376fc88/AADHAAR/FRONT/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2",
+    "uploadUrl": "https://private-driver-documents.s3.ap-south-1.amazonaws.com/...signed-query...",
+    "expiresAt": "2026-10-27T10:15:00.000Z"
+  },
+  "meta": { "timestamp": "2026-10-27T10:00:00.000Z" }
+}
+```
+
 For `PCC` and `PAN`, omit `side` (or use `SINGLE`). Aadhaar and driving licence require `FRONT` or
 `BACK`.
 
 2. Upload the selected file directly to the returned `uploadUrl` using HTTP `PUT`. Set the exact
 same `Content-Type` supplied in step 1. Send the raw file body, not JSON and not multipart form data.
-Do not change the returned `objectKey`, and do not attach application credentials.
+Do not change the returned `objectKey`, and do not attach application credentials. S3 success:
+
+```http
+HTTP/1.1 200 OK
+ETag: "<opaque-etag>"
+Content-Length: 0
+```
+
+The response body is empty. A failed S3 PUT has no completion call; report it through the failure
+callback below.
 
 3. Confirm that upload with the same `objectKey`, MIME type, and the file's byte count:
 
@@ -413,22 +470,89 @@ Content-Type: application/json
 
 {
   "side": "FRONT",
-  "objectKey": "driver-documents/driver-id/AADHAAR/FRONT/uuid",
+  "objectKey": "driver-documents/3a15a7da-3dc1-4772-b218-150e6376fc88/AADHAAR/FRONT/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2",
   "originalFileName": "aadhaar-front.jpg",
   "contentType": "image/jpeg",
   "sizeBytes": 123456
 }
 ```
 
-The backend checks that the S3 object exists and that its actual MIME type and exact size match.
-If confirmation fails, do not mark the document complete in the UI. Request a new signed URL and
-upload again when appropriate.
+After verification, CodeCrew returns `200 OK` with this response; it does not return a document
+body from this endpoint:
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Document upload completed",
+  "meta": { "timestamp": "2026-10-27T10:01:00.000Z" }
+}
+```
+
+The upload-URL request does not write to the database. Upload directly to S3; if it fails, report
+the failure through the callback below. After S3 succeeds, call the completion endpoint; the backend
+checks that the object exists and that its actual MIME type and exact size match before saving the
+key. If confirmation fails, do not mark the document complete in the UI.
 
 A document can be replaced while onboarding is pending or under review, except when its status is
-already `APPROVED`. Replacement uses the same object key, so the new direct upload overwrites the
-previous object.
+already `APPROVED`. Replacement uses a fresh object key, and the existing database record changes
+only after the new upload is confirmed.
 
-### 6.3 Status, review, and resubmission
+### 6.4 Report a failed S3 upload
+
+S3 reports a failed PUT directly to the app as an HTTP error, usually with an XML body:
+
+```http
+HTTP/1.1 403 Forbidden
+Content-Type: application/xml
+x-amz-request-id: 79104EXAMPLEB723
+
+<Error>
+  <Code>SignatureDoesNotMatch</Code>
+  <Message>The request signature we calculated does not match.</Message>
+  <RequestId>79104EXAMPLEB723</RequestId>
+</Error>
+```
+
+The app should parse the HTTP status, XML `Code`, and S3 request ID, then send a failure callback
+to CodeCrew. Use the onboarding route with an onboarding token or the driver route with an access
+token; both accept the same JSON body:
+
+```http
+POST /api/v1/driver-onboarding/upload-failures
+Authorization: Bearer <onboardingToken>
+Content-Type: application/json
+
+{
+  "objectKey": "driver-documents/3a15a7da-3dc1-4772-b218-150e6376fc88/AADHAAR/FRONT/d9428888-122b-4b01-bf3f-7c9f5c7ab1a2",
+  "httpStatus": 403,
+  "s3ErrorCode": "SignatureDoesNotMatch",
+  "s3RequestId": "79104EXAMPLEB723"
+}
+```
+
+After sign-in, use `POST /api/v1/driver/uploads/failures` with the driver access token and the
+same body. Do not send the signed URL, AWS credentials, or file contents.
+
+CodeCrew validates that the object key belongs to the authenticated driver and returns:
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "S3 upload failure logged",
+  "data": { "logged": true },
+  "meta": { "timestamp": "2026-10-27T10:01:00.000Z" }
+}
+```
+
+CodeCrew writes a structured server log for the reported failure; it does not create a pending
+upload or change the successful document/trip records. If the request never receives an S3 HTTP
+response, send `httpStatus: 0`, `s3ErrorCode: "NETWORK_ERROR"`, and omit `s3RequestId`. After a
+failed upload, request a new signed URL and key before retrying. Do not call the completion endpoint
+for the failed key.
+
+### 6.5 Status, review, and resubmission
 
 Load `GET /api/v1/driver-onboarding/status` whenever the onboarding screen opens and after every
 mutation. Render the returned `documents` list as the source of truth; do not infer completion from
@@ -438,7 +562,6 @@ local state alone.
 
 | Value | App action |
 | --- | --- |
-| `VEHICLE` | Show vehicle form. |
 | `LOCATION` | Show location form. |
 | `UPLOAD_DOCUMENTS` | Show document checklist. |
 | `UNDER_REVIEW` | Show review-pending state and continue polling when appropriate. |
@@ -449,13 +572,14 @@ Document status meanings:
 | Status | Meaning |
 | --- | --- |
 | `MISSING` | No upload record exists yet. |
-| `PENDING_UPLOAD` | URL was requested; upload has not been confirmed. |
+| `PENDING_UPLOAD` | Legacy status for an older record; new signed-URL requests do not create it. |
 | `UPLOADED` | File is confirmed and ready for submission. |
 | `PENDING_REVIEW` | Submitted to the review process. |
 | `APPROVED` | Accepted and cannot be replaced. |
 | `REJECTED` | Replace this document; use `rejectionReason` in the UI. |
 
-Submit only after all six checklist entries are `UPLOADED` or `APPROVED`:
+Submit after all six checklist entries are complete. Bank details are currently optional and can be
+introduced as a later onboarding step:
 
 ```http
 POST /api/v1/driver-onboarding/submit
@@ -468,7 +592,7 @@ submission changes the driver to `PENDING_REVIEW`.
 If any document is rejected, status returns top-level `status: "REJECTED"` and each failed item has
 its own `rejectionReason`. Request a new URL, replace only the rejected item, then submit again.
 
-When all six items have been approved, the **first** status response that performs activation returns
+When all six document items and the passbook have been approved, the **first** status response that performs activation returns
 `data.status: "ACTIVE"` together with `accessToken` and `refreshToken`. Store both immediately. Later
 status calls do not return those tokens, so do not discard them before persisting. An active driver
 can then use `/driver-auth/me` with the returned access token.

@@ -10,12 +10,15 @@ import {
 import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-trips/services/driver-trips.service.js';
 import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseRaiseTripConcernRequest, parseStartTripRequest, parseTripHistoryQuery, parseVerifyCloseSelfieRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
 import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
-import { PrivateObjectStorage } from '../src/modules/driver-onboarding/services/s3-document-storage.service.js';
+import { PrivateObjectStorage } from '../src/shared/storage/private-object-storage.js';
 import { createDriverTripHistoryRouter, createDriverTripsRouter } from '../src/modules/driver-trips/routes/driver-trips.routes.js';
+
+const VALID_UUID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 
 const assignedTrip: TripRecord = {
   id: '1d52b7b5-4595-47b2-a31d-4b53f2503e89',
   code: 'HD-1024',
+  orderId: null,
   driverId: '3a15a7da-3dc1-4772-b218-150e6376fc88',
   status: 'ASSIGNED',
   scheduledAt: new Date('2026-10-12T05:00:00.000Z'),
@@ -36,27 +39,78 @@ const assignedTrip: TripRecord = {
   notes: 'Pickup from main lobby.',
   concernPending: false,
   latestConcern: null,
-  pendingStartSelfiePath: null,
-  pendingCloseSelfiePath: null,
-  verifiedCloseSelfiePath: null,
+  dropOtp: null,
+  closeSelfiePath: null,
   startedAt: null,
   completedAt: null,
   walletCreditAmount: null,
 };
 
+const ACTIVE_TRIP_INCLUDE = {
+  route: true,
+  contact: true,
+  execution: true,
+  closure: true,
+  commercial: true,
+  concerns: {
+    orderBy: { createdAt: 'desc' },
+    take: 1,
+  },
+};
+
+function toPrismaTrip(trip: TripRecord, concerns: any[] = []) {
+  return {
+    id: trip.id,
+    code: trip.code,
+    orderId: trip.orderId ?? null,
+    driverId: trip.driverId,
+    status: trip.status,
+    scheduledAt: trip.scheduledAt,
+    company: trip.company,
+    notes: trip.notes,
+    route: {
+      pickupLatitude: trip.pickupLatitude,
+      pickupLongitude: trip.pickupLongitude,
+      destinationLatitude: trip.destinationLatitude,
+      destinationLongitude: trip.destinationLongitude,
+      pickupAddress: trip.pickupAddress,
+      dropAddress: trip.dropAddress,
+      routeShortLabel: trip.routeShortLabel,
+      vehicleNeeded: trip.vehicleNeeded,
+      distanceKm: trip.distanceKm,
+      etaMinutes: trip.etaMinutes,
+    },
+    contact: {
+      contactName: trip.contactName,
+      contactPhone: trip.contactPhone,
+      contactCompanyLabel: trip.contactCompanyLabel,
+    },
+    execution: {
+      dropOtp: trip.dropOtp ?? null,
+      closeSelfiePath: trip.closeSelfiePath,
+      startedAt: trip.startedAt,
+      completedAt: trip.completedAt,
+    },
+    closure: null,
+    commercial: {
+      walletCreditAmount: trip.walletCreditAmount,
+    },
+    concerns,
+  };
+}
+
 function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDriverTripsRepository {
   return {
     findActiveByDriverId: vi.fn().mockResolvedValue([]),
     findByIdForDriver: vi.fn().mockResolvedValue(null),
+    findById: vi.fn().mockResolvedValue(null),
     markConcernPending: vi.fn().mockResolvedValue(true),
-    setPendingStartSelfiePath: vi.fn().mockResolvedValue(true),
-    setPendingCloseSelfiePath: vi.fn().mockResolvedValue(true),
-    verifyPendingCloseSelfie: vi.fn().mockResolvedValue(true),
+    setCloseSelfiePath: vi.fn().mockResolvedValue(true),
     startAssignedTrip: vi.fn().mockResolvedValue(null),
     closeOngoingTrip: vi.fn().mockResolvedValue(null),
     hasPendingConcernOfType: vi.fn().mockResolvedValue(false),
     findDriverConcernById: vi.fn().mockResolvedValue(null),
-    createExpenseReceiptUpload: vi.fn().mockResolvedValue(undefined),
+    createDriverConcern: vi.fn().mockResolvedValue(null),
     createTripExpense: vi.fn().mockResolvedValue(true),
     findHistoryByDriverId: vi.fn().mockResolvedValue([]),
     findHistoryDetailsById: vi.fn().mockResolvedValue(null),
@@ -193,11 +247,41 @@ describe('Create a concern', () => {
       select: { id: true },
     });
   });
+
+  it('creates the audit record and telemetry projection in one transaction', async () => {
+    const createdAt = new Date('2026-10-12T04:05:00.000Z');
+    const findFirst = vi.fn().mockResolvedValue({ id: assignedTrip.id });
+    const create = vi.fn().mockResolvedValue({
+      id: '7e8ebf3f-5d7a-4da1-848d-3cda7f1f783b',
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      ...preTripConcern,
+      status: 'PENDING_REVIEW',
+      remark: null,
+      latitude: null,
+      longitude: null,
+      createdAt,
+    });
+    const transaction = vi.fn(async (callback) => callback({ trip: { findFirst }, concern: { create } }));
+    const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
+
+    await expect(repository.createDriverConcern(assignedTrip.id, assignedTrip.driverId, preTripConcern))
+      .resolves.toMatchObject({ id: '7e8ebf3f-5d7a-4da1-848d-3cda7f1f783b', status: 'PENDING_REVIEW' });
+
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { id: assignedTrip.id, driverId: assignedTrip.driverId, status: 'ASSIGNED' },
+      select: { id: true },
+    });
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ tripId: assignedTrip.id, driverId: assignedTrip.driverId, ...preTripConcern }),
+    });
+  });
 });
 
 describe('Get my trips', () => {
   it('requests active trips for only the authenticated driver', async () => {
-    const findMany = vi.fn().mockResolvedValue([{ ...assignedTrip, concerns: [] }]);
+    const findMany = vi.fn().mockResolvedValue([toPrismaTrip(assignedTrip)]);
     const repository = new PrismaDriverTripsRepository({ trip: { findMany } } as any);
 
     await expect(repository.findActiveByDriverId(assignedTrip.driverId)).resolves.toEqual([assignedTrip]);
@@ -208,12 +292,7 @@ describe('Get my trips', () => {
         status: { in: ['ASSIGNED', 'ONGOING'] },
       },
       orderBy: [{ status: 'desc' }, { scheduledAt: 'asc' }],
-      include: {
-        concerns: {
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-        },
-      },
+      include: ACTIVE_TRIP_INCLUDE,
     });
   });
 
@@ -231,11 +310,12 @@ describe('Get my trips', () => {
       longitude: null,
       createdAt: new Date('2026-10-12T04:05:00.000Z'),
     };
-    const findMany = vi.fn().mockResolvedValue([{ ...assignedTrip, concerns: [latestConcern] }]);
+    const findMany = vi.fn().mockResolvedValue([toPrismaTrip(assignedTrip, [latestConcern])]);
     const repository = new PrismaDriverTripsRepository({ trip: { findMany } } as any);
 
     await expect(repository.findActiveByDriverId(assignedTrip.driverId)).resolves.toEqual([{
       ...assignedTrip,
+      concernPending: true,
       latestConcern: {
         id: latestConcern.id,
         tripId: assignedTrip.id,
@@ -338,18 +418,24 @@ describe('Raise trip concern', () => {
   });
 
   it('uses an atomic assigned-trip update', async () => {
-    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
-    const repository = new PrismaDriverTripsRepository({ trip: { updateMany } } as any);
+    const findFirst = vi.fn().mockResolvedValue({ id: assignedTrip.id });
+    const create = vi.fn().mockResolvedValue({});
+    const transaction = vi.fn(async (callback) => callback({ trip: { findFirst }, concern: { create } }));
+    const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
 
     await repository.markConcernPending(assignedTrip.id, assignedTrip.driverId, dto);
 
-    expect(updateMany).toHaveBeenCalledWith({
+    expect(findFirst).toHaveBeenCalledWith({
       where: { id: assignedTrip.id, driverId: assignedTrip.driverId, status: 'ASSIGNED' },
+      select: { id: true },
+    });
+    expect(create).toHaveBeenCalledWith({
       data: expect.objectContaining({
-        concernPending: true,
-        concernReason: dto.reason,
-        concernDescription: dto.description,
-        concernRaisedAt: expect.any(Date),
+        tripId: assignedTrip.id,
+        driverId: assignedTrip.driverId,
+        type: 'PRE_TRIP',
+        reason: 'VEHICLE_ISSUE',
+        description: 'Concern raised',
       }),
     });
   });
@@ -382,16 +468,16 @@ describe('Raise trip concern', () => {
 
 describe('Start trip', () => {
   const serverTime = new Date('2026-10-12T05:05:00.000Z');
+  const selfiePath = `trip-start-selfies/${assignedTrip.driverId}/${assignedTrip.id}/${VALID_UUID}`;
   const dto = {
-    selfiePath: 'uploads/selfies/hd-1024.jpg',
+    selfiePath,
     location: { latitude: 9.9772, longitude: 76.2756 },
   };
 
   it('atomically changes an owned assigned trip to ongoing', async () => {
-    const pendingTrip: TripRecord = { ...assignedTrip, pendingStartSelfiePath: dto.selfiePath };
-    const ongoingTrip: TripRecord = { ...pendingTrip, status: 'ONGOING', pendingStartSelfiePath: null, startedAt: serverTime };
+    const ongoingTrip: TripRecord = { ...assignedTrip, status: 'ONGOING', startedAt: serverTime };
     const repository = makeRepository({
-      findByIdForDriver: vi.fn().mockResolvedValue(pendingTrip),
+      findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip),
       startAssignedTrip: vi.fn().mockResolvedValue(ongoingTrip),
     });
     const storage = makeStorage();
@@ -417,9 +503,9 @@ describe('Start trip', () => {
   });
 
   it('uses a conditional update and stores null coordinates when GPS is unavailable', async () => {
-    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
-    const findFirst = vi.fn().mockResolvedValue({ ...assignedTrip, status: 'ONGOING', startedAt: serverTime });
-    const transaction = vi.fn(async (operation) => operation({ trip: { updateMany, findFirst } }));
+    const findFirst = vi.fn().mockResolvedValue({ id: assignedTrip.id, orderId: null });
+    const update = vi.fn().mockResolvedValue(toPrismaTrip({ ...assignedTrip, status: 'ONGOING', startedAt: serverTime }));
+    const transaction = vi.fn(async (operation) => operation({ trip: { findFirst, update } }));
     const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
 
     await repository.startAssignedTrip({
@@ -430,22 +516,37 @@ describe('Start trip', () => {
       location: null,
     });
 
-    expect(updateMany).toHaveBeenCalledWith({
+    expect(findFirst).toHaveBeenCalledWith({
       where: {
         id: assignedTrip.id,
         driverId: assignedTrip.driverId,
         status: 'ASSIGNED',
-        pendingStartSelfiePath: dto.selfiePath,
         scheduledAt: { lte: serverTime },
       },
+      select: { id: true, orderId: true },
+    });
+    expect(update).toHaveBeenCalledWith({
+      where: { id: assignedTrip.id },
       data: {
         status: 'ONGOING',
-        pendingStartSelfiePath: null,
-        startSelfiePath: dto.selfiePath,
-        startLatitude: null,
-        startLongitude: null,
-        startedAt: serverTime,
+        execution: {
+          upsert: {
+            create: {
+              startSelfiePath: dto.selfiePath,
+              startLatitude: null,
+              startLongitude: null,
+              startedAt: serverTime,
+            },
+            update: {
+              startSelfiePath: dto.selfiePath,
+              startLatitude: null,
+              startLongitude: null,
+              startedAt: serverTime,
+            },
+          },
+        },
       },
+      include: ACTIVE_TRIP_INCLUDE,
     });
   });
 
@@ -500,7 +601,6 @@ describe('Start trip', () => {
     expect(result).toMatchObject({ uploadUrl: 'https://s3.example.test/upload', expiresAt: '2026-10-12T05:15:00.000Z' });
     expect(result.objectKey).toMatch(new RegExp(`^trip-start-selfies/${assignedTrip.driverId}/${assignedTrip.id}/`));
     expect(storage.createUploadUrl).toHaveBeenCalledWith(result.objectKey, 'image/jpeg');
-    expect(repository.setPendingStartSelfiePath).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, result.objectKey);
   });
 
   it('rejects a selfie key that was not issued for this trip', async () => {
@@ -509,13 +609,12 @@ describe('Start trip', () => {
     await expect(new DriverTripsService(repository, makeStorage(), () => serverTime).startTrip(
       assignedTrip.driverId,
       assignedTrip.id,
-      dto,
-    )).rejects.toMatchObject({ statusCode: 400, message: 'Selfie upload does not match the pending trip upload' });
+      { ...dto, selfiePath: 'uploads/selfies/hd-1024.jpg' },
+    )).rejects.toMatchObject({ statusCode: 400, message: 'Start selfie object key does not belong to this driver and trip' });
   });
 
   it('rejects a pending selfie that cannot be verified in S3', async () => {
-    const pendingTrip = { ...assignedTrip, pendingStartSelfiePath: dto.selfiePath };
-    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(pendingTrip) });
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip) });
     const storage = makeStorage({ getObjectMetadata: vi.fn().mockRejectedValue(new Error('NotFound')) });
 
     await expect(new DriverTripsService(repository, storage, () => serverTime).startTrip(
@@ -572,12 +671,6 @@ describe('Trip expenses', () => {
 
     expect(result.objectKey).toMatch(new RegExp(`^trip-expense-receipts/${assignedTrip.driverId}/${assignedTrip.id}/`));
     expect(storage.createUploadUrl).toHaveBeenCalledWith(result.objectKey, 'image/png');
-    expect(repository.createExpenseReceiptUpload).toHaveBeenCalledWith(
-      assignedTrip.id,
-      assignedTrip.driverId,
-      result.objectKey,
-      'image/png',
-    );
   });
 
   it('records an expense without requiring a receipt', async () => {
@@ -595,6 +688,7 @@ describe('Trip expenses', () => {
       amount: 1250.5,
       description: 'Diesel refill',
       receiptPath: null,
+      receiptContentType: null,
     });
     expect(storage.getObjectMetadata).not.toHaveBeenCalled();
   });
@@ -608,7 +702,7 @@ describe('Trip expenses', () => {
     await expect(new DriverTripsService(repository, makeStorage()).addExpense(
       assignedTrip.driverId,
       assignedTrip.id,
-      { type: 'toll', amount: 45.5, receiptPath: 'trip-expense-receipts/key' },
+      { type: 'toll', amount: 45.5, receiptPath: `trip-expense-receipts/${assignedTrip.driverId}/${assignedTrip.id}/${VALID_UUID}` },
     )).rejects.toMatchObject({ statusCode: 409 });
   });
 
@@ -631,14 +725,14 @@ describe('Trip expenses', () => {
 
 describe('Close trip', () => {
   const serverTime = new Date('2026-10-16T00:55:00.000Z');
-  const selfiePath = 'trip-end-selfies/hd-1024.jpg';
+  const selfiePath = `trip-end-selfies/${assignedTrip.driverId}/${assignedTrip.id}/${VALID_UUID}`;
   const selfieDto = { selfiePath };
   const otpDto = { otp: '482193', location: { latitude: 10.0067, longitude: 76.3626 } };
   const ongoingTrip: TripRecord = {
     ...assignedTrip,
     status: 'ONGOING',
     dropOtp: otpDto.otp,
-    verifiedCloseSelfiePath: selfiePath,
+    closeSelfiePath: selfiePath,
     startedAt: serverTime,
   };
 
@@ -659,6 +753,9 @@ describe('Close trip', () => {
       selfiePath,
       completedAt: serverTime,
       location: otpDto.location,
+      outcome: 'COMPLETED',
+      closedBy: 'DRIVER',
+      payoutStatus: 'NONE',
     });
     expect(result).toMatchObject({ status: 'closed', completedAt: serverTime.toISOString() });
   });
@@ -681,9 +778,9 @@ describe('Close trip', () => {
   });
 
   it('uses an atomic ongoing-trip update with the supplied OTP', async () => {
-    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
-    const findFirst = vi.fn().mockResolvedValue({ ...ongoingTrip, status: 'CLOSED', completedAt: serverTime });
-    const transaction = vi.fn(async (operation) => operation({ trip: { updateMany, findFirst } }));
+    const findFirst = vi.fn().mockResolvedValue({ id: assignedTrip.id, orderId: null });
+    const update = vi.fn().mockResolvedValue(toPrismaTrip({ ...ongoingTrip, status: 'CLOSED', completedAt: serverTime }));
+    const transaction = vi.fn(async (operation) => operation({ trip: { findFirst, update } }));
     const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
 
     await repository.closeOngoingTrip({
@@ -693,38 +790,105 @@ describe('Close trip', () => {
       selfiePath,
       completedAt: serverTime,
       location: otpDto.location,
+      outcome: 'COMPLETED',
+      closedBy: 'DRIVER',
+      payoutStatus: 'NONE',
     });
 
-    expect(updateMany).toHaveBeenCalledWith({
+    expect(findFirst).toHaveBeenCalledWith({
       where: {
         id: assignedTrip.id,
         driverId: assignedTrip.driverId,
         status: 'ONGOING',
-        dropOtp: otpDto.otp,
-        verifiedCloseSelfiePath: selfiePath,
+        execution: {
+          dropOtp: otpDto.otp,
+          closeSelfiePath: selfiePath,
+        },
       },
+      select: { id: true, orderId: true },
+    });
+    expect(update).toHaveBeenCalledWith({
+      where: { id: assignedTrip.id },
       data: {
         status: 'CLOSED',
-        verifiedCloseSelfiePath: null,
-        closeSelfiePath: selfiePath,
-        endLatitude: otpDto.location.latitude,
-        endLongitude: otpDto.location.longitude,
-        completedAt: serverTime,
-        endedAt: serverTime,
-        outcome: 'COMPLETED',
-        closedBy: 'DRIVER',
-        payoutStatus: 'NONE',
+        execution: {
+          upsert: {
+            create: {
+              dropOtp: otpDto.otp,
+              closeSelfiePath: selfiePath,
+              endLatitude: otpDto.location.latitude,
+              endLongitude: otpDto.location.longitude,
+              completedAt: serverTime,
+              endedAt: serverTime,
+            },
+            update: {
+              endLatitude: otpDto.location.latitude,
+              endLongitude: otpDto.location.longitude,
+              completedAt: serverTime,
+              endedAt: serverTime,
+            },
+          },
+        },
+        closure: {
+          upsert: {
+            create: { outcome: 'COMPLETED', closedBy: 'DRIVER' },
+            update: { outcome: 'COMPLETED', closedBy: 'DRIVER' },
+          },
+        },
+        commercial: {
+          upsert: {
+            create: { payoutStatus: 'NONE' },
+            update: { payoutStatus: 'NONE' },
+          },
+        },
       },
+      include: ACTIVE_TRIP_INCLUDE,
+    });
+  });
+
+  it('synchronizes order status to COMPLETED when closing a trip with an orderId', async () => {
+    const findFirst = vi.fn().mockResolvedValue({ id: assignedTrip.id, orderId: 'order-123-uuid' });
+    const update = vi.fn().mockResolvedValue(toPrismaTrip({
+      ...ongoingTrip,
+      orderId: 'order-123-uuid',
+      status: 'CLOSED',
+      completedAt: serverTime,
+    }));
+    const orderUpdate = vi.fn().mockResolvedValue({ id: 'order-123-uuid', status: 'COMPLETED' });
+    const transaction = vi.fn(async (operation) =>
+      operation({ trip: { findFirst, update }, order: { update: orderUpdate } })
+    );
+    const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
+
+    await repository.closeOngoingTrip({
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      otp: otpDto.otp,
+      selfiePath,
+      completedAt: serverTime,
+      location: otpDto.location,
+      outcome: 'COMPLETED',
+      closedBy: 'DRIVER',
+      payoutStatus: 'NONE',
+    });
+
+    expect(orderUpdate).toHaveBeenCalledWith({
+      where: { id: 'order-123-uuid' },
+      data: { status: 'COMPLETED' },
     });
   });
 
   it('returns only contract-safe terminal-history fields and a stable next cursor', async () => {
     const first = {
-      ...assignedTrip,
-      status: 'CLOSED',
+      id: assignedTrip.id,
+      code: 'HD-1024',
+      scheduledAt: assignedTrip.scheduledAt,
       endedAt: new Date('2026-10-13T07:00:00.000Z'),
+      pickupAddress: assignedTrip.pickupAddress,
+      dropAddress: assignedTrip.dropAddress,
+      company: assignedTrip.company,
+      distanceKm: assignedTrip.distanceKm,
       outcome: 'COMPLETED',
-      closedBy: 'DRIVER',
       payoutStatus: 'CREDITED',
       payoutCreditedAt: new Date('2026-10-13T07:00:00.000Z'),
       walletCreditAmount: '855',
@@ -763,12 +927,10 @@ describe('Close trip', () => {
 
     expect(result.objectKey).toMatch(new RegExp(`^trip-end-selfies/${assignedTrip.driverId}/${assignedTrip.id}/`));
     expect(storage.createUploadUrl).toHaveBeenCalledWith(result.objectKey, 'image/jpeg');
-    expect(repository.setPendingCloseSelfiePath).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, result.objectKey);
   });
 
   it('verifies an issued close selfie before the OTP step', async () => {
-    const pendingTrip = { ...ongoingTrip, verifiedCloseSelfiePath: null, pendingCloseSelfiePath: selfiePath };
-    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(pendingTrip) });
+    const repository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip) });
     const storage = makeStorage();
 
     await new DriverTripsService(repository, storage).verifyCloseSelfie(
@@ -778,33 +940,32 @@ describe('Close trip', () => {
     );
 
     expect(storage.getObjectMetadata).toHaveBeenCalledWith(selfiePath);
-    expect(repository.verifyPendingCloseSelfie).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, selfiePath);
+    expect(repository.setCloseSelfiePath).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, selfiePath);
   });
 
   it('rejects an unissued or unverifiable close selfie', async () => {
-    const unissuedRepository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue({ ...ongoingTrip, verifiedCloseSelfiePath: null, pendingCloseSelfiePath: null }) });
+    const unissuedRepository = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip) });
     await expect(new DriverTripsService(unissuedRepository, makeStorage()).verifyCloseSelfie(
       assignedTrip.driverId,
       assignedTrip.id,
-      selfieDto,
-    )).rejects.toMatchObject({ statusCode: 400, message: 'Selfie upload does not match the pending trip upload' });
+      { selfiePath: 'trip-end-selfies/wrong.jpg' },
+    )).rejects.toMatchObject({ statusCode: 400, message: 'End selfie object key does not belong to this driver and trip' });
 
-    const pendingTrip = { ...ongoingTrip, verifiedCloseSelfiePath: null, pendingCloseSelfiePath: selfiePath };
     const storage = makeStorage({ getObjectMetadata: vi.fn().mockRejectedValue(new Error('NotFound')) });
-    await expect(new DriverTripsService(makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(pendingTrip) }), storage).verifyCloseSelfie(
+    await expect(new DriverTripsService(makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip) }), storage).verifyCloseSelfie(
       assignedTrip.driverId,
       assignedTrip.id,
       selfieDto,
     )).rejects.toMatchObject({ statusCode: 400, message: 'Selfie upload could not be verified' });
   });
 
-  it('rejects an OTP before a close selfie has been verified', async () => {
-    const pendingTrip = { ...ongoingTrip, verifiedCloseSelfiePath: null, pendingCloseSelfiePath: selfiePath };
-    await expect(new DriverTripsService(makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(pendingTrip) }), makeStorage()).closeTrip(
+  it('rejects an OTP before a close selfie has been uploaded', async () => {
+    const withoutSelfie = { ...ongoingTrip, closeSelfiePath: null };
+    await expect(new DriverTripsService(makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(withoutSelfie) }), makeStorage()).closeTrip(
       assignedTrip.driverId,
       assignedTrip.id,
       otpDto,
-    )).rejects.toMatchObject({ statusCode: 400, message: 'Close selfie must be verified before closing the trip' });
+    )).rejects.toMatchObject({ statusCode: 400, message: 'Close selfie must be uploaded before closing the trip' });
   });
 
   it('validates the separate end-selfie and OTP requests, then returns the closed trip response', async () => {

@@ -11,8 +11,7 @@
  */
 export enum UserRole {
   SUPER_ADMIN = 'SUPER_ADMIN',
-  DISPATCHER = 'DISPATCHER',
-  FINANCE_ADMIN = 'FINANCE_ADMIN',
+  ADMIN = 'ADMIN',
   COMPANY_ADMIN = 'COMPANY_ADMIN',
   DRIVER = 'DRIVER',
 }
@@ -34,6 +33,8 @@ export interface UserProps {
   id: string;
   email: string;
   phone?: string | null;
+  /** Display name from users.full_name; omitted from toJSON to preserve API shape */
+  fullName?: string | null;
   passwordHash: string;
   role: UserRole;
   status: UserStatus;
@@ -48,6 +49,7 @@ export class UserEntity {
   public readonly id: string;
   public readonly email: string;
   public readonly phone: string | null;
+  public readonly fullName: string | null;
   public readonly passwordHash: string;
   public readonly role: UserRole;
   public readonly status: UserStatus;
@@ -58,6 +60,7 @@ export class UserEntity {
     this.id = props.id;
     this.email = props.email.toLowerCase().trim();
     this.phone = props.phone ? props.phone.trim() : null;
+    this.fullName = props.fullName ? props.fullName.trim() : null;
     this.passwordHash = props.passwordHash;
     this.role = props.role;
     this.status = props.status;
@@ -80,13 +83,11 @@ export class UserEntity {
   }
 
   /**
-   * Check if the user has an administrative role (SUPER_ADMIN, DISPATCHER, FINANCE_ADMIN)
+   * Check if the user has an administrative role (SUPER_ADMIN or ADMIN)
    */
   public isAdminRole(): boolean {
     return (
-      this.role === UserRole.SUPER_ADMIN ||
-      this.role === UserRole.DISPATCHER ||
-      this.role === UserRole.FINANCE_ADMIN
+      this.role === UserRole.SUPER_ADMIN || this.role === UserRole.ADMIN
     );
   }
 

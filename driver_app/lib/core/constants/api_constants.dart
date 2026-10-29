@@ -30,11 +30,28 @@ class ApiConstants {
 
   static const String driverOnboarding = '/driver-onboarding';
 
-  /// `PUT /driver-onboarding/profile/vehicle`
+  /// Vehicle capabilities under `/driver-onboarding/profile/vehicle`.
+  ///
+  /// - `PUT` — save full capability set (implemented)
+  /// - `GET` — read capabilities for prefill (documented, not wired yet)
+  /// - `PATCH` — partial update (documented, not wired yet)
+  ///
+  /// See `lib/features/onboardings/vehicle_capabilities_api_doc.md`.
   static const String onboardingVehicle = '$driverOnboarding/profile/vehicle';
 
   /// `PUT /driver-onboarding/profile/location`
   static const String onboardingLocation = '$driverOnboarding/profile/location';
+
+  /// `PUT /driver-onboarding/profile/bank`
+  static const String onboardingBank = '$driverOnboarding/profile/bank';
+
+  /// `POST /driver-onboarding/profile/bank/passbook/upload-url`
+  static const String onboardingBankPassbookUploadUrl =
+      '$onboardingBank/passbook/upload-url';
+
+  /// `POST /driver-onboarding/profile/bank/passbook/complete`
+  static const String onboardingBankPassbookComplete =
+      '$onboardingBank/passbook/complete';
 
   /// `POST /driver-onboarding/documents/{type}/upload-url`
   static String documentUploadUrl(String documentType) =>
@@ -66,10 +83,66 @@ class ApiConstants {
   /// `GET /driver/me/vehicle`
   static const String driverVehicle = '$driverMe/vehicle';
 
+  /// Vehicle capabilities for ACTIVE drivers (profile editing).
+  ///
+  /// - `GET` — read saved `vehicleTypes` / `fuelTypes` / `gearTypes`
+  /// - `PATCH` — partial update (at least one array required)
+  static const String driverVehicleCapabilities =
+      '$driverMe/vehicle-capabilities';
+
+  /// `GET /driver/me/bank` — payout account + passbook for the profile screen.
+  static const String driverBank = '$driverMe/bank';
+
   /// `GET /driver/me/documents`
   static const String driverDocuments = '$driverMe/documents';
 
   /// `GET /driver/me/documents/{type}` — `PCC` | `PAN` | `AADHAAR` | `DRIVING_LICENCE`
   static String driverDocumentByType(String documentType) =>
       '$driverDocuments/$documentType';
+
+  /// `POST /driver/me/documents/{type}/upload-url` — signed-in re-upload.
+  static String driverDocumentUploadUrl(String documentType) =>
+      '$driverDocuments/$documentType/upload-url';
+
+  /// `POST /driver/me/documents/{type}/complete` — confirm re-upload → pending review.
+  static String driverDocumentComplete(String documentType) =>
+      '$driverDocuments/$documentType/complete';
+
+  /// `POST /driver-onboarding/profile-picture/upload-url`
+  ///
+  /// Requires the onboarding bearer (not the access token).
+  static const String onboardingProfilePictureUploadUrl =
+      '$driverOnboarding/profile-picture/upload-url';
+
+  /// `POST /driver-onboarding/profile-picture/complete`
+  ///
+  /// Body: `{ "objectKey": "..." }`. Requires the onboarding bearer.
+  static const String onboardingProfilePictureComplete =
+      '$driverOnboarding/profile-picture/complete';
+
+  /// `POST /driver/me/profile-picture/upload-url` — signed-in driver.
+  static const String driverProfilePictureUploadUrl =
+      '$driverMe/profile-picture/upload-url';
+
+  /// `POST /driver/me/profile-picture/complete` — signed-in driver.
+  static const String driverProfilePictureComplete =
+      '$driverMe/profile-picture/complete';
+
+  /// `GET` / `PUT /driver/me/online-status` — Trips home Online/Offline toggle.
+  static const String driverOnlineStatus = '$driverMe/online-status';
+
+  /// `POST /driver/me/email/send-otp` — start email update verification.
+  static const String driverEmailSendOtp = '$driverMe/email/send-otp';
+
+  /// `POST /driver/me/email/verify-otp` — confirm email update.
+  static const String driverEmailVerifyOtp = '$driverMe/email/verify-otp';
+
+  /// `POST /driver/me/phone/send-otp` — start phone update verification.
+  static const String driverPhoneSendOtp = '$driverMe/phone/send-otp';
+
+  /// `POST /driver/me/phone/verify-otp` — confirm phone update.
+  static const String driverPhoneVerifyOtp = '$driverMe/phone/verify-otp';
+
+  /// `POST /driver/me/password` — change password with current password check.
+  static const String driverChangePassword = '$driverMe/password';
 }

@@ -7,9 +7,16 @@ import '../../../../core/utils/validator.dart';
 
 /// Mobile number input with fixed +91 prefix for Indian numbers.
 class MobileNumberField extends StatelessWidget {
-  const MobileNumberField({super.key, required this.controller});
+  const MobileNumberField({
+    super.key,
+    required this.controller,
+    this.validator,
+  });
 
   final TextEditingController controller;
+
+  /// When set, replaces the default phone validator (e.g. API field errors).
+  final FormFieldValidator<String>? validator;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +31,7 @@ class MobileNumberField extends StatelessWidget {
         LengthLimitingTextInputFormatter(10),
         const _MobileNumberFormatter(),
       ],
-      validator: Validator.validatePhone,
+      validator: validator ?? Validator.validatePhone,
       style: textTheme.bodyLarge?.copyWith(letterSpacing: 0.375),
       decoration: InputDecoration(
         hintText: '98765 43210',

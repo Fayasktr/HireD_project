@@ -9,6 +9,7 @@ class RegisterResultModel extends RegisterResult {
     required super.status,
     required super.nextStep,
     required super.onboardingToken,
+    required super.refreshToken,
     super.timestamp,
   });
 
@@ -23,6 +24,7 @@ class RegisterResultModel extends RegisterResult {
       status: map['status'] as String? ?? '',
       nextStep: map['nextStep'] as String? ?? '',
       onboardingToken: map['onboardingToken'] as String? ?? '',
+      refreshToken: map['refreshToken'] as String? ?? '',
       timestamp: json['timestamp'] != null
           ? DateTime.tryParse(json['timestamp'] as String)
           : null,
@@ -38,6 +40,7 @@ class RegisterResultModel extends RegisterResult {
         'status': status,
         'nextStep': nextStep,
         'onboardingToken': onboardingToken,
+        'refreshToken': refreshToken,
       },
       'timestamp': timestamp?.toIso8601String(),
     };

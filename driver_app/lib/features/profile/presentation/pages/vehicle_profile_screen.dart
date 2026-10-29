@@ -1,13 +1,19 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
-import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/onboardings/presentation/widgets/office_zone_picker_sheet.dart';
+import 'package:driver_app/features/onboardings/presentation/widgets/vehicle_details_body.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/controllers/profile_load_phase.dart';
 import 'package:driver_app/features/profile/presentation/controllers/vehicle_profile_controller.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_state_views.dart';
+import 'package:driver_app/shared/widgets/app_snack_bar.dart';
+import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:flutter/material.dart';
 
-/// Profile → Vehicle details.
+/// Profile → Vehicle details (operating location + capabilities editor).
+///
+/// UI matches onboarding [VehicleDetailsBody]; APIs are profile
+/// `GET`/`PATCH /driver/me/vehicle-capabilities` plus mocked office zones.
 class VehicleProfileScreen extends StatefulWidget {
   const VehicleProfileScreen({
     super.key,
@@ -25,6 +31,28 @@ class _VehicleProfileScreenState extends State<VehicleProfileScreen> {
   void initState() {
     super.initState();
     widget.controller.load();
+  }
+
+  Future<void> _onZoneTap() async {
+    final controller = widget.controller;
+    if (controller.zones.isEmpty) return;
+    final selected = await OfficeZonePickerSheet.show(
+      context,
+      zones: controller.zones,
+      initial: controller.selectedZone,
+    );
+    if (selected == null || !mounted) return;
+    controller.selectZone(selected);
+  }
+
+  Future<void> _onSave() async {
+    final error = await widget.controller.save();
+    if (!mounted) return;
+    if (error == null) {
+      AppSnackBar.success(context, ProfileStrings.vehicleCapabilitiesUpdated);
+      return;
+    }
+    AppSnackBar.error(context, error);
   }
 
   @override
@@ -64,8 +92,30 @@ class _VehicleProfileScreenState extends State<VehicleProfileScreen> {
                 title: ProfileStrings.notFoundTitle,
                 body: ProfileStrings.notFoundBody,
               ),
-            ProfileLoadPhase.loaded => _LoadedVehicleProfile(
-                controller: controller,
+            ProfileLoadPhase.loaded => Column(
+                children: [
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: controller.refresh,
+                      child: VehicleDetailsBody(
+                        selectedZone: controller.selectedZone,
+                        onZoneTap: _onZoneTap,
+                        selectedVehicleTypes: controller.vehicleTypes,
+                        selectedFuelTypes: controller.fuelTypes,
+                        selectedGearTypes: controller.gearTypes,
+                        onToggleVehicleType: controller.toggleVehicleType,
+                        onToggleFuelType: controller.toggleFuelType,
+                        onToggleGearType: controller.toggleGearType,
+                      ),
+                    ),
+                  ),
+                  PrimaryBottomBar(
+                    label: ProfileStrings.vehicleSaveCta,
+                    enabled: controller.canSave,
+                    isLoading: controller.isSaving,
+                    onPressed: _onSave,
+                  ),
+                ],
               ),
           };
         },
@@ -74,107 +124,3 @@ class _VehicleProfileScreenState extends State<VehicleProfileScreen> {
   }
 }
 
-class _LoadedVehicleProfile extends StatelessWidget {
-  const _LoadedVehicleProfile({required this.controller});
-
-  final VehicleProfileController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final profile = controller.profile;
-    if (profile == null) {
-      return ProfileErrorView(
-        title: ProfileStrings.errorTitle,
-        body: ProfileStrings.errorBody,
-        onRetry: controller.retry,
-      );
-    }
-
-    final vehicle = profile.vehicle;
-    final location = profile.location;
-
-    return RefreshIndicator(
-      onRefresh: controller.refresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(
-          AppDimensions.screenPaddingH,
-          AppDimensions.space8,
-          AppDimensions.screenPaddingH,
-          AppDimensions.screenPaddingBottom,
-        ),
-        children: [
-          Text(
-            ProfileStrings.sectionVehicle,
-            style: AppTextStyles.titleMedium(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.space8),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.surfaceCard,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-              border: Border.all(color: AppColors.borderDefault),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(AppDimensions.space16),
-              child: Column(
-                children: [
-                  ProfileFieldRow(
-                    label: ProfileStrings.labelVehicleType,
-                    value: vehicle.vehicleType?.label,
-                  ),
-                  ProfileFieldRow(
-                    label: ProfileStrings.labelVehicleNumber,
-                    value: vehicle.vehicleNumber,
-                  ),
-                  ProfileFieldRow(
-                    label: ProfileStrings.labelVehicleModel,
-                    value: vehicle.vehicleModel,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: AppDimensions.space20),
-          Text(
-            ProfileStrings.sectionLocation,
-            style: AppTextStyles.titleMedium(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.space8),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.surfaceCard,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-              border: Border.all(color: AppColors.borderDefault),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(AppDimensions.space16),
-              child: Column(
-                children: [
-                  ProfileFieldRow(
-                    label: ProfileStrings.labelDistrict,
-                    value: location.district,
-                  ),
-                  ProfileFieldRow(
-                    label: ProfileStrings.labelPincode,
-                    value: location.pincode,
-                  ),
-                  ProfileFieldRow(
-                    label: ProfileStrings.labelLocality,
-                    value: location.locality,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}

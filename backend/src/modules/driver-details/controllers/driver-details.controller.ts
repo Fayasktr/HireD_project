@@ -1,10 +1,29 @@
 import { Request, Response } from 'express';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
+import { completePassbookUploadSchema, documentTypeSchema, passbookUploadUrlSchema } from '../../../shared/driver-documents/index.js';
+import { patchVehicleSchema } from '../../driver-onboarding/validations/driver-onboarding.validation.js';
 import { IDriverDetailsService } from '../services/driver-details.service.js';
-import { documentTypeSchema } from '../../driver-onboarding/validations/driver-onboarding.validation.js';
+import { IDriverVehicleCapabilitiesService } from '../services/driver-vehicle-capabilities.service.js';
+import { IDriverAccountSecurityService } from '../services/driver-account-security.service.js';
+import {
+  changeDriverPasswordSchema,
+  completeDocumentUploadSchema,
+  completeProfilePictureUploadSchema,
+  documentUploadUrlSchema,
+  requestProfilePictureUploadSchema,
+  sendEmailUpdateOtpSchema,
+  sendPhoneUpdateOtpSchema,
+  updateBankDetailsSchema,
+  verifyEmailUpdateOtpSchema,
+  verifyPhoneUpdateOtpSchema,
+} from '../validations/driver-details.validation.js';
 
 export class DriverDetailsController {
-  constructor(private readonly service: IDriverDetailsService) {}
+  constructor(
+    private readonly service: IDriverDetailsService,
+    private readonly vehicleCapabilities: IDriverVehicleCapabilitiesService,
+    private readonly accountSecurity: IDriverAccountSecurityService,
+  ) {}
 
   async getPersonalInfo(_req: Request, res: Response): Promise<void> {
     sendSuccess(res, await this.service.getPersonalInfo(res.locals.driverId as string), 'Driver personal information retrieved');
@@ -14,6 +33,46 @@ export class DriverDetailsController {
     sendSuccess(res, await this.service.getVehicleInfo(res.locals.driverId as string), 'Driver vehicle information retrieved');
   }
 
+  async getVehicleCapabilities(_req: Request, res: Response): Promise<void> {
+    const capabilities = await this.vehicleCapabilities.get(res.locals.driverId as string);
+    sendSuccess(res, capabilities, 'Vehicle capabilities retrieved');
+  }
+
+  async patchVehicleCapabilities(req: Request, res: Response): Promise<void> {
+    await this.vehicleCapabilities.patch(
+      res.locals.driverId as string,
+      patchVehicleSchema.parse(req.body),
+    );
+    sendSuccess(res, null, 'Vehicle capabilities updated');
+  }
+
+  async getBankDetails(_req: Request, res: Response): Promise<void> {
+    sendSuccess(res, await this.service.getBankDetails(res.locals.driverId as string), 'OK');
+  }
+
+  async updateBankDetails(req: Request, res: Response): Promise<void> {
+    await this.service.updateBankDetails(res.locals.driverId as string, updateBankDetailsSchema.parse(req.body));
+    sendSuccess(res, undefined, 'Bank details updated');
+  }
+
+  async requestProfilePictureUpload(req: Request, res: Response): Promise<void> {
+    sendSuccess(res, await this.service.requestProfilePictureUpload(res.locals.driverId as string, requestProfilePictureUploadSchema.parse(req.body)), 'Profile picture upload URL created');
+  }
+
+  async completeProfilePictureUpload(req: Request, res: Response): Promise<void> {
+    sendSuccess(res, await this.service.completeProfilePictureUpload(res.locals.driverId as string, completeProfilePictureUploadSchema.parse(req.body)), 'Profile picture updated');
+  }
+
+  async requestPassbookUploadUrl(req: Request, res: Response): Promise<void> {
+    const { contentType } = passbookUploadUrlSchema.parse(req.body);
+    sendSuccess(res, await this.service.requestPassbookUploadUrl(res.locals.driverId as string, contentType), 'Passbook upload URL created');
+  }
+
+  async completePassbookUpload(req: Request, res: Response): Promise<void> {
+    await this.service.completePassbookUpload(res.locals.driverId as string, completePassbookUploadSchema.parse(req.body));
+    sendSuccess(res, undefined, 'Passbook updated');
+  }
+
   async getDocuments(_req: Request, res: Response): Promise<void> {
     sendSuccess(res, await this.service.getDocuments(res.locals.driverId as string), 'Driver documents retrieved');
   }
@@ -21,5 +80,63 @@ export class DriverDetailsController {
   async getDocument(req: Request, res: Response): Promise<void> {
     const documentType = documentTypeSchema.parse(req.params.type);
     sendSuccess(res, await this.service.getDocuments(res.locals.driverId as string, documentType), 'Driver document retrieved');
+  }
+
+  async requestDocumentUploadUrl(req: Request, res: Response): Promise<void> {
+    const documentType = documentTypeSchema.parse(req.params.type);
+    const dto = documentUploadUrlSchema.parse(req.body);
+    sendSuccess(
+      res,
+      await this.service.requestDocumentUploadUrl(res.locals.driverId as string, { documentType, ...dto }),
+      'Upload URL created',
+    );
+  }
+
+  async completeDocumentUpload(req: Request, res: Response): Promise<void> {
+    const documentType = documentTypeSchema.parse(req.params.type);
+    const dto = completeDocumentUploadSchema.parse(req.body);
+    const result = await this.service.completeDocumentUpload(res.locals.driverId as string, {
+      documentType,
+      ...dto,
+    });
+    sendSuccess(
+      res,
+      result,
+      'Document submitted successfully. Please wait for admin verification.',
+    );
+  }
+
+  async sendEmailUpdateOtp(req: Request, res: Response): Promise<void> {
+    const { email } = sendEmailUpdateOtpSchema.parse(req.body);
+    await this.accountSecurity.sendEmailOtp(res.locals.driverId as string, email);
+    sendSuccess(res, null, 'OTP sent to email');
+  }
+
+  async verifyEmailUpdateOtp(req: Request, res: Response): Promise<void> {
+    const { email, otp } = verifyEmailUpdateOtpSchema.parse(req.body);
+    await this.accountSecurity.verifyEmailOtp(res.locals.driverId as string, email, otp);
+    sendSuccess(res, null, 'Email verified successfully');
+  }
+
+  async sendPhoneUpdateOtp(req: Request, res: Response): Promise<void> {
+    const { phone } = sendPhoneUpdateOtpSchema.parse(req.body);
+    await this.accountSecurity.sendPhoneOtp(res.locals.driverId as string, phone);
+    sendSuccess(res, null, 'OTP sent to phone');
+  }
+
+  async verifyPhoneUpdateOtp(req: Request, res: Response): Promise<void> {
+    const { phone, otp } = verifyPhoneUpdateOtpSchema.parse(req.body);
+    await this.accountSecurity.verifyPhoneOtp(res.locals.driverId as string, phone, otp);
+    sendSuccess(res, null, 'Phone verified successfully');
+  }
+
+  async changePassword(req: Request, res: Response): Promise<void> {
+    const { currentPassword, newPassword } = changeDriverPasswordSchema.parse(req.body);
+    await this.accountSecurity.changePassword(
+      res.locals.driverId as string,
+      currentPassword,
+      newPassword,
+    );
+    sendSuccess(res, null, 'Password updated successfully');
   }
 }

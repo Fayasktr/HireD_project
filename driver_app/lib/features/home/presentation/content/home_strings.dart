@@ -31,6 +31,10 @@ class HomeStrings {
   static const String privacyConsent = 'Privacy and consent';
   static const String aboutHired = 'About HireD';
   static const String logOut = 'Log out';
+  static const String retry = 'Retry';
+  static const String goToProfile = 'Go to Profile';
+  static const String sessionEscapeGuidance =
+      'If you still not able to get into the account, please log out from the profile and try login again';
   static const String driverIdLabel = 'Driver ID';
   static const String comingSoon = 'Coming soon';
   static const String pendingBadge = 'Pending';

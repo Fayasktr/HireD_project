@@ -1,7 +1,30 @@
 import React from 'react';
+import { BarChart3, Users, ShieldCheck } from 'lucide-react';
 import { HeaderLogo } from './HeaderLogo';
-import { DriverDropoffIllustration } from './DriverDropoffIllustration';
-import { SnakeRoadmap } from './SnakeRoadmap';
+
+export interface FeatureHighlightItem {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+}
+
+const FEATURE_HIGHLIGHTS: FeatureHighlightItem[] = [
+  {
+    icon: <BarChart3 size={17} />,
+    title: 'Real-time visibility',
+    description: 'Track trips & operations',
+  },
+  {
+    icon: <Users size={17} />,
+    title: 'Faster coordination',
+    description: 'Work seamlessly with HireD',
+  },
+  {
+    icon: <ShieldCheck size={17} />,
+    title: 'Secure & reliable',
+    description: 'Always protected',
+  },
+];
 
 export const HeroHeader: React.FC = () => {
   return (
@@ -10,27 +33,35 @@ export const HeroHeader: React.FC = () => {
         <HeaderLogo />
 
         <h1 className="hero-heading">
-          Powering <br className="hero-br-desktop" />
-          smarter <br className="hero-br-desktop" />
-          <span className="hero-heading-highlight">operations</span>{' '}
-          <br className="hero-br-desktop" />
-          together.
+          <span className="hero-heading-line">Powering smarter</span>
+          <br className="hero-br-line1" />
+          <span className="hero-heading-line">
+            <span className="hero-heading-highlight">operations</span> together.
+          </span>
         </h1>
 
         <p className="hero-subheading">
           Access real-time trips, manage your operations, and grow with HireD.
         </p>
       </div>
+    </div>
+  );
+};
 
-      {/* Vehicle Fleet Transport Illustration in normal document flow below text */}
-      <div className="mobile-hero-illustration" aria-hidden="true">
-        <img
-          src="/mobile-hero-fleet.webp"
-          alt="HireD smart transport fleet operations"
-          className="mobile-hero-fleet-img"
-          loading="eager"
-        />
-      </div>
+export const HeroFeaturesList: React.FC = () => {
+  return (
+    <div className="hero-feature-badges" aria-label="Key operational capabilities">
+      {FEATURE_HIGHLIGHTS.map((feature, idx) => (
+        <div key={idx} className="feature-badge-row">
+          <div className="badge-icon-circle" aria-hidden="true">
+            {feature.icon}
+          </div>
+          <div className="badge-text-box">
+            <h2 className="badge-title">{feature.title}</h2>
+            <p className="badge-subtitle">{feature.description}</p>
+          </div>
+        </div>
+      ))}
     </div>
   );
 };
@@ -40,13 +71,7 @@ export const HeroFeatures: React.FC = () => {
     <section className="hero-section" aria-label="HireD B2B Portal Overview">
       <div className="hero-content">
         <HeroHeader />
-
-        {/* Curvy Snake Driver Route Roadmap */}
-        <SnakeRoadmap />
-      </div>
-
-      <div className="hero-illustration-container">
-        <DriverDropoffIllustration idPrefix="desktop" />
+        <HeroFeaturesList />
       </div>
     </section>
   );

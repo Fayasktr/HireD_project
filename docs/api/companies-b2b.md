@@ -19,14 +19,17 @@ The B2B Company Management module provides end-to-end administration of fleet pa
   - Argon2id password hashing for initial temporary credentials.
   - Total exclusion of `passwordHash` from domain entity serialization (`CompanyEntity.toJSON()`).
   - Inactive initial state (`isActive = false`) on registration.
+  - Admin access token required for every endpoint; see [Admin Authentication API](admin-auth.md) for login, refresh-cookie, and bearer-token details.
 
 ---
 
 ## Base URL
 
 ```text
-/api/v1/companies
+/api/v1/admin/companies
 ```
+
+All routes in this module require `Authorization: Bearer <accessToken>` for an allowed admin role.
 
 ---
 
@@ -34,23 +37,24 @@ The B2B Company Management module provides end-to-end administration of fleet pa
 
 | Method | Endpoint | Description | User Story |
 |---|---|---|---|
-| `POST` | `/api/v1/companies` | Register a new B2B Company account | `US-012` / `US-ADM-11` |
-| `GET` | `/api/v1/companies` | List companies with search, status filters & pagination | Admin Directory |
-| `GET` | `/api/v1/companies/:id` | Fetch detailed company profile by UUID | `US-012` |
-| `PATCH` | `/api/v1/companies/:id` | Update company profile details (name, contact, address, notes) | `US-013` (Point B) |
-| `PATCH` | `/api/v1/companies/:id/status` | Activate or deactivate company account (`isActive`) | `US-014` (Point A) |
-| `PATCH` | `/api/v1/companies/:id/splits` | Update revenue commission split rates ($100.00\%$ invariant) | `US-016` / `US-ADM-12` (Point C) |
+| `POST` | `/api/v1/admin/companies` | Register a new B2B Company account | `US-012` / `US-ADM-11` |
+| `GET` | `/api/v1/admin/companies` | List companies with search, status filters & pagination | Admin Directory |
+| `GET` | `/api/v1/admin/companies/:id/details` | Company overview, order counts, trip amounts, payout split and vehicles | Admin Overview |
+| `GET` | `/api/v1/admin/companies/:id` | Fetch detailed company profile by UUID | `US-012` |
+| `PATCH` | `/api/v1/admin/companies/:id` | Update company profile details (name, contact, address, notes) | `US-013` (Point B) |
+| `PATCH` | `/api/v1/admin/companies/:id/status` | Activate or deactivate company account (`isActive`) | `US-014` (Point A) |
+| `PATCH` | `/api/v1/admin/companies/:id/splits` | Update revenue commission split rates ($100.00\%$ invariant) | `US-016` / `US-ADM-12` (Point C) |
 
 ---
 
 ## Endpoints Specification
 
-### 1. Register B2B Company (`POST /api/v1/companies`)
+### 1. Register B2B Company (`POST /api/v1/admin/companies`)
 
 Create and onboard a new B2B Company account. Automatically generates a CSPRNG temporary password, hashes it with Argon2id, persists the company in inactive state (`isActive: false`), and dispatches welcome credentials via Brevo.
 
 ```http
-POST /api/v1/companies
+POST /api/v1/admin/companies
 Content-Type: application/json
 ```
 
@@ -102,12 +106,12 @@ Content-Type: application/json
 
 ---
 
-### 2. List & Search Companies (`GET /api/v1/companies`)
+### 2. List & Search Companies (`GET /api/v1/admin/companies`)
 
 Query the directory of partner companies with pagination, case-insensitive keyword search, and active/inactive status filtering.
 
 ```http
-GET /api/v1/companies?page=1&limit=10&search=Apex&isActive=true
+GET /api/v1/admin/companies?page=1&limit=10&search=Apex&isActive=true
 ```
 
 #### Query Parameters
@@ -157,12 +161,46 @@ GET /api/v1/companies?page=1&limit=10&search=Apex&isActive=true
 
 ---
 
-### 3. Get Company by ID (`GET /api/v1/companies/:id`)
+### Company overview (`GET /api/v1/admin/companies/:id/details`)
+
+See the [complete request, response, field definitions, and errors](admin-company-details.md).
+
+Returns one company's profile, order counts, trip amounts, payout split, and vehicles. `id` must be a company UUID; an unknown company returns `404`.
+
+```http
+GET /api/v1/admin/companies/ee84ac23-dc7f-4707-833e-b312359ff90c/details
+```
+
+The response contains `data.company` with the existing public profile fields plus:
+
+```json
+{
+  "billingAddress": "Infopark Phase 2, Kochi",
+  "contactName": "Fayas A.",
+  "contactNumber": "+919876543210",
+  "payoutSplit": { "driverPercent": 70, "companyPercent": 30 },
+  "totalOrders": 12,
+  "completedOrders": 8,
+  "rejectedOrders": 1,
+  "cancelledOrders": 2,
+  "totalTripAmount": 12500,
+  "averageTripAmount": 1562.5,
+  "vehicles": [
+    { "name": "Toyota Innova Crysta", "number": "KL-07-AB-1234" }
+  ]
+}
+```
+
+`totalOrders` includes all order statuses. The status counts match each exact order status. Billing address and contact fields come from the stored company profile. Trip amounts use commercial records for trips linked to the company's orders. The average includes only trips with a recorded amount, rounded to two decimals; it is `null` when no amounts exist. The total defaults to `0`. Vehicles exclude deleted records.
+
+---
+
+### 3. Get Company by ID (`GET /api/v1/admin/companies/:id`)
 
 Retrieve a single company record by its UUID.
 
 ```http
-GET /api/v1/companies/:id
+GET /api/v1/admin/companies/:id
 ```
 
 #### Route Parameters
@@ -201,12 +239,12 @@ GET /api/v1/companies/:id
 
 ---
 
-### 4. Edit Company Details (`PATCH /api/v1/companies/:id` - Point B / US-013)
+### 4. Edit Company Details (`PATCH /api/v1/admin/companies/:id` - Point B / US-013)
 
 Update profile attributes (name, contact person, phone number, address, or internal remarks). At least one field is required. `contactEmail` and `passwordHash` are protected and cannot be modified through this endpoint.
 
 ```http
-PATCH /api/v1/companies/:id
+PATCH /api/v1/admin/companies/:id
 Content-Type: application/json
 ```
 
@@ -250,12 +288,12 @@ Content-Type: application/json
 
 ---
 
-### 5. Company Status Management (`PATCH /api/v1/companies/:id/status` - Point A / US-014)
+### 5. Company Status Management (`PATCH /api/v1/admin/companies/:id/status` - Point A / US-014)
 
 Activate or deactivate a corporate account. Inactive accounts are blocked from submitting new delivery orders, while active in-flight trips continue to completion.
 
 ```http
-PATCH /api/v1/companies/:id/status
+PATCH /api/v1/admin/companies/:id/status
 Content-Type: application/json
 ```
 
@@ -296,14 +334,14 @@ Content-Type: application/json
 
 ---
 
-### 6. Update Payout Split Rate (`PATCH /api/v1/companies/:id/splits` - Point C / US-016 / US-ADM-12)
+### 6. Update Payout Split Rate (`PATCH /api/v1/admin/companies/:id/splits` - Point C / US-016 / US-ADM-12)
 
 Update the contractual revenue split between driver and company. 
 
 > **Important Commercial Rule:** The new split rate applies strictly to orders created after this update. Closed trips and historical payroll records permanently preserve their frozen historical rates.
 
 ```http
-PATCH /api/v1/companies/:id/splits
+PATCH /api/v1/admin/companies/:id/splits
 Content-Type: application/json
 ```
 

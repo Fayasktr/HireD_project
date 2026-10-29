@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/issue_strip.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/outcome_badge.dart';
@@ -27,97 +28,77 @@ class TripHistoryCard extends StatelessWidget {
       spacing: AppDimensions.space12,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (dateHeader != null)
-          Text(
-            dateHeader!,
-            style: AppTextStyles.bodyMedium(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        Material(
-          color: AppColors.surfaceCard,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-          child: InkWell(
+        if (dateHeader != null) _DateHeader(label: dateHeader!),
+        Semantics(
+          button: true,
+          label: viewModel.semanticLabel,
+          child: AppSurfaceCard(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-            child: Semantics(
-              button: true,
-              label: viewModel.semanticLabel,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(AppDimensions.space16),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-                  border: Border.all(color: AppColors.borderDefault),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            viewModel.tripCodeLabel,
-                            style: AppTextStyles.titleMedium(
-                              color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                    Expanded(
+                      child: Text(
+                        viewModel.tripCodeLabel,
+                        style: AppTextStyles.titleMedium(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w700,
                         ),
-                        const SizedBox(width: AppDimensions.space8),
-                        OutcomeBadge(presentation: viewModel.outcome),
-                      ],
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                    const SizedBox(height: AppDimensions.space6),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.calendar_today_outlined,
-                          size: 16,
+                    const SizedBox(width: AppDimensions.space8),
+                    OutcomeBadge(presentation: viewModel.outcome),
+                  ],
+                ),
+                const SizedBox(height: AppDimensions.space6),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.calendar_today_outlined,
+                      size: 16,
+                      color: AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: AppDimensions.space8),
+                    Expanded(
+                      child: Text(
+                        viewModel.scheduleLabel,
+                        style: AppTextStyles.bodySmall(
                           color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w500,
                         ),
-                        const SizedBox(width: AppDimensions.space8),
-                        Expanded(
-                          child: Text(
-                            viewModel.scheduleLabel,
-                            style: AppTextStyles.bodySmall(
-                              color: AppColors.textSecondary,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppDimensions.space10),
-                    _RouteRow(
-                      origin: viewModel.pickup,
-                      destination: viewModel.destination,
-                    ),
-                    if (viewModel.issueStrip != null) ...[
-                      const SizedBox(height: AppDimensions.space12),
-                      IssueStrip(data: viewModel.issueStrip!),
-                    ],
-                    const SizedBox(height: AppDimensions.space12),
-                    const Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: AppColors.divider,
-                    ),
-                    const SizedBox(height: AppDimensions.space12),
-                    _PayoutFooter(
-                      text: viewModel.payoutText,
-                      textColor: viewModel.payoutTextColor,
-                      icon: viewModel.payoutIcon,
-                      iconColor: viewModel.payoutIconColor,
-                      onDetailsTap: onTap,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                 ),
-              ),
+                const SizedBox(height: AppDimensions.space12),
+                _RouteColumn(
+                  origin: viewModel.pickup,
+                  destination: viewModel.destination,
+                ),
+                if (viewModel.issueStrip != null) ...[
+                  const SizedBox(height: AppDimensions.space12),
+                  IssueStrip(data: viewModel.issueStrip!),
+                ],
+                const SizedBox(height: AppDimensions.space12),
+                const Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: AppColors.divider,
+                ),
+                const SizedBox(height: AppDimensions.space12),
+                _PayoutFooter(
+                  text: viewModel.payoutText,
+                  textColor: viewModel.payoutTextColor,
+                  icon: viewModel.payoutIcon,
+                  iconColor: viewModel.payoutIconColor,
+                  onDetailsTap: onTap,
+                ),
+              ],
             ),
           ),
         ),
@@ -126,62 +107,147 @@ class TripHistoryCard extends StatelessWidget {
   }
 }
 
-class _RouteRow extends StatelessWidget {
-  const _RouteRow({
-    required this.origin,
-    required this.destination,
-  });
+class _DateHeader extends StatelessWidget {
+  const _DateHeader({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: AppDimensions.space4),
+      child: Row(
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: const BoxDecoration(
+              color: AppColors.primary,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: AppDimensions.space8),
+          Text(
+            label,
+            style: AppTextStyles.bodyMedium(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pickup above drop with a connector, so long addresses wrap instead of
+/// truncating side by side.
+class _RouteColumn extends StatelessWidget {
+  const _RouteColumn({required this.origin, required this.destination});
 
   final String origin;
   final String destination;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
       children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: const BoxDecoration(
-            color: AppColors.success,
-            shape: BoxShape.circle,
+        _RoutePoint(
+          text: origin,
+          marker: const _Dot(color: AppColors.success),
+          showConnector: true,
+        ),
+        _RoutePoint(
+          text: destination,
+          marker: const Icon(
+            Icons.location_on_rounded,
+            size: 16,
+            color: AppColors.primary,
           ),
-        ),
-        const SizedBox(width: AppDimensions.space6),
-        Flexible(
-          child: Text(
-            origin,
-            style: AppTextStyles.bodyMedium(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w600,
-            ),
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        const SizedBox(width: AppDimensions.space8),
-        const Icon(
-          Icons.arrow_forward,
-          size: 16,
-          color: AppColors.textMuted,
-        ),
-        const SizedBox(width: AppDimensions.space8),
-        const Icon(
-          Icons.location_on_outlined,
-          size: 14,
-          color: AppColors.primary,
-        ),
-        const SizedBox(width: AppDimensions.space4),
-        Flexible(
-          child: Text(
-            destination,
-            style: AppTextStyles.bodyMedium(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w600,
-            ),
-            overflow: TextOverflow.ellipsis,
-          ),
+          showConnector: false,
         ),
       ],
+    );
+  }
+}
+
+class _RoutePoint extends StatelessWidget {
+  const _RoutePoint({
+    required this.text,
+    required this.marker,
+    required this.showConnector,
+  });
+
+  final String text;
+  final Widget marker;
+  final bool showConnector;
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 16,
+            child: Column(
+              children: [
+                SizedBox(height: 18, child: Center(child: marker)),
+                if (showConnector)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      margin: const EdgeInsets.symmetric(vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.borderStrong,
+                        borderRadius: BorderRadius.circular(1),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppDimensions.space8),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(
+                bottom: showConnector ? AppDimensions.space8 : 0,
+              ),
+              child: Text(
+                text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.bodyMedium(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.surfaceCard, width: 2),
+        boxShadow: [
+          BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 4),
+        ],
+      ),
     );
   }
 }

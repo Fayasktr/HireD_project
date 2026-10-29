@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
+import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_profile.dart';
+import 'package:driver_app/features/profile/domain/usecases/update_driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/controllers/vehicle_profile_controller.dart';
 import 'package:driver_app/features/profile/presentation/pages/vehicle_profile_screen.dart';
@@ -18,12 +21,20 @@ void main() {
 
   setUp(() {
     repository = FakeDriverProfileRepository();
-    controller = VehicleProfileController(GetDriverVehicleProfile(repository));
+    controller = VehicleProfileController(
+      getVehicleProfile: GetDriverVehicleProfile(repository),
+      getVehicleCapabilities: GetDriverVehicleCapabilities(repository),
+      updateVehicleCapabilities: UpdateDriverVehicleCapabilities(repository),
+    );
   });
 
   tearDown(() => controller.dispose());
 
   Future<void> pumpScreen(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 1200 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
     await tester.pumpWidget(
       MaterialApp(
         home: VehicleProfileScreen(controller: controller),
@@ -50,33 +61,18 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('should show vehicle and location fields when load succeeds',
+    testWidgets('should show location + capabilities UI when load succeeds',
         (tester) async {
       await pumpScreen(tester);
       await tester.pumpAndSettle();
 
-      expect(find.text(ProfileStrings.sectionVehicle), findsOneWidget);
-      expect(find.text(ProfileStrings.sectionLocation), findsOneWidget);
-      expect(find.text('KL-07-AB-1234'), findsOneWidget);
-      expect(find.text('Toyota Innova Crysta'), findsOneWidget);
-      expect(find.text('Ernakulam'), findsOneWidget);
-      expect(find.text('682030'), findsOneWidget);
-      expect(find.text('Kakkanad'), findsOneWidget);
+      expect(find.text(OnboardingStrings.locationTitle), findsOneWidget);
+      expect(find.text(OnboardingStrings.vehicleTitle), findsOneWidget);
+      expect(find.text('Kochi'), findsOneWidget);
+      expect(find.text('Car'), findsOneWidget);
+      expect(find.text('Van'), findsOneWidget);
+      expect(find.text(ProfileStrings.vehicleSaveCta), findsOneWidget);
     });
-
-    testWidgets(
-      'should show Not provided for null vehicle and location fields',
-      (tester) async {
-        repository.vehicleResult =
-            Right(sampleVehicleProfile(nullFields: true));
-
-        await pumpScreen(tester);
-        await tester.pumpAndSettle();
-
-        expect(find.text(ProfileStrings.notProvided), findsWidgets);
-        expect(find.text('KL-07-AB-1234'), findsNothing);
-      },
-    );
 
     testWidgets('should show no-internet state with retry when offline',
         (tester) async {
@@ -121,7 +117,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(repository.vehicleCalls, 2);
-      expect(find.text('KL-07-AB-1234'), findsOneWidget);
+      expect(find.text('Kochi'), findsOneWidget);
     });
 
     testWidgets('should expose pull-to-refresh when loaded', (tester) async {

@@ -12,6 +12,16 @@ class OnboardingTokenRepositoryImpl implements OnboardingTokenRepository {
       _local.saveOnBoardingToken(token);
 
   @override
+  Future<void> saveOnboardingSession({
+    required String onboardingToken,
+    required String refreshToken,
+  }) =>
+      _local.saveOnboardingSession(
+        onboardingToken: onboardingToken,
+        refreshToken: refreshToken,
+      );
+
+  @override
   Future<String?> readOnBoardingToken() => _local.readOnBoardingToken();
 
   @override

@@ -7,13 +7,20 @@ import 'package:driver_app/features/onboardings/data/datasources/onboarding_loca
 import 'package:driver_app/features/onboardings/domain/entities/document_type.dart';
 import 'package:driver_app/features/splash/domain/entities/startup_destination.dart';
 
-/// Decides the first screen after splash from local flags + status API.
+/// Decides the first screen after splash from status API + local flags.
+///
+/// Source of truth: `GET /driver-onboarding/status` when a bearer is available.
+/// Local flags are an offline resume cache; [OnboardingLocalDataSource.syncFromOnboardingStatus]
+/// overwrites them whenever the API succeeds.
 ///
 /// Resume rules:
 /// - Not logged in and no onboarding token → sign-in
-/// - Onboarding token present (register or pending login) → status API / flags
-/// - Logged in with completed onboarding → home
-/// - Logged in with access token only → home
+/// - Onboarding token present (register or pending login) → status API
+/// - Logged in + access token + [onboardingCompleted] → home (ACTIVE fast path)
+/// - Logged in + access token + incomplete local → status API, then map
+/// - API unavailable → local flag order (profile → vehicle → location → docs)
+/// - Pending onboarding without [didProfileUpdated] → profile picture (app-local)
+/// - Docs submitted / review / ACTIVE with onboarding bearer + no bank → bank
 class ResolveStartupDestinationUseCase {
   const ResolveStartupDestinationUseCase({
     required this.local,
@@ -36,18 +43,21 @@ class ResolveStartupDestinationUseCase {
       return const GoToSignUp();
     }
 
-    // Register path or pending onboarding/review login — use status API.
+    // Register path or pending onboarding/review login — status API first.
     if (hasOnboardingToken) {
       final remote = await getOnboardingStatus();
       return remote.fold(_onRemoteFailure, _onRemoteSuccess);
     }
 
-    // Logged-in driver with no onboarding token left (usually ACTIVE).
+    // Logged-in driver with access token and no onboarding bearer.
     if (loggedIn && hasAccessToken) {
+      // Fast path: login / prior sync already marked ACTIVE/ready.
       if (await local.isOnboardingCompleted()) {
         return const GoToHome();
       }
-      return _fromLocalFlags();
+      // Stale incomplete flags — prefer status API (access bearer) over local.
+      final remote = await getOnboardingStatus();
+      return remote.fold(_onRemoteFailure, _onRemoteSuccess);
     }
 
     // Stale logged-in flag without tokens — force re-auth.
@@ -70,11 +80,11 @@ class ResolveStartupDestinationUseCase {
     return _fromStatus(status);
   }
 
-  StartupDestination _fromStatus(OnboardingStatus status) {
-    // After submit: waiting / rejected / active — always home.
+  Future<StartupDestination> _fromStatus(OnboardingStatus status) async {
+    // After submit: waiting / rejected / active — home only once bank is saved.
     // Rejected docs are re-uploaded from Profile, not the onboarding flow.
     if (status.shouldShowHomeShell) {
-      return const GoToHome();
+      return _homeOrBank();
     }
 
     switch (status.status) {
@@ -82,19 +92,34 @@ class ResolveStartupDestinationUseCase {
       case OnboardingDriverStatus.pendingReview:
       case OnboardingDriverStatus.suspended:
       case OnboardingDriverStatus.rejected:
-        return const GoToHome();
+        return _homeOrBank();
       case OnboardingDriverStatus.pendingOnboarding:
       case OnboardingDriverStatus.unknown:
         break;
     }
 
+    // Profile selfie is app-local; block later steps until it succeeds.
+    if (!await local.isProfilePictureUploaded()) {
+      return const GoToProfilePicture();
+    }
+
     final next = (status.nextStep ?? '').toUpperCase();
 
+    if (next.contains('PROFILE') ||
+        next.contains('PHOTO') ||
+        next.contains('SELFIE')) {
+      return const GoToProfilePicture();
+    }
     if (next.contains('VEHICLE')) {
       return const GoToVehicleDetails();
     }
     if (next.contains('LOCATION')) {
       return const GoToOperatingLocation();
+    }
+    if (next.contains('BANK') ||
+        next.contains('PAYOUT') ||
+        next.contains('PASSBOOK')) {
+      return const GoToBankDetails();
     }
     if (next.contains('SUBMIT') || next.contains('CONSENT')) {
       return const GoToDocumentOnboarding(openConsent: true);
@@ -111,13 +136,26 @@ class ResolveStartupDestinationUseCase {
       return const GoToOperatingLocation();
     }
 
-    return _documentDestinationFromStatus(status) ??
-        const GoToDocumentOnboarding();
+    final docsDest = _documentDestinationFromStatus(status);
+    if (docsDest != null) {
+      return docsDest;
+    }
+
+    // Docs complete on server — finish payout bank before home.
+    if (!await local.isBankDetailsSaved()) {
+      return const GoToBankDetails();
+    }
+
+    return const GoToDocumentOnboarding(openConsent: true);
   }
 
   Future<StartupDestination> _fromLocalFlags() async {
     if (await local.isOnboardingCompleted()) {
+      // No onboarding bearer here — completed means go home (not bank).
       return const GoToHome();
+    }
+    if (!await local.isProfilePictureUploaded()) {
+      return const GoToProfilePicture();
     }
     if (!await local.isVehicleDetailsSaved()) {
       return const GoToVehicleDetails();
@@ -132,7 +170,24 @@ class ResolveStartupDestinationUseCase {
       }
     }
 
+    // All document images present — open consent/submit, then bank.
     return const GoToDocumentOnboarding(openConsent: true);
+  }
+
+  /// After docs are submitted ([shouldShowHomeShell]), bank is still required
+  /// while an onboarding bearer remains. Once that bearer is cleared
+  /// (approval / active login), go straight home.
+  Future<StartupDestination> _homeOrBank() async {
+    final onboardingToken = await local.readOnBoardingToken();
+    final stillOnboarding =
+        onboardingToken != null && onboardingToken.isNotEmpty;
+    if (!stillOnboarding) {
+      return const GoToHome();
+    }
+    if (!await local.isBankDetailsSaved()) {
+      return const GoToBankDetails();
+    }
+    return const GoToHome();
   }
 
   /// Resume incomplete onboarding at the first document still missing sides.

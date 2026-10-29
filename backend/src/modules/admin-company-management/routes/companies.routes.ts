@@ -6,8 +6,9 @@
  * ==============================================================================
  */
 
-import { Router } from 'express';
+import { RequestHandler, Router } from 'express';
 import { ICompaniesController } from '../controllers/companies.controller.js';
+import { authenticateAdmin } from '../../../shared/middleware/authenticate-admin.middleware.js';
 import {
   createCompanySchema,
   companyIdParamSchema,
@@ -23,11 +24,15 @@ import {
   validateQuery,
 } from '../middlewares/companies.middleware.js';
 
-export function createCompaniesRouter(controller: ICompaniesController): Router {
+export function createCompaniesRouter(
+  controller: ICompaniesController,
+  authMiddleware: RequestHandler = authenticateAdmin(),
+): Router {
   const router = Router();
+  router.use(authMiddleware);
 
   /**
-   * GET /api/v1/companies
+   * GET /api/v1/admin/companies
    * List companies with pagination and filters
    */
   router.get(
@@ -37,7 +42,7 @@ export function createCompaniesRouter(controller: ICompaniesController): Router 
   );
 
   /**
-   * POST /api/v1/companies
+   * POST /api/v1/admin/companies
    * Register a new B2B Company account
    */
   router.post(
@@ -47,8 +52,14 @@ export function createCompaniesRouter(controller: ICompaniesController): Router 
     (req, res, next) => controller.createCompany(req, res, next)
   );
 
+  router.get(
+    '/:id/details',
+    validateParams(companyIdParamSchema),
+    (req, res, next) => controller.getCompanyDetails(req, res, next)
+  );
+
   /**
-   * GET /api/v1/companies/:id
+   * GET /api/v1/admin/companies/:id
    * Fetch company by ID
    */
   router.get(
@@ -58,7 +69,7 @@ export function createCompaniesRouter(controller: ICompaniesController): Router 
   );
 
   /**
-   * PATCH /api/v1/companies/:id
+   * PATCH /api/v1/admin/companies/:id
    * Update company profile details (US-013)
    */
   router.patch(
@@ -69,7 +80,7 @@ export function createCompaniesRouter(controller: ICompaniesController): Router 
   );
 
   /**
-   * PATCH /api/v1/companies/:id/status
+   * PATCH /api/v1/admin/companies/:id/status
    * Activate / deactivate company status (US-014)
    */
   router.patch(
@@ -80,7 +91,7 @@ export function createCompaniesRouter(controller: ICompaniesController): Router 
   );
 
   /**
-   * PATCH /api/v1/companies/:id/splits
+   * PATCH /api/v1/admin/companies/:id/splits
    * Update commission split percentages (US-016 / US-ADM-12)
    */
   router.patch(

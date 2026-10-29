@@ -27,8 +27,12 @@ class TripHistoryDetailsController extends ChangeNotifier {
   TripDetailsViewModel? _viewModel;
   String? _tripId;
   int _requestSerial = 0;
+  Failure? _lastFailure;
 
   TripHistoryDetailsPhase get phase => _phase;
+
+  /// Failure behind the current error/noInternet/notFound phase.
+  Failure? get lastFailure => _lastFailure;
 
   TripDetailsViewModel? get viewModel => _viewModel;
 
@@ -54,10 +58,12 @@ class TripHistoryDetailsController extends ChangeNotifier {
 
     result.fold(
       (failure) {
+        _lastFailure = failure;
         _phase = _mapFailure(failure);
         notifyListeners();
       },
       (details) {
+        _lastFailure = null;
         _viewModel = TripDetailsViewModel.fromDetails(details);
         _phase = TripHistoryDetailsPhase.loaded;
         notifyListeners();
@@ -69,6 +75,37 @@ class TripHistoryDetailsController extends ChangeNotifier {
     final id = _tripId;
     if (id == null) return;
     await load(tripId: id);
+  }
+
+  /// Pull-to-refresh: re-fetch without flashing the skeleton.
+  ///
+  /// Returns the failure when the refresh failed (the content already on
+  /// screen is kept), or `null` on success / when superseded.
+  Future<Failure?> refresh() async {
+    final id = _tripId;
+    if (id == null) return null;
+    final serial = ++_requestSerial;
+
+    final result = await _getTripHistoryDetails(id);
+    if (serial != _requestSerial) return null;
+
+    return result.fold(
+      (failure) {
+        if (_phase != TripHistoryDetailsPhase.loaded) {
+          _lastFailure = failure;
+          _phase = _mapFailure(failure);
+          notifyListeners();
+        }
+        return failure;
+      },
+      (details) {
+        _lastFailure = null;
+        _viewModel = TripDetailsViewModel.fromDetails(details);
+        _phase = TripHistoryDetailsPhase.loaded;
+        notifyListeners();
+        return null;
+      },
+    );
   }
 
   TripHistoryDetailsPhase _mapFailure(Failure failure) {

@@ -4,11 +4,17 @@ import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/expenses/presentation/models/logged_expense.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
-import 'package:driver_app/features/trips/domain/services/trip_time_formatter.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_completion/trip_report_screen.dart';
-import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_action_bar.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_motion.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_pill.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_route_timeline.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
+import 'package:driver_app/features/trips/presentation/widgets/trip_completion/payout_card.dart';
+import 'package:driver_app/features/trips/presentation/widgets/trip_completion/trip_time_labels.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class TripCompletedScreen extends StatefulWidget {
   const TripCompletedScreen({
@@ -44,7 +50,9 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
     super.initState();
     _confetti = ConfettiController(duration: const Duration(seconds: 2));
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _confetti.play();
+      TripMotion.success();
     });
   }
 
@@ -83,74 +91,79 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
   @override
   Widget build(BuildContext context) {
     final trip = widget.trip;
-    final payout = widget.walletCreditAmount;
 
-    return Scaffold(
+    // The gradient hero sits behind the status bar, so use light icons.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
       body: Stack(
         children: [
-          SafeArea(
-            child: Column(
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimensions.screenPaddingH,
-                      vertical: AppDimensions.space24,
-                    ),
-                    child: Column(
-                      children: [
-                        const Icon(
-                          Icons.check_circle_rounded,
-                          color: AppColors.success,
-                          size: 40,
+          Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      _CompletionHero(
+                        amount: widget.walletCreditAmount,
+                        newBalance: widget.newWalletBalance,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppDimensions.screenPaddingH,
+                          AppDimensions.space20,
+                          AppDimensions.screenPaddingH,
+                          AppDimensions.space24,
                         ),
-                        const SizedBox(height: AppDimensions.space8),
-                        Text(
-                          TripsStrings.tripCompletedTitle,
-                          style: AppTextStyles.titleMedium(
-                            fontWeight: FontWeight.w700,
+                        child: TripFadeSlide(
+                          index: 3,
+                          child: _TripSummaryCard(
+                            trip: trip,
+                            expensesTotal: widget.expensesTotal,
+                            durationLabel: widget.durationLabel,
                           ),
                         ),
-                        const SizedBox(height: AppDimensions.space4),
-                        Text(
-                          TripsStrings.otpVerified,
-                          style: AppTextStyles.caption(
-                            color: AppColors.successText,
-                          ),
-                        ),
-                        const SizedBox(height: AppDimensions.space24),
-                        _PayoutHero(
-                          amount: payout,
-                          newBalance: widget.newWalletBalance,
-                        ),
-                        const SizedBox(height: AppDimensions.space20),
-                        _CompactTripMeta(
-                          trip: trip,
-                          expensesTotal: widget.expensesTotal,
-                          durationLabel: widget.durationLabel,
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-                PrimaryBottomBar(
-                  label: TripsStrings.viewTripReport,
-                  onPressed: _openReport,
-                ),
-                TextButton(
-                  onPressed: _backToTrips,
-                  child: Text(
-                    TripsStrings.backToTrips,
-                    style: AppTextStyles.bodyMedium(
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w600,
+              ),
+              TripActionBar(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TripPressScale(
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          TripMotion.confirm();
+                          _openReport();
+                        },
+                        icon: const Icon(Icons.receipt_long_rounded, size: 20),
+                        label: const Text(TripsStrings.viewTripReport),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: AppDimensions.space8),
+                    TextButton(
+                      onPressed: _backToTrips,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        foregroundColor: AppColors.textPrimary,
+                      ),
+                      child: Text(
+                        TripsStrings.backToTrips,
+                        style: AppTextStyles.buttonMedium(
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                SizedBox(height: MediaQuery.paddingOf(context).bottom),
-              ],
-            ),
+              ),
+            ],
           ),
           Align(
             alignment: Alignment.topCenter,
@@ -169,87 +182,143 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
           ),
         ],
       ),
+      ),
     );
   }
 }
 
-/// Dominant payout — the primary thing the driver looks for.
-class _PayoutHero extends StatelessWidget {
-  const _PayoutHero({required this.amount, this.newBalance});
+/// Brand-gradient header: animated check, title and the payout reveal.
+class _CompletionHero extends StatelessWidget {
+  const _CompletionHero({required this.amount, this.newBalance});
 
   final double amount;
   final double? newBalance;
 
   @override
   Widget build(BuildContext context) {
+    final topPadding = MediaQuery.paddingOf(context).top;
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.space20,
-        vertical: AppDimensions.space24,
+      padding: EdgeInsets.fromLTRB(
+        AppDimensions.screenPaddingH,
+        topPadding + AppDimensions.space32,
+        AppDimensions.screenPaddingH,
+        AppDimensions.space32,
       ),
-      decoration: BoxDecoration(
-        color: AppColors.brandLight,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.brandAubergine, AppColors.primary],
+        ),
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(AppDimensions.sheetTopRadius + 8),
+        ),
       ),
       child: Column(
         children: [
-          Text(
-            TripsStrings.yourPayout,
-            style: AppTextStyles.bodyMedium(
-              color: AppColors.primary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.space8),
-          Text(
-            '₹${amount.toStringAsFixed(0)}',
-            style: AppTextStyles.displayLarge(
-              color: AppColors.primaryDark,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.space12),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.space10,
-              vertical: AppDimensions.space6,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.successLight,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+          const _SuccessBadge(),
+          const SizedBox(height: AppDimensions.space16),
+          TripFadeSlide(
+            index: 1,
+            child: Column(
               children: [
-                const Icon(Icons.circle, size: 8, color: AppColors.success),
-                const SizedBox(width: AppDimensions.space6),
                 Text(
-                  TripsStrings.addedToWallet,
-                  style: AppTextStyles.caption(
-                    color: AppColors.successText,
-                    fontWeight: FontWeight.w600,
+                  TripsStrings.tripCompletedTitle,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.titleLarge(
+                    color: AppColors.onPrimary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: AppDimensions.space4),
+                Text(
+                  TripsStrings.otpVerified,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodySmall(
+                    color: AppColors.primaryFixed,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
             ),
           ),
-          if (newBalance != null) ...[
-            const SizedBox(height: AppDimensions.space10),
-            Text(
-              'New balance ₹${newBalance!.toStringAsFixed(0)}',
-              style: AppTextStyles.caption(color: AppColors.textSecondary),
-            ),
-          ],
+          const SizedBox(height: AppDimensions.space24),
+          TripFadeSlide(
+            index: 2,
+            child: PayoutHero(amount: amount, newBalance: newBalance),
+          ),
         ],
       ),
     );
   }
 }
 
-/// Secondary trip context — compact, not competing with payout.
-class _CompactTripMeta extends StatelessWidget {
-  const _CompactTripMeta({
+/// White check badge that pops in with an expanding ring.
+class _SuccessBadge extends StatelessWidget {
+  const _SuccessBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: reduce ? 1 : 0, end: 1),
+      duration: reduce ? Duration.zero : const Duration(milliseconds: 800),
+      builder: (context, t, _) {
+        final pop = Curves.elasticOut.transform(t);
+        final ring = Curves.easeOut.transform(t);
+        return SizedBox(
+          width: 96,
+          height: 96,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Opacity(
+                opacity: (1 - ring).clamp(0.0, 1.0) * 0.5,
+                child: Transform.scale(
+                  scale: 0.8 + ring * 0.6,
+                  child: Container(
+                    width: 96,
+                    height: 96,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.onPrimary,
+                        width: 3,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Transform.scale(
+                scale: pop,
+                child: Container(
+                  width: 72,
+                  height: 72,
+                  decoration: const BoxDecoration(
+                    color: AppColors.onPrimary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    size: 44,
+                    color: AppColors.success,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Secondary trip context — route plus quick facts, below the payout.
+class _TripSummaryCard extends StatelessWidget {
+  const _TripSummaryCard({
     required this.trip,
     required this.expensesTotal,
     this.durationLabel,
@@ -259,115 +328,46 @@ class _CompactTripMeta extends StatelessWidget {
   final double expensesTotal;
   final String? durationLabel;
 
-  static const _timeFormatter = TripTimeFormatter();
-
-  String? get _startedAtLabel {
-    final startedAt = trip.startedAt;
-    if (startedAt == null) return null;
-    return _timeFormatter.formatForDisplay(
-      startedAt,
-      deviceTimeZoneOffset: DateTime.now().timeZoneOffset,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final pickup = trip.pickupAddress.trim().isEmpty
         ? 'Pickup'
         : trip.pickupAddress;
-    final drop =
-        trip.dropAddress.trim().isEmpty ? 'Drop-off' : trip.dropAddress;
-    final metaParts = <String>[
-      '#${trip.code}',
-      if (expensesTotal > 0) 'Expenses ₹${expensesTotal.toStringAsFixed(0)}',
-      if (_startedAtLabel != null) 'Started ${_startedAtLabel!}',
-      if (durationLabel != null && durationLabel!.isNotEmpty)
-        durationLabel!
-      else
-        '',
-    ].where((p) => p.isNotEmpty).toList();
+    final drop = trip.dropAddress.trim().isEmpty ? 'Drop-off' : trip.dropAddress;
+    final startedLabel = TripTimeLabels.started(trip);
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppDimensions.space12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-        border: Border.all(color: AppColors.borderSubtle),
-      ),
+    final facts = <(IconData, String)>[
+      (Icons.tag_rounded, '#${trip.code}'),
+      if (durationLabel != null && durationLabel!.isNotEmpty)
+        (Icons.timer_outlined, durationLabel!),
+      if (startedLabel != null)
+        (Icons.play_circle_outline_rounded, startedLabel),
+      if (expensesTotal > 0)
+        (
+          Icons.receipt_long_outlined,
+          '${TripsStrings.stepExpenses} ₹${expensesTotal.toStringAsFixed(0)}',
+        ),
+    ];
+
+    return TripSurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Trip details',
-            style: AppTextStyles.caption(
-              color: AppColors.textMuted,
-              fontWeight: FontWeight.w600,
-            ),
+          const TripSectionHeader(
+            icon: Icons.route_rounded,
+            title: TripsStrings.tripDetailsTitle,
           ),
-          const SizedBox(height: AppDimensions.space8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: AppDimensions.space16),
+          TripRouteTimeline(pickup: pickup, drop: drop, compact: true),
+          const SizedBox(height: AppDimensions.space16),
+          Wrap(
+            spacing: AppDimensions.space8,
+            runSpacing: AppDimensions.space8,
             children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 2),
-                child: Icon(
-                  Icons.circle,
-                  size: 8,
-                  color: AppColors.success,
-                ),
-              ),
-              const SizedBox(width: AppDimensions.space8),
-              Expanded(
-                child: Text(
-                  pickup,
-                  style: AppTextStyles.bodySmall(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
+              for (final (icon, label) in facts)
+                TripPill(label: label, icon: icon),
             ],
           ),
-          const Padding(
-            padding: EdgeInsets.only(left: 3),
-            child: SizedBox(
-              height: 12,
-              child: VerticalDivider(
-                width: 2,
-                thickness: 1,
-                color: AppColors.divider,
-              ),
-            ),
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 2),
-                child: Icon(
-                  Icons.location_on,
-                  size: 12,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(width: AppDimensions.space6),
-              Expanded(
-                child: Text(
-                  drop,
-                  style: AppTextStyles.bodySmall(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (metaParts.isNotEmpty) ...[
-            const SizedBox(height: AppDimensions.space8),
-            Text(
-              metaParts.join(' · '),
-              style: AppTextStyles.caption(color: AppColors.textMuted),
-            ),
-          ],
         ],
       ),
     );

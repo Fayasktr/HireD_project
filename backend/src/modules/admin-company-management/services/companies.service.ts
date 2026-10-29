@@ -7,10 +7,10 @@
  */
 
 import crypto from 'node:crypto';
-import argon2 from 'argon2';
 import { logger } from '../../../shared/utils/logger.util.js';
 import { DuplicateError, NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
 import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
+import { IPasswordHasher, argon2PasswordHasher } from '../../../shared/security/index.js';
 import {
   ICompaniesService,
   ICompaniesRepository,
@@ -18,6 +18,7 @@ import {
   CreateCompanyResult,
   CompanyEntity,
   CompanyPublicDto,
+  CompanyDirectoryItemDto,
   UpdateCompanyStatusDto,
   UpdateCompanyDetailsDto,
   UpdateCompanySplitsDto,
@@ -28,7 +29,8 @@ import {
 export class CompaniesService implements ICompaniesService {
   constructor(
     private readonly companiesRepository: ICompaniesRepository,
-    private readonly emailService: IEmailService = emailUtil
+    private readonly emailService: IEmailService = emailUtil,
+    private readonly passwordHasher: IPasswordHasher = argon2PasswordHasher,
   ) {}
 
   /**
@@ -46,17 +48,31 @@ export class CompaniesService implements ICompaniesService {
    * creates account in inactive status (isActive: false), and dispatches welcome email via Brevo.
    */
   public async createCompany(dto: CreateCompanyDto): Promise<CreateCompanyResult> {
-    // 1. Guard against duplicate contact email
-    const existing = await this.companiesRepository.findByEmail(dto.contactEmail);
-    if (existing) {
-      throw new DuplicateError('Company', 'contactEmail', dto.contactEmail);
+    // 1. Guard against duplicate contact details before generating credentials.
+    const [existingByEmail, existingByPhone] = await Promise.all([
+      this.companiesRepository.findByEmail(dto.contactEmail),
+      this.companiesRepository.findByPhone(dto.contactPhone),
+    ]);
+    if (existingByEmail) {
+      throw new DuplicateError(
+        'Company',
+        'contactEmail',
+        dto.contactEmail,
+        'A company with this email address already exists.'
+      );
+    }
+    if (existingByPhone) {
+      throw new DuplicateError(
+        'Company',
+        'contactPhone',
+        dto.contactPhone.trim(),
+        'A company with this phone number already exists.'
+      );
     }
 
-    // 2. Generate temporary password and hash using Argon2id
+    // 2. Generate temporary password and hash via injected IPasswordHasher
     const generatedPassword = this.generateCompanyPassword(dto.companyName);
-    const passwordHash = await argon2.hash(generatedPassword, {
-      type: argon2.argon2id,
-    });
+    const passwordHash = await this.passwordHasher.hash(generatedPassword);
 
     // 3. Persist company entity with isActive = false enforced
     const company = await this.companiesRepository.create({
@@ -172,6 +188,18 @@ export class CompaniesService implements ICompaniesService {
       }
     }
 
+    if (dto.contactPhone && dto.contactPhone.trim() !== company.contactPhone) {
+      const existing = await this.companiesRepository.findByPhone(dto.contactPhone);
+      if (existing && existing.id !== id) {
+        throw new DuplicateError(
+          'Company',
+          'contactPhone',
+          dto.contactPhone.trim(),
+          'A company with this phone number already exists.'
+        );
+      }
+    }
+
     const updated = await this.companiesRepository.update(id, dto);
 
     logger.info(
@@ -219,28 +247,24 @@ export class CompaniesService implements ICompaniesService {
   /**
    * Lists companies with pagination and optional filtering by isActive and search term
    */
+  public async getCompanyDetails(id: string): Promise<CompanyDirectoryItemDto> {
+    const company = await this.companiesRepository.findDetailsById(id);
+    if (!company) throw new NotFoundError('Company', id);
+    return company;
+  }
+
   public async listCompanies(query: ListCompaniesQueryDto): Promise<PaginatedResult<CompanyPublicDto>> {
     const page = query.page && query.page > 0 ? Number(query.page) : 1;
     const limit = query.limit && query.limit > 0 ? Math.min(Number(query.limit), 100) : 10;
-    const skip = (page - 1) * limit;
-
     const { items, total } = await this.companiesRepository.findAndCountAll({
-      skip,
+      skip: (page - 1) * limit,
       take: limit,
       search: query.search,
       isActive: query.isActive,
     });
-
-    const totalPages = Math.ceil(total / limit) || 0;
-
     return {
-      items: items.map((c) => c.toJSON()),
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages,
-      },
+      items: items.map((company) => company.toJSON()),
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 0 },
     };
   }
 }

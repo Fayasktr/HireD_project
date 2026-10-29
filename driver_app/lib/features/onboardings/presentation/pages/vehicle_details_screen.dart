@@ -1,28 +1,57 @@
 import 'package:driver_app/config/theme/app_colors.dart';
-import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/onboardings/data/datasources/office_zones_datasource.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
-import 'package:driver_app/features/onboardings/domain/entities/vehicle_details.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
+import 'package:driver_app/features/onboardings/domain/entities/fuel_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/gear_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/hired_office_zone.dart';
+import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/save_operating_location_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_vehicle_details_usecase.dart';
+import 'package:driver_app/features/onboardings/presentation/content/onboarding_steps.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
-import 'package:driver_app/features/onboardings/presentation/pages/operating_location_screen.dart';
+import 'package:driver_app/features/onboardings/presentation/pages/document_onboarding_flow.dart';
+import 'package:driver_app/features/onboardings/presentation/pages/profile_picture_screen.dart';
+import 'package:driver_app/features/onboardings/presentation/widgets/office_zone_picker_sheet.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_step_app_bar.dart';
+import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_step_progress.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/vehicle_details_body.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:driver_app/shared/widgets/step_progress_bar.dart';
 import 'package:flutter/material.dart';
 
-/// Vehicle types + plate/model form — Step 2 of driver onboarding.
+/// Operating location + multi-select vehicle capabilities (onboarding).
+///
+/// Location office list is mocked. Vehicle save still uses the existing
+/// `PUT /driver-onboarding/profile/vehicle` path unchanged. Location save still
+/// uses `PUT /driver-onboarding/profile/location` with zone + office pincode.
 class VehicleDetailsScreen extends StatefulWidget {
   const VehicleDetailsScreen({
     super.key,
-    this.currentStep = 2,
-    this.totalSteps = AppDimensions.onboardingTotalSteps,
+    this.currentStep = OnboardingSteps.vehicleAndLocation,
+    this.totalSteps = OnboardingSteps.total,
+    this.saveVehicleDetails,
+    this.saveOperatingLocation,
+    this.officeZonesDataSource,
+    this.skipProfilePictureGate = false,
   });
 
   final int currentStep;
   final int totalSteps;
+
+  /// Injectable for widget tests; production uses [OnboardingInjector].
+  final SaveVehicleDetailsUseCase? saveVehicleDetails;
+
+  /// Injectable for widget tests; production uses [OnboardingInjector].
+  final SaveOperatingLocationUseCase? saveOperatingLocation;
+
+  /// Injectable for widget tests; production uses [MockOfficeZonesDataSource].
+  final OfficeZonesDataSource? officeZonesDataSource;
+
+  /// When false (default), redirects to [ProfilePictureScreen] if the selfie
+  /// flag is not set — keeps OTP → profile without editing authentication.
+  final bool skipProfilePictureGate;
 
   @override
   State<VehicleDetailsScreen> createState() => _VehicleDetailsScreenState();
@@ -30,54 +59,164 @@ class VehicleDetailsScreen extends StatefulWidget {
 
 class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
   late final SaveVehicleDetailsUseCase _saveVehicleDetails;
-  VehicleType? _selectedType;
-  final _numberController = TextEditingController();
-  final _modelController = TextEditingController();
-  bool _isSaving = false;
+  late final SaveOperatingLocationUseCase _saveOperatingLocation;
+  late final OfficeZonesDataSource _officeZonesDataSource;
 
-  double get _progress =>
-      widget.currentStep.clamp(1, widget.totalSteps) / widget.totalSteps;
+  List<HiredOfficeZone> _zones = const [];
+  HiredOfficeZone? _selectedZone;
+  final Set<VehicleType> _vehicleTypes = {};
+  final Set<FuelType> _fuelTypes = {};
+  final Set<GearType> _gearTypes = {};
+  bool _isSaving = false;
+  bool _checkingProfileGate = true;
+  bool _loadingZones = true;
+
+  DriverVehicleCapabilities get _capabilities => DriverVehicleCapabilities(
+        vehicleTypes: Set.unmodifiable(_vehicleTypes),
+        fuelTypes: Set.unmodifiable(_fuelTypes),
+        gearTypes: Set.unmodifiable(_gearTypes),
+      );
 
   bool get _canContinue =>
       !_isSaving &&
-      _selectedType != null &&
-      _numberController.text.trim().length >= 4;
+      !_loadingZones &&
+      _selectedZone != null &&
+      _capabilities.isComplete;
 
   @override
   void initState() {
     super.initState();
-    _saveVehicleDetails = OnboardingInjector.createSaveVehicleDetailsUseCase();
-    _numberController.addListener(_onFieldChanged);
-    _modelController.addListener(_onFieldChanged);
+    _saveVehicleDetails = widget.saveVehicleDetails ??
+        OnboardingInjector.createSaveVehicleDetailsUseCase();
+    _saveOperatingLocation = widget.saveOperatingLocation ??
+        OnboardingInjector.createSaveOperatingLocationUseCase();
+    _officeZonesDataSource =
+        widget.officeZonesDataSource ?? MockOfficeZonesDataSource();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _ensureProfilePicture();
+      if (!mounted || _checkingProfileGate) return;
+      await _loadZones();
+    });
   }
 
-  @override
-  void dispose() {
-    _numberController.dispose();
-    _modelController.dispose();
-    super.dispose();
+  Future<void> _ensureProfilePicture() async {
+    if (widget.skipProfilePictureGate) {
+      if (mounted) setState(() => _checkingProfileGate = false);
+      return;
+    }
+
+    final uploaded =
+        await OnboardingInjector.createLocalDataSource().isProfilePictureUploaded();
+    if (!mounted) return;
+
+    if (!uploaded) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => const ProfilePictureScreen(),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _checkingProfileGate = false);
   }
 
-  void _onFieldChanged() => setState(() {});
+  Future<void> _loadZones() async {
+    setState(() => _loadingZones = true);
+    final zones = await _officeZonesDataSource.getOfficeZones();
+    if (!mounted) return;
+    setState(() {
+      _zones = zones;
+      _loadingZones = false;
+    });
+  }
+
+  Future<void> _onZoneTap() async {
+    if (_zones.isEmpty) return;
+    final selected = await OfficeZonePickerSheet.show(
+      context,
+      zones: _zones,
+      initial: _selectedZone,
+    );
+    if (selected == null || !mounted) return;
+    setState(() => _selectedZone = selected);
+  }
+
+  void _toggleVehicleType(VehicleType type) {
+    setState(() {
+      if (!_vehicleTypes.add(type)) {
+        _vehicleTypes.remove(type);
+      }
+      // Fuel / gear only apply to Car — drop stale picks when Car is off.
+      if (!_vehicleTypes.contains(VehicleType.car)) {
+        _fuelTypes.clear();
+        _gearTypes.clear();
+      }
+    });
+  }
+
+  void _toggleFuelType(FuelType type) {
+    setState(() {
+      if (!_fuelTypes.add(type)) {
+        _fuelTypes.remove(type);
+      }
+    });
+  }
+
+  void _toggleGearType(GearType type) {
+    setState(() {
+      if (!_gearTypes.add(type)) {
+        _gearTypes.remove(type);
+      }
+    });
+  }
 
   Future<void> _onContinue() async {
-    final type = _selectedType;
-    if (type == null || _isSaving) return;
+    final zone = _selectedZone;
+    if (zone == null) {
+      AppSnackBar.error(context, OnboardingStrings.officeZoneRequired);
+      return;
+    }
+    if (!_capabilities.isComplete) {
+      AppSnackBar.error(
+        context,
+        OnboardingStrings.vehicleCapabilitiesRequired,
+      );
+      return;
+    }
+    if (_isSaving) return;
 
     setState(() => _isSaving = true);
 
-    final outcome = await _saveVehicleDetails(
-      VehicleDetails(
-        vehicleType: type,
-        vehicleNumber: _numberController.text,
-        vehicleModel: _modelController.text,
+    // Location first (UI order), then vehicle — vehicle PUT wiring unchanged.
+    final locationOutcome = await _saveOperatingLocation(
+      OperatingLocation(
+        zone: zone.name,
+        pincode: zone.pincode,
       ),
     );
 
     if (!mounted) return;
+
+    final locationFailed = locationOutcome.fold(
+      (failure) {
+        AppSnackBar.error(context, failure.message);
+        return true;
+      },
+      (_) => false,
+    );
+    if (locationFailed) {
+      setState(() => _isSaving = false);
+      return;
+    }
+
+    final vehicleOutcome = await _saveVehicleDetails(_capabilities);
+
+    if (!mounted) return;
     setState(() => _isSaving = false);
 
-    await outcome.fold(
+    await vehicleOutcome.fold(
       (failure) async {
         AppSnackBar.error(context, failure.message);
       },
@@ -85,7 +224,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
         Navigator.push(
           context,
           MaterialPageRoute<void>(
-            builder: (_) => const OperatingLocationScreen(),
+            builder: (_) => const DocumentOnboardingFlow(),
           ),
         );
       },
@@ -94,6 +233,13 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_checkingProfileGate || _loadingZones) {
+      return const Scaffold(
+        backgroundColor: AppColors.scaffoldBackground,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
       appBar: OnboardingStepAppBar(
@@ -102,15 +248,20 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
       ),
       body: Column(
         children: [
-          const SizedBox(height: AppDimensions.space8),
-          StepProgressBar(progress: _progress),
+          OnboardingStepProgress(
+            currentStep: widget.currentStep,
+            totalSteps: widget.totalSteps,
+          ),
           Expanded(
             child: VehicleDetailsBody(
-              selectedType: _selectedType,
-              onTypeSelected: (type) => setState(() => _selectedType = type),
-              numberController: _numberController,
-              modelController: _modelController,
-              onChanged: _onFieldChanged,
+              selectedZone: _selectedZone,
+              onZoneTap: _onZoneTap,
+              selectedVehicleTypes: _vehicleTypes,
+              selectedFuelTypes: _fuelTypes,
+              selectedGearTypes: _gearTypes,
+              onToggleVehicleType: _toggleVehicleType,
+              onToggleFuelType: _toggleFuelType,
+              onToggleGearType: _toggleGearType,
             ),
           ),
           PrimaryBottomBar(

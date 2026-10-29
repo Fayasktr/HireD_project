@@ -1,0 +1,73 @@
+import { randomUUID } from 'node:crypto';
+import { Prisma, PrismaClient } from '@prisma/client';
+import { ConflictError, NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
+import { postDriverPayout, postTripEarning } from '../../financial-ledger/repositories/ledger-posting.repository.js';
+import { monthRange } from './monthly-payout.validation.js';
+export class MonthlyPayoutRepository {
+    constructor(private readonly db: PrismaClient) { }
+    private async read(tx: Prisma.TransactionClient, driverId: string, month: string) {
+        const driver = await tx.driver.findUnique({ where: { id: driverId }, select: { id: true, user: { select: { fullName: true } } } });
+        if (!driver)
+            throw new NotFoundError('Driver', driverId);
+        const { start, end } = monthRange(month);
+        const trips = await tx.trip.findMany({ where: { driverId, status: 'CLOSED', closure: { outcome: 'COMPLETED' }, execution: { completedAt: { gte: start, lt: end } } }, include: { execution: true, commercial: true, expenses: true }, orderBy: { execution: { completedAt: 'asc' } } });
+        const state = await tx.driverMonthlyPayout.findUnique({ where: { driverId_month: { driverId, month } } });
+        const movement = await tx.financialTransaction.groupBy({ by: ['type'], where: { partyType: 'DRIVER', partyId: driverId }, _sum: { amount: true } });
+        const wallet = movement.reduce((sum, row) => row.type === 'CREDIT' ? sum.plus(row._sum.amount ?? 0) : sum.minus(row._sum.amount ?? 0), new Prisma.Decimal(0));
+        return { driver, trips, state, wallet };
+    }
+    async detail(driverId: string, month: string) { return this.db.$transaction(tx => this.read(tx, driverId, month), { isolationLevel: 'RepeatableRead' }); }
+    async driverIds(search?: string) {
+        return this.db.driver.findMany({ where: search ? { user: { fullName: { contains: search, mode: 'insensitive' } } } : {}, select: { id: true }, orderBy: [{ user: { fullName: 'asc' } }, { id: 'asc' }] });
+    }
+    async action(driverId: string, month: string, adminId: string, hold: boolean, reason?: string) {
+        for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+                return await this.db.$transaction(async (tx) => {
+                    const data = await this.read(tx, driverId, month);
+                    if (!data.trips.length)
+                        throw new BadRequestError('No completed trips exist for this payout period');
+                    const pending = data.trips.filter(t => !t.commercial?.payoutBatchId && t.commercial?.walletCreditAmount?.gt(0) && [null, 'CREDITED', 'DECIDED_BY_ADMIN'].includes(t.commercial.payoutStatus));
+                    const settled = data.trips.some(t => !!t.commercial?.payoutBatchId);
+                    if (hold) {
+                        if (!pending.length && settled)
+                            throw new ConflictError('Settled payouts cannot be placed on hold');
+                        if (!data.state?.onHold)
+                            await tx.driverMonthlyPayout.upsert({ where: { driverId_month: { driverId, month } }, create: { driverId, month, onHold: true, heldAt: new Date(), heldByAdminId: adminId, holdReason: reason }, update: { onHold: true, heldAt: new Date(), heldByAdminId: adminId, holdReason: reason ?? null } });
+                    }
+                    else {
+                        if (data.state?.onHold)
+                            throw new ConflictError('Payout is on hold');
+                        if (data.trips.some(t => !t.commercial?.payoutBatchId && (!t.commercial || t.commercial.walletCreditAmount === null || t.commercial.payoutStatus === 'NONE')))
+                            throw new ConflictError('Some trip earnings are not finalized');
+                        if (!pending.length) {
+                            if (!settled)
+                                throw new BadRequestError('No credited earnings available for settlement');
+                            return this.read(tx, driverId, month);
+                        }
+                        const amount = pending.reduce((sum, t) => sum.plus(t.commercial!.walletCreditAmount!), new Prisma.Decimal(0));
+                        const id = randomUUID();
+                        for (const t of pending)
+                            await postTripEarning(tx, { id: t.id, driverId }, t.commercial!.walletCreditAmount!);
+                        const batch = await tx.driverPayoutBatch.create({ data: { id, batchNumber: `PO-${id}`, settledByAdminId: adminId, totalAmount: amount, tripsCount: pending.length, driversCount: 1, idempotencyKey: `monthly:${driverId}:${month}:${id}`, items: { create: { driverId, amount, tripsCount: pending.length } } } });
+                        await postDriverPayout(tx, { batchId: batch.id, driverId, amount, adminId });
+                        const claimed = await tx.tripCommercial.updateMany({ where: { tripId: { in: pending.map(t => t.id) }, payoutBatchId: null }, data: { payoutBatchId: batch.id, payoutStatus: 'SETTLED', settledPayoutAt: batch.settledAt } });
+                        if (claimed.count !== pending.length)
+                            throw new ConflictError('Earnings changed during settlement');
+                        await tx.driverMonthlyPayout.upsert({ where: { driverId_month: { driverId, month } }, create: { driverId, month, settledAt: batch.settledAt, settledByAdminId: adminId, settlementAmount: amount }, update: { settledAt: batch.settledAt, settledByAdminId: adminId, settlementAmount: { increment: amount } } });
+                    }
+                    return this.read(tx, driverId, month);
+                }, { isolationLevel: 'Serializable' });
+            }
+            catch (error) {
+                if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2034', 'P2002'].includes(error.code)) {
+                    if (attempt < 2)
+                        continue;
+                    throw new ConflictError('Payout changed concurrently; retry the request');
+                }
+                throw error;
+            }
+        }
+        throw new ConflictError('Unable to complete payout operation');
+    }
+}

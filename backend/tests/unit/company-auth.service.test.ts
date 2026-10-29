@@ -288,19 +288,21 @@ class InMemoryCompanyAuthRepository implements ICompanyAuthRepository {
     }
   }
 
-  public async executeAtomicPasswordReset(
-    tokenHash: string,
-    newPasswordHash: string,
-    ip?: string,
-    ua?: string
-  ): Promise<CompanyEntity> {
-    const tokenRecord = this.resetTokens.get(tokenHash);
+  public async executeAtomicPasswordReset(input: {
+    tokenHash: string;
+    newPasswordHash: string;
+    mustChangePassword: boolean;
+    isActive: boolean;
+    ip?: string;
+    ua?: string;
+  }): Promise<CompanyEntity> {
+    const tokenRecord = this.resetTokens.get(input.tokenHash);
     if (!tokenRecord || tokenRecord.isUsed || tokenRecord.expiresAt < new Date()) {
       throw new BadRequestError('Invalid or expired password reset link');
     }
 
     this.resetTokens.set(
-      tokenHash,
+      input.tokenHash,
       new CompanyPasswordResetTokenEntity({
         id: tokenRecord.id,
         companyId: tokenRecord.companyId,
@@ -327,11 +329,11 @@ class InMemoryCompanyAuthRepository implements ICompanyAuthRepository {
       contactPhone: existing.contactPhone,
       address: existing.address,
       notes: existing.notes,
-      passwordHash: newPasswordHash,
+      passwordHash: input.newPasswordHash,
       driverSplitPercent: existing.driverSplitPercent,
       companySplitPercent: existing.companySplitPercent,
-      isActive: true,
-      mustChangePassword: false,
+      isActive: input.isActive,
+      mustChangePassword: input.mustChangePassword,
       currentChallenge: existing.currentChallenge,
       challengeExpiresAt: existing.challengeExpiresAt,
       createdAt: existing.createdAt,
@@ -344,8 +346,8 @@ class InMemoryCompanyAuthRepository implements ICompanyAuthRepository {
     await this.createLoginLog({
       companyId: existing.id,
       loginMethod: CompanyLoginMethod.PASSWORD_RESET,
-      ipAddress: ip,
-      userAgent: ua,
+      ipAddress: input.ip,
+      userAgent: input.ua,
     });
 
     return updated;

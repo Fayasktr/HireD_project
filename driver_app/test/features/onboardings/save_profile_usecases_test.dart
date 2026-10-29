@@ -1,6 +1,10 @@
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_bank_details.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
+import 'package:driver_app/features/onboardings/domain/entities/fuel_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/gear_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
-import 'package:driver_app/features/onboardings/domain/entities/vehicle_details.dart';
+import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_profile_repository.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_operating_location_usecase.dart';
@@ -9,16 +13,41 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 
 class _FakeProfileRepository implements OnboardingProfileRepository {
-  VehicleDetails? lastVehicle;
+  DriverVehicleCapabilities? lastVehicle;
   OperatingLocation? lastLocation;
   Either<Failure, Unit> vehicleResult = const Right(unit);
   Either<Failure, Unit> locationResult = const Right(unit);
+  bool bankSaved = false;
+  bool profileUploaded = false;
+
+  @override
+  Future<Either<Failure, PickedDocumentImage>> compressProfilePicture(
+    PickedDocumentImage image,
+  ) async =>
+      Right(image);
+
+  @override
+  Future<Either<Failure, Unit>> uploadProfilePicture(
+    PickedDocumentImage image,
+  ) async =>
+      const Right(unit);
+
+  @override
+  Future<bool> isProfilePictureUploaded() async => profileUploaded;
+
+  @override
+  Future<void> setProfilePictureUploaded({required bool value}) async {
+    profileUploaded = value;
+  }
+
+  @override
+  Future<String?> readDriverName() async => null;
 
   @override
   Future<Either<Failure, Unit>> saveVehicleDetails(
-    VehicleDetails details,
+    DriverVehicleCapabilities capabilities,
   ) async {
-    lastVehicle = details;
+    lastVehicle = capabilities;
     return vehicleResult;
   }
 
@@ -29,6 +58,30 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
     lastLocation = location;
     return locationResult;
   }
+
+  @override
+  Future<Either<Failure, Unit>> saveBankDetails(DriverBankDetails details) =>
+      Future.value(const Right(unit));
+
+  @override
+  Future<bool> isBankDetailsSaved() async => bankSaved;
+
+  @override
+  Future<void> setBankDetailsSaved({required bool value}) async {
+    bankSaved = value;
+  }
+
+  @override
+  Future<Either<Failure, DriverBankAccount>> getBankDetails() =>
+      Future.value(
+        const Right(
+          DriverBankAccount(
+            accountHolderName: 'Ravi',
+            accountNumberMasked: 'XXXXXXXX9012',
+            ifscCode: 'SBIN0001234',
+          ),
+        ),
+      );
 }
 
 void main() {
@@ -41,26 +94,33 @@ void main() {
       useCase = SaveVehicleDetailsUseCase(repository);
     });
 
-    test('trims fields and omits empty vehicleModel', () async {
+    test('saves complete multi-select capabilities', () async {
       final result = await useCase(
-        const VehicleDetails(
-          vehicleType: VehicleType.suvXl,
-          vehicleNumber: '  KL-07-AB-1234  ',
-          vehicleModel: '   ',
+        const DriverVehicleCapabilities(
+          vehicleTypes: {VehicleType.car, VehicleType.traveller},
+          fuelTypes: {FuelType.electric, FuelType.fuel},
+          gearTypes: {GearType.automatic},
         ),
       );
 
       expect(result.isRight(), isTrue);
-      expect(repository.lastVehicle?.vehicleNumber, 'KL-07-AB-1234');
-      expect(repository.lastVehicle?.vehicleModel, isNull);
-      expect(repository.lastVehicle?.vehicleType.apiValue, 'SUV_XL');
+      expect(repository.lastVehicle?.vehicleTypes, {
+        VehicleType.car,
+        VehicleType.traveller,
+      });
+      expect(repository.lastVehicle?.fuelTypes, {
+        FuelType.electric,
+        FuelType.fuel,
+      });
+      expect(repository.lastVehicle?.gearTypes, {GearType.automatic});
     });
 
-    test('rejects empty vehicle number', () async {
+    test('rejects Car selections missing fuel or gear', () async {
       final result = await useCase(
-        const VehicleDetails(
-          vehicleType: VehicleType.sedan,
-          vehicleNumber: '   ',
+        const DriverVehicleCapabilities(
+          vehicleTypes: {VehicleType.car},
+          fuelTypes: {},
+          gearTypes: {GearType.manual},
         ),
       );
 
@@ -70,6 +130,20 @@ void main() {
         isA<ValidationFailure>(),
       );
       expect(repository.lastVehicle, isNull);
+    });
+
+    test('allows non-car selections without fuel or gear', () async {
+      final result = await useCase(
+        const DriverVehicleCapabilities(
+          vehicleTypes: {VehicleType.pickup},
+          fuelTypes: {},
+          gearTypes: {},
+        ),
+      );
+
+      expect(result.isRight(), isTrue);
+      expect(repository.lastVehicle?.fuelTypeApiValues, ['FUEL']);
+      expect(repository.lastVehicle?.gearTypeApiValues, ['MANUAL']);
     });
   });
 
@@ -85,21 +159,21 @@ void main() {
     test('trims fields and omits empty locality', () async {
       final result = await useCase(
         const OperatingLocation(
-          district: ' Ernakulam ',
+          zone: ' Ernakulam ',
           pincode: '682030',
           locality: '  ',
         ),
       );
 
       expect(result.isRight(), isTrue);
-      expect(repository.lastLocation?.district, 'Ernakulam');
+      expect(repository.lastLocation?.zone, 'Ernakulam');
       expect(repository.lastLocation?.locality, isNull);
     });
 
     test('rejects non-six-digit pincode', () async {
       final result = await useCase(
         const OperatingLocation(
-          district: 'Ernakulam',
+          zone: 'Ernakulam',
           pincode: '68203',
         ),
       );

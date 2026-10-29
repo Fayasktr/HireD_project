@@ -47,6 +47,7 @@ class DummyApiDatasource implements AuthRemoteDataSource {
       status: 'PENDING',
       nextStep: 'UPLOAD_DOCUMENTS',
       onboardingToken: 'eyJ.dummy.onboarding.token',
+      refreshToken: 'eyJ.dummy.refresh.token',
       timestamp: DateTime.now().toUtc(),
     );
   }

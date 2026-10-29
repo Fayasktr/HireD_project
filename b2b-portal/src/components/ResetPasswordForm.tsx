@@ -6,21 +6,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
   Lock,
-  KeyRound,
   Eye,
   EyeOff,
   CheckCircle2,
   AlertCircle,
-  ShieldCheck,
-  ArrowRight,
   ArrowLeft,
-  Check,
-  X,
   Loader2,
-  Mail,
-  ShieldAlert,
 } from 'lucide-react';
-import { InputField, Button, InfoNotice } from './ui';
+import { InputField, Button } from './ui';
 import { HeaderLogo } from './HeaderLogo';
 import {
   verifyResetTokenApi,
@@ -29,29 +22,22 @@ import {
   type ResetPasswordPayload,
 } from '../services/authService';
 
-// Backend policy enforcement:
-// - At least 10 characters
-// - At least one uppercase letter (A-Z)
-// - At least one lowercase letter (a-z)
-// - At least one number (0-9)
-// - At least one special character
-// - Confirmation must exactly match
-export const resetPasswordSchema = z
+const resetPasswordSchema = z
   .object({
     newPassword: z
       .string()
-      .min(10, 'New password must be at least 10 characters.')
-      .regex(/[A-Z]/, 'New password must contain at least one uppercase letter (A-Z).')
-      .regex(/[a-z]/, 'New password must contain at least one lowercase letter (a-z).')
-      .regex(/[0-9]/, 'New password must contain at least one number (0-9).')
+      .min(10, 'Password must be at least 10 characters.')
+      .regex(/[A-Z]/, 'Password must contain at least one uppercase letter (A-Z).')
+      .regex(/[a-z]/, 'Password must contain at least one lowercase letter (a-z).')
+      .regex(/[0-9]/, 'Password must contain at least one number (0-9).')
       .regex(
         /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/,
-        'New password must contain at least one special character (!@#$%^&*).'
+        'Password must contain at least one special character.'
       ),
-    confirmPassword: z.string().min(1, 'Please confirm your new password.'),
+    confirmPassword: z.string().min(1, 'Please confirm your password.'),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
-    message: 'Passwords do not match. Please verify your confirmation.',
+    message: 'Passwords do not match.',
     path: ['confirmPassword'],
   });
 
@@ -112,44 +98,20 @@ export const ResetPasswordForm: React.FC = () => {
   const {
     register,
     handleSubmit,
-    watch,
     reset,
     setError,
     clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<ResetPasswordFormValues>({
     resolver: zodResolver(resetPasswordSchema),
-    mode: 'onChange',
+    mode: 'onTouched',
     defaultValues: {
       newPassword: '',
       confirmPassword: '',
     },
   });
 
-  const newPasswordVal = watch('newPassword') || '';
-  const confirmPasswordVal = watch('confirmPassword') || '';
-
-  // Real-time security criteria verification
-  const reqLength = newPasswordVal.length >= 10;
-  const reqUpper = /[A-Z]/.test(newPasswordVal);
-  const reqLower = /[a-z]/.test(newPasswordVal);
-  const reqNumber = /[0-9]/.test(newPasswordVal);
-  const reqSpecial = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(newPasswordVal);
-  const reqMatch = Boolean(
-    newPasswordVal && confirmPasswordVal && newPasswordVal === confirmPasswordVal
-  );
-
-  const passedCriteriaCount = [
-    reqLength,
-    reqUpper,
-    reqLower,
-    reqNumber,
-    reqSpecial,
-    reqMatch,
-  ].filter(Boolean).length;
-
   // Step B: Verify Reset Token before showing password form
-  // Token is verified via POST, kept strictly in-memory without logging or route leaks
   const verifyTokenQuery = useQuery({
     queryKey: ['verifyResetToken'],
     queryFn: () => verifyResetTokenApi({ token }),
@@ -184,7 +146,6 @@ export const ResetPasswordForm: React.FC = () => {
         authErr?.message ||
         'Unable to reset password. Please ensure your new password meets all security rules.';
 
-      // Keep user on the form and display backend message (e.g. password reuse rejection)
       setError('root', { message });
 
       if (authErr?.fieldErrors) {
@@ -203,11 +164,11 @@ export const ResetPasswordForm: React.FC = () => {
     resetMutation.mutate(data);
   };
 
-  // Case 0: Successful password reset state (Evaluated FIRST so clearing token doesn't trigger "Missing Token" state)
+  // Case 0: Successful password reset state
   if (isSuccess) {
     return (
       <div className="activation-card-container">
-        <div className="activation-card reset-password-card">
+        <div className="activation-card">
           <div className="activation-success-state" role="status" aria-live="polite">
             <div className="success-icon-wrapper">
               <CheckCircle2 className="success-icon" size={48} />
@@ -217,22 +178,12 @@ export const ResetPasswordForm: React.FC = () => {
               {successMessage}
             </p>
 
-            <div className="reset-notice-box">
-              <div className="flex items-start gap-2.5 text-xs text-slate-600">
-                <ShieldCheck size={16} className="text-emerald-600 shrink-0 mt-0.5" />
-                <span>
-                  <strong>Global Session Revocation Active:</strong> All active sessions and refresh cookies across devices have been revoked.
-                </span>
-              </div>
-            </div>
-
             <Button
               type="button"
               variant="primary"
-              rightIcon={<ArrowRight size={16} />}
               onClick={() => navigate('/login')}
             >
-              Proceed to Sign In
+              Back to Login
             </Button>
           </div>
         </div>
@@ -249,15 +200,9 @@ export const ResetPasswordForm: React.FC = () => {
             <div className="mobile-brand-logo">
               <HeaderLogo />
             </div>
-            <div className="setup-badge-row">
-              <span className="setup-step-pill bg-rose-50 text-rose-700 border-rose-200">
-                <ShieldAlert size={12} className="inline mr-1" />
-                Missing Token
-              </span>
-            </div>
             <h2 className="card-title">Invalid Reset Link</h2>
             <p className="card-subtitle">
-              No reset token was found in the link. Please request a new password reset email.
+              No reset token was found in the link. Please request a new password reset link.
             </p>
           </header>
 
@@ -270,10 +215,9 @@ export const ResetPasswordForm: React.FC = () => {
             <Button
               type="button"
               variant="primary"
-              rightIcon={<ArrowRight size={16} />}
               onClick={() => navigate('/forgot-password')}
             >
-              Request Password Reset
+              Request New Link
             </Button>
             <button
               type="button"
@@ -296,9 +240,9 @@ export const ResetPasswordForm: React.FC = () => {
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 mb-4 animate-pulse">
             <Loader2 size={30} className="animate-spin" />
           </div>
-          <h2 className="card-title text-xl">Verifying Reset Token</h2>
+          <h2 className="card-title text-xl justify-center">Verifying Link</h2>
           <p className="card-subtitle text-sm text-slate-500 mt-2">
-            Validating single-use security credentials with HireD servers...
+            Please wait while we verify your reset link...
           </p>
         </div>
       </div>
@@ -323,15 +267,9 @@ export const ResetPasswordForm: React.FC = () => {
             <div className="mobile-brand-logo">
               <HeaderLogo />
             </div>
-            <div className="setup-badge-row">
-              <span className="setup-step-pill bg-rose-50 text-rose-700 border-rose-200">
-                <ShieldAlert size={12} className="inline mr-1" />
-                Link Inactive
-              </span>
-            </div>
             <h2 className="card-title">Invalid or Expired Link</h2>
             <p className="card-subtitle">
-              This password reset link is invalid, has passed its time limit, or was superseded by a newer request.
+              This password reset link is invalid or has expired.
             </p>
           </header>
 
@@ -344,10 +282,9 @@ export const ResetPasswordForm: React.FC = () => {
             <Button
               type="button"
               variant="primary"
-              rightIcon={<ArrowRight size={16} />}
               onClick={() => navigate('/forgot-password')}
             >
-              Request a New Link
+              Request New Link
             </Button>
             <button
               type="button"
@@ -362,8 +299,6 @@ export const ResetPasswordForm: React.FC = () => {
     );
   }
 
-  const maskedEmail = verifyTokenQuery.data?.data?.maskedEmail;
-
   return (
     <div className="activation-card-container">
       <div className="activation-card reset-password-card">
@@ -371,24 +306,10 @@ export const ResetPasswordForm: React.FC = () => {
           <div className="mobile-brand-logo">
             <HeaderLogo />
           </div>
-          <div className="setup-badge-row">
-            <span className="setup-step-pill">
-              <KeyRound size={12} className="inline mr-1" />
-              Secure Password Reset
-            </span>
-          </div>
-          <h2 className="card-title">Choose New Password</h2>
+          <h2 className="card-title">Reset Password</h2>
           <p className="card-subtitle">
-            Set a new permanent corporate password to restore access to your HireD account.
+            Enter your new password below.
           </p>
-
-          {maskedEmail && (
-            <div className="company-context-pill">
-              <Mail size={13} className="text-indigo-600 mr-1.5" />
-              <span className="text-slate-600 font-medium">Account:</span>
-              <span className="font-semibold text-slate-800 ml-1">{maskedEmail}</span>
-            </div>
-          )}
         </header>
 
         {errors.root?.message && (
@@ -404,9 +325,10 @@ export const ResetPasswordForm: React.FC = () => {
             id="reset-new-password"
             label="New Password"
             type={showNewPassword ? 'text' : 'password'}
-            placeholder="Enter new permanent password"
+            placeholder="Enter new password"
             prefixIcon={<Lock size={18} />}
             autoComplete="new-password"
+            helperText="Must be at least 10 characters with uppercase, lowercase, number & symbol"
             error={errors.newPassword?.message}
             suffixAction={
               <button
@@ -421,86 +343,12 @@ export const ResetPasswordForm: React.FC = () => {
             {...register('newPassword')}
           />
 
-          {/* Security Requirements Checklist & Real-time Strength Meter */}
-          <div className="password-checklist-box">
-            <div className="checklist-header">
-              <span className="checklist-title">Security Requirements:</span>
-              <span className="checklist-count text-xs font-semibold">
-                {passedCriteriaCount}/6 satisfied
-              </span>
-            </div>
-
-            <div className="strength-meter-bar">
-              <div
-                className={`strength-fill ${
-                  passedCriteriaCount <= 2
-                    ? 'strength-weak'
-                    : passedCriteriaCount <= 4
-                    ? 'strength-medium'
-                    : 'strength-strong'
-                }`}
-                style={{ width: `${(passedCriteriaCount / 6) * 100}%` }}
-              />
-            </div>
-
-            <div className="checklist-grid">
-              <div className={`check-item ${reqLength ? 'check-pass' : ''}`}>
-                {reqLength ? (
-                  <Check size={12} className="check-icon-pass" />
-                ) : (
-                  <X size={12} className="check-icon-fail" />
-                )}
-                <span>10+ characters</span>
-              </div>
-              <div className={`check-item ${reqUpper ? 'check-pass' : ''}`}>
-                {reqUpper ? (
-                  <Check size={12} className="check-icon-pass" />
-                ) : (
-                  <X size={12} className="check-icon-fail" />
-                )}
-                <span>Uppercase (A-Z)</span>
-              </div>
-              <div className={`check-item ${reqLower ? 'check-pass' : ''}`}>
-                {reqLower ? (
-                  <Check size={12} className="check-icon-pass" />
-                ) : (
-                  <X size={12} className="check-icon-fail" />
-                )}
-                <span>Lowercase (a-z)</span>
-              </div>
-              <div className={`check-item ${reqNumber ? 'check-pass' : ''}`}>
-                {reqNumber ? (
-                  <Check size={12} className="check-icon-pass" />
-                ) : (
-                  <X size={12} className="check-icon-fail" />
-                )}
-                <span>Number (0-9)</span>
-              </div>
-              <div className={`check-item ${reqSpecial ? 'check-pass' : ''}`}>
-                {reqSpecial ? (
-                  <Check size={12} className="check-icon-pass" />
-                ) : (
-                  <X size={12} className="check-icon-fail" />
-                )}
-                <span>Special symbol (!@#$)</span>
-              </div>
-              <div className={`check-item ${reqMatch ? 'check-pass' : ''}`}>
-                {reqMatch ? (
-                  <Check size={12} className="check-icon-pass" />
-                ) : (
-                  <X size={12} className="check-icon-fail" />
-                )}
-                <span>Passwords match</span>
-              </div>
-            </div>
-          </div>
-
           {/* Field 2: Confirm Password */}
           <InputField
             id="reset-confirm-password"
-            label="Confirm New Password"
+            label="Confirm Password"
             type={showConfirmPassword ? 'text' : 'password'}
-            placeholder="Re-enter new password"
+            placeholder="Confirm new password"
             prefixIcon={<Lock size={18} />}
             autoComplete="new-password"
             error={errors.confirmPassword?.message}
@@ -517,12 +365,11 @@ export const ResetPasswordForm: React.FC = () => {
             {...register('confirmPassword')}
           />
 
-          {/* Action Button: Reset Password - Disabled during duplicate submissions */}
+          {/* Action Button: Reset Password */}
           <Button
             type="submit"
             variant="primary"
             isLoading={resetMutation.isPending || isSubmitting}
-            rightIcon={<ShieldCheck size={16} />}
           >
             Reset Password
           </Button>
@@ -536,17 +383,9 @@ export const ResetPasswordForm: React.FC = () => {
             onClick={() => navigate('/login')}
           >
             <ArrowLeft size={14} className="inline mr-1" />
-            Return to Login
+            Back to login
           </button>
         </div>
-
-        {/* Security Notice */}
-        <InfoNotice
-          icon={<ShieldCheck size={15} />}
-          className="partner-security-notice"
-        >
-          For your protection, all active sessions and refresh cookies across devices will be immediately invalidated.
-        </InfoNotice>
       </div>
     </div>
   );

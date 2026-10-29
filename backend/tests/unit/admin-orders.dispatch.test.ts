@@ -1,0 +1,322 @@
+/**
+ * ==============================================================================
+ * Unit Tests: Direct Driver Assignment & Atomic Trip Initialization (ADM-018 / US-041)
+ * File: tests/unit/admin-orders.dispatch.test.ts
+ *
+ * Validates domain rules, order lifecycle state invariants, driver eligibility,
+ * driver availability, conflict checking, OTP preservation, and atomic trip binding.
+ * ==============================================================================
+ */
+
+import { describe, it, expect, beforeEach } from 'vitest';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+import {
+  AdminOrderEntity,
+  OrderSource,
+  OrderStatus,
+} from '../../src/modules/admin-orders/types/admin-orders.types.js';
+import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+
+describe('AdminOrdersService - Direct Driver Dispatch Unit Tests (ADM-018 / US-041)', () => {
+  let repo: InMemoryAdminOrdersRepository;
+  let service: AdminOrdersService;
+
+  const validCompanyId = 'b8720ec7-b998-479c-99d3-25c2c2426e9d';
+  const acceptedOrderId = 'd1111111-1111-1111-1111-111111111111';
+  const acceptedOrderIdNoOtp = 'd1111111-1111-1111-1111-111111111112';
+  const receivedOrderId = 'd2222222-2222-2222-2222-222222222222';
+  const draftOrderId = 'd3333333-3333-3333-3333-333333333333';
+  const cancelledOrderId = 'd4444444-4444-4444-4444-444444444444';
+  const rejectedOrderId = 'd5555555-5555-5555-5555-555555555555';
+
+  const activeDriverId = 'e1111111-1111-1111-1111-111111111111';
+  const suspendedDriverId = 'e2222222-2222-2222-2222-222222222222';
+  const unavailableDriverId = 'e3333333-3333-3333-3333-333333333333';
+  const conflictingDriverId = 'e4444444-4444-4444-4444-444444444444';
+
+  const defaultScheduledAt = new Date('2026-10-25T10:00:00.000Z');
+
+  const createTestOrder = (
+    id: string,
+    status: OrderStatus,
+    code: string,
+    amount: number | null = 2500.0,
+    deliveryOtp: string | null = '4321',
+    scheduledAt: Date = defaultScheduledAt
+  ): AdminOrderEntity => {
+    return new AdminOrderEntity({
+      id,
+      code,
+      status,
+      source: OrderSource.PHONE_WHATSAPP,
+      companyId: validCompanyId,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Willingdon Island Wharf 2, Kochi',
+      pickupLatitude: 9.96,
+      pickupLongitude: 76.26,
+      dropAddress: 'Kalamassery Industrial Estate, Kochi',
+      dropLatitude: 10.04,
+      dropLongitude: 76.32,
+      scheduledAt,
+      vehicleNeeded: 'Tata Ace (1.5T)',
+      automatic: false,
+      isElectric: false,
+      contactName: 'Suresh Port Agent',
+      contactPhone: '+919447123456',
+      notes: 'Fragile equipment',
+      distanceKm: 15.0,
+      etaMinutes: 30,
+      amount,
+      fareConfirmedAt: status === OrderStatus.ACCEPTED ? new Date('2026-10-20T05:00:00.000Z') : null,
+      fareConfirmedBy: null,
+      fareAdjustmentNote: null,
+      deliveryOtp,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+  };
+
+  beforeEach(() => {
+    repo = new InMemoryAdminOrdersRepository();
+    service = new AdminOrdersService(repo);
+
+    repo.seedCompany({
+      id: validCompanyId,
+      companyName: 'Acme Fleet Solutions',
+      contactPerson: 'Jane Doe',
+      contactEmail: 'jane@acmefleet.com',
+      contactPhone: '+919876543210',
+      isActive: true,
+    });
+
+    // Seed Orders
+    repo.seedOrder(createTestOrder(acceptedOrderId, OrderStatus.ACCEPTED, 'ORD-20261025-0001', 2500.0, '4321'));
+    repo.seedOrder(createTestOrder(acceptedOrderIdNoOtp, OrderStatus.ACCEPTED, 'ORD-20261025-0002', 2500.0, null));
+    repo.seedOrder(createTestOrder(receivedOrderId, OrderStatus.RECEIVED, 'ORD-20261025-0003', null, null));
+    repo.seedOrder(createTestOrder(draftOrderId, OrderStatus.DRAFT, 'ORD-20261025-0004', null, null));
+    repo.seedOrder(createTestOrder(cancelledOrderId, OrderStatus.CANCELLED, 'ORD-20261025-0005', null, null));
+    repo.seedOrder(createTestOrder(rejectedOrderId, OrderStatus.REJECTED, 'ORD-20261025-0006', null, null));
+
+    // Seed Active Eligible Driver
+    repo.seedDriver({
+      id: activeDriverId,
+      driverCode: 'DRV-1001',
+      fullName: 'Rajesh Kumar',
+      phone: '+919876543211',
+      vehicleNumber: 'KL-07-CD-1234',
+      vehicleType: 'Tata Ace (1.5T)',
+      status: 'ACTIVE',
+      unavailableDates: [],
+      trips: [],
+    });
+
+    // Seed Suspended Driver
+    repo.seedDriver({
+      id: suspendedDriverId,
+      driverCode: 'DRV-1002',
+      fullName: 'Manoj Verma',
+      phone: '+919876543212',
+      vehicleNumber: 'KL-07-CD-5678',
+      vehicleType: 'Tata Ace (1.5T)',
+      status: 'SUSPENDED',
+      unavailableDates: [],
+      trips: [],
+    });
+
+    // Seed Driver with Unavailable Date on 2026-10-25
+    repo.seedDriver({
+      id: unavailableDriverId,
+      driverCode: 'DRV-1003',
+      fullName: 'Sunil Nair',
+      phone: '+919876543213',
+      vehicleNumber: 'KL-07-CD-9999',
+      vehicleType: 'Tata Ace (1.5T)',
+      status: 'ACTIVE',
+      unavailableDates: [new Date('2026-10-25T00:00:00.000Z')],
+      trips: [],
+    });
+
+    // Seed Driver with Active Trip within 3-hour window (e.g. 2026-10-25T11:00:00.000Z)
+    repo.seedDriver({
+      id: conflictingDriverId,
+      driverCode: 'DRV-1004',
+      fullName: 'Anil Joseph',
+      phone: '+919876543214',
+      vehicleNumber: 'KL-07-CD-8888',
+      vehicleType: 'Tata Ace (1.5T)',
+      status: 'ACTIVE',
+      unavailableDates: [],
+      trips: [
+        {
+          id: 'trip-conflict-1',
+          status: 'ASSIGNED',
+          scheduledAt: new Date('2026-10-25T11:30:00.000Z'), // 1.5 hours difference from 10:00
+        },
+      ],
+    });
+  });
+
+  describe('Order State Invariants & Existence', () => {
+    it('throws NotFoundError (404) when order does not exist', async () => {
+      const nonExistentId = '00000000-0000-0000-0000-000000000000';
+
+      await expect(
+        service.dispatchOrder(nonExistentId, { driverId: activeDriverId })
+      ).rejects.toThrow(NotFoundError);
+
+      await expect(
+        service.dispatchOrder(nonExistentId, { driverId: activeDriverId })
+      ).rejects.toThrow('Order not found');
+    });
+
+    it('throws BadRequestError (400) when order status is RECEIVED', async () => {
+      await expect(
+        service.dispatchOrder(receivedOrderId, { driverId: activeDriverId })
+      ).rejects.toThrow(BadRequestError);
+
+      await expect(
+        service.dispatchOrder(receivedOrderId, { driverId: activeDriverId })
+      ).rejects.toThrow('Order must be accepted before dispatching; accept order first');
+    });
+
+    it('throws BadRequestError (400) when order status is DRAFT', async () => {
+      await expect(
+        service.dispatchOrder(draftOrderId, { driverId: activeDriverId })
+      ).rejects.toThrow(BadRequestError);
+
+      await expect(
+        service.dispatchOrder(draftOrderId, { driverId: activeDriverId })
+      ).rejects.toThrow('Order cannot be dispatched in its current state');
+    });
+
+    it('throws BadRequestError (400) when order status is CANCELLED', async () => {
+      await expect(
+        service.dispatchOrder(cancelledOrderId, { driverId: activeDriverId })
+      ).rejects.toThrow(BadRequestError);
+
+      await expect(
+        service.dispatchOrder(cancelledOrderId, { driverId: activeDriverId })
+      ).rejects.toThrow('Order cannot be dispatched in its current state');
+    });
+
+    it('throws BadRequestError (400) when order status is REJECTED', async () => {
+      await expect(
+        service.dispatchOrder(rejectedOrderId, { driverId: activeDriverId })
+      ).rejects.toThrow(BadRequestError);
+
+      await expect(
+        service.dispatchOrder(rejectedOrderId, { driverId: activeDriverId })
+      ).rejects.toThrow('Order cannot be dispatched in its current state');
+    });
+
+    it('throws BadRequestError (400) when order already has an active assigned trip', async () => {
+      // Assign an active trip to the accepted order
+      repo.assignTrip(acceptedOrderId, 'ASSIGNED');
+
+      await expect(
+        service.dispatchOrder(acceptedOrderId, { driverId: activeDriverId })
+      ).rejects.toThrow(BadRequestError);
+
+      await expect(
+        service.dispatchOrder(acceptedOrderId, { driverId: activeDriverId })
+      ).rejects.toThrow('Order already has an active assigned trip');
+    });
+  });
+
+  describe('Driver Eligibility & Validation', () => {
+    it('throws BadRequestError (400) when driver does not exist', async () => {
+      const nonExistentDriverId = '00000000-0000-0000-0000-000000000000';
+
+      await expect(
+        service.dispatchOrder(acceptedOrderId, { driverId: nonExistentDriverId })
+      ).rejects.toThrow(BadRequestError);
+
+      await expect(
+        service.dispatchOrder(acceptedOrderId, { driverId: nonExistentDriverId })
+      ).rejects.toThrow('Selected driver is not active or not found');
+    });
+
+    it('throws BadRequestError (400) when driver is not ACTIVE (e.g. SUSPENDED)', async () => {
+      await expect(
+        service.dispatchOrder(acceptedOrderId, { driverId: suspendedDriverId })
+      ).rejects.toThrow(BadRequestError);
+
+      await expect(
+        service.dispatchOrder(acceptedOrderId, { driverId: suspendedDriverId })
+      ).rejects.toThrow('Selected driver is not active or not found');
+    });
+
+    it('throws BadRequestError (400) when driver is marked unavailable on the scheduled date', async () => {
+      await expect(
+        service.dispatchOrder(acceptedOrderId, { driverId: unavailableDriverId })
+      ).rejects.toThrow(BadRequestError);
+
+      await expect(
+        service.dispatchOrder(acceptedOrderId, { driverId: unavailableDriverId })
+      ).rejects.toThrow('Driver is marked unavailable on the scheduled date');
+    });
+
+    it('throws BadRequestError (400) when driver has a conflicting trip within +/- 3 hours', async () => {
+      await expect(
+        service.dispatchOrder(acceptedOrderId, { driverId: conflictingDriverId })
+      ).rejects.toThrow(BadRequestError);
+
+      await expect(
+        service.dispatchOrder(acceptedOrderId, { driverId: conflictingDriverId })
+      ).rejects.toThrow('Driver has a conflicting scheduled trip within the 3-hour window');
+    });
+  });
+
+  describe('Happy Path Dispatch Execution (201)', () => {
+    it('successfully dispatches order with existing delivery OTP and default order scheduledAt', async () => {
+      const response = await service.dispatchOrder(acceptedOrderId, {
+        driverId: activeDriverId,
+      });
+
+      expect(response).toBeDefined();
+      expect(response.orderId).toBe(acceptedOrderId);
+      expect(response.orderCode).toBe('ORD-20261025-0001');
+      expect(response.orderStatus).toBe(OrderStatus.ASSIGNED);
+
+      const { trip } = response;
+      expect(trip.id).toBeDefined();
+      expect(trip.code).toMatch(/^TRP-\d{8}-\d{4}$/);
+      expect(trip.status).toBe('ASSIGNED');
+      expect(trip.driverId).toBe(activeDriverId);
+      expect(trip.driverName).toBe('Rajesh Kumar');
+      expect(trip.driverPhone).toBe('+919876543211');
+      expect(trip.vehicleNumber).toBe('KL-07-CD-1234');
+      expect(trip.scheduledAt).toBe(defaultScheduledAt.toISOString());
+      expect(trip.dropOtp).toBe('004321');
+      expect(trip.dropOtp).toMatch(/^\d{6}$/);
+    });
+
+    it('generates delivery OTP if order had null deliveryOtp', async () => {
+      const response = await service.dispatchOrder(acceptedOrderIdNoOtp, {
+        driverId: activeDriverId,
+      });
+
+      expect(response.trip.dropOtp).toMatch(/^\d{6}$/);
+
+      // Verify repository updated order with this OTP
+      const updatedOrder = await repo.findOrderById(acceptedOrderIdNoOtp);
+      expect(updatedOrder?.deliveryOtp).toBe(response.trip.dropOtp);
+    });
+
+    it('accepts explicit scheduledAt in DTO and overrides order scheduledAt', async () => {
+      const customScheduledAt = '2026-10-26T14:00:00.000Z';
+
+      const response = await service.dispatchOrder(acceptedOrderId, {
+        driverId: activeDriverId,
+        scheduledAt: customScheduledAt,
+      });
+
+      expect(response.trip.scheduledAt).toBe(new Date(customScheduledAt).toISOString());
+
+      // Verify order scheduledAt in repo was updated
+      const updatedOrder = await repo.findOrderById(acceptedOrderId);
+      expect(updatedOrder?.scheduledAt.toISOString()).toBe(new Date(customScheduledAt).toISOString());
+    });
+  });
+});

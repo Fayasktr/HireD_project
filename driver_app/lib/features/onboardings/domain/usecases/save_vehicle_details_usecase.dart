@@ -1,29 +1,25 @@
 import 'package:driver_app/core/error/failures.dart';
-import 'package:driver_app/features/onboardings/domain/entities/vehicle_details.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_profile_repository.dart';
 import 'package:fpdart/fpdart.dart';
 
-/// Persists vehicle type / number / model before the location step.
+/// Persists multi-select vehicle / fuel / gear capabilities before location.
 class SaveVehicleDetailsUseCase {
   const SaveVehicleDetailsUseCase(this._repository);
 
   final OnboardingProfileRepository _repository;
 
-  Future<Either<Failure, Unit>> call(VehicleDetails details) {
-    final number = details.vehicleNumber.trim();
-    if (number.isEmpty) {
+  Future<Either<Failure, Unit>> call(DriverVehicleCapabilities capabilities) {
+    if (!capabilities.isComplete) {
       return Future.value(
-        const Left(ValidationFailure('Vehicle number is required')),
+        const Left(
+          ValidationFailure(
+            'Please select at least one option in every section before continuing.',
+          ),
+        ),
       );
     }
 
-    final model = details.vehicleModel?.trim();
-    return _repository.saveVehicleDetails(
-      VehicleDetails(
-        vehicleType: details.vehicleType,
-        vehicleNumber: number,
-        vehicleModel: (model == null || model.isEmpty) ? null : model,
-      ),
-    );
+    return _repository.saveVehicleDetails(capabilities);
   }
 }

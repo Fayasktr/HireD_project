@@ -1,8 +1,12 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_circle_button.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
 import 'package:flutter/material.dart';
 
+/// Trip contact with a prominent one-tap call button.
 class TripContactCard extends StatelessWidget {
   const TripContactCard({
     super.key,
@@ -19,23 +23,29 @@ class TripContactCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppDimensions.space12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-        border: Border.all(color: AppColors.borderSubtle),
+    return TripSurfaceCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.space16,
+        vertical: AppDimensions.space12,
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: AppColors.brandLight,
+          Container(
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppColors.brandLight, AppColors.primaryFixed],
+              ),
+            ),
             child: Text(
               initials,
               style: AppTextStyles.titleSmall(
-                color: AppColors.primary,
+                color: AppColors.primaryDark,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -47,13 +57,18 @@ class TripContactCard extends StatelessWidget {
               children: [
                 Text(
                   name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.bodyLarge(
                     color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   companyLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.bodySmall(
                     color: AppColors.textSecondary,
                   ),
@@ -61,18 +76,13 @@ class TripContactCard extends StatelessWidget {
               ],
             ),
           ),
-          Material(
-            color: AppColors.brandLight,
-            shape: const CircleBorder(),
-            child: InkWell(
-              onTap: onCall,
-              customBorder: const CircleBorder(),
-              child: const SizedBox(
-                width: 48,
-                height: 48,
-                child: Icon(Icons.phone_rounded, color: AppColors.primary),
-              ),
-            ),
+          const SizedBox(width: AppDimensions.space12),
+          TripCircleButton(
+            icon: Icons.phone_rounded,
+            filled: true,
+            size: 48,
+            tooltip: TripsStrings.callContact,
+            onPressed: onCall,
           ),
         ],
       ),

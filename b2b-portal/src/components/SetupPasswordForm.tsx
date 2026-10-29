@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
@@ -26,6 +26,8 @@ import {
   AuthApiError,
   type SetupPasswordPayload,
 } from '../services/authService';
+import { tokenStorage } from '../services/tokenStorage';
+import { resolveCompanyName } from '../utils/companyName';
 
 // Password Validation Rules according to HireD Auth Spec:
 // - Minimum 10 characters
@@ -36,7 +38,7 @@ import {
 // - Must be different from the current temporary password
 // - Confirm password matches new password
 
-export const setupPasswordSchema = z
+const setupPasswordSchema = z
   .object({
     currentPassword: z.string().min(1, 'Current temporary password is required.'),
     newPassword: z
@@ -81,7 +83,7 @@ export const SetupPasswordForm: React.FC = () => {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setError,
     clearErrors,
     formState: { errors, isSubmitting },
@@ -95,9 +97,9 @@ export const SetupPasswordForm: React.FC = () => {
     },
   });
 
-  const currentPasswordVal = watch('currentPassword') || '';
-  const newPasswordVal = watch('newPassword') || '';
-  const confirmPasswordVal = watch('confirmPassword') || '';
+  const currentPasswordVal = useWatch({ control, name: 'currentPassword' }) || '';
+  const newPasswordVal = useWatch({ control, name: 'newPassword' }) || '';
+  const confirmPasswordVal = useWatch({ control, name: 'confirmPassword' }) || '';
 
   // Real-time requirement criteria
   const reqLength = newPasswordVal.length >= 10;
@@ -121,7 +123,7 @@ export const SetupPasswordForm: React.FC = () => {
   // React Query mutation to activate account and set permanent password
   const setupMutation = useMutation({
     mutationFn: (values: SetupPasswordPayload) => {
-      const activeToken = setupToken || sessionStorage.getItem('hired_setup_token') || '';
+      const activeToken = setupToken || tokenStorage.getSetupToken() || '';
       return setupPasswordApi(values, activeToken);
     },
     onSuccess: (response) => {
@@ -131,21 +133,46 @@ export const SetupPasswordForm: React.FC = () => {
         'Password setup successful. Company account is now fully active.';
       setSuccessMessage(resMsg);
 
-      const resCompany = response.data?.company;
-      const accessToken = response.data?.accessToken;
+      const responseData = response.data;
+      const accessToken = responseData?.accessToken;
+      const resCompany = responseData?.company;
+
+      const rawCompanyName: string | null | undefined =
+        typeof responseData?.companyName === 'string'
+          ? responseData.companyName
+          : typeof resCompany?.companyName === 'string'
+          ? resCompany.companyName
+          : company?.companyName ?? user?.companyName;
+      const resolvedCompanyName = resolveCompanyName(rawCompanyName);
+
+      const companyId: string =
+        (typeof responseData?.id === 'string' && responseData.id) ||
+        (typeof resCompany?.id === 'string' && resCompany.id) ||
+        company?.id ||
+        '';
+      const email: string =
+        (typeof resCompany?.contactEmail === 'string' && resCompany.contactEmail) ||
+        (typeof responseData?.contactEmail === 'string' && responseData.contactEmail) ||
+        user?.email ||
+        '';
 
       // Update auth store with permanent credentials
       login(
         {
-          id: resCompany?.id || company?.id,
-          email: resCompany?.contactEmail || user?.email || '',
-          name: resCompany?.companyName || company?.companyName || 'Company Partner',
-          companyName: resCompany?.companyName || company?.companyName || 'HireD Enterprise Partner',
+          id: companyId,
+          email,
+          name: resolvedCompanyName,
+          companyName: resolvedCompanyName,
           role: 'Operations Lead',
           isActive: true,
         },
         accessToken,
-        resCompany || company || undefined
+        {
+          id: companyId,
+          companyName: resolvedCompanyName,
+          contactEmail: email,
+          isActive: true,
+        }
       );
 
       clearSetupSession();
@@ -189,7 +216,7 @@ export const SetupPasswordForm: React.FC = () => {
   };
 
   // If user arrives without setup token, offer fallback
-  if (!setupToken && !sessionStorage.getItem('hired_setup_token')) {
+  if (!setupToken && !tokenStorage.getSetupToken()) {
     return (
       <div className="activation-card-container">
         <div className="activation-card">

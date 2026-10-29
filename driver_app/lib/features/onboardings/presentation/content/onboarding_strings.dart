@@ -9,7 +9,7 @@ class OnboardingStrings {
   static const String verificationLabel = 'Verification';
   static const String whyWeNeedThisTitle = 'Why we need this';
   static const String tapToUpload = 'Tap to upload';
-  static const String formatNote = 'JPG, PNG or PDF · Max 10 MB';
+  static const String formatNote = 'JPG or PNG · Max 10 MB';
   static const String photoTipsTitle = 'Photo tips';
   static const String encryptionNote = 'Bank-grade 256-bit encryption';
   static const String continueLabel = 'Continue';
@@ -18,13 +18,31 @@ class OnboardingStrings {
   static const String doneLabel = 'Done';
   static const String optionalLabel = '(optional)';
 
+  static const String cancelLabel = 'Cancel';
+  static const String cancelOnboardingTitle = 'Cancel onboarding?';
+  static const String cancelOnboardingMessage =
+      'Your progress on this device will be cleared and you will return to '
+      'sign in. You can continue later by signing in again.';
+  static const String cancelKeepGoing = 'Keep going';
+  static const String cancelConfirm = 'Yes, cancel';
+
   static String stepLabel(int step, int total) => 'Step $step of $total';
 
-  // Vehicle details
-  static const String vehicleTitle = 'Your vehicle';
+  // Vehicle capabilities (what the driver can drive)
+  static const String vehicleTitle = 'What can you drive?';
   static const String vehicleSubtitle =
-      'Tell us which vehicle you drive so HireD can assign suitable trips.';
-  static const String vehicleTypeLabel = 'Vehicle type';
+      'Select every vehicle type you can drive. If you choose Car, tell us '
+      'which fuel and gear options you handle — HireD uses this to match trips.';
+
+  static const String vehicleTypeLabel = 'Vehicle types';
+  static const String vehicleTypeHint =
+      'You can select more than one.';
+  static const String fuelTypeLabel = 'Fuel type';
+  static const String fuelTypeHint =
+      'Select electric, fuel, or both.';
+  static const String gearTypeLabel = 'Gear type';
+  static const String gearTypeHint =
+      'Select manual, automatic, or both.';
   static const String vehicleNumberLabel = 'Vehicle number';
   static const String vehicleNumberHint = 'KL-07-AB-1234';
   static const String vehicleNumberHelper =
@@ -33,13 +51,19 @@ class OnboardingStrings {
   static const String vehicleModelHint = 'Toyota Innova Crysta';
   static const String vehicleWhyTitle = 'Why do we need this?';
   static const String vehicleWhyMessage =
-      'Vehicle information helps administrators assign suitable trips to the '
-      'correct drivers.';
+      'HireD owns the fleet. Knowing what you can drive lets admins assign '
+      'the right trips to you.';
+  static const String vehicleCapabilitiesRequired =
+      'Please select at least one option in every section before continuing.';
 
-  // Operating location
+  // Operating location (HireD office city)
   static const String locationTitle = 'Where do you want to drive?';
   static const String locationSubtitle =
-      'Tell us your preferred area. HireD uses it to assign trips near you.';
+      'Pick the HireD office city closest to where you prefer to work. '
+      'We use it to assign nearby trips.';
+  static const String officeZoneLabel = 'Operating location';
+  static const String officeZoneHint = 'Select a city';
+  static const String selectOfficeZoneTitle = 'Select operating location';
   static const String districtLabel = 'District *';
   static const String districtHint = 'Select your district';
   static const String pincodeLabel = 'Pincode *';
@@ -49,10 +73,31 @@ class OnboardingStrings {
   static const String localityHint = 'e.g. Kakkanad';
   static const String locationWhyTitle = 'Why do we ask?';
   static const String locationWhyMessage =
-      'This is not your home address. It is the area where you prefer to work. '
-      'HireD admins use it to assign nearby trips.';
+      'This is not your home address. It is the HireD office area where you '
+      'prefer to work so admins can assign nearby trips.';
   static const String selectDistrictTitle = 'Select district';
   static const String searchDistrictHint = 'Search district';
+  static const String officeZoneRequired =
+      'Please select an operating location before continuing.';
+
+  // Profile picture
+  static const String profilePictureTitle = 'Add a profile photo';
+  static const String profilePictureSubtitle =
+      'Upload a clear passport-style selfie so HireD can verify your identity.';
+  static const String profilePictureTipsTitle = 'Photo tips';
+  static const List<String> profilePictureTips = [
+    'Face the camera straight on',
+    'Use clear, even lighting',
+    'Keep your face fully visible',
+    'Avoid hats, sunglasses, or filters',
+  ];
+  static const String profilePictureTapToAdd = 'Tap to add photo';
+  static const String profilePictureChange = 'Change photo';
+  static const String profilePictureRequired =
+      'Please upload a clear selfie before continuing.';
+  static const String profilePictureUploadFailed =
+      'Could not upload your profile photo. Please try again.';
+  static const String profilePictureDefaultInitial = 'D';
 
   // Image source sheet
   static const String chooseSourceTitle = 'Add photo';
@@ -86,6 +131,58 @@ class OnboardingStrings {
       'I understand how my documents will be used and I agree to share them '
       'with HireD for verification.';
   static const String acceptAndSubmit = 'Accept and submit';
+
+  // Bank / passbook details (payment settlement)
+  static const String bankAppBarTitle = 'Bank details';
+  static const String bankTitle = 'Payment settlement account';
+  static const String bankSubtitle =
+      'Add the bank account where HireD should send your trip payouts.';
+  static const String bankWhyWeNeedThis =
+      'Under India’s DPDP Act, we collect your passbook photo and account '
+      'details only to settle your HireD earnings to the right bank account. '
+      'We do not use them for any other purpose.';
+  static const String bankPassbookLabel = 'Passbook photo';
+  static const String bankPassbookHint = 'Clear photo of your bank passbook';
+  static const String bankHolderNameLabel = 'Account holder name';
+  static const String bankHolderNameHint = 'Name as on the passbook';
+  static const String bankAccountNumberLabel = 'Account number';
+  static const String bankAccountNumberHint = 'Enter account number';
+  static const String bankConfirmAccountNumberLabel = 'Confirm account number';
+  static const String bankConfirmAccountNumberHint = 'Re-enter account number';
+  static const String bankIfscLabel = 'IFSC code';
+  static const String bankIfscHint = 'e.g. SBIN0001234';
+  static const String bankContinueLabel = 'Save and continue';
+  static const String bankRequiredBeforeContinue =
+      'Please upload your passbook and fill every account field.';
+  static const String bankAccountMismatch =
+      'Account numbers do not match. Please check and try again.';
+  static const String bankInvalidAccountNumber =
+      'Enter a valid account number (9–18 digits).';
+  static const String bankInvalidIfsc =
+      'Enter a valid IFSC code (for example SBIN0001234).';
+  static const String bankHolderNameRequired =
+      'Enter the account holder name as shown on your passbook.';
+  static const String bankPassbookImageInvalid =
+      'Please choose a clear JPG or PNG passbook photo (max 10 MB).';
+  static const String bankSaveSuccessMessage =
+      'Bank details saved for payment settlement.';
+  static const String bankSaveFailed =
+      'Could not save your bank details. Please check and try again.';
+  static const String bankPassbookUploadFailed =
+      'Could not upload your passbook photo. Please try again.';
+  static const String bankNetworkError =
+      'No internet connection. Check your network and try again.';
+  static const String bankSessionExpired =
+      'Your session expired. Please sign in again to continue.';
+  static const String bankConflictPendingOnly =
+      'Bank details can only be updated while your onboarding is still pending.';
+  static const String bankPickFailed =
+      'Could not open that photo. Please choose another passbook image.';
+  static const List<String> bankPassbookTips = [
+    'Show the account number and IFSC clearly',
+    'Avoid glare and cropped edges',
+    'Use a recent passbook page',
+  ];
 
   static String documentName(DocumentType type) {
     switch (type) {

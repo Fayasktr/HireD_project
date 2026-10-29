@@ -37,7 +37,7 @@ class DriverVehicleProfileModel {
   static PreferredLocation _parseLocation(Map<String, dynamic>? json) {
     if (json == null) return const PreferredLocation();
     return PreferredLocation(
-      district: json['district'] as String?,
+      zone: json['zone'] as String?,
       pincode: json['pincode'] as String?,
       locality: json['locality'] as String?,
     );

@@ -16,27 +16,60 @@ import {
 } from '@prisma/client';
 import { BadRequestError } from '../../../shared/errors/app.error.js';
 import {
+  AtomicPasswordResetInput,
   CompanyEntity,
   CompanyPasskeyEntity,
   CompanyPasswordResetTokenEntity,
   CreateCompanyLoginLogRepoInput,
   CreateCompanyPasskeyRepoInput,
+  ICompanyAccountRepository,
   ICompanyAuthRepository,
+  ICompanyLoginAuditRepository,
+  ICompanyPasskeyRepository,
+  ICompanyPasswordResetRepository,
+  ICompanyRefreshTokenRepository,
 } from '../types/company-auth.types.js';
 
-export class PrismaCompanyAuthRepository implements ICompanyAuthRepository {
+/** Company row + linked user credentials (email/phone/password live on users). */
+type CompanyWithUser = PrismaCompany & {
+  user: {
+    email: string;
+    phone: string | null;
+    passwordHash: string;
+  };
+};
+
+const companyWithUserInclude = {
+  user: {
+    select: {
+      email: true,
+      phone: true,
+      passwordHash: true,
+    },
+  },
+} as const;
+
+export class PrismaCompanyAuthRepository
+  implements
+    ICompanyAuthRepository,
+    ICompanyAccountRepository,
+    ICompanyPasskeyRepository,
+    ICompanyRefreshTokenRepository,
+    ICompanyLoginAuditRepository,
+    ICompanyPasswordResetRepository
+{
   constructor(private readonly prisma: PrismaClient) {}
 
-  private toCompanyDomain(raw: PrismaCompany): CompanyEntity {
+  private toCompanyDomain(raw: CompanyWithUser): CompanyEntity {
     return new CompanyEntity({
       id: raw.id,
       companyName: raw.companyName,
       contactPerson: raw.contactPerson,
-      contactEmail: raw.contactEmail,
-      contactPhone: raw.contactPhone,
+      contactEmail: raw.user.email,
+      contactPhone: raw.user.phone ?? '',
       address: raw.address,
       notes: raw.notes,
-      passwordHash: raw.passwordHash,
+      passwordHash: raw.user.passwordHash,
       driverSplitPercent: Number(raw.driverSplitPercent),
       companySplitPercent: Number(raw.companySplitPercent),
       isActive: raw.isActive,
@@ -81,8 +114,9 @@ export class PrismaCompanyAuthRepository implements ICompanyAuthRepository {
   }
 
   public async findCompanyByEmail(email: string): Promise<CompanyEntity | null> {
-    const record = await this.prisma.company.findUnique({
-      where: { contactEmail: email.toLowerCase().trim() },
+    const record = await this.prisma.company.findFirst({
+      where: { user: { email: email.toLowerCase().trim() } },
+      include: companyWithUserInclude,
     });
     return record ? this.toCompanyDomain(record) : null;
   }
@@ -90,6 +124,7 @@ export class PrismaCompanyAuthRepository implements ICompanyAuthRepository {
   public async findCompanyById(id: string): Promise<CompanyEntity | null> {
     const record = await this.prisma.company.findUnique({
       where: { id },
+      include: companyWithUserInclude,
     });
     return record ? this.toCompanyDomain(record) : null;
   }
@@ -98,13 +133,28 @@ export class PrismaCompanyAuthRepository implements ICompanyAuthRepository {
     companyId: string,
     newPasswordHash: string
   ): Promise<CompanyEntity> {
-    const record = await this.prisma.company.update({
-      where: { id: companyId },
-      data: {
-        passwordHash: newPasswordHash,
-        mustChangePassword: false,
-        isActive: true,
-      },
+    const record = await this.prisma.$transaction(async (tx) => {
+      const company = await tx.company.findUnique({
+        where: { id: companyId },
+        select: { userId: true },
+      });
+      if (!company) {
+        throw new BadRequestError('Company not found');
+      }
+
+      await tx.user.update({
+        where: { id: company.userId },
+        data: { passwordHash: newPasswordHash },
+      });
+
+      return tx.company.update({
+        where: { id: companyId },
+        data: {
+          mustChangePassword: false,
+          isActive: true,
+        },
+        include: companyWithUserInclude,
+      });
     });
     return this.toCompanyDomain(record);
   }
@@ -279,15 +329,16 @@ export class PrismaCompanyAuthRepository implements ICompanyAuthRepository {
     });
   }
 
+  /**
+   * Unit-of-work: consume reset token, apply password/activation flags from the
+   * service, revoke sessions, and write the audit log — atomically.
+   */
   public async executeAtomicPasswordReset(
-    tokenHash: string,
-    newPasswordHash: string,
-    ip?: string,
-    ua?: string
+    input: AtomicPasswordResetInput
   ): Promise<CompanyEntity> {
     return this.prisma.$transaction(async (tx) => {
       const tokenRecord = await tx.companyPasswordResetToken.findUnique({
-        where: { tokenHash },
+        where: { tokenHash: input.tokenHash },
       });
 
       if (!tokenRecord || tokenRecord.isUsed || tokenRecord.expiresAt < new Date()) {
@@ -296,7 +347,6 @@ export class PrismaCompanyAuthRepository implements ICompanyAuthRepository {
 
       const now = new Date();
 
-      // Mark this token as consumed
       await tx.companyPasswordResetToken.update({
         where: { id: tokenRecord.id },
         data: {
@@ -305,7 +355,6 @@ export class PrismaCompanyAuthRepository implements ICompanyAuthRepository {
         },
       });
 
-      // Invalidate any other pending reset tokens for this company
       await tx.companyPasswordResetToken.updateMany({
         where: {
           companyId: tokenRecord.companyId,
@@ -316,17 +365,28 @@ export class PrismaCompanyAuthRepository implements ICompanyAuthRepository {
         },
       });
 
-      // Update company password, clear mustChangePassword flag, ensure isActive = true
+      const company = await tx.company.findUnique({
+        where: { id: tokenRecord.companyId },
+        select: { userId: true },
+      });
+      if (!company) {
+        throw new BadRequestError('Invalid or expired password reset link');
+      }
+
+      await tx.user.update({
+        where: { id: company.userId },
+        data: { passwordHash: input.newPasswordHash },
+      });
+
       const updatedCompany = await tx.company.update({
         where: { id: tokenRecord.companyId },
         data: {
-          passwordHash: newPasswordHash,
-          mustChangePassword: false,
-          isActive: true,
+          mustChangePassword: input.mustChangePassword,
+          isActive: input.isActive,
         },
+        include: companyWithUserInclude,
       });
 
-      // Global session revocation: revoke all active refresh tokens across all devices
       await tx.companyRefreshToken.updateMany({
         where: {
           companyId: tokenRecord.companyId,
@@ -337,13 +397,12 @@ export class PrismaCompanyAuthRepository implements ICompanyAuthRepository {
         },
       });
 
-      // Audit log the password reset
       await tx.companyLoginLog.create({
         data: {
           companyId: tokenRecord.companyId,
           loginMethod: CompanyLoginMethod.PASSWORD_RESET,
-          ipAddress: ip ?? null,
-          userAgent: ua ?? null,
+          ipAddress: input.ip ?? null,
+          userAgent: input.ua ?? null,
         },
       });
 

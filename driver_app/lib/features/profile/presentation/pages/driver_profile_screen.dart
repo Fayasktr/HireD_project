@@ -5,11 +5,16 @@ import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/authentication/presentation/pages/sign_in_screen.dart';
 import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
 import 'package:driver_app/features/home/presentation/providers/onboarding_status_provider.dart';
+import 'package:driver_app/features/online_status/di/online_status_injector.dart';
+import 'package:driver_app/features/online_status/presentation/controllers/online_status_controller.dart';
 import 'package:driver_app/features/profile/di/profile_injector.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
+import 'package:driver_app/features/profile/presentation/pages/bank_details_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/personal_info_screen.dart';
-import 'package:driver_app/features/profile/presentation/pages/profile_documents_screen.dart';
+import 'package:driver_app/features/profile/presentation/pages/driver_documents_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/vehicle_profile_screen.dart';
+import 'package:driver_app/features/profile/presentation/widgets/driver_online_status_chip.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_header_card.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_menu_section.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
@@ -21,20 +26,62 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Driver Profile tab — header card + account / support / logout menus.
-class DriverProfileScreen extends ConsumerWidget {
-  const DriverProfileScreen({super.key});
+/// Driver Profile tab — brand header + account / support / logout menus.
+class DriverProfileScreen extends ConsumerStatefulWidget {
+  const DriverProfileScreen({
+    super.key,
+    this.onlineStatusController,
+  });
+
+  /// Optional inject for tests; otherwise created via [OnlineStatusInjector].
+  final OnlineStatusController? onlineStatusController;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final documentsTrailing = _documentsTrailing(ref);
+  ConsumerState<DriverProfileScreen> createState() =>
+      _DriverProfileScreenState();
+}
 
+class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
+  late final OnlineStatusController _onlineStatus;
+  late final bool _ownsOnlineStatus;
+
+  @override
+  void initState() {
+    super.initState();
+    final injected = widget.onlineStatusController;
+    _ownsOnlineStatus = injected == null;
+    _onlineStatus = injected ?? OnlineStatusInjector.controller();
+    _onlineStatus.addListener(_onOnlineStatusChanged);
+    _onlineStatus.load();
+  }
+
+  @override
+  void dispose() {
+    _onlineStatus.removeListener(_onOnlineStatusChanged);
+    if (_ownsOnlineStatus) {
+      _onlineStatus.dispose();
+    }
+    super.dispose();
+  }
+
+  void _onOnlineStatusChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
       body: SafeArea(
         child: BlocBuilder<AuthUserBloc, AuthUserState>(
           builder: (context, state) {
             final driver = state.driverOrNull;
+            final accountStatus = DriverAccountStatus.fromApi(driver?.status);
+            // Onboarding /status requires an onboarding JWT. Active drivers use
+            // access-token document APIs only — never poll onboarding status.
+            final documentsTrailing = driver != null && driver.isActive
+                ? null
+                : _documentsTrailing(ref);
 
             return ListView(
               padding: const EdgeInsets.fromLTRB(
@@ -48,23 +95,22 @@ class DriverProfileScreen extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        ProfileStrings.screenTitle,
+                        ProfileStrings.brandTitle,
                         style: AppTextStyles.titleLarge(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
-                    const _OnlinePill(),
+                    DriverOnlineStatusChip(isOnline: _onlineStatus.isOnline),
                   ],
                 ),
                 const SizedBox(height: AppDimensions.space16),
                 ProfileHeaderCard(
                   driverName: state.displayName,
                   driverId: state.displayId,
-                  isActive: state.isActiveDriver,
-                  phone: driver?.phone,
-                  email: driver?.email,
+                  accountStatus: accountStatus,
+                  profileImageUrl: driver?.profileImageUrl,
                 ),
                 const SizedBox(height: AppDimensions.space20),
                 ProfileMenuSection(
@@ -80,6 +126,7 @@ class DriverProfileScreen extends ConsumerWidget {
                             builder: (_) => PersonalInfoScreen(
                               controller: ProfileInjector
                                   .createPersonalInfoController(),
+                              profileImageUrl: driver?.profileImageUrl,
                             ),
                           ),
                         );
@@ -93,7 +140,7 @@ class DriverProfileScreen extends ConsumerWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute<void>(
-                            builder: (_) => ProfileDocumentsScreen(
+                            builder: (_) => DriverDocumentsScreen(
                               controller: ProfileInjector
                                   .createProfileDocumentsController(),
                             ),
@@ -103,7 +150,7 @@ class DriverProfileScreen extends ConsumerWidget {
                     ),
                     ProfileMenuItem(
                       icon: Icons.directions_car_outlined,
-                      label: ProfileStrings.vehicleDetails,
+                      label: ProfileStrings.vehicleDetailsAndLocation,
                       onTap: () {
                         Navigator.push(
                           context,
@@ -111,6 +158,21 @@ class DriverProfileScreen extends ConsumerWidget {
                             builder: (_) => VehicleProfileScreen(
                               controller: ProfileInjector
                                   .createVehicleProfileController(),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    ProfileMenuItem(
+                      icon: Icons.account_balance_outlined,
+                      label: ProfileStrings.bankDetails,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => BankDetailsScreen(
+                              controller: ProfileInjector
+                                  .createBankDetailsController(),
                             ),
                           ),
                         );
@@ -196,34 +258,6 @@ class DriverProfileScreen extends ConsumerWidget {
           (_) => false,
         );
       },
-    );
-  }
-}
-
-class _OnlinePill extends StatelessWidget {
-  const _OnlinePill();
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AppColors.borderDefault),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.space12,
-          vertical: AppDimensions.space4,
-        ),
-        child: Text(
-          ProfileStrings.onlineBadge,
-          style: AppTextStyles.caption(
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
     );
   }
 }

@@ -16,6 +16,8 @@ HireD is a logistics and fleet-management project. The repository currently cont
 | Admin company management | `backend/src/modules/admin-company-management/` | Active and mounted |
 | B2B Company authentication & passkeys | `backend/src/modules/company-auth/` | Active and mounted |
 | B2B Company trip requests | `backend/src/modules/company-trip-requests/` | Active and mounted |
+| B2B Company vehicles | `backend/src/modules/company-vehicles/` | Active and mounted |
+| B2B Company dashboard | `backend/src/modules/company-dashboard/` | Active and mounted |
 | Driver availability | `backend/src/modules/driver-availability/` | Active and mounted |
 | Driver details | `backend/src/modules/driver-details/` | Active and mounted |
 | Driver trips | `backend/src/modules/driver-trips/` | Active and mounted; list and start endpoints |
@@ -79,6 +81,8 @@ CodeCrew/
 │   │   │   ├── driver-details/    # Personal info, vehicle, and document checklist
 │   │   │   ├── admin-company-management/ # B2B company onboarding, revenue split, Brevo email
 │   │   │   ├── company-auth/      # B2B company login, setup token, passkeys, password reset
+│   │   │   ├── company-vehicles/  # B2B company fleet vehicle registration
+│   │   │   ├── company-dashboard/ # B2B dashboard badge-count aggregation
 │   │   │   ├── driver-trips/      # Trip lifecycle, execution telemetry, OTP closure
 │   │   │   ├── driver-wallet/     # Driver earnings, wallet ledger, settlement
 │   │   │   └── auth/              # Admin and platform operations authentication
@@ -89,6 +93,8 @@ CodeCrew/
 │   │   ├── company-routes-documentation.md # Master company API & folder architecture
 │   │   ├── companies-b2b.md       # Admin company lifecycle & revenue split API
 │   │   ├── company-auth.md        # Company self-service auth & WebAuthn passkey API
+│   │   ├── company-vehicles.md    # Company fleet vehicle registration API
+│   │   ├── company-dashboard.md   # Company dashboard badge-count API
 │   │   ├── company-password-reset-frontend.md # Company password-reset frontend guide
 │   │   ├── driver-frontend-integration.md # Driver app API integration guide
 │   │   ├── driver-auth.md         # Driver authentication API
@@ -139,7 +145,8 @@ errors, `shared/middleware` handles logging/errors, `shared/database` owns Prism
 | --- | --- | --- |
 | `/api/v1/driver-auth` | `driver-auth` | OTP registration, password login, token refresh/logout, current driver profile |
 | `/api/v1/driver-onboarding` | `driver-onboarding` | Vehicle/location, document upload, submission, review status |
-| `/api/v1/companies` | `companies` | B2B Company onboarding, revenue split config, Brevo welcome email |
+| `/api/v1/admin/companies` | `companies` | B2B Company onboarding, revenue split config, Brevo welcome email |
+| `/api/v1/company/vehicles` | `company-vehicles` | B2B company fleet vehicle registration |
 | `/health` | Application | Database liveness and process health |
 
 The generic `modules/auth` directory is an architectural scaffold. Its routes are not mounted and
@@ -193,6 +200,7 @@ TWILIO_VERIFY_SERVICE_SID="your-verify-service-sid"
 
 AWS_REGION="ap-south-1"
 S3_DRIVER_DOCUMENTS_BUCKET="your-private-driver-documents-bucket"
+S3_SIGNED_URL_EXPIRES_IN=900
 ```
 
 Environment behavior to know:
@@ -205,6 +213,52 @@ Environment behavior to know:
   explicitly `/api/v1/...`; changing `API_PREFIX` alone does not change those routes.
 
 Never commit `.env`, AWS credentials, Twilio credentials, service-account JSON, or JWT secrets.
+
+### Private driver-document bucket
+
+Create `S3_DRIVER_DOCUMENTS_BUCKET` in `AWS_REGION` and keep S3 Block Public Access enabled. The
+backend IAM role needs `s3:PutObject` and `s3:GetObject` on the object prefixes
+`driver-documents/*`, `drivers/*`, `trip-start-selfies/*`, `trip-end-selfies/*`, and
+`trip-expense-receipts/*`. `HeadObject` uses the `s3:GetObject` permission. The bucket must not
+grant public reads. For a web driver client, limit bucket CORS to that app's origin with `GET` and
+`PUT` methods, the `content-type` request header, and expose `x-amz-request-id` and `x-amz-id-2`
+response headers so the app can include S3 request identifiers in a failure report. The app can
+also parse the S3 XML error body when the browser makes it available.
+
+Profile pictures use the separate `S3_DRIVER_PROFILE_BUCKET` configured in `backend/.env.example`.
+It serves the public profile-image URL, so configure its access and CORS policy separately from the
+private documents bucket. Do not make the documents bucket public.
+
+### S3 upload lifecycle
+
+All upload-URL endpoints return a fresh `objectKey`, a short-lived signed `uploadUrl`, and its
+expiry. They do not access or write to the database. The object key includes the authenticated
+driver ID and, for trip uploads, the trip ID. The signed URL restricts the direct S3 `PUT` to that
+key and requested content type.
+
+The client uploads the raw file bytes directly to S3 with the exact requested `Content-Type`. If
+the upload fails, it reports the object key, HTTP status, S3 error code, and request ID to the
+authenticated failure callback; the server logs the report without creating a pending row or
+changing upload records. The client requests a fresh signed URL and key before retrying and makes no
+completion call for the failed key. If S3 accepts the file but the client never reports success,
+the object can remain in S3 without a database record pointing to it.
+
+After a successful upload, the client sends the returned key through the relevant success endpoint.
+The API checks the key belongs to that driver and slot, reads S3 metadata with `HeadObject`,
+validates the actual content type and size, then saves the key and metadata:
+
+- Driver documents and passbooks use their `/complete` endpoints. A completed replacement gets a
+  new key; the existing document record changes only after verification succeeds.
+- A profile-picture `/complete` call updates the driver's profile image after verification.
+- Starting a trip saves the start-selfie key with the trip transition. End-selfie verification saves
+  its key only after verification. Expense submission validates and saves a receipt key with the
+  expense.
+
+The upload request does not create a `PENDING_UPLOAD` row or a pending key on the driver or trip.
+The migration removes the old pending-key columns and changes the document status default to
+`UPLOADED`. The `PENDING_UPLOAD` enum value remains for compatibility with older document rows.
+Endpoint request and response examples are in the [driver onboarding](./api/driver-onboarding.md),
+[driver details](./api/driver-details.md), and [driver trips](./api/driver-trips.md) API guides.
 
 ### 3. Install, generate Prisma, and migrate
 
@@ -275,8 +329,9 @@ active driver flow uses these tables:
 | `driver_refresh_tokens` | Hashed, revocable, single-use refresh tokens per driver session |
 | `driver_documents` | Private S3 object keys and document-review metadata |
 
-The schema also contains `users` and `refresh_tokens` for the future generic auth module. Those are
-not used by the mounted driver authentication flow.
+The schema contains the `admins` table and `refresh_tokens` for administrator authentication. Prisma
+retains the internal `User` model name for compatibility, but it maps to `admins`; these are not used
+by the mounted driver authentication flow.
 
 Driver lifecycle values are `PENDING_ONBOARDING`, `PENDING_REVIEW`, `ACTIVE`, and `SUSPENDED`.
 See [database documentation](./db/database_documentation.md) and the [ER diagram](./db/er_diagram.md)
@@ -297,7 +352,9 @@ S3, and the backend performs a metadata check before marking an upload complete.
 the S3 object key and document metadata—not public URLs or document numbers.
 
 For browser clients, the S3 bucket must allow CORS for the driver's frontend origin and permit `PUT`
-with the `Content-Type` header. This is AWS bucket configuration, not Express CORS configuration.
+with the `Content-Type` header. Expose `x-amz-request-id` and `x-amz-id-2` so JavaScript can read
+the S3 request identifiers for failure reports. This is AWS bucket configuration, not Express CORS
+configuration.
 
 ### Logging
 
@@ -321,16 +378,47 @@ changing behavior.
 
 ## CI and deployment
 
-The GitHub Actions workflow runs on pushes to `develop` and performs:
+The GitHub Actions workflow verifies pull requests and pushes targeting `develop` with separate
+self-hosted jobs for the backend, B2B portal, and admin panel. The backend job applies committed
+Prisma migrations to a temporary PostgreSQL database before running tests, lint, and build. The B2B
+job runs lint and build, while the admin job runs tests, lint, and build. Each job installs its own
+dependencies from its lockfile. Only changed areas run; workflow changes run every verification job.
 
-1. Checkout and Node 24 setup.
-2. `npm ci`, Prisma client generation, tests, and production build in `backend/`.
-3. File synchronization to the configured EC2 host.
-4. Docker Compose startup for PostgreSQL, Prisma `migrate deploy`, systemd restart, and health check.
+The Flutter driver app has a separate self-hosted verification job using Flutter 3.47 stable
+(the committed lockfile requires Dart 3.13 or newer). It copies `driver_app/.env.example` into
+an ephemeral `.env`, installs locked dependencies, runs `flutter analyze` and `flutter test`,
+and compiles a debug asset/kernel bundle. This does not produce a signed APK or IPA and does
+not require Firebase configuration or live credentials. Deployment waits for all applicable
+verification jobs to pass.
 
-The workflow requires the repository secrets `EC2_SSH_KEY` and `EC2_HOST`. It expects deployment
-environment files to already exist on the server; neither repository `.env` files nor `node_modules`
-are synchronized.
+After verification succeeds on a `develop` push, the self-hosted deployment runner synchronizes the
+release to EC2, starts Docker Compose services, generates Prisma Client, builds the backend, applies
+committed migrations with `prisma migrate deploy`, restarts systemd, and checks application health.
+Deployment does not modify server infrastructure or seed application data. Run demo seeding
+only as an explicit maintenance operation on an intended demo database. A seed failure such as
+a duplicate driver phone number must not block application restart during a normal release.
+
+Configure the `development` GitHub environment with these secrets:
+
+| Secret | Purpose |
+| --- | --- |
+| `EC2_HOST` | DNS name or IPv4 address of the deployment host |
+| `EC2_SSH_KEY` | Private key used by the deployment runner |
+| `EC2_HOST` | Pinned SSH host-key entry for strict host verification |
+
+The following repository or environment variables are optional and retain the listed defaults:
+
+| Variable | Default |
+| --- | --- |
+| `EC2_USER` | `ubuntu` |
+| `EC2_DEPLOY_PATH` | `/home/ubuntu/codecrew` |
+| `EC2_SERVICE_NAME` | `codecrew` |
+| `EC2_HEALTHCHECK_URL` | `http://127.0.0.1:3000/health` |
+
+The server must already have Node.js 24, Docker Compose, the systemd service, sufficient memory or
+swap, and the deployment directories and environment files. Repository `.env` files,
+`node_modules`, Git metadata, and CI configuration are not synchronized. Generate the pinned host
+key entry through a trusted channel; do not accept an unverified key during deployment.
 
 ## Documentation map
 

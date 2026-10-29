@@ -197,7 +197,7 @@ class _TypeOrReceiptThumb extends StatelessWidget {
           width: 40,
           height: 40,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _TypeIcon(type: type, enabled: enabled),
+          errorBuilder: (_, _, _) => _TypeIcon(type: type, enabled: enabled),
         ),
       );
     }

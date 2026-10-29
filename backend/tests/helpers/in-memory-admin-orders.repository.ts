@@ -1,0 +1,1553 @@
+/**
+ * ==============================================================================
+ * In-Memory Admin Orders Repository for Testing
+ * File: in-memory-admin-orders.repository.ts
+ *
+ * Implements IAdminOrdersRepository without any database coupling.
+ * Enables deterministic, isolated unit and integration testing.
+ * ==============================================================================
+ */
+
+import { randomUUID } from 'node:crypto';
+import {
+  AdminCompanySummaryDto,
+  AdminOrderDetailCompanyDto,
+  AdminOrderDetailTripDto,
+  AdminOrderDetailEntity,
+  AdminOrderEntity,
+  AdminTripEntity,
+  AcceptOrderRepoInput,
+  AdjustFareRepoInput,
+  CountTriageOrdersParams,
+  CreateAdminOrderRepoInput,
+  CreateTripFromOrderRepoInput,
+  DispatchCandidateDriverDto,
+  DispatchedOrderResult,
+  FindTriageOrdersParams,
+  IAdminOrdersRepository,
+  OrderAnalyticsBucketRecord,
+  OrderAnalyticsCounts,
+  OrderAnalyticsRange,
+  OrderAttemptTreeDbRecord,
+  OrderRecoveryTreeDbRecord,
+  OrderRecoveryTreeDbTripRecord,
+  RegenerateOrderOtpRepoInput,
+  RegenerateOrderOtpResult,
+  OverrideOtpLockoutRepoInput,
+  OverrideOtpLockoutResult,
+  OrderPayrollFreezeDbRecord,
+  FreezeOrderPayrollRepoInput,
+  FreezeOrderPayrollResult,
+  OrderSplitPayoutDbRecord,
+  OrderSplitPayoutTripDbRecord,
+  SplitPayoutRepoInput,
+  SplitPayoutResponseDto,
+  SplitPayoutAllocationResultItemDto,
+  OrderStatus,
+  ReassignTripRepoInput,
+  ReassignedTripDriverDto,
+  RejectOrderRepoInput,
+  SuggestedDriverDto,
+  TriageCompanySummaryDto,
+  TriageOrderEntity,
+} from '../../src/modules/admin-orders/types/admin-orders.types.js';
+
+export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
+  private companies = new Map<string, AdminCompanySummaryDto>();
+  private orders = new Map<string, AdminOrderEntity>();
+  private orderTrips = new Map<string, { status: string }>();
+  private trips = new Map<string, AdminTripEntity>();
+  private attemptTreeRecords = new Map<string, OrderAttemptTreeDbRecord>();
+  private recoveryTreeRecords = new Map<string, OrderRecoveryTreeDbRecord>();
+  private splitPayoutRecords = new Map<string, OrderSplitPayoutDbRecord>();
+
+  private drivers = new Map<string, {
+    id: string;
+    driverCode: string;
+    fullName: string;
+    phone: string;
+    status: string;
+    zone?: string | null;
+    locality?: string | null;
+    vehicleType?: string | null;
+    vehicleNumber?: string | null;
+    vehicleModel?: string | null;
+    unavailableDates?: (Date | string)[];
+    trips?: Array<{ id: string; status: string; scheduledAt: Date }>;
+  }>();
+  private detailedTrips = new Map<string, {
+    id: string;
+    code: string;
+    status: string;
+    driverId: string;
+    driverName?: string;
+    driverPhone?: string;
+    vehicleNumber?: string | null;
+    scheduledAt: Date;
+    startedAt?: Date | null;
+    completedAt?: Date | null;
+  }>();
+
+  public seedCompany(company: AdminCompanySummaryDto): void {
+    this.companies.set(company.id, company);
+  }
+
+  public seedOrder(order: AdminOrderEntity): void {
+    this.orders.set(order.id, order);
+  }
+
+  private analyticsCounts(orders: AdminOrderEntity[]): OrderAnalyticsCounts {
+    return orders.reduce<OrderAnalyticsCounts>((counts, order) => {
+      const statusStr = String(order.status);
+      if (statusStr === 'COMPLETED' || statusStr === 'DELIVERED' || statusStr === 'CLOSED') {
+        counts.completed += 1;
+      } else if (statusStr === 'REJECTED') {
+        counts.rejected += 1;
+      } else if (statusStr === 'CANCELLED') {
+        counts.cancelled += 1;
+      } else if (statusStr === 'RECEIVED') {
+        counts.pending += 1;
+      } else if (statusStr === 'ACCEPTED' || statusStr === 'ASSIGNED' || statusStr === 'DRIVER_ASSIGNED' || statusStr === 'ONGOING') {
+        counts.confirmed += 1;
+      }
+      counts.total = (counts.total ?? 0) + 1;
+      return counts;
+    }, { completed: 0, rejected: 0, cancelled: 0, pending: 0, confirmed: 0, total: 0 });
+  }
+
+  public async getOrderAnalyticsBuckets(range: OrderAnalyticsRange): Promise<OrderAnalyticsBucketRecord[]> {
+    const grouped = new Map<number, AdminOrderEntity[]>();
+    for (const order of this.orders.values()) {
+      if (order.createdAt < range.startDate || order.createdAt > range.endDate) continue;
+      if (range.companyId && order.companyId !== range.companyId) continue;
+      const date = order.createdAt;
+      let bucketTime: number;
+      if (range.timeframe === 'YEAR') {
+        bucketTime = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
+      } else if (range.timeframe === 'DAY') {
+        bucketTime = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), date.getUTCHours(), 0, 0);
+      } else {
+        bucketTime = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+      }
+      const bucketOrders = grouped.get(bucketTime) ?? [];
+      bucketOrders.push(order);
+      grouped.set(bucketTime, bucketOrders);
+    }
+    return [...grouped.entries()].map(([bucketTime, orders]) => ({ bucketTime: new Date(bucketTime), ...this.analyticsCounts(orders) }));
+  }
+
+  public async getOrderAnalyticsCounts(startDate: Date, endDate: Date, companyId?: string): Promise<OrderAnalyticsCounts> {
+    const orders = [...this.orders.values()].filter((order) => {
+      if (order.createdAt < startDate || order.createdAt > endDate) return false;
+      if (companyId && order.companyId !== companyId) return false;
+      return true;
+    });
+    return this.analyticsCounts(orders);
+  }
+
+  public assignTrip(orderId: string, status: string = 'ASSIGNED'): void {
+    this.orderTrips.set(orderId, { status });
+  }
+
+  public seedDriver(driver: {
+    id: string;
+    driverCode: string;
+    fullName: string;
+    phone: string;
+    status: string;
+    zone?: string | null;
+    locality?: string | null;
+    vehicleType?: string | null;
+    vehicleNumber?: string | null;
+    vehicleModel?: string | null;
+    unavailableDates?: (Date | string)[];
+    trips?: Array<{ id: string; status: string; scheduledAt: Date }>;
+  }): void {
+    this.drivers.set(driver.id, driver);
+  }
+
+  public seedTrip(trip: AdminTripEntity): void {
+    this.trips.set(trip.id, trip);
+  }
+
+  public seedDetailedTrip(orderId: string, trip: {
+    id: string;
+    code: string;
+    status: string;
+    driverId: string;
+    driverName?: string;
+    driverPhone?: string;
+    vehicleNumber?: string | null;
+    scheduledAt: Date;
+    startedAt?: Date | null;
+    completedAt?: Date | null;
+    notes?: string | null;
+    dropOtp?: string | null;
+  }): void {
+    this.detailedTrips.set(orderId, trip);
+    this.orderTrips.set(orderId, { status: trip.status });
+    this.trips.set(
+      trip.id,
+      new AdminTripEntity({
+        id: trip.id,
+        code: trip.code,
+        orderId,
+        driverId: trip.driverId,
+        status: trip.status,
+        scheduledAt: trip.scheduledAt,
+        notes: trip.notes ?? null,
+        closureNote: null,
+      })
+    );
+  }
+
+  public getAllOrders(): AdminOrderEntity[] {
+    return Array.from(this.orders.values());
+  }
+
+  public seedAttemptTreeRecord(record: OrderAttemptTreeDbRecord): void {
+    this.attemptTreeRecords.set(record.id, record);
+  }
+
+  public seedRecoveryTreeRecord(record: OrderRecoveryTreeDbRecord): void {
+    this.recoveryTreeRecords.set(record.id, record);
+  }
+
+  public seedOrderSplitPayout(record: OrderSplitPayoutDbRecord): void {
+    this.splitPayoutRecords.set(record.id, record);
+  }
+
+  public clear(): void {
+    this.companies.clear();
+    this.orders.clear();
+    this.orderTrips.clear();
+    this.drivers.clear();
+    this.detailedTrips.clear();
+    this.trips.clear();
+    this.attemptTreeRecords.clear();
+    this.recoveryTreeRecords.clear();
+  }
+
+  public async findCompanyById(companyId: string): Promise<AdminCompanySummaryDto | null> {
+    return this.companies.get(companyId) ?? null;
+  }
+
+  public async createOrder(data: CreateAdminOrderRepoInput): Promise<AdminOrderEntity> {
+    const id = randomUUID();
+    const order = new AdminOrderEntity({
+      id,
+      code: data.code,
+      status: data.status,
+      source: data.source,
+      companyId: data.companyId,
+      tripType: data.tripType,
+      pickupAddress: data.pickupAddress,
+      pickupLatitude: data.pickupLatitude,
+      pickupLongitude: data.pickupLongitude,
+      dropAddress: data.dropAddress,
+      dropLatitude: data.dropLatitude,
+      dropLongitude: data.dropLongitude,
+      scheduledAt: data.scheduledAt,
+      vehicleNeeded: data.vehicleNeeded,
+      automatic: data.automatic,
+      isElectric: data.isElectric,
+      contactName: data.contactName,
+      contactPhone: data.contactPhone,
+      notes: data.notes,
+      distanceKm: data.distanceKm,
+      etaMinutes: data.etaMinutes,
+      amount: data.amount,
+      fareConfirmedAt: data.fareConfirmedAt,
+      fareConfirmedBy: null,
+      fareAdjustmentNote: null,
+      deliveryOtp: data.deliveryOtp,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    this.orders.set(id, order);
+    return order;
+  }
+
+  public async existsByCode(code: string): Promise<boolean> {
+    for (const order of this.orders.values()) {
+      if (order.code === code) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Filters in-memory orders by status when supplied, or returns all statuses.
+   * - companyId, vehicleNeeded, date, search filters
+   */
+  private filterTriageOrders(params: CountTriageOrdersParams): TriageOrderEntity[] {
+    const allOrders = Array.from(this.orders.values());
+
+    const filtered = allOrders.filter((order) => {
+      // 1. Status filter
+      if (params.status && params.status !== 'ALL_TRIAGE' && order.status !== params.status) {
+        return false;
+      }
+
+      // 3. CompanyId filter
+      if (params.companyId && order.companyId !== params.companyId) {
+        return false;
+      }
+
+      // 4. VehicleNeeded filter (case-insensitive substring)
+      if (
+        params.vehicleNeeded &&
+        !order.vehicleNeeded.toLowerCase().includes(params.vehicleNeeded.toLowerCase())
+      ) {
+        return false;
+      }
+
+      // 5. Date filter (scheduledAt on YYYY-MM-DD UTC)
+      if (params.date) {
+        const start = new Date(`${params.date}T00:00:00.000Z`).getTime();
+        const end = new Date(`${params.date}T23:59:59.999Z`).getTime();
+        const scheduledTime = order.scheduledAt.getTime();
+        if (scheduledTime < start || scheduledTime > end) {
+          return false;
+        }
+      }
+
+      // 6. Search filter (code, contactName, pickupAddress, dropAddress, companyName)
+      if (params.search && params.search.trim().length > 0) {
+        const term = params.search.trim().toLowerCase();
+        const company = this.companies.get(order.companyId);
+        const matchesCode = order.code.toLowerCase().includes(term);
+        const matchesContact = order.contactName.toLowerCase().includes(term);
+        const matchesPickup = order.pickupAddress.toLowerCase().includes(term);
+        const matchesDrop = order.dropAddress.toLowerCase().includes(term);
+        const matchesCompany = company?.companyName.toLowerCase().includes(term) ?? false;
+
+        if (!matchesCode && !matchesContact && !matchesPickup && !matchesDrop && !matchesCompany) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+
+    return filtered.map((order) => {
+      if (order instanceof TriageOrderEntity && order.company) {
+        return order;
+      }
+      const rawCompany = this.companies.get(order.companyId);
+      const companySummary: TriageCompanySummaryDto | null = rawCompany
+        ? {
+            id: rawCompany.id,
+            companyName: rawCompany.companyName,
+            contactPerson: rawCompany.contactPerson,
+            contactPhone: rawCompany.contactPhone,
+          }
+        : null;
+
+      const detailedTrip = this.detailedTrips.get(order.id);
+      const basicTrip = this.orderTrips.get(order.id);
+      const tripId = detailedTrip?.id ?? basicTrip?.id ?? null;
+      const tripCode = detailedTrip?.code ?? basicTrip?.code ?? null;
+      const tripStatus = detailedTrip?.status ?? basicTrip?.status ?? null;
+      const driverId = detailedTrip?.driverId ?? basicTrip?.driverId ?? null;
+      const driverName = detailedTrip?.driverName ?? basicTrip?.driverName ?? null;
+      const driverPhone = detailedTrip?.driverPhone ?? null;
+
+      const tripSummary = tripId && tripCode && tripStatus && driverId
+        ? {
+            id: tripId,
+            code: tripCode,
+            status: tripStatus,
+            driverId,
+            driverName,
+            driverPhone,
+          }
+        : null;
+
+      return new TriageOrderEntity({
+        id: order.id,
+        code: order.code,
+        status: order.status,
+        source: order.source,
+        companyId: order.companyId,
+        company: companySummary,
+        vehicle: order.vehicle,
+        tripType: order.tripType,
+        pickupAddress: order.pickupAddress,
+        pickupLatitude: order.pickupLatitude,
+        pickupLongitude: order.pickupLongitude,
+        dropAddress: order.dropAddress,
+        dropLatitude: order.dropLatitude,
+        dropLongitude: order.dropLongitude,
+        scheduledAt: order.scheduledAt,
+        vehicleNeeded: order.vehicleNeeded,
+        automatic: order.automatic,
+        isElectric: order.isElectric,
+        contactName: order.contactName,
+        contactPhone: order.contactPhone,
+        notes: order.notes,
+        distanceKm: order.distanceKm,
+        etaMinutes: order.etaMinutes,
+        amount: order.amount,
+        fareConfirmedAt: order.fareConfirmedAt,
+        fareConfirmedBy: order.fareConfirmedBy,
+        fareAdjustmentNote: order.fareAdjustmentNote,
+        deliveryOtp: order.deliveryOtp,
+        createdAt: order.createdAt,
+        updatedAt: order.updatedAt,
+        tripId,
+        trip: tripSummary,
+        driverId,
+        driverName,
+        driverPhone,
+      });
+    });
+  }
+
+  public async findTriageOrders(params: FindTriageOrdersParams): Promise<TriageOrderEntity[]> {
+    const matched = this.filterTriageOrders(params);
+
+    const sortOrder = params.sort ?? 'desc';
+    matched.sort((a, b) => {
+      const diff = a.createdAt.getTime() - b.createdAt.getTime();
+      return sortOrder === 'asc' ? diff : -diff;
+    });
+
+    return matched.slice(params.skip, params.skip + params.take);
+  }
+
+  public async countTriageOrders(params: CountTriageOrdersParams): Promise<number> {
+    const matched = this.filterTriageOrders(params);
+    return matched.length;
+  }
+
+  public async findOrderDetailsById(orderId: string): Promise<AdminOrderDetailEntity | null> {
+    const order = this.orders.get(orderId);
+    if (!order) {
+      return null;
+    }
+
+    const company = this.companies.get(order.companyId);
+    const companyDto: AdminOrderDetailCompanyDto | null = company
+      ? {
+          id: company.id,
+          companyName: company.companyName,
+          contactPerson: company.contactPerson,
+          contactPhone: company.contactPhone,
+          contactEmail: company.contactEmail,
+        }
+      : null;
+
+    const detailedTrip = this.detailedTrips.get(orderId);
+    const basicTrip = this.orderTrips.get(orderId);
+    const tripDto: AdminOrderDetailTripDto | null = detailedTrip
+      ? {
+          id: detailedTrip.id,
+          code: detailedTrip.code,
+          status: detailedTrip.status,
+          driverId: detailedTrip.driverId,
+          driverName: detailedTrip.driverName ?? '',
+          driverPhone: detailedTrip.driverPhone ?? '',
+          vehicleNumber: detailedTrip.vehicleNumber ?? null,
+          scheduledAt: detailedTrip.scheduledAt.toISOString(),
+          startedAt: detailedTrip.startedAt ? detailedTrip.startedAt.toISOString() : null,
+          completedAt: detailedTrip.completedAt ? detailedTrip.completedAt.toISOString() : null,
+          notes: detailedTrip.notes ?? null,
+          dropOtp: detailedTrip.dropOtp ?? null,
+        }
+      : basicTrip
+      ? {
+          id: randomUUID(),
+          code: 'TRP-AUTOGEN',
+          status: basicTrip.status,
+          driverId: randomUUID(),
+          driverName: 'Assigned Driver',
+          driverPhone: '+919999999999',
+          vehicleNumber: null,
+          scheduledAt: new Date().toISOString(),
+          startedAt: null,
+          completedAt: null,
+        }
+      : null;
+
+    if (order instanceof AdminOrderDetailEntity) {
+      return new AdminOrderDetailEntity({
+        id: order.id,
+        code: order.code,
+        status: order.status,
+        source: order.source,
+        companyId: order.companyId,
+        tripType: order.tripType,
+        pickupAddress: order.pickupAddress,
+        pickupLatitude: order.pickupLatitude,
+        pickupLongitude: order.pickupLongitude,
+        dropAddress: order.dropAddress,
+        dropLatitude: order.dropLatitude,
+        dropLongitude: order.dropLongitude,
+        scheduledAt: order.scheduledAt,
+        vehicleNeeded: order.vehicleNeeded,
+        automatic: order.automatic,
+        isElectric: order.isElectric,
+        contactName: order.contactName,
+        contactPhone: order.contactPhone,
+        notes: order.notes,
+        distanceKm: order.distanceKm,
+        etaMinutes: order.etaMinutes,
+        amount: order.amount,
+        fareConfirmedAt: order.fareConfirmedAt,
+        fareConfirmedBy: order.fareConfirmedBy,
+        fareAdjustmentNote: order.fareAdjustmentNote,
+        deliveryOtp: order.deliveryOtp,
+        createdAt: order.createdAt,
+        updatedAt: order.updatedAt,
+        company: order.company ?? companyDto,
+        vehicle: order.vehicle,
+        trip: order.trip ?? tripDto,
+        cancellationFee: order.cancellationFee,
+        cancellationReason: order.cancellationReason,
+        cancelledAt: order.cancelledAt,
+        cancelledBy: order.cancelledBy,
+        rejectionReason: order.rejectionReason,
+        rejectionNotedAt: order.rejectionNotedAt,
+      });
+    }
+
+    return new AdminOrderDetailEntity({
+      id: order.id,
+      code: order.code,
+      status: order.status,
+      source: order.source,
+      companyId: order.companyId,
+      tripType: order.tripType,
+      pickupAddress: order.pickupAddress,
+      pickupLatitude: order.pickupLatitude,
+      pickupLongitude: order.pickupLongitude,
+      dropAddress: order.dropAddress,
+      dropLatitude: order.dropLatitude,
+      dropLongitude: order.dropLongitude,
+      scheduledAt: order.scheduledAt,
+      vehicleNeeded: order.vehicleNeeded,
+      automatic: order.automatic,
+      isElectric: order.isElectric,
+      contactName: order.contactName,
+      contactPhone: order.contactPhone,
+      notes: order.notes,
+      distanceKm: order.distanceKm,
+      etaMinutes: order.etaMinutes,
+      amount: order.amount,
+      fareConfirmedAt: order.fareConfirmedAt,
+      fareConfirmedBy: order.fareConfirmedBy,
+      fareAdjustmentNote: order.fareAdjustmentNote,
+      deliveryOtp: order.deliveryOtp,
+      createdAt: order.createdAt,
+      updatedAt: order.updatedAt,
+      company: companyDto,
+      trip: tripDto,
+      rejectionReason: order.rejectionReason,
+      rejectionNotedAt: order.rejectionNotedAt,
+    });
+  }
+
+  public async findOrderById(orderId: string): Promise<AdminOrderEntity | null> {
+    return this.orders.get(orderId) ?? null;
+  }
+
+  public async acceptOrder(orderId: string, data: AcceptOrderRepoInput): Promise<AdminOrderEntity> {
+    const existing = this.orders.get(orderId);
+    if (!existing) {
+      throw new Error(`Order ${orderId} not found in in-memory repository`);
+    }
+
+    const updated = new AdminOrderEntity({
+      id: existing.id,
+      code: existing.code,
+      status: data.status,
+      source: existing.source,
+      companyId: existing.companyId,
+      tripType: existing.tripType,
+      pickupAddress: existing.pickupAddress,
+      pickupLatitude: existing.pickupLatitude,
+      pickupLongitude: existing.pickupLongitude,
+      dropAddress: existing.dropAddress,
+      dropLatitude: existing.dropLatitude,
+      dropLongitude: existing.dropLongitude,
+      scheduledAt: existing.scheduledAt,
+      vehicleNeeded: existing.vehicleNeeded,
+      automatic: existing.automatic,
+      isElectric: existing.isElectric,
+      contactName: existing.contactName,
+      contactPhone: existing.contactPhone,
+      notes: existing.notes,
+      distanceKm: existing.distanceKm,
+      etaMinutes: existing.etaMinutes,
+      amount: data.amount,
+      fareConfirmedAt: data.fareConfirmedAt,
+      fareConfirmedBy: existing.fareConfirmedBy,
+      fareAdjustmentNote: data.fareAdjustmentNote,
+      deliveryOtp: data.deliveryOtp,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+      rejectionReason: existing.rejectionReason,
+      rejectionNotedAt: existing.rejectionNotedAt,
+    });
+
+    this.orders.set(orderId, updated);
+    return updated;
+  }
+
+  public async rejectOrder(orderId: string, data: RejectOrderRepoInput): Promise<AdminOrderEntity> {
+    const existing = this.orders.get(orderId);
+    if (!existing) {
+      throw new Error(`Order ${orderId} not found in in-memory repository`);
+    }
+
+    const updated = new AdminOrderEntity({
+      id: existing.id,
+      code: existing.code,
+      status: data.status,
+      source: existing.source,
+      companyId: existing.companyId,
+      tripType: existing.tripType,
+      pickupAddress: existing.pickupAddress,
+      pickupLatitude: existing.pickupLatitude,
+      pickupLongitude: existing.pickupLongitude,
+      dropAddress: existing.dropAddress,
+      dropLatitude: existing.dropLatitude,
+      dropLongitude: existing.dropLongitude,
+      scheduledAt: existing.scheduledAt,
+      vehicleNeeded: existing.vehicleNeeded,
+      automatic: existing.automatic,
+      isElectric: existing.isElectric,
+      contactName: existing.contactName,
+      contactPhone: existing.contactPhone,
+      notes: existing.notes,
+      distanceKm: existing.distanceKm,
+      etaMinutes: existing.etaMinutes,
+      amount: existing.amount,
+      fareConfirmedAt: existing.fareConfirmedAt,
+      fareConfirmedBy: existing.fareConfirmedBy,
+      fareAdjustmentNote: existing.fareAdjustmentNote,
+      deliveryOtp: existing.deliveryOtp,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+      rejectionReason: data.rejectionReason,
+      rejectionNotedAt: data.rejectionNotedAt,
+    });
+
+    this.orders.set(orderId, updated);
+    return updated;
+  }
+
+  public async adjustFare(orderId: string, data: AdjustFareRepoInput): Promise<AdminOrderEntity> {
+    const existing = this.orders.get(orderId);
+    if (!existing) {
+      throw new Error(`Order ${orderId} not found in in-memory repository`);
+    }
+
+    const updated = new AdminOrderEntity({
+      id: existing.id,
+      code: existing.code,
+      status: existing.status,
+      source: existing.source,
+      companyId: existing.companyId,
+      tripType: existing.tripType,
+      pickupAddress: existing.pickupAddress,
+      pickupLatitude: existing.pickupLatitude,
+      pickupLongitude: existing.pickupLongitude,
+      dropAddress: existing.dropAddress,
+      dropLatitude: existing.dropLatitude,
+      dropLongitude: existing.dropLongitude,
+      scheduledAt: existing.scheduledAt,
+      vehicleNeeded: existing.vehicleNeeded,
+      automatic: existing.automatic,
+      isElectric: existing.isElectric,
+      contactName: existing.contactName,
+      contactPhone: existing.contactPhone,
+      notes: existing.notes,
+      distanceKm: existing.distanceKm,
+      etaMinutes: existing.etaMinutes,
+      amount: data.amount,
+      fareConfirmedAt: data.fareConfirmedAt,
+      fareConfirmedBy: existing.fareConfirmedBy,
+      fareAdjustmentNote: data.fareAdjustmentNote,
+      deliveryOtp: existing.deliveryOtp,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+      rejectionReason: existing.rejectionReason,
+      rejectionNotedAt: existing.rejectionNotedAt,
+    });
+
+    this.orders.set(orderId, updated);
+    return updated;
+  }
+
+  public async findMatchingDriversForOrder(params: {
+    vehicleNeeded: string;
+    scheduledAt: Date | null;
+    pickupLatitude?: number | null;
+    pickupLongitude?: number | null;
+  }): Promise<SuggestedDriverDto[]> {
+    const allDrivers = Array.from(this.drivers.values());
+    const orderScheduledAt = params.scheduledAt;
+    const orderDateStr = orderScheduledAt ? orderScheduledAt.toISOString().slice(0, 10) : null;
+    const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
+
+    const matchedDrivers: SuggestedDriverDto[] = [];
+
+    for (const driver of allDrivers) {
+      if (driver.status !== 'ACTIVE') {
+        continue;
+      }
+
+      // 1. Vehicle matching
+      const driverVehicle = (driver.vehicleType || '').trim().toLowerCase();
+      const orderVehicle = (params.vehicleNeeded || '').trim().toLowerCase();
+      const vehicleMatches =
+        driverVehicle.length > 0 &&
+        orderVehicle.length > 0 &&
+        (driverVehicle.includes(orderVehicle) || orderVehicle.includes(driverVehicle));
+
+      if (!vehicleMatches) {
+        continue;
+      }
+
+      // 2. Availability check
+      if (orderDateStr && driver.unavailableDates && driver.unavailableDates.length > 0) {
+        const isUnavailable = driver.unavailableDates.some((item) => {
+          const dStr =
+            item instanceof Date
+              ? item.toISOString().slice(0, 10)
+              : typeof item === 'string'
+              ? item.slice(0, 10)
+              : (item as any).unavailableDate instanceof Date
+              ? (item as any).unavailableDate.toISOString().slice(0, 10)
+              : String((item as any).unavailableDate).slice(0, 10);
+          return dStr === orderDateStr;
+        });
+        if (isUnavailable) {
+          continue;
+        }
+      }
+
+      // 3. Conflict check
+      const driverTrips = driver.trips || [];
+      const activeTrips = driverTrips.filter(
+        (t) => t.status === 'ASSIGNED' || t.status === 'ONGOING'
+      );
+
+      if (orderScheduledAt && activeTrips.length > 0) {
+        const orderMs = orderScheduledAt.getTime();
+        const hasConflict = activeTrips.some((trip) => {
+          const diffMs = Math.abs(trip.scheduledAt.getTime() - orderMs);
+          return diffMs <= THREE_HOURS_MS;
+        });
+        if (hasConflict) {
+          continue;
+        }
+      }
+
+      matchedDrivers.push({
+        id: driver.id,
+        driverCode: driver.driverCode,
+        fullName: driver.fullName,
+        phone: driver.phone,
+        zone: driver.zone ?? null,
+        locality: driver.locality ?? null,
+        vehicleType: driver.vehicleType ?? null,
+        vehicleNumber: driver.vehicleNumber ?? null,
+        vehicleModel: driver.vehicleModel ?? null,
+        activeTripsCount: activeTrips.length,
+      });
+    }
+
+    matchedDrivers.sort((a, b) => {
+      if (a.activeTripsCount !== b.activeTripsCount) {
+        return a.activeTripsCount - b.activeTripsCount;
+      }
+      return a.fullName.localeCompare(b.fullName);
+    });
+
+    return matchedDrivers;
+  }
+
+  public async findDriverForDispatch(driverId: string): Promise<DispatchCandidateDriverDto | null> {
+    const driver = this.drivers.get(driverId);
+    if (!driver) {
+      return null;
+    }
+
+    const unavail = (driver.unavailableDates || []).map((item) => ({
+      unavailableDate:
+        item instanceof Date
+          ? item
+          : typeof item === 'string'
+          ? item
+          : (item as any).unavailableDate instanceof Date
+          ? (item as any).unavailableDate
+          : String((item as any).unavailableDate),
+    }));
+
+    const trips = (driver.trips || []).filter(
+      (t) => t.status === 'ASSIGNED' || t.status === 'ONGOING'
+    );
+
+    return {
+      id: driver.id,
+      driverCode: driver.driverCode,
+      fullName: driver.fullName,
+      phone: driver.phone,
+      vehicleNumber: driver.vehicleNumber ?? null,
+      status: driver.status,
+      unavailableDates: unavail,
+      activeTrips: trips,
+    };
+  }
+
+  public async atomicDispatchOrder(
+    orderId: string,
+    input: CreateTripFromOrderRepoInput
+  ): Promise<DispatchedOrderResult> {
+    const existing = this.orders.get(orderId);
+    if (!existing) {
+      throw new Error(`Order ${orderId} not found in in-memory repository`);
+    }
+
+    const tripId = randomUUID();
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const dateStr = `${yyyy}${mm}${dd}`;
+    const tripCode = `TRP-${dateStr}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    // Match Prisma atomicDispatch: trip.dropOtp / order OTP come from service input (may be padStart'd)
+    const deliveryOtp = input.deliveryOtp;
+    const scheduledAt = input.updateOrderScheduledAt ? input.scheduledAt : existing.scheduledAt;
+
+    // Update order with deliveryOtp and scheduledAt if needed
+    const updatedOrder = new AdminOrderEntity({
+      id: existing.id,
+      code: existing.code,
+      status: OrderStatus.ASSIGNED,
+      source: existing.source,
+      companyId: existing.companyId,
+      tripType: existing.tripType,
+      pickupAddress: existing.pickupAddress,
+      pickupLatitude: existing.pickupLatitude,
+      pickupLongitude: existing.pickupLongitude,
+      dropAddress: existing.dropAddress,
+      dropLatitude: existing.dropLatitude,
+      dropLongitude: existing.dropLongitude,
+      scheduledAt,
+      vehicleNeeded: existing.vehicleNeeded,
+      automatic: existing.automatic,
+      isElectric: existing.isElectric,
+      contactName: existing.contactName,
+      contactPhone: existing.contactPhone,
+      notes: existing.notes,
+      distanceKm: existing.distanceKm,
+      etaMinutes: existing.etaMinutes,
+      amount: existing.amount,
+      fareConfirmedAt: existing.fareConfirmedAt,
+      fareConfirmedBy: existing.fareConfirmedBy,
+      fareAdjustmentNote: existing.fareAdjustmentNote,
+      deliveryOtp,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+      rejectionReason: existing.rejectionReason,
+      rejectionNotedAt: existing.rejectionNotedAt,
+    });
+
+    this.orders.set(orderId, updatedOrder);
+
+    // Register trip in orderTrips, detailedTrips, and trips
+    this.orderTrips.set(orderId, { status: 'ASSIGNED' });
+    this.detailedTrips.set(orderId, {
+      id: tripId,
+      code: tripCode,
+      status: 'ASSIGNED',
+      driverId: input.driverId,
+      driverName: input.driverName,
+      driverPhone: input.driverPhone,
+      vehicleNumber: input.vehicleNumber,
+      scheduledAt: input.scheduledAt,
+      startedAt: null,
+      completedAt: null,
+    });
+    this.trips.set(
+      tripId,
+      new AdminTripEntity({
+        id: tripId,
+        code: tripCode,
+        orderId,
+        driverId: input.driverId,
+        status: 'ASSIGNED',
+        scheduledAt: input.scheduledAt,
+        notes: null,
+        closureNote: null,
+      })
+    );
+
+    // Also update driver's active trips in this.drivers if present
+    const driver = this.drivers.get(input.driverId);
+    if (driver) {
+      if (!driver.trips) {
+        driver.trips = [];
+      }
+      driver.trips.push({
+        id: tripId,
+        status: 'ASSIGNED',
+        scheduledAt: input.scheduledAt,
+      });
+    }
+
+    return {
+      order: updatedOrder,
+      trip: {
+        id: tripId,
+        code: tripCode,
+        status: 'ASSIGNED',
+        driverId: input.driverId,
+        driverName: input.driverName,
+        driverPhone: input.driverPhone,
+        vehicleNumber: input.vehicleNumber,
+        scheduledAt: input.scheduledAt.toISOString(),
+        dropOtp: deliveryOtp,
+      },
+    };
+  }
+
+  public async findTripById(tripId: string): Promise<AdminTripEntity | null> {
+    if (tripId === 'trp-current') {
+      const assigned = Array.from(this.trips.values()).filter((t) => t.status === 'ASSIGNED');
+      return assigned[assigned.length - 1] ?? null;
+    }
+    return this.trips.get(tripId) ?? null;
+  }
+
+  public async reassignTripDriver(
+    tripId: string,
+    input: ReassignTripRepoInput
+  ): Promise<{ trip: AdminTripEntity; newDriver: ReassignedTripDriverDto }> {
+    let targetTripId = tripId;
+    if (tripId === 'trp-current') {
+      const assigned = Array.from(this.trips.values()).filter((t) => t.status === 'ASSIGNED');
+      const latest = assigned[assigned.length - 1];
+      if (!latest) {
+        throw new Error('Trip trp-current not found in in-memory repository');
+      }
+      targetTripId = latest.id;
+    }
+
+    const existing = this.trips.get(targetTripId);
+    if (!existing) {
+      throw new Error(`Trip ${targetTripId} not found in in-memory repository`);
+    }
+
+    const driver = this.drivers.get(input.newDriverId);
+    if (!driver) {
+      throw new Error(`Driver ${input.newDriverId} not found in in-memory repository`);
+    }
+
+    const combinedNotes = existing.notes
+      ? `${existing.notes}\n${input.auditNote}`
+      : input.auditNote;
+
+    const updatedTrip = new AdminTripEntity({
+      id: existing.id,
+      code: existing.code,
+      orderId: existing.orderId,
+      driverId: input.newDriverId,
+      status: existing.status,
+      scheduledAt: existing.scheduledAt,
+      notes: combinedNotes,
+      closureNote: existing.closureNote,
+    });
+
+    this.trips.set(targetTripId, updatedTrip);
+
+    // Also update detailedTrips if it exists
+    for (const [orderId, detailed] of this.detailedTrips.entries()) {
+      if (detailed.id === targetTripId) {
+        this.detailedTrips.set(orderId, {
+          ...detailed,
+          driverId: input.newDriverId,
+          driverName: driver.fullName,
+          driverPhone: driver.phone,
+          vehicleNumber: driver.vehicleNumber,
+        });
+      }
+    }
+
+    // Also update driver trips in this.drivers
+    const oldDriver = this.drivers.get(existing.driverId);
+    if (oldDriver && oldDriver.trips) {
+      oldDriver.trips = oldDriver.trips.filter((t) => t.id !== tripId);
+    }
+
+    if (driver.trips) {
+      driver.trips.push({
+        id: tripId,
+        status: existing.status,
+        scheduledAt: existing.scheduledAt,
+      });
+    } else {
+      driver.trips = [
+        {
+          id: tripId,
+          status: existing.status,
+          scheduledAt: existing.scheduledAt,
+        },
+      ];
+    }
+
+    return {
+      trip: updatedTrip,
+      newDriver: {
+        id: driver.id,
+        driverCode: driver.driverCode,
+        fullName: driver.fullName,
+        phone: driver.phone,
+        vehicleNumber: driver.vehicleNumber ?? null,
+      },
+    };
+  }
+
+  /**
+   * Retrieves order attempt tree from seeded records or reconstructs from order/trip data (ADM-022 / US-052)
+   */
+  public async findOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeDbRecord | null> {
+    if (this.attemptTreeRecords.has(orderId)) {
+      return this.attemptTreeRecords.get(orderId)!;
+    }
+
+    const order = this.orders.get(orderId);
+    if (!order) {
+      return null;
+    }
+
+    const company = this.companies.get(order.companyId);
+    let tripRecord: OrderAttemptTreeDbRecord['trip'] = null;
+
+    // Search for a trip belonging to this order
+    for (const trip of this.trips.values()) {
+      if (trip.orderId === orderId) {
+        const driver = this.drivers.get(trip.driverId);
+        tripRecord = {
+          id: trip.id,
+          code: trip.code,
+          status: trip.status,
+          driverId: trip.driverId,
+          driver: {
+            id: trip.driverId,
+            driverCode: driver?.driverCode ?? 'DRV-UNKNOWN',
+            fullName: driver?.fullName ?? 'Unknown Driver',
+            phone: driver?.phone ?? '',
+            vehicleNumber: driver?.vehicleNumber ?? null,
+          },
+          scheduledAt: trip.scheduledAt,
+          notes: trip.notes,
+          closureNote: trip.closureNote,
+          concerns: [],
+        };
+        break;
+      }
+    }
+
+    return {
+      id: order.id,
+      code: order.code,
+      status: order.status,
+      createdAt: order.createdAt,
+      scheduledAt: order.scheduledAt,
+      pickupAddress: order.pickupAddress,
+      dropAddress: order.dropAddress,
+      pickupLatitude: order.pickupLatitude,
+      pickupLongitude: order.pickupLongitude,
+      dropLatitude: order.dropLatitude,
+      dropLongitude: order.dropLongitude,
+      company: company
+        ? {
+            id: company.id,
+            companyName: company.companyName,
+          }
+        : null,
+      trip: tripRecord,
+    };
+  }
+
+  public async findOrderRecoveryTree(orderId: string): Promise<OrderRecoveryTreeDbRecord | null> {
+    if (this.recoveryTreeRecords.has(orderId)) {
+      return this.recoveryTreeRecords.get(orderId)!;
+    }
+
+    const order = this.orders.get(orderId);
+    if (!order) {
+      return null;
+    }
+
+    const company = this.companies.get(order.companyId);
+    let rootTripRecord: OrderRecoveryTreeDbTripRecord | null = null;
+
+    // Search for root trip belonging to this order
+    for (const trip of this.trips.values()) {
+      if (trip.orderId === orderId) {
+        const driver = this.drivers.get(trip.driverId);
+        rootTripRecord = {
+          id: trip.id,
+          code: trip.code,
+          status: trip.status,
+          outcome: null,
+          driverId: trip.driverId,
+          parentTripId: null,
+          scheduledAt: trip.scheduledAt,
+          startedAt: trip.startedAt ?? null,
+          completedAt: null,
+          endedAt: trip.endedAt ?? null,
+          startLatitude: null,
+          startLongitude: null,
+          endLatitude: null,
+          endLongitude: null,
+          strandedLatitude: null,
+          strandedLongitude: null,
+          requiresRescueDriver: false,
+          interruptionReason: null,
+          interruptedAt: null,
+          dispositionCode: null,
+          cargoStatus: null,
+          notes: trip.notes,
+          closureNote: trip.closureNote,
+          driver: {
+            id: trip.driverId,
+            driverCode: driver?.driverCode ?? 'DRV-UNKNOWN',
+            fullName: driver?.fullName ?? 'Unknown Driver',
+            phone: driver?.phone ?? '',
+            vehicleNumber: driver?.vehicleNumber ?? null,
+          },
+          concerns: [],
+        };
+        break;
+      }
+    }
+
+    return {
+      id: order.id,
+      code: order.code,
+      status: order.status,
+      createdAt: order.createdAt,
+      scheduledAt: order.scheduledAt,
+      pickupAddress: order.pickupAddress,
+      dropAddress: order.dropAddress,
+      pickupLatitude: order.pickupLatitude,
+      pickupLongitude: order.pickupLongitude,
+      dropLatitude: order.dropLatitude,
+      dropLongitude: order.dropLongitude,
+      company: company
+        ? {
+            id: company.id,
+            companyName: company.companyName,
+          }
+        : null,
+      vehicle: null,
+      rootTrip: rootTripRecord,
+      allTrips: rootTripRecord ? [rootTripRecord] : [],
+    };
+  }
+
+  public async regenerateOrderOtp(
+    orderId: string,
+    input: RegenerateOrderOtpRepoInput
+  ): Promise<RegenerateOrderOtpResult> {
+    const existing = this.orders.get(orderId);
+    if (!existing) {
+      throw new Error(`Order ${orderId} not found in in-memory repository`);
+    }
+
+    const updated = new AdminOrderEntity({
+      id: existing.id,
+      code: existing.code,
+      status: existing.status,
+      source: existing.source,
+      companyId: existing.companyId,
+      tripType: existing.tripType,
+      pickupAddress: existing.pickupAddress,
+      pickupLatitude: existing.pickupLatitude,
+      pickupLongitude: existing.pickupLongitude,
+      dropAddress: existing.dropAddress,
+      dropLatitude: existing.dropLatitude,
+      dropLongitude: existing.dropLongitude,
+      scheduledAt: existing.scheduledAt,
+      vehicleNeeded: existing.vehicleNeeded,
+      automatic: existing.automatic,
+      isElectric: existing.isElectric,
+      contactName: existing.contactName,
+      contactPhone: existing.contactPhone,
+      notes: existing.notes,
+      distanceKm: existing.distanceKm,
+      etaMinutes: existing.etaMinutes,
+      amount: existing.amount,
+      fareConfirmedAt: existing.fareConfirmedAt,
+      fareConfirmedBy: existing.fareConfirmedBy,
+      fareAdjustmentNote: existing.fareAdjustmentNote,
+      deliveryOtp: input.newOtp,
+      createdAt: existing.createdAt,
+      updatedAt: input.regeneratedAt,
+      rejectionReason: existing.rejectionReason,
+      rejectionNotedAt: existing.rejectionNotedAt,
+    });
+    this.orders.set(orderId, updated);
+
+    let tripId: string | null = null;
+    let tripCode: string | null = null;
+
+    // Check detailedTrips
+    const detailedTrip = this.detailedTrips.get(orderId);
+    if (detailedTrip) {
+      tripId = detailedTrip.id;
+      tripCode = detailedTrip.code;
+      const currentNotes = detailedTrip.notes ? `${detailedTrip.notes}\n` : '';
+      const combinedNotes = `${currentNotes}${input.auditEntry}`.slice(0, 2000);
+      detailedTrip.notes = combinedNotes;
+      detailedTrip.dropOtp = input.newOtp;
+      this.detailedTrips.set(orderId, detailedTrip);
+    }
+
+    // Check trips
+    for (const trip of this.trips.values()) {
+      if (trip.orderId === orderId) {
+        tripId = trip.id;
+        tripCode = trip.code;
+        const currentNotes = trip.notes ? `${trip.notes}\n` : '';
+        const combinedNotes = `${currentNotes}${input.auditEntry}`.slice(0, 2000);
+        this.trips.set(
+          trip.id,
+          new AdminTripEntity({
+            id: trip.id,
+            code: trip.code,
+            orderId: trip.orderId,
+            driverId: trip.driverId,
+            status: trip.status,
+            scheduledAt: trip.scheduledAt,
+            startedAt: trip.startedAt,
+            endedAt: trip.endedAt,
+            notes: combinedNotes,
+            closureNote: trip.closureNote,
+          })
+        );
+        break;
+      }
+    }
+
+    return {
+      orderId: updated.id,
+      orderCode: updated.code,
+      deliveryOtp: input.newOtp,
+      previousOtpInvalidated: true,
+      regeneratedAt: input.regeneratedAt.toISOString(),
+      regeneratedBy: input.adminId,
+      reason: input.reason,
+      tripId,
+      tripCode,
+    };
+  }
+
+  public async overrideOtpLockout(
+    orderId: string,
+    input: OverrideOtpLockoutRepoInput
+  ): Promise<OverrideOtpLockoutResult> {
+    const existing = this.orders.get(orderId);
+    if (!existing) {
+      throw new Error(`Order ${orderId} not found in in-memory repository`);
+    }
+
+    let tripId: string | null = null;
+    let tripCode: string | null = null;
+
+    const detailedTrip = this.detailedTrips.get(orderId);
+    if (detailedTrip) {
+      tripId = detailedTrip.id;
+      tripCode = detailedTrip.code;
+      const currentNotes = detailedTrip.notes ? `${detailedTrip.notes}\n` : '';
+      const combinedNotes = `${currentNotes}${input.auditEntry}`.slice(0, 2000);
+      detailedTrip.notes = combinedNotes;
+      this.detailedTrips.set(orderId, detailedTrip);
+    }
+
+    for (const trip of this.trips.values()) {
+      if (trip.orderId === orderId) {
+        tripId = trip.id;
+        tripCode = trip.code;
+        const currentNotes = trip.notes ? `${trip.notes}\n` : '';
+        const combinedNotes = `${currentNotes}${input.auditEntry}`.slice(0, 2000);
+        this.trips.set(
+          trip.id,
+          new AdminTripEntity({
+            id: trip.id,
+            code: trip.code,
+            orderId: trip.orderId,
+            driverId: trip.driverId,
+            status: trip.status,
+            scheduledAt: trip.scheduledAt,
+            startedAt: trip.startedAt,
+            endedAt: trip.endedAt,
+            notes: combinedNotes,
+            closureNote: trip.closureNote,
+          })
+        );
+        break;
+      }
+    }
+
+    return {
+      orderId: existing.id,
+      orderCode: existing.code,
+      lockoutOverridden: true,
+      telephoneVerified: true,
+      receiverPhone: input.receiverPhone,
+      ticketReference: input.ticketReference ?? null,
+      overriddenAt: input.overriddenAt.toISOString(),
+      overriddenBy: input.adminId,
+      tripId,
+      tripCode,
+    };
+  }
+
+  public async findOrderForPayrollFreeze(orderId: string): Promise<OrderPayrollFreezeDbRecord | null> {
+    const order = this.orders.get(orderId);
+    if (!order) {
+      return null;
+    }
+
+    const company = this.companies.get(order.companyId);
+
+    return {
+      id: order.id,
+      code: order.code,
+      status: order.status,
+      amount: order.amount,
+      isPayrollFrozen: order.isPayrollFrozen,
+      payrollFrozenAt: order.payrollFrozenAt,
+      payrollFrozenBy: order.payrollFrozenBy,
+      frozenDriverShare: order.frozenDriverShare,
+      frozenCompanyShare: order.frozenCompanyShare,
+      splitPayoutAllocated: order.splitPayoutAllocated,
+      notes: order.notes,
+      company: company
+        ? {
+            id: company.id,
+            companyName: company.companyName,
+            driverSplitPercent: company.driverSplitPercent ?? 70,
+            companySplitPercent: company.companySplitPercent ?? 30,
+          }
+        : null,
+    };
+  }
+
+  public async freezeOrderPayroll(
+    orderId: string,
+    input: FreezeOrderPayrollRepoInput
+  ): Promise<FreezeOrderPayrollResult> {
+    const existing = this.orders.get(orderId);
+    if (!existing) {
+      throw new Error(`Order ${orderId} not found in in-memory repository`);
+    }
+
+    const company = this.companies.get(existing.companyId);
+    const driverSplitPercent = company?.driverSplitPercent ?? 70;
+    const companySplitPercent = company?.companySplitPercent ?? 30;
+
+    const currentNotes = existing.notes ? `${existing.notes}\n` : '';
+    const combinedNotes = `${currentNotes}${input.auditNote}`.slice(0, 2000);
+
+    const updated = new AdminOrderEntity({
+      id: existing.id,
+      code: existing.code,
+      status: existing.status,
+      source: existing.source,
+      companyId: existing.companyId,
+      tripType: existing.tripType,
+      pickupAddress: existing.pickupAddress,
+      pickupLatitude: existing.pickupLatitude,
+      pickupLongitude: existing.pickupLongitude,
+      dropAddress: existing.dropAddress,
+      dropLatitude: existing.dropLatitude,
+      dropLongitude: existing.dropLongitude,
+      scheduledAt: existing.scheduledAt,
+      vehicleNeeded: existing.vehicleNeeded,
+      automatic: existing.automatic,
+      isElectric: existing.isElectric,
+      contactName: existing.contactName,
+      contactPhone: existing.contactPhone,
+      notes: combinedNotes,
+      distanceKm: existing.distanceKm,
+      etaMinutes: existing.etaMinutes,
+      amount: existing.amount,
+      fareConfirmedAt: existing.fareConfirmedAt,
+      fareConfirmedBy: existing.fareConfirmedBy,
+      fareAdjustmentNote: existing.fareAdjustmentNote,
+      deliveryOtp: existing.deliveryOtp,
+      rejectionReason: existing.rejectionReason,
+      rejectionNotedAt: existing.rejectionNotedAt,
+      isPayrollFrozen: true,
+      payrollFrozenAt: input.frozenAt,
+      payrollFrozenBy: input.adminId,
+      frozenDriverShare: input.frozenDriverShare,
+      frozenCompanyShare: input.frozenCompanyShare,
+      splitPayoutAllocated: existing.splitPayoutAllocated,
+      createdAt: existing.createdAt,
+      updatedAt: input.frozenAt,
+    });
+
+    this.orders.set(orderId, updated);
+
+    return {
+      orderId: updated.id,
+      orderCode: updated.code,
+      orderStatus: updated.status,
+      amount: updated.amount !== null ? Number(updated.amount) : 0,
+      driverSplitPercent,
+      companySplitPercent,
+      frozenDriverShare: input.frozenDriverShare,
+      frozenCompanyShare: input.frozenCompanyShare,
+      isPayrollFrozen: true,
+      payrollFrozenAt: input.frozenAt.toISOString(),
+      payrollFrozenBy: input.adminId,
+      notes: combinedNotes,
+    };
+  }
+
+  public async findOrderForSplitPayout(orderId: string): Promise<OrderSplitPayoutDbRecord | null> {
+    const seeded = this.splitPayoutRecords.get(orderId);
+    if (seeded) {
+      return seeded;
+    }
+
+    const existingOrder = this.orders.get(orderId);
+    if (!existingOrder) {
+      return null;
+    }
+
+    return {
+      id: existingOrder.id,
+      code: existingOrder.code,
+      status: existingOrder.status,
+      isPayrollFrozen: existingOrder.isPayrollFrozen,
+      splitPayoutAllocated: existingOrder.splitPayoutAllocated,
+      frozenDriverShare: existingOrder.frozenDriverShare,
+      frozenCompanyShare: existingOrder.frozenCompanyShare,
+      notes: existingOrder.notes,
+      fareAdjustmentNote: existingOrder.fareAdjustmentNote,
+      rootTrip: null,
+      allTrips: [],
+    };
+  }
+
+  public async allocateSplitPayout(
+    orderId: string,
+    input: SplitPayoutRepoInput
+  ): Promise<SplitPayoutResponseDto> {
+    const existingOrder = this.orders.get(orderId);
+    const seededRecord = this.splitPayoutRecords.get(orderId);
+
+    const currentNotes = (existingOrder?.notes ?? seededRecord?.notes) ? `${existingOrder?.notes ?? seededRecord?.notes}\n` : '';
+    const combinedNotes = `${currentNotes}${input.auditNote}`.slice(0, 2000);
+
+    if (existingOrder) {
+      const updatedOrder = new AdminOrderEntity({
+        id: existingOrder.id,
+        code: existingOrder.code,
+        status: existingOrder.status,
+        source: existingOrder.source,
+        companyId: existingOrder.companyId,
+        tripType: existingOrder.tripType,
+        pickupAddress: existingOrder.pickupAddress,
+        pickupLatitude: existingOrder.pickupLatitude,
+        pickupLongitude: existingOrder.pickupLongitude,
+        dropAddress: existingOrder.dropAddress,
+        dropLatitude: existingOrder.dropLatitude,
+        dropLongitude: existingOrder.dropLongitude,
+        scheduledAt: existingOrder.scheduledAt,
+        vehicleNeeded: existingOrder.vehicleNeeded,
+        automatic: existingOrder.automatic,
+        isElectric: existingOrder.isElectric,
+        contactName: existingOrder.contactName,
+        contactPhone: existingOrder.contactPhone,
+        notes: combinedNotes,
+        distanceKm: existingOrder.distanceKm,
+        etaMinutes: existingOrder.etaMinutes,
+        amount: existingOrder.amount,
+        fareConfirmedAt: existingOrder.fareConfirmedAt,
+        fareConfirmedBy: existingOrder.fareConfirmedBy,
+        fareAdjustmentNote: existingOrder.fareAdjustmentNote,
+        deliveryOtp: existingOrder.deliveryOtp,
+        rejectionReason: existingOrder.rejectionReason,
+        rejectionNotedAt: existingOrder.rejectionNotedAt,
+        isPayrollFrozen: existingOrder.isPayrollFrozen,
+        payrollFrozenAt: existingOrder.payrollFrozenAt,
+        payrollFrozenBy: existingOrder.payrollFrozenBy,
+        frozenDriverShare: existingOrder.frozenDriverShare,
+        frozenCompanyShare: existingOrder.frozenCompanyShare,
+        splitPayoutAllocated: true,
+        createdAt: existingOrder.createdAt,
+        updatedAt: input.allocatedAt,
+      });
+      this.orders.set(orderId, updatedOrder);
+    }
+
+    if (seededRecord) {
+      seededRecord.splitPayoutAllocated = true;
+      seededRecord.notes = combinedNotes;
+      for (const alloc of input.allocations) {
+        const trip = seededRecord.allTrips.find((t) => t.id === alloc.tripId);
+        if (trip) {
+          trip.walletCreditAmount = alloc.amount;
+          trip.payoutStatus = 'DECIDED_BY_ADMIN';
+          trip.closureNote = alloc.closureNote;
+          if (alloc.setCompletedAt) {
+            trip.completedAt = input.allocatedAt;
+          }
+        }
+      }
+    }
+
+    const allTrips = seededRecord?.allTrips ?? [];
+    const tripMap = new Map(allTrips.map((t) => [t.id, t]));
+    const totalAllocated = Number(
+      input.allocations.reduce((sum, item) => sum + item.amount, 0).toFixed(2)
+    );
+
+    const allocationsResult: SplitPayoutAllocationResultItemDto[] = input.allocations.map((alloc) => {
+      const trip = tripMap.get(alloc.tripId);
+      return {
+        driverId: alloc.driverId,
+        driverCode: trip?.driver.driverCode ?? '',
+        driverName: trip?.driver.fullName ?? '',
+        tripId: alloc.tripId,
+        tripCode: trip?.code ?? '',
+        amount: alloc.amount,
+        payoutStatus: 'DECIDED_BY_ADMIN',
+        payoutCreditedAt: input.allocatedAt.toISOString(),
+        notes: alloc.notes ?? null,
+      };
+    });
+
+    const orderCode = existingOrder?.code ?? seededRecord?.code ?? 'ORD-SPLIT';
+    const orderStatus = existingOrder?.status ?? seededRecord?.status ?? OrderStatus.DELIVERED;
+    const frozenDriverShare = existingOrder?.frozenDriverShare ?? seededRecord?.frozenDriverShare ?? totalAllocated;
+
+    return {
+      orderId,
+      orderCode,
+      orderStatus,
+      frozenDriverShare: Number(frozenDriverShare),
+      totalAllocated,
+      splitPayoutAllocated: true,
+      allocatedAt: input.allocatedAt.toISOString(),
+      allocatedBy: input.adminId,
+      allocations: allocationsResult,
+      notes: combinedNotes,
+    };
+  }
+}

@@ -1,22 +1,23 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
-import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/core/widgets/app_circle_button.dart';
+import 'package:driver_app/core/widgets/app_state_switcher.dart';
 import 'package:driver_app/features/history/di/history_injector.dart';
 import 'package:driver_app/features/history/domain/entities/history_trip.dart';
 import 'package:driver_app/features/history/domain/usecases/get_trip_history_details.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
 import 'package:driver_app/features/history/presentation/controllers/trip_history_details_controller.dart';
-import 'package:driver_app/features/history/presentation/pages/widgets/details/closure_note_card.dart';
-import 'package:driver_app/features/history/presentation/pages/widgets/details/details_skeleton.dart';
-import 'package:driver_app/features/history/presentation/pages/widgets/details/expenses_card.dart';
-import 'package:driver_app/features/history/presentation/pages/widgets/details/issue_card.dart';
-import 'package:driver_app/features/history/presentation/pages/widgets/details/payout_card.dart';
-import 'package:driver_app/features/history/presentation/pages/widgets/details/route_time_card.dart';
-import 'package:driver_app/features/history/presentation/pages/widgets/details/trip_header_card.dart';
-import 'package:driver_app/features/history/presentation/view_models/trip_details_view_model.dart';
+import 'package:driver_app/features/history/presentation/pages/widgets/details/history_details_body.dart';
+import 'package:driver_app/features/history/presentation/pages/widgets/history_error_view.dart';
+import 'package:driver_app/features/history/presentation/view_models/history_error_presentation.dart';
+import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
 
 /// Read-only Trip History details — one screen, conditional cards.
+///
+/// Wires [TripHistoryDetailsController] to widgets: [HistoryDetailsBody] for
+/// loading/loaded and [HistoryErrorView] for every failure phase.
 class TripHistoryDetailsScreen extends StatefulWidget {
   const TripHistoryDetailsScreen({
     super.key,
@@ -90,6 +91,16 @@ class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
     super.dispose();
   }
 
+  /// Pull-to-refresh: keeps the content on screen and tells the driver if
+  /// the refresh could not complete.
+  Future<void> _onRefresh() async {
+    final failure = await _controller.refresh();
+    if (!mounted || failure == null) return;
+    if (_controller.phase == TripHistoryDetailsPhase.loaded) {
+      AppSnackBar.error(context, HistoryStrings.detailsRefreshFailed);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -99,16 +110,13 @@ class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        leading: IconButton(
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(
-            Icons.chevron_left,
-            size: AppDimensions.iconMd,
-            color: AppColors.textPrimary,
-          ),
-          constraints: const BoxConstraints(
-            minWidth: 40,
-            minHeight: 40,
+        leadingWidth: 64,
+        leading: Center(
+          child: AppCircleButton(
+            icon: Icons.chevron_left_rounded,
+            tooltip: HistoryStrings.back,
+            size: 40,
+            onPressed: () => Navigator.of(context).maybePop(),
           ),
         ),
         title: Text(
@@ -121,158 +129,58 @@ class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
       ),
       body: SafeArea(
         top: false,
-        child: _buildBody(),
+        child: AppStateSwitcher(
+          stateKey: _bodyKey(),
+          child: _buildBody(),
+        ),
       ),
     );
+  }
+
+  String _bodyKey() {
+    switch (_controller.phase) {
+      case TripHistoryDetailsPhase.loading:
+      case TripHistoryDetailsPhase.loaded:
+        // Loading (with a summary) and loaded share one body so the header
+        // stays put while the skeleton cross-fades into the cards.
+        return _controller.viewModel == null ? 'loading' : 'content';
+      case TripHistoryDetailsPhase.notFound:
+        return 'notFound';
+      case TripHistoryDetailsPhase.noInternet:
+        return 'noInternet';
+      case TripHistoryDetailsPhase.error:
+        return 'error';
+    }
   }
 
   Widget _buildBody() {
     switch (_controller.phase) {
       case TripHistoryDetailsPhase.loading:
-        return _buildLoading();
+        return HistoryDetailsBody(
+          viewModel: _controller.viewModel,
+          loading: true,
+          onRefresh: _onRefresh,
+        );
       case TripHistoryDetailsPhase.loaded:
-        final vm = _controller.viewModel;
-        if (vm == null) return _buildLoading();
-        return _buildLoaded(vm);
+        return HistoryDetailsBody(
+          viewModel: _controller.viewModel,
+          loading: _controller.viewModel == null,
+          onRefresh: _onRefresh,
+        );
       case TripHistoryDetailsPhase.notFound:
-        return _ErrorState(
-          title: HistoryStrings.notFoundTitle,
-          body: HistoryStrings.notFoundBody,
-          actionLabel: HistoryStrings.backToHistory,
-          onAction: () => Navigator.of(context).maybePop(),
-        );
+        return _errorView(const NotFoundFailure());
       case TripHistoryDetailsPhase.noInternet:
-        return _ErrorState(
-          title: HistoryStrings.errorTitle,
-          body: HistoryStrings.errorNoInternet,
-          actionLabel: HistoryStrings.tryAgain,
-          onAction: _controller.retry,
-        );
+        return _errorView(const NetworkFailure());
       case TripHistoryDetailsPhase.error:
-        return _ErrorState(
-          title: HistoryStrings.errorTitle,
-          body: HistoryStrings.errorBody,
-          actionLabel: HistoryStrings.tryAgain,
-          onAction: _controller.retry,
-        );
+        return _errorView(_controller.lastFailure);
     }
   }
 
-  Widget _buildLoading() {
-    final vm = _controller.viewModel;
-    final hasHeader = vm != null;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppDimensions.screenPaddingH,
-        0,
-        AppDimensions.screenPaddingH,
-        AppDimensions.screenPaddingBottom,
-      ),
-      children: [
-        if (hasHeader) ...[
-          TripHeaderCard(data: vm.header),
-          const SizedBox(height: AppDimensions.space12),
-          const DetailsSkeleton(includeHeader: false, cardCount: 4),
-        ] else
-          const DetailsSkeleton(includeHeader: true, cardCount: 4),
-      ],
-    );
-  }
-
-  Widget _buildLoaded(TripDetailsViewModel vm) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppDimensions.screenPaddingH,
-        0,
-        AppDimensions.screenPaddingH,
-        AppDimensions.screenPaddingBottom,
-      ),
-      children: [
-        TripHeaderCard(data: vm.header),
-        if (vm.showIssueCard && vm.issue != null) ...[
-          const SizedBox(height: AppDimensions.space12),
-          IssueCard(data: vm.issue!),
-        ],
-        if (vm.showClosureNote && vm.closureNote != null) ...[
-          const SizedBox(height: AppDimensions.space12),
-          ClosureNoteCard(data: vm.closureNote!),
-        ],
-        const SizedBox(height: AppDimensions.space12),
-        RouteTimeCard(data: vm.route),
-        if (vm.showExpenses && vm.expenses != null) ...[
-          const SizedBox(height: AppDimensions.space12),
-          ExpensesCard(data: vm.expenses!),
-        ],
-        if (vm.showPayout) ...[
-          const SizedBox(height: AppDimensions.space12),
-          PayoutCard(data: vm.payout),
-        ],
-      ],
-    );
-  }
-}
-
-class _ErrorState extends StatelessWidget {
-  const _ErrorState({
-    required this.title,
-    required this.body,
-    required this.actionLabel,
-    required this.onAction,
-  });
-
-  final String title;
-  final String body;
-  final String actionLabel;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.screenPaddingH,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.route_outlined,
-              size: 64,
-              color: AppColors.primary.withValues(alpha: 0.35),
-            ),
-            const SizedBox(height: AppDimensions.space16),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.titleMedium(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w600,
-              ).copyWith(fontSize: 18),
-            ),
-            const SizedBox(height: AppDimensions.space8),
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: AppDimensions.space20),
-            SizedBox(
-              height: 44,
-              child: FilledButton(
-                onPressed: onAction,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.onPrimary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-                  ),
-                ),
-                child: Text(actionLabel),
-              ),
-            ),
-          ],
-        ),
-      ),
+  Widget _errorView(Failure? failure) {
+    return HistoryErrorView(
+      presentation: HistoryErrorPresentation.forDetails(failure),
+      onRetry: _controller.retry,
+      onBack: () => Navigator.of(context).maybePop(),
     );
   }
 }

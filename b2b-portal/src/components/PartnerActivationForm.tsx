@@ -12,18 +12,17 @@ import {
   ArrowRight,
   CheckCircle2,
   AlertCircle,
-  ShieldCheck,
 } from 'lucide-react';
-import { InputField, Button, InfoNotice } from './ui';
-import { HeaderLogo } from './HeaderLogo';
+import { InputField, Button } from './ui';
 import { useAuthStore } from '../store/useAuthStore';
 import { loginCompanyApi, AuthApiError } from '../services/authService';
+import { resolveCompanyName } from '../utils/companyName';
 
 // Strict RFC-compliant email regex: requires valid local-part, @, domain, and top-level domain (.com, .org, etc.)
 const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
 
 // Zod Schema with strict RFC-compliant email & password constraints
-export const loginSchema = z.object({
+const loginSchema = z.object({
   email: z
     .string()
     .trim()
@@ -66,33 +65,42 @@ export const PartnerActivationForm: React.FC = () => {
   const loginMutation = useMutation({
     mutationFn: (credentials: LoginFormValues) => loginCompanyApi(credentials),
     onSuccess: (data, variables) => {
-      const company = data.data?.company;
+      const responseData = data.data;
+      const accessToken = data.accessToken || responseData?.accessToken;
+
+      // Authoritative companyName directly from login API response
+      const rawCompanyName =
+        responseData?.companyName ??
+        responseData?.company?.companyName ??
+        data.user?.companyName;
+      const companyName = resolveCompanyName(rawCompanyName);
+
       const email =
+        responseData?.contactEmail ||
         data.user?.email ||
-        data.data?.user?.email ||
-        company?.contactEmail ||
+        responseData?.user?.email ||
+        responseData?.company?.contactEmail ||
         variables.email;
+
+      const companyId = responseData?.id || responseData?.company?.id || '';
+
       const userName =
         data.user?.name ||
-        company?.companyName ||
-        data.data?.user?.name ||
-        'Company Partner Admin';
-      const companyName =
-        data.user?.companyName ||
-        company?.companyName ||
-        'HireD Enterprise Partner';
-      const role = data.user?.role || data.data?.user?.role || 'Operations Lead';
+        responseData?.user?.name ||
+        companyName;
+
+      const role = data.user?.role || responseData?.user?.role || 'Operations Lead';
       const responseMsg = data.message || 'Login Successful!';
 
       const requiresPasswordChange = Boolean(
-        data.data?.requiresPasswordChange ??
-        data.data?.mustChangePassword ??
-        data.data?.must_change_password
+        responseData?.mustChangePassword ??
+        responseData?.requiresPasswordChange ??
+        responseData?.must_change_password
       );
 
       const setupToken =
-        data.data?.setupToken ||
-        data.data?.token ||
+        responseData?.setupToken ||
+        responseData?.token ||
         data.token;
 
       setSubmittedEmail(email);
@@ -105,14 +113,12 @@ export const PartnerActivationForm: React.FC = () => {
           setupToken,
           tempPassword: variables.password,
           email,
-          company: company
-            ? {
-                id: company.id,
-                companyName: company.companyName,
-                contactEmail: company.contactEmail,
-                isActive: company.isActive,
-              }
-            : undefined,
+          company: {
+            id: companyId,
+            companyName,
+            contactEmail: email,
+            isActive: true,
+          },
         });
 
         setIsSuccess(true);
@@ -122,10 +128,9 @@ export const PartnerActivationForm: React.FC = () => {
         }, 1200);
         return () => clearTimeout(timer);
       } else {
-        const accessToken = data.accessToken || data.data?.accessToken;
         setAuthUser(
           {
-            id: company?.id,
+            id: companyId,
             email,
             name: userName,
             companyName,
@@ -133,14 +138,12 @@ export const PartnerActivationForm: React.FC = () => {
             isActive: true,
           },
           accessToken,
-          company
-            ? {
-                id: company.id,
-                companyName: company.companyName,
-                contactEmail: company.contactEmail,
-                isActive: true,
-              }
-            : undefined
+          {
+            id: companyId,
+            companyName,
+            contactEmail: email,
+            isActive: true,
+          }
         );
 
         setIsSuccess(true);
@@ -220,16 +223,11 @@ export const PartnerActivationForm: React.FC = () => {
         ) : (
           <>
             <header className="card-header">
-              <div className="mobile-brand-logo">
-                <HeaderLogo />
-              </div>
               <h2 className="card-title">
-                <span className="title-desktop">Welcome, HireD Partner</span>
-                <span className="title-mobile">Welcome back</span>
+                Welcome, <img src="/logo.svg" alt="HireD" className="card-title-logo" /> Partner
               </h2>
               <p className="card-subtitle">
-                <span className="subtitle-desktop">Enter your credentials to access your B2B partner portal operations.</span>
-                <span className="subtitle-mobile">Sign in to your HireD Partner account</span>
+                Enter your credentials to access your HireD partner portal operations.
               </p>
             </header>
 
@@ -294,22 +292,6 @@ export const PartnerActivationForm: React.FC = () => {
                 Sign In
               </Button>
             </form>
-
-            <div className="card-divider-wrap">
-              <div className="card-divider-or" role="separator">
-                <span className="card-divider-line" />
-                <span className="card-divider-text">OR</span>
-                <span className="card-divider-line" />
-              </div>
-            </div>
-
-            {/* Info Notice */}
-            <InfoNotice
-              icon={<ShieldCheck size={15} />}
-              className="partner-security-notice"
-            >
-              Secure B2B Portal access. Authorized partner personnel only.
-            </InfoNotice>
 
             {/* Footer Legal */}
             <footer className="card-footer">

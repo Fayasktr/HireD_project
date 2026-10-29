@@ -10,6 +10,11 @@ import 'package:http/http.dart' as http;
 ///
 /// Uses a raw [http.Client] (never the refreshing interceptor) so refresh
 /// cannot recurse. Refresh tokens are single-use — always store the new pair.
+///
+/// Also renews [onboardingToken] for pending drivers (registration stores a
+/// refresh token so expired onboarding bearers can be replaced without
+/// re-registering). [RefreshingHttpClient] retries onboarding `401`s with the
+/// new bearer afterward.
 class SessionRefresher {
   SessionRefresher({
     required this.tokens,

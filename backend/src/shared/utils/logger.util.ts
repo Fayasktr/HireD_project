@@ -1,17 +1,31 @@
-import pino from 'pino';
-import { env } from '../../config/env.config.js';
+// ==============================================================================
+// Backward Compatibility Facade for Logger Subsystem
+// Re-exports from src/shared/logging for all existing modules and consumers
+// ==============================================================================
 
-export const logger = pino({
-  level: env.LOG_LEVEL,
-  transport:
-    env.NODE_ENV === 'development'
-      ? {
-          target: 'pino-pretty',
-          options: {
-            colorize: true,
-            translateTime: 'SYS:standard',
-            ignore: 'pid,hostname',
-          },
-        }
-      : undefined,
-});
+export {
+  logger,
+  flushLogs,
+  closeLogger,
+  registerGlobalExceptionHandlers,
+  unregisterGlobalExceptionHandlers,
+  handleUncaughtException,
+  handleUnhandledRejection,
+  serializeError,
+  safeStringify,
+  buildMultiStreams,
+  ensureLogsDirectory,
+  flushStreams,
+  closeStreams,
+  flushStreamsSync,
+  loggingSubsystem,
+  combinedStream,
+  errorStream,
+  rejectionsStream,
+  exceptionsLogPath,
+  loggingStreams,
+  loggingPaths,
+} from '../logging/index.js';
+
+import { logger } from '../logging/index.js';
+export default logger;

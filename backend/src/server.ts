@@ -1,3 +1,4 @@
+import { startMonthlyStatementsJob } from './jobs/monthly-statements.job.js';
 // ==============================================================================
 // Server Lifecycle & Startup Harness
 // Handles HTTP binding, database connectivity, and graceful shutdown
@@ -6,9 +7,17 @@
 import { createApp } from './app.js';
 import { env } from './config/env.config.js';
 import { prismaService } from './shared/database/prisma.js';
-import { logger } from './shared/utils/logger.util.js';
+import {
+  logger,
+  registerGlobalExceptionHandlers,
+  flushLogs,
+  closeLogger,
+} from './shared/utils/logger.util.js';
 
 async function bootstrap(): Promise<void> {
+  // Register global crash and rejection handlers immediately at startup
+  registerGlobalExceptionHandlers(logger);
+
   const app = createApp();
 
   // Establish database connection (non-fatal if database is offline during build/CI)
@@ -17,6 +26,8 @@ async function bootstrap(): Promise<void> {
   } catch (error) {
     logger.warn({ error }, 'Database connection could not be established at boot. Server will start in degraded mode.');
   }
+
+  const stopStatementsJob = startMonthlyStatementsJob(prismaService.client);
 
   const server = app.listen(env.PORT, () => {
     logger.info(
@@ -31,10 +42,12 @@ async function bootstrap(): Promise<void> {
 
   const shutdown = async (signal: string) => {
     logger.info({ signal }, 'Graceful shutdown initiated');
+    stopStatementsJob();
 
     server.close(async () => {
       logger.info('HTTP server closed');
       await prismaService.disconnect();
+      await closeLogger();
       process.exit(0);
     });
 
@@ -48,7 +61,8 @@ async function bootstrap(): Promise<void> {
   process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
-bootstrap().catch((error) => {
+bootstrap().catch(async (error) => {
   logger.fatal({ error }, 'Fatal error during backend service bootstrap');
+  await flushLogs();
   process.exit(1);
 });

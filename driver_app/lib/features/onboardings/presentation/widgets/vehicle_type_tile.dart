@@ -6,7 +6,7 @@ import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dar
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-/// Selectable card for one [VehicleType] in the 3×2 grid.
+/// Selectable card for one [VehicleType] in the vehicle-type row.
 class VehicleTypeTile extends StatelessWidget {
   const VehicleTypeTile({
     super.key,
@@ -51,30 +51,40 @@ class VehicleTypeTile extends StatelessWidget {
             children: [
               Center(
                 child: Padding(
-                  padding: const EdgeInsets.all(AppDimensions.space8),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimensions.space4,
+                    AppDimensions.space12,
+                    AppDimensions.space4,
+                    AppDimensions.space6,
+                  ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       SvgPicture.asset(
                         type.iconAsset,
+                        width: AppDimensions.iconMd,
+                        height: AppDimensions.iconMd,
                         colorFilter: ColorFilter.mode(accent, BlendMode.srcIn),
                       ),
-                      const SizedBox(height: AppDimensions.space6),
+                      const SizedBox(height: AppDimensions.space4),
                       Text(
                         type.label,
                         textAlign: TextAlign.center,
-                        style: AppTextStyles.bodySmall(
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.caption(
                           color: accent,
                           fontWeight: FontWeight.w600,
-                        ).copyWith(height: 16.25 / 13),
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
               Positioned(
-                top: AppDimensions.space8,
-                right: AppDimensions.space8,
+                top: AppDimensions.space4,
+                right: AppDimensions.space4,
                 child: SizedBox.square(
                   dimension: AppDimensions.vehicleTypeIconBadge,
                   child: SvgPicture.asset(

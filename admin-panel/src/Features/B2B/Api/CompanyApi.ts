@@ -1,0 +1,297 @@
+import { httpClient } from '@/Lib/Http/Client'
+import { toApiError } from '@/Lib/Http/Errors'
+import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
+import type {
+  Company,
+  CompanyDetails,
+  CompanyListParams,
+  CompanyListResponse,
+  CreateCompanyPayload,
+  UpdateCompanyPayload,
+  UpdateCompanyStatusPayload,
+  ScheduleCommissionPayload,
+} from '@/Features/B2B/Types'
+
+/**
+ * Normalizes company payload from backend DTOs into frontend Company domain model.
+ * Adheres to Dependency Inversion and Single Responsibility Principles.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function normalizeCompany(raw: any): Company {
+  if (!raw) {
+    throw new Error('Invalid company data received')
+  }
+
+  const companyName = raw.companyName || raw.name || ''
+  const contactPerson = raw.contactPerson || raw.spoc?.name || ''
+  const contactEmail = raw.contactEmail || raw.spoc?.email || ''
+  const contactPhone = raw.contactPhone || raw.spoc?.phone || ''
+  const address = raw.address || raw.billingAddress || ''
+  const driverSplit = Number(raw.driverSplitPercent ?? raw.driverSharePct ?? raw.activeCommissionConfig?.driverSharePct ?? 0)
+  const companySplit = Number(raw.companySplitPercent ?? raw.hiredSharePct ?? raw.activeCommissionConfig?.hiredSharePct ?? 0)
+  const isActive = raw.isActive ?? (raw.status ? raw.status === 'ACTIVE' : true)
+
+  // If already matches full frontend schema with spoc and activeCommissionConfig
+  if (raw.spoc && raw.activeCommissionConfig) {
+    return {
+      ...raw,
+      companyName,
+      contactPerson,
+      contactEmail,
+      contactPhone,
+      address,
+      driverSplitPercent: driverSplit,
+      companySplitPercent: companySplit,
+      isActive,
+    } as Company
+  }
+
+  return {
+    id: String(raw.id),
+    name: companyName,
+    companyName,
+    contactPerson,
+    contactEmail,
+    contactPhone,
+    address,
+    driverSplitPercent: driverSplit,
+    companySplitPercent: companySplit,
+    isActive,
+    gstin: raw.gstin || '',
+    billingAddress: address,
+    status: raw.status || (isActive ? 'ACTIVE' : 'SUSPENDED'),
+    notes: raw.notes || undefined,
+    createdAt: raw.createdAt ? new Date(raw.createdAt).toISOString() : new Date().toISOString(),
+    updatedAt: raw.updatedAt ? new Date(raw.updatedAt).toISOString() : undefined,
+    spoc: {
+      id: raw.spocId || raw.spoc?.id || `spoc_${raw.id}`,
+      name: contactPerson,
+      email: contactEmail,
+      phone: contactPhone,
+      role: raw.spoc?.role || 'COMPANY_USER',
+      isActive,
+    },
+    activeCommissionConfig: raw.activeCommissionConfig || {
+      id: `cfg_${raw.id}`,
+      companyId: String(raw.id),
+      driverSharePct: driverSplit,
+      hiredSharePct: companySplit,
+      effectiveFrom: raw.createdAt ? new Date(raw.createdAt).toISOString() : new Date().toISOString(),
+      status: 'ACTIVE',
+      rationale: '',
+    },
+    commissionHistory: raw.commissionHistory || [],
+    totalOrdersCount: raw.totalOrdersCount ?? 0,
+    activeTripsCount: raw.activeTripsCount ?? 0,
+  }
+}
+
+export const companyApi = {
+  getCompanies: async (params?: CompanyListParams): Promise<CompanyListResponse> => {
+    try {
+      const queryParams: Record<string, unknown> = {}
+      if (params?.page) queryParams.page = params.page
+      if (params?.limit) queryParams.limit = params.limit
+      if (params?.search) queryParams.search = params.search
+      if (params?.status && params.status !== 'ALL') {
+        queryParams.isActive = params.status === 'ACTIVE'
+        queryParams.status = params.status
+      }
+
+      const res = await httpClient.get(COMPANY_ENDPOINTS.COMPANIES, { params: queryParams })
+      const data = res.data?.data || res.data
+      const rawItems = data?.items || data?.companies || (Array.isArray(data) ? data : [])
+      const items = rawItems.map(normalizeCompany)
+
+      return {
+        items,
+        companies: items,
+        pagination: data?.pagination || {
+          page: params?.page || 1,
+          limit: params?.limit || items.length,
+          total: data?.total ?? data?.pagination?.total ?? items.length,
+          totalPages: data?.totalPages ?? data?.pagination?.totalPages ?? 1,
+        },
+        summary: data?.summary || {
+          totalCompanies: data?.pagination?.total ?? items.length,
+          activeCompanies: items.filter((c: Company) => c.status === 'ACTIVE').length,
+          suspendedCompanies: items.filter((c: Company) => c.status === 'SUSPENDED').length,
+          avgDriverSplit:
+            items.length > 0
+              ? Math.round(
+                  (items.reduce(
+                    (acc: number, c: Company) => acc + (c.activeCommissionConfig?.driverSharePct ?? 0),
+                    0
+                  ) /
+                    items.length) *
+                    10
+                ) / 10
+              : 0,
+        },
+      }
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  getCompanyById: async (id: string): Promise<Company> => {
+    try {
+      const res = await httpClient.get(COMPANY_ENDPOINTS.COMPANY(id))
+      const rawData = res.data?.data?.company || res.data?.data || res.data
+      return normalizeCompany(rawData)
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  getCompanyDetails: async (id: string): Promise<CompanyDetails> => {
+    try {
+      const res = await httpClient.get(COMPANY_ENDPOINTS.DETAILS(id))
+      const raw = res.data?.data?.company || res.data?.data || res.data
+      if (!raw) {
+        throw new Error('Failed to load company details')
+      }
+
+      const driverPct = Number(
+        raw.driverSplitPercent ?? raw.payoutSplit?.driverPercent ?? 0
+      )
+      const companyPct = Number(
+        raw.companySplitPercent ?? raw.payoutSplit?.companyPercent ?? 0
+      )
+
+      return {
+        id: String(raw.id || id),
+        companyName: String(raw.companyName || raw.name || ''),
+        contactPerson: String(raw.contactPerson || raw.contactName || raw.spoc?.name || ''),
+        contactEmail: String(raw.contactEmail || raw.spoc?.email || ''),
+        contactPhone: String(raw.contactPhone || raw.contactNumber || raw.spoc?.phone || ''),
+        address: String(raw.address || raw.billingAddress || ''),
+        notes: raw.notes ?? null,
+        driverSplitPercent: driverPct,
+        companySplitPercent: companyPct,
+        isActive: Boolean(raw.isActive ?? (raw.status !== 'SUSPENDED')),
+        createdAt: String(raw.createdAt || new Date().toISOString()),
+        updatedAt: raw.updatedAt ? String(raw.updatedAt) : undefined,
+        billingAddress: String(raw.billingAddress || raw.address || ''),
+        contactName: String(raw.contactName || raw.contactPerson || raw.spoc?.name || ''),
+        contactNumber: String(raw.contactNumber || raw.contactPhone || raw.spoc?.phone || ''),
+        payoutSplit: {
+          driverPercent: driverPct,
+          companyPercent: companyPct,
+        },
+        totalOrders: Number(raw.totalOrders ?? 0),
+        completedOrders: Number(raw.completedOrders ?? 0),
+        rejectedOrders: Number(raw.rejectedOrders ?? 0),
+        cancelledOrders: Number(raw.cancelledOrders ?? 0),
+        totalTripAmount: Number(raw.totalTripAmount ?? 0),
+        averageTripAmount:
+          raw.averageTripAmount !== null && raw.averageTripAmount !== undefined
+            ? Number(raw.averageTripAmount)
+            : null,
+        vehicles: Array.isArray(raw.vehicles)
+          ? raw.vehicles.map((v: Record<string, unknown>) => ({
+              name: String(v.name || v.makeAndModel || 'Vehicle'),
+              number: String(v.number || v.vehicleNumber || v.plateNumber || '—'),
+            }))
+          : [],
+      }
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  createCompany: async (payload: CreateCompanyPayload): Promise<Company> => {
+    try {
+      const backendPayload: {
+        companyName: string
+        contactPerson: string
+        contactEmail: string
+        contactPhone: string
+        address: string
+        driverSplitPercent: number
+        companySplitPercent: number
+        notes?: string
+      } = {
+        companyName: payload.name,
+        contactPerson: payload.spocName,
+        contactEmail: payload.spocEmail,
+        contactPhone: payload.spocPhone,
+        address: payload.billingAddress,
+        driverSplitPercent: Number(payload.driverSharePct),
+        companySplitPercent: Number(payload.hiredSharePct),
+      }
+
+      if (payload.notes && payload.notes.trim()) {
+        backendPayload.notes = payload.notes.trim()
+      }
+
+      const res = await httpClient.post(COMPANY_ENDPOINTS.COMPANIES, backendPayload)
+
+      const rawData = res.data?.data?.company || res.data?.data || res.data
+      return normalizeCompany(rawData)
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  updateCompany: async (id: string, payload: UpdateCompanyPayload): Promise<Company> => {
+    try {
+      const backendPayload = {
+        companyName: payload.name,
+        contactPerson: payload.spocName,
+        contactPhone: payload.spocPhone,
+        address: payload.billingAddress,
+        notes: payload.notes,
+        ...payload,
+      }
+      let res
+      try {
+        res = await httpClient.patch(COMPANY_ENDPOINTS.COMPANY(id), backendPayload)
+      } catch {
+        res = await httpClient.put(COMPANY_ENDPOINTS.COMPANY(id), backendPayload)
+      }
+      const rawData = res.data?.data?.company || res.data?.data || res.data
+      return normalizeCompany(rawData)
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  updateStatus: async (id: string, payload: UpdateCompanyStatusPayload): Promise<Company> => {
+    try {
+      const backendPayload = {
+        isActive: payload.status === 'ACTIVE',
+        reason: payload.reason,
+        status: payload.status,
+      }
+      const res = await httpClient.patch(COMPANY_ENDPOINTS.STATUS(id), backendPayload)
+      const rawData = res.data?.data?.company || res.data?.data || res.data
+      return normalizeCompany(rawData)
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  scheduleCommissionUpdate: async (
+    id: string,
+    payload: ScheduleCommissionPayload
+  ): Promise<Company> => {
+    try {
+      const backendPayload = {
+        driverSplitPercent: payload.driverSharePct,
+        companySplitPercent: payload.hiredSharePct,
+        ...payload,
+      }
+      let res
+      try {
+        res = await httpClient.patch(COMPANY_ENDPOINTS.SPLITS(id), backendPayload)
+      } catch {
+        res = await httpClient.post(COMPANY_ENDPOINTS.COMMISSION_UPDATE(id), payload)
+      }
+      const rawData = res.data?.data?.company || res.data?.data || res.data
+      return normalizeCompany(rawData)
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+}

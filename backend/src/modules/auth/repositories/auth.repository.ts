@@ -1,16 +1,35 @@
 // ==============================================================================
 // Auth Repository: Abstract Contracts & Prisma Implementation (Repo Pattern)
 // Enforces Dependency Inversion Principle (DIP) and Single Responsibility (SRP)
+// Persistence only — lockout lives in ILoginLockoutStore
+// Identity: credentials on User; admin role on Admin (userId PK)
 // ==============================================================================
 
-import { PrismaClient, User as PrismaUser, RefreshToken as PrismaRefreshToken, Role as PrismaRole, UserStatus as PrismaUserStatus } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import {
+  PrismaClient,
+  User as PrismaUser,
+  RefreshToken as PrismaRefreshToken,
+  AdminRole as PrismaAdminRole,
+  UserStatus as PrismaUserStatus,
+} from '@prisma/client';
 import { IBaseRepository, BasePrismaRepository } from '../../../shared/database/base.repository.js';
 import { UserEntity, RefreshTokenEntity, UserRole, UserStatus, CreateUserDto } from '../types/auth.types.js';
 
-export interface LockoutStatus {
-  locked: boolean;
-  retryAfterSeconds: number;
-}
+/** @deprecated Prefer ILoginLockoutStore; re-exported for test/compat imports */
+export type { LockoutStatus } from '../services/login-lockout-store.js';
+
+type UserWithRoleProfiles = PrismaUser & {
+  admin: { role: PrismaAdminRole } | null;
+  driver: { id: string } | null;
+  company: { id: string } | null;
+};
+
+const userRoleInclude = {
+  admin: { select: { role: true } },
+  driver: { select: { id: true } },
+  company: { select: { id: true } },
+} as const;
 
 export interface IAuthRepository extends IBaseRepository<UserEntity, string> {
   // User queries
@@ -18,6 +37,11 @@ export interface IAuthRepository extends IBaseRepository<UserEntity, string> {
   findByPhone(phone: string): Promise<UserEntity | null>;
   findByRole(role: UserRole): Promise<UserEntity[]>;
   updateStatus(id: string, status: UserStatus): Promise<UserEntity>;
+
+  // Admin password reset operations. Reset tokens are stored as hashes and consumed atomically.
+  invalidateAdminPasswordResetTokens(userId: string): Promise<void>;
+  createAdminPasswordResetToken(userId: string, tokenHash: string, expiresAt: Date): Promise<void>;
+  resetAdminPassword(tokenHash: string, passwordHash: string, now?: Date): Promise<boolean>;
 
   // Refresh token operations
   createRefreshToken(
@@ -30,36 +54,35 @@ export interface IAuthRepository extends IBaseRepository<UserEntity, string> {
   findRefreshToken(tokenHash: string): Promise<RefreshTokenEntity | null>;
   revokeRefreshToken(tokenHash: string): Promise<boolean>;
   revokeAllUserTokens(userId: string): Promise<number>;
-
-  // Anti-Brute-Force Lockout Operations (US-001)
-  recordFailedAttempt(identifier: string): Promise<number>;
-  getFailedAttempts(identifier: string): Promise<number>;
-  isLocked(identifier: string): Promise<LockoutStatus>;
-  resetFailedAttempts(identifier: string): Promise<void>;
-}
-
-interface LockoutEntry {
-  attempts: number;
-  lockedUntil: number | null;
-  lastAttemptAt: number;
 }
 
 export class PrismaAuthRepository extends BasePrismaRepository<UserEntity, string> implements IAuthRepository {
-  private readonly lockoutStore = new Map<string, LockoutEntry>();
-  private readonly maxFailedAttempts = 5;
-  private readonly lockoutDurationMs = 15 * 60 * 1000; // 15 minutes
-
   constructor(prisma: PrismaClient) {
     super(prisma, 'User');
   }
 
-  protected toDomain(raw: PrismaUser): UserEntity {
+  private resolveRole(raw: UserWithRoleProfiles, fallback?: UserRole): UserRole {
+    if (raw.admin?.role === 'SUPER_ADMIN') return UserRole.SUPER_ADMIN;
+    if (raw.admin?.role === 'ADMIN') return UserRole.ADMIN;
+    if (raw.company) return UserRole.COMPANY_ADMIN;
+    if (raw.driver) return UserRole.DRIVER;
+    return fallback ?? UserRole.DRIVER;
+  }
+
+  private toAdminRole(role: UserRole): PrismaAdminRole | null {
+    if (role === UserRole.SUPER_ADMIN) return 'SUPER_ADMIN';
+    if (role === UserRole.ADMIN) return 'ADMIN';
+    return null;
+  }
+
+  protected toDomain(raw: UserWithRoleProfiles, roleOverride?: UserRole): UserEntity {
     return new UserEntity({
       id: raw.id,
       email: raw.email,
       phone: raw.phone,
+      fullName: raw.fullName,
       passwordHash: raw.passwordHash,
-      role: raw.role as unknown as UserRole,
+      role: roleOverride ?? this.resolveRole(raw),
       status: raw.status as unknown as UserStatus,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
@@ -84,6 +107,7 @@ export class PrismaAuthRepository extends BasePrismaRepository<UserEntity, strin
     try {
       const record = await this.prisma.user.findUnique({
         where: { id },
+        include: userRoleInclude,
       });
       return record ? this.toDomain(record) : null;
     } catch (error) {
@@ -95,6 +119,7 @@ export class PrismaAuthRepository extends BasePrismaRepository<UserEntity, strin
     try {
       const record = await this.prisma.user.findUnique({
         where: { email: email.toLowerCase().trim() },
+        include: userRoleInclude,
       });
       return record ? this.toDomain(record) : null;
     } catch (error) {
@@ -106,6 +131,7 @@ export class PrismaAuthRepository extends BasePrismaRepository<UserEntity, strin
     try {
       const record = await this.prisma.user.findUnique({
         where: { phone: phone.trim() },
+        include: userRoleInclude,
       });
       return record ? this.toDomain(record) : null;
     } catch (error) {
@@ -115,11 +141,33 @@ export class PrismaAuthRepository extends BasePrismaRepository<UserEntity, strin
 
   public async findByRole(role: UserRole): Promise<UserEntity[]> {
     try {
-      const records = await this.prisma.user.findMany({
-        where: { role: role as unknown as PrismaRole },
-        orderBy: { createdAt: 'desc' },
-      });
-      return records.map((r) => this.toDomain(r));
+      const adminRole = this.toAdminRole(role);
+      if (adminRole) {
+        const admins = await this.prisma.admin.findMany({
+          where: { role: adminRole },
+          include: { user: { include: userRoleInclude } },
+          orderBy: { createdAt: 'desc' },
+        });
+        return admins.map((a) => this.toDomain(a.user));
+      }
+
+      if (role === UserRole.DRIVER) {
+        const drivers = await this.prisma.driver.findMany({
+          include: { user: { include: userRoleInclude } },
+          orderBy: { createdAt: 'desc' },
+        });
+        return drivers.map((d) => this.toDomain(d.user));
+      }
+
+      if (role === UserRole.COMPANY_ADMIN) {
+        const companies = await this.prisma.company.findMany({
+          include: { user: { include: userRoleInclude } },
+          orderBy: { createdAt: 'desc' },
+        });
+        return companies.map((c) => this.toDomain(c.user));
+      }
+
+      return [];
     } catch (error) {
       this.handleError(error);
     }
@@ -129,6 +177,7 @@ export class PrismaAuthRepository extends BasePrismaRepository<UserEntity, strin
     try {
       const records = await this.prisma.user.findMany({
         where: filter ? (filter as Record<string, any>) : undefined,
+        include: userRoleInclude,
         orderBy: { createdAt: 'desc' },
       });
       return records.map((r) => this.toDomain(r));
@@ -143,17 +192,44 @@ export class PrismaAuthRepository extends BasePrismaRepository<UserEntity, strin
         throw new Error('Email and passwordHash are required to create a user');
       }
 
-      const record = await this.prisma.user.create({
-        data: {
-          email: item.email.toLowerCase().trim(),
-          passwordHash: item.passwordHash,
-          phone: item.phone ?? null,
-          role: (item.role ?? UserRole.DRIVER) as unknown as PrismaRole,
-          status: (item.status ?? UserStatus.PENDING_VERIFICATION) as unknown as PrismaUserStatus,
-        },
+      const requestedRole = item.role ?? UserRole.DRIVER;
+      const adminRole = this.toAdminRole(requestedRole);
+
+      const record = await this.prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            email: item.email!.toLowerCase().trim(),
+            passwordHash: item.passwordHash!,
+            phone: item.phone ?? null,
+            fullName: item instanceof UserEntity ? item.fullName : null,
+            status: (item.status ?? UserStatus.PENDING_VERIFICATION) as unknown as PrismaUserStatus,
+          },
+        });
+
+        if (adminRole) {
+          await tx.admin.create({
+            data: {
+              userId: user.id,
+              role: adminRole,
+            },
+          });
+        } else if (requestedRole === UserRole.DRIVER) {
+          await tx.driver.create({
+            data: {
+              userId: user.id,
+              driverCode: `DRV-${randomUUID().slice(0, 8).toUpperCase()}`,
+            },
+          });
+        }
+        // COMPANY_ADMIN provisioning (companyName/address/splits) lives outside auth register.
+
+        return tx.user.findUniqueOrThrow({
+          where: { id: user.id },
+          include: userRoleInclude,
+        });
       });
 
-      return this.toDomain(record);
+      return this.toDomain(record, requestedRole);
     } catch (error) {
       this.handleError(error);
     }
@@ -161,15 +237,33 @@ export class PrismaAuthRepository extends BasePrismaRepository<UserEntity, strin
 
   public async update(id: string, item: Partial<UserEntity>): Promise<UserEntity> {
     try {
-      const record = await this.prisma.user.update({
-        where: { id },
-        data: {
-          email: item.email ? item.email.toLowerCase().trim() : undefined,
-          phone: item.phone !== undefined ? item.phone : undefined,
-          passwordHash: item.passwordHash ?? undefined,
-          role: item.role ? (item.role as unknown as PrismaRole) : undefined,
-          status: item.status ? (item.status as unknown as PrismaUserStatus) : undefined,
-        },
+      const record = await this.prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id },
+          data: {
+            email: item.email ? item.email.toLowerCase().trim() : undefined,
+            phone: item.phone !== undefined ? item.phone : undefined,
+            passwordHash: item.passwordHash ?? undefined,
+            fullName: item.fullName !== undefined ? item.fullName : undefined,
+            status: item.status ? (item.status as unknown as PrismaUserStatus) : undefined,
+          },
+        });
+
+        if (item.role) {
+          const adminRole = this.toAdminRole(item.role);
+          if (adminRole) {
+            await tx.admin.upsert({
+              where: { userId: id },
+              create: { userId: id, role: adminRole },
+              update: { role: adminRole },
+            });
+          }
+        }
+
+        return tx.user.findUniqueOrThrow({
+          where: { id },
+          include: userRoleInclude,
+        });
       });
 
       return this.toDomain(record);
@@ -180,6 +274,38 @@ export class PrismaAuthRepository extends BasePrismaRepository<UserEntity, strin
 
   public async updateStatus(id: string, status: UserStatus): Promise<UserEntity> {
     return this.update(id, { status });
+  }
+
+  public async invalidateAdminPasswordResetTokens(userId: string): Promise<void> {
+    await this.prisma.adminPasswordResetToken.updateMany({
+      where: { userId, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+  }
+
+  public async createAdminPasswordResetToken(userId: string, tokenHash: string, expiresAt: Date): Promise<void> {
+    await this.prisma.adminPasswordResetToken.create({ data: { userId, tokenHash, expiresAt } });
+  }
+
+  public async resetAdminPassword(tokenHash: string, passwordHash: string, now = new Date()): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const token = await tx.adminPasswordResetToken.findUnique({ where: { tokenHash } });
+      if (!token || token.usedAt || token.expiresAt <= now) return false;
+
+      const claimed = await tx.adminPasswordResetToken.updateMany({
+        where: { id: token.id, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      });
+      if (claimed.count !== 1) return false;
+
+      await tx.user.update({ where: { id: token.userId }, data: { passwordHash } });
+      await tx.refreshToken.updateMany({ where: { userId: token.userId, isRevoked: false }, data: { isRevoked: true } });
+      await tx.adminPasswordResetToken.updateMany({
+        where: { userId: token.userId, usedAt: null },
+        data: { usedAt: now },
+      });
+      return true;
+    });
   }
 
   public async delete(id: string): Promise<boolean> {
@@ -260,58 +386,5 @@ export class PrismaAuthRepository extends BasePrismaRepository<UserEntity, strin
     } catch (error) {
       this.handleError(error);
     }
-  }
-
-  // ----------------------------------------------------------------------------
-  // Anti-Brute-Force Lockout Tracker Implementation (US-001 Invariant)
-  // ----------------------------------------------------------------------------
-
-  public async recordFailedAttempt(identifier: string): Promise<number> {
-    const key = identifier.toLowerCase().trim();
-    const now = Date.now();
-    const entry = this.lockoutStore.get(key);
-
-    if (!entry || now - entry.lastAttemptAt > this.lockoutDurationMs) {
-      this.lockoutStore.set(key, { attempts: 1, lockedUntil: null, lastAttemptAt: now });
-      return 1;
-    }
-
-    entry.attempts += 1;
-    entry.lastAttemptAt = now;
-
-    if (entry.attempts >= this.maxFailedAttempts) {
-      entry.lockedUntil = now + this.lockoutDurationMs;
-    }
-
-    return entry.attempts;
-  }
-
-  public async getFailedAttempts(identifier: string): Promise<number> {
-    const key = identifier.toLowerCase().trim();
-    const entry = this.lockoutStore.get(key);
-    return entry ? entry.attempts : 0;
-  }
-
-  public async isLocked(identifier: string): Promise<LockoutStatus> {
-    const key = identifier.toLowerCase().trim();
-    const entry = this.lockoutStore.get(key);
-
-    if (!entry || !entry.lockedUntil) {
-      return { locked: false, retryAfterSeconds: 0 };
-    }
-
-    const now = Date.now();
-    if (now >= entry.lockedUntil) {
-      this.lockoutStore.delete(key);
-      return { locked: false, retryAfterSeconds: 0 };
-    }
-
-    const remainingSec = Math.ceil((entry.lockedUntil - now) / 1000);
-    return { locked: true, retryAfterSeconds: remainingSec };
-  }
-
-  public async resetFailedAttempts(identifier: string): Promise<void> {
-    const key = identifier.toLowerCase().trim();
-    this.lockoutStore.delete(key);
   }
 }

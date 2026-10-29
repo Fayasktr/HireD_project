@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -10,11 +10,13 @@ import {
   ArrowLeft,
   CheckCircle2,
   AlertCircle,
-  KeyRound,
   ShieldCheck,
   RefreshCw,
+  Clock,
+  RotateCw,
+  Loader2,
 } from 'lucide-react';
-import { InputField, Button, InfoNotice } from './ui';
+import { InputField, Button } from './ui';
 import { HeaderLogo } from './HeaderLogo';
 import {
   requestForgotPasswordApi,
@@ -26,7 +28,10 @@ import {
 const EMAIL_REGEX =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
 
-export const forgotPasswordSchema = z.object({
+const RESEND_COOLDOWN_SECONDS = 60;
+const MAX_RESEND_RETRIES = 3;
+
+const forgotPasswordSchema = z.object({
   email: z
     .string()
     .trim()
@@ -40,6 +45,24 @@ export const ForgotPasswordForm: React.FC = () => {
   const navigate = useNavigate();
   const [honeypot, setHoneypot] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
+  const [submittedEmail, setSubmittedEmail] = useState('');
+  const [countdown, setCountdown] = useState(RESEND_COOLDOWN_SECONDS);
+  const [resendCount, setResendCount] = useState(0);
+  const [resendFeedback, setResendFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  // 60-second cooldown timer for resend email
+  useEffect(() => {
+    if (!isSuccess || countdown <= 0) return;
+
+    const timer = setInterval(() => {
+      setCountdown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [isSuccess, countdown]);
 
   const {
     register,
@@ -75,25 +98,44 @@ export const ForgotPasswordForm: React.FC = () => {
         message = authErr.message;
       }
 
-      setError('root', { message });
+      if (!isSuccess) {
+        setError('root', { message });
 
-      if (authErr?.fieldErrors?.email) {
-        setError('email', { message: authErr.fieldErrors.email });
+        if (authErr?.fieldErrors?.email) {
+          setError('email', { message: authErr.fieldErrors.email });
+        }
+      } else {
+        setResendFeedback({
+          type: 'error',
+          message,
+        });
       }
     },
   });
 
   const onSubmit = (data: ForgotPasswordFormValues) => {
     clearErrors('root');
+    setResendFeedback(null);
 
     // Normalize email with trim().toLowerCase() as specified
     const normalizedEmail = data.email.trim().toLowerCase();
+    setSubmittedEmail(normalizedEmail);
 
-    forgotMutation.mutate({
-      email: normalizedEmail,
-      clientTimestamp: new Date().toISOString(),
-      _hp_company_url: honeypot || '',
-    });
+    forgotMutation.mutate(
+      {
+        email: normalizedEmail,
+        clientTimestamp: new Date().toISOString(),
+        _hp_company_url: honeypot || '',
+      },
+      {
+        onSuccess: () => {
+          setIsSuccess(true);
+          setCountdown(RESEND_COOLDOWN_SECONDS);
+          setResendCount(0);
+          setResendFeedback(null);
+        },
+      }
+    );
   };
 
   const handleRetry = () => {
@@ -102,6 +144,54 @@ export const ForgotPasswordForm: React.FC = () => {
     if (currentEmail) {
       onSubmit({ email: currentEmail });
     }
+  };
+
+  const handleResend = () => {
+    if (
+      !submittedEmail ||
+      countdown > 0 ||
+      resendCount >= MAX_RESEND_RETRIES ||
+      forgotMutation.isPending
+    ) {
+      return;
+    }
+
+    setResendFeedback(null);
+
+    forgotMutation.mutate(
+      {
+        email: submittedEmail,
+        clientTimestamp: new Date().toISOString(),
+        _hp_company_url: honeypot || '',
+      },
+      {
+        onSuccess: () => {
+          setResendCount((prev) => prev + 1);
+          setCountdown(RESEND_COOLDOWN_SECONDS);
+          setResendFeedback({
+            type: 'success',
+            message: 'A fresh reset link has been dispatched to your email address.',
+          });
+        },
+        onError: (err: unknown) => {
+          const authErr = err as AuthApiError;
+          setResendFeedback({
+            type: 'error',
+            message: authErr?.message || 'Failed to resend reset email. Please try again.',
+          });
+        },
+      }
+    );
+  };
+
+  const handleSendToAnotherEmail = () => {
+    setIsSuccess(false);
+    setSubmittedEmail('');
+    setResendCount(0);
+    setCountdown(RESEND_COOLDOWN_SECONDS);
+    setResendFeedback(null);
+    clearErrors();
+    reset();
   };
 
   return (
@@ -117,7 +207,13 @@ export const ForgotPasswordForm: React.FC = () => {
 
             {/* Exact neutral message mandated by specification to prevent account enumeration */}
             <p className="success-desc">
-              If an account is associated with this email, password reset instructions have been sent.
+              If an account is associated with{' '}
+              {submittedEmail ? (
+                <strong className="text-slate-800 break-all">{submittedEmail}</strong>
+              ) : (
+                'this email'
+              )}
+              , password reset instructions have been sent.
             </p>
 
             <div className="reset-notice-box">
@@ -127,6 +223,88 @@ export const ForgotPasswordForm: React.FC = () => {
                   The single-use link will expire shortly for security. Any previous reset links have been superseded.
                 </span>
               </div>
+            </div>
+
+            {/* Resend Email Box with 60s Timer & Max 3 Retries */}
+            <div className="resend-email-box" aria-live="polite">
+              {resendFeedback && (
+                <div
+                  className={`resend-feedback-alert ${
+                    resendFeedback.type === 'success' ? 'feedback-success' : 'feedback-error'
+                  }`}
+                  role="status"
+                >
+                  {resendFeedback.type === 'success' ? (
+                    <CheckCircle2 size={15} className="shrink-0" />
+                  ) : (
+                    <AlertCircle size={15} className="shrink-0" />
+                  )}
+                  <span>{resendFeedback.message}</span>
+                </div>
+              )}
+
+              <div className="resend-button-row">
+                <button
+                  type="button"
+                  className="btn-resend-email"
+                  onClick={handleResend}
+                  disabled={
+                    countdown > 0 ||
+                    resendCount >= MAX_RESEND_RETRIES ||
+                    forgotMutation.isPending
+                  }
+                  aria-label={
+                    resendCount >= MAX_RESEND_RETRIES
+                      ? 'Maximum resend limit reached'
+                      : countdown > 0
+                      ? `Resend email available in ${countdown} seconds`
+                      : 'Resend password reset email'
+                  }
+                >
+                  {forgotMutation.isPending ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" />
+                      <span>Resending Link...</span>
+                    </>
+                  ) : countdown > 0 ? (
+                    <>
+                      <Clock size={14} />
+                      <span>Resend Email in {countdown}s</span>
+                    </>
+                  ) : resendCount >= MAX_RESEND_RETRIES ? (
+                    <>
+                      <AlertCircle size={14} />
+                      <span>Resend Limit Reached</span>
+                    </>
+                  ) : (
+                    <>
+                      <RotateCw size={14} />
+                      <span>Resend Email</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <p className="resend-attempts-info">
+                {resendCount >= MAX_RESEND_RETRIES ? (
+                  <span className="text-amber-700 font-medium">
+                    Maximum 3 resend attempts reached. Please check your spam folder or contact support.
+                  </span>
+                ) : (
+                  <span>
+                    Didn't receive the email?{' '}
+                    {countdown > 0 ? (
+                      <span className="text-slate-500">
+                        Resend available in <strong className="text-slate-700">{countdown}s</strong> ({MAX_RESEND_RETRIES - resendCount} of {MAX_RESEND_RETRIES} attempts left).
+                      </span>
+                    ) : (
+                      <span className="text-slate-600">
+                        You have <strong className="text-indigo-600">{MAX_RESEND_RETRIES - resendCount}</strong> of {MAX_RESEND_RETRIES} resend attempts remaining.
+                      </span>
+                    )}
+                  </span>
+                )}
+              </p>
             </div>
 
             <div className="flex flex-col gap-2.5 w-full mt-4">
@@ -142,10 +320,7 @@ export const ForgotPasswordForm: React.FC = () => {
               <button
                 type="button"
                 className="btn-link-subtle self-center"
-                onClick={() => {
-                  setIsSuccess(false);
-                  reset();
-                }}
+                onClick={handleSendToAnotherEmail}
               >
                 Send to another email
               </button>
@@ -156,12 +331,6 @@ export const ForgotPasswordForm: React.FC = () => {
             <header className="card-header">
               <div className="mobile-brand-logo">
                 <HeaderLogo />
-              </div>
-              <div className="setup-badge-row">
-                <span className="setup-step-pill">
-                  <KeyRound size={12} className="inline mr-1" />
-                  Account Recovery
-                </span>
               </div>
               <h2 className="card-title">Reset Password</h2>
               <p className="card-subtitle">
@@ -247,14 +416,6 @@ export const ForgotPasswordForm: React.FC = () => {
                 Return to Login
               </button>
             </div>
-
-            {/* Security Notice */}
-            <InfoNotice
-              icon={<ShieldCheck size={15} />}
-              className="partner-security-notice"
-            >
-              Zero-enumeration security: For your protection, confirmation is identical whether or not an active account exists.
-            </InfoNotice>
           </>
         )}
       </div>

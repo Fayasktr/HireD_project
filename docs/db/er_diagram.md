@@ -502,8 +502,7 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 CREATE TYPE admin_role_enum AS ENUM (
     'SUPER_ADMIN',
-    'DISPATCHER',
-    'FINANCE_ADMIN'
+    'ADMIN'
 );
 
 CREATE TYPE driver_status_enum AS ENUM (
@@ -616,7 +615,7 @@ CREATE TABLE admins (
     password_hash VARCHAR(255) NOT NULL,
     full_name VARCHAR(150) NOT NULL,
     phone VARCHAR(30),
-    role admin_role_enum NOT NULL DEFAULT 'DISPATCHER',
+    role admin_role_enum NOT NULL DEFAULT 'ADMIN',
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

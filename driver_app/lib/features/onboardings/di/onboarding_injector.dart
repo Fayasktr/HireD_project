@@ -10,11 +10,18 @@ import 'package:driver_app/features/onboardings/data/repositories/document_onboa
 import 'package:driver_app/features/onboardings/data/repositories/onboarding_profile_repository_impl.dart';
 import 'package:driver_app/features/onboardings/data/repositories/onboarding_token_repository_impl.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_token_repository.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/get_bank_details_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/pick_document_image_usecase.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/pick_profile_picture_usecase.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/resolve_profile_driver_name_usecase.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/save_bank_details_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_operating_location_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_vehicle_details_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/submit_onboarding_documents_usecase.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/upload_profile_picture_usecase.dart';
+import 'package:driver_app/features/onboardings/presentation/controllers/bank_details_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/document_onboarding_controller.dart';
+import 'package:driver_app/features/onboardings/presentation/controllers/profile_picture_controller.dart';
 import 'package:http/http.dart' as http;
 
 /// Builds the object graph for the onboardings feature.
@@ -44,8 +51,8 @@ class OnboardingInjector {
   static OnboardingProfileRepositoryImpl createProfileRepository() {
     final local = createLocalDataSource();
     return OnboardingProfileRepositoryImpl(
-      remote: createRemoteDataSource(),
-      local: local,
+      createRemoteDataSource(),
+      local,
     );
   }
 
@@ -54,6 +61,47 @@ class OnboardingInjector {
 
   static SaveOperatingLocationUseCase createSaveOperatingLocationUseCase() =>
       SaveOperatingLocationUseCase(createProfileRepository());
+
+  static SaveBankDetailsUseCase createSaveBankDetailsUseCase() =>
+      SaveBankDetailsUseCase(createProfileRepository());
+
+  static GetBankDetailsUseCase createGetBankDetailsUseCase() =>
+      GetBankDetailsUseCase(createProfileRepository());
+
+  static UploadProfilePictureUseCase createUploadProfilePictureUseCase() =>
+      UploadProfilePictureUseCase(createProfileRepository());
+
+  static ResolveProfileDriverNameUseCase
+      createResolveProfileDriverNameUseCase() =>
+          ResolveProfileDriverNameUseCase(createProfileRepository());
+
+  static BankDetailsController createBankDetailsController() {
+    final imageRepository = DocumentImageRepositoryImpl(
+      DocumentImagePickerDataSourceImpl(),
+    );
+    return BankDetailsController(
+      PickDocumentImageUseCase(imageRepository),
+      createSaveBankDetailsUseCase(),
+    );
+  }
+
+  static ProfilePictureController createProfilePictureController({
+    String? initialDriverName,
+  }) {
+    final imageRepository = DocumentImageRepositoryImpl(
+      DocumentImagePickerDataSourceImpl(),
+    );
+    final profileRepository = createProfileRepository();
+    return ProfilePictureController(
+      PickProfilePictureUseCase(
+        imageRepository,
+        profileRepository,
+      ),
+      UploadProfilePictureUseCase(profileRepository),
+      ResolveProfileDriverNameUseCase(profileRepository),
+      initialDriverName: initialDriverName,
+    );
+  }
 
   static DocumentOnboardingController createController() {
     final imageRepository = DocumentImageRepositoryImpl(

@@ -1,9 +1,10 @@
 import 'package:driver_app/config/theme/app_colors.dart';
-import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/home/presentation/content/home_strings.dart';
 import 'package:driver_app/features/home/presentation/providers/onboarding_status_provider.dart';
 import 'package:driver_app/features/home/presentation/widgets/home_greeting_header.dart';
+import 'package:driver_app/features/home/presentation/widgets/home_load_error_view.dart';
 import 'package:driver_app/features/home/presentation/widgets/pending_verification_body.dart';
+import 'package:driver_app/features/profile/di/profile_injector.dart';
 import 'package:driver_app/features/profile/presentation/pages/driver_documents_screen.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
@@ -41,7 +42,7 @@ class HomeScreen extends ConsumerWidget {
             Expanded(
               child: asyncStatus.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, _) => _ErrorState(
+                error: (error, _) => HomeLoadErrorView(
                   message: error.toString().replaceFirst('Exception: ', ''),
                   onRetry: () =>
                       ref.read(onboardingStatusProvider.notifier).refresh(),
@@ -75,10 +76,18 @@ class HomeScreen extends ConsumerWidget {
                                   ? message
                                   : HomeStrings.statusUpdated,
                             );
-                            // Approved → refresh shared `/me` so shell switches to Trips.
-                            context
-                                .read<AuthUserBloc>()
-                                .add(const AuthUserRefreshRequested());
+                            // Approved → flip shell to Trips immediately, then
+                            // confirm with `/me` (status API can lead `/me`).
+                            final authBloc = context.read<AuthUserBloc>();
+                            final current = authBloc.state.driverOrNull;
+                            if (current != null && !current.isActive) {
+                              authBloc.add(
+                                AuthUserDriverUpdated(
+                                  current.copyWith(status: 'ACTIVE'),
+                                ),
+                              );
+                            }
+                            authBloc.add(const AuthUserRefreshRequested());
                           } else {
                             AppSnackBar.success(
                               context,
@@ -96,7 +105,10 @@ class HomeScreen extends ConsumerWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute<void>(
-                          builder: (_) => const DriverDocumentsScreen(),
+                          builder: (_) => DriverDocumentsScreen(
+                            controller: ProfileInjector
+                                .createProfileDocumentsController(),
+                          ),
                         ),
                       );
                     },
@@ -104,30 +116,6 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.screenPaddingH),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: AppDimensions.space16),
-            FilledButton(onPressed: onRetry, child: const Text('Retry')),
           ],
         ),
       ),

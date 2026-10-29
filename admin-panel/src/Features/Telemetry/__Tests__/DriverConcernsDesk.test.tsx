@@ -59,7 +59,7 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
     expect(await screen.findByRole('heading', { level: 1, name: /Concern Handling Desk/i })).toBeInTheDocument()
 
     // Switch to Driver Concerns Desk
-    const concernsTab = screen.getByRole('tab', { name: /Driver Concerns Desk/i })
+    const concernsTab = screen.getByRole('tab', { name: /Driver Concerns/i })
     expect(concernsTab).toBeInTheDocument()
     await user.click(concernsTab)
 
@@ -76,7 +76,7 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
   it('2. renders emergency concerns with driver contact details and one-click call link', async () => {
     const { user } = renderApp('/trips/live')
 
-    const concernsTab = screen.getByRole('tab', { name: /Driver Concerns Desk/i })
+    const concernsTab = screen.getByRole('tab', { name: /Driver Concerns/i })
     await user.click(concernsTab)
 
     // Verify Emergency Concern badges exist
@@ -99,7 +99,7 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
   it('3. renders scheduled trip (pre-trip / leave) concerns with scheduled window and driver details', async () => {
     const { user } = renderApp('/trips/live')
 
-    const concernsTab = screen.getByRole('tab', { name: /Driver Concerns Desk/i })
+    const concernsTab = screen.getByRole('tab', { name: /Driver Concerns/i })
     await user.click(concernsTab)
 
     // Verify Scheduled Trip concern badge exists
@@ -121,7 +121,7 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
   it('4. filters concerns by category tabs (Emergency vs Scheduled Trip)', async () => {
     const { user } = renderApp('/trips/live')
 
-    const concernsTab = screen.getByRole('tab', { name: /Driver Concerns Desk/i })
+    const concernsTab = screen.getByRole('tab', { name: /Driver Concerns/i })
     await user.click(concernsTab)
 
     expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
@@ -148,7 +148,7 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
   it('5. approves a scheduled trip leave concern with positive confirmation', async () => {
     const { user } = renderApp('/trips/live')
 
-    const concernsTab = screen.getByRole('tab', { name: /Driver Concerns Desk/i })
+    const concernsTab = screen.getByRole('tab', { name: /Driver Concerns/i })
     await user.click(concernsTab)
 
     // Locate card for scheduled trip TRP-20261024-0089
@@ -172,7 +172,7 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
   it('6. rejects a concern requiring mandatory rejection reason', async () => {
     const { user } = renderApp('/trips/live')
 
-    const concernsTab = screen.getByRole('tab', { name: /Driver Concerns Desk/i })
+    const concernsTab = screen.getByRole('tab', { name: /Driver Concerns/i })
     await user.click(concernsTab)
 
     // Locate emergency card for TRP-20261022-0042

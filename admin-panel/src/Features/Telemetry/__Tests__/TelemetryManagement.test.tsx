@@ -60,7 +60,10 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
       })
     ).toBeInTheDocument()
 
-    expect(screen.getByText(/Real-time GPS Stream Active/i)).toBeInTheDocument()
+    // Tab Switcher options
+    expect(screen.getByRole('tab', { name: /Live Tracking/i })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Driver Concerns/i })).toBeInTheDocument()
+    expect(screen.queryByText(/Real-time GPS Stream Active/i)).not.toBeInTheDocument()
 
     // KPI Cards
     expect(screen.getByText(/Active Trips on Road/i)).toBeInTheDocument()

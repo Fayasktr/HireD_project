@@ -53,19 +53,13 @@ export function LiveMonitorPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header Controls: Live Indicator & View Mode Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        {/* Real-time GPS stream active indicator */}
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 text-xs font-semibold self-start sm:self-auto">
-          <span className="w-2 h-2 rounded-full bg-emerald-500" />
-          <span>Real-time GPS Stream Active</span>
-        </div>
-
+      {/* Header Controls: View Mode Switcher */}
+      <div className="flex items-center justify-end">
         {/* View Switcher Tabs */}
         <div
           role="tablist"
           aria-label="Tracking Desk Views"
-          className="bg-surface border border-border p-1 rounded-2xl flex items-center shadow-2xs self-start sm:self-auto"
+          className="bg-surface border border-border p-1 rounded-2xl flex items-center shadow-2xs"
         >
           <button
             type="button"
@@ -79,7 +73,7 @@ export function LiveMonitorPage() {
             }`}
           >
             <Radio className="w-3.5 h-3.5" />
-            <span>Active Fleet Telemetry</span>
+            <span>Live Tracking</span>
           </button>
 
           <button
@@ -94,7 +88,7 @@ export function LiveMonitorPage() {
             }`}
           >
             <ShieldAlert className="w-3.5 h-3.5" />
-            <span>Driver Concerns Desk</span>
+            <span>Driver Concerns</span>
             {pendingConcernsCount > 0 && (
               <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-600 text-white">
                 {pendingConcernsCount}

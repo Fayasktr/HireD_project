@@ -64,9 +64,9 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
     await user.click(concernsTab)
 
     // Summary cards should be visible
-    expect(await screen.findByText('Urgent Emergencies')).toBeInTheDocument()
-    expect(screen.getByText('Leave & Schedule Requests')).toBeInTheDocument()
-    expect(screen.getByText('Resolved & Closed')).toBeInTheDocument()
+    expect(await screen.findByText('Leave Requests')).toBeInTheDocument()
+    expect(screen.getByText('Resolved')).toBeInTheDocument()
+    expect(screen.getAllByText('Pending Review').length).toBeGreaterThan(0)
 
     // Verify presence of pending emergency and scheduled trip concerns
     expect(screen.getByText('TRP-20261022-0042')).toBeInTheDocument()
@@ -239,7 +239,7 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
     await user.click(distressCard)
 
     // Should automatically switch to Driver Concerns Desk view
-    expect(await screen.findByText('Urgent Emergencies')).toBeInTheDocument()
-    expect(screen.getByText('Leave & Schedule Requests')).toBeInTheDocument()
+    expect(await screen.findByText('Leave Requests')).toBeInTheDocument()
+    expect(screen.getAllByText('Pending Review').length).toBeGreaterThan(0)
   })
 })

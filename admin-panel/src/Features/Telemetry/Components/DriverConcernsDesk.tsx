@@ -84,70 +84,74 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
   return (
     <div className="space-y-6">
       {/* 1. Header & Summary Overview Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* Pending Review Card */}
-        <div className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs">
-          <div>
-            <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-              Awaiting Review (Pending)
-            </p>
-            <p className="text-2xl font-bold text-amber-600 mt-1">
-              {summary?.pendingCount ?? 0}
-            </p>
-            <p className="text-[11px] text-text-muted mt-0.5">Waiting for admin decision</p>
+        <div className="p-3.5 rounded-xl bg-surface border border-border shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-text-muted">
+              Pending Review
+            </span>
+            <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-600 shrink-0">
+              <Clock className="w-3.5 h-3.5" />
+            </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600">
-            <Clock className="w-5 h-5" />
-          </div>
-        </div>
-
-        {/* Emergency Incidents Card */}
-        <div className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs">
-          <div>
-            <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-              Urgent Emergencies
-            </p>
-            <p className="text-2xl font-bold text-rose-600 mt-1">
-              {summary?.emergencyCount ?? 0}
-            </p>
-            <p className="text-[11px] text-text-muted mt-0.5">On-road breakdowns & issues</p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-600">
-            <ShieldAlert className="w-5 h-5" />
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className="text-xl font-bold text-amber-600 tracking-tight">
+              {isLoading ? '...' : summary?.pendingCount ?? 0}
+            </span>
           </div>
         </div>
 
-        {/* Scheduled Trip / Leave Concerns Card */}
-        <div className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs">
-          <div>
-            <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-              Leave & Schedule Requests
-            </p>
-            <p className="text-2xl font-bold text-indigo-600 mt-1">
-              {summary?.preTripCount ?? 0}
-            </p>
-            <p className="text-[11px] text-text-muted mt-0.5">Driver leave & swap requests</p>
+        {/* Emergencies Card */}
+        <div className="p-3.5 rounded-xl bg-surface border border-border shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-text-muted">
+              Emergencies
+            </span>
+            <div className="p-1.5 rounded-lg bg-rose-500/10 text-rose-600 shrink-0">
+              <ShieldAlert className="w-3.5 h-3.5" />
+            </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-600">
-            <Calendar className="w-5 h-5" />
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className="text-xl font-bold text-rose-600 tracking-tight">
+              {isLoading ? '...' : summary?.emergencyCount ?? 0}
+            </span>
           </div>
         </div>
 
-        {/* Resolved Total Card */}
-        <div className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs">
-          <div>
-            <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-              Resolved & Closed
-            </p>
-            <p className="text-2xl font-bold text-emerald-600 mt-1">
-              {(summary?.approvedCount ?? 0) + (summary?.rejectedCount ?? 0)}
-            </p>
-            <p className="text-[11px] text-text-muted mt-0.5">
-              {summary?.approvedCount ?? 0} Accepted • {summary?.rejectedCount ?? 0} Rejected
-            </p>
+        {/* Leave Requests Card */}
+        <div className="p-3.5 rounded-xl bg-surface border border-border shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-text-muted">
+              Leave Requests
+            </span>
+            <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 shrink-0">
+              <Calendar className="w-3.5 h-3.5" />
+            </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600">
-            <CheckCircle2 className="w-5 h-5" />
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className="text-xl font-bold text-indigo-600 tracking-tight">
+              {isLoading ? '...' : summary?.preTripCount ?? 0}
+            </span>
+          </div>
+        </div>
+
+        {/* Resolved Card */}
+        <div className="p-3.5 rounded-xl bg-surface border border-border shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-text-muted">
+              Resolved
+            </span>
+            <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 shrink-0">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className="text-xl font-bold text-emerald-600 tracking-tight">
+              {isLoading
+                ? '...'
+                : (summary?.approvedCount ?? 0) + (summary?.rejectedCount ?? 0)}
+            </span>
           </div>
         </div>
       </div>

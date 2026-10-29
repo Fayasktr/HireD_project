@@ -27,6 +27,7 @@ import {
   DriverDirectoryQueryDto,
   AdminDriverListItemDto,
   REQUIRED_KYC_SLOTS,
+  ONBOARDING_DOCUMENT_SLOTS,
   PendingCreditedTripDto,
   CreatePayoutBatchPersistenceInput,
   DriverPayoutBatchWithRelations,
@@ -638,7 +639,7 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
         createdAt: driver.createdAt,
         updatedAt: driver.updatedAt,
         kycSummary: {
-          totalRequired: REQUIRED_KYC_SLOTS.length,
+          totalRequired: ONBOARDING_DOCUMENT_SLOTS.length,
           approvedCount,
           isFullyCompliant,
         },

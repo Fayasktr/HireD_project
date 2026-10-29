@@ -623,7 +623,7 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
         createdAt: record.createdAt,
         updatedAt: record.updatedAt,
         kycSummary: {
-          totalRequired: REQUIRED_KYC_SLOTS.length,
+          totalRequired: ONBOARDING_DOCUMENT_SLOTS.length,
           approvedCount,
           isFullyCompliant,
         },

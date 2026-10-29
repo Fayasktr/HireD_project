@@ -11,6 +11,7 @@
 import { Router } from 'express';
 import { IAdminOrdersController } from '../types/admin-orders.types.js';
 import {
+  createDirectTripSchema,
   reassignTripSchema,
   tripIdParamSchema,
 } from '../validations/admin-orders.validation.js';
@@ -24,6 +25,12 @@ import {
  */
 export function createAdminTripsRouter(controller: IAdminOrdersController): Router {
   const router = Router();
+
+  router.post(
+    '/',
+    validateBody(createDirectTripSchema),
+    (req, res, next) => controller.createDirectTrip(req, res, next)
+  );
 
   router.post(
     '/:id/reassign',

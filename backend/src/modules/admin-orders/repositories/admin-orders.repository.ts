@@ -16,6 +16,7 @@ import {
   PrismaClient,
   OrderStatus as PrismaOrderStatus,
   TripStatus,
+  TripPayoutStatus,
 } from '@prisma/client';
 import { prismaService } from '../../../shared/database/prisma.js';
 import { NotFoundError } from '../../../shared/errors/app.error.js';
@@ -60,6 +61,8 @@ import {
   RejectOrderRepoInput,
   SuggestedDriverDto,
   TriageOrderEntity,
+  CreateDirectTripDto,
+  DirectTripResponseDto,
 } from '../types/admin-orders.types.js';
 import {
   companyUserSelect,
@@ -762,7 +765,7 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         fullName: driver.user?.fullName ?? '',
         phone: driver.user?.phone ?? '',
         zone: driver.zone ?? null,
-        locality: driver.locality ?? null,
+        locality: null,
         vehicleType: driver.vehicleTypes.length > 0 ? driver.vehicleTypes.join(', ') : null,
         vehicleNumber: null,
         vehicleModel: null,
@@ -950,6 +953,146 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         },
       };
     });
+  }
+
+  public async createDirectTrip(
+    dto: CreateDirectTripDto,
+    driver: { id: string; fullName: string; phone: string; vehicleNumber?: string | null },
+    dropOtp: string,
+    distanceKm: number,
+    etaMinutes: number
+  ): Promise<DirectTripResponseDto> {
+    const scheduledAt = dto.scheduledDatetime instanceof Date ? dto.scheduledDatetime : new Date(dto.scheduledDatetime);
+    const dateStr = scheduledAt.toISOString().slice(0, 10).replace(/-/g, '');
+
+    // Collision-resistant trip code generation
+    let tripCode = `TRP-${dateStr}-${crypto.randomInt(1000, 10000)}`;
+    let attempts = 0;
+    while (await this.prisma.trip.findUnique({ where: { code: tripCode } })) {
+      attempts++;
+      if (attempts >= 5) {
+        throw new Error('Failed to generate a unique trip code after maximum attempts');
+      }
+      tripCode = `TRP-${dateStr}-${crypto.randomInt(1000, 10000)}`;
+    }
+
+    const tripAmount = Number(dto.tripAmount ?? 0);
+    const driverSplitPercent = Number(dto.driverSplitPercent ?? 70);
+    const companySplitPercent = 100 - driverSplitPercent;
+    const driverShareAmount = Number(((tripAmount * driverSplitPercent) / 100).toFixed(2));
+    const companyShareAmount = Number((tripAmount - driverShareAmount).toFixed(2));
+
+    const routeShortLabel =
+      dto.pickupAddress && dto.dropAddress
+        ? `${dto.pickupAddress.slice(0, 30)} → ${dto.dropAddress.slice(0, 30)}`
+        : 'Direct Haul';
+
+    const vehicleNeeded = dto.vehicleName || dto.vehicleType || 'Car';
+    const vehicleNumber = dto.vehicleNumber || driver.vehicleNumber || null;
+    const notes = dto.billingReference ? `Billing: ${dto.billingReference}` : null;
+
+    const createdTrip = await this.prisma.trip.create({
+      data: {
+        code: tripCode,
+        driverId: dto.driverId,
+        status: TripStatus.ASSIGNED,
+        scheduledAt,
+        company: dto.clientName,
+        notes,
+        route: {
+          create: {
+            pickupLatitude: dto.pickupLatitude,
+            pickupLongitude: dto.pickupLongitude,
+            destinationLatitude: dto.dropLatitude,
+            destinationLongitude: dto.dropLongitude,
+            pickupAddress: dto.pickupAddress,
+            dropAddress: dto.dropAddress,
+            routeShortLabel,
+            vehicleNeeded,
+            distanceKm,
+            etaMinutes,
+          },
+        },
+        contact: {
+          create: {
+            contactName: dto.contactPersonName,
+            contactPhone: dto.contactPersonPhone,
+            contactCompanyLabel: dto.clientName,
+          },
+        },
+        execution: {
+          create: {
+            dropOtp,
+          },
+        },
+        commercial: {
+          create: {
+            tripAmount,
+            driverSplitPercent,
+            companySplitPercent,
+            companyShareAmount,
+            walletCreditAmount: driverShareAmount,
+            payoutStatus: TripPayoutStatus.NONE,
+          },
+        },
+      },
+    });
+
+    return {
+      id: createdTrip.id,
+      code: createdTrip.code,
+      status: 'ASSIGNED',
+      orderId: null,
+      orderCode: null,
+      company: {
+        id: dto.companyId ?? null,
+        name: dto.clientName,
+        contactPerson: dto.contactPersonName,
+        contactPhone: dto.contactPersonPhone,
+      },
+      driver: {
+        id: driver.id,
+        name: driver.fullName,
+        phone: driver.phone,
+      },
+      vehicle: {
+        model: dto.vehicleName ?? null,
+        registrationNumber: vehicleNumber,
+        transmission: dto.transmission ?? null,
+        vehicleNeeded,
+      },
+      route: {
+        pickupAddress: dto.pickupAddress,
+        dropAddress: dto.dropAddress,
+        pickupCoordinates: {
+          latitude: dto.pickupLatitude,
+          longitude: dto.pickupLongitude,
+        },
+        destinationCoordinates: {
+          latitude: dto.dropLatitude,
+          longitude: dto.dropLongitude,
+        },
+        distanceKm,
+        etaMinutes,
+      },
+      timing: {
+        scheduledAt: scheduledAt.toISOString(),
+        startedAt: null,
+        completedAt: null,
+      },
+      commercial: {
+        tripAmount,
+        driverSplitPercent,
+        companySplitPercent,
+        driverShareAmount,
+        companyShareAmount,
+      },
+      dropOtp,
+      billingReference: dto.billingReference ?? null,
+      notes,
+      createdAt: createdTrip.createdAt.toISOString(),
+      updatedAt: createdTrip.updatedAt.toISOString(),
+    };
   }
 
   public async findTripById(tripId: string): Promise<AdminTripEntity | null> {

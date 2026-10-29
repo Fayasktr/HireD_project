@@ -10,7 +10,14 @@ export function createDriverDetailsRouter(controller: DriverDetailsController): 
   router.post('/uploads/failures', asyncHandler(reportDriverS3UploadFailure));
   router.get('/me/personal-info', asyncHandler(controller.getPersonalInfo.bind(controller)));
   router.get('/me/vehicle', asyncHandler(controller.getVehicleInfo.bind(controller)));
+  router.get('/me/operational-details', asyncHandler(controller.getOperationalDetails.bind(controller)));
+  router.put('/me/operational-details', asyncHandler(controller.updateOperationalDetails.bind(controller)));
+  router.patch('/me/operational-details', asyncHandler(controller.patchOperationalDetails.bind(controller)));
+  router.get('/me/location', asyncHandler(controller.getLocation.bind(controller)));
+  router.put('/me/location', asyncHandler(controller.updateLocation.bind(controller)));
+  router.patch('/me/location', asyncHandler(controller.patchLocation.bind(controller)));
   router.get('/me/vehicle-capabilities', asyncHandler(controller.getVehicleCapabilities.bind(controller)));
+  router.put('/me/vehicle-capabilities', asyncHandler(controller.updateVehicleCapabilities.bind(controller)));
   router.patch('/me/vehicle-capabilities', asyncHandler(controller.patchVehicleCapabilities.bind(controller)));
   router.get('/me/bank', asyncHandler(controller.getBankDetails.bind(controller)));
   router.put('/me/bank', asyncHandler(controller.updateBankDetails.bind(controller)));

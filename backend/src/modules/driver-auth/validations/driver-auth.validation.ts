@@ -12,6 +12,8 @@ export const registerDriverSchema = z.object({
   phone: driverPhoneSchema,
   password: z.string().min(8),
   otp: z.string().regex(/^\d{6}$/, 'OTP must be a 6-digit number'),
+  fcmToken: z.string().trim().min(20).max(512).optional(),
+  platform: z.enum(['ANDROID', 'IOS', 'android', 'ios']).optional(),
 });
 
 export const sendOtpSchema = z.object({ phone: driverPhoneSchema });
@@ -24,10 +26,22 @@ export const verifyOtpSchema = z.object({
 export const driverLoginSchema = z.object({
   email: z.string().trim().email(),
   password: z.string().min(1),
+  fcmToken: z.string().trim().min(20).max(512).optional(),
+  platform: z.enum(['ANDROID', 'IOS', 'android', 'ios']).optional(),
 });
 
 export const refreshDriverTokenSchema = z.object({
   refreshToken: z.string().trim().min(1),
+});
+
+export const driverLogoutSchema = z.object({
+  refreshToken: z.string().trim().min(1),
+  fcmToken: z.string().trim().min(20).max(512).optional(),
+});
+
+export const registerDeviceTokenSchema = z.object({
+  fcmToken: z.string().trim().min(20).max(512),
+  platform: z.enum(['ANDROID', 'IOS', 'android', 'ios']).optional(),
 });
 
 export const resetDriverPasswordSchema = z.object({

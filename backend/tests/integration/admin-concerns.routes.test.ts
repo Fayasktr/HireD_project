@@ -8,7 +8,7 @@
  * ==============================================================================
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { createApp } from '../../src/app.js';
@@ -21,6 +21,7 @@ import {
   AdminConcernsSummaryDto,
 } from '../../src/modules/admin-telemetry/types/admin-concerns.types.js';
 import { env } from '../../src/config/env.config.js';
+import { PrismaAdminConcernsRepository } from '../../src/modules/admin-telemetry/repositories/admin-concerns.repository.js';
 
 class InMemoryAdminConcernsRepository implements IAdminConcernsRepository {
   public concerns: AdminConcernItemDto[] = [];
@@ -197,6 +198,44 @@ describe('Admin Concerns Routes Integration Tests (ADM-CONCERNS)', () => {
     app = createApp({
       customAdminTelemetryModule: adminTelemetryModule,
     });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('routes concerns through the default app wiring instead of trip UUID validation', async () => {
+    const findConcerns = vi
+      .spyOn(PrismaAdminConcernsRepository.prototype, 'findConcerns')
+      .mockImplementation((query) => concernsRepo.findConcerns(query));
+
+    const response = await request(createApp())
+      .get('/api/v1/admin/trips/concerns')
+      .set('Authorization', `Bearer ${generateAdminToken()}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(response.body.data.concerns).toHaveLength(2);
+    expect(findConcerns).toHaveBeenCalledOnce();
+  });
+
+  it('requires authentication for the concerns collection', async () => {
+    const response = await request(app).get('/api/v1/admin/trips/concerns');
+
+    expect(response.status).toBe(401);
+    expect(response.body.success).toBe(false);
+  });
+
+  it('validates concerns query parameters instead of treating concerns as a trip ID', async () => {
+    const response = await request(app)
+      .get('/api/v1/admin/trips/concerns?status=INVALID')
+      .set('Authorization', `Bearer ${generateAdminToken()}`);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(response.body.error.details).toEqual([
+      expect.objectContaining({ field: 'status' }),
+    ]);
   });
 
   it('GET /api/v1/admin/trips/concerns should return concerns without UUID error', async () => {

@@ -113,58 +113,87 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
 
   public async getOrderAnalyticsBuckets(range: OrderAnalyticsRange): Promise<OrderAnalyticsBucketRecord[]> {
     const bucketExpression = range.timeframe === 'YEAR'
-      ? Prisma.sql`date_trunc('year', o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
+      ? Prisma.sql`date_trunc('month', o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
       : range.timeframe === 'DAY'
-        ? Prisma.sql`date_trunc('day', o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
+        ? Prisma.sql`date_trunc('hour', o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
         : Prisma.sql`date_trunc('day', o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`;
+
+    const companyFilter = range.companyId
+      ? Prisma.sql`AND o.company_id = ${range.companyId}`
+      : Prisma.empty;
 
     const rows = await this.prisma.$queryRaw<Array<{
       bucket_time: Date;
+      completed_count: number | bigint;
+      rejected_count: number | bigint;
+      cancelled_count: number | bigint;
       pending_count: number | bigint;
       confirmed_count: number | bigint;
-      completed_count: number | bigint;
+      total_count: number | bigint;
     }>>(Prisma.sql`
       SELECT ${bucketExpression} AS bucket_time,
+        COUNT(*) FILTER (WHERE o.status::text = 'COMPLETED')::int AS completed_count,
+        COUNT(*) FILTER (WHERE o.status::text = 'REJECTED')::int AS rejected_count,
+        COUNT(*) FILTER (WHERE o.status::text = 'CANCELLED')::int AS cancelled_count,
         COUNT(*) FILTER (WHERE o.status::text = 'RECEIVED')::int AS pending_count,
         COUNT(*) FILTER (WHERE o.status::text IN ('ACCEPTED', 'DRIVER_ASSIGNED', 'ONGOING'))::int AS confirmed_count,
-        COUNT(*) FILTER (WHERE o.status::text = 'COMPLETED')::int AS completed_count
+        COUNT(*)::int AS total_count
       FROM orders o
       WHERE o.created_at >= ${range.startDate}
         AND o.created_at <= ${range.endDate}
+        ${companyFilter}
       GROUP BY bucket_time
       ORDER BY bucket_time ASC
     `);
 
     return rows.map((row) => ({
       bucketTime: row.bucket_time,
+      completed: Number(row.completed_count),
+      rejected: Number(row.rejected_count),
+      cancelled: Number(row.cancelled_count),
       pending: Number(row.pending_count),
       confirmed: Number(row.confirmed_count),
-      completed: Number(row.completed_count),
+      total: Number(row.total_count),
     }));
   }
 
   public async getOrderAnalyticsCounts(
     startDate: Date,
-    endDate: Date
+    endDate: Date,
+    companyId?: string
   ): Promise<OrderAnalyticsCounts> {
+    const companyFilter = companyId
+      ? Prisma.sql`AND o.company_id = ${companyId}`
+      : Prisma.empty;
+
     const [row] = await this.prisma.$queryRaw<Array<{
+      completed_count: number | bigint;
+      rejected_count: number | bigint;
+      cancelled_count: number | bigint;
       pending_count: number | bigint;
       confirmed_count: number | bigint;
-      completed_count: number | bigint;
+      total_count: number | bigint;
     }>>(Prisma.sql`
       SELECT
+        COUNT(*) FILTER (WHERE o.status::text = 'COMPLETED')::int AS completed_count,
+        COUNT(*) FILTER (WHERE o.status::text = 'REJECTED')::int AS rejected_count,
+        COUNT(*) FILTER (WHERE o.status::text = 'CANCELLED')::int AS cancelled_count,
         COUNT(*) FILTER (WHERE o.status::text = 'RECEIVED')::int AS pending_count,
         COUNT(*) FILTER (WHERE o.status::text IN ('ACCEPTED', 'DRIVER_ASSIGNED', 'ONGOING'))::int AS confirmed_count,
-        COUNT(*) FILTER (WHERE o.status::text = 'COMPLETED')::int AS completed_count
+        COUNT(*)::int AS total_count
       FROM orders o
       WHERE o.created_at >= ${startDate}
         AND o.created_at <= ${endDate}
+        ${companyFilter}
     `);
 
     return {
+      completed: Number(row?.completed_count ?? 0),
+      rejected: Number(row?.rejected_count ?? 0),
+      cancelled: Number(row?.cancelled_count ?? 0),
       pending: Number(row?.pending_count ?? 0),
       confirmed: Number(row?.confirmed_count ?? 0),
-      completed: Number(row?.completed_count ?? 0),
+      total: Number(row?.total_count ?? 0),
     };
   }
 

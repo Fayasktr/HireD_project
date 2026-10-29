@@ -78,19 +78,26 @@ export interface OrderAnalyticsQueryDto {
   timeframe?: OrderAnalyticsTimeframe;
   startDate?: string;
   endDate?: string;
+  companyId?: string;
 }
 
 export interface OrderAnalyticsBucketRecord {
   bucketTime: Date;
+  completed: number;
+  rejected: number;
+  cancelled: number;
   pending: number;
   confirmed: number;
-  completed: number;
+  total?: number;
 }
 
 export interface OrderAnalyticsCounts {
+  completed: number;
+  rejected: number;
+  cancelled: number;
   pending: number;
   confirmed: number;
-  completed: number;
+  total?: number;
 }
 
 export interface OrderAnalyticsPointDto extends OrderAnalyticsCounts {
@@ -103,10 +110,14 @@ export interface OrderAnalyticsResponseDto {
   timeframe: OrderAnalyticsTimeframe;
   summary: {
     totalOrders: number;
+    completedOrders: number;
+    rejectedOrders: number;
+    cancelledOrders: number;
     pendingOrders: number;
     confirmedOrders: number;
-    completedOrders: number;
     fulfillmentRate: number;
+    rejectionRate: number;
+    cancellationRate: number;
     trendPercentage: number;
     peakPeriod: { label: string; count: number };
   };
@@ -119,6 +130,7 @@ export interface OrderAnalyticsRange {
   precedingStartDate: Date;
   precedingEndDate: Date;
   timeframe: OrderAnalyticsTimeframe;
+  companyId?: string;
 }
 
 /**
@@ -1002,7 +1014,7 @@ export class AdminTripEntity {
  */
 export interface IAdminOrdersRepository {
   getOrderAnalyticsBuckets(range: OrderAnalyticsRange): Promise<OrderAnalyticsBucketRecord[]>;
-  getOrderAnalyticsCounts(startDate: Date, endDate: Date): Promise<OrderAnalyticsCounts>;
+  getOrderAnalyticsCounts(startDate: Date, endDate: Date, companyId?: string): Promise<OrderAnalyticsCounts>;
   findCompanyById(companyId: string): Promise<AdminCompanySummaryDto | null>;
   createOrder(data: CreateAdminOrderRepoInput): Promise<AdminOrderEntity>;
   existsByCode(code: string): Promise<boolean>;

@@ -159,9 +159,17 @@ export type ListTriageOrdersQueryInput = z.infer<typeof listTriageOrdersQuerySch
 
 export const orderAnalyticsQuerySchema = z
   .object({
-    timeframe: z.enum(['DAY', 'WEEK', 'MONTH', 'YEAR']).optional().default('WEEK'),
-    startDate: z.string().datetime({ offset: true, message: 'startDate must be an ISO-8601 datetime' }).optional(),
-    endDate: z.string().datetime({ offset: true, message: 'endDate must be an ISO-8601 datetime' }).optional(),
+    timeframe: z
+      .preprocess((val) => (typeof val === 'string' ? val.toUpperCase().trim() : val), z.enum(['DAY', 'WEEK', 'MONTH', 'YEAR']))
+      .optional()
+      .default('WEEK'),
+    startDate: z.string().optional().refine((val) => !val || !isNaN(Date.parse(val)), {
+      message: 'startDate must be a valid ISO-8601 or YYYY-MM-DD date string',
+    }),
+    endDate: z.string().optional().refine((val) => !val || !isNaN(Date.parse(val)), {
+      message: 'endDate must be a valid ISO-8601 or YYYY-MM-DD date string',
+    }),
+    companyId: z.string().uuid({ message: 'companyId must be a valid UUID' }).optional(),
   })
   .strict()
   .superRefine((query, ctx) => {

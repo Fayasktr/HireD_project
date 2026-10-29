@@ -55,6 +55,20 @@ export function createAdminOrdersRouter(
   );
 
   router.get(
+    '/order-analytics',
+    analyticsAuth,
+    validateQuery(orderAnalyticsQuerySchema),
+    (req, res, next) => controller.getOrderAnalytics(req, res, next)
+  );
+
+  router.get(
+    '/order-trends',
+    analyticsAuth,
+    validateQuery(orderAnalyticsQuerySchema),
+    (req, res, next) => controller.getOrderAnalytics(req, res, next)
+  );
+
+  router.get(
     '/:id/attempts',
     adminAuth,
     validateParams(orderIdParamSchema),
@@ -147,6 +161,42 @@ export function createAdminOrdersRouter(
     validateParams(orderIdParamSchema),
     validateBody(splitPayoutSchema),
     (req, res, next) => controller.allocateSplitPayout(req, res, next)
+  );
+
+  return router;
+}
+
+/**
+ * Factory creating the dedicated Admin Dashboard Router with analytics and trends
+ */
+export function createAdminDashboardRouter(
+  controller: IAdminOrdersController,
+  authMiddleware?: RequestHandler
+): Router {
+  const router = Router();
+  const analyticsAuth = authMiddleware ?? authenticateAdmin({
+    allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_ADMIN', 'DISPATCHER'],
+  });
+
+  router.get(
+    '/analytics',
+    analyticsAuth,
+    validateQuery(orderAnalyticsQuerySchema),
+    (req, res, next) => controller.getOrderAnalytics(req, res, next)
+  );
+
+  router.get(
+    '/order-analytics',
+    analyticsAuth,
+    validateQuery(orderAnalyticsQuerySchema),
+    (req, res, next) => controller.getOrderAnalytics(req, res, next)
+  );
+
+  router.get(
+    '/order-trends',
+    analyticsAuth,
+    validateQuery(orderAnalyticsQuerySchema),
+    (req, res, next) => controller.getOrderAnalytics(req, res, next)
   );
 
   return router;

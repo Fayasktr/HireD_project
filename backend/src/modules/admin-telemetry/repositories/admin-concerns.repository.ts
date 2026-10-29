@@ -13,6 +13,7 @@ import {
   ConcernStatus,
   TripStatus,
   TripOutcome,
+  TripClosedBy,
   OrderStatus,
 } from '@prisma/client';
 import {
@@ -244,13 +245,28 @@ export class PrismaAdminConcernsRepository implements IAdminConcernsRepository {
         include: concernInclude,
       });
 
-      // If Emergency Incident, close the trip and mark associated order completed
+      // close trip on emergency concern
       if (existing?.type === ConcernType.EMERGENCY && existing.tripId) {
         await tx.trip.update({
           where: { id: existing.tripId },
           data: {
             status: TripStatus.CLOSED,
-            outcome: TripOutcome.CLOSED_BY_ADMIN,
+            closure: {
+              upsert: {
+                create: {
+                  outcome: TripOutcome.CLOSED_BY_ADMIN,
+                  closedBy: TripClosedBy.ADMIN,
+                  closureNote: remark ?? 'Closed via emergency concern approval',
+                  closureNotedAt: new Date(),
+                },
+                update: {
+                  outcome: TripOutcome.CLOSED_BY_ADMIN,
+                  closedBy: TripClosedBy.ADMIN,
+                  closureNote: remark ?? 'Closed via emergency concern approval',
+                  closureNotedAt: new Date(),
+                },
+              },
+            },
           },
         });
 

@@ -302,7 +302,7 @@ export function isPasswordStrong(pw: string): boolean {
   return hasNumber && hasSymbol
 }
 
-let inMemoryLiveTrips = [...REFERENCE_LIVE_TRIPS]
+const inMemoryLiveTrips = [...REFERENCE_LIVE_TRIPS]
 
 export const handlers = [
   // Live Telemetry & Tracking Desk (Epic 09)
@@ -464,12 +464,12 @@ export const handlers = [
       liveTrip.concern.hasConcern = false
     }
 
-    // If emergency concern accepted, mark trip as CLOSED and order as COMPLETED
+    // close trip and complete order on emergency
     if (concern.type === 'EMERGENCY') {
       const trip = inMemoryTrips.find((t) => t.id === concern.tripId || t.tripCode === concern.tripCode)
       if (trip) {
-        trip.status = 'CLOSED' as any
-        const tripOrderId = (trip as any).orderId
+        trip.status = 'CLOSED'
+        const tripOrderId = trip.orderId
         if (tripOrderId) {
           const order = inMemoryOrders.find((o) => o.id === tripOrderId)
           if (order) {

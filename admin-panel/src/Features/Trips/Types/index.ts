@@ -28,6 +28,7 @@ export interface Trip {
   id: string
   tripCode: string
   orderCode?: string
+  orderId?: string | null
   clientName: string
   contactPersonName: string
   contactPersonPhone: string

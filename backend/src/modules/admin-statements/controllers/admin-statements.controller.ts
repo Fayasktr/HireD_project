@@ -10,6 +10,7 @@ import { Request, Response, NextFunction } from 'express';
 import {
   IAdminStatementsController,
   IAdminStatementsService,
+  ExportFormat,
 } from '../types/admin-statements.types.js';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
 import { UnauthorizedError } from '../../../shared/errors/app.error.js';
@@ -125,6 +126,48 @@ export class AdminStatementsController implements IAdminStatementsController {
       const adminId = this.extractAdminId(req, res);
       const result = await this.service.settleBankPayment(req.params.id, adminId, req.body);
       sendSuccess(res, result, 'Bank payment and UTR settlement recorded successfully', 200);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/v1/admin/statements/:id/export/pdf
+   * GET /api/v1/admin/statements/:id/export/csv
+   * GET /api/v1/admin/statements/:id/export/excel
+   * GET /api/v1/admin/statements/:id/export?format=...
+   */
+  public async exportStatement(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+    formatOverride?: ExportFormat
+  ): Promise<void> {
+    try {
+      const format = (formatOverride || req.query.format || 'pdf') as ExportFormat;
+      const result = await this.service.exportStatement(req.params.id, format);
+
+      res.setHeader('Content-Type', result.contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+      res.setHeader('Cache-Control', 'no-cache');
+      res.status(200).send(result.buffer);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/v1/admin/statements/export?format=...
+   */
+  public async exportStatements(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const format = (req.query.format || 'csv') as ExportFormat;
+      const result = await this.service.exportStatements(req.query as any, format);
+
+      res.setHeader('Content-Type', result.contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+      res.setHeader('Cache-Control', 'no-cache');
+      res.status(200).send(result.buffer);
     } catch (error) {
       next(error);
     }

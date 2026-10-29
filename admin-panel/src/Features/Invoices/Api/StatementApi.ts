@@ -230,4 +230,48 @@ export const statementApi = {
       throw toApiError(err)
     }
   },
+
+  downloadStatementExport: async (id: string, format: 'pdf' | 'csv' | 'excel' = 'pdf'): Promise<Blob> => {
+    try {
+      const endpoint =
+        format === 'pdf'
+          ? STATEMENT_ENDPOINTS.EXPORT_PDF(id)
+          : format === 'csv'
+          ? STATEMENT_ENDPOINTS.EXPORT_CSV(id)
+          : STATEMENT_ENDPOINTS.EXPORT_EXCEL(id)
+
+      const res = await httpClient.get(endpoint, {
+        responseType: 'blob',
+      })
+      return res.data
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  downloadStatementsListExport: async (
+    params?: StatementListParams,
+    format: 'csv' | 'excel' = 'csv'
+  ): Promise<Blob> => {
+    try {
+      const apiStatus = mapWorkflowTabToApiStatus(params?.status)
+      const queryParams: Record<string, unknown> = {
+        ...params,
+        format,
+      }
+      if (apiStatus) {
+        queryParams.status = apiStatus
+      } else {
+        delete queryParams.status
+      }
+
+      const res = await httpClient.get(STATEMENT_ENDPOINTS.EXPORT_ALL, {
+        params: queryParams,
+        responseType: 'blob',
+      })
+      return res.data
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
 }

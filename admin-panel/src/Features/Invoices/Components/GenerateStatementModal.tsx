@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, useEffect, type FormEvent } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { Modal, Button, Alert } from '@/Components/Ui'
 import { toast } from '@/Store/UseToastStore'
@@ -11,10 +11,8 @@ interface GenerateStatementModalProps {
 }
 
 const DEFAULT_COMPANIES = [
-  { id: 'comp-delta-001', name: 'Delta Freight Logistics' },
-  { id: 'comp-venkitesh-002', name: 'Venkitesh Logistics' },
-  { id: 'comp-apex-003', name: 'Apex Trans Cargo' },
-  { id: 'comp-zenith-004', name: 'Zenith Retail Services' },
+  { id: '20550156-5036-45cc-a82e-9230a961ecc3', name: 'BlueDart Express Logistics' },
+  { id: '652324af-9fb2-42da-aafc-cfd4a9e40aed', name: 'Apex Freight Logistics Ltd' },
 ]
 
 export function GenerateStatementModal({
@@ -28,6 +26,12 @@ export function GenerateStatementModal({
   const [notes, setNotes] = useState('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<{ companyId?: string; month?: string }>({})
+
+  useEffect(() => {
+    if (companies.length > 0 && (!companyId || !companies.some((c) => c.id === companyId))) {
+      setCompanyId(companies[0].id)
+    }
+  }, [companies, companyId])
 
   const generateMutation = useGenerateStatement()
 

@@ -29,6 +29,7 @@ export * from './repositories/admin-statements.repository.js';
 export * from './services/admin-statements.service.js';
 export * from './services/statement-billing-calculator.js';
 export * from './services/statement-invoice-presenter.js';
+export * from './services/statement-export-presenter.js';
 export * from './controllers/admin-statements.controller.js';
 export * from './routes/admin-statements.routes.js';
 

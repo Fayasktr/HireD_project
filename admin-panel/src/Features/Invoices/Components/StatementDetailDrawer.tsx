@@ -1,6 +1,13 @@
-import { X, Building2, ShieldCheck, ShieldAlert, Send, FileEdit, Truck, Mail, Phone, CreditCard, CheckCircle2, XCircle, Landmark } from 'lucide-react'
+import { X, Building2, ShieldCheck, ShieldAlert, Send, FileEdit, Truck, Mail, Phone, CreditCard, CheckCircle2, XCircle, Landmark, FileDown, FileText, FileSpreadsheet, Download } from 'lucide-react'
 import { Button } from '@/Components/Ui'
 import type { Statement } from '../Types'
+import { statementApi } from '../Api/StatementApi'
+import {
+  triggerDownload,
+  exportSingleStatementCsv,
+  exportSingleStatementExcel,
+  printOrDownloadInvoicePdf,
+} from '../Utils/InvoicesExport'
 
 interface StatementDetailDrawerProps {
   isOpen: boolean
@@ -65,6 +72,33 @@ export function StatementDetailDrawer({
     }
   }
 
+  const handleExportPdf = async () => {
+    try {
+      const blob = await statementApi.downloadStatementExport(statement.id, 'pdf')
+      triggerDownload(blob, `invoice_${statement.statementNumber}.pdf`, 'application/pdf')
+    } catch {
+      printOrDownloadInvoicePdf(statement, statement.lineItems || [])
+    }
+  }
+
+  const handleExportExcel = async () => {
+    try {
+      const blob = await statementApi.downloadStatementExport(statement.id, 'excel')
+      triggerDownload(blob, `invoice_${statement.statementNumber}.xlsx`, 'application/vnd.ms-excel')
+    } catch {
+      exportSingleStatementExcel(statement, statement.lineItems || [])
+    }
+  }
+
+  const handleExportCsv = async () => {
+    try {
+      const blob = await statementApi.downloadStatementExport(statement.id, 'csv')
+      triggerDownload(blob, `invoice_${statement.statementNumber}.csv`, 'text/csv;charset=utf-8;')
+    } catch {
+      exportSingleStatementCsv(statement, statement.lineItems || [])
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-50 overflow-hidden">
       {/* Backdrop */}
@@ -99,6 +133,45 @@ export function StatementDetailDrawer({
 
           {/* Body Content */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
+            {/* Invoice Export Quick Actions Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-purple-50/70 border border-purple-200/80 shadow-2xs">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#6F2794]">
+                <FileDown className="w-4 h-4" />
+                <span>Export Invoice &amp; Statement:</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportPdf}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#6F2794] text-white hover:bg-[#5C1E7D] shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                  title="Download Official PDF Invoice"
+                  aria-label="Download PDF Invoice"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>PDF Invoice</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportExcel}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                  title="Export Excel Breakdown with Line Items"
+                  aria-label="Export Excel Spreadsheet"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Excel (.xlsx)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                  title="Export Raw CSV Ledger"
+                  aria-label="Export CSV Ledger"
+                >
+                  <Download className="w-3.5 h-3.5 text-slate-500" />
+                  <span>CSV</span>
+                </button>
+              </div>
+            </div>
             {/* Rejection Alert if rejected */}
             {statement.rejectionReason && (
               <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-900 flex items-start gap-2.5">

@@ -227,6 +227,9 @@ export interface HourlyTripVolumeDto {
   ordersCount: number;
   completedCount: number;
   inTransitCount: number;
+  ordersPlaced?: number;
+  completed?: number;
+  inTransit?: number;
 }
 
 export interface TripStatusDistributionDto {

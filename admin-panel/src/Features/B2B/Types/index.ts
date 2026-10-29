@@ -25,6 +25,13 @@ export interface Company {
   id: string
   name: string
   companyName?: string
+  contactPerson?: string
+  contactEmail?: string
+  contactPhone?: string
+  address?: string
+  driverSplitPercent?: number
+  companySplitPercent?: number
+  isActive?: boolean
   city?: string
   gstin: string
   billingAddress: string
@@ -82,6 +89,7 @@ export interface CompanyListParams {
 
 export interface CompanyListResponse {
   items: Company[]
+  companies?: Company[]
   pagination: {
     page: number
     limit: number

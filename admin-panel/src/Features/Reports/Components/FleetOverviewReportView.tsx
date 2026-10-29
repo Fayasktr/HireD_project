@@ -78,8 +78,12 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
     },
   ]
 
-  // Find peak hour
-  const peakSlot = [...hourlyActivity].sort((a, b) => b.ordersPlaced - a.ordersPlaced)[0]
+  // Find peak hour (only if orders placed > 0)
+  const peakSlot = [...hourlyActivity].sort((a, b) => {
+    const aOrders = a.ordersPlaced ?? (a as any).ordersCount ?? 0
+    const bOrders = b.ordersPlaced ?? (b as any).ordersCount ?? 0
+    return bOrders - aOrders
+  })[0]
 
   return (
     <div className="space-y-6">
@@ -143,10 +147,14 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
                 </thead>
                 <tbody className="divide-y divide-border">
                   {hourlyActivity.map((slot) => {
-                    const total = slot.ordersPlaced + slot.completed + slot.inTransit
-                    const completedPct = total > 0 ? Math.round((slot.completed / total) * 100) : 0
-                    const inTransitPct = total > 0 ? Math.round((slot.inTransit / total) * 100) : 0
-                    const isPeak = peakSlot && slot.hour === peakSlot.hour
+                    const ordersPlaced = slot.ordersPlaced ?? (slot as any).ordersCount ?? 0
+                    const inTransit = slot.inTransit ?? (slot as any).inTransitCount ?? 0
+                    const completed = slot.completed ?? (slot as any).completedCount ?? 0
+                    const total = ordersPlaced + completed + inTransit
+                    const completedPct = total > 0 ? Math.round((completed / total) * 100) : 0
+                    const inTransitPct = total > 0 ? Math.round((inTransit / total) * 100) : 0
+                    const peakOrders = peakSlot ? (peakSlot.ordersPlaced ?? (peakSlot as any).ordersCount ?? 0) : 0
+                    const isPeak = Boolean(peakOrders > 0 && slot.hour === peakSlot?.hour)
 
                     return (
                       <tr key={slot.hour} className="hover:bg-page/40 transition-colors">
@@ -162,17 +170,17 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
                         </td>
                         <td className="py-2.5 px-3 text-center">
                           <span className="inline-flex items-center justify-center min-w-7 px-2 py-0.5 rounded-md font-bold text-xs bg-primary/10 text-primary">
-                            {slot.ordersPlaced}
+                            {ordersPlaced}
                           </span>
                         </td>
                         <td className="py-2.5 px-3 text-center">
                           <span className="inline-flex items-center justify-center min-w-7 px-2 py-0.5 rounded-md font-bold text-xs bg-blue-500/10 text-blue-600">
-                            {slot.inTransit}
+                            {inTransit}
                           </span>
                         </td>
                         <td className="py-2.5 px-3 text-center">
                           <span className="inline-flex items-center justify-center min-w-7 px-2 py-0.5 rounded-md font-bold text-xs bg-emerald-500/10 text-emerald-600">
-                            {slot.completed}
+                            {completed}
                           </span>
                         </td>
                         <td className="py-2.5 px-3 text-right">

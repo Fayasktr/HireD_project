@@ -189,9 +189,12 @@ export interface DriverPayoutQueryParams extends DateRangeFilter {
 // 5. Central Operational Trip Dashboard (ADM-044 / US-093)
 export interface HourlyActivityPoint {
   hour: string
-  ordersPlaced: number
-  completed: number
-  inTransit: number
+  ordersPlaced?: number
+  ordersCount?: number
+  completed?: number
+  completedCount?: number
+  inTransit?: number
+  inTransitCount?: number
 }
 
 export interface TripStatusDistributionItem {

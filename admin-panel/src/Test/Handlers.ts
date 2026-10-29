@@ -302,7 +302,7 @@ export function isPasswordStrong(pw: string): boolean {
   return hasNumber && hasSymbol
 }
 
-const inMemoryLiveTrips = [...REFERENCE_LIVE_TRIPS]
+let inMemoryLiveTrips = [...REFERENCE_LIVE_TRIPS]
 
 export const handlers = [
   // Live Telemetry & Tracking Desk (Epic 09)
@@ -468,9 +468,9 @@ export const handlers = [
     if (concern.type === 'EMERGENCY') {
       const trip = inMemoryTrips.find((t) => t.id === concern.tripId || t.tripCode === concern.tripCode)
       if (trip) {
-        trip.status = 'CLOSED'
-        if ('orderId' in trip && typeof (trip as { orderId?: unknown }).orderId === 'string') {
-          const tripOrderId = (trip as { orderId: string }).orderId
+        trip.status = 'CLOSED' as any
+        const tripOrderId = (trip as any).orderId
+        if (tripOrderId) {
           const order = inMemoryOrders.find((o) => o.id === tripOrderId)
           if (order) {
             order.status = 'COMPLETED'
@@ -1255,13 +1255,6 @@ export const handlers = [
         updatedAt: new Date().toISOString(),
       }
     }
-    // Sync related driver concerns to CLOSED_BY_ADMIN
-    inMemoryConcerns.forEach((concern) => {
-      if (concern.tripId === params.id) {
-        concern.status = 'CLOSED_BY_ADMIN'
-        concern.remark = `Relief driver reassigned: Replacement Driver (DRV-102). Reassignment completed by operations.`
-      }
-    })
     return HttpResponse.json({
       status: 'success',
       data: {

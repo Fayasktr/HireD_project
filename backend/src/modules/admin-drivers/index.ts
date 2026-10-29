@@ -8,6 +8,10 @@
  * ==============================================================================
  */
 
+import { MonthlyPayoutRepository } from './payouts/monthly-payout.repository.js';
+import { MonthlyPayoutService } from './payouts/monthly-payout.service.js';
+import { monthlyPayoutRouter } from './payouts/monthly-payout.routes.js';
+import { authenticateAdmin } from './middlewares/admin-drivers.middleware.js';
 import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
@@ -51,7 +55,14 @@ export function createAdminDriversModule(
 
   const service = new AdminDriversService(repository);
   const controller = new AdminDriversController(service);
-  const router = createAdminDriversRouter(controller, authMiddleware);
+  const router = Router();
+  if (typeof (dbClientOrRepository as PrismaClient).$transaction === 'function') {
+    router.use('/payouts/monthly', monthlyPayoutRouter(
+      new MonthlyPayoutService(new MonthlyPayoutRepository(dbClientOrRepository as PrismaClient)),
+      authMiddleware ?? authenticateAdmin()
+    ));
+  }
+  router.use(createAdminDriversRouter(controller, authMiddleware));
   const onboardingRouter = createAdminDriverOnboardingRouter(controller, authMiddleware);
 
   return {

@@ -269,6 +269,8 @@ model Admin {
 
   @@index([role])
   @@map("admins")
+  heldMonthlyPayouts DriverMonthlyPayout[] @relation("MonthlyPayoutHolder")
+  settledMonthlyPayouts DriverMonthlyPayout[] @relation("MonthlyPayoutSettler")
 }
 
 model AdminZone {
@@ -371,6 +373,7 @@ model Driver {
   expenseReceiptUploads TripExpenseReceiptUpload[]
   concerns              Concern[]
   statementLineItems    StatementLineItem[]
+  monthlyPayouts        DriverMonthlyPayout[]
   payoutBatchItems      DriverPayoutBatchItem[]
   reviews               DriverReview[]
 
@@ -1069,4 +1072,22 @@ model FinancialTransaction {
   @@index([referenceType, referenceId])
   @@index([utrNumber])
   @@map("financial_transactions")
+}
+
+// Monthly workflow metadata; money remains in trip commercials and immutable ledger entries.
+model DriverMonthlyPayout {
+  driverId String @map("driver_id") @db.Uuid
+  month String @db.VarChar(7)
+  onHold Boolean @default(false) @map("on_hold")
+  heldAt DateTime? @map("held_at") @db.Timestamptz(6)
+  heldByAdminId String? @map("held_by_admin_id") @db.Uuid
+  holdReason String? @map("hold_reason") @db.VarChar(1000)
+  settledAt DateTime? @map("settled_at") @db.Timestamptz(6)
+  settledByAdminId String? @map("settled_by_admin_id") @db.Uuid
+  settlementAmount Decimal? @map("settlement_amount") @db.Decimal(12,2)
+  driver Driver @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  heldByAdmin Admin? @relation("MonthlyPayoutHolder", fields: [heldByAdminId], references: [userId], onDelete: Restrict)
+  settledByAdmin Admin? @relation("MonthlyPayoutSettler", fields: [settledByAdminId], references: [userId], onDelete: Restrict)
+  @@id([driverId, month])
+  @@map("driver_monthly_payouts")
 }

@@ -1162,6 +1162,12 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
       whereClause.driverId = { in: driverIds };
     }
 
+    const holds = await this.prisma.driverMonthlyPayout.findMany({ where: { onHold: true } });
+    if (holds.length) whereClause.NOT = holds.map(hold => {
+      const start = new Date(`${hold.month}-01T00:00:00.000Z`);
+      const end = new Date(start); end.setUTCMonth(end.getUTCMonth() + 1);
+      return { driverId: hold.driverId, execution: { completedAt: { gte: start, lt: end } } };
+    });
     const records = await this.db.trip.findMany({
       where: whereClause,
       select: {
@@ -1211,6 +1217,18 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
           },
           select: { tripId: true, walletCreditAmount: true, trip: { select: { driverId: true } } },
         });
+        // Read hold state within the same serializable transaction as the payout claim.
+        // This also protects against a hold being placed after initial discovery.
+        const heldPeriods = await tx.driverMonthlyPayout.findMany({ where: { onHold: true } });
+        for (const hold of heldPeriods) {
+          const start = new Date(`${hold.month}-01T00:00:00.000Z`);
+          const end = new Date(start); end.setUTCMonth(end.getUTCMonth() + 1);
+          const heldTrip = await tx.trip.findFirst({ where: {
+            id: { in: input.tripIds }, driverId: hold.driverId,
+            execution: { completedAt: { gte: start, lt: end } },
+          }, select: { id: true } });
+          if (heldTrip) throw new ConflictError('Payout includes a month that is on hold');
+        }
         const totals = new Map<string, { amount: Prisma.Decimal; count: number }>();
         for (const earning of earnings) {
           const total = totals.get(earning.trip.driverId) ?? { amount: new Prisma.Decimal(0), count: 0 };

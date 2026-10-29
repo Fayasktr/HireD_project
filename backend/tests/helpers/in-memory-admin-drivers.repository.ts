@@ -30,7 +30,6 @@ import {
   AdminDriverListItemDto,
   REQUIRED_KYC_SLOTS,
   ONBOARDING_DOCUMENT_SLOTS,
-  ONBOARDING_DOCUMENT_SLOTS,
   ONBOARDING_QUEUE_STATUSES,
   DriverDocumentItemDto,
   DriverOnboardingSummaryDto,

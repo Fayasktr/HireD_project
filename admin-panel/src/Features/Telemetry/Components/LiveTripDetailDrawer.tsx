@@ -417,9 +417,10 @@ export function LiveTripDetailDrawer({
         <div className="p-4 border-t border-border bg-surface-muted/30 flex items-center justify-between gap-3">
           <Button
             type="button"
+            variant="danger"
             onClick={() => setIsCloseModalOpen(true)}
             disabled={closeTripMutation.isPending}
-            className="flex items-center gap-1.5 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-xl h-9 px-3.5 shadow-2xs cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 text-xs font-semibold rounded-xl h-9 px-3.5 shadow-2xs cursor-pointer disabled:opacity-50"
             aria-label="Close trip without OTP"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />

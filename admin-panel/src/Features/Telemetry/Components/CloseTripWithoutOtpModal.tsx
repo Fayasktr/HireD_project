@@ -132,7 +132,7 @@ export const CloseTripWithoutOtpModal: React.FC<CloseTripWithoutOtpModalProps> =
             htmlFor="close-trip-reason"
             className="block text-xs font-semibold text-text mb-1.5"
           >
-            Operational Justification / Reason <span className="text-rose-500">*</span>
+            Operational Justification / Reason <span className="text-red-500">*</span>
           </label>
           <textarea
             id="close-trip-reason"
@@ -145,7 +145,7 @@ export const CloseTripWithoutOtpModal: React.FC<CloseTripWithoutOtpModalProps> =
             placeholder="Document why consignee OTP was bypassed (e.g. consignee phoned in receipt)..."
             className="w-full text-xs p-3 rounded-xl border border-border bg-page text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
           />
-          {error && <p className="text-xs text-rose-500 mt-1 font-medium">{error}</p>}
+          {error && <p className="text-xs text-red-500 mt-1 font-medium">{error}</p>}
         </div>
 
         {/* Modal Actions */}
@@ -161,8 +161,9 @@ export const CloseTripWithoutOtpModal: React.FC<CloseTripWithoutOtpModalProps> =
           </Button>
           <Button
             type="submit"
+            variant="danger"
             disabled={isSubmitting || !reason.trim()}
-            className="h-9 px-4 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="h-9 px-4 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>{isSubmitting ? 'Closing Trip...' : 'Confirm & Close Without OTP'}</span>

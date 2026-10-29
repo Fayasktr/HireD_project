@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Alert } from '@/Components/Ui/Alert'
+import { Dropdown } from '@/Components/Ui/Dropdown'
 import { useAssignTripDriver } from '../Hooks/UseTripQueries'
 import { useDrivers } from '@/Features/Drivers/Hooks/UseDriverQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
@@ -18,6 +19,7 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronUp,
+  User,
 } from 'lucide-react'
 import type { Trip } from '../Types'
 
@@ -173,32 +175,28 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
           </span>
         </div>
 
-        {/* Driver Selection Dropdown */}
+        {/* Driver Selection Dropdown (Common Design Component) */}
         <div>
-          <label htmlFor="select-driver" className="text-xs font-bold text-text block mb-1.5">
-            Select Eligible Driver <span className="text-rose-500">*</span>
-          </label>
-          <select
+          <Dropdown
             id="select-driver"
-            className="w-full h-11 px-3 text-xs bg-surface border border-border rounded-xl text-text font-medium focus:outline-hidden focus:border-primary cursor-pointer"
+            label="Select Eligible Driver"
+            required
+            searchable={eligibleDrivers.length > 4}
+            searchPlaceholder="Search driver name, code, vehicle..."
             value={selectedDriverId}
-            onChange={(e) => setSelectedDriverId(e.target.value)}
-          >
-            <option value="">
-              -- Choose Driver ({eligibleDrivers.length} eligible) --
-            </option>
-            {eligibleDrivers.map((driver) => {
+            onChange={(val) => setSelectedDriverId(val)}
+            placeholder={`-- Choose Driver (${eligibleDrivers.length} eligible) --`}
+            options={eligibleDrivers.map((driver) => {
               const isCurrent = trip.driverId === driver.id
-              return (
-                <option key={driver.id} value={driver.id}>
-                  {driver.driverCode} - {driver.fullName} ({driver.vehicleType || 'Vehicle'} •{' '}
-                  {driver.vehicleNumber || 'No plate'}) • {driver.isOnline ? 'Online' : 'Offline'}
-                  {driver.rating != null ? ` • ★${driver.rating.toFixed(1)}` : ''}
-                  {isCurrent ? ' (Current Driver)' : ''}
-                </option>
-              )
+              return {
+                value: driver.id,
+                label: `${driver.driverCode} - ${driver.fullName} (${driver.vehicleType || 'Vehicle'} • ${driver.vehicleNumber || 'No plate'})${driver.rating != null ? ` • ★${driver.rating.toFixed(1)}` : ''}${isCurrent ? ' (Current Driver)' : ''}`,
+                badge: driver.isOnline ? 'Online' : 'Offline',
+                badgeVariant: driver.isOnline ? 'success' : 'default',
+              }
             })}
-          </select>
+            leftIcon={<User className="w-4 h-4 text-primary" />}
+          />
 
           {isLoadingDrivers && (
             <span className="text-[11px] text-text-muted mt-1 block">
@@ -238,25 +236,23 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
             </button>
 
             {showIneligible && (
-              <div className="p-3 bg-white space-y-2 max-h-40 overflow-y-auto text-xs border-t border-gray-200">
+              <div className="p-2.5 bg-gray-50/50 border-t border-gray-200 space-y-1.5 max-h-48 overflow-y-auto">
                 {ineligibleDrivers.map(({ driver, evaluation }) => (
                   <div
                     key={driver.id}
-                    className="p-2 bg-gray-50/70 border border-gray-200 rounded-lg space-y-1"
+                    className="p-2 bg-white rounded-lg border border-gray-200 text-xs flex items-center justify-between gap-2"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-text">
+                    <div>
+                      <p className="font-semibold text-text">
                         {driver.driverCode} - {driver.fullName}
-                      </span>
-                      <span className="text-[10px] text-text-muted">
-                        {driver.vehicleType || 'No vehicle'}
-                      </span>
+                      </p>
+                      <p className="text-[11px] text-text-muted">
+                        Vehicle: {driver.vehicleType || 'None'} • {driver.isOnline ? 'Online' : 'Offline'}
+                      </p>
                     </div>
-                    <ul className="text-[11px] text-rose-700 list-disc list-inside space-y-0.5">
-                      {evaluation.conflictReasons.map((reason, idx) => (
-                        <li key={idx}>{reason}</li>
-                      ))}
-                    </ul>
+                    <span className="text-[11px] font-medium text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200 shrink-0">
+                      {evaluation.conflictReasons[0] || 'Ineligible slot'}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -264,38 +260,25 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
           </div>
         )}
 
-        {/* Dispatch Rules Footer */}
-        <div className="p-2.5 bg-gray-50/60 rounded-xl border border-gray-200 text-[11px] text-text-muted space-y-1">
-          <span className="font-bold text-text flex items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            Automated Dispatch Rules Enforced:
-          </span>
-          <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px]">
-            <span>✓ Active, verified driver account</span>
-            <span>✓ Exact vehicle category match</span>
-            <span>✓ Open on driver availability calendar</span>
-            <span>✓ Zero conflicting bookings on date</span>
-          </div>
-        </div>
-
-        {/* Modal Actions */}
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
+        {/* Action Buttons */}
+        <div className="flex items-center justify-between pt-3 border-t border-border">
           <Button variant="secondary" type="button" onClick={onClose}>
             Cancel
           </Button>
 
           <Button
             type="submit"
-            disabled={assignMutation.isPending || !selectedDriverId}
-            className="bg-primary hover:bg-primary-dark text-white font-semibold px-4 cursor-pointer"
+            disabled={assignMutation.isPending || eligibleDrivers.length === 0}
+            className="bg-primary hover:bg-primary-dark text-white font-semibold px-5 py-2.5 rounded-xl cursor-pointer shadow-xs flex items-center gap-1.5"
           >
-            {assignMutation.isPending
-              ? trip.driverId
-                ? 'Reassigning...'
-                : 'Assigning...'
-              : trip.driverId
-              ? 'Confirm Reassignment'
-              : 'Confirm Assignment'}
+            <ShieldCheck className="w-4 h-4" />
+            <span>
+              {assignMutation.isPending
+                ? 'Assigning Driver...'
+                : trip.driverId
+                ? 'Confirm Reassignment'
+                : 'Confirm Assignment'}
+            </span>
           </Button>
         </div>
       </form>

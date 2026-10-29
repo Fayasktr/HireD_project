@@ -1,4 +1,4 @@
-import { useState, useEffect, Suspense } from 'react'
+import { useState, useEffect, useMemo, Suspense } from 'react'
 import { PageLoader } from '@/Components/Layout/PageLoader'
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom'
 import {
@@ -113,7 +113,7 @@ export function AppShell() {
     }
   }, [isMobileSidebarOpen])
 
-  const navSections: NavSection[] = [
+  const navSections: NavSection[] = useMemo(() => [
     ...baseNavSections,
     ...(admin?.isSuperAdmin
       ? [
@@ -126,7 +126,33 @@ export function AppShell() {
         },
       ]
       : []),
-  ]
+  ], [admin?.isSuperAdmin])
+
+  const allNavPaths = useMemo(() => {
+    return navSections
+      .flatMap((section) => section.items)
+      .map((item) => item.path)
+      .filter((path): path is string => Boolean(path))
+  }, [navSections])
+
+  const isNavActive = (itemPath?: string) => {
+    if (!itemPath) return false
+    if (location.pathname === itemPath) return true
+    if (itemPath === DASHBOARD || itemPath === '/') return false
+
+    if (location.pathname.startsWith(itemPath + '/')) {
+      // Ensure no other more-specific nav item (e.g., /trips/live vs /trips) matches the current location
+      const hasMoreSpecificMatch = allNavPaths.some(
+        (otherPath) =>
+          otherPath !== itemPath &&
+          otherPath.length > itemPath.length &&
+          (location.pathname === otherPath || location.pathname.startsWith(otherPath + '/'))
+      )
+      return !hasMoreSpecificMatch
+    }
+
+    return false
+  }
 
   const renderNavContent = (onItemClick?: () => void, isMobile?: boolean) => (
     <div
@@ -148,12 +174,7 @@ export function AppShell() {
           <div className="space-y-[3px]">
             {section.items.map((item) => {
               const Icon = item.icon
-              const isActive = item.path
-                ? location.pathname === item.path ||
-                  (item.path !== DASHBOARD &&
-                    item.path !== '/' &&
-                    location.pathname.startsWith(item.path + '/'))
-                : false
+              const isActive = isNavActive(item.path)
 
               if (item.disabled || !item.path) {
                 return (

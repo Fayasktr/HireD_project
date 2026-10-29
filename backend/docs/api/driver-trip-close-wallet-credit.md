@@ -6,7 +6,7 @@ Authorization: Bearer <DRIVER_ACCESS_TOKEN>
 Content-Type: application/json
 ```
 
-The authenticated driver must own the ongoing trip, have uploaded and verified an end selfie, and supply the matching six-digit drop-off OTP. `tripId` must be a UUID. The optional location contains numeric latitude and longitude; it may be omitted or `null`.
+The authenticated driver must own the ongoing trip, have uploaded and verified an end selfie, and supply the matching six-digit drop-off OTP. At least one trip expense must be recorded before closing, unless the driver explicitly confirms there were no expenses with `confirmZeroExpenses: true`. `tripId` must be a UUID. The optional location contains numeric latitude and longitude; it may be omitted or `null`.
 
 ```json
 {
@@ -15,7 +15,18 @@ The authenticated driver must own the ongoing trip, have uploaded and verified a
 }
 ```
 
-A successful response uses the standard success envelope and returns the closed trip in `data`, including `walletCreditAmount`. Invalid input, a missing verified selfie, or an incorrect OTP returns 400. A trip not owned by the driver returns 404; a non-ongoing trip, a competing close, or an already processed payout returns 409.
+If there are no expenses, include the boolean confirmation:
+
+```json
+{
+  "otp": "482193",
+  "confirmZeroExpenses": true
+}
+```
+
+`confirmZeroExpenses` is optional when an expense exists. Omitting it or sending `false` does not confirm zero expenses. Any recorded expense satisfies the requirement regardless of its review status.
+
+A successful response uses the standard success envelope and returns the closed trip in `data`, including `walletCreditAmount`. Invalid input, a missing verified selfie, an incorrect OTP, or missing expenses without zero-expense confirmation returns 400. A trip not owned by the driver returns 404; a non-ongoing trip, a competing close, or an already processed payout returns 409.
 
 ## Automatic credit
 

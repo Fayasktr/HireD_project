@@ -19,7 +19,6 @@ class TripModel {
     required this.dropLng,
     required this.scheduledLabel,
     required this.isToday,
-    required this.startLocked,
     required this.pickupAddress,
     required this.dropAddress,
     required this.company,
@@ -48,7 +47,6 @@ class TripModel {
   final double dropLng;
   final String scheduledLabel;
   final bool isToday;
-  final bool startLocked;
   final String pickupAddress;
   final String dropAddress;
   final String company;
@@ -83,7 +81,6 @@ class TripModel {
       dropLng: destination.$2,
       scheduledLabel: json['scheduledLabel'] as String? ?? '',
       isToday: json['isToday'] as bool? ?? false,
-      startLocked: json['startLocked'] as bool? ?? false,
       pickupAddress: json['pickupAddress'] as String? ?? '',
       dropAddress: json['dropAddress'] as String? ?? '',
       company: json['company'] as String? ?? '',
@@ -139,7 +136,6 @@ class TripModel {
       walletCreditAmount: walletCreditAmount,
       scheduledLabel: scheduledLabel,
       isToday: isToday,
-      startLocked: startLocked,
       pickupAddress: pickupAddress,
       dropAddress: dropAddress,
       company: company,
@@ -174,7 +170,6 @@ class TripModel {
       dropLng: dropLng,
       scheduledLabel: scheduledLabel,
       isToday: isToday,
-      startLocked: startLocked,
       pickupAddress: pickupAddress,
       dropAddress: dropAddress,
       company: company,

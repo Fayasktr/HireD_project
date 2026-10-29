@@ -11,10 +11,12 @@ class HistoryScreenHeader extends StatelessWidget {
     super.key,
     this.periodLabel = HistoryStrings.periodThisMonth,
     this.onPeriodTap,
+    this.periodExpanded = false,
   });
 
   final String periodLabel;
   final VoidCallback? onPeriodTap;
+  final bool periodExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +38,7 @@ class HistoryScreenHeader extends StatelessWidget {
           HistoryPeriodSelector(
             label: periodLabel,
             onTap: onPeriodTap,
+            expanded: periodExpanded,
           ),
         ],
       ),

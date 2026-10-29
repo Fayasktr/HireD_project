@@ -2,8 +2,11 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
 import 'package:flutter/material.dart';
 
+/// Company / vehicle / schedule facts plus optional dispatcher notes.
 class TripInfoSection extends StatelessWidget {
   const TripInfoSection({super.key, required this.trip});
 
@@ -11,95 +14,139 @@ class TripInfoSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _InfoRow(label: 'Company', value: trip.company),
-        const SizedBox(height: AppDimensions.space12),
-        _InfoRow(
-          label: 'Vehicle needed',
-          value: trip.vehicleNeeded,
-          leading: const Icon(
-            Icons.directions_car_filled_outlined,
-            size: 18,
-            color: AppColors.primary,
+    final hasNotes = trip.notes != null && trip.notes!.trim().isNotEmpty;
+
+    return TripSurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const TripSectionHeader(
+            icon: Icons.info_outline_rounded,
+            title: TripsStrings.tripInfoTitle,
           ),
-        ),
-        const SizedBox(height: AppDimensions.space12),
-        _InfoRow(label: 'Scheduled', value: trip.scheduledLabel),
-        if (trip.notes != null && trip.notes!.isNotEmpty) ...[
-          const SizedBox(height: AppDimensions.space16),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(AppDimensions.space12),
-            decoration: BoxDecoration(
-              color: AppColors.brandLight,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.info_outline_rounded,
-                      size: 16,
-                      color: AppColors.primary,
-                    ),
-                    const SizedBox(width: AppDimensions.space6),
-                    Text(
-                      'NOTES',
-                      style: AppTextStyles.overline(color: AppColors.primary),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppDimensions.space6),
-                Text(
-                  trip.notes!,
-                  style: AppTextStyles.bodySmall(color: AppColors.textPrimary),
-                ),
-              ],
-            ),
+          const SizedBox(height: AppDimensions.space12),
+          _InfoRow(
+            icon: Icons.business_rounded,
+            label: TripsStrings.companyLabel,
+            value: trip.company,
           ),
+          const Divider(height: 1, color: AppColors.divider),
+          _InfoRow(
+            icon: Icons.directions_car_filled_outlined,
+            label: TripsStrings.vehicleNeededLabel,
+            value: trip.vehicleNeeded,
+          ),
+          const Divider(height: 1, color: AppColors.divider),
+          _InfoRow(
+            icon: Icons.event_rounded,
+            label: TripsStrings.scheduledLabelTitle,
+            value: trip.scheduledLabel,
+          ),
+          if (hasNotes) ...[
+            const SizedBox(height: AppDimensions.space12),
+            _Notes(text: trip.notes!.trim()),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.label, required this.value, this.leading});
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
+  final IconData icon;
   final String label;
   final String value;
-  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 120,
-          child: Text(
-            label,
-            style: AppTextStyles.bodySmall(color: AppColors.textSecondary),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppDimensions.space12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.brandLight,
+              borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+            ),
+            child: Icon(icon, size: 18, color: AppColors.primary),
           ),
-        ),
-        if (leading != null) ...[
-          leading!,
-          const SizedBox(width: AppDimensions.space6),
-        ],
-        Expanded(
-          child: Text(
-            value,
-            style: AppTextStyles.bodyMedium(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w600,
+          const SizedBox(width: AppDimensions.space12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: AppTextStyles.caption(color: AppColors.textMuted),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: AppTextStyles.bodyMedium(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
-      ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Notes extends StatelessWidget {
+  const _Notes({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppDimensions.space12),
+      decoration: BoxDecoration(
+        color: AppColors.warningLight,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+        border: Border.all(color: AppColors.warningBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.sticky_note_2_outlined,
+                size: 16,
+                color: AppColors.warningDark,
+              ),
+              const SizedBox(width: AppDimensions.space6),
+              Text(
+                TripsStrings.notesOverline,
+                style: AppTextStyles.overline(color: AppColors.warningDark),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppDimensions.space6),
+          Text(
+            text,
+            style: AppTextStyles.bodySmall(
+              color: AppColors.warningText,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -7,6 +7,10 @@ import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_pill.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_route_timeline.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
+import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_status_badge.dart';
 import 'package:flutter/material.dart';
 
 /// Status-driven trip card for the Trips list (home surface).
@@ -30,20 +34,9 @@ class TripCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surfaceCard,
-      borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-            border: Border.all(color: AppColors.borderSubtle),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppDimensions.space16),
-            child: Column(
+    return TripSurfaceCard(
+      onTap: onTap,
+      child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
@@ -57,7 +50,7 @@ class TripCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    _StatusBadge(status: trip.status),
+                    TripStatusBadge(status: trip.status),
                   ],
                 ),
                 if (trip.latestConcern != null) ...[
@@ -84,7 +77,12 @@ class TripCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: AppDimensions.space12),
-                _RouteLine(pickup: trip.pickupAddress, drop: trip.dropAddress),
+                TripRouteTimeline(
+                  pickup: trip.pickupAddress,
+                  drop: trip.dropAddress,
+                  compact: true,
+                  showLabels: false,
+                ),
                 const SizedBox(height: AppDimensions.space12),
                 Text(
                   trip.company,
@@ -96,12 +94,12 @@ class TripCard extends StatelessWidget {
                 const SizedBox(height: AppDimensions.space8),
                 Row(
                   children: [
-                    _MetaChip(
-                      icon: Icons.directions_car_outlined,
+                    TripPill(
+                      icon: Icons.straighten_rounded,
                       label: '${trip.distanceKm.toStringAsFixed(0)} km',
                     ),
                     const SizedBox(width: AppDimensions.space8),
-                    _MetaChip(
+                    TripPill(
                       icon: Icons.timer_outlined,
                       label: 'ETA ${trip.etaMinutes} min',
                     ),
@@ -110,9 +108,6 @@ class TripCard extends StatelessWidget {
                 ..._buildActions(),
               ],
             ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -120,8 +115,27 @@ class TripCard extends StatelessWidget {
     if (trip.status == TripStatus.assigned && trip.concernPending) {
       return const [];
     }
-    if (trip.status == TripStatus.assigned && !trip.startLocked) {
+    if (trip.status == TripStatus.assigned && trip.canRaisePreTripConcern) {
       return [
+        if (trip.startLocked) ...[
+          const SizedBox(height: AppDimensions.space12),
+          Row(
+            children: [
+              const Icon(
+                Icons.lock_outline_rounded,
+                size: AppDimensions.iconSm,
+                color: AppColors.textMuted,
+              ),
+              const SizedBox(width: AppDimensions.space6),
+              Expanded(
+                child: Text(
+                  '${TripsStrings.startUnlockHintPrefix}${trip.scheduledLabel}',
+                  style: AppTextStyles.caption(color: AppColors.textMuted),
+                ),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: AppDimensions.space12),
         Align(
           alignment: Alignment.centerLeft,
@@ -141,27 +155,6 @@ class TripCard extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ];
-    }
-    if (trip.status == TripStatus.assigned && trip.startLocked) {
-      return [
-        const SizedBox(height: AppDimensions.space12),
-        Row(
-          children: [
-            const Icon(
-              Icons.lock_outline_rounded,
-              size: AppDimensions.iconSm,
-              color: AppColors.textMuted,
-            ),
-            const SizedBox(width: AppDimensions.space6),
-            Expanded(
-              child: Text(
-                'Starts on ${trip.scheduledLabel}',
-                style: AppTextStyles.caption(color: AppColors.textMuted),
-              ),
-            ),
-          ],
         ),
       ];
     }
@@ -287,149 +280,6 @@ class _ConcernStatusBanner extends StatelessWidget {
                   ),
                 ],
               ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.status});
-
-  final TripStatus status;
-
-  @override
-  Widget build(BuildContext context) {
-    final (bg, fg, label) = switch (status) {
-      TripStatus.assigned => (
-        AppColors.warningLight,
-        AppColors.warningText,
-        'ASSIGNED',
-      ),
-      TripStatus.ongoing => (
-        AppColors.infoLight,
-        AppColors.infoText,
-        'ONGOING',
-      ),
-      TripStatus.closed => (
-        AppColors.successLight,
-        AppColors.successText,
-        'CLOSED',
-      ),
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.space8,
-        vertical: AppDimensions.space4,
-      ),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-      ),
-      child: Text(label, style: AppTextStyles.statusBadge(color: fg)),
-    );
-  }
-}
-
-class _RouteLine extends StatelessWidget {
-  const _RouteLine({required this.pickup, required this.drop});
-
-  final String pickup;
-  final String drop;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Icon(Icons.circle, size: 10, color: AppColors.success),
-            ),
-            const SizedBox(width: AppDimensions.space8),
-            Expanded(
-              child: Text(
-                pickup,
-                style: AppTextStyles.bodyMedium(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const Padding(
-          padding: EdgeInsets.only(left: 4),
-          child: SizedBox(
-            height: 12,
-            child: VerticalDivider(
-              width: 2,
-              thickness: 1,
-              color: AppColors.borderStrong,
-            ),
-          ),
-        ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 2),
-              child: Icon(
-                Icons.location_on,
-                size: 14,
-                color: AppColors.primary,
-              ),
-            ),
-            const SizedBox(width: AppDimensions.space6),
-            Expanded(
-              child: Text(
-                drop,
-                style: AppTextStyles.bodyMedium(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _MetaChip extends StatelessWidget {
-  const _MetaChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.space8,
-        vertical: AppDimensions.space4,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.brandLight,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: AppColors.primary),
-          const SizedBox(width: AppDimensions.space4),
-          Text(
-            label,
-            style: AppTextStyles.caption(
-              color: AppColors.primaryDark,
-              fontWeight: FontWeight.w600,
             ),
           ),
         ],

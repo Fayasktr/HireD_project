@@ -9,7 +9,7 @@ class OnboardingStrings {
   static const String verificationLabel = 'Verification';
   static const String whyWeNeedThisTitle = 'Why we need this';
   static const String tapToUpload = 'Tap to upload';
-  static const String formatNote = 'JPG, PNG or PDF · Max 10 MB';
+  static const String formatNote = 'JPG or PNG · Max 10 MB';
   static const String photoTipsTitle = 'Photo tips';
   static const String encryptionNote = 'Bank-grade 256-bit encryption';
   static const String continueLabel = 'Continue';

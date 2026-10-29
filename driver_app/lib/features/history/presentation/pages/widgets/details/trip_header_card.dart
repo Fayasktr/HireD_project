@@ -1,10 +1,12 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/outcome_badge.dart';
 import 'package:driver_app/features/history/presentation/view_models/trip_details_view_model.dart';
 import 'package:flutter/material.dart';
 
+/// Hero card at the top of Trip history details: code, schedule and outcome.
 class TripHeaderCard extends StatelessWidget {
   const TripHeaderCard({
     super.key,
@@ -15,23 +17,33 @@ class TripHeaderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final outcome = data.outcome;
+
     return Semantics(
       label: data.semanticLabel,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(AppDimensions.space16),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceCard,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-          border: Border.all(color: AppColors.borderDefault),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      child: AppSurfaceCard(
+        child: Row(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 260),
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: outcome.fillColor,
+                borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+              ),
+              child: Icon(
+                Icons.route_rounded,
+                size: 22,
+                color: outcome.dotColor,
+              ),
+            ),
+            const SizedBox(width: AppDimensions.space12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
                     data.tripCodeLabel,
                     style: AppTextStyles.titleMedium(
                       color: AppColors.textPrimary,
@@ -39,32 +51,32 @@ class TripHeaderCard extends StatelessWidget {
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                const SizedBox(width: AppDimensions.space8),
-                OutcomeBadge(presentation: data.outcome),
-              ],
-            ),
-            const SizedBox(height: AppDimensions.space6),
-            Row(
-              children: [
-                const Icon(
-                  Icons.calendar_today_outlined,
-                  size: 16,
-                  color: AppColors.textSecondary,
-                ),
-                const SizedBox(width: AppDimensions.space8),
-                Expanded(
-                  child: Text(
-                    data.scheduleLabel,
-                    style: AppTextStyles.bodySmall(
-                      color: AppColors.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    overflow: TextOverflow.ellipsis,
+                  const SizedBox(height: AppDimensions.space4),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.calendar_today_outlined,
+                        size: 14,
+                        color: AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: AppDimensions.space6),
+                      Expanded(
+                        child: Text(
+                          data.scheduleLabel,
+                          style: AppTextStyles.bodySmall(
+                            color: AppColors.textSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+            const SizedBox(width: AppDimensions.space8),
+            OutcomeBadge(presentation: outcome),
           ],
         ),
       ),

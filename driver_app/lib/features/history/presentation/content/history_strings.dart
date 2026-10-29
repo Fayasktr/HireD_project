@@ -43,6 +43,7 @@ class HistoryStrings {
 
   // --- Details screen ---
   static const String detailsTitle = 'Trip details';
+  static const String back = 'Back';
   static String tripCodeLabel(String code) => 'Trip #$code';
 
   static const String reasonOverline = 'REASON';
@@ -89,6 +90,7 @@ class HistoryStrings {
       'This trip was not started, so HireD marked it as missed.';
   static const String closureDefaultCancelled = 'This trip was cancelled.';
 
+  static const String routeTitle = 'Route';
   static const String pickupOverline = 'PICKUP';
   static const String dropOverline = 'DROP';
   static String startedAt(String time) => 'Started $time';
@@ -137,6 +139,51 @@ class HistoryStrings {
   static const String backToHistory = 'Back to history';
   static const String loadMoreError = 'Could not load more';
   static const String loadMoreRetry = 'Retry';
+
+  static const String detailsErrorUnauthorizedTitle = 'Session expired';
+  static const String detailsRefreshFailed =
+      'Could not refresh. Showing the last loaded details.';
+  static const String listRefreshFailed =
+      'Could not refresh. Showing your last loaded trips.';
+  static const String refreshRetry = 'Retry';
+  static const String allCaughtUp = 'You are all caught up';
+
+  // --- Period picker ---
+  static const String periodSheetTitle = 'Show trips from';
+  static const String periodApply = 'Apply';
+  static const String periodLastMonth = 'Last month';
+  static const String periodAllTime = 'All time';
+  static const List<String> monthNames = <String>[
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  // --- Empty states ---
+  static const String emptyAllTitle = 'No past trips yet';
+  static const String emptyAllBody =
+      'Finished trips and any problems you reported will show up here.';
+  static String emptyAllInPeriodTitle(String period) =>
+      'No trips in ${period.toLowerCase()}';
+  static const String emptyAllInPeriodBody =
+      'Try another period, or look at all time.';
+  static const String emptyCompletedTitle =
+      'No completed trips in this period';
+  static const String emptyCompletedBody =
+      'Trips you completed with the customer OTP will appear here.';
+  static const String emptyIssuesTitle = 'No issues';
+  static const String emptyIssuesBody =
+      'Trips where you raised a problem or HireD stepped in will appear here.';
+  static const String clearFilters = 'Clear filters';
 
   static const String receiptRetry = 'Retry';
   static const String receiptLoadError = 'Could not load receipt';

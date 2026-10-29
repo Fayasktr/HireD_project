@@ -1,21 +1,25 @@
-import 'package:driver_app/config/theme/app_colors.dart';
-import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/app_filter_chip.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
+import 'package:driver_app/features/trips/presentation/view_models/trip_filter.dart';
 import 'package:flutter/material.dart';
 
-enum TripFilter { all, today, upcoming, ongoing, completed }
+export 'package:driver_app/features/trips/presentation/view_models/trip_filter.dart';
 
 /// Horizontal trip filter chips (All / Today / Upcoming / …).
+///
+/// [counts] optionally shows how many trips sit behind each chip.
 class TripFilterChips extends StatelessWidget {
   const TripFilterChips({
     super.key,
     required this.selected,
     required this.onSelected,
+    this.counts = const {},
   });
 
   final TripFilter selected;
   final ValueChanged<TripFilter> onSelected;
+  final Map<TripFilter, int> counts;
 
   static const _labels = <TripFilter, String>{
     TripFilter.all: TripsStrings.filterAll,
@@ -38,56 +42,13 @@ class TripFilterChips extends StatelessWidget {
         separatorBuilder: (_, _) => const SizedBox(width: AppDimensions.space8),
         itemBuilder: (context, index) {
           final filter = TripFilter.values[index];
-          final isSelected = filter == selected;
-          return _Chip(
+          return AppFilterChip(
             label: _labels[filter]!,
-            selected: isSelected,
+            selected: filter == selected,
+            count: counts[filter],
             onTap: () => onSelected(filter),
           );
         },
-      ),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected ? AppColors.primary : AppColors.surfaceCard,
-      borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.space16,
-            vertical: AppDimensions.space8,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-            border: selected
-                ? null
-                : Border.all(color: AppColors.borderDefault),
-          ),
-          child: Text(
-            label,
-            style: AppTextStyles.bodyMedium(
-              color: selected ? AppColors.onPrimary : AppColors.textPrimary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
       ),
     );
   }

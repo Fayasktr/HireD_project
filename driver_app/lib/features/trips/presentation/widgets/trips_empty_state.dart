@@ -1,42 +1,55 @@
 import 'package:driver_app/config/theme/app_colors.dart';
-import 'package:driver_app/config/theme/app_text_styles.dart';
-import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/state_message_view.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
+import 'package:driver_app/features/trips/presentation/view_models/trip_filter.dart';
 import 'package:flutter/material.dart';
 
-/// Centered empty illustration + copy when the driver has no trips.
+/// Empty state for the Trips tab. Copy follows the active [filter] so a
+/// filtered-empty list never looks like "you have no trips at all".
 class TripsEmptyState extends StatelessWidget {
-  const TripsEmptyState({super.key});
+  const TripsEmptyState({super.key, this.filter = TripFilter.all});
+
+  final TripFilter filter;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.screenPaddingH,
+    if (filter == TripFilter.all) {
+      return const StateMessageView(
+        icon: Icons.directions_car_filled_rounded,
+        title: TripsStrings.emptyTitle,
+        body: TripsStrings.emptySubtitle,
+        illustration: _EmptyIllustration(),
+      );
+    }
+
+    final (icon, title, body) = switch (filter) {
+      TripFilter.today => (
+          Icons.today_rounded,
+          TripsStrings.emptyTodayTitle,
+          TripsStrings.emptyTodayBody,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const _EmptyIllustration(),
-            const SizedBox(height: AppDimensions.space24),
-            Text(
-              TripsStrings.emptyTitle,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.titleLarge(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.space8),
-            Text(
-              TripsStrings.emptySubtitle,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
-            ),
-          ],
+      TripFilter.upcoming => (
+          Icons.event_available_rounded,
+          TripsStrings.emptyUpcomingTitle,
+          TripsStrings.emptyUpcomingBody,
         ),
-      ),
+      TripFilter.ongoing => (
+          Icons.route_rounded,
+          TripsStrings.emptyOngoingTitle,
+          TripsStrings.emptyOngoingBody,
+        ),
+      _ => (
+          Icons.history_rounded,
+          TripsStrings.emptyCompletedTitle,
+          TripsStrings.emptyCompletedBody,
+        ),
+    };
+
+    return StateMessageView(
+      icon: icon,
+      tone: StateTone.brand,
+      title: title,
+      body: body,
     );
   }
 }

@@ -286,7 +286,7 @@ class _DocumentCard extends StatelessWidget {
                     ? Image.network(
                         preview.viewUrl!,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
+                        errorBuilder: (_, _, _) =>
                             _ThumbFallback(icon: _icon),
                       )
                     : _ThumbFallback(icon: _icon),
@@ -306,6 +306,15 @@ class _DocumentCard extends StatelessWidget {
                   ),
                   const SizedBox(height: AppDimensions.space4),
                   _StatusLine(group: group),
+                  if (group.rejectionReason != null) ...[
+                    const SizedBox(height: AppDimensions.space4),
+                    Text(
+                      group.rejectionReason!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.caption(color: AppColors.errorText),
+                    ),
+                  ],
                 ],
               ),
             ),

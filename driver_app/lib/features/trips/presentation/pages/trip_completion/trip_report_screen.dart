@@ -3,8 +3,15 @@ import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/expenses/presentation/models/logged_expense.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
-import 'package:driver_app/features/trips/domain/services/trip_time_formatter.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_action_bar.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_circle_button.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_motion.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_pill.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_route_timeline.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
+import 'package:driver_app/features/trips/presentation/widgets/trip_completion/payout_card.dart';
+import 'package:driver_app/features/trips/presentation/widgets/trip_completion/trip_time_labels.dart';
 import 'package:flutter/material.dart';
 
 class TripReportScreen extends StatelessWidget {
@@ -29,32 +36,26 @@ class TripReportScreen extends StatelessWidget {
   final List<LoggedExpense> expenses;
   final bool hadNoExpenses;
 
-  static const _timeFormatter = TripTimeFormatter();
-
-  String? _startedAtLabel(Trip trip) {
-    final startedAt = trip.startedAt;
-    if (startedAt == null) return null;
-    return _timeFormatter.formatForDisplay(
-      startedAt,
-      deviceTimeZoneOffset: DateTime.now().timeZoneOffset,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final payout = walletCreditAmount;
-    final startedLabel = _startedAtLabel(trip) ?? '10:34 AM';
-    final duration = durationLabel ?? '—';
+    final startedLabel = TripTimeLabels.started(trip) ?? TripsStrings.noTime;
+    final closedLabel = TripTimeLabels.closed(trip) ?? TripsStrings.noTime;
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
       appBar: AppBar(
         backgroundColor: AppColors.scaffoldBackground,
-        leading: IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            size: AppDimensions.iconSm,
+        automaticallyImplyLeading: false,
+        leadingWidth: 64,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: AppDimensions.space16),
+          child: Center(
+            child: TripCircleButton(
+              icon: Icons.arrow_back_ios_new_rounded,
+              tooltip: TripsStrings.back,
+              size: 40,
+              onPressed: () => Navigator.pop(context),
+            ),
           ),
         ),
         title: Text(
@@ -64,326 +65,226 @@ class TripReportScreen extends StatelessWidget {
         centerTitle: true,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.screenPaddingH,
-          vertical: AppDimensions.space8,
+        padding: const EdgeInsets.fromLTRB(
+          AppDimensions.screenPaddingH,
+          AppDimensions.space8,
+          AppDimensions.screenPaddingH,
+          AppDimensions.space24,
         ),
         child: Column(
           children: [
-            _Card(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          TripsStrings.tripCodeLabel(trip.code),
-                          style: AppTextStyles.titleSmall(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: AppDimensions.space4),
-                        Text(
-                          '${trip.scheduledLabel} · ${trip.company}',
-                          style: AppTextStyles.bodySmall(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimensions.space8,
-                      vertical: AppDimensions.space4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.successLight,
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusMd,
-                      ),
-                    ),
-                    child: Text(
-                      '● Closed',
-                      style: AppTextStyles.statusBadge(
-                        color: AppColors.successText,
-                      ),
-                    ),
-                  ),
-                ],
+            TripFadeSlide(index: 0, child: _SummaryCard(trip: trip)),
+            const SizedBox(height: AppDimensions.space16),
+            TripFadeSlide(
+              index: 1,
+              child: _RouteCard(
+                trip: trip,
+                startedLabel: startedLabel,
+                closedLabel: closedLabel,
+                durationLabel: durationLabel,
               ),
             ),
-            const SizedBox(height: AppDimensions.space12),
-            _Card(
-              child: Column(
-                children: [
-                  _Endpoint(
-                    color: AppColors.success,
-                    title: trip.pickupAddress,
-                    subtitle: 'Started $startedLabel',
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.only(left: 6),
-                    child: SizedBox(
-                      height: 20,
-                      child: VerticalDivider(width: 2, thickness: 1),
-                    ),
-                  ),
-                  _Endpoint(
-                    color: AppColors.primary,
-                    title: trip.dropAddress,
-                    subtitle: 'Closed $startedLabel',
-                  ),
-                  const SizedBox(height: AppDimensions.space12),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(AppDimensions.space8),
-                    decoration: BoxDecoration(
-                      color: AppColors.brandLight,
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusMd,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          '${trip.distanceKm.toStringAsFixed(0)} km',
-                          style: AppTextStyles.caption(
-                            color: AppColors.primaryDark,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(width: AppDimensions.space16),
-                        Text(
-                          duration,
-                          style: AppTextStyles.caption(
-                            color: AppColors.primaryDark,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+            const SizedBox(height: AppDimensions.space16),
+            TripFadeSlide(
+              index: 2,
+              child: _ExpensesCard(
+                total: expensesTotal,
+                expenses: expenses,
+                hadNoExpenses: hadNoExpenses,
               ),
             ),
-            const SizedBox(height: AppDimensions.space12),
-            _Card(
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Expenses',
-                          style: AppTextStyles.titleSmall(),
-                        ),
-                      ),
-                      Text(
-                        '₹${expensesTotal.toStringAsFixed(0)}',
-                        style: AppTextStyles.titleSmall(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppDimensions.space12),
-                  if (hadNoExpenses || expenses.isEmpty)
-                    Text(
-                      hadNoExpenses
-                          ? 'No expenses on this trip'
-                          : 'No expenses logged',
-                      style: AppTextStyles.bodySmall(
-                        color: AppColors.textMuted,
-                      ),
-                    )
-                  else
-                    ...expenses.map(
-                      (e) => Padding(
-                        padding: const EdgeInsets.only(
-                          bottom: AppDimensions.space8,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                e.type,
-                                style: AppTextStyles.bodyMedium(),
-                              ),
-                            ),
-                            Text(
-                              '₹${e.amount.toStringAsFixed(0)}',
-                              style: AppTextStyles.bodyMedium(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: AppDimensions.space8),
-                  Text(
-                    'Expenses are not part of your payout split.',
-                    style: AppTextStyles.caption(color: AppColors.textMuted),
-                  ),
-                ],
-              ),
+            const SizedBox(height: AppDimensions.space16),
+            TripFadeSlide(
+              index: 3,
+              child: PayoutCard(amount: walletCreditAmount),
             ),
-            const SizedBox(height: AppDimensions.space12),
-            _Card(
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Payout',
-                          style: AppTextStyles.titleSmall(),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppDimensions.space8,
-                          vertical: AppDimensions.space4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.successLight,
-                          borderRadius: BorderRadius.circular(
-                            AppDimensions.radiusMd,
-                          ),
-                        ),
-                        child: Text(
-                          'CREDITED',
-                          style: AppTextStyles.statusBadge(
-                            color: AppColors.successText,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppDimensions.space12),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(AppDimensions.space16),
-                    decoration: BoxDecoration(
-                      color: AppColors.successLight,
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusMd,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                TripsStrings.yourPayout,
-                                style: AppTextStyles.bodyMedium(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                'Credited to your wallet',
-                                style: AppTextStyles.caption(
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          '₹${payout.toStringAsFixed(0)}',
-                          style: AppTextStyles.titleLarge(
-                            color: AppColors.successDark,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppDimensions.space24),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () {
-                  Navigator.of(context).pop(leaveToTrips);
-                },
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                child: const Text(TripsStrings.backToTrips),
-              ),
-            ),
-            const SizedBox(height: AppDimensions.space24),
           ],
         ),
       ),
+      bottomNavigationBar: TripActionBar(
+        child: TripPressScale(
+          child: FilledButton(
+            onPressed: () {
+              TripMotion.confirm();
+              Navigator.of(context).pop(leaveToTrips);
+            },
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+            ),
+            child: const Text(TripsStrings.backToTrips),
+          ),
+        ),
+      ),
     );
   }
 }
 
-class _Card extends StatelessWidget {
-  const _Card({required this.child});
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({required this.trip});
 
-  final Widget child;
+  final Trip trip;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppDimensions.space16),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-        border: Border.all(color: AppColors.borderSubtle),
+    return TripSurfaceCard(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  TripsStrings.tripCodeLabel(trip.code),
+                  style: AppTextStyles.titleMedium(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: AppDimensions.space4),
+                Text(
+                  '${trip.scheduledLabel} · ${trip.company}',
+                  style: AppTextStyles.bodySmall(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppDimensions.space12),
+          const TripPill(
+            label: TripsStrings.closedBadge,
+            tone: TripPillTone.success,
+            showDot: true,
+            caps: true,
+          ),
+        ],
       ),
-      child: child,
     );
   }
 }
 
-class _Endpoint extends StatelessWidget {
-  const _Endpoint({
-    required this.color,
-    required this.title,
-    required this.subtitle,
+class _RouteCard extends StatelessWidget {
+  const _RouteCard({
+    required this.trip,
+    required this.startedLabel,
+    required this.closedLabel,
+    this.durationLabel,
   });
 
-  final Color color;
-  final String title;
-  final String subtitle;
+  final Trip trip;
+  final String startedLabel;
+  final String closedLabel;
+  final String? durationLabel;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Icon(Icons.circle_outlined, size: 14, color: color),
-        ),
-        const SizedBox(width: AppDimensions.space8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final duration = durationLabel;
+
+    return TripSurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const TripSectionHeader(
+            icon: Icons.route_rounded,
+            title: TripsStrings.routeTitle,
+          ),
+          const SizedBox(height: AppDimensions.space16),
+          TripRouteTimeline(
+            pickup: trip.pickupAddress,
+            drop: trip.dropAddress,
+            pickupCaption: '${TripsStrings.startedPrefix} $startedLabel',
+            dropCaption: '${TripsStrings.closedPrefix} $closedLabel',
+          ),
+          const SizedBox(height: AppDimensions.space16),
+          Wrap(
+            spacing: AppDimensions.space8,
+            runSpacing: AppDimensions.space8,
             children: [
-              Text(
-                title,
-                style: AppTextStyles.bodyMedium(fontWeight: FontWeight.w600),
+              TripPill(
+                icon: Icons.straighten_rounded,
+                label: '${trip.distanceKm.toStringAsFixed(0)} km',
               ),
-              Text(
-                subtitle,
-                style: AppTextStyles.caption(color: AppColors.textSecondary),
+              TripPill(
+                icon: Icons.timer_outlined,
+                label: duration == null || duration.isEmpty
+                    ? TripsStrings.noTime
+                    : duration,
               ),
             ],
           ),
-        ),
-      ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ExpensesCard extends StatelessWidget {
+  const _ExpensesCard({
+    required this.total,
+    required this.expenses,
+    required this.hadNoExpenses,
+  });
+
+  final double total;
+  final List<LoggedExpense> expenses;
+  final bool hadNoExpenses;
+
+  @override
+  Widget build(BuildContext context) {
+    final isEmpty = hadNoExpenses || expenses.isEmpty;
+
+    return TripSurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TripSectionHeader(
+            icon: Icons.receipt_long_outlined,
+            title: TripsStrings.expensesTitle,
+            trailing: Text(
+              '₹${total.toStringAsFixed(0)}',
+              style: AppTextStyles.titleSmall(fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(height: AppDimensions.space12),
+          if (isEmpty)
+            Text(
+              hadNoExpenses
+                  ? TripsStrings.noExpensesOnTrip
+                  : TripsStrings.noExpensesLogged,
+              style: AppTextStyles.bodySmall(color: AppColors.textMuted),
+            )
+          else
+            for (var i = 0; i < expenses.length; i++) ...[
+              if (i > 0) const Divider(height: 1, color: AppColors.divider),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppDimensions.space10,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        expenses[i].type,
+                        style: AppTextStyles.bodyMedium(
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '₹${expenses[i].amount.toStringAsFixed(0)}',
+                      style: AppTextStyles.bodyMedium(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          const SizedBox(height: AppDimensions.space8),
+          Text(
+            'Expenses are not part of your payout split.',
+            style: AppTextStyles.caption(color: AppColors.textMuted),
+          ),
+        ],
+      ),
     );
   }
 }

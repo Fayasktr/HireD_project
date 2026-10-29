@@ -173,6 +173,10 @@ void main() {
     expect(find.text(OnboardingStrings.bankWhyWeNeedThis), findsOneWidget);
     expect(find.text(OnboardingStrings.bankPassbookTips.first), findsOneWidget);
     expect(find.text('DPDP Compliant'), findsOneWidget);
+    expect(
+      find.text(OnboardingStrings.stepLabel(9, 9)),
+      findsOneWidget,
+    );
     expect(_cta(tester).onPressed, isNull);
   });
 

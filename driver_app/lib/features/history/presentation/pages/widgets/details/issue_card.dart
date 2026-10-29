@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/details/issue_timeline.dart';
 import 'package:driver_app/features/history/presentation/view_models/issue_card_data.dart';
@@ -17,18 +18,9 @@ class IssueCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppDimensions.space16),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-        border: Border.all(
-          color: data.isEmergency
-              ? const Color(0x4DEF4444)
-              : AppColors.borderDefault,
-        ),
-      ),
+    return AppSurfaceCard(
+      borderColor:
+          data.isEmergency ? AppColors.errorOutline : AppColors.borderDefault,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -90,7 +82,7 @@ class IssueCard extends StatelessWidget {
             overline: HistoryStrings.yourMessageOverline,
             overlineColor: AppColors.textMuted,
             text: data.message,
-            fill: const Color(0xFFF1F5F9),
+            fill: AppColors.slateFill,
           ),
           if (data.showResponse) ...[
             const SizedBox(height: AppDimensions.space8),

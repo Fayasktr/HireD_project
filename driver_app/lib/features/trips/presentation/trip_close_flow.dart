@@ -1,13 +1,31 @@
-import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
 import 'package:driver_app/features/trips/presentation/selfie/trip_selfie_capture.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_loader.dart';
 import 'package:driver_app/features/trips/presentation/widgets/selfie/trip_selfie_consent_dialog.dart';
 import 'package:driver_app/shared/presentation/pages/otp_verification_screen.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
+
+/// The closed [Trip] to show after a successful close.
+///
+/// Prefers the server's trip when it already reports `closed`; otherwise
+/// patches the local one so the UI reflects the close immediately.
+Trip resolveClosedTrip(
+  Trip trip,
+  CloseTripResult close, {
+  DateTime? now,
+}) {
+  if (close.trip.status == TripStatus.closed) return close.trip;
+  return trip.copyWith(
+    status: TripStatus.closed,
+    walletCreditAmount: close.walletCreditAmount,
+    completedAt: (now ?? DateTime.now()).toUtc(),
+  );
+}
 
 /// Consent → selfie → upload/verify → OTP. Returns close result or `null`.
 Future<CloseTripResult?> runCloseTripSelfieAndOtpFlow({
@@ -21,28 +39,10 @@ Future<CloseTripResult?> runCloseTripSelfieAndOtpFlow({
   );
   if (selfie == null || !context.mounted) return null;
 
-  showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    barrierColor: AppColors.modalScrim,
-    builder: (_) => const PopScope(
-      canPop: false,
-      child: Center(
-        child: Card(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(),
-                SizedBox(height: 16),
-                Text(TripsStrings.closeSelfieUploading),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
+  showTripProcessingDialog(
+    context,
+    title: TripsStrings.closeSelfieUploading,
+    subtitle: TripsStrings.closeProcessingSubtitle,
   );
 
   final upload = await actions.verifyCloseSelfie(

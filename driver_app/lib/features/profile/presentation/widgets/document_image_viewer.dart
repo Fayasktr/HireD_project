@@ -102,7 +102,7 @@ class _DocumentImageViewerPageState extends State<_DocumentImageViewerPage> {
                       ),
                     );
                   },
-                  errorBuilder: (_, __, ___) {
+                  errorBuilder: (_, _, _) {
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (mounted && !_failed) {
                         setState(() => _failed = true);

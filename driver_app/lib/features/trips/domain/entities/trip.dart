@@ -21,7 +21,6 @@ class Trip {
     this.walletCreditAmount,
     this.scheduledLabel = '',
     this.isToday = false,
-    this.startLocked = false,
     this.pickupAddress = '',
     this.dropAddress = '',
     this.company = '',
@@ -34,6 +33,10 @@ class Trip {
     this.notes,
     this.routeShortLabel,
   });
+
+  /// Start is unlocked this long before [scheduledAt] (client-side UX only).
+  /// The server must still reject starts that are too early.
+  static const Duration startUnlockBuffer = Duration(hours: 1);
 
   final String id;
   final String code;
@@ -51,7 +54,6 @@ class Trip {
 
   final String scheduledLabel;
   final bool isToday;
-  final bool startLocked;
   final String pickupAddress;
   final String dropAddress;
   final String company;
@@ -67,7 +69,25 @@ class Trip {
   bool get isAssigned => status == TripStatus.assigned;
   bool get isOngoing => status == TripStatus.ongoing;
   bool get isClosed => status == TripStatus.closed;
+
+  /// UTC instant when the Start button becomes available.
+  DateTime get startUnlockAt =>
+      scheduledAt.toUtc().subtract(startUnlockBuffer);
+
+  /// Whether Start is still locked by the schedule buffer at [now].
+  bool isStartLockedAt([DateTime? now]) {
+    final clock = (now ?? DateTime.now()).toUtc();
+    return clock.isBefore(startUnlockAt);
+  }
+
+  /// Schedule lock derived from [scheduledAt] (1 hour before start).
+  bool get startLocked => isStartLockedAt();
+
   bool get canStart => isAssigned && !startLocked;
+
+  /// Pre-trip concern while Assigned — independent of the start buffer.
+  bool get canRaisePreTripConcern =>
+      isAssigned && !concernPending && !concernApproved;
 
   /// True while the latest concern awaits admin review.
   bool get concernPending => latestConcern?.isPendingReview ?? false;
@@ -94,7 +114,6 @@ class Trip {
     double? walletCreditAmount,
     String? scheduledLabel,
     bool? isToday,
-    bool? startLocked,
     String? pickupAddress,
     String? dropAddress,
     String? company,
@@ -123,7 +142,6 @@ class Trip {
       walletCreditAmount: walletCreditAmount ?? this.walletCreditAmount,
       scheduledLabel: scheduledLabel ?? this.scheduledLabel,
       isToday: isToday ?? this.isToday,
-      startLocked: startLocked ?? this.startLocked,
       pickupAddress: pickupAddress ?? this.pickupAddress,
       dropAddress: dropAddress ?? this.dropAddress,
       company: company ?? this.company,

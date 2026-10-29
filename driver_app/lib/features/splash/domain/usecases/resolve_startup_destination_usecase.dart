@@ -7,15 +7,20 @@ import 'package:driver_app/features/onboardings/data/datasources/onboarding_loca
 import 'package:driver_app/features/onboardings/domain/entities/document_type.dart';
 import 'package:driver_app/features/splash/domain/entities/startup_destination.dart';
 
-/// Decides the first screen after splash from local flags + status API.
+/// Decides the first screen after splash from status API + local flags.
+///
+/// Source of truth: `GET /driver-onboarding/status` when a bearer is available.
+/// Local flags are an offline resume cache; [OnboardingLocalDataSource.syncFromOnboardingStatus]
+/// overwrites them whenever the API succeeds.
 ///
 /// Resume rules:
 /// - Not logged in and no onboarding token → sign-in
-/// - Onboarding token present (register or pending login) → status API / flags
-/// - Pending onboarding without [didProfileUpdated] → profile picture
-/// - Onboarding token + docs submitted but [bankDetailsSaved] false → bank
-/// - Logged in, [onboardingCompleted], no onboarding token → home
-/// - Logged in with access token only → home
+/// - Onboarding token present (register or pending login) → status API
+/// - Logged in + access token + [onboardingCompleted] → home (ACTIVE fast path)
+/// - Logged in + access token + incomplete local → status API, then map
+/// - API unavailable → local flag order (profile → vehicle → location → docs)
+/// - Pending onboarding without [didProfileUpdated] → profile picture (app-local)
+/// - Docs submitted / review / ACTIVE with onboarding bearer + no bank → bank
 class ResolveStartupDestinationUseCase {
   const ResolveStartupDestinationUseCase({
     required this.local,
@@ -38,18 +43,21 @@ class ResolveStartupDestinationUseCase {
       return const GoToSignUp();
     }
 
-    // Register path or pending onboarding/review login — use status API.
+    // Register path or pending onboarding/review login — status API first.
     if (hasOnboardingToken) {
       final remote = await getOnboardingStatus();
       return remote.fold(_onRemoteFailure, _onRemoteSuccess);
     }
 
-    // Logged-in driver with no onboarding token left (usually ACTIVE).
+    // Logged-in driver with access token and no onboarding bearer.
     if (loggedIn && hasAccessToken) {
+      // Fast path: login / prior sync already marked ACTIVE/ready.
       if (await local.isOnboardingCompleted()) {
         return const GoToHome();
       }
-      return _fromLocalFlags();
+      // Stale incomplete flags — prefer status API (access bearer) over local.
+      final remote = await getOnboardingStatus();
+      return remote.fold(_onRemoteFailure, _onRemoteSuccess);
     }
 
     // Stale logged-in flag without tokens — force re-auth.

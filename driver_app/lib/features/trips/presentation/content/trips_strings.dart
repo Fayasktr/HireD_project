@@ -26,6 +26,37 @@ class TripsStrings {
   static const String emptySubtitle =
       'When HireD assigns you a trip, it will show up here.';
 
+  static const String emptyTodayTitle = 'No trips today';
+  static const String emptyTodayBody =
+      'Nothing is scheduled for today. Pull down to check for new trips.';
+  static const String emptyUpcomingTitle = 'No upcoming trips';
+  static const String emptyUpcomingBody =
+      'Trips assigned for later days will show up here.';
+  static const String emptyOngoingTitle = 'No ongoing trip';
+  static const String emptyOngoingBody =
+      'Start an assigned trip and it will appear here.';
+  static const String emptyCompletedTitle = 'Completed trips are in History';
+  static const String emptyCompletedBody =
+      'Finished trips move to the History tab, along with your payouts.';
+
+  static const String errorTitle = 'Could not load your trips';
+  static const String errorBody =
+      'Something went wrong on our side. Please try again.';
+  static const String errorNoInternetTitle = 'No internet connection';
+  static const String errorNoInternetBody =
+      'Check your connection and try again.';
+  static const String errorUnauthorizedTitle = 'Session expired';
+  static const String errorUnauthorizedBody =
+      'Please sign in again to see your trips.';
+  static const String sessionEscapeGuidance =
+      'If you still not able to get into the account, please log out from the profile and try login again';
+  static const String goToProfile = 'Go to Profile';
+  static const String profileErrorTitle = 'Could not load your profile';
+  static const String tryAgain = 'Try again';
+  static const String staleBannerMessage =
+      'Could not refresh. Showing your last loaded trips.';
+  static const String staleBannerRetry = 'Retry';
+
   static const String currentTrip = 'Current trip';
   static const String todaySection = 'Today';
   static const String upcomingSection = 'Upcoming';
@@ -33,6 +64,8 @@ class TripsStrings {
   static const String tripDetailsTitle = 'Trip Details';
   static const String openInMaps = 'Open in Maps';
   static const String startTrip = 'Start trip';
+  static const String startUnlockHintPrefix =
+      'You can start this trip from 1 hour before ';
   static const String addExpense = 'Add expense';
   static const String closeTrip = 'Close trip';
   static const String raiseConcern = 'Raise a concern';
@@ -75,6 +108,39 @@ class TripsStrings {
   static const String selfieConsentProceed = 'Take selfie';
   static const String selfieConsentCancel = 'Not now';
   static const String closeSelfieUploading = 'Uploading selfie…';
+  static const String closeProcessingSubtitle = 'Please keep the app open.';
+
+  // Shared trip-flow labels (details, completion, report).
+  static const String pickupLabel = 'PICKUP';
+  static const String dropLabel = 'DROP';
+  static const String routeTitle = 'Route';
+  static const String distanceLabel = 'Distance';
+  static const String etaLabel = 'ETA';
+  static const String tripInfoTitle = 'Trip info';
+  static const String companyLabel = 'Company';
+  static const String vehicleNeededLabel = 'Vehicle needed';
+  static const String scheduledLabelTitle = 'Scheduled';
+  static const String notesOverline = 'NOTES';
+  static const String callContact = 'Call contact';
+  static const String back = 'Back';
+  static const String tripInProgress = 'Trip in progress';
+  static const String stepStarted = 'Started';
+  static const String stepExpenses = 'Expenses';
+  static const String stepCompleted = 'Completed';
+  static const String startedPrefix = 'Started';
+  static const String closedPrefix = 'Closed';
+  static const String noTime = '—';
+  static const String closedBadge = 'CLOSED';
+  static const String creditedBadge = 'CREDITED';
+  static const String payoutTitle = 'Payout';
+  static const String creditedToWallet = 'Credited to your wallet';
+  static const String newBalanceLabel = 'New wallet balance';
+  static const String expensesTitle = 'Expenses';
+  static const String noExpensesOnTrip = 'No expenses on this trip';
+  static const String noExpensesLogged = 'No expenses logged';
+  static const String expensesTotalLabel = 'Total';
+  static const String durationLabel = 'Duration';
+  static const String tripIdLabel = 'Trip ID';
   static const String closeSelfieUploadFailed =
       'Could not upload your selfie. Please try again.';
 

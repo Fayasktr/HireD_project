@@ -1,13 +1,13 @@
 import 'package:driver_app/config/theme/app_colors.dart';
-import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/onboardings/presentation/content/onboarding_steps.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/document_onboarding_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/bank_details_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/consent_body.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_app_bar.dart';
+import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_step_progress.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:driver_app/shared/widgets/step_progress_bar.dart';
 import 'package:flutter/material.dart';
 
 /// Document consent step — review shared documents, then continue to bank.
@@ -15,9 +15,16 @@ import 'package:flutter/material.dart';
 /// Static chrome (app bar / progress) is not rebuilt on controller ticks;
 /// only the bottom bar listens for submit enablement / loading.
 class ConsentScreen extends StatelessWidget {
-  const ConsentScreen({super.key, required this.controller});
+  const ConsentScreen({
+    super.key,
+    required this.controller,
+    this.currentStep = OnboardingSteps.consent,
+    this.totalSteps = OnboardingSteps.total,
+  });
 
   final DocumentOnboardingController controller;
+  final int currentStep;
+  final int totalSteps;
 
   Future<void> _onSubmit(BuildContext context) async {
     final failure = await controller.submitDocuments();
@@ -42,17 +49,19 @@ class ConsentScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const progress = 8 / AppDimensions.onboardingTotalSteps;
-
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: const OnboardingAppBar(
+      appBar: OnboardingAppBar(
         title: OnboardingStrings.consentAppBarTitle,
+        currentStep: currentStep,
+        totalSteps: totalSteps,
       ),
       body: Column(
         children: [
-          const SizedBox(height: AppDimensions.space8),
-          const StepProgressBar(progress: progress),
+          OnboardingStepProgress(
+            currentStep: currentStep,
+            totalSteps: totalSteps,
+          ),
           Expanded(child: ConsentBody(controller: controller)),
           ListenableBuilder(
             listenable: controller,

@@ -90,16 +90,16 @@ class DocumentUploadContent {
         return const DocumentUploadContent(
           heroIcon: AppAssets.shieldCheck,
           title: 'Upload your Police Clearance Certificate',
-          subtitle: 'Upload the photo or PDF of your certificate.',
+          subtitle: 'Upload a clear photo of your certificate.',
           whyWeNeedThis:
               'A police clearance certificate helps HireD and partner '
               'companies trust the drivers on their trips. Only authorised '
               'HireD admins can view it.',
-          slotLabels: {DocumentSide.front: 'Certificate (photo or PDF)'},
+          slotLabels: {DocumentSide.front: 'Certificate photo'},
           tips: [
             'The certificate is recent',
             'Your name is clearly visible',
-            'All pages are included',
+            'All text is sharp and easy to read',
           ],
           continueLabel: 'Review and continue',
         );

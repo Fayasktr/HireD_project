@@ -6,6 +6,9 @@ import 'package:driver_app/features/concern/domain/entities/concern_status.dart'
 import 'package:driver_app/features/concern/domain/entities/concern_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_loader.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_motion.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
 import 'package:flutter/material.dart';
 
 /// Full concern review details on the trip details screen.
@@ -75,84 +78,71 @@ class TripConcernCard extends StatelessWidget {
     final reasonLabel = TripsStrings.concernReasonLabel(concern.reason);
     final remark = concern.remark?.trim();
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppDimensions.space16),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-        border: Border.all(color: AppColors.borderSubtle),
-      ),
+    return TripSurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  TripsStrings.concernDetailsTitle,
-                  style: AppTextStyles.titleSmall(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (isLoading)
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-            ],
+          TripSectionHeader(
+            icon: Icons.flag_outlined,
+            title: TripsStrings.concernDetailsTitle,
+            trailing: isLoading ? const TripInlineLoader(size: 16) : null,
           ),
           const SizedBox(height: AppDimensions.space12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.space8,
-              vertical: AppDimensions.space8,
-            ),
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-              border: Border.all(color: border),
-            ),
-            child: Row(
-              children: [
-                Icon(icon, size: AppDimensions.iconSm, color: fg),
-                const SizedBox(width: AppDimensions.space6),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: AppTextStyles.caption(
-                      color: fg,
-                      fontWeight: FontWeight.w700,
+          // Cross-fades when the review outcome changes (pending → approved…).
+          AnimatedSwitcher(
+            duration: TripMotion.base,
+            child: Container(
+              key: ValueKey(concern.status),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.space12,
+                vertical: AppDimensions.space10,
+              ),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+                border: Border.all(color: border),
+              ),
+              child: Row(
+                children: [
+                  Icon(icon, size: AppDimensions.iconSm, color: fg),
+                  const SizedBox(width: AppDimensions.space8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: AppTextStyles.bodySmall(
+                        color: fg,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: AppDimensions.space12),
+          const SizedBox(height: AppDimensions.space16),
           _DetailRow(label: TripsStrings.concernTypeLabelTitle, value: typeLabel),
-          const SizedBox(height: AppDimensions.space8),
-          _DetailRow(label: TripsStrings.concernReasonLabelTitle, value: reasonLabel),
+          const SizedBox(height: AppDimensions.space12),
+          _DetailRow(
+            label: TripsStrings.concernReasonLabelTitle,
+            value: reasonLabel,
+          ),
           if (concern.description.trim().isNotEmpty) ...[
-            const SizedBox(height: AppDimensions.space8),
+            const SizedBox(height: AppDimensions.space12),
             _DetailRow(
               label: TripsStrings.concernDescriptionLabelTitle,
               value: concern.description.trim(),
             ),
           ],
           if (remark != null && remark.isNotEmpty) ...[
-            const SizedBox(height: AppDimensions.space8),
+            const SizedBox(height: AppDimensions.space12),
             _DetailRow(
               label: TripsStrings.concernRemarkLabelTitle,
               value: remark,
             ),
           ],
           if (concern.location != null) ...[
-            const SizedBox(height: AppDimensions.space8),
+            const SizedBox(height: AppDimensions.space12),
             _DetailRow(
               label: TripsStrings.concernLocationLabelTitle,
               value:
@@ -177,14 +167,11 @@ class _DetailRow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: AppTextStyles.caption(color: AppColors.textMuted),
-        ),
+        Text(label, style: AppTextStyles.caption(color: AppColors.textMuted)),
         const SizedBox(height: 2),
         Text(
           value,
-          style: AppTextStyles.bodySmall(
+          style: AppTextStyles.bodyMedium(
             color: AppColors.textPrimary,
             fontWeight: FontWeight.w500,
           ),

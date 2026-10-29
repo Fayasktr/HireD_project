@@ -215,8 +215,8 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
   it('7. switches to Concerns Desk directly from the Distress Concerns metric card on the active fleet tab', async () => {
     const { user } = renderApp('/trips/live')
 
-    // Find the Emergency Help Calls metric card
-    const distressCard = await screen.findByRole('button', { name: /Emergency Help Calls/i })
+    // Find the Emergencies metric card
+    const distressCard = await screen.findByRole('button', { name: /Emergencies/i })
     expect(distressCard).toBeInTheDocument()
     await user.click(distressCard)
 

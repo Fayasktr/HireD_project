@@ -65,12 +65,17 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
     expect(screen.getByRole('tab', { name: /Driver Concerns/i })).toBeInTheDocument()
     expect(screen.queryByText(/Real-time GPS Stream Active/i)).not.toBeInTheDocument()
 
-    // KPI Cards
-    expect(screen.getByText(/Active Trips on Road/i)).toBeInTheDocument()
-    expect(screen.getByText(/Running on Time/i)).toBeInTheDocument()
-    expect(screen.getByText(/Minor Delays/i)).toBeInTheDocument()
-    expect(screen.getByText(/Major Delays/i)).toBeInTheDocument()
-    expect(screen.getByText(/Emergency Help Calls/i)).toBeInTheDocument()
+    // KPI Cards - minimal concise labels
+    expect(screen.getByText(/^Active Trips$/i)).toBeInTheDocument()
+    expect(screen.getByText(/^On Time$/i)).toBeInTheDocument()
+    expect(screen.getByText(/^Minor Delays$/i)).toBeInTheDocument()
+    expect(screen.getByText(/^Major Delays$/i)).toBeInTheDocument()
+    expect(screen.getByText(/^Emergencies$/i)).toBeInTheDocument()
+
+    // Extra pill tags removed
+    expect(screen.queryByText('Live Fleet')).not.toBeInTheDocument()
+    expect(screen.queryByText('On Track')).not.toBeInTheDocument()
+    expect(screen.queryByText('Action Needed')).not.toBeInTheDocument()
 
     // Table Rows
     expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()

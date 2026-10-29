@@ -1,3 +1,4 @@
+import { postDriverPayout, postTripEarning } from '../../financial-ledger/repositories/ledger-posting.repository.js';
 /**
  * ==============================================================================
  * Prisma Admin Drivers Repository Adapter
@@ -1210,14 +1211,14 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
           },
           select: { tripId: true, walletCreditAmount: true, trip: { select: { driverId: true } } },
         });
-        const totals = new Map<string, { cents: number; count: number }>();
+        const totals = new Map<string, { amount: Prisma.Decimal; count: number }>();
         for (const earning of earnings) {
-          const total = totals.get(earning.trip.driverId) ?? { cents: 0, count: 0 };
-          total.cents += Math.round(Number(earning.walletCreditAmount) * 100);
+          const total = totals.get(earning.trip.driverId) ?? { amount: new Prisma.Decimal(0), count: 0 };
+          total.amount = total.amount.plus(earning.walletCreditAmount!);
           total.count += 1;
           totals.set(earning.trip.driverId, total);
         }
-        const totalCents = [...totals.values()].reduce((sum, total) => sum + total.cents, 0);
+        const totalAmount = [...totals.values()].reduce((sum, total) => sum.plus(total.amount), new Prisma.Decimal(0));
         if (
           earnings.length === 0 ||
           earnings.length !== input.tripIds.length ||
@@ -1225,13 +1226,18 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
           input.driversCount !== totals.size ||
           input.items.length !== totals.size ||
           new Set(input.items.map((item) => item.driverId)).size !== totals.size ||
-          Math.round(input.totalAmount * 100) !== totalCents ||
+          !totalAmount.equals(input.totalAmount.toString()) ||
           input.items.some((item) => {
             const total = totals.get(item.driverId);
-            return !total || total.count !== item.tripsCount || total.cents !== Math.round(item.amount * 100);
+            return !total || total.count !== item.tripsCount || !total.amount.equals(item.amount.toString());
           })
         ) {
           throw new ConflictError('Driver earnings changed before settlement. Refresh and try again.');
+        }
+
+        // Legacy earnings must have their matching credit before a debit is posted.
+        for (const earning of earnings) {
+          await postTripEarning(tx, { id: earning.tripId, driverId: earning.trip.driverId }, earning.walletCreditAmount!);
         }
 
         const batch = await tx.driverPayoutBatch.create({
@@ -1255,6 +1261,13 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
             tripsCount: item.tripsCount,
           })),
         });
+
+        for (const item of input.items) {
+          await postDriverPayout(tx, {
+            batchId: batch.id, driverId: item.driverId, amount: item.amount.toString(),
+            adminId: input.settledByAdminId,
+          });
+        }
 
         const settledAt = new Date();
         const claimed = await tx.tripCommercial.updateMany({

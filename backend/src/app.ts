@@ -1,3 +1,4 @@
+import { createFinancialLedgerModule } from './modules/financial-ledger/index.js';
 import { createCompanyStatementsRouter } from './modules/company-statements/index.js';
 // ==============================================================================
 // Express Application Scaffolding
@@ -87,6 +88,10 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
 
   // Request Correlation & Logging
   app.use(requestLoggerMiddleware);
+  const ledger = createFinancialLedgerModule();
+  app.use('/api/v1/admin/transactions', ledger.adminRouter);
+  app.use('/api/v1/company/transactions', ledger.companyRouter);
+  app.use('/api/v1/driver/transactions', ledger.driverRouter);
   const driverDetailsModule = createDriverDetailsModule();
   const supportContactsModule = createSupportContactsModule();
   const driverOnboardingModule = createDriverOnboardingModule(undefined, {

@@ -1,8 +1,10 @@
 # Unified financial transaction ledger — proposal
 
-Status: **proposed architecture, not implemented**. The current payout transaction
-implementation is documented in [Driver payout transactions](driver-payout-transactions.md).
-The Prisma schema and endpoints below describe future work.
+Status: **architecture reference with an implemented passbook foundation**.
+See [Financial ledger API and operations](financial-ledger-api.md) for the actual
+schema guarantees, posting hooks, read endpoints, and deployment/import procedure.
+The design below also discusses future double-entry accounting, payment attempts,
+expense reimbursement, and correction workflows; those are not all implemented.
 
 ## Goal
 
@@ -221,9 +223,9 @@ recognition rule; it cannot be inferred merely from every company-share amount.
 
 ## Shared query layer and access control
 
-Proposed API routes, **not currently implemented**:
+Implemented passbook read routes (see the API guide for the exact contract):
 
-| Surface | Proposed endpoint | Scope |
+| Surface | Endpoint | Scope |
 | --- | --- | --- |
 | Admin | `GET /api/v1/admin/transactions` | Authorized cross-party filters and reconciliation. |
 | B2B | `GET /api/v1/company/transactions` | Company derived from the authenticated identity. |
@@ -257,5 +259,7 @@ page; distinguish period movement from current balance.
 6. Verify concurrent PostgreSQL postings, rollback on failure, request fingerprint
    conflicts, webhook replay, reversals, money rounding/limits, and tenant isolation.
 
-Existing payout tests do not verify this proposed ledger. The ledger schema,
-posting hooks, query APIs, backfill, and UI integration remain future work.
+The passbook schema, core trip/payout/statement posting hooks, scoped read APIs,
+and an explicit historical import command are implemented and tested. UI switching,
+provider integration, full double-entry journals, and additional reimbursement or
+adjustment workflows remain separate work. See the API guide for exact scope.

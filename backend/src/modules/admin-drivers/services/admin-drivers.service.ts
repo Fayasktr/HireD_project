@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { S3DriverDocumentStorage } from '../../../infrastructure/storage/s3-private-object-storage.js';
 import type { DriverDocumentStorage } from '../../../shared/storage/private-object-storage.js';
 /**
@@ -1124,23 +1125,23 @@ export class AdminDriversService implements IAdminDriversService {
       {
         driverId: string;
         tripIds: string[];
-        totalCents: number;
+        totalAmount: Prisma.Decimal;
       }
     >();
 
     for (const trip of pendingTrips) {
-      const tripCents = Math.round(trip.walletCreditAmount * 100);
+      const tripAmount = new Prisma.Decimal(trip.walletCreditAmount.toString());
       const entry = driverTripMap.get(trip.driverId) ?? {
         driverId: trip.driverId,
         tripIds: [],
-        totalCents: 0,
+        totalAmount: new Prisma.Decimal(0),
       };
       entry.tripIds.push(trip.id);
-      entry.totalCents += tripCents;
+      entry.totalAmount = entry.totalAmount.plus(tripAmount);
       driverTripMap.set(trip.driverId, entry);
     }
 
-    let batchTotalCents = 0;
+    let batchTotal = new Prisma.Decimal(0);
     const items: Array<{
       driverId: string;
       amount: number;
@@ -1148,26 +1149,21 @@ export class AdminDriversService implements IAdminDriversService {
     }> = [];
 
     for (const entry of driverTripMap.values()) {
-      batchTotalCents += entry.totalCents;
+      batchTotal = batchTotal.plus(entry.totalAmount);
       items.push({
         driverId: entry.driverId,
-        amount: entry.totalCents / 100,
+        amount: entry.totalAmount.toNumber(),
         tripsCount: entry.tripIds.length,
       });
     }
 
-    const sumOfDriverCents = items.reduce(
-      (acc, item) => acc + Math.round(item.amount * 100),
-      0
+    const sumOfDriverAmounts = items.reduce(
+      (sum, item) => sum.plus(item.amount.toString()), new Prisma.Decimal(0)
     );
-
-    if (sumOfDriverCents !== batchTotalCents) {
-      throw new BadRequestError(
-        'Penny conservation invariant violated: driver totals do not sum to batch total'
-      );
+    if (!sumOfDriverAmounts.equals(batchTotal)) {
+      throw new BadRequestError('Driver totals do not sum to batch total');
     }
-
-    const totalAmount = batchTotalCents / 100;
+    const totalAmount = batchTotal.toNumber();
     const allTripIds = pendingTrips.map((t) => t.id);
 
     // 5. Invariant 5: Unique batch number & atomic persistence

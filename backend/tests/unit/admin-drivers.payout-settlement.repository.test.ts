@@ -10,7 +10,15 @@ function setup() {
     tripIds: ['trip'], items: [{ driverId: 'driver', amount: 10.25, tripsCount: 1 }],
   };
   const batch = { id: 'batch', ...input, items: [], tripCommercials: [] };
+  const entries = new Map<string, any>();
   const tx = {
+    financialTransaction: {
+      createMany: vi.fn(async ({ data }: any) => {
+        for (const entry of data) if (!entries.has(entry.idempotencyKey)) entries.set(entry.idempotencyKey, entry);
+        return { count: data.length };
+      }),
+      findUnique: vi.fn(async ({ where }: any) => entries.get(where.idempotencyKey) ?? null),
+    },
     tripCommercial: {
       findMany: vi.fn().mockResolvedValue([
         { tripId: 'trip', walletCreditAmount: new Prisma.Decimal('10.25'), trip: { driverId: 'driver' } },

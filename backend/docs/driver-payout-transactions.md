@@ -210,8 +210,8 @@ with its existing key to retrieve a committed batch.
 | `DriverPayoutBatch` | Settlement reference, admin, idempotency key, aggregate amounts/counts, notes, and timestamps. |
 | `DriverPayoutBatchItem` | Amount and trip count for each driver in a batch. |
 
-This change reuses existing models and requires no database migration or new
-environment variables. It does not add payment-provider integration, payslips,
+The settlement records reuse existing models. The ledger extension adds migration
+`20261029120000_financial_ledger`; no new runtime environment variables are required. It does not add payment-provider integration, payslips,
 salary calculations, tax deductions, or a settlement reversal API.
 
 ## Verification
@@ -226,8 +226,9 @@ npm run build
 
 The implementation was checked with 118 passing focused tests, a successful build,
 and successful TypeScript checks. The repository tests use Prisma test doubles;
-the route suites use an in-memory repository. Concurrent transactions against a
-real PostgreSQL instance have not been verified by these suites.
+the route suites use an in-memory repository. The additional opt-in
+`financial-ledger.postgres.test.ts` suite verifies real PostgreSQL concurrency,
+rollback, and ledger posting behavior.
 
 ## Implementation references
 
@@ -238,9 +239,9 @@ real PostgreSQL instance have not been verified by these suites.
 - Repository: `src/modules/admin-drivers/repositories/admin-drivers.repository.ts`
 - Models: `prisma/schema.prisma`
 
-## Proposed unified ledger
+## Unified ledger
 
-For the proposed cross-application ledger covering trip earnings, payouts,
+For the cross-application ledger covering trip earnings, payouts,
 company settlements, reimbursements, and adjustments, see
 [Unified financial ledger architecture](financial-ledger-architecture.md).
-That document distinguishes planned ledger work from the existing settlement API.
+See [Financial ledger API and operations](financial-ledger-api.md) for the implemented contract and deployment procedure.

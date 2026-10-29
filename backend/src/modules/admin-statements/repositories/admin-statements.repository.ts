@@ -1,3 +1,5 @@
+import { rethrowLedgerConflict } from '../../financial-ledger/repositories/ledger-conflict.js';
+import { postStatementCharge, postStatementPayment } from '../../financial-ledger/repositories/statement-posting.js';
 /**
  * ==============================================================================
  * Prisma Admin Statements Repository Implementation (EPIC-16: ADM-035 to ADM-039)
@@ -6,7 +8,7 @@
  * ==============================================================================
  */
 
-import { ConflictError } from '../../../shared/errors/app.error.js';
+import { ConflictError, NotFoundError } from '../../../shared/errors/app.error.js';
 import { PrismaClient, Prisma } from '@prisma/client';
 import {
   IAdminStatementsRepository,
@@ -253,7 +255,9 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
         data,
       });
       if (result.count !== 1) throw new ConflictError('Statement changed; reload before approving');
-      return tx.statement.findUniqueOrThrow({ where: { id }, include: statementDetailInclude });
+      const record = await tx.statement.findUniqueOrThrow({ where: { id }, include: statementDetailInclude });
+      if (record.status === 'PUBLISHED') await postStatementCharge(tx, record);
+      return record;
     });
     return this.mapToDetailWithRelations(updated);
   }
@@ -263,23 +267,24 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
     input: SettleBankPaymentInput
   ): Promise<StatementDetailWithRelations> {
     const updated = await this.prisma.$transaction(async (tx) => {
-      return tx.statement.update({
-        where: { id },
+      const statement = await tx.statement.findUnique({ where: { id } });
+      if (!statement) throw new NotFoundError('Statement', id);
+      if (statement.status !== 'PUBLISHED') throw new ConflictError('Statement is no longer available for settlement');
+      if (!statement.totalTripAmount.equals(input.amountPaid)) throw new ConflictError('Statement amount changed before settlement');
+      const claim = await tx.statement.updateMany({
+        where: { id, status: 'PUBLISHED', updatedAt: statement.updatedAt },
         data: {
-          status: 'PAID',
-          utrNumber: input.utrNumber,
-          paymentDate: input.paymentDate,
-          bankName: input.bankName,
-          amountPaid: input.amountPaid,
-          settledAt: input.settledAt,
-          settledByAdmin: {
-            connect: { userId: input.settledByAdminId },
-          },
+          status: 'PAID', utrNumber: input.utrNumber, paymentDate: input.paymentDate,
+          bankName: input.bankName, amountPaid: input.amountPaid, settledAt: input.settledAt,
+          settledByAdminId: input.settledByAdminId,
           ...(input.notes !== undefined ? { notes: input.notes } : {}),
         },
-        include: statementDetailInclude,
       });
-    });
+      if (claim.count !== 1) throw new ConflictError('Statement changed before settlement');
+      const record = await tx.statement.findUniqueOrThrow({ where: { id }, include: statementDetailInclude });
+      await postStatementPayment(tx, record);
+      return record;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }).catch(rethrowLedgerConflict);
 
     return this.mapToDetailWithRelations(updated);
   }

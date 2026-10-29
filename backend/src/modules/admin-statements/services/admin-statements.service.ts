@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 /**
  * ==============================================================================
  * Admin Statements Service Domain Logic (EPIC-16: ADM-035 to ADM-039)
@@ -411,9 +412,9 @@ export class AdminStatementsService implements IAdminStatementsService {
     }
 
     // Invariant 3: Exact Penny Conservation & Billed Amount Match
-    const amountPaidCents = Math.round(dto.amountPaid * 100);
-    const billedAmountCents = Math.round(Number(statement.totalTripAmount) * 100);
-    if (amountPaidCents !== billedAmountCents) {
+    const amountPaid = new Prisma.Decimal(dto.amountPaid.toString());
+    const billedAmount = new Prisma.Decimal(statement.totalTripAmount);
+    if (!amountPaid.equals(billedAmount)) {
       throw new BadRequestError(
         `Amount paid (₹${dto.amountPaid.toFixed(2)}) must exactly equal the total statement amount (₹${Number(statement.totalTripAmount).toFixed(2)})`
       );
@@ -443,7 +444,7 @@ export class AdminStatementsService implements IAdminStatementsService {
       utrNumber: normalizedUtr,
       paymentDate: new Date(dto.paymentDate),
       bankName: dto.bankName.trim(),
-      amountPaid: dto.amountPaid.toFixed(2),
+      amountPaid: amountPaid.toFixed(2),
       settledAt: new Date(),
       settledByAdminId: adminId,
       notes: finalNotes,

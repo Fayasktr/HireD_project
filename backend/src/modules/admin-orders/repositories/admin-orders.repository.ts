@@ -1,3 +1,6 @@
+import { rethrowLedgerConflict } from '../../financial-ledger/repositories/ledger-conflict.js';
+import { postTripEarning } from '../../financial-ledger/repositories/ledger-posting.repository.js';
+import { ConflictError } from '../../../shared/errors/app.error.js';
 /**
  * ==============================================================================
  * Admin Orders Prisma Repository Implementation
@@ -1449,7 +1452,18 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
     input: SplitPayoutRepoInput
   ): Promise<SplitPayoutResponseDto> {
     return this.prisma.$transaction(async (tx) => {
+      const source = await tx.order.findUnique({ where: { id: orderId }, select: { notes: true } });
+      if (!source || parsePayrollFreezeFromNotes(source.notes).splitPayoutAllocated) {
+        throw new ConflictError('Order payout has already been allocated or no longer exists');
+      }
       for (const alloc of input.allocations) {
+        const trip = await tx.trip.findUnique({ where: { id: alloc.tripId }, include: { commercial: true } });
+        if (!trip || trip.driverId !== alloc.driverId || trip.orderId !== orderId ||
+            trip.commercial?.payoutBatchId || trip.commercial?.payoutCreditedAt ||
+            (trip.commercial?.walletCreditAmount && trip.commercial.walletCreditAmount.greaterThan(0))) {
+          throw new ConflictError('Trip earnings have already been recognized or ownership changed');
+        }
+        await postTripEarning(tx, trip, alloc.amount.toString(), input.allocatedAt);
         await tx.trip.update({
           where: { id: alloc.tripId },
           data: {
@@ -1554,6 +1568,6 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         allocations: allocationsResult,
         notes: updatedOrder.notes,
       };
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }).catch(rethrowLedgerConflict);
   }
 }

@@ -63,18 +63,18 @@ export function LiveTelemetryFilters({
   }
 
   return (
-    <div className="bg-surface p-4 rounded-2xl border border-border shadow-xs space-y-3">
+    <div className="bg-surface p-3 sm:p-4 rounded-2xl border border-border shadow-xs space-y-3">
       {/* Aligned Single Row: Search Bar + Filter Icon Button + Refresh Option */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3">
         {/* Search Input */}
-        <div className="relative flex-1">
+        <div className="relative flex-1 min-w-0">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search trip code, driver, phone, plate, or client..."
-            className="w-full pl-9 pr-4 py-2 text-xs bg-page border border-border rounded-xl text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+            className="w-full pl-8 sm:pl-9 pr-3 sm:pr-4 py-2 text-xs bg-page border border-border rounded-xl text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all min-w-0"
           />
         </div>
 
@@ -83,7 +83,7 @@ export function LiveTelemetryFilters({
           type="button"
           variant="outline"
           onClick={() => setIsFilterDrawerOpen(true)}
-          className="relative flex items-center gap-2 text-xs font-semibold cursor-pointer h-9 px-3.5 rounded-xl border-border hover:bg-page shrink-0"
+          className="relative flex items-center gap-1.5 sm:gap-2 text-xs font-semibold cursor-pointer h-9 px-2.5 sm:px-3.5 rounded-xl border-border hover:bg-page shrink-0"
           aria-label="Filters"
         >
           <Filter className="w-3.5 h-3.5 text-text-muted" />

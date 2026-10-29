@@ -59,3 +59,24 @@ export function useRejectConcern() {
     },
   })
 }
+
+export function useCloseTripWithoutOtp() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({
+      tripId,
+      reason,
+      notes,
+    }: {
+      tripId: string
+      reason?: string
+      notes?: string
+    }) => telemetryApi.closeTripWithoutOtp(tripId, { reason, notes }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: TELEMETRY_QUERY_KEYS.all })
+      queryClient.invalidateQueries({ queryKey: ['trips'] })
+      queryClient.invalidateQueries({ queryKey: ['orders'] })
+    },
+  })
+}

@@ -220,4 +220,36 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
       await screen.findByText(/No delayed trips found/i)
     ).toBeInTheDocument()
   })
+
+  it('7. closes an active en-route trip without OTP from the inspection drawer', async () => {
+    const { user } = renderApp('/trips/live')
+
+    expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
+
+    // Inspect the first trip
+    const inspectButtons = screen.getAllByRole('button', { name: /Inspect/i })
+    await user.click(inspectButtons[0])
+
+    // Drawer should open with "Close Trip without OTP" option
+    const closeWithoutOtpBtn = await screen.findByRole('button', { name: /Close Trip without OTP/i })
+    expect(closeWithoutOtpBtn).toBeInTheDocument()
+    await user.click(closeWithoutOtpBtn)
+
+    // Confirmation modal should open
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByText(/Manual Operational Override Warning/i)).toBeInTheDocument()
+
+    // Select or enter operational justification
+    const textarea = screen.getByLabelText(/Operational Justification \/ Reason/i)
+    await user.type(textarea, 'Consignee confirmed receipt via dispatch desk phone call. Battery drained on driver device.')
+
+    const submitBtn = screen.getByRole('button', { name: /Confirm & Close Without OTP/i })
+    expect(submitBtn).toBeEnabled()
+    await user.click(submitBtn)
+
+    // Drawer and modal should close upon successful completion
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+  })
 })

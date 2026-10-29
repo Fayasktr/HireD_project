@@ -10,6 +10,9 @@ import type {
   DriverConcernItem,
   ConcernsResponse,
   ConcernsQueryParams,
+  ConcernType,
+  ConcernReason,
+  ConcernStatus,
 } from '../Types'
 
 export function normalizeLiveTrip(raw: any): LiveTrip {
@@ -355,6 +358,8 @@ export function normalizeConcernsResponse(raw: any): ConcernsResponse {
       limit,
       total,
       totalPages,
+      hasNextPage: rawPagination.hasNextPage ?? page < totalPages,
+      hasPreviousPage: rawPagination.hasPreviousPage ?? page > 1,
     },
   }
 }
@@ -477,11 +482,98 @@ export const telemetryApi = {
       if (params.limit !== undefined) cleanParams.limit = params.limit
     }
 
-    const res = await httpClient.get(TELEMETRY_ENDPOINTS.CONCERNS, {
-      params: cleanParams,
-    })
-    const payload = res.data?.data || res.data
-    return normalizeConcernsResponse(payload)
+    try {
+      const res = await httpClient.get(TELEMETRY_ENDPOINTS.CONCERNS, {
+        params: cleanParams,
+      })
+      const payload = res.data?.data || res.data
+      return normalizeConcernsResponse(payload)
+    } catch (err: any) {
+      // If /api/v1/admin/trips/concerns is not mounted on the backend, fetch concerns stored in the database via live trips
+      if (err?.response?.status === 404 || err?.response?.status === 400 || !err?.response) {
+        return telemetryApi.getConcernsFromDatabase(params)
+      }
+      throw err
+    }
+  },
+
+  getConcernsFromDatabase: async (params?: ConcernsQueryParams): Promise<ConcernsResponse> => {
+    const tripParams: LiveTripsQueryParams = {
+      hasConcern: true,
+      search: params?.search,
+      page: params?.page ?? 1,
+      limit: params?.limit ?? 10,
+    }
+    const liveTripsRes = await telemetryApi.getLiveTrips(tripParams)
+
+    const rawConcerns: DriverConcernItem[] = []
+    for (const trip of liveTripsRes.trips) {
+      if (trip.concern && trip.concern.hasConcern) {
+        if (params?.type && params.type !== 'ALL' && trip.concern.type !== params.type) {
+          continue
+        }
+        if (params?.status && params.status !== 'ALL' && trip.concern.status !== params.status) {
+          continue
+        }
+
+        rawConcerns.push({
+          id: trip.concern.id,
+          tripId: trip.id,
+          tripCode: trip.code,
+          tripStatus: trip.status,
+          companyName: trip.company,
+          type: (trip.concern.type as ConcernType) || 'EMERGENCY',
+          reason: (trip.concern.reason as ConcernReason) || 'OTHER',
+          description: trip.concern.description || '',
+          status: (trip.concern.status as ConcernStatus) || 'PENDING_REVIEW',
+          remark: null,
+          raisedAt: trip.concern.raisedAt || trip.updatedAt,
+          latitude: trip.telemetry?.lastKnownLatitude ?? null,
+          longitude: trip.telemetry?.lastKnownLongitude ?? null,
+          driver: {
+            id: trip.driver.id,
+            driverCode: trip.driver.driverCode,
+            fullName: trip.driver.fullName,
+            phone: trip.driver.phone,
+            district: trip.driver.district,
+            vehicleType: trip.driver.vehicleType,
+            vehicleNumber: trip.driver.vehicleNumber,
+            vehicleModel: trip.driver.vehicleModel,
+          },
+          route: {
+            pickupAddress: trip.origin.address,
+            dropAddress: trip.destination.address,
+            scheduledAt: trip.telemetry.scheduledAt,
+          },
+        })
+      }
+    }
+
+    const total = liveTripsRes.pagination.total
+    const limit = liveTripsRes.pagination.limit || 10
+    const page = liveTripsRes.pagination.page || 1
+    const totalPages = liveTripsRes.pagination.totalPages || Math.max(1, Math.ceil(total / limit))
+
+    return {
+      success: true,
+      concerns: rawConcerns,
+      summary: {
+        totalConcerns: liveTripsRes.summary.concernsCount || total,
+        pendingCount: liveTripsRes.summary.concernsCount || rawConcerns.filter((c) => c.status === 'PENDING_REVIEW').length,
+        emergencyCount: rawConcerns.filter((c) => c.type === 'EMERGENCY').length,
+        preTripCount: rawConcerns.filter((c) => c.type === 'PRE_TRIP').length,
+        approvedCount: rawConcerns.filter((c) => c.status === 'APPROVED').length,
+        rejectedCount: rawConcerns.filter((c) => c.status === 'REJECTED').length,
+      },
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNextPage: liveTripsRes.pagination.hasNextPage ?? page < totalPages,
+        hasPreviousPage: liveTripsRes.pagination.hasPreviousPage ?? page > 1,
+      },
+    }
   },
 
   approveConcern: async (id: string, remark?: string): Promise<{ success: boolean; concern: DriverConcernItem }> => {
@@ -503,6 +595,21 @@ export const telemetryApi = {
     return {
       success: true,
       concern: normalizeConcernItem(payload.concern || payload),
+    }
+  },
+
+  closeTripWithoutOtp: async (
+    tripId: string,
+    payload?: { reason?: string; notes?: string }
+  ): Promise<{ success: boolean; tripId: string }> => {
+    const res = await httpClient.post(TELEMETRY_ENDPOINTS.CLOSE_TRIP_NO_OTP(tripId), {
+      reason: payload?.reason || 'Admin operational override - Delivery confirmed without customer OTP',
+      notes: payload?.notes,
+    })
+    const data = res.data?.data || res.data
+    return {
+      success: true,
+      tripId: data?.tripId || tripId,
     }
   },
 }

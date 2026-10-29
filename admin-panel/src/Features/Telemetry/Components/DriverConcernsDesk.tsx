@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   AlertTriangle,
   Calendar,
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { toast } from '@/Store/UseToastStore'
+import { useDebounce } from '@/Hooks/UseDebounce'
 import {
   useDriverConcerns,
   useApproveConcern,
@@ -39,7 +40,25 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
   const [selectedType, setSelectedType] = useState<'ALL' | ConcernType>('ALL')
   const [selectedStatus, setSelectedStatus] = useState<'ALL' | ConcernStatus>('PENDING_REVIEW')
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const limit = 10
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false)
+
+  const debouncedSearch = useDebounce(search.trim(), 300)
+
+  // Reset to first page only when search query or category/status filters actually change
+  const prevFilterRef = useRef({ debouncedSearch, selectedType, selectedStatus })
+  useEffect(() => {
+    const prev = prevFilterRef.current
+    if (
+      prev.debouncedSearch !== debouncedSearch ||
+      prev.selectedType !== selectedType ||
+      prev.selectedStatus !== selectedStatus
+    ) {
+      prevFilterRef.current = { debouncedSearch, selectedType, selectedStatus }
+      setPage(1)
+    }
+  }, [debouncedSearch, selectedType, selectedStatus])
 
   const activeFiltersCount =
     (selectedType !== 'ALL' ? 1 : 0) +
@@ -50,7 +69,9 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
   const { data, isLoading, isFetching, refetch } = useDriverConcerns({
     type: selectedType,
     status: selectedStatus,
-    search: search.trim() || undefined,
+    search: debouncedSearch || undefined,
+    page,
+    limit,
   })
 
   const approveMutation = useApproveConcern()
@@ -58,6 +79,14 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
 
   const summary = data?.summary
   const concerns = data?.concerns || []
+  const pagination = data?.pagination || {
+    page: 1,
+    limit: 10,
+    total: concerns.length,
+    totalPages: 1,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  }
 
   const handleApprove = async (concern: DriverConcernItem) => {
     try {
@@ -167,8 +196,18 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
               placeholder="Search trip, driver, vehicle..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full text-xs pl-9 pr-3 py-2 rounded-xl border border-border bg-page text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              className="w-full text-xs pl-9 pr-8 py-2 rounded-xl border border-border bg-page text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text cursor-pointer p-0.5"
+                aria-label="Clear input"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
 
           {/* Filter Drawer Trigger Button */}
@@ -279,10 +318,12 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
         onApply={(newFilters) => {
           setSelectedType(newFilters.concernType)
           setSelectedStatus(newFilters.decisionStatus)
+          setPage(1)
         }}
         onReset={() => {
           setSelectedType('ALL')
           setSelectedStatus('ALL')
+          setPage(1)
         }}
       />
 
@@ -298,9 +339,23 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
             <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2 opacity-80" />
             <h3 className="text-sm font-bold text-text">No Driver Concerns Found</h3>
             <p className="text-xs text-text-muted mt-1 max-w-md mx-auto">
-              There are currently no concerns matching your selected filter criteria. All driver
-              concerns are resolved.
+              {search.trim()
+                ? `No concerns matched your search "${search}". Try refining your keywords or clearing the search filter.`
+                : 'There are currently no concerns matching your selected filter criteria. All driver concerns are resolved.'}
             </p>
+            {search.trim() && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setSearch('')
+                  setPage(1)
+                }}
+                className="mt-4 text-xs font-semibold cursor-pointer"
+              >
+                Clear Search
+              </Button>
+            )}
           </div>
         ) : (
           concerns.map((item) => {
@@ -505,6 +560,68 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
           })
         )}
       </div>
+
+      {/* 4. Pagination Controls Footer */}
+      {!isLoading && concerns.length > 0 && pagination && (pagination.totalPages > 1 || pagination.total > limit) && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-border bg-surface text-xs shadow-2xs">
+          <p className="text-text-muted">
+            Showing Page <span className="font-semibold text-text">{pagination.page}</span> of{' '}
+            <span className="font-semibold text-text">{pagination.totalPages}</span>{' '}
+            ({pagination.total} total {pagination.total === 1 ? 'concern' : 'concerns'})
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pagination.page <= 1 || isLoading || isFetching}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="py-1 px-3 text-xs h-8 cursor-pointer disabled:cursor-not-allowed"
+              aria-label="Previous Page"
+            >
+              Previous
+            </Button>
+            <div className="flex items-center gap-1">
+              {Array.from({ length: pagination.totalPages }, (_, i) => i + 1)
+                .filter((p) => {
+                  if (pagination.totalPages <= 5) return true
+                  return p === 1 || p === pagination.totalPages || Math.abs(p - pagination.page) <= 1
+                })
+                .map((p, idx, arr) => {
+                  const prev = arr[idx - 1]
+                  const showEllipsis = prev && p - prev > 1
+                  return (
+                    <React.Fragment key={p}>
+                      {showEllipsis && <span className="px-1 text-text-muted">...</span>}
+                      <button
+                        type="button"
+                        onClick={() => setPage(p)}
+                        disabled={isLoading || isFetching}
+                        aria-current={p === pagination.page ? 'page' : undefined}
+                        className={`min-w-[32px] h-8 px-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                          p === pagination.page
+                            ? 'bg-primary text-white shadow-2xs'
+                            : 'bg-page hover:bg-surface text-text border border-border'
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    </React.Fragment>
+                  )
+                })}
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pagination.page >= pagination.totalPages || isLoading || isFetching}
+              onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+              className="py-1 px-3 text-xs h-8 cursor-pointer disabled:cursor-not-allowed"
+              aria-label="Next Page"
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Reject Reason Modal */}
       <RejectConcernModal

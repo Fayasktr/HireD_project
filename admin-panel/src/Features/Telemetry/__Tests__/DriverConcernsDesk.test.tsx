@@ -3,9 +3,12 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/Test/Setup'
 import { routes } from '@/App/Router'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { resetTestDatabase } from '@/Test/Handlers'
+import type { DriverConcernItem } from '@/Features/Telemetry/Types'
 
 function renderApp(initialPath = '/trips/live') {
   const testQueryClient = new QueryClient({
@@ -242,4 +245,167 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
     expect(await screen.findByText('Leave Requests')).toBeInTheDocument()
     expect(screen.getAllByText('Pending Review').length).toBeGreaterThan(0)
   })
+
+  it('8. filters concerns using the search query and resets pagination', async () => {
+    const { user } = renderApp('/trips/live')
+
+    const concernsTab = screen.getByRole('tab', { name: /Driver Concerns/i })
+    await user.click(concernsTab)
+
+    expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
+    expect(screen.getByText('TRP-20261024-0089')).toBeInTheDocument()
+
+    // Type into the search input
+    const searchInput = screen.getByPlaceholderText(/Search trip, driver, vehicle/i)
+    await user.type(searchInput, 'Suresh')
+
+    // Only Suresh's trip concern should remain visible
+    await waitFor(() => {
+      expect(screen.getByText('TRP-20261022-0042')).toBeInTheDocument()
+      expect(screen.queryByText('TRP-20261024-0089')).not.toBeInTheDocument()
+    })
+
+    // Clear search using the inline clear button
+    const clearBtn = screen.getByRole('button', { name: /Clear input/i })
+    await user.click(clearBtn)
+
+    await waitFor(() => {
+      expect(screen.getByText('TRP-20261022-0042')).toBeInTheDocument()
+      expect(screen.getByText('TRP-20261024-0089')).toBeInTheDocument()
+    })
+  })
+
+  it('9. displays friendly empty state when search produces no matching concerns with Clear Search action', async () => {
+    const { user } = renderApp('/trips/live')
+
+    const concernsTab = screen.getByRole('tab', { name: /Driver Concerns/i })
+    await user.click(concernsTab)
+
+    expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
+
+    // Type a nonexistent search query
+    const searchInput = screen.getByPlaceholderText(/Search trip, driver, vehicle/i)
+    await user.type(searchInput, 'NonExistentHaul999XYZ')
+
+    await waitFor(() => {
+      expect(screen.getByText(/No Driver Concerns Found/i)).toBeInTheDocument()
+      expect(screen.getByText(/No concerns matched your search/i)).toBeInTheDocument()
+    })
+
+    // Click the "Clear Search" button in empty state
+    const clearSearchBtn = screen.getByRole('button', { name: /Clear Search/i })
+    await user.click(clearSearchBtn)
+
+    await waitFor(() => {
+      expect(screen.getByText('TRP-20261022-0042')).toBeInTheDocument()
+      expect(screen.getByText('TRP-20261024-0089')).toBeInTheDocument()
+    })
+  })
+
+  it('10. renders pagination controls and navigates between pages when multi-page concerns exist', async () => {
+    // Generate 15 mock concerns across 2 pages
+    const mockConcerns: DriverConcernItem[] = Array.from({ length: 15 }, (_, i) => ({
+      id: `concern-mock-${i + 1}`,
+      tripId: `trip-mock-${i + 1}`,
+      tripCode: `TRP-PAG-${String(i + 1).padStart(3, '0')}`,
+      tripStatus: 'ONGOING' as const,
+      companyName: `Client ${i + 1}`,
+      type: 'EMERGENCY' as const,
+      reason: 'VEHICLE_BREAKDOWN' as const,
+      description: `Mock breakdown issue ${i + 1} reported by driver`,
+      status: 'PENDING_REVIEW' as const,
+      remark: null,
+      raisedAt: new Date().toISOString(),
+      driver: {
+        id: `drv-${i + 1}`,
+        driverCode: `DRV-${i + 1}`,
+        fullName: `Driver Name ${i + 1}`,
+        phone: '+919876543210',
+        district: 'Ernakulam',
+        vehicleType: 'van',
+        vehicleNumber: `KL-07-ZZ-${1000 + i}`,
+      },
+      route: {
+        pickupAddress: 'Depot A',
+        dropAddress: 'Hub B',
+        scheduledAt: new Date().toISOString(),
+      },
+    }))
+
+    // Override the concerns endpoint with paginated mock data
+    server.use(
+      http.get('/api/v1/admin/trips/concerns', ({ request }) => {
+        const url = new URL(request.url)
+        const page = Math.max(1, Number(url.searchParams.get('page')) || 1)
+        const limit = Math.max(1, Number(url.searchParams.get('limit')) || 10)
+
+        const total = mockConcerns.length
+        const totalPages = Math.ceil(total / limit)
+        const startIndex = (page - 1) * limit
+        const paginated = mockConcerns.slice(startIndex, startIndex + limit)
+
+        return HttpResponse.json({
+          success: true,
+          concerns: paginated,
+          summary: {
+            totalConcerns: total,
+            pendingCount: total,
+            emergencyCount: total,
+            preTripCount: 0,
+            approvedCount: 0,
+            rejectedCount: 0,
+          },
+          pagination: {
+            page,
+            limit,
+            total,
+            totalPages,
+            hasNextPage: page < totalPages,
+            hasPreviousPage: page > 1,
+          },
+        })
+      })
+    )
+
+    const { user } = renderApp('/trips/live')
+
+    const concernsTab = screen.getByRole('tab', { name: /Driver Concerns/i })
+    await user.click(concernsTab)
+
+    // First page should show item 1 through 10
+    expect(await screen.findByText('TRP-PAG-001')).toBeInTheDocument()
+    expect(screen.getByText('TRP-PAG-010')).toBeInTheDocument()
+    expect(screen.queryByText('TRP-PAG-011')).not.toBeInTheDocument()
+
+    // Pagination info should show "Showing Page 1 of 2 (15 total concerns)"
+    expect(screen.getByText(/Showing Page/i)).toBeInTheDocument()
+    expect(screen.getByText(/15 total concerns/i)).toBeInTheDocument()
+
+    // Previous should be disabled on first page
+    const prevBtn = screen.getByRole('button', { name: /Previous Page/i })
+    expect(prevBtn).toBeDisabled()
+
+    // Click Next Page button
+    const nextBtn = screen.getByRole('button', { name: /Next Page/i })
+    expect(nextBtn).toBeEnabled()
+    await user.click(nextBtn)
+
+    // Second page should now show item 11 through 15
+    await waitFor(() => {
+      expect(screen.getByText('TRP-PAG-011')).toBeInTheDocument()
+      expect(screen.getByText('TRP-PAG-015')).toBeInTheDocument()
+      expect(screen.queryByText('TRP-PAG-001')).not.toBeInTheDocument()
+    })
+
+    // Next button should now be disabled on page 2
+    expect(screen.getByRole('button', { name: /Next Page/i })).toBeDisabled()
+
+    // Click Previous to return to Page 1
+    await user.click(screen.getByRole('button', { name: /Previous Page/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText('TRP-PAG-001')).toBeInTheDocument()
+      expect(screen.queryByText('TRP-PAG-011')).not.toBeInTheDocument()
+    })
+  }, 45000)
 })

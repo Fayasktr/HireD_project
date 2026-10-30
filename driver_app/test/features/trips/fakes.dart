@@ -147,6 +147,7 @@ class FakeTripRepository implements TripRepository {
     required String otp,
     required DateTime timestamp,
     TripLocation? location,
+    bool confirmZeroExpenses = false,
   }) async {
     verifyCallCount++;
     lastOtp = otp;
@@ -236,6 +237,7 @@ class FakeTripRemoteDataSource implements TripRemoteDataSource {
     required String otp,
     required DateTime timestamp,
     TripLocation? location,
+    bool confirmZeroExpenses = false,
   }) async {
     throw UnimplementedError();
   }

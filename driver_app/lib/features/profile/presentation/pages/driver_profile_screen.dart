@@ -22,6 +22,10 @@ import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_selectors.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_state.dart';
+import 'package:driver_app/features/privacy/presentation/pages/privacy_and_consent_screen.dart';
+import 'package:driver_app/features/profile/presentation/pages/about_hired_screen.dart';
+import 'package:driver_app/features/profile/presentation/widgets/logout_confirmation_dialog.dart';
+import 'package:driver_app/features/support/presentation/pages/help_and_support_screen.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -206,21 +210,39 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                     ProfileMenuItem(
                       icon: Icons.headset_mic_outlined,
                       label: ProfileStrings.helpSupport,
-                      onTap: () =>
-                          AppSnackBar.info(context, ProfileStrings.comingSoon),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const HelpAndSupportScreen(),
+                          ),
+                        );
+                      },
                     ),
                     ProfileMenuItem(
                       icon: Icons.verified_user_outlined,
                       label: ProfileStrings.privacyConsent,
-                      onTap: () =>
-                          AppSnackBar.info(context, ProfileStrings.comingSoon),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const PrivacyAndConsentScreen(),
+                          ),
+                        );
+                      },
                     ),
                     ProfileMenuItem(
                       icon: Icons.info_outline_rounded,
                       label: ProfileStrings.aboutHired,
                       trailing: ProfileStrings.aboutVersion,
-                      onTap: () =>
-                          AppSnackBar.info(context, ProfileStrings.comingSoon),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AboutHireDScreen(),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -275,6 +297,9 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
   }
 
   Future<void> _logOut(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showLogoutConfirmationDialog(context);
+    if (!confirmed || !context.mounted) return;
+
     final outcome = await AuthInjector.createLogoutDriverUseCase()();
     if (!context.mounted) return;
 

@@ -74,6 +74,7 @@ Future<CloseTripResult?> runCloseTripSelfieAndOtpFlow({
             trip: trip,
             otp: otp,
             timestamp: DateTime.now().toUtc(),
+            location: trip.destination,
           );
           return outcome.fold(
             (failure) {

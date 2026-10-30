@@ -128,12 +128,17 @@ class TripActionsController {
     required String otp,
     required DateTime timestamp,
     TripLocation? location,
+    bool? confirmZeroExpenses,
   }) {
+    final draft = expenseDraftFor(trip.id);
+    final zeroExpenses = confirmZeroExpenses ??
+        (draft.hadNoExpenses || draft.expenses.isEmpty);
     return verifyTripOtpUseCase(
       trip: trip,
       otp: otp,
       timestamp: timestamp,
       location: location,
+      confirmZeroExpenses: zeroExpenses,
     );
   }
 

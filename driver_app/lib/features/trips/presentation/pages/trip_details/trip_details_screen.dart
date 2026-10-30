@@ -16,7 +16,7 @@ import 'package:driver_app/features/trips/domain/services/trip_time_formatter.da
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_completion/trip_completed_screen.dart';
-import 'package:driver_app/features/trips/presentation/pages/trip_modals/starting_trip_screen.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_loader.dart';
 import 'package:driver_app/features/trips/presentation/selfie/trip_selfie_capture.dart';
 import 'package:driver_app/features/trips/presentation/trip_close_flow.dart';
 import 'package:driver_app/features/trips/presentation/trip_launchers.dart';
@@ -163,19 +163,22 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     );
     if (!mounted || file == null) return;
 
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => const StartingTripScreen(),
-        fullscreenDialog: true,
-      ),
+    showTripProcessingDialog(
+      context,
+      title: TripsStrings.startingTripTitle,
+      subtitle: TripsStrings.startingTripSubtitle,
     );
-    if (!mounted) return;
 
     final started = await _actions.startTrip(
       trip: _trip,
       selfiePath: file.path,
       timestamp: DateTime.now().toUtc(),
+      location: _trip.pickup,
     );
+
+    if (mounted) {
+      Navigator.of(context, rootNavigator: true).pop();
+    }
     if (!mounted) return;
 
     started.fold((failure) => AppSnackBar.error(context, failure.message), (
@@ -201,11 +204,21 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     );
     if (!mounted || result == null) return;
 
+    showTripProcessingDialog(
+      context,
+      title: 'Saving expenses',
+      subtitle: 'Updating trip expenses...',
+    );
+
     final outcome = await _actions.persistExpenses(
       trip: _trip,
       expenses: result.expenses,
       hadNoExpenses: result.hadNoExpenses,
     );
+
+    if (mounted) {
+      Navigator.of(context, rootNavigator: true).pop();
+    }
     if (!mounted) return;
     final failed = outcome.fold((f) => f.message, (_) => null);
     if (failed != null) {

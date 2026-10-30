@@ -49,5 +49,6 @@ abstract class TripRepository {
     required String otp,
     required DateTime timestamp,
     TripLocation? location,
+    bool confirmZeroExpenses = false,
   });
 }

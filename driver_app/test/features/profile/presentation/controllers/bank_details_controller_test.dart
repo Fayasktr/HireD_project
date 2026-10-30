@@ -5,6 +5,8 @@ import 'package:driver_app/features/onboardings/domain/entities/image_pick_sourc
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/document_image_repository.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/pick_document_image_usecase.dart';
+import 'package:driver_app/features/profile/domain/entities/bank_rejected_field.dart';
+import 'package:driver_app/features/profile/domain/entities/bank_verification_status.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_bank_details.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
@@ -81,6 +83,9 @@ void main() {
   });
 
   test('saveAccount requires matching account numbers', () async {
+    repository.bankResult = Right(
+      sampleBankDetails(verificationStatus: BankVerificationStatus.rejected),
+    );
     await controller.load();
     controller.enterEditMode();
     controller
@@ -96,6 +101,9 @@ void main() {
   });
 
   test('saveAccount succeeds and clears re-entered account fields', () async {
+    repository.bankResult = Right(
+      sampleBankDetails(verificationStatus: BankVerificationStatus.rejected),
+    );
     await controller.load();
     controller.enterEditMode();
     controller
@@ -114,7 +122,13 @@ void main() {
     expect(controller.isEditing, isFalse);
   });
 
-  test('pickPassbook stores pending preview image', () async {
+  test('pickPassbook stores pending preview image when passbook is editable', () async {
+    repository.bankResult = Right(
+      sampleBankDetails(
+        verificationStatus: BankVerificationStatus.rejected,
+        rejectedFields: [BankRejectedField.passbook],
+      ),
+    );
     await controller.load();
     controller.enterEditMode();
 
@@ -124,7 +138,21 @@ void main() {
     expect(controller.pendingPassbook, isNotNull);
   });
 
-  test('enterEditMode switches from read-only to editing', () async {
+  test('showUpdateCta is false and enterEditMode is ignored when bank details are clean', () async {
+    await controller.load();
+
+    expect(controller.isEditing, isFalse);
+    expect(controller.showUpdateCta, isFalse);
+
+    controller.enterEditMode();
+
+    expect(controller.isEditing, isFalse);
+  });
+
+  test('showUpdateCta is true and enterEditMode switches to editing when bank details are rejected', () async {
+    repository.bankResult = Right(
+      sampleBankDetails(verificationStatus: BankVerificationStatus.rejected),
+    );
     await controller.load();
 
     expect(controller.isEditing, isFalse);
@@ -134,6 +162,30 @@ void main() {
 
     expect(controller.isEditing, isTrue);
     expect(controller.showUpdateCta, isFalse);
+  });
+
+  test('showUpdateCta is true when passbook is rejected in rejectedFields', () async {
+    repository.bankResult = Right(
+      sampleBankDetails(
+        verificationStatus: BankVerificationStatus.unknown,
+        rejectedFields: [BankRejectedField.passbook],
+      ),
+    );
+    await controller.load();
+
+    expect(controller.showUpdateCta, isTrue);
+  });
+
+  test('showUpdateCta is true when passbookStatus is REJECTED', () async {
+    repository.bankResult = Right(
+      sampleBankDetails(
+        verificationStatus: BankVerificationStatus.approved,
+        passbookStatus: 'REJECTED',
+      ),
+    );
+    await controller.load();
+
+    expect(controller.showUpdateCta, isTrue);
   });
 
   test('savePassbookUnavailable explains API is not ready yet', () {

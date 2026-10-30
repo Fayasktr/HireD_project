@@ -5,6 +5,8 @@ import 'package:driver_app/features/onboardings/domain/entities/image_pick_sourc
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/document_image_repository.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/pick_document_image_usecase.dart';
+import 'package:driver_app/features/profile/domain/entities/bank_rejected_field.dart';
+import 'package:driver_app/features/profile/domain/entities/bank_verification_status.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_bank_details.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
@@ -75,7 +77,8 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('should show read-only account details when load succeeds',
+    testWidgets(
+        'should show read-only account details and hide Update CTA when bank is clean',
         (tester) async {
       await pumpScreen(tester);
       await tester.pumpAndSettle();
@@ -87,13 +90,23 @@ void main() {
       expect(find.text('SBIN0001234'), findsOneWidget);
       expect(find.text(ProfileStrings.bankPassbookUploadedBadge), findsOneWidget);
       expect(find.text(ProfileStrings.bankViewPassbookCta), findsOneWidget);
-      expect(find.text(ProfileStrings.bankUpdateCta), findsOneWidget);
+      // The update CTA button must NOT be shown when details are not rejected:
+      expect(find.text(ProfileStrings.bankUpdateCta), findsNothing);
       expect(find.text(ProfileStrings.sectionPayoutAccount), findsNothing);
     });
 
-    testWidgets('should open edit form from Update CTA', (tester) async {
+    testWidgets('should show Update CTA and open edit form when bank is rejected',
+        (tester) async {
+      repository.bankResult = Right(
+        sampleBankDetails(
+          verificationStatus: BankVerificationStatus.rejected,
+          rejectionReason: 'Invalid details',
+        ),
+      );
       await pumpScreen(tester);
       await tester.pumpAndSettle();
+
+      expect(find.text(ProfileStrings.bankUpdateCta), findsOneWidget);
 
       await tester.tap(find.text(ProfileStrings.bankUpdateCta));
       await tester.pumpAndSettle();
@@ -103,8 +116,39 @@ void main() {
       expect(find.text(ProfileStrings.sectionPassbook), findsOneWidget);
     });
 
-    testWidgets('should enable Save after valid account fields are entered',
+    testWidgets('should show Update CTA when passbook document is rejected',
         (tester) async {
+      repository.bankResult = Right(
+        sampleBankDetails(
+          rejectedFields: [BankRejectedField.passbook],
+        ),
+      );
+      await pumpScreen(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text(ProfileStrings.bankUpdateCta), findsOneWidget);
+    });
+
+    testWidgets('should show Update CTA when passbookStatus is REJECTED',
+        (tester) async {
+      repository.bankResult = Right(
+        sampleBankDetails(
+          passbookStatus: 'REJECTED',
+        ),
+      );
+      await pumpScreen(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text(ProfileStrings.bankUpdateCta), findsOneWidget);
+    });
+
+    testWidgets('should enable Save after valid account fields are entered in edit mode',
+        (tester) async {
+      repository.bankResult = Right(
+        sampleBankDetails(
+          verificationStatus: BankVerificationStatus.rejected,
+        ),
+      );
       await pumpScreen(tester);
       await tester.pumpAndSettle();
 

@@ -4432,47 +4432,6 @@
   margin: 0 0 20px 0;
 }
 
-.error-fallback-details-wrap {
-  margin-bottom: 20px;
-  border-radius: 8px;
-  background-color: #F8FAFC;
-  border: 1px solid #E2E8F0;
-  overflow: hidden;
-}
-
-.error-fallback-details-toggle {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 12px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #64748B;
-  background: none;
-  border: none;
-  cursor: pointer;
-  transition: color 0.15s ease;
-}
-
-.error-fallback-details-toggle:hover {
-  color: #0F172A;
-}
-
-.error-fallback-details-content {
-  margin: 0;
-  padding: 10px 12px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11px;
-  color: #DC2626;
-  background-color: #FFFFFF;
-  border-top: 1px solid #E2E8F0;
-  max-height: 140px;
-  overflow: auto;
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-
 .error-fallback-actions-row {
   display: flex;
   align-items: center;

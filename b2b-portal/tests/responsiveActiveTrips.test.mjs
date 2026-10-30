@@ -24,14 +24,25 @@ describe('Active Trips Page Responsive Toolbar & Cards Verification', () => {
     : path.join(process.cwd(), 'b2b-portal/src/components/active-trips/activeTripsData.ts');
   const dataContent = fs.readFileSync(dataPath, 'utf8');
 
-  it('filters out the first active trip with code B2B-ORDER-ASSIGNED-001 so only ORD-0002 and ORD-0001 remain', () => {
+  it('eliminates dummy fallback data and shows proper loading skeletons', () => {
+    // Zero dummy data in initial active trips
     assert.ok(
-      pageContent.includes('B2BORDERASSIGNED001') || pageContent.includes('ASSIGNED001'),
-      'ActiveTripsPage filters out B2B-ORDER-ASSIGNED-001'
+      dataContent.includes('INITIAL_ACTIVE_TRIPS: ActiveTripItem[] = []'),
+      'INITIAL_ACTIVE_TRIPS is an empty array with zero mock records'
     );
     assert.ok(
-      dataContent.includes('#ORD-0002') && dataContent.includes('#ORD-0001'),
-      'Data defines active cards with #ORD-0002 and #ORD-0001'
+      !dataContent.includes('trp-ord-0002') && !dataContent.includes('Tech Park Executive Transit'),
+      'Eliminates mock trp-ord-0002 fallback record'
+    );
+
+    // ActiveTripsPage renders loading skeletons during activeTripsQuery.isLoading
+    assert.ok(
+      pageContent.includes('isLoading ?') && pageContent.includes('animate-pulse'),
+      'ActiveTripsPage renders animate-pulse loading skeletons during API fetching'
+    );
+    assert.ok(
+      pageContent.includes('Loading active trips...'),
+      'ActiveTripsPage displays loading text in header during data loading'
     );
   });
 

@@ -23,6 +23,7 @@ Trip sampleTrip({
   TripLatestConcern? latestConcern,
   DateTime? scheduledAt,
   double? walletCreditAmount,
+  bool hasCloseSelfie = false,
 }) {
   return Trip(
     id: id,
@@ -36,6 +37,7 @@ Trip sampleTrip({
         latestConcern ??
         (concernPending ? TripLatestConcern.pendingReview() : null),
     walletCreditAmount: walletCreditAmount,
+    hasCloseSelfie: hasCloseSelfie,
   );
 }
 

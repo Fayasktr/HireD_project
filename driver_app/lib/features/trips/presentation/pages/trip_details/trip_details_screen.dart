@@ -238,7 +238,15 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       trip: _trip,
       actions: _actions,
     );
-    if (!mounted || close == null) return;
+    if (!mounted) return;
+    if (close == null) {
+      if (_actions.hasCloseSelfie(_trip) && !_trip.hasCloseSelfie) {
+        _emit(_trip.copyWith(hasCloseSelfie: true));
+      } else {
+        setState(() {});
+      }
+      return;
+    }
 
     final closed = resolveClosedTrip(_trip, close);
     _emit(closed);
@@ -396,6 +404,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           TripDetailsBottomBar(
             trip: _trip,
             canCloseTrip: _actions.canCloseTrip(_trip),
+            hasCloseSelfie: _actions.hasCloseSelfie(_trip),
             expensesReady: draft.isReady,
             expensesTotal: draft.totalAmount,
             onStartTrip: _onStartTrip,

@@ -101,7 +101,15 @@ class TripCardFlows {
       trip: trip,
       actions: actions,
     );
-    if (!context.mounted || close == null) return;
+    if (!context.mounted) return;
+    if (close == null) {
+      if (actions.hasCloseSelfie(trip) && !trip.hasCloseSelfie) {
+        onTripChanged(trip.copyWith(hasCloseSelfie: true));
+      } else {
+        onExpensesChanged();
+      }
+      return;
+    }
 
     final closed = resolveClosedTrip(trip, close);
     await Navigator.of(context).push<Object?>(

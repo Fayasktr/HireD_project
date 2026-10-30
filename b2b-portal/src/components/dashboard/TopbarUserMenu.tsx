@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, CheckCircle2, Building2, LogOut } from 'lucide-react';
+import { ChevronDown, KeyRound, LogOut } from 'lucide-react';
 import { SignOutConfirmationModal } from './SignOutConfirmationModal';
+import { PasswordResetModal } from './PasswordResetModal';
 import { resolveCompanyName } from '../../utils/companyName';
 
 export interface TopbarUserMenuProps {
@@ -24,6 +25,7 @@ export const TopbarUserMenu: React.FC<TopbarUserMenuProps> = ({
 }) => {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showSignOutModal, setShowSignOutModal] = useState(false);
+  const [showPasswordResetModal, setShowPasswordResetModal] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -76,10 +78,6 @@ export const TopbarUserMenu: React.FC<TopbarUserMenuProps> = ({
             <div className="profile-dropdown-header">
               <p className="profile-dropdown-company-name">{displayCompanyName}</p>
               <p className="profile-dropdown-user-role">{userRole}</p>
-              <div className="profile-dropdown-badge">
-                <CheckCircle2 size={12} className="text-emerald-600 shrink-0" />
-                <span>Enterprise SLA Active</span>
-              </div>
             </div>
 
             <div className="profile-dropdown-items">
@@ -87,14 +85,13 @@ export const TopbarUserMenu: React.FC<TopbarUserMenuProps> = ({
                 type="button"
                 onClick={() => {
                   setShowProfileMenu(false);
-                  const el = document.getElementById('support-section');
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                  setShowPasswordResetModal(true);
                 }}
                 className="profile-dropdown-item"
                 role="menuitem"
               >
-                <Building2 size={15} className="profile-dropdown-item-icon" />
-                <span>Company Operations</span>
+                <KeyRound size={15} className="profile-dropdown-item-icon text-[#6F2794]" />
+                <span>Password Reset</span>
               </button>
             </div>
 
@@ -115,6 +112,13 @@ export const TopbarUserMenu: React.FC<TopbarUserMenuProps> = ({
           </div>
         )}
       </div>
+
+      {/* Password Reset Modal */}
+      <PasswordResetModal
+        isOpen={showPasswordResetModal}
+        onClose={() => setShowPasswordResetModal(false)}
+        companyName={displayCompanyName}
+      />
 
       {/* Sign Out Confirmation Modal */}
       <SignOutConfirmationModal

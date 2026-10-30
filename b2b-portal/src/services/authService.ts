@@ -674,3 +674,93 @@ export async function resetPasswordApi(
     );
   }
 }
+
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword?: string;
+  clientTimestamp?: string;
+}
+
+export interface ChangePasswordApiResponse {
+  success?: boolean;
+  statusCode?: number;
+  message?: string;
+  data?: unknown;
+  error?: ApiErrorPayload;
+}
+
+/**
+ * Authenticated Password Reset / Change API for logged-in company user.
+ * Sends current and new passwords to the authenticated change password endpoint.
+ */
+export async function changePasswordCompanyApi(
+  payload: ChangePasswordPayload
+): Promise<{ message: string }> {
+  const token = tokenStorage.getAccessToken();
+  if (!token || !token.trim()) {
+    throw new AuthApiError(
+      'Your session has expired. Please sign in again.',
+      401,
+      'UNAUTHORIZED'
+    );
+  }
+
+  try {
+    const response = await fetch(API_ENDPOINTS.AUTH.CHANGE_PASSWORD, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${token.trim()}`,
+      },
+      credentials: 'include',
+      body: JSON.stringify({
+        currentPassword: payload.currentPassword,
+        newPassword: payload.newPassword,
+        confirmPassword: payload.confirmPassword || payload.newPassword,
+        clientTimestamp: payload.clientTimestamp || new Date().toISOString(),
+      }),
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+    const data: ChangePasswordApiResponse = isJson
+      ? await response.json().catch(() => ({}))
+      : await response.text().then((text) => ({ message: text }));
+
+    if (!response.ok || data.success === false) {
+      const errorMsg =
+        data.error?.message ||
+        data.message ||
+        (response.status === 404
+          ? 'Password change service is currently unavailable. Please contact support.'
+          : response.status === 401
+          ? 'Current password is incorrect or session expired.'
+          : 'Failed to update password. Please check your credentials.');
+      throw new AuthApiError(
+        errorMsg,
+        response.status,
+        data.error?.code || 'CHANGE_PASSWORD_ERROR'
+      );
+    }
+
+    return { message: data.message || 'Password changed successfully.' };
+  } catch (error) {
+    if (error instanceof AuthApiError) {
+      throw error;
+    }
+
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      throw new AuthApiError(
+        'Unable to reach authentication server. Please check your network or server connection.',
+        0,
+        'NETWORK_ERROR'
+      );
+    }
+
+    throw new AuthApiError(
+      (error as Error).message || 'An unexpected error occurred while changing your password.'
+    );
+  }
+}

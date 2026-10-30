@@ -4170,6 +4170,10 @@
   text-align: left;
 }
 
+.password-reset-dialog {
+  max-width: 460px;
+}
+
 .signout-modal-content {
   padding: 24px;
   display: flex;

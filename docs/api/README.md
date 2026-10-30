@@ -82,6 +82,24 @@ flowchart TD
     SVC --> BREVO
 ```
 
+### 1.3 Modular Surface Documentation Hubs
+
+The API documentation is structured into three dedicated surface domains matching the platform architecture:
+
+| Surface Domain | Base Directory | Modules | Endpoint Coverage | Master Reference |
+| :--- | :--- | :--- | :--- | :--- |
+| **Platform Admin & Operations** | [`docs/api/platform/`](./platform/README.md) | 11 Domain Specs | 106 Operations | [Platform Architecture Guide](./platform/README.md) |
+| **B2B Corporate Client Portal** | [`docs/api/company/`](./company/README.md) | 5 Domain Specs | 38 Operations | [Company Architecture Guide](./company/README.md) |
+| **Commercial Driver Mobile App** | [`docs/api/driver/`](./driver/README.md) | 6 Domain Specs | 54 Operations | [Driver Architecture Guide](./driver/README.md) |
+
+#### Quick Navigation by Operational Subdomain:
+- **Platform Admin:**
+  - [`auth.md`](./platform/auth.md) &bull; [`governance.md`](./platform/governance.md) &bull; [`companies.md`](./platform/companies.md) &bull; [`orders-triage.md`](./platform/orders-triage.md) &bull; [`dispatch-recovery.md`](./platform/dispatch-recovery.md) &bull; [`drivers-kyc.md`](./platform/drivers-kyc.md) &bull; [`expense-audit.md`](./platform/expense-audit.md) &bull; [`billing-statements.md`](./platform/billing-statements.md) &bull; [`reports-sla.md`](./platform/reports-sla.md) &bull; [`profile.md`](./platform/profile.md) &bull; [`system-health.md`](./platform/system-health.md)
+- **B2B Corporate Portal:**
+  - [`auth.md`](./company/auth.md) &bull; [`freight-orders.md`](./company/freight-orders.md) &bull; [`fleet-vehicles.md`](./company/fleet-vehicles.md) &bull; [`dashboard-analytics.md`](./company/dashboard-analytics.md) &bull; [`statements.md`](./company/statements.md)
+- **Driver Mobile App:**
+  - [`auth.md`](./driver/auth.md) &bull; [`kyc-onboarding.md`](./driver/kyc-onboarding.md) &bull; [`profile-bank.md`](./driver/profile-bank.md) &bull; [`duty-availability.md`](./driver/duty-availability.md) &bull; [`trips-execution.md`](./driver/trips-execution.md) &bull; [`wallet-earnings.md`](./driver/wallet-earnings.md)
+
 ---
 
 ## 2. Swagger & Postman Quickstart Guide

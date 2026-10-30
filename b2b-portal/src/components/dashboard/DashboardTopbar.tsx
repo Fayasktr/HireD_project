@@ -81,17 +81,18 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
         <button
           type="button"
           onClick={onToggleMobileMenu}
-          className="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 lg:hidden"
+          className="p-1.5 sm:p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 lg:hidden shrink-0"
           aria-label="Open sidebar"
         >
-          <Menu size={20} />
+          <Menu size={18} className="sm:hidden" />
+          <Menu size={20} className="hidden sm:block" />
         </button>
 
-        <div>
-          <h1 className="topbar-page-title">
+        <div className="min-w-0 flex-1 overflow-hidden">
+          <h1 className="topbar-page-title truncate">
             {breadcrumbs?.find((b) => b.active)?.label ?? resolvedTitle}
           </h1>
-          <p className="topbar-page-date">{todayFormatted}</p>
+          <p className="topbar-page-date truncate">{todayFormatted}</p>
         </div>
       </div>
 
@@ -104,7 +105,8 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
           title="Operations Guide & SLA"
           aria-label="Help and SLA info"
         >
-          <HelpCircle size={18} />
+          <HelpCircle size={16} className="sm:hidden" />
+          <HelpCircle size={18} className="hidden sm:block" />
         </button>
 
         {/* Notifications Dropdown (SRP) */}

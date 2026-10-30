@@ -35,7 +35,7 @@ export const LocationField: React.FC<LocationFieldProps> = ({
   onOpenMap,
 }) => {
   const isEmerald = themeColor === 'emerald';
-  const iconColorClass = isEmerald ? 'text-emerald-500' : 'text-indigo-500';
+  const iconColorClass = isEmerald ? 'text-emerald-500' : 'text-[#6F2794]';
   const defaultIcon = <MapPin size={13} className={iconColorClass} />;
 
   const handleFieldClick = () => {

@@ -17,6 +17,29 @@ import {
   isAcceptedStatus,
 } from './requestPolicies';
 
+/**
+ * Formats full address to a clean, minimal character length for scannable cards.
+ * Retains key landmark/neighborhood while truncating overflow with ellipsis.
+ */
+const formatMinimalAddress = (address: string, maxLen = 38): string => {
+  if (!address) return '';
+  const cleaned = address.replace(/\s+/g, ' ').trim();
+  if (cleaned.length <= maxLen) return cleaned;
+
+  // If address has multiple parts (e.g. "Landmark, Street, City, State")
+  const parts = cleaned.split(',').map((p) => p.trim()).filter(Boolean);
+  if (parts.length > 1 && parts[0].length >= 10 && parts[0].length <= maxLen) {
+    return parts[0];
+  }
+
+  const commaIdx = cleaned.lastIndexOf(',', maxLen);
+  if (commaIdx >= 14) {
+    return `${cleaned.slice(0, commaIdx).trim()}...`;
+  }
+
+  return `${cleaned.slice(0, maxLen).trim()}...`;
+};
+
 export interface RequestCardProps {
   request: TransportationRequestItem;
   onSelect: (request: TransportationRequestItem) => void;
@@ -101,7 +124,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
           {/* Origin Step */}
           <div className="route-step-row">
             <div className="route-dot-connector">
-              <span className="route-dot blue" />
+              <span className="route-dot primary" />
               <span className="route-connector-line" />
             </div>
             <div className="route-text-block">
@@ -109,7 +132,9 @@ export const RequestCard: React.FC<RequestCardProps> = ({
                 {origin.label}
                 {origin.time && <span className="text-slate-400 font-normal">({origin.time})</span>}
               </span>
-              <span className="route-address">{origin.address}</span>
+              <span className="route-address" title={origin.address}>
+                {formatMinimalAddress(origin.address)}
+              </span>
               <div className="route-meta-tags">
                 {origin.tag && (
                   <span className="text-[11px] text-slate-500 font-medium">{origin.tag}</span>
@@ -136,7 +161,9 @@ export const RequestCard: React.FC<RequestCardProps> = ({
                   <span className="text-slate-400 font-normal">({destination.time})</span>
                 )}
               </span>
-              <span className="route-address">{destination.address}</span>
+              <span className="route-address" title={destination.address}>
+                {formatMinimalAddress(destination.address)}
+              </span>
             </div>
           </div>
         </div>
@@ -182,7 +209,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
             </div>
           ) : (
             <div className="card-driver-box card-vehicle-box">
-              <div className="w-8 h-8 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[#F3E8FA] border border-[#6F2794]/20 text-[#6F2794] flex items-center justify-center shrink-0">
                 <Car size={15} />
               </div>
               <div className="driver-info-texts">

@@ -78,7 +78,7 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
         <div className="summary-route-timeline">
           {/* Pickup Step */}
           <div className="timeline-step">
-            <div className="w-2.5 h-2.5 rounded-full bg-blue-600 mt-1 shrink-0 ring-4 ring-blue-100" />
+            <div className="w-2.5 h-2.5 rounded-full bg-[#6F2794] mt-1 shrink-0 ring-4 ring-[#F3E8FA]" />
             <div className="timeline-step-content">
               <div className="timeline-step-label">
                 <span>Pickup • {reportingTime || 'Time not set'}</span>
@@ -99,7 +99,7 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
                 className="timeline-distance-pill"
                 title={`Road distance: ~${distanceKm} km • Estimated travel time: ~${formattedEta}`}
               >
-                <Navigation size={11} className="text-blue-600 shrink-0" />
+                <Navigation size={11} className="text-[#6F2794] shrink-0" />
                 <span>~{distanceKm} km</span>
                 <span className="text-slate-300">•</span>
                 <Clock size={11} className="text-slate-500 shrink-0" />

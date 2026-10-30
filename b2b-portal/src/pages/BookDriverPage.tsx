@@ -729,7 +729,7 @@ export const BookDriverPage: React.FC = () => {
             <div className="booking-form-stack">
               {/* Editing Request Banner */}
               {editRequestId && editingRequest && (
-                <div className="p-3.5 bg-indigo-50/90 border border-indigo-200 rounded-2xl flex items-center justify-between gap-3 shadow-xs">
+                <div className="p-3.5 bg-primary/5 border border-primary/20 rounded-2xl flex items-center justify-between gap-3 shadow-xs">
                   <div className="flex items-center gap-2.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
                     <div>
@@ -889,11 +889,11 @@ export const BookDriverPage: React.FC = () => {
         pickupLocation={submittedDetails?.pickupLocation || pickupLocation}
         destinationLocation={submittedDetails?.destinationLocation || destinationLocation}
         tripNotes={submittedDetails?.tripNotes || tripNotes}
-        onGoToDashboard={() => {
+        onViewMyRequests={() => {
           setSuccessModalOpen(false);
           setSubmittedDetails(null);
           resetForm();
-          navigate(ROUTES.DASHBOARD);
+          navigate(ROUTES.MY_REQUESTS);
         }}
       />
     </div>

@@ -272,7 +272,7 @@ export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
                     onChange={(val) => setField('date', val)}
                     error={errors.date}
                     disabled={isSubmitting}
-                    icon={<Calendar size={13} className="text-indigo-500" />}
+                    icon={<Calendar size={13} className="text-[#6F2794]" />}
                   />
 
                   <DateTimeField
@@ -283,7 +283,7 @@ export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
                     onChange={(val) => setField('time', val)}
                     error={errors.time}
                     disabled={isSubmitting}
-                    icon={<Clock size={13} className="text-indigo-500" />}
+                    icon={<Clock size={13} className="text-[#6F2794]" />}
                   />
                 </div>
 

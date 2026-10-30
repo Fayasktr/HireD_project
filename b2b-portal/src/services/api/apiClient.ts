@@ -1,5 +1,10 @@
 import { tokenStorage } from '../tokenStorage';
-import { notifySessionExpired, refreshAccessTokenApi } from '../authService';
+import { refreshAccessTokenApi } from '../authService';
+import {
+  useAuthStore,
+  getActiveRestorePromise,
+} from '../../store/useAuthStore';
+import { isExplicitlyLoggedOut } from '../tokenStorage';
 import { AppApiError, type ApiValidationErrorDetail } from './errors';
 
 export interface RequestOptions extends RequestInit {
@@ -11,10 +16,6 @@ export interface RequestOptions extends RequestInit {
  * Universal error response parser
  */
 async function parseErrorResponse(response: Response): Promise<AppApiError> {
-  if (response.status === 401) {
-    notifySessionExpired();
-  }
-
   const contentType = response.headers.get('content-type') || '';
   const isJson = contentType.includes('application/json');
   let errorData: Record<string, unknown> = {};
@@ -36,7 +37,6 @@ async function parseErrorResponse(response: Response): Promise<AppApiError> {
   const fieldErrors: Record<string, string> = {};
 
   if (errorData && typeof errorData === 'object') {
-    // Nested { error: { message, code, details } }
     if (errorData.error && typeof errorData.error === 'object') {
       const nested = errorData.error as Record<string, unknown>;
       if (typeof nested.message === 'string') message = nested.message;
@@ -48,7 +48,6 @@ async function parseErrorResponse(response: Response): Promise<AppApiError> {
       if (Array.isArray(errorData.details)) details = errorData.details as ApiValidationErrorDetail[];
     }
 
-    // Direct field-based error dict { errors: { field: msg } }
     if (errorData.errors && typeof errorData.errors === 'object') {
       Object.entries(errorData.errors).forEach(([field, msg]) => {
         if (typeof msg === 'string') fieldErrors[field] = msg;
@@ -58,6 +57,18 @@ async function parseErrorResponse(response: Response): Promise<AppApiError> {
   }
 
   return new AppApiError(message, response.status, code, details, fieldErrors);
+}
+
+function isAuthEndpoint(url: string): boolean {
+  if (!url) return false;
+  return (
+    url.includes('/api/v1/company/auth/login') ||
+    url.includes('/api/v1/company/auth/refresh') ||
+    url.includes('/api/v1/company/auth/setup-password') ||
+    url.includes('/api/v1/company/auth/forgot-password') ||
+    url.includes('/api/v1/company/auth/verify-reset-token') ||
+    url.includes('/api/v1/company/auth/reset-password')
+  );
 }
 
 /**
@@ -87,16 +98,30 @@ export class ApiClient {
       ...(headers as Record<string, string>),
     };
 
-    if (requiresAuth) {
-      let token = tokenStorage.getAccessToken();
-      if (token && tokenStorage.isAccessTokenExpired() && tokenStorage.hasSession()) {
+    // If an auth restoration is actively running, hold non-auth requests until it settles
+    const authStatus = useAuthStore.getState().status;
+    const isMe = url.includes('/api/v1/company/auth/me');
+    if (authStatus === 'checking' && !isExplicitlyLoggedOut() && !isAuthEndpoint(url) && !isMe) {
+      const activeRestore = getActiveRestorePromise();
+      if (activeRestore) {
+        try {
+          await activeRestore;
+        } catch {
+          // Handled downstream by request evaluation
+        }
+      }
+    }
+
+    if (requiresAuth && !isAuthEndpoint(url)) {
+      let token = useAuthStore.getState().accessToken || tokenStorage.getAccessToken();
+      if (token && tokenStorage.isAccessTokenExpired(token)) {
         try {
           token = await refreshAccessTokenApi();
         } catch {
-          // Fall through to request; 401 handler will handle expiration
+          // Fall through to request; 401 handler will catch
         }
       }
-      if (token) {
+      if (token && !requestHeaders.Authorization) {
         requestHeaders.Authorization = `Bearer ${token}`;
       }
     }
@@ -107,21 +132,45 @@ export class ApiClient {
       credentials: 'include',
     };
 
-    let response = await fetch(url, config);
+    let response: Response;
+    try {
+      response = await fetch(url, config);
+    } catch (err) {
+      if (err instanceof TypeError && err.message.includes('fetch')) {
+        throw new AppApiError(
+          'Unable to reach server. Please check your network connection.',
+          0,
+          'NETWORK_ERROR'
+        );
+      }
+      throw err;
+    }
 
     // If 401 occurs on an authenticated endpoint, attempt automatic token rotation and retry once
-    if (response.status === 401 && requiresAuth) {
-      try {
-        const refreshedToken = await refreshAccessTokenApi();
-        if (refreshedToken) {
-          requestHeaders.Authorization = `Bearer ${refreshedToken}`;
-          response = await fetch(url, {
-            ...config,
-            headers: requestHeaders,
-          });
+    if (response.status === 401 && requiresAuth && !isAuthEndpoint(url)) {
+      const sentToken = requestHeaders.Authorization?.replace(/^Bearer\s+/i, '');
+      const currentToken = useAuthStore.getState().accessToken || tokenStorage.getAccessToken();
+
+      // If a sibling request already refreshed the token in parallel, reuse it directly
+      if (currentToken && currentToken !== sentToken) {
+        requestHeaders.Authorization = `Bearer ${currentToken}`;
+        response = await fetch(url, {
+          ...config,
+          headers: requestHeaders,
+        });
+      } else {
+        try {
+          const refreshedToken = await refreshAccessTokenApi();
+          if (refreshedToken) {
+            requestHeaders.Authorization = `Bearer ${refreshedToken}`;
+            response = await fetch(url, {
+              ...config,
+              headers: requestHeaders,
+            });
+          }
+        } catch {
+          // If refresh fails, let parseErrorResponse build the AppApiError
         }
-      } catch {
-        // If refresh fails, parseErrorResponse handles session termination
       }
     }
 
@@ -139,37 +188,50 @@ export class ApiClient {
     return {} as T;
   }
 
-  get<T>(endpoint: string, options?: RequestOptions): Promise<T> {
+  public get<T>(endpoint: string, options?: Omit<RequestOptions, 'method'>): Promise<T> {
     return this.request<T>(endpoint, { ...options, method: 'GET' });
   }
 
-  post<T>(endpoint: string, body?: unknown, options?: RequestOptions): Promise<T> {
+  public post<T>(
+    endpoint: string,
+    data?: unknown,
+    options?: Omit<RequestOptions, 'method' | 'body'>
+  ): Promise<T> {
     return this.request<T>(endpoint, {
       ...options,
       method: 'POST',
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: data !== undefined ? JSON.stringify(data) : undefined,
     });
   }
 
-  put<T>(endpoint: string, body?: unknown, options?: RequestOptions): Promise<T> {
+  public put<T>(
+    endpoint: string,
+    data?: unknown,
+    options?: Omit<RequestOptions, 'method' | 'body'>
+  ): Promise<T> {
     return this.request<T>(endpoint, {
       ...options,
       method: 'PUT',
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: data !== undefined ? JSON.stringify(data) : undefined,
     });
   }
 
-  patch<T>(endpoint: string, body?: unknown, options?: RequestOptions): Promise<T> {
+  public patch<T>(
+    endpoint: string,
+    data?: unknown,
+    options?: Omit<RequestOptions, 'method' | 'body'>
+  ): Promise<T> {
     return this.request<T>(endpoint, {
       ...options,
       method: 'PATCH',
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: data !== undefined ? JSON.stringify(data) : undefined,
     });
   }
 
-  delete<T>(endpoint: string, options?: RequestOptions): Promise<T> {
+  public delete<T>(endpoint: string, options?: Omit<RequestOptions, 'method'>): Promise<T> {
     return this.request<T>(endpoint, { ...options, method: 'DELETE' });
   }
 }
 
 export const apiClient = new ApiClient();
+export default apiClient;

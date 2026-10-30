@@ -112,8 +112,12 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       <SectionHeader
         icon={<Layers size={18} />}
         title="Recent Transportation Requests"
-        actionLabel="View all requests"
-        onAction={onViewAllRequests || (() => navigate(ROUTES.MY_REQUESTS))}
+        actionLabel={filteredRequests.length > 0 ? "View all requests" : undefined}
+        onAction={
+          filteredRequests.length > 0
+            ? onViewAllRequests || (() => navigate(ROUTES.MY_REQUESTS))
+            : undefined
+        }
       />
 
       {isLoading ? (
@@ -166,16 +170,16 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       ) : filteredRequests.length === 0 ? (
         <div className="card-section-empty">
           <div className="card-section-empty__icon-wrapper">
-            <Layers size={22} />
+            <Layers size={18} />
           </div>
           <h4 className="card-section-empty__title">
             {searchQuery ? 'No Matching Requests' : 'No Recent Transport Requests'}
           </h4>
-          <p className="card-section-empty__desc">
-            {searchQuery
-              ? `No transport requests match "${searchQuery}". Check the search term or clear the filter.`
-              : 'You have not submitted any transport requests yet. Schedule professional drivers for your company fleet.'}
-          </p>
+          {searchQuery && (
+            <p className="card-section-empty__desc">
+              No transport requests match "{searchQuery}". Check the search term or clear the filter.
+            </p>
+          )}
           {!searchQuery && (
             <button
               type="button"
@@ -205,24 +209,25 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                   }
                 }}
               >
-                {/* Region A: Header (Code + Status) */}
+                {/* Region A: Header (Code on left, Scheduled Pickup above Status on right) */}
                 <div className="request-card__header">
                   <span className="request-card__code">{req.code}</span>
-                  <StatusBadge status={statusInfo.variant} label={statusInfo.label} />
-                </div>
 
-                {/* Region B: Scheduled Pickup */}
-                {(req.pickupTime || req.timeRemaining) && (
-                  <div className="request-card__schedule">
-                    <span className="request-card__schedule-label">SCHEDULED PICKUP</span>
-                    <div className="request-card__schedule-time-row">
-                      {req.pickupTime && <span className="request-card__time">{req.pickupTime}</span>}
-                      {req.timeRemaining && (
-                        <span className="request-card__time-remaining">{req.timeRemaining}</span>
-                      )}
-                    </div>
+                  <div className="request-card__header-right">
+                    {(req.pickupTime || req.timeRemaining) && (
+                      <div className="request-card__schedule">
+                        <span className="request-card__schedule-label">SCHEDULED PICKUP</span>
+                        <div className="request-card__schedule-time-row">
+                          {req.pickupTime && <span className="request-card__time">{req.pickupTime}</span>}
+                          {req.timeRemaining && (
+                            <span className="request-card__time-remaining">{req.timeRemaining}</span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    <StatusBadge status={statusInfo.variant} label={statusInfo.label} />
                   </div>
-                )}
+                </div>
 
                 {/* Region C: Route */}
                 <div className="request-card__route">

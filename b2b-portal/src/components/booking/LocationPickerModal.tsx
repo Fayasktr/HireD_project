@@ -59,31 +59,31 @@ const DEFAULT_CENTER: [number, number] = [9.9816, 76.2999];
  * Features:
  * 1. Ground Target System: Outer reticle ellipse and ground focal point landing at (20, 50).
  * 2. Precision Tapered Needle Pin: Elegant floating teardrop with sharp tip pointing directly at ground focal point.
- * 3. Unified Positive Brand Styling: Royal Indigo & Electric Blue gradient (#4F46E5 -> #2563EB) with NO aggressive red.
+ * 3. Unified Positive Brand Styling: Royal Violet gradient (#6F2794 -> #9D4EDD) with NO aggressive red.
  */
 const createPinIcon = () => {
   return L.divIcon({
     className: 'custom-leaflet-pin',
     html: `
       <div style="width: 40px; height: 52px; position: relative; cursor: grab;">
-        <svg width="40" height="52" viewBox="0 0 40 52" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 4px 10px rgba(65, 73, 245, 0.35));">
+        <svg width="40" height="52" viewBox="0 0 40 52" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 4px 10px rgba(111, 39, 148, 0.35));">
           <defs>
             <linearGradient id="precisionPinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#4F46E5"/>
-              <stop offset="100%" stop-color="#2563EB"/>
+              <stop offset="0%" stop-color="#6F2794"/>
+              <stop offset="100%" stop-color="#9D4EDD"/>
             </linearGradient>
           </defs>
 
           <!-- 1. Ground Target Reticle (Directly on ground coordinates) -->
-          <ellipse cx="20" cy="50" rx="8" ry="2.5" fill="none" stroke="#4149F5" stroke-width="1.2" opacity="0.6"/>
-          <ellipse cx="20" cy="50" rx="3" ry="1.2" fill="#4149F5"/>
+          <ellipse cx="20" cy="50" rx="8" ry="2.5" fill="none" stroke="#6F2794" stroke-width="1.2" opacity="0.6"/>
+          <ellipse cx="20" cy="50" rx="3" ry="1.2" fill="#6F2794"/>
 
           <!-- 2. Needle Pin Body with sharp tip descending to (20, 48) -->
           <path d="M20 48C20 48 35 28 35 17.5C35 9.21573 28.2843 2.5 20 2.5C11.7157 2.5 5 9.21573 5 17.5C5 28 20 48 20 48Z" fill="url(#precisionPinGrad)" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round"/>
 
           <!-- 3. Target Bullseye Core -->
           <circle cx="20" cy="17.5" r="6.5" fill="#FFFFFF"/>
-          <circle cx="20" cy="17.5" r="3" fill="#2563EB"/>
+          <circle cx="20" cy="17.5" r="3" fill="#6F2794"/>
         </svg>
       </div>
     `,
@@ -618,7 +618,7 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
                 className="location-picker-input"
               />
               {showLoadingSuggestions && (
-                <Loader2 size={14} className="text-indigo-600 animate-spin shrink-0" />
+                <Loader2 size={14} className="text-[#6F2794] animate-spin shrink-0" />
               )}
               {searchQuery && (
                 <button
@@ -647,9 +647,9 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
               title="Locate Current Device GPS Position"
             >
               {isLocatingGPS ? (
-                <Loader2 size={13} className="text-indigo-600 animate-spin shrink-0" />
+                <Loader2 size={13} className="text-[#6F2794] animate-spin shrink-0" />
               ) : (
-                <Navigation size={13} className="text-indigo-600 shrink-0" />
+                <Navigation size={13} className="text-[#6F2794] shrink-0" />
               )}
               <span>{isLocatingGPS ? 'Locating...' : 'Current GPS'}</span>
             </button>
@@ -671,7 +671,7 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
                 >
                   <MapPin
                     size={14}
-                    className="text-indigo-500 shrink-0"
+                    className="text-[#6F2794] shrink-0"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="location-picker-dropdown-item-title">
@@ -771,16 +771,16 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
                       viewBox="0 0 40 52"
                       fill="none"
                       xmlns="http://www.w3.org/2000/svg"
-                      style={{ filter: 'drop-shadow(0 4px 10px rgba(65, 73, 245, 0.35))' }}
+                      style={{ filter: 'drop-shadow(0 4px 10px rgba(111, 39, 148, 0.35))' }}
                     >
                       <defs>
                         <linearGradient id="gmapPrecisionPinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                          <stop offset="0%" stopColor="#4F46E5" />
-                          <stop offset="100%" stopColor="#2563EB" />
+                          <stop offset="0%" stopColor="#6F2794" />
+                          <stop offset="100%" stopColor="#9D4EDD" />
                         </linearGradient>
                       </defs>
-                      <ellipse cx="20" cy="50" rx="8" ry="2.5" fill="none" stroke="#4149F5" strokeWidth="1.2" opacity="0.6" />
-                      <ellipse cx="20" cy="50" rx="3" ry="1.2" fill="#4149F5" />
+                      <ellipse cx="20" cy="50" rx="8" ry="2.5" fill="none" stroke="#6F2794" strokeWidth="1.2" opacity="0.6" />
+                      <ellipse cx="20" cy="50" rx="3" ry="1.2" fill="#6F2794" />
                       <path
                         d="M20 48C20 48 35 28 35 17.5C35 9.21573 28.2843 2.5 20 2.5C11.7157 2.5 5 9.21573 5 17.5C5 28 20 48 20 48Z"
                         fill="url(#gmapPrecisionPinGrad)"
@@ -789,7 +789,7 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
                         strokeLinejoin="round"
                       />
                       <circle cx="20" cy="17.5" r="6.5" fill="#FFFFFF" />
-                      <circle cx="20" cy="17.5" r="3" fill="#2563EB" />
+                      <circle cx="20" cy="17.5" r="3" fill="#6F2794" />
                     </svg>
                   </div>
                 </AdvancedMarker>
@@ -841,14 +841,14 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
 
           {/* Floating Instructions Pill */}
           <div className="location-picker-hint-pill">
-            <Compass size={14} className="text-indigo-600 animate-spin" style={{ animationDuration: '8s' }} />
+            <Compass size={14} className="text-[#6F2794] animate-spin" style={{ animationDuration: '8s' }} />
             <span>Click map or drag pin to pinpoint location</span>
           </div>
 
           {/* Reverse Geocoding Indicator */}
           {isReverseGeocoding && (
             <div className="location-picker-reverse-pill">
-              <Loader2 size={13} className="animate-spin text-indigo-400" />
+              <Loader2 size={13} className="animate-spin text-[#9D4EDD]" />
               <span>Updating address from pin...</span>
             </div>
           )}
@@ -861,7 +861,7 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
               {isPickup ? 'Pickup Location' : 'Drop Location'}
             </span>
             <div className="location-picker-address-display" title={address}>
-              <MapPin size={14} className="text-indigo-600 shrink-0" />
+              <MapPin size={14} className="text-[#6F2794] shrink-0" />
               <span className="truncate">{address || searchQuery || 'Pinpointed on Map'}</span>
             </div>
           </div>

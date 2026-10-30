@@ -35,7 +35,7 @@ export const VehicleSelectField: React.FC<VehicleSelectFieldProps> = ({
   return (
     <div className="etrm-field">
       <label className="etrm-label">
-        <Car size={13} className="text-indigo-500" />
+        <Car size={13} className="text-[#6F2794]" />
         <span>Vehicle</span>
         {required && <span className="etrm-required">*</span>}
       </label>
@@ -55,7 +55,7 @@ export const VehicleSelectField: React.FC<VehicleSelectFieldProps> = ({
             </span>
           ) : selectedVehicle ? (
             <span className="etrm-vehicle-selected">
-              <Car size={13} className="text-indigo-500" />
+              <Car size={13} className="text-[#6F2794]" />
               <span>
                 {selectedVehicle.makeAndModel}
                 {selectedVehicle.registrationNumber && ` • ${selectedVehicle.registrationNumber}`}
@@ -91,7 +91,7 @@ export const VehicleSelectField: React.FC<VehicleSelectFieldProps> = ({
                         <span className="etrm-vehicle-option-plate">{v.registrationNumber}</span>
                       )}
                     </div>
-                    {v.id === value && <Check size={14} className="text-indigo-600" />}
+                    {v.id === value && <Check size={14} className="text-[#6F2794]" />}
                   </li>
                 ))
               )}

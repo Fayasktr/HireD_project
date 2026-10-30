@@ -46,7 +46,7 @@ export const ActiveTripCard: React.FC<ActiveTripCardProps> = ({
                 width: 7,
                 height: 7,
                 borderRadius: '50%',
-                backgroundColor: isTransit ? '#10B981' : '#6F2794',
+                backgroundColor: isTransit ? '#10B981' : '#0284C7',
                 display: 'inline-block',
               }}
             />

@@ -3,22 +3,16 @@ import {
   DriverDocumentRecord,
   DriverDocumentSide,
   DriverOnboardingRecord,
-  DriverOperationalDetails,
-  PatchDriverOperationalDetailsDto,
   StoredDriverDocumentType,
   UpdateDriverBankAccountDto,
   UpdateDriverLocationDto,
-  UpdateDriverOperationalDetailsDto,
   UpdateDriverVehicleDto,
 } from '../types/driver-onboarding.types.js';
 
 export interface IDriverOnboardingRepository {
   findDriver(driverId: string): Promise<DriverOnboardingRecord | null>;
-  getOperationalDetails(driverId: string): Promise<DriverOperationalDetails | null>;
   updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<DriverOnboardingRecord>;
   updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<DriverOnboardingRecord>;
-  updateOperationalDetails(driverId: string, dto: UpdateDriverOperationalDetailsDto): Promise<DriverOnboardingRecord>;
-  patchOperationalDetails(driverId: string, dto: PatchDriverOperationalDetailsDto): Promise<DriverOnboardingRecord>;
   updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<DriverOnboardingRecord>;
   findDocuments(driverId: string): Promise<DriverDocumentRecord[]>;
   findDocument(driverId: string, documentType: StoredDriverDocumentType, side: DriverDocumentSide): Promise<DriverDocumentRecord | null>;
@@ -37,75 +31,13 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
     return record ? this.mapDriver(record) : null;
   }
 
-  async getOperationalDetails(driverId: string): Promise<DriverOperationalDetails | null> {
-    const record = await this.db.driver.findUnique({
-      where: { id: driverId },
-      select: {
-        zone: true,
-        vehicleTypes: true,
-        fuelTypes: true,
-        gearTypes: true,
-      },
-    });
-    if (!record) return null;
-    return {
-      zone: record.zone,
-      vehicleTypes: record.vehicleTypes ?? [],
-      fuelTypes: record.fuelTypes ?? [],
-      gearTypes: record.gearTypes ?? [],
-    };
-  }
-
   async updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<DriverOnboardingRecord> {
-    const data: any = {
-      zone: dto.zone,
-    };
-    if (dto.vehicleTypes) data.vehicleTypes = dto.vehicleTypes;
-    if (dto.fuelTypes) data.fuelTypes = dto.fuelTypes;
-    if (dto.gearTypes) data.gearTypes = dto.gearTypes;
-
-    const record = await this.db.driver.update({ where: { id: driverId }, data, select: this.driverSelect });
+    const record = await this.db.driver.update({ where: { id: driverId }, data: dto, select: this.driverSelect });
     return this.mapDriver(record);
   }
 
   async updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<DriverOnboardingRecord> {
-    const data: any = {
-      vehicleTypes: dto.vehicleTypes,
-      fuelTypes: dto.fuelTypes,
-      gearTypes: dto.gearTypes,
-    };
-    if (dto.zone !== undefined) data.zone = dto.zone;
-
-    const record = await this.db.driver.update({ where: { id: driverId }, data, select: this.driverSelect });
-    return this.mapDriver(record);
-  }
-
-  async updateOperationalDetails(driverId: string, dto: UpdateDriverOperationalDetailsDto): Promise<DriverOnboardingRecord> {
-    const record = await this.db.driver.update({
-      where: { id: driverId },
-      data: {
-        zone: dto.zone,
-        vehicleTypes: dto.vehicleTypes,
-        fuelTypes: dto.fuelTypes,
-        gearTypes: dto.gearTypes,
-      },
-      select: this.driverSelect,
-    });
-    return this.mapDriver(record);
-  }
-
-  async patchOperationalDetails(driverId: string, dto: PatchDriverOperationalDetailsDto): Promise<DriverOnboardingRecord> {
-    const data: any = {};
-    if (dto.zone !== undefined) data.zone = dto.zone;
-    if (dto.vehicleTypes !== undefined) data.vehicleTypes = dto.vehicleTypes;
-    if (dto.fuelTypes !== undefined) data.fuelTypes = dto.fuelTypes;
-    if (dto.gearTypes !== undefined) data.gearTypes = dto.gearTypes;
-
-    const record = await this.db.driver.update({
-      where: { id: driverId },
-      data,
-      select: this.driverSelect,
-    });
+    const record = await this.db.driver.update({ where: { id: driverId }, data: dto, select: this.driverSelect });
     return this.mapDriver(record);
   }
 
@@ -187,6 +119,8 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
       fullName: record.user?.fullName ?? '',
       status: record.status,
       zone: record.zone,
+      pincode: record.pincode,
+      locality: record.locality,
       vehicleTypes: record.vehicleTypes ?? [],
       fuelTypes: record.fuelTypes ?? [],
       gearTypes: record.gearTypes ?? [],
@@ -201,6 +135,8 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
       id: true,
       status: true,
       zone: true,
+      pincode: true,
+      locality: true,
       vehicleTypes: true,
       fuelTypes: true,
       gearTypes: true,

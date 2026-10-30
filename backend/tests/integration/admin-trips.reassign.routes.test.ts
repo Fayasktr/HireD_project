@@ -34,7 +34,7 @@ describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () =
 
   beforeEach(() => {
     repo = new InMemoryAdminOrdersRepository();
-    const adminOrdersModule = createAdminOrdersModule(repo, undefined, (_req, _res, next) => next());
+    const adminOrdersModule = createAdminOrdersModule(repo);
     app = createApp({ customAdminOrdersModule: adminOrdersModule });
 
     // Seed Initial Driver

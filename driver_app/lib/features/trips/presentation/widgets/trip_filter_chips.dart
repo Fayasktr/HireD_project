@@ -26,6 +26,7 @@ class TripFilterChips extends StatelessWidget {
     TripFilter.today: TripsStrings.filterToday,
     TripFilter.upcoming: TripsStrings.filterUpcoming,
     TripFilter.ongoing: TripsStrings.filterOngoing,
+    TripFilter.completed: TripsStrings.filterCompleted,
   };
 
   @override

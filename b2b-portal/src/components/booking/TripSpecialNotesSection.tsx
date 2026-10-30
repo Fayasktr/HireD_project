@@ -41,6 +41,9 @@ export const TripSpecialNotesSection: React.FC<TripSpecialNotesSectionProps> = (
           <h2 id="section-trip-notes-title" className="booking-section-title">
             3. Special Notes &amp; Trip Instructions
           </h2>
+          <p className="booking-section-hint">
+            Add special instructions, gate numbers, passenger preferences, or route requirements for the driver.
+          </p>
         </div>
       </div>
 

@@ -9,11 +9,11 @@ export const TELEMETRY_QUERY_KEYS = {
   concerns: (params?: ConcernsQueryParams) => ['telemetry', 'concerns', params] as const,
 }
 
-export function useLiveTrips(params?: LiveTripsQueryParams) {
+export function useLiveTrips(params?: LiveTripsQueryParams, pollIntervalMs = 15000) {
   return useQuery({
     queryKey: TELEMETRY_QUERY_KEYS.liveTrips(params),
     queryFn: () => telemetryApi.getLiveTrips(params),
-    refetchInterval: false,
+    refetchInterval: import.meta.env.MODE === 'test' ? false : pollIntervalMs,
     staleTime: 5000,
   })
 }
@@ -27,11 +27,11 @@ export function useLiveTripDetail(id: string | null) {
   })
 }
 
-export function useDriverConcerns(params?: ConcernsQueryParams) {
+export function useDriverConcerns(params?: ConcernsQueryParams, pollIntervalMs = 15000) {
   return useQuery({
     queryKey: TELEMETRY_QUERY_KEYS.concerns(params),
     queryFn: () => telemetryApi.getConcerns(params),
-    refetchInterval: false,
+    refetchInterval: import.meta.env.MODE === 'test' ? false : pollIntervalMs,
     staleTime: 5000,
   })
 }
@@ -56,27 +56,6 @@ export function useRejectConcern() {
       telemetryApi.rejectConcern(id, reason),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: TELEMETRY_QUERY_KEYS.all })
-    },
-  })
-}
-
-export function useCloseTripWithoutOtp() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: ({
-      tripId,
-      reason,
-      notes,
-    }: {
-      tripId: string
-      reason?: string
-      notes?: string
-    }) => telemetryApi.closeTripWithoutOtp(tripId, { reason, notes }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TELEMETRY_QUERY_KEYS.all })
-      queryClient.invalidateQueries({ queryKey: ['trips'] })
-      queryClient.invalidateQueries({ queryKey: ['orders'] })
     },
   })
 }

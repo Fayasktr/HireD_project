@@ -1,6 +1,6 @@
 /**
  * ==============================================================================
- * Admin Telemetry Module Public Facade & DI Factory Wiring (ADM-020 / ADM-021 / ADM-CONCERNS)
+ * Admin Telemetry Module Public Facade & DI Factory Wiring (ADM-020 / ADM-021)
  * File: index.ts (Full Dot Notation per agent.md)
  * Modular Monolith facade: Wires Repositories, Services, Controllers & Router
  * ==============================================================================
@@ -19,38 +19,25 @@ import {
   IAdminVehicleReplacementService,
   IAdminVehicleReplacementController,
 } from './types/admin-vehicle-replacement.types.js';
-import {
-  IAdminConcernsRepository,
-  IAdminConcernsService,
-  IAdminConcernsController,
-} from './types/admin-concerns.types.js';
 import { PrismaAdminTelemetryRepository } from './repositories/admin-telemetry.repository.js';
 import { PrismaAdminVehicleReplacementRepository } from './repositories/admin-vehicle-replacement.repository.js';
-import { PrismaAdminConcernsRepository } from './repositories/admin-concerns.repository.js';
 import { AdminTelemetryService } from './services/admin-telemetry.service.js';
 import { AdminTelemetryController } from './controllers/admin-telemetry.controller.js';
 import { AdminVehicleReplacementService } from './services/admin-vehicle-replacement.service.js';
 import { AdminVehicleReplacementController } from './controllers/admin-vehicle-replacement.controller.js';
-import { AdminConcernsService } from './services/admin-concerns.service.js';
-import { AdminConcernsController } from './controllers/admin-concerns.controller.js';
 import { createAdminTelemetryRouter } from './routes/admin-telemetry.routes.js';
 
 export * from './types/admin-telemetry.types.js';
 export * from './types/admin-vehicle-replacement.types.js';
-export * from './types/admin-concerns.types.js';
 export * from './validations/admin-telemetry.validation.js';
 export * from './validations/admin-vehicle-replacement.validation.js';
-export * from './validations/admin-concerns.validation.js';
 export * from './middlewares/admin-telemetry.middleware.js';
 export * from './repositories/admin-telemetry.repository.js';
 export * from './repositories/admin-vehicle-replacement.repository.js';
-export * from './repositories/admin-concerns.repository.js';
 export * from './services/admin-telemetry.service.js';
 export * from './services/admin-vehicle-replacement.service.js';
-export * from './services/admin-concerns.service.js';
 export * from './controllers/admin-telemetry.controller.js';
 export * from './controllers/admin-vehicle-replacement.controller.js';
-export * from './controllers/admin-concerns.controller.js';
 export * from './routes/admin-telemetry.routes.js';
 
 export interface AdminTelemetryModule {
@@ -60,9 +47,6 @@ export interface AdminTelemetryModule {
   vehicleReplacementRepository: IAdminVehicleReplacementRepository;
   vehicleReplacementService: IAdminVehicleReplacementService;
   vehicleReplacementController: IAdminVehicleReplacementController;
-  concernsRepository: IAdminConcernsRepository;
-  concernsService: IAdminConcernsService;
-  concernsController: IAdminConcernsController;
   router: Router;
 }
 
@@ -74,8 +58,7 @@ export interface AdminTelemetryModule {
 export function createAdminTelemetryModule(
   dbClientOrRepository: PrismaClient | IAdminTelemetryRepository = defaultPrisma,
   authMiddleware?: RequestHandler,
-  customVehicleReplacementRepo?: IAdminVehicleReplacementRepository,
-  customConcernsRepo?: IAdminConcernsRepository
+  customVehicleReplacementRepo?: IAdminVehicleReplacementRepository
 ): AdminTelemetryModule {
   const isTelemetryRepo =
     typeof (dbClientOrRepository as IAdminTelemetryRepository).findLiveTrips === 'function';
@@ -109,61 +92,13 @@ export function createAdminTelemetryModule(
     );
   }
 
-  let concernsRepository: IAdminConcernsRepository;
-
-  if (customConcernsRepo) {
-    concernsRepository = customConcernsRepo;
-  } else if (
-    isTelemetryRepo &&
-    typeof (dbClientOrRepository as unknown as IAdminConcernsRepository).findConcerns === 'function'
-  ) {
-    concernsRepository = dbClientOrRepository as unknown as IAdminConcernsRepository;
-  } else if (isTelemetryRepo) {
-    // In-memory fallback for test environments where concerns repository is not provided
-    concernsRepository = {
-      findConcerns: async (_query) => {
-        return {
-          items: [],
-          total: 0,
-          summary: {
-            totalConcerns: 0,
-            pendingCount: 0,
-            emergencyCount: 0,
-            preTripCount: 0,
-            approvedCount: 0,
-            rejectedCount: 0,
-          },
-        };
-      },
-      findConcernById: async () => null,
-      approveConcern: async () => {
-        throw new Error('Concerns repository not configured in mock environment');
-      },
-      rejectConcern: async () => {
-        throw new Error('Concerns repository not configured in mock environment');
-      },
-    };
-  } else {
-    concernsRepository = new PrismaAdminConcernsRepository(
-      dbClientOrRepository as PrismaClient
-    );
-  }
-
   const service = new AdminTelemetryService(repository);
   const controller = new AdminTelemetryController(service);
 
   const vehicleReplacementService = new AdminVehicleReplacementService(vehicleReplacementRepository);
   const vehicleReplacementController = new AdminVehicleReplacementController(vehicleReplacementService);
 
-  const concernsService = new AdminConcernsService(concernsRepository);
-  const concernsController = new AdminConcernsController(concernsService);
-
-  const router = createAdminTelemetryRouter(
-    controller,
-    vehicleReplacementController,
-    concernsController,
-    authMiddleware
-  );
+  const router = createAdminTelemetryRouter(controller, vehicleReplacementController, authMiddleware);
 
   return {
     repository,
@@ -172,9 +107,6 @@ export function createAdminTelemetryModule(
     vehicleReplacementRepository,
     vehicleReplacementService,
     vehicleReplacementController,
-    concernsRepository,
-    concernsService,
-    concernsController,
     router,
   };
 }

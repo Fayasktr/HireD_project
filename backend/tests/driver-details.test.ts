@@ -17,7 +17,7 @@ function makeRepository(): IDriverDetailsRepository {
   return {
     findById: vi.fn().mockResolvedValue({
       id: 'driver-1', driverCode: 'DRV-1001', fullName: 'Driver Name', email: 'driver@example.test', emailVerified: false, phone: '+919876543210',
-      status: 'ACTIVE', zone: 'Ernakulam',
+      status: 'ACTIVE', zone: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
       vehicleTypes: ['CAR', 'TRAVELLER'], fuelTypes: ['FUEL'], gearTypes: ['MANUAL'],
       bankAccountHolderName: 'Driver Name', bankAccountNumber: '123456789012', bankIfscCode: 'TEST0123456',
       bankVerificationStatus: 'PENDING_REVIEW', bankRejectedFields: [], bankRejectionReason: null, bankFieldRejectionReasons: null,
@@ -31,30 +31,6 @@ function makeRepository(): IDriverDetailsRepository {
     updateBankDetails: vi.fn(),
     completeProfileImageUpload: vi.fn(),
     completePassbookUpload: vi.fn(),
-    updateOperationalDetails: vi.fn().mockImplementation(async (driverId, data) => ({
-      id: driverId,
-      driverCode: 'DRV-1001',
-      fullName: 'Driver Name',
-      email: 'driver@example.test',
-      emailVerified: false,
-      phone: '+919876543210',
-      status: 'ACTIVE',
-      zone: data.zone ?? 'Ernakulam',
-      vehicleTypes: data.vehicleTypes ?? ['CAR'],
-      fuelTypes: data.fuelTypes ?? ['FUEL'],
-      gearTypes: data.gearTypes ?? ['MANUAL'],
-      bankAccountHolderName: 'Driver Name',
-      bankAccountNumber: '123456789012',
-      bankIfscCode: 'TEST0123456',
-      bankVerificationStatus: 'PENDING_REVIEW',
-      bankRejectedFields: [],
-      bankRejectionReason: null,
-      bankFieldRejectionReasons: null,
-      profileImageObjectKey: null,
-      profileImageUrl: null,
-      createdAt: new Date('2026-10-01T00:00:00.000Z'),
-      updatedAt: new Date('2026-10-10T00:00:00.000Z'),
-    })),
     completeDocumentUpload: vi.fn().mockImplementation(async (_driverId, documentType, side, details) => ({
       documentType,
       side,
@@ -349,62 +325,5 @@ describe('Driver details', () => {
       sizeBytes: 2048,
     })).rejects.toThrow('Uploaded file size does not match the submitted metadata');
     expect(repository.completeDocumentUpload).not.toHaveBeenCalled();
-  });
-
-  it('retrieves operational details for a driver profile', async () => {
-    const repository = makeRepository();
-    const service = new DriverDetailsService(repository, makeStorage(), makeProfileImageStorage());
-    const details = await service.getOperationalDetails('driver-1');
-
-    expect(details).toEqual({
-      zone: 'Ernakulam',
-      vehicleTypes: ['CAR', 'TRAVELLER'],
-      fuelTypes: ['FUEL'],
-      gearTypes: ['MANUAL'],
-    });
-  });
-
-  it('updates operational details for a driver profile', async () => {
-    const repository = makeRepository();
-    const service = new DriverDetailsService(repository, makeStorage(), makeProfileImageStorage());
-    await service.updateOperationalDetails('driver-1', {
-      zone: 'Thrissur',
-      vehicleTypes: ['CAR', 'LUXURY'] as any,
-      fuelTypes: ['ELECTRIC'],
-      gearTypes: ['AUTOMATIC'],
-    });
-
-    expect(repository.updateOperationalDetails).toHaveBeenCalledWith('driver-1', {
-      zone: 'Thrissur',
-      vehicleTypes: ['CAR', 'LUXURY'],
-      fuelTypes: ['ELECTRIC'],
-      gearTypes: ['AUTOMATIC'],
-    });
-  });
-
-  it('patches operational details partially for a driver profile', async () => {
-    const repository = makeRepository();
-    const service = new DriverDetailsService(repository, makeStorage(), makeProfileImageStorage());
-    await service.patchOperationalDetails('driver-1', {
-      zone: 'Palarivattom',
-      gearTypes: ['AUTOMATIC'],
-    });
-
-    expect(repository.updateOperationalDetails).toHaveBeenCalledWith('driver-1', {
-      zone: 'Palarivattom',
-      gearTypes: ['AUTOMATIC'],
-    });
-  });
-
-  it('updates driver location independently on profile', async () => {
-    const repository = makeRepository();
-    const service = new DriverDetailsService(repository, makeStorage(), makeProfileImageStorage());
-    await service.updateLocation('driver-1', {
-      zone: 'Calicut',
-    });
-
-    expect(repository.updateOperationalDetails).toHaveBeenCalledWith('driver-1', {
-      zone: 'Calicut',
-    });
   });
 });

@@ -184,11 +184,6 @@ enum DriverGearCapability {
   AUTOMATIC
 }
 
-enum DriverDevicePlatform {
-  ANDROID
-  IOS
-}
-
 enum CompanyLoginMethod {
   PASSWORD
   PASSKEY
@@ -237,7 +232,6 @@ model User {
   company       Company?
   refreshTokens RefreshToken[]
   driverReviews DriverReview[] @relation("DriverReviewAuthor")
-  notifications Notification[]
 
   @@index([email])
   @@index([status])
@@ -356,6 +350,8 @@ model Driver {
   userId                String                    @unique @map("user_id") @db.Uuid
   driverCode            String                    @unique @map("driver_code") @db.VarChar(30)
   zone                  String?                   @db.VarChar(100)
+  pincode               String?                   @db.VarChar(6)
+  locality              String?                   @db.VarChar(150)
   vehicleTypes          DriverVehicleCapability[] @default([]) @map("vehicle_types")
   fuelTypes             DriverFuelCapability[]    @default([]) @map("fuel_types")
   gearTypes             DriverGearCapability[]    @default([]) @map("gear_types")
@@ -380,8 +376,6 @@ model Driver {
   monthlyPayouts        DriverMonthlyPayout[]
   payoutBatchItems      DriverPayoutBatchItem[]
   reviews               DriverReview[]
-  devices               DriverDevice[]
-  notifications         Notification[]
 
   ledgerTransactions FinancialTransaction[] @relation("DriverLedger")
 
@@ -389,25 +383,6 @@ model Driver {
   @@index([isOnline])
   @@index([zone])
   @@map("drivers")
-}
-
-model DriverDevice {
-  id        String               @id @default(uuid()) @db.Uuid
-  driverId  String               @map("driver_id") @db.Uuid
-  fcmToken  String               @map("fcm_token") @db.VarChar(512)
-  platform  DriverDevicePlatform @default(ANDROID)
-  isActive  Boolean              @default(true) @map("is_active")
-  lastSeen  DateTime             @default(now()) @map("last_seen") @db.Timestamptz(6)
-  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
-
-  @@unique([fcmToken])
-  @@index([driverId])
-  @@index([isActive])
-  @@index([lastSeen])
-  @@map("driver_devices")
 }
 
 model DriverBankAccount {
@@ -819,7 +794,6 @@ model Company {
   orders        Order[]
   vehicles      CompanyVehicle[]
   statements    Statement[]
-  notifications Notification[]
 
   ledgerTransactions FinancialTransaction[] @relation("CompanyLedger")
 
@@ -1117,32 +1091,3 @@ model DriverMonthlyPayout {
   @@id([driverId, month])
   @@map("driver_monthly_payouts")
 }
-
-// ------------------------------------------------------------------------------
-// Notifications (Unified user inbox for Drivers, Companies, and Admins)
-// ------------------------------------------------------------------------------
-
-model Notification {
-  id           String    @id @default(uuid()) @db.Uuid
-  userId       String?   @map("user_id") @db.Uuid
-  driverId     String?   @map("driver_id") @db.Uuid
-  companyId    String?   @map("company_id") @db.Uuid
-  title        String    @db.VarChar(255)
-  body         String    @db.Text
-  type         String    @default("GENERAL") @db.VarChar(100)
-  data         Json?     @default("{}")
-  isMarkAsRead Boolean   @default(false) @map("is_mark_as_read")
-  readAt       DateTime? @map("read_at") @db.Timestamptz(6)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  user    User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  driver  Driver?  @relation(fields: [driverId], references: [id], onDelete: Cascade)
-  company Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
-
-  @@index([driverId, isMarkAsRead, createdAt])
-  @@index([companyId, isMarkAsRead, createdAt])
-  @@index([userId, isMarkAsRead, createdAt])
-  @@map("notifications")
-}
-

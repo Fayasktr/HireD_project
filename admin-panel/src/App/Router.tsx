@@ -164,12 +164,12 @@ export const routes: RouteObject[] = [
             ),
           },
           {
-            path: '/trips/live',
-            element: <Navigate to={LIVE_MONITOR} replace />,
-          },
-          {
             path: '/live-monitor',
-            element: <Navigate to={LIVE_MONITOR} replace />,
+            element: (
+              <Suspense fallback={<PageLoader />}>
+                <LiveMonitorPage />
+              </Suspense>
+            ),
           },
           {
             path: DRIVERS,

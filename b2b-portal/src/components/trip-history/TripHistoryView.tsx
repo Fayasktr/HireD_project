@@ -5,7 +5,7 @@
  * - Open/Closed: Extensible filter criteria and view mode switching without altering child components.
  * - Dependency Inversion: Driven by typed interfaces and live data hook (zero mock seed).
  */
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download, Plus, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { ROUTES } from '../../routes/paths';
@@ -18,7 +18,6 @@ import { TripCard } from './TripCard';
 import { TripAuditDrawer } from './TripAuditDrawer';
 import { TripHistoryEmptyState } from './TripHistoryEmptyState';
 import { TripItineraryModal } from './TripItineraryModal';
-import { TripHistoryFilterDrawer } from './TripHistoryFilterDrawer';
 import { toast } from '../../store/useToastStore';
 import './tripHistory.css';
 
@@ -37,16 +36,6 @@ export const TripHistoryView: React.FC = () => {
   const [selectedTrip, setSelectedTrip] = useState<HistoryTrip | null>(null);
   const [isItineraryOpen, setIsItineraryOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
-  const [pageSize, setPageSize] = useState(10);
-
-  const activeFilterCount = useMemo(() => {
-    let count = 0;
-    if (filters.period !== 'this_month') count++;
-    if (filters.vehicle !== 'all') count++;
-    if (filters.costCenter !== 'all') count++;
-    return count;
-  }, [filters]);
 
   // ── Live Data Hook via Inversion of Control (DIP & OCP) ───────────────────
   const {
@@ -56,7 +45,7 @@ export const TripHistoryView: React.FC = () => {
     totalCount,
     totalPages,
     isLoading,
-  } = useTripHistory(filters, viewMode, currentPage, pageSize);
+  } = useTripHistory(filters, viewMode, currentPage, 10);
 
   // ── Action Handlers ──────────────────────────────────────────────────────
   const handleFilterChange = (newFilters: Partial<TripHistoryFilters>) => {
@@ -127,12 +116,17 @@ export const TripHistoryView: React.FC = () => {
       {/* 2. Top 4 KPI Metrics */}
       <TripHistoryKpiCards stats={stats} />
 
-      {/* 3. Toolbar: Search, Filters Trigger - Single Row */}
+      {/* 3. Toolbar: Search, Filters & View Toggles */}
       <TripHistoryToolbar
         filters={filters}
         onFilterChange={handleFilterChange}
-        onOpenFilterDrawer={() => setIsFilterDrawerOpen(true)}
-        activeFilterCount={activeFilterCount}
+        viewMode={viewMode}
+        onViewModeChange={(mode) => {
+          setViewMode(mode);
+          if (mode === 'itinerary') {
+            setIsItineraryOpen(true);
+          }
+        }}
       />
 
       {/* 4. Main Body: Ledger Cards List + Sticky Audit Dossier */}
@@ -222,26 +216,6 @@ export const TripHistoryView: React.FC = () => {
           setViewMode('ledger');
         }}
         trips={allTrips}
-      />
-
-      {/* 7. Slide-over Filter Drawer from the right */}
-      <TripHistoryFilterDrawer
-        isOpen={isFilterDrawerOpen}
-        onClose={() => setIsFilterDrawerOpen(false)}
-        filters={filters}
-        onApplyFilters={(newFilters) => {
-          setFilters(newFilters);
-          setCurrentPage(1);
-        }}
-        onResetFilters={handleResetFilters}
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        pageSize={pageSize}
-        onPageSizeChange={(newSize) => {
-          setPageSize(newSize);
-          setCurrentPage(1);
-        }}
-        totalCount={totalCount}
       />
     </div>
   );

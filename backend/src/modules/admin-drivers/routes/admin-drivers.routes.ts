@@ -39,7 +39,6 @@ export function createAdminDriversRouter(
 ): Router {
   const router = Router();
   const adminAuth = authMiddleware ?? authenticateAdmin();
-  router.use(adminAuth);
 
   // ADM-007 Walk-in Registration
   router.post(
@@ -55,6 +54,7 @@ export function createAdminDriversRouter(
   // ============================================================================
   router.get(
     '/',
+    adminAuth,
     validateQuery(driverDirectoryQuerySchema),
     (req, res, next) => controller.getDriversDirectory(req, res, next)
   );
@@ -65,6 +65,7 @@ export function createAdminDriversRouter(
   // ============================================================================
   router.post(
     '/payouts/settle',
+    adminAuth,
     honeypotTrap,
     validateBody(settleDriverPayoutsSchema),
     (req, res, next) => controller.settleDriverPayouts(req, res, next)

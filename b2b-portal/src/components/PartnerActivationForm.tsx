@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -17,7 +17,6 @@ import { InputField, Button } from './ui';
 import { useAuthStore } from '../store/useAuthStore';
 import { loginCompanyApi, AuthApiError } from '../services/authService';
 import { resolveCompanyName } from '../utils/companyName';
-import { getSafeRedirectUrl } from '../utils/redirectUrl';
 
 // Strict RFC-compliant email regex: requires valid local-part, @, domain, and top-level domain (.com, .org, etc.)
 const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
@@ -38,23 +37,13 @@ export type LoginFormValues = z.infer<typeof loginSchema>;
 
 export const PartnerActivationForm: React.FC = () => {
   const navigate = useNavigate();
-  const location = useLocation();
   const setAuthUser = useAuthStore((state) => state.login);
   const setSetupSession = useAuthStore((state) => state.setSetupSession);
-  const sessionExpired = useAuthStore((state) => state.sessionExpired);
-  const setSessionExpired = useAuthStore((state) => state.setSessionExpired);
-
   const [showPassword, setShowPassword] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState('');
   const [successMessage, setSuccessMessage] = useState('Login Successful!');
   const [isFirstTimeSetup, setIsFirstTimeSetup] = useState(false);
-
-  const searchParams = new URLSearchParams(location.search);
-  const fromQuery = searchParams.get('from');
-  const fromState = (location.state as { from?: { pathname?: string; search?: string } })?.from;
-  const statePath = fromState ? `${fromState.pathname || ''}${fromState.search || ''}` : undefined;
-  const targetUrl = getSafeRedirectUrl(fromQuery || statePath);
 
   const {
     register,
@@ -76,7 +65,6 @@ export const PartnerActivationForm: React.FC = () => {
   const loginMutation = useMutation({
     mutationFn: (credentials: LoginFormValues) => loginCompanyApi(credentials),
     onSuccess: (data, variables) => {
-      setSessionExpired(false);
       const responseData = data.data;
       const accessToken = data.accessToken || responseData?.accessToken;
 
@@ -160,7 +148,7 @@ export const PartnerActivationForm: React.FC = () => {
 
         setIsSuccess(true);
         const timer = setTimeout(() => {
-          navigate(targetUrl, { replace: true });
+          navigate('/dashboard');
         }, 1200);
         return () => clearTimeout(timer);
       }
@@ -188,7 +176,6 @@ export const PartnerActivationForm: React.FC = () => {
 
   const onSubmit = (data: LoginFormValues) => {
     clearErrors('root');
-    if (sessionExpired) setSessionExpired(false);
     console.log('[Company Login] Submitting credentials to login endpoint for:', data.email);
 
     loginMutation.mutate(data);
@@ -226,7 +213,7 @@ export const PartnerActivationForm: React.FC = () => {
                 if (isFirstTimeSetup) {
                   navigate('/setup-password');
                 } else {
-                  navigate(targetUrl, { replace: true });
+                  navigate('/dashboard');
                 }
               }}
             >
@@ -243,13 +230,6 @@ export const PartnerActivationForm: React.FC = () => {
                 Enter your credentials to access your HireD partner portal operations.
               </p>
             </header>
-
-            {sessionExpired && !errors.root?.message && (
-              <div className="form-alert-warning" role="alert" data-testid="session-expired-alert">
-                <AlertCircle size={16} className="alert-icon" />
-                <span>Your session expired. Please sign in again.</span>
-              </div>
-            )}
 
             {errors.root?.message && (
               <div className="form-alert-error" role="alert">
@@ -268,11 +248,7 @@ export const PartnerActivationForm: React.FC = () => {
                 prefixIcon={<Mail size={18} />}
                 autoComplete="email"
                 error={errors.email?.message}
-                {...register('email', {
-                  onChange: () => {
-                    if (sessionExpired) setSessionExpired(false);
-                  },
-                })}
+                {...register('email')}
               />
 
               {/* Field 2: Password with inline Forgot Password in label row */}
@@ -303,11 +279,7 @@ export const PartnerActivationForm: React.FC = () => {
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 }
-                {...register('password', {
-                  onChange: () => {
-                    if (sessionExpired) setSessionExpired(false);
-                  },
-                })}
+                {...register('password')}
               />
 
               {/* Action Button: Sign In / Log In */}

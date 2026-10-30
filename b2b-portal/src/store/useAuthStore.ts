@@ -1,14 +1,6 @@
 import { create } from 'zustand';
-import {
-  tokenStorage,
-  isExplicitlyLoggedOut,
-  setExplicitLogout,
-  setSessionActive,
-  hasActiveSessionIndicator,
-} from '../services/tokenStorage';
+import { tokenStorage } from '../services/tokenStorage';
 import { resolveCompanyName } from '../utils/companyName';
-
-export type AuthStatus = 'checking' | 'authenticated' | 'unauthenticated';
 
 export interface CompanyUser {
   id?: string;
@@ -26,157 +18,68 @@ export interface CompanyDetails {
   isActive?: boolean;
 }
 
-export interface SetupSessionPayload {
+interface SetupSessionPayload {
   setupToken: string;
   tempPassword?: string;
   email?: string;
   company?: CompanyDetails;
 }
 
-export interface SessionPayload {
-  accessToken: string;
-  expiresIn?: number;
-  user?: CompanyUser | null;
-  company?: CompanyDetails | null;
-}
-
-export interface AuthState {
-  status: AuthStatus;
+interface AuthState {
   isAuthenticated: boolean;
   accessToken: string | null;
   setupToken: string | null;
   tempPassword: string | null;
   user: CompanyUser | null;
   company: CompanyDetails | null;
-  sessionExpired: boolean;
-  sessionExpiredWarning: boolean;
-  expirationWarningMessage: string | null;
 
   // Actions
-  setSession: (session: SessionPayload) => void;
   login: (
     user: CompanyUser,
     accessToken?: string,
     company?: CompanyDetails,
-    _refreshToken?: string
+    refreshToken?: string
   ) => void;
   setSetupSession: (payload: SetupSessionPayload) => void;
   clearSetupSession: () => void;
-  setAccessToken: (accessToken: string, expiresIn?: number) => void;
-  setUser: (user: CompanyUser | null) => void;
-  setCompany: (company: CompanyDetails | null) => void;
-  setStatus: (status: AuthStatus) => void;
-  setSessionExpired: (expired: boolean) => void;
-  setSessionExpiredWarning: (warning: boolean, message?: string | null) => void;
-  clearSession: () => void;
+  setAccessToken: (accessToken: string) => void;
   logout: () => void;
   checkAuthValidity: () => boolean;
   syncFromStorage: () => void;
 }
 
-let authEpoch = 0;
-let activeRestorePromise: Promise<void> | null = null;
+// Rehydrate state synchronously from storage to guarantee zero-flash on refresh
+const initialHasActiveToken = tokenStorage.hasValidActiveToken();
+const initialAccessToken = initialHasActiveToken ? tokenStorage.getAccessToken() : null;
+const initialSetupToken = tokenStorage.getSetupToken();
+const initialStoredUser = initialHasActiveToken ? tokenStorage.getUserProfile() : null;
+const initialStoredCompany = initialHasActiveToken ? tokenStorage.getCompanyDetails() : null;
 
-export function getAuthEpoch(): number {
-  return authEpoch;
-}
+const initialUser: CompanyUser | null = initialStoredUser
+  ? {
+      ...initialStoredUser,
+      companyName: resolveCompanyName(
+        initialStoredUser.companyName || initialStoredCompany?.companyName
+      ),
+    }
+  : null;
 
-export function invalidateAuthEpoch(): void {
-  authEpoch++;
-}
-
-export function setActiveRestorePromise(promise: Promise<void> | null): void {
-  activeRestorePromise = promise;
-}
-
-export function getActiveRestorePromise(): Promise<void> | null {
-  return activeRestorePromise;
-}
-
-export function getInitialAuthStatus(): AuthStatus {
-  if (isExplicitlyLoggedOut()) {
-    return 'unauthenticated';
-  }
-  const token = tokenStorage.getAccessToken();
-  if (token) {
-    return 'checking';
-  }
-  if (hasActiveSessionIndicator()) {
-    return 'checking';
-  }
-  return 'unauthenticated';
-}
-
-export function extractMinimalCompany(
-  company: CompanyDetails | null | undefined
-): CompanyDetails | null {
-  if (!company || (!company.id && !company.companyName)) return null;
-  return {
-    id: String(company.id || ''),
-    companyName: resolveCompanyName(company.companyName),
-    contactEmail: String(company.contactEmail || ''),
-    isActive: company.isActive !== false,
-  };
-}
-
-export function extractMinimalUser(user: CompanyUser | null | undefined): CompanyUser | null {
-  if (!user || (!user.id && !user.email)) return null;
-  return {
-    id: user.id ? String(user.id) : undefined,
-    email: String(user.email || ''),
-    name: String(user.name || ''),
-    companyName: user.companyName ? resolveCompanyName(user.companyName) : undefined,
-    role: user.role,
-    isActive: user.isActive !== false,
-  };
-}
-
-// Provisional initial rehydration for zero-flash UI while status remains 'checking'
-const initialAccessToken = !isExplicitlyLoggedOut() ? tokenStorage.getAccessToken() : null;
-const initialStoredUser = !isExplicitlyLoggedOut() ? tokenStorage.getUserProfile() : null;
-const initialStoredCompany = !isExplicitlyLoggedOut() ? tokenStorage.getCompanyDetails() : null;
-const initialStatus = getInitialAuthStatus();
+const initialCompany: CompanyDetails | null = initialStoredCompany
+  ? {
+      ...initialStoredCompany,
+      companyName: resolveCompanyName(initialStoredCompany.companyName),
+    }
+  : null;
 
 export const useAuthStore = create<AuthState>((set, get) => ({
-  status: initialStatus,
-  // NEVER initialize isAuthenticated to true solely from localStorage tokens.
-  // Must be verified via GET /me or refresh before transitioning to authenticated.
-  isAuthenticated: false,
+  isAuthenticated: initialHasActiveToken,
   accessToken: initialAccessToken,
-  setupToken: tokenStorage.getSetupToken(),
+  setupToken: initialSetupToken,
   tempPassword: null,
-  user: extractMinimalUser(initialStoredUser),
-  company: extractMinimalCompany(initialStoredCompany),
-  sessionExpired: false,
-  sessionExpiredWarning: false,
-  expirationWarningMessage: null,
+  user: initialUser,
+  company: initialCompany,
 
-  setSession: ({ accessToken, expiresIn, user, company }) => {
-    const safeCompany = extractMinimalCompany(company);
-    const safeUser = extractMinimalUser(user);
-
-    tokenStorage.setAccessToken(accessToken, expiresIn);
-    if (safeUser) tokenStorage.setUserProfile(safeUser);
-    if (safeCompany) tokenStorage.setCompanyDetails(safeCompany);
-    tokenStorage.clearSetupToken();
-    setSessionActive(true);
-    setExplicitLogout(false);
-
-    set({
-      status: 'authenticated',
-      isAuthenticated: true,
-      accessToken,
-      user: safeUser || get().user,
-      company: safeCompany || get().company,
-      setupToken: null,
-      tempPassword: null,
-      sessionExpired: false,
-      sessionExpiredWarning: false,
-      expirationWarningMessage: null,
-    });
-  },
-
-  login: (user, accessToken, company) => {
+  login: (user, accessToken, company, refreshToken) => {
     const resolvedCompName = resolveCompanyName(
       company?.companyName || user.companyName
     );
@@ -196,25 +99,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (accessToken) {
       tokenStorage.setAccessToken(accessToken);
     }
+    if (refreshToken) {
+      tokenStorage.setRefreshToken(refreshToken);
+    }
     tokenStorage.setUserProfile(safeUser);
     if (safeCompany) {
       tokenStorage.setCompanyDetails(safeCompany);
     }
     tokenStorage.clearSetupToken();
-    setSessionActive(true);
-    setExplicitLogout(false);
 
     set({
-      status: 'authenticated',
       isAuthenticated: true,
       accessToken: accessToken || tokenStorage.getAccessToken(),
       user: safeUser,
       company: safeCompany,
       setupToken: null,
       tempPassword: null,
-      sessionExpired: false,
-      sessionExpiredWarning: false,
-      expirationWarningMessage: null,
     });
   },
 
@@ -245,88 +145,39 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     });
   },
 
-  setAccessToken: (accessToken: string, expiresIn?: number) => {
-    tokenStorage.setAccessToken(accessToken, expiresIn);
+  setAccessToken: (accessToken: string) => {
+    tokenStorage.setAccessToken(accessToken);
     set({
       accessToken,
-      status: 'authenticated',
       isAuthenticated: true,
-      sessionExpired: false,
-      sessionExpiredWarning: false,
-      expirationWarningMessage: null,
-    });
-  },
-
-  setUser: (user: CompanyUser | null) => {
-    const safeUser = extractMinimalUser(user);
-    tokenStorage.setUserProfile(safeUser);
-    set({ user: safeUser });
-  },
-
-  setCompany: (company: CompanyDetails | null) => {
-    const safeCompany = extractMinimalCompany(company);
-    tokenStorage.setCompanyDetails(safeCompany);
-    set({ company: safeCompany });
-  },
-
-  setStatus: (status: AuthStatus) => {
-    set({
-      status,
-      isAuthenticated: status === 'authenticated',
-    });
-  },
-
-  setSessionExpired: (expired: boolean) => {
-    set({ sessionExpired: expired });
-  },
-
-  setSessionExpiredWarning: (warning: boolean, message?: string | null) => {
-    set({
-      sessionExpiredWarning: warning,
-      expirationWarningMessage: warning ? message ?? null : null,
-    });
-  },
-
-  clearSession: () => {
-    invalidateAuthEpoch();
-    setSessionActive(false);
-    tokenStorage.clearAll();
-
-    set({
-      status: 'unauthenticated',
-      isAuthenticated: false,
-      accessToken: null,
-      user: null,
-      company: null,
-      sessionExpiredWarning: false,
-      expirationWarningMessage: null,
     });
   },
 
   logout: () => {
-    setExplicitLogout(true);
-    get().clearSession();
+    tokenStorage.clearAll();
+    set({
+      isAuthenticated: false,
+      accessToken: null,
+      setupToken: null,
+      tempPassword: null,
+      user: null,
+      company: null,
+    });
   },
 
   checkAuthValidity: () => {
     const isValid = tokenStorage.hasValidActiveToken();
     if (!isValid && get().isAuthenticated) {
-      get().clearSession();
+      get().logout();
       return false;
     }
     return isValid;
   },
 
   syncFromStorage: () => {
-    if (isExplicitlyLoggedOut()) {
-      get().clearSession();
-      return;
-    }
-
     const hasValidToken = tokenStorage.hasValidActiveToken();
-    if (!hasValidToken && !hasActiveSessionIndicator()) {
+    if (!hasValidToken) {
       set({
-        status: 'unauthenticated',
         isAuthenticated: false,
         accessToken: null,
         user: null,
@@ -340,29 +191,31 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const storedUser = tokenStorage.getUserProfile();
     const storedCompany = tokenStorage.getCompanyDetails();
 
+    const userWithResolvedCompany: CompanyUser | null = storedUser
+      ? {
+          ...storedUser,
+          companyName: resolveCompanyName(
+            storedUser.companyName || storedCompany?.companyName
+          ),
+        }
+      : null;
+
     set({
+      isAuthenticated: true,
       accessToken: token,
-      user: extractMinimalUser(storedUser),
-      company: extractMinimalCompany(storedCompany),
+      user: userWithResolvedCompany,
+      company: storedCompany,
       setupToken: tokenStorage.getSetupToken(),
     });
   },
 }));
 
-// Selectors
-export const selectAuthStatus = (state: AuthState) => state.status;
-export const selectIsAuthenticated = (state: AuthState) =>
-  state.status === 'authenticated' && Boolean(state.accessToken);
-export const selectSessionExpired = (state: AuthState) => state.sessionExpired;
-export const selectSessionExpiredWarning = (state: AuthState) => state.sessionExpiredWarning;
-
-// Cross-tab synchronization
+// Cross-tab synchronization: If a user signs out in another tab, sync state immediately
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     if (
       event.key === 'hired_auth_token' ||
       event.key === 'hired_user' ||
-      event.key === 'hired_explicit_logout' ||
       event.key === null
     ) {
       useAuthStore.getState().syncFromStorage();

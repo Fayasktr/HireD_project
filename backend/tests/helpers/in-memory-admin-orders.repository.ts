@@ -20,9 +20,7 @@ import {
   AdjustFareRepoInput,
   CountTriageOrdersParams,
   CreateAdminOrderRepoInput,
-  CreateDirectTripDto,
   CreateTripFromOrderRepoInput,
-  DirectTripResponseDto,
   DispatchCandidateDriverDto,
   DispatchedOrderResult,
   FindTriageOrdersParams,
@@ -1552,94 +1550,4 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       notes: combinedNotes,
     };
   }
-
-  public async createDirectTrip(
-    dto: CreateDirectTripDto,
-    driver: { id: string; fullName: string; phone: string; vehicleNumber?: string | null },
-    dropOtp: string,
-    distanceKm: number,
-    etaMinutes: number
-  ): Promise<DirectTripResponseDto> {
-    const scheduledAt = dto.scheduledDatetime instanceof Date ? dto.scheduledDatetime : new Date(dto.scheduledDatetime);
-    const dateStr = scheduledAt.toISOString().slice(0, 10).replace(/-/g, '');
-    const tripId = `trip-${randomUUID()}`;
-    const tripCode = `TRP-${dateStr}-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    const tripAmount = Number(dto.tripAmount ?? 0);
-    const driverSplitPercent = Number(dto.driverSplitPercent ?? 70);
-    const companySplitPercent = 100 - driverSplitPercent;
-    const driverShareAmount = Number(((tripAmount * driverSplitPercent) / 100).toFixed(2));
-    const companyShareAmount = Number((tripAmount - driverShareAmount).toFixed(2));
-
-    const vehicleNeeded = dto.vehicleName || dto.vehicleType || 'Car';
-    const vehicleNumber = dto.vehicleNumber || driver.vehicleNumber || null;
-
-    this.trips.set(
-      tripId,
-      new AdminTripEntity({
-        id: tripId,
-        code: tripCode,
-        orderId: null,
-        driverId: dto.driverId,
-        status: 'ASSIGNED',
-        scheduledAt,
-        notes: dto.billingReference ? `Billing: ${dto.billingReference}` : null,
-      })
-    );
-
-    return {
-      id: tripId,
-      code: tripCode,
-      status: 'ASSIGNED',
-      orderId: null,
-      orderCode: null,
-      company: {
-        id: dto.companyId ?? null,
-        name: dto.clientName,
-        contactPerson: dto.contactPersonName,
-        contactPhone: dto.contactPersonPhone,
-      },
-      driver: {
-        id: driver.id,
-        name: driver.fullName,
-        phone: driver.phone,
-      },
-      vehicle: {
-        model: dto.vehicleName ?? null,
-        registrationNumber: vehicleNumber,
-        transmission: dto.transmission ?? null,
-        vehicleNeeded,
-      },
-      route: {
-        pickupAddress: dto.pickupAddress,
-        dropAddress: dto.dropAddress,
-        pickupCoordinates: {
-          latitude: dto.pickupLatitude,
-          longitude: dto.pickupLongitude,
-        },
-        destinationCoordinates: {
-          latitude: dto.dropLatitude,
-          longitude: dto.dropLongitude,
-        },
-        distanceKm,
-        etaMinutes,
-      },
-      timing: {
-        scheduledAt: scheduledAt.toISOString(),
-        startedAt: null,
-        completedAt: null,
-      },
-      commercial: {
-        tripAmount,
-        driverSplitPercent,
-        companySplitPercent,
-        driverShareAmount,
-        companyShareAmount,
-      },
-      dropOtp,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-  }
 }
-

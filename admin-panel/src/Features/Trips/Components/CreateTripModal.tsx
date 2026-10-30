@@ -2,7 +2,6 @@ import React, { useState, useMemo } from 'react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
-import { Select } from '@/Components/Ui/Select'
 import { Alert } from '@/Components/Ui/Alert'
 import { MapLocationPicker } from './MapLocationPicker'
 import { useCreateTrip } from '../Hooks/UseTripQueries'
@@ -19,49 +18,39 @@ interface CreateTripModalProps {
   onSuccess?: () => void
 }
 
-const VEHICLE_TYPE_OPTIONS: { value: VehicleRequirementType; label: string }[] = [
-  { value: 'Car', label: 'Car (Standard)' },
-  { value: 'Hatchback/Compact', label: 'Hatchback / Compact' },
-  { value: 'Executive Sedan', label: 'Executive Sedan' },
-  { value: 'SUV/MUV', label: 'SUV / MUV' },
-  { value: 'Luxury/Premium', label: 'Luxury / Premium' },
-  { value: 'Van', label: 'Van' },
-  { value: 'Commercial Van/Shuttle', label: 'Commercial Van / Shuttle' },
-  { value: 'Pickup', label: 'Pickup Truck' },
-  { value: 'Traveller', label: 'Tempo Traveller' },
-]
-
 export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   isOpen,
   onClose,
   onSuccess,
 }) => {
-  // Form State - Empty defaults (no prefilled values)
+  // Form State
   const [clientName, setClientName] = useState('')
   const [contactPersonName, setContactPersonName] = useState('')
   const [contactPersonPhone, setContactPersonPhone] = useState('')
 
   const [pickupLocation, setPickupLocation] = useState({
-    address: '',
-    latitude: 0,
-    longitude: 0,
+    address: 'Willingdon Island Wharf 4, Kochi Port',
+    latitude: 9.9658,
+    longitude: 76.2731,
   })
 
   const [dropLocation, setDropLocation] = useState({
-    address: '',
-    latitude: 0,
-    longitude: 0,
+    address: 'Cochin International Airport Cargo Terminal, Nedumbassery',
+    latitude: 10.1518,
+    longitude: 76.4019,
   })
 
-  // Vehicle Details: Vehicle Type, Vehicle Name, Vehicle Number, Transmission (Manual / Automatic)
-  const [vehicleType, setVehicleType] = useState<VehicleRequirementType | ''>('')
+  // Vehicle Details: Vehicle Name, Vehicle Number, Transmission (Manual / Automatic)
   const [vehicleName, setVehicleName] = useState('')
   const [vehicleNumber, setVehicleNumber] = useState('')
   const [transmission, setTransmission] = useState<'MANUAL' | 'AUTOMATIC'>('MANUAL')
-  const [scheduledDatetime, setScheduledDatetime] = useState('')
+  const [scheduledDatetime, setScheduledDatetime] = useState(() => {
+    const d = new Date(Date.now() + 2 * 60 * 60 * 1000)
+    return d.toISOString().slice(0, 16)
+  })
 
-  const [tripAmount, setTripAmount] = useState<number | ''>('')
-  const [driverSplitPercent, setDriverSplitPercent] = useState<number | ''>('')
+  const [tripAmount, setTripAmount] = useState<number>(2400)
+  const [driverSplitPercent, setDriverSplitPercent] = useState<number>(70)
   const [selectedDriverId, setSelectedDriverId] = useState<string>('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -80,15 +69,14 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   const { data: driversData } = useDrivers({ status: 'ACTIVE' }, { enabled: isOpen })
   const activeDrivers = useMemo(() => driversData?.items || [], [driversData?.items])
 
-  // Derive broad category from selected vehicleType or vehicleName fallback for driver matching
+  // Derive broad category from vehicleName for driver matching
   const derivedVehicleType = useMemo<VehicleRequirementType>(() => {
-    if (vehicleType) return vehicleType as VehicleRequirementType
     const category = normalizeVehicleCategory(vehicleName)
     if (category === 'Traveller' || category === 'Pickup' || category === 'Van') {
       return category
     }
     return 'Car'
-  }, [vehicleType, vehicleName])
+  }, [vehicleName])
 
   // Filter drivers matching required vehicle and schedule window
   const eligibleDrivers = useMemo(() => {
@@ -101,10 +89,8 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   if (!isOpen) return null
 
   // Computed Financials
-  const numericAmount = typeof tripAmount === 'number' ? tripAmount : 0
-  const numericSplit = typeof driverSplitPercent === 'number' ? driverSplitPercent : 0
-  const driverShare = Number(((numericAmount * numericSplit) / 100).toFixed(2))
-  const companyShare = Number((numericAmount - driverShare).toFixed(2))
+  const driverShare = Number(((tripAmount * driverSplitPercent) / 100).toFixed(2))
+  const companyShare = Number((tripAmount - driverShare).toFixed(2))
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -118,29 +104,21 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
       errors.clientName = 'Client name must be at least 2 characters.'
     }
 
-    const cleanedPhone = contactPersonPhone.replace(/\D/g, '').slice(0, 10)
-    if (!cleanedPhone) {
-      errors.contactPhone = 'Contact phone number is required.'
-    } else if (cleanedPhone.length !== 10) {
-      errors.contactPhone = 'Phone number must be exactly 10 digits.'
-    } else if (!/^[6-9]\d{9}$/.test(cleanedPhone)) {
-      errors.contactPhone = 'Please enter a valid 10-digit Indian phone number starting with 6, 7, 8, or 9.'
+    const cleanedPhone = contactPersonPhone.replace(/\D/g, '')
+    if (!contactPersonPhone.trim() || !/^\d{10}$/.test(cleanedPhone)) {
+      errors.contactPhone = 'Please enter a valid 10-digit Indian phone number.'
     }
 
     if (!pickupLocation.address.trim()) {
-      errors.pickupAddress = 'Pickup location address is required.'
+      errors.pickupAddress = 'Pickup address is required.'
     } else if (pickupLocation.address.trim().length < 5) {
-      errors.pickupAddress = 'Pickup location must be at least 5 characters.'
+      errors.pickupAddress = 'Pickup address must be at least 5 characters.'
     }
 
     if (!dropLocation.address.trim()) {
-      errors.dropAddress = 'Destination address is required.'
+      errors.dropAddress = 'Drop destination address is required.'
     } else if (dropLocation.address.trim().length < 5) {
-      errors.dropAddress = 'Destination must be at least 5 characters.'
-    }
-
-    if (!vehicleType) {
-      errors.vehicleType = 'Please select a vehicle type.'
+      errors.dropAddress = 'Drop destination must be at least 5 characters.'
     }
 
     const trimmedVehicleName = vehicleName.trim()
@@ -148,19 +126,11 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
       errors.vehicleName = 'Please enter the vehicle name.'
     }
 
-    if (!scheduledDatetime) {
-      errors.scheduledDatetime = 'Scheduled pickup time is required.'
-    }
-
-    if (tripAmount === '' || Number(tripAmount) <= 0) {
+    if (!tripAmount || tripAmount <= 0) {
       errors.tripAmount = 'Trip fare amount must be greater than zero.'
     }
 
-    if (
-      driverSplitPercent === '' ||
-      Number(driverSplitPercent) < 0 ||
-      Number(driverSplitPercent) > 100
-    ) {
+    if (driverSplitPercent < 0 || driverSplitPercent > 100) {
       errors.driverSplitPercent = 'Driver split must be between 0% and 100%.'
     }
 
@@ -176,7 +146,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
       await createTripMutation.mutateAsync({
         clientName: trimmedClient,
         contactPersonName: contactPersonName.trim() || trimmedClient,
-        contactPersonPhone: cleanedPhone,
+        contactPersonPhone: contactPersonPhone.trim(),
         pickupAddress: pickupLocation.address.trim(),
         pickupLatitude: pickupLocation.latitude,
         pickupLongitude: pickupLocation.longitude,
@@ -184,12 +154,12 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
         dropLatitude: dropLocation.latitude,
         dropLongitude: dropLocation.longitude,
         scheduledDatetime: new Date(scheduledDatetime).toISOString(),
-        vehicleType: (vehicleType as VehicleRequirementType) || derivedVehicleType || 'Car',
+        vehicleType: derivedVehicleType,
         vehicleName: trimmedVehicleName,
         vehicleNumber: vehicleNumber.trim() ? vehicleNumber.trim().toUpperCase() : undefined,
         transmission,
-        tripAmount: Number(tripAmount),
-        driverSplitPercent: Number(driverSplitPercent),
+        tripAmount,
+        driverSplitPercent,
         driverId: selectedDriverId || undefined,
       })
 
@@ -211,7 +181,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
       description="Direct operational trip intake for walk-in, phone, or WhatsApp clients"
       className="max-w-4xl"
     >
-      <form onSubmit={handleSubmit} noValidate className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-6">
         {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
         {/* 1. Client & Contact Information (Direct Intake) */}
@@ -250,14 +220,10 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 id="contact-phone"
                 type="tel"
                 required
-                maxLength={10}
-                inputMode="numeric"
-                pattern="[0-9]*"
                 placeholder="10-digit mobile (e.g. 9847112233)"
                 value={contactPersonPhone}
                 onChange={(e) => {
-                  const cleaned = e.target.value.replace(/\D/g, '').slice(0, 10)
-                  setContactPersonPhone(cleaned)
+                  setContactPersonPhone(e.target.value)
                   clearFieldError('contactPhone')
                 }}
                 error={fieldErrors.contactPhone}
@@ -279,12 +245,12 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
           </div>
         </div>
 
-        {/* 2. Interactive Map Location Picker (Pickup & Destination) */}
+        {/* 2. Interactive Map Location Picker (Pickup & Drop) */}
         <div className="p-4 bg-gray-50/70 border border-border rounded-2xl space-y-4">
           <div className="flex items-center gap-2">
             <MapPin className="w-4 h-4 text-primary" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-text">
-              2. Route & Location Pinning
+              2. Route & Location Pinning (Pickup & Drop)
             </h3>
           </div>
 
@@ -315,25 +281,8 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
             </h3>
           </div>
 
-          {/* Vehicle Details: Type Dropdown, Name, Number, Transmission */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
-            <div>
-              <Select
-                id="vehicle-type"
-                label="Vehicle Type"
-                required
-                value={vehicleType}
-                onChange={(val) => {
-                  setVehicleType(val as VehicleRequirementType)
-                  clearFieldError('vehicleType')
-                }}
-                options={VEHICLE_TYPE_OPTIONS}
-                placeholder="Select Vehicle Type"
-                error={fieldErrors.vehicleType}
-                leftIcon={<Car className="w-3.5 h-3.5 text-primary" />}
-              />
-            </div>
-
+          {/* Vehicle Details: Name, Number, Transmission */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label htmlFor="vehicle-name" className="text-xs font-semibold text-text block mb-1">
                 Vehicle Name <span className="text-rose-500">*</span>
@@ -408,11 +357,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 type="datetime-local"
                 required
                 value={scheduledDatetime}
-                onChange={(e) => {
-                  setScheduledDatetime(e.target.value)
-                  clearFieldError('scheduledDatetime')
-                }}
-                error={fieldErrors.scheduledDatetime}
+                onChange={(e) => setScheduledDatetime(e.target.value)}
               />
             </div>
 
@@ -423,14 +368,12 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
               <Input
                 id="trip-fare"
                 type="number"
-                min="1"
+                min="100"
                 step="50"
                 required
-                placeholder="e.g. 2400"
                 value={tripAmount}
                 onChange={(e) => {
-                  const val = e.target.value === '' ? '' : Number(e.target.value)
-                  setTripAmount(val)
+                  setTripAmount(Number(e.target.value))
                   clearFieldError('tripAmount')
                 }}
                 error={fieldErrors.tripAmount}
@@ -442,25 +385,22 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-gray-200">
             <div>
               <label htmlFor="driver-split" className="text-xs font-semibold text-text block mb-1">
-                Driver Payout Split % <span className="text-rose-500">*</span>
+                Driver Payout Split %
               </label>
               <Input
                 id="driver-split"
                 type="number"
                 min="0"
                 max="100"
-                required
-                placeholder="e.g. 70"
                 value={driverSplitPercent}
                 onChange={(e) => {
-                  const val = e.target.value === '' ? '' : Number(e.target.value)
-                  setDriverSplitPercent(val)
+                  setDriverSplitPercent(Number(e.target.value))
                   clearFieldError('driverSplitPercent')
                 }}
                 error={fieldErrors.driverSplitPercent}
               />
               <span className="text-[10px] text-text-muted mt-1 block">
-                Platform retains: {typeof driverSplitPercent === 'number' ? 100 - driverSplitPercent : 0}%
+                Platform retains: {100 - driverSplitPercent}%
               </span>
             </div>
 
@@ -472,22 +412,22 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
             </div>
 
             <div>
-              <Select
+              <label htmlFor="driver-assign" className="text-xs font-semibold text-text block mb-1">
+                Driver Assignment (Optional)
+              </label>
+              <select
                 id="driver-assign"
-                label="Driver Assignment (Optional)"
+                className="w-full h-10 px-3 text-xs bg-surface border border-border rounded-xl text-text font-medium focus:outline-hidden focus:border-primary"
                 value={selectedDriverId}
-                onChange={(val) => setSelectedDriverId(val)}
-                placeholder="Leave Unassigned (Dispatch Later)"
-                options={[
-                  { value: '', label: 'Leave Unassigned (Dispatch Later)' },
-                  ...eligibleDrivers.map((d) => ({
-                    value: d.id,
-                    label: `${d.driverCode} - ${d.fullName} (${d.vehicleType || 'Vehicle'} • ${d.vehicleNumber || 'No plate'}) • ${d.isOnline ? 'Online' : 'Offline'}`,
-                    badge: d.isOnline ? 'Online' : 'Offline',
-                  })),
-                ]}
-                leftIcon={<User className="w-3.5 h-3.5 text-primary" />}
-              />
+                onChange={(e) => setSelectedDriverId(e.target.value)}
+              >
+                <option value="">Leave Unassigned (Dispatch Later)</option>
+                {eligibleDrivers.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.driverCode} - {d.fullName} ({d.vehicleType || 'Vehicle'} • {d.vehicleNumber || 'No plate'}) • {d.isOnline ? 'Online' : 'Offline'}
+                  </option>
+                ))}
+              </select>
               {eligibleDrivers.length === 0 && (
                 <span className="text-[10px] text-amber-700 mt-1 block">
                   No drivers currently available for {derivedVehicleType} at this scheduled slot.

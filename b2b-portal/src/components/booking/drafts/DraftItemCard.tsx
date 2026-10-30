@@ -166,7 +166,7 @@ export const DraftItemCard: React.FC<DraftItemCardProps> = ({
         <div className="flex items-center gap-2 min-w-0 text-slate-500 flex-wrap">
           {vehicleLabel ? (
             <span className="inline-flex items-center gap-1 font-medium text-slate-700 truncate max-w-[200px]">
-              <Car size={11} className="shrink-0 text-[#6F2794]" />
+              <Car size={11} className="shrink-0 text-indigo-500" />
               <span className="truncate">{vehicleLabel}</span>
             </span>
           ) : (

@@ -12,6 +12,8 @@ const driver = {
   fullName: 'Driver Name',
   status: 'PENDING_ONBOARDING' as const,
   zone: 'Ernakulam',
+  pincode: '682030',
+  locality: 'Kakkanad',
   vehicleTypes: ['CAR', 'TRAVELLER'] as const,
   fuelTypes: ['ELECTRIC', 'FUEL'] as const,
   gearTypes: ['MANUAL', 'AUTOMATIC'] as const,
@@ -23,16 +25,8 @@ const driver = {
 function makeRepository(documents: any[] = [], status: typeof driver.status | 'PENDING_REVIEW' = 'PENDING_ONBOARDING'): IDriverOnboardingRepository {
   return {
     findDriver: vi.fn().mockResolvedValue({ ...driver, status }),
-    getOperationalDetails: vi.fn().mockResolvedValue({
-      zone: driver.zone,
-      vehicleTypes: [...driver.vehicleTypes],
-      fuelTypes: [...driver.fuelTypes],
-      gearTypes: [...driver.gearTypes],
-    }),
     updateLocation: vi.fn(),
     updateVehicle: vi.fn(),
-    updateOperationalDetails: vi.fn(),
-    patchOperationalDetails: vi.fn(),
     updateBankAccount: vi.fn(),
     findDocuments: vi.fn().mockResolvedValue(documents),
     findDocument: vi.fn().mockImplementation(async (driverId, documentType, side) => driverId === 'driver-1' ? documents.find((document) => document.documentType === documentType && document.side === side) ?? null : null),
@@ -74,56 +68,19 @@ describe('Driver onboarding', () => {
   it('saves location details after vehicle details while onboarding is pending', async () => {
     const repository = makeRepository();
     await new DriverOnboardingService(repository, makeStorage()).updateLocation('driver-1', {
-      zone: 'Ernakulam',
+      zone: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
     });
     expect(repository.updateLocation).toHaveBeenCalledWith('driver-1', {
-      zone: 'Ernakulam',
+      zone: 'Ernakulam', pincode: '682030', locality: 'Kakkanad',
     });
   });
 
-  it('allows location details to be saved even when vehicle details are not yet completed', async () => {
+  it('requires vehicle details before location details can be saved', async () => {
     const repository = makeRepository();
     (repository.findDriver as ReturnType<typeof vi.fn>).mockResolvedValue({ ...driver, vehicleTypes: [] });
-    await new DriverOnboardingService(repository, makeStorage()).updateLocation('driver-1', {
-      zone: 'Ernakulam',
-    });
-    expect(repository.updateLocation).toHaveBeenCalledWith('driver-1', {
-      zone: 'Ernakulam',
-    });
-  });
-
-  it('saves combined operational details (location and vehicle capabilities) in a single call', async () => {
-    const repository = makeRepository();
-    const payload = {
-      zone: 'Ernakulam',
-      vehicleTypes: ['CAR', 'TRAVELLER'] as const,
-      fuelTypes: ['ELECTRIC'] as const,
-      gearTypes: ['AUTOMATIC'] as const,
-    };
-
-    await new DriverOnboardingService(repository, makeStorage()).updateOperationalDetails('driver-1', payload);
-    expect(repository.updateOperationalDetails).toHaveBeenCalledWith('driver-1', payload);
-  });
-
-  it('partially patches operational details fields', async () => {
-    const repository = makeRepository();
-    const patchPayload = {
-      zone: 'Aluva',
-      gearTypes: ['AUTOMATIC'] as const,
-    };
-
-    await new DriverOnboardingService(repository, makeStorage()).patchOperationalDetails('driver-1', patchPayload);
-    expect(repository.patchOperationalDetails).toHaveBeenCalledWith('driver-1', patchPayload);
-  });
-
-  it('retrieves operational details for an onboarding driver', async () => {
-    const repository = makeRepository();
-    const details = await new DriverOnboardingService(repository, makeStorage()).getOperationalDetails('driver-1');
-    expect(repository.getOperationalDetails).toHaveBeenCalledWith('driver-1');
-    expect(details).toEqual(expect.objectContaining({
-      zone: 'Ernakulam',
-      vehicleTypes: ['CAR', 'TRAVELLER'],
-    }));
+    await expect(new DriverOnboardingService(repository, makeStorage()).updateLocation('driver-1', {
+      zone: 'Ernakulam', pincode: '682030',
+    })).rejects.toBeInstanceOf(BadRequestError);
   });
 
   it('saves bank account details after a completed passbook upload', async () => {

@@ -55,28 +55,4 @@ describe('HireD B2B Portal Responsive & Browser Verification Tests', () => {
     const stat = fs.statSync(assetPath);
     assert.ok(stat.size > 10000, 'Asset file size is valid and non-empty');
   });
-
-  it('should verify ratio of stats card text and "Welcome HireD Partner" for screens < 640px', () => {
-    const cssPath = path.join(process.cwd(), 'src/App.css');
-    const cssContent = fs.readFileSync(cssPath, 'utf8');
-
-    assert.ok(
-      cssContent.includes('@media (max-width: 639px)'),
-      'Must contain dedicated media query for screens less than 640px'
-    );
-    assert.ok(
-      cssContent.includes('.badge-title {') &&
-        cssContent.includes('font-size: clamp(10.5px, 2.5vw, 11.5px) !important;'),
-      'Stats card title must be ~11px-11.5px on screens < 640px'
-    );
-    assert.ok(
-      cssContent.includes('.card-title {') &&
-        cssContent.includes('font-size: clamp(20px, 5vw, 23px) !important;'),
-      'Card title must be ~20px-23px on screens < 640px (1:2 ratio ~0.50)'
-    );
-    assert.ok(
-      cssContent.includes('white-space: nowrap !important;'),
-      'Stats card phrases must remain single-line'
-    );
-  });
 });

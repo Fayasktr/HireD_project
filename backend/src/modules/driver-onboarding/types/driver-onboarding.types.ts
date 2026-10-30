@@ -25,6 +25,8 @@ export interface DriverOnboardingRecord {
   fullName: string;
   status: 'PENDING_ONBOARDING' | 'PENDING_REVIEW' | 'ACTIVE' | 'SUSPENDED';
   zone: string | null;
+  pincode: string | null;
+  locality: string | null;
   vehicleTypes: DriverVehicleCapability[];
   fuelTypes: DriverFuelCapability[];
   gearTypes: DriverGearCapability[];
@@ -44,40 +46,17 @@ export type DriverGearCapability = (typeof DRIVER_GEAR_CAPABILITIES)[number];
 
 export interface UpdateDriverLocationDto {
   zone: string;
-  vehicleTypes?: DriverVehicleCapability[];
-  fuelTypes?: DriverFuelCapability[];
-  gearTypes?: DriverGearCapability[];
+  pincode: string;
+  locality?: string;
 }
 
 export interface UpdateDriverVehicleDto {
   vehicleTypes: DriverVehicleCapability[];
   fuelTypes: DriverFuelCapability[];
   gearTypes: DriverGearCapability[];
-  zone?: string;
 }
 
 export type PatchDriverVehicleDto = Partial<UpdateDriverVehicleDto>;
-
-export interface DriverOperationalDetails {
-  zone: string | null;
-  vehicleTypes: DriverVehicleCapability[];
-  fuelTypes: DriverFuelCapability[];
-  gearTypes: DriverGearCapability[];
-}
-
-export interface UpdateDriverOperationalDetailsDto {
-  zone: string;
-  vehicleTypes: DriverVehicleCapability[];
-  fuelTypes: DriverFuelCapability[];
-  gearTypes: DriverGearCapability[];
-}
-
-export interface PatchDriverOperationalDetailsDto {
-  zone?: string;
-  vehicleTypes?: DriverVehicleCapability[];
-  fuelTypes?: DriverFuelCapability[];
-  gearTypes?: DriverGearCapability[];
-}
 
 export type DriverVehicleCapabilities = Pick<DriverOnboardingRecord, 'vehicleTypes' | 'fuelTypes' | 'gearTypes'>;
 
@@ -108,7 +87,7 @@ export interface DriverOnboardingStatus {
   name: string;
   status: DriverOnboardingRecord['status'] | 'REJECTED';
   nextStep: 'LOCATION' | 'VEHICLE' | 'UPLOAD_DOCUMENTS' | 'UNDER_REVIEW' | 'COMPLETE';
-  location: Pick<DriverOnboardingRecord, 'zone'>;
+  location: Pick<DriverOnboardingRecord, 'zone' | 'pincode' | 'locality'>;
   vehicle: DriverVehicleCapabilities;
   documents: Array<{
     id: string | null;

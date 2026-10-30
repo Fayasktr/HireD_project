@@ -48,19 +48,19 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #F3E8FA;
-  color: #6F2794;
+  background: #eef2ff;
+  color: #4f46e5;
   font-size: 11.5px;
   font-weight: 700;
   padding: 3px 10px;
   border-radius: 20px;
-  border: 1px solid rgba(111, 39, 148, 0.2);
+  border: 1px solid #c7d2fe;
 }
 
 .th-journey-dot {
   width: 6px;
   height: 6px;
-  background: #6F2794;
+  background: #4f46e5;
   border-radius: 50%;
 }
 
@@ -103,7 +103,7 @@
   align-items: center;
   gap: 6px;
   padding: 9px 16px;
-  background: linear-gradient(135deg, #6F2794 0%, #5B1F7A 100%);
+  background: #3b82f6;
   border: none;
   border-radius: 10px;
   font-size: 12.5px;
@@ -111,14 +111,13 @@
   color: #ffffff;
   cursor: pointer;
   transition: all 0.15s ease;
-  box-shadow: 0 2px 6px rgba(111, 39, 148, 0.3);
+  box-shadow: 0 2px 6px rgba(59, 130, 246, 0.25);
   white-space: nowrap;
 }
 
 .th-btn-book:hover {
-  background: linear-gradient(135deg, #7E2CA8 0%, #4A1566 100%);
+  background: #2563eb;
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(111, 39, 148, 0.4);
 }
 
 /* ── KPI Cards Grid ─────────────────────────────────────── */
@@ -137,39 +136,6 @@
 @media (max-width: 640px) {
   .th-kpi-grid {
     grid-template-columns: 1fr;
-  }
-
-  .th-title {
-    font-size: 15px !important;
-  }
-
-  .th-subtitle {
-    font-size: 11px !important;
-  }
-
-  .th-kpi-val {
-    font-size: 18px !important;
-  }
-
-  .th-kpi-label {
-    font-size: 10px !important;
-  }
-
-  .th-trip-ref {
-    font-size: 10.5px !important;
-  }
-
-  .th-address-title {
-    font-size: 11.5px !important;
-  }
-
-  .th-detail-value {
-    font-size: 11px !important;
-  }
-
-  .th-view-btn {
-    font-size: 11px !important;
-    padding: 5px 10px !important;
   }
 }
 
@@ -268,9 +234,9 @@
 }
 
 .th-kpi-icon.blue {
-  background: #F3E8FA;
-  color: #6F2794;
-  border: 1px solid rgba(111, 39, 148, 0.2);
+  background: #eff6ff;
+  color: #3b82f6;
+  border: 1px solid #dbeafe;
 }
 
 .th-kpi-icon.green {
@@ -296,11 +262,11 @@
   background: #ffffff;
   border: 1px solid #e8edf5;
   border-radius: 12px;
-  padding: 10px 14px;
+  padding: 10px 16px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: nowrap;
+  gap: 12px;
+  flex-wrap: wrap;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
@@ -309,52 +275,11 @@
   align-items: center;
   gap: 8px;
   flex: 1;
-  min-width: 0;
+  min-width: 260px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   padding: 7px 12px;
-}
-
-.th-filter-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  background-color: #FFFFFF;
-  border: 1.5px solid #E2E8F0;
-  border-radius: 8px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #334155;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.15s ease;
-  flex-shrink: 0;
-}
-
-.th-filter-btn:hover {
-  background-color: #F8FAFC;
-  border-color: #CBD5E1;
-}
-
-.th-filter-btn.active {
-  border-color: #6F2794;
-  background-color: #F3E8FA;
-  color: #6F2794;
-}
-
-.th-filter-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  background-color: #6F2794;
-  color: #FFFFFF;
-  border-radius: 50%;
-  font-size: 10px;
-  font-weight: 700;
 }
 
 .th-search-input {
@@ -434,9 +359,9 @@
 }
 
 .th-view-btn.active {
-  background: #F3E8FA;
-  border-color: #6F2794;
-  color: #6F2794;
+  background: #eff6ff;
+  border-color: #3b82f6;
+  color: #2563eb;
   font-weight: 700;
 }
 
@@ -472,8 +397,8 @@
 }
 
 .th-trip-card.selected {
-  border-color: #6F2794;
-  box-shadow: 0 0 0 2px rgba(111, 39, 148, 0.2);
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
 }
 
 .th-trip-card-inner {
@@ -510,7 +435,7 @@
 .th-trip-ref {
   font-size: 11px;
   font-weight: 800;
-  color: #6F2794;
+  color: #3b82f6;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -740,7 +665,7 @@
 }
 
 .th-metric-pill.distance {
-  color: #6F2794;
+  color: #2563eb;
   font-weight: 700;
 }
 
@@ -785,8 +710,8 @@
   width: 24px;
   height: 24px;
   border-radius: 6px;
-  background: #F3E8FA;
-  color: #6F2794;
+  background: #eff6ff;
+  color: #2563eb;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1036,7 +961,7 @@
   justify-content: center;
   gap: 6px;
   padding: 8px 12px;
-  background: #6F2794;
+  background: #3b82f6;
   border: none;
   border-radius: 8px;
   font-size: 12px;
@@ -1048,7 +973,7 @@
 }
 
 .th-btn-view-report:hover {
-  background: #5B1F7A;
+  background: #2563eb;
 }
 
 .th-btn-repeat {
@@ -1116,8 +1041,8 @@
 }
 
 .th-page-btn.active {
-  background: #6F2794;
-  border-color: #6F2794;
+  background: #3b82f6;
+  border-color: #3b82f6;
   color: #ffffff;
 }
 
@@ -1138,10 +1063,9 @@
   animation: thFadeIn 0.2s ease-out;
 }
 
-.th-drawer-container,
-.th-filter-drawer-panel {
-  width: 42vw;
-  max-width: 45%;
+.th-drawer-container {
+  width: 100%;
+  max-width: 540px;
   height: 100%;
   background: #ffffff;
   box-shadow: -8px 0 36px rgba(15, 23, 42, 0.18);
@@ -1151,47 +1075,14 @@
   animation: thSlideLeft 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@media (max-width: 768px) {
-  .th-drawer-container {
-    width: 85vw !important;
-    max-width: 90% !important;
-  }
-}
-
-@media (max-width: 480px) {
-  .th-drawer-container {
-    width: 92vw !important;
-    max-width: 95% !important;
-  }
-}
-
-@media (max-width: 768px) {
-
-  .th-drawer-container,
-  .th-filter-drawer-panel {
-    width: 58vw !important;
-    max-width: 60% !important;
-  }
-}
-
 @keyframes thFadeIn {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes thSlideLeft {
-  from {
-    transform: translateX(100%);
-  }
-
-  to {
-    transform: translateX(0);
-  }
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
 }
 
 .th-drawer-header {
@@ -1227,9 +1118,9 @@
 .th-ref-badge {
   font-size: 11px;
   font-weight: 800;
-  color: #6F2794;
-  background: #F3E8FA;
-  border: 1px solid rgba(111, 39, 148, 0.2);
+  color: #4f46e5;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
   padding: 1px 7px;
   border-radius: 6px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -1387,7 +1278,7 @@
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #6F2794, #9D4EDD);
+  background: linear-gradient(135deg, #3b82f6, #6366f1);
   color: #ffffff;
   font-size: 13px;
   font-weight: 800;
@@ -1395,7 +1286,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(111, 39, 148, 0.25);
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.25);
 }
 
 .th-driver-info {
@@ -1446,8 +1337,8 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #6F2794;
-  box-shadow: 0 0 0 2px rgba(111, 39, 148, 0.2);
+  background: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
 }
 
 .th-timeline-line {
@@ -1473,7 +1364,7 @@
 
 .th-timeline-time {
   font-weight: 800;
-  color: #6F2794;
+  color: #2563eb;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -1495,8 +1386,8 @@
 
 /* Expenses Total Banner */
 .th-expenses-total-banner {
-  background: #F3E8FA;
-  border: 1px solid rgba(111, 39, 148, 0.2);
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
   border-radius: 10px;
   padding: 10px 14px;
   display: flex;
@@ -1507,13 +1398,13 @@
 .th-exp-banner-label {
   font-size: 12px;
   font-weight: 700;
-  color: #4A1566;
+  color: #1e40af;
 }
 
 .th-exp-banner-val {
   font-size: 16px;
   font-weight: 800;
-  color: #6F2794;
+  color: #1d4ed8;
 }
 
 /* Expenses Table in Drawer */
@@ -1649,9 +1540,9 @@
   gap: 5px;
   font-size: 11px;
   font-weight: 700;
-  color: #6F2794;
-  background: #F3E8FA;
-  border: 1px solid rgba(111, 39, 148, 0.25);
+  color: #2563eb;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
   padding: 5px 10px;
   border-radius: 6px;
   cursor: pointer;
@@ -1659,8 +1550,8 @@
 }
 
 .th-btn-inspect-scan:hover {
-  background: #EAD0F7;
-  border-color: rgba(111, 39, 148, 0.4);
+  background: #dbeafe;
+  border-color: #93c5fd;
 }
 
 .th-receipt-empty-box {
@@ -1745,7 +1636,7 @@
   justify-content: center;
   gap: 6px;
   padding: 10px;
-  background: #6F2794;
+  background: #3b82f6;
   border: none;
   border-radius: 8px;
   font-size: 12px;
@@ -1756,7 +1647,7 @@
 }
 
 .th-btn-download-pdf:hover {
-  background: #5B1F7A;
+  background: #2563eb;
 }
 
 /* ── Empty State Card ────────────────────────────────────── */
@@ -1807,14 +1698,14 @@
   border-radius: 8px;
   font-size: 12.5px;
   font-weight: 600;
-  color: #6F2794;
+  color: #3b82f6;
   cursor: pointer;
   transition: all 0.12s;
 }
 
 .th-empty-reset-btn:hover {
-  background: #F3E8FA;
-  border-color: rgba(111, 39, 148, 0.3);
+  background: #eff6ff;
+  border-color: #93c5fd;
 }
 
 /* ── Itinerary Pass Modal ───────────────────────────────── */

@@ -234,8 +234,7 @@ export class AuthController implements IAuthController {
         return;
       }
       const user = await this.authService.getProfile(userId);
-      const userJson = user.toJSON();
-      sendSuccess(res, { user: userJson, name: userJson.name }, 'Profile retrieved successfully.', 200);
+      sendSuccess(res, { user: user.toJSON() }, 'Profile retrieved successfully.', 200);
     } catch (error) {
       if (next) next(error);
       else sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error', 500);

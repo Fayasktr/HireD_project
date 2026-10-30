@@ -46,6 +46,8 @@ class TripListSections {
             .toList(growable: false);
       case TripFilter.ongoing:
         return open.where((t) => t.isOngoing).toList(growable: false);
+      case TripFilter.completed:
+        return const [];
     }
   }
 

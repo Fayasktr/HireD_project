@@ -1049,85 +1049,6 @@ export interface IAdminOrdersRepository {
   freezeOrderPayroll(orderId: string, input: FreezeOrderPayrollRepoInput): Promise<FreezeOrderPayrollResult>;
   findOrderForSplitPayout(orderId: string): Promise<OrderSplitPayoutDbRecord | null>;
   allocateSplitPayout(orderId: string, input: SplitPayoutRepoInput): Promise<SplitPayoutResponseDto>;
-  createDirectTrip(
-    dto: CreateDirectTripDto,
-    driver: { id: string; fullName: string; phone: string; vehicleNumber?: string | null },
-    dropOtp: string,
-    distanceKm: number,
-    etaMinutes: number
-  ): Promise<DirectTripResponseDto>;
-}
-
-export interface CreateDirectTripDto {
-  clientName: string;
-  contactPersonName: string;
-  contactPersonPhone: string;
-  billingReference?: string | null;
-  pickupAddress: string;
-  pickupLatitude: number;
-  pickupLongitude: number;
-  dropAddress: string;
-  dropLatitude: number;
-  dropLongitude: number;
-  scheduledDatetime: Date;
-  vehicleType?: string;
-  vehicleName?: string | null;
-  vehicleNumber?: string | null;
-  transmission?: string | null;
-  tripAmount: number;
-  driverSplitPercent: number;
-  driverId: string;
-  companyId?: string | null;
-}
-
-export interface DirectTripResponseDto {
-  id: string;
-  code: string;
-  status: 'ASSIGNED';
-  orderId: string | null;
-  orderCode: string | null;
-  company: {
-    id: string | null;
-    name: string;
-    contactPerson: string | null;
-    contactPhone: string | null;
-  };
-  driver: {
-    id: string;
-    name: string;
-    phone: string;
-  };
-  vehicle: {
-    model: string | null;
-    registrationNumber: string | null;
-    transmission: string | null;
-    vehicleNeeded: string;
-  };
-  route: {
-    pickupAddress: string;
-    dropAddress: string;
-    pickupCoordinates: { latitude: number; longitude: number };
-    destinationCoordinates: { latitude: number; longitude: number };
-    distanceKm: number;
-    etaMinutes: number;
-  };
-  timing: {
-    scheduledAt: string;
-    startedAt: string | null;
-    completedAt: string | null;
-  };
-  commercial: {
-    tripAmount: number;
-    driverSplitPercent: number;
-    companySplitPercent: number;
-    driverShareAmount: number;
-    companyShareAmount: number;
-  };
-  dropOtp: string;
-  billingReference: string | null;
-  notes: string | null;
-  createdAt: string;
-  updatedAt: string;
 }
 
 /**
@@ -1324,7 +1245,6 @@ export interface IAdminOrdersService {
   overrideOtpLockout(orderId: string, dto: OverrideOtpLockoutDto, adminId: string): Promise<OverrideOtpLockoutResponseDto>;
   freezeOrderPayroll(orderId: string, dto: FreezeOrderPayrollDto, adminId: string): Promise<FreezeOrderPayrollResponseDto>;
   allocateSplitPayout(orderId: string, dto: SplitPayoutDto, adminId: string): Promise<SplitPayoutResponseDto>;
-  createDirectTrip(dto: CreateDirectTripDto): Promise<DirectTripResponseDto>;
 }
 
 /**
@@ -1340,7 +1260,6 @@ export interface IAdminOrdersController {
   adjustFare(req: Request, res: Response, next: NextFunction): Promise<void>;
   dispatchOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   reassignTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
-  createDirectTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
   getOrderAttemptTree(req: Request, res: Response, next: NextFunction): Promise<void>;
   getRecoveryTree(req: Request, res: Response, next: NextFunction): Promise<void>;
   regenerateOrderOtp(req: Request, res: Response, next: NextFunction): Promise<void>;

@@ -18,8 +18,6 @@ import {
   AdjustedFareResponseDto,
   AdminOrderResponseDto,
   CreateAdminOrderDto,
-  CreateDirectTripDto,
-  DirectTripResponseDto,
   DispatchAdminOrderDto,
   DispatchOrderResponseDto,
   IAdminOrdersRepository,
@@ -60,10 +58,6 @@ import { NotFoundError, BadRequestError } from '../../../shared/errors/app.error
 import { estimateTransit } from '../../../shared/utils/distance.util.js';
 import { emailUtil, IEmailService } from '../../../shared/utils/email.util.js';
 import { logger } from '../../../shared/utils/logger.util.js';
-import {
-  INotificationService,
-  notificationService as defaultNotificationService,
-} from '../../notifications/index.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -110,8 +104,7 @@ function analyticsLabel(date: Date, timeframe: OrderAnalyticsTimeframe): string 
 export class AdminOrdersService implements IAdminOrdersService {
   constructor(
     private readonly repo: IAdminOrdersRepository,
-    private readonly emailService: IEmailService = emailUtil,
-    private readonly notificationService: INotificationService = defaultNotificationService,
+    private readonly emailService: IEmailService = emailUtil
   ) {}
 
   public async getOrderAnalytics(
@@ -763,19 +756,6 @@ export class AdminOrdersService implements IAdminOrdersService {
       }),
     });
 
-    // 7.1 Dispatch non-blocking push notification to assigned driver
-    void this.notificationService.sendToDriver({
-      driverId: driver.id,
-      title: 'New Trip Assigned',
-      body: `You have been assigned trip ${result.trip.code}.`,
-      data: {
-        type: 'TRIP_ASSIGNED',
-        tripId: result.trip.id,
-        tripCode: result.trip.code,
-        orderId: order.id,
-      },
-    });
-
     // 8. Return standardized response DTO
     return {
       orderId: order.id,
@@ -783,96 +763,6 @@ export class AdminOrdersService implements IAdminOrdersService {
       orderStatus: OrderStatus.ASSIGNED,
       trip: result.trip,
     };
-  }
-
-  /**
-   * Directly dispatches a new trip to an active, available driver.
-   * - Enforces candidate driver availability (unavailable dates and 3-hour collision window)
-   * - Computes distance and ETA via estimateTransit
-   * - Generates cryptographically secure 6-digit drop OTP
-   * - Calculates commercial revenue split
-   * - Persists atomically
-   * - Dispatches fail-safe push notification to the assigned driver
-   */
-  public async createDirectTrip(dto: CreateDirectTripDto): Promise<DirectTripResponseDto> {
-    const scheduledAt = dto.scheduledDatetime instanceof Date ? dto.scheduledDatetime : new Date(dto.scheduledDatetime);
-
-    // 1. Validate candidate driver
-    const driver = await this.repo.findDriverForDispatch(dto.driverId);
-    if (!driver || driver.status !== 'ACTIVE') {
-      throw new BadRequestError('Selected driver is not active or not found');
-    }
-
-    // Check availability for the scheduled date (YYYY-MM-DD)
-    const scheduledDateStr = scheduledAt.toISOString().slice(0, 10);
-    const isUnavailable = driver.unavailableDates.some((item) => {
-      const dStr =
-        item.unavailableDate instanceof Date
-          ? item.unavailableDate.toISOString().slice(0, 10)
-          : String(item.unavailableDate).slice(0, 10);
-      return dStr === scheduledDateStr;
-    });
-
-    if (isUnavailable) {
-      throw new BadRequestError('Driver is marked unavailable on the scheduled date');
-    }
-
-    // Check conflict with other active trips within +/- 3 hours
-    const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
-    const scheduledMs = scheduledAt.getTime();
-    const hasConflict = driver.activeTrips.some((trip) => {
-      const tripMs =
-        trip.scheduledAt instanceof Date
-          ? trip.scheduledAt.getTime()
-          : new Date(trip.scheduledAt).getTime();
-      return Math.abs(tripMs - scheduledMs) <= THREE_HOURS_MS;
-    });
-
-    if (hasConflict) {
-      throw new BadRequestError('Driver has a conflicting scheduled trip within the 3-hour window');
-    }
-
-    // 2. Generate cryptographically secure 6-digit drop OTP
-    const dropOtp = crypto.randomInt(100000, 1000000).toString();
-
-    // 3. Compute transit estimation
-    const transit = estimateTransit(
-      { latitude: dto.pickupLatitude, longitude: dto.pickupLongitude },
-      { latitude: dto.dropLatitude, longitude: dto.dropLongitude }
-    );
-
-    // 4. Atomically persist direct trip dispatch
-    const result = await this.repo.createDirectTrip(
-      dto,
-      driver,
-      dropOtp,
-      transit.distanceKm,
-      transit.etaMinutes
-    );
-
-    // 5. Fail-Safe Non-Blocking Push Notification
-    void this.notificationService
-      .sendToDriver({
-        driverId: driver.id,
-        title: 'New Trip Assigned! 🚗',
-        body: `You have been assigned trip ${result.code}.`,
-        data: {
-          type: 'TRIP_ASSIGNED',
-          tripId: result.id,
-          tripCode: result.code,
-          pickupAddress: result.route.pickupAddress,
-          dropAddress: result.route.dropAddress,
-          scheduledAt: result.timing.scheduledAt,
-        },
-      })
-      .catch((err) => {
-        logger.warn(
-          { err, tripId: result.id, driverId: driver.id },
-          'Failed to send push notification for direct trip'
-        );
-      });
-
-    return result;
   }
 
   /**
@@ -966,29 +856,6 @@ export class AdminOrdersService implements IAdminOrdersService {
     const result = await this.repo.reassignTripDriver(trip.id, {
       newDriverId: dto.newDriverId,
       auditNote,
-    });
-
-    // 5.1 Notify new and previous drivers asynchronously (fire-and-forget, non-blocking)
-    void this.notificationService.sendToDriver({
-      driverId: dto.newDriverId,
-      title: 'New Trip Assigned',
-      body: `You have been assigned trip ${result.trip.code}.`,
-      data: {
-        type: 'TRIP_ASSIGNED',
-        tripId: result.trip.id,
-        tripCode: result.trip.code,
-      },
-    });
-
-    void this.notificationService.sendToDriver({
-      driverId: trip.driverId,
-      title: 'Trip Reassigned',
-      body: `Trip ${result.trip.code} has been reassigned.`,
-      data: {
-        type: 'TRIP_REASSIGNED',
-        tripId: result.trip.id,
-        tripCode: result.trip.code,
-      },
     });
 
     // 6. Return response DTO

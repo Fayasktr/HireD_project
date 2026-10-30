@@ -32,7 +32,6 @@ class Trip {
     this.contactCompanyLabel = '',
     this.notes,
     this.routeShortLabel,
-    this.hasCloseSelfie = false,
   });
 
   /// Start is unlocked this long before [scheduledAt] (client-side UX only).
@@ -66,7 +65,6 @@ class Trip {
   final String contactCompanyLabel;
   final String? notes;
   final String? routeShortLabel;
-  final bool hasCloseSelfie;
 
   bool get isAssigned => status == TripStatus.assigned;
   bool get isOngoing => status == TripStatus.ongoing;
@@ -127,7 +125,6 @@ class Trip {
     String? contactCompanyLabel,
     String? notes,
     String? routeShortLabel,
-    bool? hasCloseSelfie,
   }) {
     return Trip(
       id: id,
@@ -156,7 +153,6 @@ class Trip {
       contactCompanyLabel: contactCompanyLabel ?? this.contactCompanyLabel,
       notes: notes ?? this.notes,
       routeShortLabel: routeShortLabel ?? this.routeShortLabel,
-      hasCloseSelfie: hasCloseSelfie ?? this.hasCloseSelfie,
     );
   }
 }

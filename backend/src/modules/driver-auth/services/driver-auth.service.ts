@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { DriverDevicePlatform } from '@prisma/client';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../../shared/errors/app.error.js';
 import { IPasswordHasher, argon2PasswordHasher } from '../../../shared/security/index.js';
 import { DriverRecord, IDriverAuthRepository } from '../repositories/driver-auth.repository.js';
-import { DriverLoginDto, DriverLogoutDto, DriverProfile, DriverRegistrationResult, DriverSessionResult, RefreshDriverTokenDto, RegisterDeviceTokenDto, RegisterDriverDto, ResetDriverPasswordDto, VerifyDriverPasswordResetOtpDto, VerifyOtpDto } from '../types/driver-auth.types.js';
+import { DriverLoginDto, DriverProfile, DriverRegistrationResult, DriverSessionResult, RefreshDriverTokenDto, RegisterDriverDto, ResetDriverPasswordDto, VerifyDriverPasswordResetOtpDto, VerifyOtpDto } from '../types/driver-auth.types.js';
 import { OnboardingTokenIssuer, onboardingTokenService } from '../../driver-onboarding/services/onboarding-token.service.js';
 import { DriverTokenService, driverTokenService } from './driver-token.service.js';
 import { DriverPasswordResetService, IDriverPasswordResetService } from './driver-password-reset.service.js';
@@ -19,8 +18,7 @@ export interface IDriverAuthService {
   register(dto: RegisterDriverDto): Promise<DriverRegistrationResult>;
   login(dto: DriverLoginDto, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult>;
   refresh(dto: RefreshDriverTokenDto, ipAddress?: string, userAgent?: string): Promise<DriverSessionResult>;
-  logout(dto: DriverLogoutDto): Promise<void>;
-  registerDeviceToken(driverId: string, dto: RegisterDeviceTokenDto): Promise<void>;
+  logout(dto: RefreshDriverTokenDto): Promise<void>;
   getProfile(driverId: string): Promise<DriverProfile>;
 }
 
@@ -78,10 +76,6 @@ export class DriverAuthService implements IDriverAuthService {
     // Argon2id protects passwords against modern cracking hardware.
     const passwordHash = await this.passwordHasher.hash(dto.password);
     const driver = await this.repository.createDriver({ ...dto, email, phone, passwordHash, driverCode: `DRV-${randomUUID().slice(0, 8).toUpperCase()}` });
-    if (dto.fcmToken) {
-      const platform = dto.platform?.toUpperCase() === 'IOS' ? DriverDevicePlatform.IOS : DriverDevicePlatform.ANDROID;
-      await this.repository.upsertDriverDevice(driver.id, dto.fcmToken, platform);
-    }
     const refreshToken = await this.sessionIssuer.issueRefreshToken(driver.id);
     return {
       driverId: driver.id,
@@ -96,10 +90,6 @@ export class DriverAuthService implements IDriverAuthService {
     const driver = await this.repository.findByEmail(dto.email.toLowerCase().trim());
     if (!driver || !(await this.passwordHasher.verify(driver.passwordHash, dto.password))) throw new UnauthorizedError('Invalid email or password');
     if (driver.status === 'SUSPENDED') throw new ForbiddenError('Driver account is suspended');
-    if (dto.fcmToken) {
-      const platform = dto.platform?.toUpperCase() === 'IOS' ? DriverDevicePlatform.IOS : DriverDevicePlatform.ANDROID;
-      await this.repository.upsertDriverDevice(driver.id, dto.fcmToken, platform);
-    }
     return this.buildSession(driver, ipAddress, userAgent);
   }
 
@@ -115,16 +105,8 @@ export class DriverAuthService implements IDriverAuthService {
     return this.buildSession({ ...persistedToken.driver, passwordHash: '' }, ipAddress, userAgent);
   }
 
-  async logout(dto: DriverLogoutDto): Promise<void> {
+  async logout(dto: RefreshDriverTokenDto): Promise<void> {
     await this.repository.revokeRefreshToken(this.tokenService.hashRefreshToken(dto.refreshToken));
-    if (dto.fcmToken) {
-      await this.repository.deactivateDriverDevice(dto.fcmToken);
-    }
-  }
-
-  async registerDeviceToken(driverId: string, dto: RegisterDeviceTokenDto): Promise<void> {
-    const platform = dto.platform?.toUpperCase() === 'IOS' ? DriverDevicePlatform.IOS : DriverDevicePlatform.ANDROID;
-    await this.repository.upsertDriverDevice(driverId, dto.fcmToken, platform);
   }
 
   async getProfile(driverId: string): Promise<DriverProfile> {

@@ -1,7 +1,6 @@
-import { Prisma, PrismaClient } from '@prisma/client';
-import { postTripEarning } from '../../financial-ledger/repositories/ledger-posting.repository.js';
+import { PrismaClient } from '@prisma/client';
 import { CreateDriverConcernDto, DriverConcern, DriverConcernReason, RaiseTripConcernDto, TripConcernReason, TripHistoryQuery } from '../types/driver-trips.types.js';
-import { BadRequestError, ConflictError } from '../../../shared/errors/app.error.js';
+import { ConflictError } from '../../../shared/errors/app.error.js';
 
 type DecimalLike = number | string | { toString(): string };
 
@@ -74,14 +73,13 @@ export interface CloseOngoingTripInput {
   tripId: string;
   driverId: string;
   otp: string;
-  confirmZeroExpenses?: boolean;
   selfiePath: string;
   completedAt: Date;
   location?: { latitude: number; longitude: number } | null;
   /** Closure metadata decided by the service layer (not hardcoded in the repo). */
   outcome: 'COMPLETED';
   closedBy: 'DRIVER';
-  payoutStatus: 'CREDITED';
+  payoutStatus: 'NONE';
 }
 
 /** Flat projection used by history mappers (mirrors pre-normalization Trip columns). */
@@ -361,36 +359,9 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
             closeSelfiePath: input.selfiePath,
           },
         },
-        select: { id: true, orderId: true, commercial: true, expenses: { select: { id: true }, take: 1 }, order: { select: { fare: { select: { amount: true } }, company: { select: { driverSplitPercent: true, companySplitPercent: true } } } } },
+        select: { id: true, orderId: true },
       });
       if (!trip) return null;
-      if (!input.confirmZeroExpenses && trip.expenses.length === 0) {
-        throw new BadRequestError('Add trip expenses or confirm there are no expenses before closing the trip');
-      }
-
-      const claimed = await tx.trip.updateMany({
-        where: { id: trip.id, driverId: input.driverId, status: 'ONGOING', execution: { dropOtp: input.otp, closeSelfiePath: input.selfiePath }, ...(!input.confirmZeroExpenses ? { expenses: { some: {} } } : {}) },
-        data: { status: 'CLOSED' },
-      });
-      if (claimed.count !== 1) return null;
-
-      const amount = trip.commercial?.tripAmount ?? trip.order?.fare?.amount;
-      const company = trip.order?.company;
-      if (trip.commercial?.payoutBatchId || (trip.commercial?.payoutStatus && trip.commercial.payoutStatus !== 'NONE')) {
-        throw new ConflictError('Trip payout has already been processed');
-      }
-      const credit = trip.commercial?.walletCreditAmount != null
-        ? new Prisma.Decimal(trip.commercial.walletCreditAmount)
-        : (amount != null && company ? new Prisma.Decimal(amount).mul(company.driverSplitPercent).div(100).toDecimalPlaces(2) : null);
-      const commercial = credit?.greaterThan(0) ? {
-        tripAmount: trip.commercial?.tripAmount ?? amount,
-        driverSplitPercent: trip.commercial?.driverSplitPercent ?? company?.driverSplitPercent,
-        companySplitPercent: trip.commercial?.companySplitPercent ?? company?.companySplitPercent,
-        walletCreditAmount: credit,
-        companyShareAmount: trip.commercial?.companyShareAmount ?? (amount != null ? new Prisma.Decimal(amount).minus(credit) : null),
-        payoutStatus: input.payoutStatus,
-        payoutCreditedAt: input.completedAt,
-      } : { payoutStatus: 'NONE' as const };
 
       const closedTrip = await tx.trip.update({
         where: { id: trip.id },
@@ -428,17 +399,13 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           },
           commercial: {
             upsert: {
-              create: commercial,
-              update: commercial,
+              create: { payoutStatus: input.payoutStatus },
+              update: { payoutStatus: input.payoutStatus },
             },
           },
         },
         include: ACTIVE_TRIP_INCLUDE,
       });
-
-      if (credit?.greaterThan(0)) {
-        await postTripEarning(tx, { id: trip.id, driverId: input.driverId }, credit, input.completedAt);
-      }
 
       if (trip.orderId) {
         await tx.order.update({

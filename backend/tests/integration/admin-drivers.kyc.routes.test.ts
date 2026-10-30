@@ -87,7 +87,7 @@ describe('Admin Drivers KYC Routes Integration Tests (ADM-008)', () => {
 
   beforeEach(() => {
     repository = new InMemoryAdminDriversRepository();
-    const adminDriversModule = createAdminDriversModule(repository, (_req, _res, next) => next());
+    const adminDriversModule = createAdminDriversModule(repository);
     app = createApp({ customAdminDriversModule: adminDriversModule });
   });
 

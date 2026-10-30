@@ -13,7 +13,6 @@ const startTripSchema = z.object({
 }).strict();
 const closeTripSchema = z.object({
   otp: z.string().regex(/^\d{6}$/, 'OTP must be exactly 6 digits'),
-  confirmZeroExpenses: z.boolean().optional(),
   location: coordinatesSchema.nullish(),
 }).strict();
 

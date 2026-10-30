@@ -4,11 +4,9 @@ import 'package:driver_app/core/constants/app_assets.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/concern/presentation/content/concern_strings.dart';
 import 'package:driver_app/features/concern/presentation/widgets/concern_sheet_scaffold.dart';
-import 'package:driver_app/shared/utils/tel_uri.dart';
-import 'package:driver_app/shared/widgets/app_snack_bar.dart';
+import 'package:driver_app/features/concern/presentation/widgets/concern_support_button.dart';
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Outcome shown after a concern submit attempt (success or failure).
 enum ConcernOutcomeKind { success, failure }
@@ -138,8 +136,8 @@ class ConcernSuccessSheet extends StatelessWidget {
               child: Column(
                 children: [
                   SizedBox(
-                    width: 150,
-                    height: 150,
+                    width: 120,
+                    height: 120,
                     child: Lottie.asset(
                       lottieAsset,
                       repeat: false,
@@ -155,28 +153,16 @@ class ConcernSuccessSheet extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppDimensions.space20),
+                  ConcernSupportButton(
+                    phone: supportPhone ?? ConcernStrings.supportPhone,
+                  ),
+                  const SizedBox(height: AppDimensions.space12),
                   SizedBox(
                     width: double.infinity,
                     height: AppDimensions.inputHeight,
                     child: FilledButton(
                       onPressed: () => Navigator.pop(context),
                       child: const Text(ConcernStrings.done),
-                    ),
-                  ),
-                  const SizedBox(height: AppDimensions.space8),
-                  TextButton.icon(
-                    onPressed: () => _dialSupport(context),
-                    icon: const Icon(
-                      Icons.phone_outlined,
-                      size: AppDimensions.iconSm,
-                      color: AppColors.primary,
-                    ),
-                    label: Text(
-                      'Need to resolve it fast? Contact support',
-                      style: AppTextStyles.bodySmall(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
                     ),
                   ),
                 ],
@@ -186,22 +172,5 @@ class ConcernSuccessSheet extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  Future<void> _dialSupport(BuildContext context) async {
-    final phone = supportPhone ?? ConcernStrings.supportPhone;
-    final uri = telUri(phone);
-    if (uri == null) {
-      if (context.mounted) AppSnackBar.error(context, ConcernStrings.dialFailed);
-      return;
-    }
-    try {
-      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!launched && context.mounted) {
-        AppSnackBar.error(context, ConcernStrings.dialFailed);
-      }
-    } catch (_) {
-      if (context.mounted) AppSnackBar.error(context, ConcernStrings.dialFailed);
-    }
   }
 }

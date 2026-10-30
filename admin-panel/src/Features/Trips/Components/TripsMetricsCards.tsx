@@ -47,26 +47,26 @@ export const TripsMetricsCards: React.FC<TripsMetricsCardsProps> = ({
   ]
 
   return (
-    <div className="grid grid-cols-4 gap-2 sm:gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       {cards.map((card) => {
         const Icon = card.icon
         return (
           <div
             key={card.title}
-            className="p-2.5 sm:p-5 rounded-xl sm:rounded-2xl bg-surface border border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1 sm:gap-2 shadow-2xs hover:border-primary/30 transition-all min-w-0"
+            className="p-5 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs hover:border-primary/30 transition-all"
           >
-            <div className="min-w-0 flex-1">
-              <span className="text-[9px] sm:text-[11px] font-semibold text-text-muted uppercase tracking-wider block truncate">
+            <div>
+              <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
                 {card.title}
               </span>
-              <p className="text-base sm:text-2xl font-bold text-text mt-0.5 sm:mt-1">
+              <p className="text-2xl font-bold text-text mt-1">
                 {isLoading ? '...' : card.value}
               </p>
             </div>
             <div
-              className={`w-7 h-7 sm:w-12 sm:h-12 rounded-lg sm:rounded-2xl ${card.bgColor} ${card.borderColor} border flex items-center justify-center shrink-0`}
+              className={`w-12 h-12 rounded-2xl ${card.bgColor} ${card.borderColor} border flex items-center justify-center shrink-0`}
             >
-              <Icon className={`w-3.5 h-3.5 sm:w-6 sm:h-6 ${card.color}`} />
+              <Icon className={`w-6 h-6 ${card.color}`} />
             </div>
           </div>
         )

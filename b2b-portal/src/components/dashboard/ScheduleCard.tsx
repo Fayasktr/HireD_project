@@ -117,8 +117,8 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
       <SectionHeader
         icon={<Calendar size={18} />}
         title="Today's Scheduled Departures"
-        actionLabel={departures.length > 0 ? "View all requests" : undefined}
-        onAction={departures.length > 0 ? () => navigate(ROUTES.MY_REQUESTS) : undefined}
+        actionLabel="View all requests"
+        onAction={() => navigate(ROUTES.MY_REQUESTS)}
       />
 
       {isLoading ? (
@@ -170,9 +170,12 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
       ) : departures.length === 0 ? (
         <div className="card-section-empty">
           <div className="card-section-empty__icon-wrapper">
-            <Calendar size={18} />
+            <Calendar size={22} />
           </div>
           <h4 className="card-section-empty__title">No Scheduled Departures Today</h4>
+          <p className="card-section-empty__desc">
+            Accepted trips scheduled for today will appear here with assigned driver details and route timing.
+          </p>
           <button
             type="button"
             onClick={() => navigate(ROUTES.BOOK_DRIVER)}

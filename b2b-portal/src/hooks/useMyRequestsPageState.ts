@@ -56,7 +56,6 @@ export function useMyRequestsPageState() {
   // Staged & Applied Filter Values:
   // Committed only when the user explicitly clicks "Apply & View"
   const [appliedFilters, setAppliedFilters] = useState<FilterValues>({
-    status: 'ALL',
     vehicleId: '',
     dateFilterMode: 'all',
     customDate: '',
@@ -242,9 +241,6 @@ export function useMyRequestsPageState() {
   };
 
   const handleApplyFilters = (newFilters: FilterValues) => {
-    if (newFilters.status) {
-      setSelectedStatusTab(newFilters.status as RequestStatus);
-    }
     setAppliedFilters(newFilters);
     setCurrentPage(1);
     setIsFilterDrawerOpen(false);
@@ -253,7 +249,6 @@ export function useMyRequestsPageState() {
   const handleResetAllFilters = () => {
     setSelectedStatusTab('ALL');
     setAppliedFilters({
-      status: 'ALL',
       vehicleId: '',
       dateFilterMode: 'all',
       customDate: '',

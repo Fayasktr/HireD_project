@@ -8,15 +8,13 @@
  * ==============================================================================
  */
 
-import { RequestHandler, Router } from 'express';
+import { Router } from 'express';
 import { IAdminOrdersController } from '../types/admin-orders.types.js';
 import {
-  createDirectTripSchema,
   reassignTripSchema,
   tripIdParamSchema,
 } from '../validations/admin-orders.validation.js';
 import {
-  authenticateAdmin,
   validateBody,
   validateParams,
 } from '../middlewares/admin-orders.middleware.js';
@@ -24,15 +22,8 @@ import {
 /**
  * Creates and configures the Express router for Admin Trips
  */
-export function createAdminTripsRouter(controller: IAdminOrdersController, authMiddleware: RequestHandler = authenticateAdmin()): Router {
+export function createAdminTripsRouter(controller: IAdminOrdersController): Router {
   const router = Router();
-  router.use(authMiddleware);
-
-  router.post(
-    '/',
-    validateBody(createDirectTripSchema),
-    (req, res, next) => controller.createDirectTrip(req, res, next)
-  );
 
   router.post(
     '/:id/reassign',

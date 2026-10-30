@@ -56,6 +56,9 @@ export const VehicleTierSelectionSection: React.FC<VehicleTierSelectionSectionPr
           <h2 id="section-vehicle-tier-title" className="booking-section-title">
             4. Company Vehicle Details &amp; Driver Allocation
           </h2>
+          <p className="booking-section-hint mt-2">
+            Specify your company vehicle specifications so our operations desk can allocate a vetted driver certified for your transmission and powertrain.
+          </p>
         </div>
       </div>
 
@@ -65,6 +68,9 @@ export const VehicleTierSelectionSection: React.FC<VehicleTierSelectionSectionPr
           <label className="form-field-label">
             <span>SELECT VEHICLE CATEGORY / BODY TYPE</span>
           </label>
+          <span className="text-[11.5px] text-slate-500 font-medium">
+            Determines driver license class &amp; handling skill
+          </span>
         </div>
 
         <div className="client-vehicle-grid" role="radiogroup" aria-label="Vehicle Category Selection">
@@ -111,6 +117,9 @@ export const VehicleTierSelectionSection: React.FC<VehicleTierSelectionSectionPr
           <label className="vehicle-spec-subpanel-title">
             TRANSMISSION TYPE (GEAR SYSTEM)
           </label>
+          <p className="vehicle-spec-subpanel-desc">
+            Crucial for driver assignment: allocates a driver certified for manual gear shifting or automatic gearless drive.
+          </p>
         </div>
 
         <div className="transmission-grid" role="radiogroup" aria-label="Transmission Type Selection">
@@ -168,6 +177,9 @@ export const VehicleTierSelectionSection: React.FC<VehicleTierSelectionSectionPr
           <label className="vehicle-spec-subpanel-title">
             VEHICLE POWERTRAIN (ELECTRIC OR NON-ELECTRIC)
           </label>
+          <p className="vehicle-spec-subpanel-desc">
+            Crucial for driver assignment: allocates a driver certified for EV regenerative braking &amp; charging, or standard combustion fuel engines.
+          </p>
         </div>
 
         <div className="transmission-grid" role="radiogroup" aria-label="Powertrain Selection">

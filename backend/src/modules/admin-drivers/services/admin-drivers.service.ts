@@ -68,18 +68,13 @@ import {
   BadRequestError,
 } from '../../../shared/errors/app.error.js';
 import { logger } from '../../../shared/utils/logger.util.js';
-import {
-  INotificationService,
-  notificationService as defaultNotificationService,
-} from '../../notifications/index.js';
 
 export class AdminDriversService implements IAdminDriversService {
   private readonly storage: DriverDocumentStorage;
 
   constructor(
     private readonly repository: IAdminDriversRepository,
-    storage?: DriverDocumentStorage,
-    private readonly notificationService: INotificationService = defaultNotificationService
+    storage?: DriverDocumentStorage
   ) {
     try {
       this.storage = storage ?? new S3DriverDocumentStorage();
@@ -409,32 +404,6 @@ export class AdminDriversService implements IAdminDriversService {
       'Driver KYC document reviewed by admin'
     );
 
-    if (newStatus === DriverDocumentStatus.REJECTED) {
-      void this.notificationService.sendToDriver({
-        driverId,
-        title: 'Document Needs Correction',
-        body: `Your ${documentType} document was rejected: ${rejectionReason ?? 'Please check the app and re-upload.'}`,
-        data: {
-          type: 'DOCUMENT_REJECTED',
-          documentType,
-          side: side ?? 'SINGLE',
-          reason: rejectionReason ?? '',
-        },
-      });
-    }
-
-    if (shouldPromoteDriver) {
-      void this.notificationService.sendToDriver({
-        driverId,
-        title: 'Account Approved! 🎉',
-        body: 'Congratulations! All your KYC documents have been verified. Your account is now active.',
-        data: {
-          type: 'ACCOUNT_ACTIVATED',
-          status: 'ACTIVE',
-        },
-      });
-    }
-
     return {
       document: updatedDoc.toJSON(),
       driverStatus: updatedDriverStatus ?? driver.status,
@@ -634,17 +603,6 @@ export class AdminDriversService implements IAdminDriversService {
     const inspection = await this.getOnboardingDocuments(driverId);
     if (!inspection.bankDocument) throw new NotFoundError('Bank document', driverId);
     logger.info({ audit: true, event: 'DRIVER_BANK_DOCUMENT_REVIEW', driverId, status: dto.status }, 'Driver bank document reviewed');
-    if (dto.status === 'REJECTED') {
-      void this.notificationService.sendToDriver({
-        driverId,
-        title: 'Bank Document Rejected',
-        body: `Your bank passbook/document was rejected: ${dto.rejectionReason ?? 'Please check feedback and re-upload.'}`,
-        data: {
-          type: 'BANK_DOCUMENT_REJECTED',
-          reason: dto.rejectionReason ?? '',
-        },
-      });
-    }
     return inspection.bankDocument;
   }
 
@@ -713,28 +671,6 @@ export class AdminDriversService implements IAdminDriversService {
       },
       message
     );
-
-    if (result.activated) {
-      void this.notificationService.sendToDriver({
-        driverId,
-        title: 'Account Approved! 🎉',
-        body: 'Congratulations! All your KYC documents have been verified. Your account is now active.',
-        data: {
-          type: 'ACCOUNT_ACTIVATED',
-          status: 'ACTIVE',
-        },
-      });
-    } else if (result.rejectedSlotsCount > 0) {
-      void this.notificationService.sendToDriver({
-        driverId,
-        title: 'Documents Need Correction',
-        body: `${result.rejectedSlotsCount} document(s) were marked for correction. Please review and re-upload in the app.`,
-        data: {
-          type: 'DOCUMENTS_REJECTED',
-          rejectedSlotsCount: String(result.rejectedSlotsCount),
-        },
-      });
-    }
 
     return {
       driver: onboarding.driver,
@@ -839,29 +775,6 @@ export class AdminDriversService implements IAdminDriversService {
       'Driver account status transitioned by administrator'
     );
 
-    if (dto.status === DriverStatus.ACTIVE) {
-      void this.notificationService.sendToDriver({
-        driverId,
-        title: 'Account Activated! 🎉',
-        body: 'Your driver account has been activated. You are now eligible to receive trip assignments.',
-        data: {
-          type: 'ACCOUNT_ACTIVATED',
-          status: 'ACTIVE',
-        },
-      });
-    } else if (dto.status === DriverStatus.SUSPENDED) {
-      void this.notificationService.sendToDriver({
-        driverId,
-        title: 'Account Suspended',
-        body: `Your driver account has been suspended: ${dto.reason ?? 'Please contact admin support.'}`,
-        data: {
-          type: 'ACCOUNT_SUSPENDED',
-          status: 'SUSPENDED',
-          reason: dto.reason ?? '',
-        },
-      });
-    }
-
     return {
       driver: result.driver.toJSON(),
       previousStatus: result.previousStatus,
@@ -941,17 +854,6 @@ export class AdminDriversService implements IAdminDriversService {
       'Driver account suspended by administrator'
     );
 
-    void this.notificationService.sendToDriver({
-      driverId,
-      title: 'Account Suspended',
-      body: `Your driver account has been suspended: ${dto.reason}. Contact support if you need assistance.`,
-      data: {
-        type: 'ACCOUNT_SUSPENDED',
-        status: 'SUSPENDED',
-        reason: dto.reason,
-      },
-    });
-
     return {
       driver: result.driver.toJSON(),
       previousStatus: result.previousStatus,
@@ -1018,16 +920,6 @@ export class AdminDriversService implements IAdminDriversService {
       },
       'Driver account activated by administrator'
     );
-
-    void this.notificationService.sendToDriver({
-      driverId,
-      title: 'Account Activated! 🎉',
-      body: 'Your driver account is active. You can now go online to receive trips.',
-      data: {
-        type: 'ACCOUNT_ACTIVATED',
-        status: 'ACTIVE',
-      },
-    });
 
     return {
       driver: result.driver.toJSON(),
@@ -1463,19 +1355,6 @@ export class AdminDriversService implements IAdminDriversService {
       },
       'Driver bank details verification reviewed by administrator'
     );
-
-    if (updated.verificationStatus === 'REJECTED') {
-      void this.notificationService.sendToDriver({
-        driverId,
-        title: 'Bank Account Rejected',
-        body: `Your bank account verification was rejected: ${updated.rejectionReason ?? 'Please update your bank details.'}`,
-        data: {
-          type: 'BANK_REJECTED',
-          reason: updated.rejectionReason ?? '',
-          rejectedFields: (updated.rejectedFields ?? []).join(','),
-        },
-      });
-    }
 
     return this.toAdminBankDetailsDto(driver, updated);
   }

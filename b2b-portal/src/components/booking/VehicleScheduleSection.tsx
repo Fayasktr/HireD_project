@@ -112,7 +112,7 @@ export const VehicleScheduleSection: React.FC<VehicleScheduleSectionProps> = ({
             <button
               type="button"
               onClick={refetch}
-              className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#6F2794] hover:text-[#5B1F7A]"
+              className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700"
             >
               <RotateCw size={11} /> Try again
             </button>

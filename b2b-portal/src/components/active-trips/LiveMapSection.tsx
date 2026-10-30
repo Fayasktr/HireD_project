@@ -74,7 +74,7 @@ export const LiveMapSection: React.FC<LiveMapSectionProps> = ({
       <div className="live-map-header">
         <div className="live-map-title-row">
           <div className="live-map-title">
-            <MapPin size={16} color="#6F2794" />
+            <MapPin size={16} color="#3B50F0" />
             <span>Live Driver Locations</span>
           </div>
           <span className="live-updates-tag" style={{ padding: '3px 10px', fontSize: 11 }}>
@@ -146,7 +146,7 @@ export const LiveMapSection: React.FC<LiveMapSectionProps> = ({
           {/* Polyline Route */}
           <Polyline
             positions={routePositions}
-            pathOptions={{ color: '#6F2794', weight: 5, opacity: 0.85 }}
+            pathOptions={{ color: '#3B50F0', weight: 5, opacity: 0.85 }}
           />
 
           {/* Pickup Location Circle */}
@@ -181,7 +181,7 @@ export const LiveMapSection: React.FC<LiveMapSectionProps> = ({
                 <span style={{ color: '#475569', display: 'block' }}>
                   {selectedTrip.vehicle.model}
                 </span>
-                <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#6F2794' }}>
+                <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#3B50F0' }}>
                   {selectedTrip.vehicle.licensePlate}
                 </span>
               </div>
@@ -213,7 +213,7 @@ export const LiveMapSection: React.FC<LiveMapSectionProps> = ({
             pointerEvents: 'none',
           }}
         >
-          <MapPin size={14} color="#6F2794" />
+          <MapPin size={14} color="#3B50F0" />
           <span>{selectedTrip.destination.title}</span>
         </div>
       </div>

@@ -1,8 +1,7 @@
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
-import { useAuthStore, getAuthEpoch, type CompanyUser } from '../store/useAuthStore';
+import { useAuthStore, type CompanyUser } from '../store/useAuthStore';
+import { toast } from '../store/useToastStore';
 import { tokenStorage } from './tokenStorage';
-import { triggerSessionExpiration } from './sessionExpirationManager';
-import { AppApiError } from './api/errors';
 
 export interface LoginCredentials {
   email: string;
@@ -86,6 +85,8 @@ export interface CompanyProfileResponse {
   data: CompanyProfile;
   error?: ApiErrorPayload;
 }
+
+import { AppApiError } from './api/errors';
 
 export class AuthApiError extends AppApiError {
   constructor(
@@ -178,10 +179,9 @@ export async function loginCompanyApi(
     const token =
       data.accessToken ||
       data.data?.accessToken;
-    const expiresIn = data.data?.expiresIn;
 
     if (token && typeof token === 'string' && !data.data?.requiresPasswordChange) {
-      tokenStorage.setAccessToken(token, expiresIn);
+      tokenStorage.setAccessToken(token);
     }
 
     return data;
@@ -192,9 +192,7 @@ export async function loginCompanyApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or devtunnel connection.',
-        0,
-        'NETWORK_ERROR'
+        'Unable to reach authentication server. Please check your network or devtunnel connection.'
       );
     }
 
@@ -250,7 +248,7 @@ export async function setupPasswordApi(
 
     // Persist permanent access token upon activation
     if (data.data?.accessToken) {
-      tokenStorage.setAccessToken(data.data.accessToken, data.data.expiresIn);
+      tokenStorage.setAccessToken(data.data.accessToken);
     }
 
     return data;
@@ -261,9 +259,7 @@ export async function setupPasswordApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or devtunnel connection.',
-        0,
-        'NETWORK_ERROR'
+        'Unable to reach authentication server. Please check your network or devtunnel connection.'
       );
     }
 
@@ -273,13 +269,34 @@ export async function setupPasswordApi(
   }
 }
 
-export const DEFAULT_SESSION_EXPIRED_MESSAGE = 'Your session has expired. Please sign in again.';
+let lastSessionExpiredWarning = 0;
+
+export const DEFAULT_SESSION_EXPIRED_MESSAGE = 'Session expired. Please log in again.';
 
 /**
- * Triggers session expiration alert and countdown.
+ * Warns the user when an active session has expired or failed,
+ * clears local auth credentials, and prompts the user to log in again.
  */
-export function notifySessionExpired(_message: string = DEFAULT_SESSION_EXPIRED_MESSAGE): void {
-  triggerSessionExpiration({ durationMs: 2000 });
+export function notifySessionExpired(message: string = DEFAULT_SESSION_EXPIRED_MESSAGE): void {
+  const isAuth = useAuthStore.getState().isAuthenticated || Boolean(tokenStorage.getAccessToken());
+  if (!isAuth) {
+    return;
+  }
+
+  const now = Date.now();
+  // Throttle warning toasts to at most once every 3.5 seconds to prevent spam
+  if (now - lastSessionExpiredWarning < 3500) {
+    return;
+  }
+  lastSessionExpiredWarning = now;
+
+  toast.warning(message, 'Session Expired', 6000);
+
+  try {
+    useAuthStore.getState().logout();
+  } catch (err) {
+    console.error('[AuthService] Error clearing auth session:', err);
+  }
 }
 
 export interface RefreshTokenApiResponse {
@@ -295,71 +312,16 @@ export interface RefreshTokenApiResponse {
 
 let activeRefreshTokenPromise: Promise<string> | null = null;
 
-async function doSilentRefresh(): Promise<string> {
-  const currentEpoch = getAuthEpoch();
-  console.log('[API Service] POST request to refresh endpoint:', API_ENDPOINTS.AUTH.REFRESH);
-
-  const response = await fetch(API_ENDPOINTS.AUTH.REFRESH, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    credentials: 'include',
-  });
-
-  const contentType = response.headers.get('content-type') || '';
-  const isJson = contentType.includes('application/json');
-  const data: RefreshTokenApiResponse = isJson
-    ? await response.json().catch(() => ({}))
-    : await response.text().then((text) => ({ message: text } as RefreshTokenApiResponse));
-
-  if (!response.ok || data.success === false) {
-    console.warn('[API Service] Refresh token failed (HTTP ' + response.status + '):', data);
-    const status = response.status;
-    const isDefinitiveFailure = status === 401 || status === 403;
-    if (isDefinitiveFailure) {
-      triggerSessionExpiration();
-    }
-    throw new AuthApiError(
-      data?.error?.message || data?.message || 'Session expired. Please log in again.',
-      response.status,
-      data?.error?.code || 'UNAUTHORIZED'
-    );
-  }
-
-  const newAccessToken = data.data?.accessToken;
-  const expiresIn = data.data?.expiresIn || 900;
-
-  if (!newAccessToken || typeof newAccessToken !== 'string') {
-    throw new AuthApiError('Malformed refresh response: missing accessToken', 500);
-  }
-
-  if (getAuthEpoch() !== currentEpoch) {
-    throw new Error('Session invalidated by logout during refresh');
-  }
-
-  tokenStorage.setAccessToken(newAccessToken, expiresIn);
-  useAuthStore.getState().setAccessToken(newAccessToken, expiresIn);
-
-  return newAccessToken;
-}
-
-async function performRefreshWithLock(): Promise<string> {
-  if (typeof navigator !== 'undefined' && 'locks' in navigator && navigator.locks?.request) {
-    return navigator.locks.request('hired_company_refresh_lock', async () => {
-      return doSilentRefresh();
-    });
-  }
-  return doSilentRefresh();
-}
-
 /**
  * Rotates the company session access token via POST /api/v1/company/auth/refresh.
  *
  * Backend reads the 'hired_company_refresh' HttpOnly cookie.
  * On success, backend sets a rotated refresh cookie and returns { accessToken, expiresIn: 900 }.
- * Coordinated via Web Locks API ('hired_company_refresh_lock') and single-flight promise.
+ *
+ * Replay protection:
+ * If a prior refresh cookie is replayed, the backend revokes active sessions.
+ * To avoid race conditions and replay rejections from multiple concurrent requests,
+ * all concurrent refresh calls share a single in-flight promise (mutex lock).
  */
 export async function refreshAccessTokenApi(): Promise<string> {
   if (activeRefreshTokenPromise) {
@@ -368,7 +330,42 @@ export async function refreshAccessTokenApi(): Promise<string> {
 
   activeRefreshTokenPromise = (async () => {
     try {
-      return await performRefreshWithLock();
+      console.log('[API Service] POST request to refresh endpoint:', API_ENDPOINTS.AUTH.REFRESH);
+
+      const response = await fetch(API_ENDPOINTS.AUTH.REFRESH, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        credentials: 'include',
+      });
+
+      const contentType = response.headers.get('content-type') || '';
+      const isJson = contentType.includes('application/json');
+      const data: RefreshTokenApiResponse = isJson
+        ? await response.json().catch(() => ({}))
+        : await response.text().then((text) => ({ message: text } as RefreshTokenApiResponse));
+
+      if (!response.ok || data.success === false) {
+        console.warn('[API Service] Refresh token failed (HTTP ' + response.status + '):', data);
+        notifySessionExpired();
+        throw new AuthApiError(
+          data?.error?.message || data?.message || 'Session expired. Please log in again.',
+          response.status,
+          data?.error?.code || 'UNAUTHORIZED'
+        );
+      }
+
+      const newAccessToken = data.data?.accessToken;
+      if (!newAccessToken || typeof newAccessToken !== 'string') {
+        throw new AuthApiError('Malformed refresh response: missing accessToken', 500);
+      }
+
+      tokenStorage.setAccessToken(newAccessToken);
+      useAuthStore.getState().setAccessToken(newAccessToken);
+
+      return newAccessToken;
     } finally {
       activeRefreshTokenPromise = null;
     }
@@ -382,10 +379,11 @@ export async function refreshAccessTokenApi(): Promise<string> {
  * Method: POST /api/v1/company/auth/logout
  *
  * Instructs backend to revoke refresh token and clear the hired_company_refresh cookie,
- * then purges local client state. Uses HttpOnly cookie directly without sending refreshToken in body.
+ * then purges local client state.
  */
 export async function logoutCompanyApi(): Promise<void> {
   const activeToken = tokenStorage.getAccessToken();
+  const refreshToken = tokenStorage.getRefreshToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -400,6 +398,9 @@ export async function logoutCompanyApi(): Promise<void> {
       method: 'POST',
       headers,
       credentials: 'include',
+      body: JSON.stringify({
+        refreshToken: refreshToken || undefined,
+      }),
     });
 
     if (!response.ok) {
@@ -418,53 +419,72 @@ export async function logoutCompanyApi(): Promise<void> {
  * URL: /api/v1/company/auth/me
  * Header: Authorization: Bearer <accessToken>
  *
- * Does NOT treat network drops as session expiration.
+ * If this endpoint returns 401 or token is expired, attempts refreshAccessTokenApi()
+ * before failing. If refresh fails, warns user ("Session expired. Please log in again.")
+ * and resets the session.
  */
 export async function getCompanyProfileApi(
   accessToken: string
 ): Promise<CompanyProfileResponse> {
-  if (!accessToken || !accessToken.trim()) {
-    throw new AuthApiError('Access token is required', 401, 'UNAUTHORIZED');
-  }
-
   console.log('[API Service] GET request to profile endpoint:', API_ENDPOINTS.AUTH.ME);
 
+  let activeToken = accessToken;
+  if (!activeToken || !activeToken.trim() || tokenStorage.isAccessTokenExpired()) {
+    try {
+      activeToken = await refreshAccessTokenApi();
+    } catch {
+      notifySessionExpired();
+      throw new AuthApiError(DEFAULT_SESSION_EXPIRED_MESSAGE, 401, 'UNAUTHORIZED');
+    }
+  }
+
   try {
-    const response = await fetch(API_ENDPOINTS.AUTH.ME, {
+    let response = await fetch(API_ENDPOINTS.AUTH.ME, {
       method: 'GET',
       headers: {
         Accept: 'application/json',
-        Authorization: `Bearer ${accessToken.trim()}`,
+        Authorization: `Bearer ${activeToken.trim()}`,
       },
       credentials: 'include',
     });
+
+    if (response.status === 401) {
+      try {
+        const refreshedToken = await refreshAccessTokenApi();
+        activeToken = refreshedToken;
+        response = await fetch(API_ENDPOINTS.AUTH.ME, {
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${activeToken.trim()}`,
+          },
+          credentials: 'include',
+        });
+      } catch {
+        // Fall through to error handler
+      }
+    }
 
     const contentType = response.headers.get('content-type') || '';
     const isJson = contentType.includes('application/json');
     const data: CompanyProfileResponse = isJson
       ? await response.json().catch(() => ({}))
-      : await response.text().then((text) => ({ message: text } as CompanyProfileResponse));
+      : await response.text().then((text) => ({ message: text }));
 
     if (!response.ok || data.success === false) {
-      handleApiError(data, response.status, 'Failed to fetch company profile.');
+      notifySessionExpired();
+      handleApiError(data, response.status, DEFAULT_SESSION_EXPIRED_MESSAGE);
     }
 
     return data;
   } catch (error) {
+    notifySessionExpired();
     if (error instanceof AuthApiError) {
       throw error;
     }
 
-    if (error instanceof TypeError && error.message.includes('fetch')) {
-      throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network connection.',
-        0,
-        'NETWORK_ERROR'
-      );
-    }
-
     throw new AuthApiError(
-      (error as Error).message || 'An unexpected error occurred while retrieving profile.'
+      (error as Error).message || DEFAULT_SESSION_EXPIRED_MESSAGE
     );
   }
 }
@@ -496,6 +516,7 @@ export async function requestForgotPasswordApi(
     clientTimestamp: payload.clientTimestamp || new Date().toISOString(),
   };
 
+  // Honeypot field: must be submitted empty or with bot input
   if (payload._hp_company_url !== undefined) {
     bodyPayload._hp_company_url = payload._hp_company_url;
   }
@@ -528,9 +549,7 @@ export async function requestForgotPasswordApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or server connection.',
-        0,
-        'NETWORK_ERROR'
+        'Unable to reach authentication server. Please check your network or server connection.'
       );
     }
 
@@ -544,6 +563,7 @@ export async function requestForgotPasswordApi(
  * Step B: Verify Password Reset Token
  * Method: POST
  * URL: /api/v1/company/auth/verify-reset-token
+ * Note: Never log raw tokens in logs or console
  */
 export interface VerifyResetTokenPayload {
   token: string;
@@ -582,6 +602,9 @@ export async function verifyResetTokenApi(
       ? await response.json().catch(() => ({}))
       : await response.text().then((text) => ({ message: text }));
 
+
+    // Both valid and invalid tokens return HTTP 200 with data.valid
+    // HTTP non-200 indicates malformed tokens, network, or server failures
     if (!response.ok) {
       handleApiError(data, response.status, 'Invalid or expired password reset link.');
     }
@@ -594,9 +617,7 @@ export async function verifyResetTokenApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or server connection.',
-        0,
-        'NETWORK_ERROR'
+        'Unable to reach authentication server. Please check your network or server connection.'
       );
     }
 
@@ -610,6 +631,7 @@ export async function verifyResetTokenApi(
  * Step C: Execute Password Reset & Revoke Active Sessions
  * Method: POST
  * URL: /api/v1/company/auth/reset-password
+ * Note: Never log passwords or raw tokens
  */
 export interface ResetPasswordPayload {
   token: string;
@@ -653,6 +675,7 @@ export async function resetPasswordApi(
       handleApiError(data, response.status, 'Failed to reset password. Please check the requirements.');
     }
 
+    // Clear stale session tokens from storage upon global session revocation
     tokenStorage.clearAll();
 
     return data;
@@ -663,9 +686,7 @@ export async function resetPasswordApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or server connection.',
-        0,
-        'NETWORK_ERROR'
+        'Unable to reach authentication server. Please check your network or server connection.'
       );
     }
 
@@ -674,3 +695,5 @@ export async function resetPasswordApi(
     );
   }
 }
+
+

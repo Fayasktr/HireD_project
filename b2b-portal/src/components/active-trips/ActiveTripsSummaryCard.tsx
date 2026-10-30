@@ -19,7 +19,7 @@ export const ActiveTripsSummaryCard: React.FC<SummaryCardProps> = ({ metrics }) 
       {/* Header */}
       <div className="summary-card-header">
         <div className="summary-card-title">
-          <Calendar size={17} color="#6F2794" />
+          <Calendar size={17} color="#3B50F0" />
           <span>Active Trips Summary</span>
         </div>
 
@@ -50,7 +50,7 @@ export const ActiveTripsSummaryCard: React.FC<SummaryCardProps> = ({ metrics }) 
 
         {/* Metric 2: Avg. ETA */}
         <div className="summary-metric-box">
-          <div className="metric-icon-box" style={{ backgroundColor: '#F3E8FA', color: '#6F2794' }}>
+          <div className="metric-icon-box" style={{ backgroundColor: '#EFF6FF', color: '#3B50F0' }}>
             <Clock size={18} />
           </div>
           <div>

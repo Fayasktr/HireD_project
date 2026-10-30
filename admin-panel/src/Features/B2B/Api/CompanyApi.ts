@@ -261,8 +261,8 @@ export const companyApi = {
     try {
       const backendPayload = {
         isActive: payload.status === 'ACTIVE',
+        reason: payload.reason,
         status: payload.status,
-        ...(payload.reason ? { reason: payload.reason } : {}),
       }
       const res = await httpClient.patch(COMPANY_ENDPOINTS.STATUS(id), backendPayload)
       const rawData = res.data?.data?.company || res.data?.data || res.data

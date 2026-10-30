@@ -1,7 +1,6 @@
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
 import { STATEMENT_ENDPOINTS } from './Endpoints'
-import { REFERENCE_STATEMENTS } from './ReferenceStatements'
 import type {
   Statement,
   StatementLineItem,
@@ -102,11 +101,6 @@ export const statementApi = {
       const res = await httpClient.get(STATEMENT_ENDPOINTS.STATEMENTS, { params: queryParams })
       const data = res.data?.data || res.data
       let list: Statement[] = data?.statements || data?.items || (Array.isArray(data) ? data : [])
-
-      // If backend has no statements generated yet for the current company/filter, provide REFERENCE_STATEMENTS
-      if (!list || list.length === 0) {
-        list = [...REFERENCE_STATEMENTS]
-      }
 
       // Client-side refinement for tabs that share backend status
       if (params?.status === 'REJECTED') {

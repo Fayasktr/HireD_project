@@ -225,7 +225,6 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
     required String otp,
     required DateTime timestamp,
     TripLocation? location,
-    bool confirmZeroExpenses = false,
   }) async {
     _ensureNetwork();
     final index = _indexOf(tripId);

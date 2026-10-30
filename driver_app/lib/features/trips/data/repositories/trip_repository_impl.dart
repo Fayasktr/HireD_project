@@ -137,7 +137,6 @@ class TripRepositoryImpl implements TripRepository {
     required String otp,
     required DateTime timestamp,
     TripLocation? location,
-    bool confirmZeroExpenses = false,
   }) {
     return _guard(
       () => _remote.verifyTripOtp(
@@ -145,7 +144,6 @@ class TripRepositoryImpl implements TripRepository {
         otp: otp,
         timestamp: timestamp,
         location: location,
-        confirmZeroExpenses: confirmZeroExpenses,
       ),
     );
   }

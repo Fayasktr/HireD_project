@@ -68,16 +68,16 @@ export function createAdminOrdersRouter(
     (req, res, next) => controller.getOrderAnalytics(req, res, next)
   );
 
-  router.use(adminAuth);
-
   router.get(
     '/:id/attempts',
+    adminAuth,
     validateParams(orderIdParamSchema),
     (req, res, next) => controller.getOrderAttemptTree(req, res, next)
   );
 
   router.get(
     '/:id/recovery-tree',
+    adminAuth,
     validateParams(orderIdParamSchema),
     (req, res, next) => controller.getRecoveryTree(req, res, next)
   );
@@ -132,6 +132,7 @@ export function createAdminOrdersRouter(
   
   router.post(
     '/:id/otp/regenerate',
+    adminAuth,
     validateParams(orderIdParamSchema),
     validateBody(regenerateOrderOtpSchema),
     (req, res, next) => controller.regenerateOrderOtp(req, res, next)
@@ -140,6 +141,7 @@ export function createAdminOrdersRouter(
   
   router.post(
     '/:id/otp/override-lockout',
+    adminAuth,
     validateParams(orderIdParamSchema),
     validateBody(overrideOtpLockoutSchema),
     (req, res, next) => controller.overrideOtpLockout(req, res, next)
@@ -147,6 +149,7 @@ export function createAdminOrdersRouter(
 
   router.post(
     '/:id/payroll-freeze',
+    adminAuth,
     validateParams(orderIdParamSchema),
     validateBody(freezeOrderPayrollSchema),
     (req, res, next) => controller.freezeOrderPayroll(req, res, next)
@@ -154,6 +157,7 @@ export function createAdminOrdersRouter(
 
   router.post(
     '/:id/split-payout',
+    adminAuth,
     validateParams(orderIdParamSchema),
     validateBody(splitPayoutSchema),
     (req, res, next) => controller.allocateSplitPayout(req, res, next)

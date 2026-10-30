@@ -19,7 +19,6 @@ class TripDetailsBottomBar extends StatelessWidget {
     required this.canCloseTrip,
     required this.expensesReady,
     required this.expensesTotal,
-    this.hasCloseSelfie = false,
     this.onStartTrip,
     this.onAddExpense,
     this.onCloseTrip,
@@ -29,7 +28,6 @@ class TripDetailsBottomBar extends StatelessWidget {
   final bool canCloseTrip;
   final bool expensesReady;
   final double expensesTotal;
-  final bool hasCloseSelfie;
   final VoidCallback? onStartTrip;
   final VoidCallback? onAddExpense;
   final VoidCallback? onCloseTrip;
@@ -45,7 +43,7 @@ class TripDetailsBottomBar extends StatelessWidget {
     if (trip.status == TripStatus.assigned) {
       return trip.startLocked ? 'locked' : 'start';
     }
-    return '${trip.status.name}-$hasCloseSelfie';
+    return trip.status.name;
   }
 
   Widget? _buildActions() {
@@ -76,7 +74,6 @@ class TripDetailsBottomBar extends StatelessWidget {
               enabled: canCloseTrip,
               onPressed: onCloseTrip,
               height: _buttonHeight,
-              hasCloseSelfie: hasCloseSelfie,
             ),
           ],
         );
@@ -145,7 +142,6 @@ class TripDetailsBottomBar extends StatelessWidget {
         onCloseTrip: onCloseTrip,
         closeEnabled: canCloseTrip,
         height: _buttonHeight,
-        hasCloseSelfie: hasCloseSelfie,
       );
     }
     return null;
@@ -235,18 +231,14 @@ class _CloseButton extends StatelessWidget {
     required this.enabled,
     required this.onPressed,
     required this.height,
-    this.hasCloseSelfie = false,
   });
 
   final bool enabled;
   final VoidCallback? onPressed;
   final double height;
-  final bool hasCloseSelfie;
 
   @override
   Widget build(BuildContext context) {
-    final label =
-        hasCloseSelfie ? TripsStrings.verifyOtp : TripsStrings.closeTrip;
     return TripPressScale(
       enabled: enabled,
       child: FilledButton.icon(
@@ -257,12 +249,10 @@ class _CloseButton extends StatelessWidget {
               }
             : null,
         icon: Icon(
-          enabled
-              ? Icons.check_circle_outline_rounded
-              : Icons.lock_outline_rounded,
+          enabled ? Icons.check_circle_outline_rounded : Icons.lock_outline_rounded,
           size: 20,
         ),
-        label: Text(label),
+        label: const Text(TripsStrings.closeTrip),
         style: FilledButton.styleFrom(minimumSize: Size.fromHeight(height)),
       ),
     );
@@ -275,7 +265,6 @@ class _OngoingActions extends StatelessWidget {
     required this.expensesTotal,
     required this.closeEnabled,
     required this.height,
-    this.hasCloseSelfie = false,
     this.onAddExpense,
     this.onCloseTrip,
   });
@@ -284,7 +273,6 @@ class _OngoingActions extends StatelessWidget {
   final double expensesTotal;
   final bool closeEnabled;
   final double height;
-  final bool hasCloseSelfie;
   final VoidCallback? onAddExpense;
   final VoidCallback? onCloseTrip;
 
@@ -377,7 +365,6 @@ class _OngoingActions extends StatelessWidget {
                 enabled: closeEnabled,
                 onPressed: onCloseTrip,
                 height: height,
-                hasCloseSelfie: hasCloseSelfie,
               ),
             ),
           ],

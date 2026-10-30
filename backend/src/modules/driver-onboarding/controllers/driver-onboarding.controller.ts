@@ -1,38 +1,10 @@
 import { Request, Response } from 'express';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
 import { IDriverOnboardingService } from '../services/driver-onboarding.service.js';
-import {
-  completePassbookUploadSchema,
-  completeUploadSchema,
-  documentTypeSchema,
-  passbookUploadUrlSchema,
-  patchOperationalDetailsSchema,
-  updateBankAccountSchema,
-  updateLocationSchema,
-  updateOperationalDetailsSchema,
-  updateVehicleSchema,
-  uploadUrlSchema,
-} from '../validations/driver-onboarding.validation.js';
+import { completePassbookUploadSchema, completeUploadSchema, documentTypeSchema, passbookUploadUrlSchema, updateBankAccountSchema, updateLocationSchema, updateVehicleSchema, uploadUrlSchema } from '../validations/driver-onboarding.validation.js';
 
 export class DriverOnboardingController {
   constructor(private readonly service: IDriverOnboardingService) {}
-
-  async getOperationalDetails(_req: Request, res: Response): Promise<void> {
-    const details = await this.service.getOperationalDetails(res.locals.driverId as string);
-    sendSuccess(res, details, 'Operational details retrieved');
-  }
-
-  async updateOperationalDetails(req: Request, res: Response): Promise<void> {
-    const dto = updateOperationalDetailsSchema.parse(req.body);
-    await this.service.updateOperationalDetails(res.locals.driverId as string, dto);
-    sendSuccess(res, undefined, 'Operational details saved');
-  }
-
-  async patchOperationalDetails(req: Request, res: Response): Promise<void> {
-    const dto = patchOperationalDetailsSchema.parse(req.body);
-    await this.service.patchOperationalDetails(res.locals.driverId as string, dto);
-    sendSuccess(res, undefined, 'Operational details updated');
-  }
 
   async updateLocation(req: Request, res: Response): Promise<void> {
     await this.service.updateLocation(res.locals.driverId as string, updateLocationSchema.parse(req.body));

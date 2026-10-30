@@ -4,8 +4,6 @@ import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_c
 import 'package:driver_app/features/onboardings/domain/entities/fuel_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/gear_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
-import 'package:driver_app/features/profile/domain/entities/bank_rejected_field.dart';
-import 'package:driver_app/features/profile/domain/entities/bank_verification_status.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_document.dart';
@@ -75,11 +73,6 @@ DriverVehicleCapabilities sampleVehicleCapabilities({
 
 DriverBankDetails sampleBankDetails({
   bool nullPassbook = false,
-  BankVerificationStatus verificationStatus = BankVerificationStatus.unknown,
-  List<BankRejectedField> rejectedFields = const [],
-  String? rejectionReason,
-  Map<BankRejectedField, String> fieldRejectionReasons = const {},
-  String? passbookStatus,
 }) {
   return DriverBankDetails(
     accountHolderName: 'Ravi Kumar',
@@ -88,11 +81,6 @@ DriverBankDetails sampleBankDetails({
     passbookImageUrl: nullPassbook
         ? null
         : 'https://signed.example/passbook.jpg',
-    verificationStatus: verificationStatus,
-    rejectedFields: rejectedFields,
-    rejectionReason: rejectionReason,
-    fieldRejectionReasons: fieldRejectionReasons,
-    passbookStatus: passbookStatus,
   );
 }
 

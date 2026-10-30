@@ -70,8 +70,6 @@ class InMemoryAuthTestRepository implements IAuthRepository {
       id,
       email: item.email || 'test@example.com',
       phone: item.phone || null,
-      fullName: item.fullName || (item as any).name || null,
-      name: (item as any).name || item.fullName || null,
       passwordHash: item.passwordHash || 'hash',
       role: item.role || UserRole.SUPER_ADMIN,
       status: item.status || UserStatus.ACTIVE,
@@ -219,7 +217,6 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     await inMemoryRepo.create({
       id: 'adm_12345678',
       email: 'ops@hired.com',
-      fullName: 'Operations Admin',
       passwordHash: hashedPassword,
       role: UserRole.SUPER_ADMIN,
       status: UserStatus.ACTIVE,
@@ -314,8 +311,6 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
 
     expect(res.body.data.user.id).toBe('adm_12345678');
     expect(res.body.data.user.email).toBe('ops@hired.com');
-    expect(res.body.data.user.name).toBe('Operations Admin');
-    expect(res.body.data.name).toBe('Operations Admin');
   });
 
   it('sets a cross-site compatible admin refresh cookie for HTTPS proxied admin panels', async () => {

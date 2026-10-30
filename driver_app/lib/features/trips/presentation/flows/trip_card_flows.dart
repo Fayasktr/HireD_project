@@ -5,7 +5,6 @@ import 'package:driver_app/features/trips/presentation/controllers/trip_actions_
 import 'package:driver_app/features/trips/presentation/pages/trip_completion/trip_completed_screen.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_details/trip_details_screen.dart';
 import 'package:driver_app/features/trips/presentation/trip_close_flow.dart';
-import 'package:driver_app/features/trips/presentation/widgets/common/trip_loader.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
 
@@ -61,20 +60,11 @@ class TripCardFlows {
     );
     if (!context.mounted || result == null) return;
 
-    showTripProcessingDialog(
-      context,
-      title: 'Saving expenses',
-      subtitle: 'Updating trip expenses...',
-    );
-
     final outcome = await actions.persistExpenses(
       trip: trip,
       expenses: result.expenses,
       hadNoExpenses: result.hadNoExpenses,
     );
-    if (context.mounted) {
-      Navigator.of(context, rootNavigator: true).pop();
-    }
     if (!context.mounted) return;
     final failed = outcome.fold((f) => f.message, (_) => null);
     if (failed != null) {
@@ -101,15 +91,7 @@ class TripCardFlows {
       trip: trip,
       actions: actions,
     );
-    if (!context.mounted) return;
-    if (close == null) {
-      if (actions.hasCloseSelfie(trip) && !trip.hasCloseSelfie) {
-        onTripChanged(trip.copyWith(hasCloseSelfie: true));
-      } else {
-        onExpensesChanged();
-      }
-      return;
-    }
+    if (!context.mounted || close == null) return;
 
     final closed = resolveClosedTrip(trip, close);
     await Navigator.of(context).push<Object?>(

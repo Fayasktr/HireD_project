@@ -70,7 +70,6 @@ It requires the seeded company `venkiteshns2001@gmail.com` and inserts five vehi
 | `company-vehicles.ts` | `npm run seed:company-vehicles` | Five sample fleet vehicles for the seeded company |
 | `assign-driver-ord-261023-0002.ts` | `npm run seed:assign-ord-261023-0002` | Creates or assigns an available driver to local order `ORD-261023-0002` |
 | `seed-admin-drivers.ts` | `npm run seed:admin-drivers` | Adds admin driver-governance test fixtures |
-| `seed-driver-completed-trips.ts` | `npm run seed:driver-completed-trips` | Adds 10 completed previous-month trips with payouts for driver `3b99de55-2c93-4207-bfc9-265a3b8e73fb` |
 
 All commands use Node's TypeScript loader rather than `tsx`'s IPC mode, which also works in restricted terminals where `tsx` cannot create its local IPC socket.
 

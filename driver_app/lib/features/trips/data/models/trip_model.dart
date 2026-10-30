@@ -34,7 +34,6 @@ class TripModel {
     this.startedAt,
     this.completedAt,
     this.walletCreditAmount,
-    this.hasCloseSelfie = false,
   });
 
   final String id;
@@ -63,7 +62,6 @@ class TripModel {
   final DateTime? startedAt;
   final DateTime? completedAt;
   final double? walletCreditAmount;
-  final bool hasCloseSelfie;
 
   bool get concernPending => latestConcern?.isPendingReview ?? false;
 
@@ -98,7 +96,6 @@ class TripModel {
       startedAt: _parseDate(json['startedAt']),
       completedAt: _parseDate(json['completedAt']),
       walletCreditAmount: _asDouble(json['walletCreditAmount']),
-      hasCloseSelfie: json['hasCloseSelfie'] as bool? ?? false,
     );
   }
 
@@ -150,7 +147,6 @@ class TripModel {
       contactCompanyLabel: contactCompanyLabel,
       notes: notes,
       routeShortLabel: routeShortLabel,
-      hasCloseSelfie: hasCloseSelfie,
     );
   }
 
@@ -161,7 +157,6 @@ class TripModel {
     DateTime? startedAt,
     DateTime? completedAt,
     double? walletCreditAmount,
-    bool? hasCloseSelfie,
   }) {
     return TripModel(
       id: id,
@@ -192,7 +187,6 @@ class TripModel {
       startedAt: startedAt ?? this.startedAt,
       completedAt: completedAt ?? this.completedAt,
       walletCreditAmount: walletCreditAmount ?? this.walletCreditAmount,
-      hasCloseSelfie: hasCloseSelfie ?? this.hasCloseSelfie,
     );
   }
 

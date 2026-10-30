@@ -33,7 +33,6 @@ DateTime? _optionalDate(Object? value) {
 
 int _requireInt(Object? value, String field) {
   if (value is int) return value;
-  if (value is num) return value.round();
+  if (value is num && value == value.roundToDouble()) return value.toInt();
   throw FormatException('Invalid $field');
 }
-

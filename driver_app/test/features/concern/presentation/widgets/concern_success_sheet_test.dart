@@ -1,5 +1,6 @@
 import 'package:driver_app/features/concern/presentation/content/concern_strings.dart';
 import 'package:driver_app/features/concern/presentation/widgets/concern_success_sheet.dart';
+import 'package:driver_app/features/concern/presentation/widgets/concern_support_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -21,10 +22,8 @@ void main() {
     );
 
     expect(find.text(ConcernStrings.done), findsOneWidget);
-    expect(
-      find.text('Need to resolve it fast? Contact support'),
-      findsOneWidget,
-    );
+    expect(find.byType(ConcernSupportButton), findsOneWidget);
+    expect(find.text(ConcernStrings.contactSupport), findsOneWidget);
   });
 
   testWidgets('should render failure title and API message', (tester) async {

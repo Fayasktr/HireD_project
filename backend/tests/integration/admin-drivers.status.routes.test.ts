@@ -78,7 +78,7 @@ describe('Admin Drivers Status Transition Routes Integration Tests (ADM-009)', (
 
   beforeEach(() => {
     repository = new InMemoryAdminDriversRepository();
-    const adminDriversModule = createAdminDriversModule(repository, (_req, _res, next) => next());
+    const adminDriversModule = createAdminDriversModule(repository);
     app = createApp({ customAdminDriversModule: adminDriversModule });
   });
 

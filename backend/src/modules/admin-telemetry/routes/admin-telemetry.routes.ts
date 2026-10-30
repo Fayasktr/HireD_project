@@ -9,7 +9,6 @@
 import { Router, RequestHandler } from 'express';
 import { IAdminTelemetryController } from '../types/admin-telemetry.types.js';
 import { IAdminVehicleReplacementController } from '../types/admin-vehicle-replacement.types.js';
-import { IAdminConcernsController } from '../types/admin-concerns.types.js';
 import {
   liveTripsQuerySchema,
   tripIdParamSchema,
@@ -18,12 +17,6 @@ import {
   replaceVehicleParamSchema,
   replaceVehicleBodySchema,
 } from '../validations/admin-vehicle-replacement.validation.js';
-import {
-  concernsQuerySchema,
-  concernIdParamSchema,
-  approveConcernBodySchema,
-  rejectConcernBodySchema,
-} from '../validations/admin-concerns.validation.js';
 import {
   validateQuery,
   validateParams,
@@ -34,29 +27,19 @@ import {
 export function createAdminTelemetryRouter(
   controller: IAdminTelemetryController,
   vehicleReplacementControllerOrAuth?: IAdminVehicleReplacementController | RequestHandler,
-  concernsControllerOrAuth?: IAdminConcernsController | RequestHandler,
   authMiddleware?: RequestHandler
 ): Router {
   const router = Router();
 
   let vehicleReplacementController: IAdminVehicleReplacementController | undefined;
-  let concernsController: IAdminConcernsController | undefined;
   let auth: RequestHandler;
 
   if (typeof vehicleReplacementControllerOrAuth === 'function') {
     auth = vehicleReplacementControllerOrAuth;
     vehicleReplacementController = undefined;
-    concernsController = undefined;
   } else {
     vehicleReplacementController = vehicleReplacementControllerOrAuth;
-
-    if (typeof concernsControllerOrAuth === 'function') {
-      auth = concernsControllerOrAuth;
-      concernsController = undefined;
-    } else {
-      concernsController = concernsControllerOrAuth;
-      auth = authMiddleware ?? authenticateAdmin();
-    }
+    auth = authMiddleware ?? authenticateAdmin();
   }
 
   /**
@@ -92,47 +75,6 @@ export function createAdminTelemetryRouter(
     validateParams(tripIdParamSchema),
     (req, res, next) => controller.getLiveTripById(req, res, next)
   );
-
-  /**
-   * Concerns Management Desk (ADM-CONCERNS / Driver Concerns)
-   * Note: Mounted BEFORE `/:id` so Express doesn't match 'concerns' as `:id`
-   */
-  if (concernsController) {
-    /**
-     * GET /api/v1/admin/trips/concerns
-     * Retrieves driver concerns with filtering, searching, and pagination
-     */
-    router.get(
-      '/concerns',
-      auth,
-      validateQuery(concernsQuerySchema),
-      (req, res, next) => concernsController!.getConcerns(req, res, next)
-    );
-
-    /**
-     * PATCH /api/v1/admin/trips/concerns/:id/approve
-     * Approves a pending driver concern
-     */
-    router.patch(
-      '/concerns/:id/approve',
-      auth,
-      validateParams(concernIdParamSchema),
-      validateBody(approveConcernBodySchema),
-      (req, res, next) => concernsController!.approveConcern(req, res, next)
-    );
-
-    /**
-     * PATCH /api/v1/admin/trips/concerns/:id/reject
-     * Rejects a pending driver concern with reason
-     */
-    router.patch(
-      '/concerns/:id/reject',
-      auth,
-      validateParams(concernIdParamSchema),
-      validateBody(rejectConcernBodySchema),
-      (req, res, next) => concernsController!.rejectConcern(req, res, next)
-    );
-  }
 
   /**
    * PATCH /api/v1/admin/trips/:id/replace-vehicle

@@ -42,18 +42,16 @@ export const TopbarNotificationsMenu: React.FC = () => {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const handleOutsideInteraction = (e: MouseEvent | TouchEvent) => {
+    const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setShowNotifications(false);
       }
     };
     if (showNotifications) {
-      document.addEventListener('mousedown', handleOutsideInteraction);
-      document.addEventListener('touchstart', handleOutsideInteraction, { passive: true });
+      document.addEventListener('mousedown', handleClickOutside);
     }
     return () => {
-      document.removeEventListener('mousedown', handleOutsideInteraction);
-      document.removeEventListener('touchstart', handleOutsideInteraction);
+      document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [showNotifications]);
 
@@ -82,7 +80,7 @@ export const TopbarNotificationsMenu: React.FC = () => {
   };
 
   return (
-    <div className={`relative ${showNotifications ? 'z-30' : ''}`} ref={dropdownRef}>
+    <div className="relative" ref={dropdownRef}>
       <button
         type="button"
         onClick={() => setShowNotifications((prev) => !prev)}

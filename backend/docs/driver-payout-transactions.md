@@ -6,7 +6,7 @@ initiate a bank transfer or verify that a driver received money.
 
 ## Workflow
 
-1. Trip close can record `TripCommercial.walletCreditAmount` and a ledger credit when a company, fare, and positive driver share are available. Other earnings workflows can also record credits. See [Driver trip close and wallet credit](api/driver-trip-close-wallet-credit.md).
+1. An existing earnings workflow records `TripCommercial.walletCreditAmount`.
 2. An admin submits a settlement request for selected drivers or all drivers.
 3. The service discovers eligible earnings and calculates each driver's total in
    integer cents.

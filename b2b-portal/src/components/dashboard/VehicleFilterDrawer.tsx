@@ -34,8 +34,6 @@ export interface VehicleFilterDrawerProps {
   onApplyFilters: (newFilters: FleetFilters) => void;
   onResetFilters: () => void;
   totalFilteredCount?: number;
-  pageSize?: number;
-  onPageSizeChange?: (size: number) => void;
 }
 
 export const VehicleFilterDrawer: React.FC<VehicleFilterDrawerProps> = ({
@@ -45,23 +43,16 @@ export const VehicleFilterDrawer: React.FC<VehicleFilterDrawerProps> = ({
   onApplyFilters,
   onResetFilters,
   totalFilteredCount,
-  pageSize = 6,
-  onPageSizeChange,
 }) => {
   // Local draft state for filters inside drawer
   const [prevFilters, setPrevFilters] = useState<FleetFilters>(filters);
   const [draftFilters, setDraftFilters] = useState<FleetFilters>(filters);
-  const [draftPageSize, setDraftPageSize] = useState<number>(pageSize);
 
   // Synchronize draft state when applied filters prop changes
   if (filters !== prevFilters) {
     setPrevFilters(filters);
     setDraftFilters(filters);
   }
-
-  useEffect(() => {
-    setDraftPageSize(pageSize);
-  }, [pageSize]);
 
   // Handle ESC key to close
   useEffect(() => {
@@ -87,7 +78,6 @@ export const VehicleFilterDrawer: React.FC<VehicleFilterDrawerProps> = ({
 
   const handleApply = () => {
     onApplyFilters(draftFilters);
-    onPageSizeChange?.(draftPageSize);
     onClose();
   };
 
@@ -99,7 +89,6 @@ export const VehicleFilterDrawer: React.FC<VehicleFilterDrawerProps> = ({
       transmission: 'all',
     };
     setDraftFilters(cleared);
-    setDraftPageSize(6);
     onResetFilters();
   };
 
@@ -196,7 +185,7 @@ export const VehicleFilterDrawer: React.FC<VehicleFilterDrawerProps> = ({
                       )}
                       <span>{opt.label}</span>
                     </div>
-                    {isSelected && <Check size={13} className="text-[#6F2794]" strokeWidth={3} />}
+                    {isSelected && <Check size={13} className="text-[#3B50F0]" strokeWidth={3} />}
                   </button>
                 );
               })}
@@ -243,7 +232,7 @@ export const VehicleFilterDrawer: React.FC<VehicleFilterDrawerProps> = ({
                       {IconComp && <IconComp size={14} className="text-slate-500 shrink-0" />}
                       <span className="truncate">{opt.label}</span>
                     </div>
-                    {isSelected && <Check size={13} className="text-[#6F2794] shrink-0" strokeWidth={3} />}
+                    {isSelected && <Check size={13} className="text-[#3B50F0] shrink-0" strokeWidth={3} />}
                   </button>
                 );
               })}
@@ -292,7 +281,7 @@ export const VehicleFilterDrawer: React.FC<VehicleFilterDrawerProps> = ({
                       )}
                       <span className="truncate">{opt.label}</span>
                     </div>
-                    {isSelected && <Check size={13} className="text-[#6F2794] shrink-0" strokeWidth={3} />}
+                    {isSelected && <Check size={13} className="text-[#3B50F0] shrink-0" strokeWidth={3} />}
                   </button>
                 );
               })}
@@ -333,34 +322,10 @@ export const VehicleFilterDrawer: React.FC<VehicleFilterDrawerProps> = ({
                     className={`fleet-filter-tile text-center justify-center ${isSelected ? 'active' : ''}`}
                   >
                     <span>{opt.label}</span>
-                    {isSelected && <Check size={13} className="text-[#6F2794] ml-1" strokeWidth={3} />}
+                    {isSelected && <Check size={13} className="text-[#3B50F0] ml-1" strokeWidth={3} />}
                   </button>
                 );
               })}
-            </div>
-          </div>
-
-          {/* Section 5: Vehicles Per Page (Pagination Density) */}
-          <div className="fleet-filter-section">
-            <div className="fleet-filter-section-title">
-              <span>Vehicles Per Page</span>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {[6, 12, 24].map((size) => (
-                <button
-                  key={size}
-                  type="button"
-                  onClick={() => setDraftPageSize(size)}
-                  className={`fleet-filter-tile justify-center ${
-                    draftPageSize === size ? 'active' : ''
-                  }`}
-                >
-                  <span>{size} per page</span>
-                  {draftPageSize === size && (
-                    <Check size={13} className="text-[#6F2794] ml-1" strokeWidth={3} />
-                  )}
-                </button>
-              ))}
             </div>
           </div>
         </div>

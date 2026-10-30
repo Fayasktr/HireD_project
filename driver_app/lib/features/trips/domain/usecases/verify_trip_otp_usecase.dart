@@ -25,7 +25,6 @@ class VerifyTripOtpUseCase {
     required String otp,
     required DateTime timestamp,
     TripLocation? location,
-    bool confirmZeroExpenses = false,
   }) async {
     if (_inFlight) {
       return const Left(ValidationFailure('Verify already in progress'));
@@ -46,7 +45,6 @@ class VerifyTripOtpUseCase {
         otp: otp,
         timestamp: timestamp,
         location: location,
-        confirmZeroExpenses: confirmZeroExpenses,
       );
     } finally {
       _inFlight = false;

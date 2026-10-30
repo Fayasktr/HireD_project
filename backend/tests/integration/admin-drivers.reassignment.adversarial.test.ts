@@ -84,7 +84,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
 
   beforeEach(() => {
     repository = new InMemoryAdminDriversRepository();
-    const adminDriversModule = createAdminDriversModule(repository, (_req, _res, next) => next());
+    const adminDriversModule = createAdminDriversModule(repository);
     app = createApp({ customAdminDriversModule: adminDriversModule });
   });
 

@@ -35,7 +35,6 @@ import { createAdminDriversModule, AdminDriversModule } from './modules/admin-dr
 import { createAdminExpensesModule, AdminExpensesModule } from './modules/admin-expenses/index.js';
 import { createAdminRecoveryModule, AdminRecoveryModule } from './modules/admin-recovery/index.js';
 import { createSuperAdminManagementModule, SuperAdminManagementModule } from './modules/super-admin-management/index.js';
-import { createNotificationModule, NotificationModule } from './modules/notifications/index.js';
 
 export interface AppCustomModules {
   customAuthModule?: AuthModule;
@@ -52,7 +51,6 @@ export interface AppCustomModules {
   customAdminExpensesModule?: AdminExpensesModule;
   customAdminRecoveryModule?: AdminRecoveryModule;
   customSuperAdminManagementModule?: SuperAdminManagementModule;
-  customNotificationModule?: NotificationModule;
 }
 
 export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModules): express.Application {
@@ -94,12 +92,6 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/admin/transactions', ledger.adminRouter);
   app.use('/api/v1/company/transactions', ledger.companyRouter);
   app.use('/api/v1/driver/transactions', ledger.driverRouter);
-
-  const notificationModule =
-    customModules.customNotificationModule ?? createNotificationModule();
-  app.use('/api/v1/driver/notifications', notificationModule.driverRouter);
-  app.use('/api/v1/company/notifications', notificationModule.companyRouter);
-  app.use('/api/v1/admin/notifications', notificationModule.adminRouter);
   const driverDetailsModule = createDriverDetailsModule();
   const supportContactsModule = createSupportContactsModule();
   const driverOnboardingModule = createDriverOnboardingModule(undefined, {

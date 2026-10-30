@@ -1,4 +1,4 @@
-import { DriverDevicePlatform, PrismaClient, UserStatus } from '@prisma/client';
+﻿import { PrismaClient, UserStatus } from '@prisma/client';
 import { DriverAuthStatus, DriverProfile, RegisterDriverDto } from '../types/driver-auth.types.js';
 
 export interface DriverRecord { id: string; email: string | null; phone: string; passwordHash: string; status: DriverAuthStatus; }
@@ -17,8 +17,6 @@ export interface IDriverAuthRepository {
   findById(driverId: string): Promise<DriverRecord | null>;
   findProfileById(driverId: string): Promise<DriverProfile | null>;
   createDriver(data: RegisterDriverDto & { passwordHash: string; driverCode: string }): Promise<DriverRecord>;
-  upsertDriverDevice(driverId: string, fcmToken: string, platform?: DriverDevicePlatform): Promise<void>;
-  deactivateDriverDevice(fcmToken: string): Promise<void>;
   createRefreshToken(driverId: string, tokenHash: string, expiresAt: Date, ipAddress?: string | null, userAgent?: string | null): Promise<void>;
   findRefreshToken(tokenHash: string): Promise<DriverRefreshTokenRecord | null>;
   revokeRefreshToken(tokenHash: string): Promise<boolean>;
@@ -108,6 +106,8 @@ export class PrismaDriverAuthRepository implements IDriverAuthRepository {
         driverCode: true,
         status: true,
         zone: true,
+        pincode: true,
+        locality: true,
         vehicleTypes: true,
         fuelTypes: true,
         gearTypes: true,
@@ -130,6 +130,8 @@ export class PrismaDriverAuthRepository implements IDriverAuthRepository {
       phone: record.user.phone ?? '',
       status: record.status as DriverAuthStatus,
       zone: record.zone,
+      pincode: record.pincode,
+      locality: record.locality,
       vehicleTypes: record.vehicleTypes,
       fuelTypes: record.fuelTypes,
       gearTypes: record.gearTypes,
@@ -226,37 +228,6 @@ export class PrismaDriverAuthRepository implements IDriverAuthRepository {
     await this.prisma.driverRefreshToken.updateMany({
       where: { driverId, isRevoked: false },
       data: { isRevoked: true },
-    });
-  }
-
-  async upsertDriverDevice(
-    driverId: string,
-    fcmToken: string,
-    platform: DriverDevicePlatform = DriverDevicePlatform.ANDROID,
-  ): Promise<void> {
-    const now = new Date();
-    await this.prisma.driverDevice.upsert({
-      where: { fcmToken },
-      create: {
-        driverId,
-        fcmToken,
-        platform,
-        isActive: true,
-        lastSeen: now,
-      },
-      update: {
-        driverId,
-        platform,
-        isActive: true,
-        lastSeen: now,
-      },
-    });
-  }
-
-  async deactivateDriverDevice(fcmToken: string): Promise<void> {
-    await this.prisma.driverDevice.updateMany({
-      where: { fcmToken, isActive: true },
-      data: { isActive: false, lastSeen: new Date() },
     });
   }
 }

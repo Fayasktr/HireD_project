@@ -5,7 +5,6 @@ export type TripStatus =
   | 'STARTED'
   | 'COMPLETED'
   | 'CANCELLED'
-  | 'CLOSED'
 
 export type VehicleRequirementType =
   | 'Car'
@@ -28,7 +27,6 @@ export interface Trip {
   id: string
   tripCode: string
   orderCode?: string
-  orderId?: string | null
   clientName: string
   contactPersonName: string
   contactPersonPhone: string
@@ -48,7 +46,7 @@ export interface Trip {
   driverSplitPercent: number
   driverShareAmount: number
   companyShareAmount: number
-  status: 'UNASSIGNED' | 'ASSIGNED' | 'STARTED' | 'COMPLETED' | 'CANCELLED' | 'CLOSED'
+  status: 'UNASSIGNED' | 'ASSIGNED' | 'STARTED' | 'COMPLETED' | 'CANCELLED'
   otpCode: string
   driverId?: string | null
   driverName?: string | null

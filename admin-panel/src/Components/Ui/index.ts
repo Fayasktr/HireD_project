@@ -1,15 +1,5 @@
 export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from './Button'
 export { Input, type InputProps } from './Input'
-export {
-  Dropdown,
-  DropdownMenu,
-  type DropdownProps,
-  type DropdownOption,
-  type DropdownMenuItem,
-  type DropdownMenuProps,
-  type DropdownSize,
-} from './Dropdown'
-export { Select, type SelectProps, type SelectOption, type SelectSize } from './Select'
 export { Alert, type AlertProps, type AlertVariant } from './Alert'
 export { Spinner, type SpinnerProps } from './Spinner'
 export { Modal, type ModalProps } from './Modal'

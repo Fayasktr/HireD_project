@@ -23,8 +23,7 @@ export interface BookingSuccessModalProps {
   destinationLocation?: string;
   passengerName?: string;
   tripNotes?: string;
-  onViewMyRequests?: () => void;
-  onGoToDashboard?: () => void;
+  onGoToDashboard: () => void;
 }
 
 export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
@@ -41,7 +40,6 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
   destinationLocation,
   passengerName: _passengerName,
   tripNotes,
-  onViewMyRequests,
   onGoToDashboard,
 }) => {
   // Close modal on Escape key press
@@ -165,7 +163,7 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
 
         {/* Operations Notice Banner */}
         <div className="success-modal-notice">
-          <ShieldCheck size={14} className="text-[#6F2794] shrink-0 mt-0.5" />
+          <ShieldCheck size={14} className="text-indigo-600 shrink-0 mt-0.5" />
           <span>
             Operations will evaluate fleet availability, assign a certified corporate driver, and notify you as soon as the trip is dispatched.
           </span>
@@ -182,10 +180,10 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
           </button>
           <button
             type="button"
-            onClick={onViewMyRequests || onGoToDashboard}
+            onClick={onGoToDashboard}
             className="success-modal-btn-primary"
           >
-            <span>View My Requests</span>
+            <span>Back to Dashboard</span>
             <ArrowRight size={13} />
           </button>
         </div>

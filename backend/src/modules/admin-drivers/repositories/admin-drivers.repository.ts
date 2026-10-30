@@ -228,6 +228,8 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
         data: {
           driverCode: data.driverCode,
           zone: data.zone,
+          pincode: data.pincode,
+          locality: data.locality,
           vehicleTypes: toVehicleTypes(data.vehicleType),
           status: data.status,
           user: {

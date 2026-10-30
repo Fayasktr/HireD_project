@@ -86,12 +86,8 @@ export const routes: RouteObject[] = [
             element: <LiveMonitorPage />,
           },
           {
-            path: '/trips/live',
-            element: <Navigate to={LIVE_MONITOR} replace />,
-          },
-          {
             path: '/live-monitor',
-            element: <Navigate to={LIVE_MONITOR} replace />,
+            element: <LiveMonitorPage />,
           },
           {
             path: DRIVERS,

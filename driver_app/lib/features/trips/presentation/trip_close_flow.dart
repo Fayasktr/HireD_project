@@ -33,35 +33,33 @@ Future<CloseTripResult?> runCloseTripSelfieAndOtpFlow({
   required Trip trip,
   required TripActionsController actions,
 }) async {
-  if (!actions.hasCloseSelfie(trip)) {
-    final selfie = await captureTripSelfie(
-      context,
-      purpose: TripSelfiePurpose.close,
-    );
-    if (selfie == null || !context.mounted) return null;
+  final selfie = await captureTripSelfie(
+    context,
+    purpose: TripSelfiePurpose.close,
+  );
+  if (selfie == null || !context.mounted) return null;
 
-    showTripProcessingDialog(
-      context,
-      title: TripsStrings.closeSelfieUploading,
-      subtitle: TripsStrings.closeProcessingSubtitle,
-    );
+  showTripProcessingDialog(
+    context,
+    title: TripsStrings.closeSelfieUploading,
+    subtitle: TripsStrings.closeProcessingSubtitle,
+  );
 
-    final upload = await actions.verifyCloseSelfie(
-      trip: trip,
-      selfiePath: selfie.path,
-    );
+  final upload = await actions.verifyCloseSelfie(
+    trip: trip,
+    selfiePath: selfie.path,
+  );
+  if (context.mounted) {
+    Navigator.of(context, rootNavigator: true).pop();
+  }
+
+  final uploadFailed = upload.fold((f) => f.message, (_) => null);
+  if (uploadFailed != null) {
+    debugPrint('Error [closeTrip] close selfie upload/verify: $uploadFailed');
     if (context.mounted) {
-      Navigator.of(context, rootNavigator: true).pop();
+      AppSnackBar.error(context, uploadFailed);
     }
-
-    final uploadFailed = upload.fold((f) => f.message, (_) => null);
-    if (uploadFailed != null) {
-      debugPrint('Error [closeTrip] close selfie upload/verify: $uploadFailed');
-      if (context.mounted) {
-        AppSnackBar.error(context, uploadFailed);
-      }
-      return null;
-    }
+    return null;
   }
   if (!context.mounted) return null;
 
@@ -76,16 +74,13 @@ Future<CloseTripResult?> runCloseTripSelfieAndOtpFlow({
             trip: trip,
             otp: otp,
             timestamp: DateTime.now().toUtc(),
-            location: trip.destination,
           );
           return outcome.fold(
             (failure) {
               debugPrint(
                 'Error [closeTrip] OTP verify: ${failure.message}',
               );
-              return failure.message.isNotEmpty
-                  ? failure.message
-                  : 'Incorrect OTP. Please try again.';
+              return false;
             },
             (close) {
               closeResult = close;

@@ -206,28 +206,27 @@ export const SpendingTrendGraph: React.FC<SpendingTrendGraphProps> = ({
   return (
     <section
       data-testid="corporate-spending-graph"
-      className="rounded-xl sm:rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-xs transition-all duration-200"
+      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-all duration-200"
       aria-label="Corporate Spending and Scheduled Trip Analytics"
     >
       {/* 1. Header & Timeframe Filters */}
-      <div className="flex flex-col gap-3 sm:gap-4 border-b border-slate-100 pb-3 sm:pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <div className="flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-lg bg-purple-50 text-purple-700">
-              <Receipt size={14} className="sm:hidden" />
-              <Receipt size={16} className="hidden sm:block" />
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-50 text-purple-700">
+              <Receipt size={16} />
             </div>
-            <h2 className="text-[13px] sm:text-base font-bold tracking-tight text-slate-900">
+            <h2 className="text-sm font-bold tracking-tight text-slate-900 sm:text-base">
               Corporate Spend &amp; Scheduled Trips Overview
             </h2>
           </div>
-          <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-500">
             Real-time breakdown of trip bills, total expenditure, and passenger dispatch volume.
           </p>
         </div>
 
         {/* Timeframe Selector Pill Group */}
-        <div className="flex items-center gap-1 sm:gap-1.5 self-start rounded-xl border border-slate-200 bg-slate-50 p-1 sm:self-auto flex-wrap">
+        <div className="flex items-center gap-1.5 self-start rounded-xl border border-slate-200 bg-slate-50 p-1 sm:self-auto">
           {TIMEFRAME_OPTIONS.map((opt) => {
             const isSelected = activeTimeframe === opt.id;
             return (
@@ -235,7 +234,7 @@ export const SpendingTrendGraph: React.FC<SpendingTrendGraphProps> = ({
                 key={opt.id}
                 type="button"
                 onClick={() => handleTimeframeChange(opt.id)}
-                className={`rounded-lg px-2.5 py-1 text-[11px] sm:px-3 sm:py-1.5 sm:text-xs font-semibold transition-all duration-150 ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-150 ${
                   isSelected
                     ? 'bg-purple-700 text-white shadow-xs'
                     : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
@@ -424,16 +423,28 @@ export const SpendingTrendGraph: React.FC<SpendingTrendGraphProps> = ({
           </div>
         )}
 
-        {/* 4. Contextual minimal hint when all points are zero */}
+        {/* 4. Contextual Empty Banner when all points are zero */}
         {!isLoading && !isError && summary && summary.totalSpending === 0 && summary.totalTripsScheduled === 0 && (
-          <div className="mt-2.5 flex items-center justify-center gap-1.5 rounded-lg border border-purple-100/70 bg-purple-50/40 py-2 px-3 text-center">
-            <Sparkles size={12} className="text-purple-600 shrink-0" />
+          <div className="mt-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl border border-purple-100 bg-purple-50/70 p-3 sm:p-3.5">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-100 text-purple-700 shrink-0">
+                <Sparkles size={16} />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-purple-950">
+                  No spending recorded for this timeframe
+                </p>
+                <p className="text-[11px] text-purple-700/80">
+                  As trips are completed, your operational bills and scheduled dispatch volume curves will automatically appear here.
+                </p>
+              </div>
+            </div>
             <button
               type="button"
               onClick={() => navigate(ROUTES.BOOK_DRIVER)}
-              className="text-[11px] sm:text-xs font-medium text-purple-800 hover:text-purple-950 transition-colors cursor-pointer"
+              className="shrink-0 rounded-lg bg-[#6F2794] hover:bg-[#5B1F7A] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
             >
-              Start your first booking to view spending analytics
+              Book a Driver
             </button>
           </div>
         )}

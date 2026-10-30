@@ -14,7 +14,6 @@ class DriverBankDetails {
     this.rejectedFields = const [],
     this.rejectionReason,
     this.fieldRejectionReasons = const {},
-    this.passbookStatus,
   });
 
   final String accountHolderName;
@@ -37,22 +36,10 @@ class DriverBankDetails {
   /// Per-field rejection notes keyed by [BankRejectedField].
   final Map<BankRejectedField, String> fieldRejectionReasons;
 
-  /// Optional passbook document status when provided by the backend.
-  final String? passbookStatus;
-
-  /// True if the overall bank payout verification status is rejected.
-  bool get isBankRejected =>
-      verificationStatus == BankVerificationStatus.rejected;
-
-  /// True if the passbook document or photo is rejected.
-  bool get isPassbookRejected =>
-      isFieldRejected(BankRejectedField.passbook) ||
-      (passbookStatus?.toUpperCase() == 'REJECTED');
-
-  /// Update CTA: only true if the status of the bank details or passbook
-  /// document is rejected, or any individual field is rejected.
+  /// Update CTA: rejected status or any rejected field from older payloads.
   bool get canUpdate =>
-      isBankRejected || isPassbookRejected || rejectedFields.isNotEmpty;
+      verificationStatus == BankVerificationStatus.rejected ||
+      rejectedFields.isNotEmpty;
 
   bool isFieldRejected(BankRejectedField field) =>
       rejectedFields.contains(field);

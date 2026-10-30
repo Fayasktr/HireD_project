@@ -193,7 +193,6 @@ export const PageLoader: React.FC<PageLoaderProps> = ({
   return (
     <div
       role="status"
-      data-testid="page-loader-spinner"
       aria-label="Loading HireD Fleet Portal..."
       aria-live="polite"
       className={`hire-d-loader-container ${phaseClass} ${isFailed ? 'has-error' : ''}`}

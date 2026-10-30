@@ -37,7 +37,7 @@ import { getMockOrderAnalytics } from '@/Test/Fixtures/ReferenceOrderAnalytics'
 import type { OrderAnalyticsTimeframe } from '@/Features/Orders/Types'
 import { isVehicleTypeMatching } from '@/Features/Trips/Utils/DriverEligibility'
 import type { Driver, DriverDocumentStatus } from '@/Features/Drivers/Types'
-import type { Company, UpdateCompanyPayload, ScheduleCommissionPayload } from '@/Features/B2B/Types'
+import type { Company, UpdateCompanyPayload, UpdateCompanyStatusPayload, ScheduleCommissionPayload } from '@/Features/B2B/Types'
 import type { Order } from '@/Features/Orders/Types'
 import type { Trip, VehicleRequirementType } from '@/Features/Trips/Types'
 import type { Statement } from '@/Features/Invoices/Types'
@@ -302,8 +302,6 @@ export function isPasswordStrong(pw: string): boolean {
   return hasNumber && hasSymbol
 }
 
-const inMemoryLiveTrips = [...REFERENCE_LIVE_TRIPS]
-
 export const handlers = [
   // Live Telemetry & Tracking Desk (Epic 09)
   http.get(TELEMETRY_ENDPOINTS.LIVE_TRIPS, ({ request }) => {
@@ -314,7 +312,7 @@ export const handlers = [
     const vehicleType = url.searchParams.get('vehicleType')
     const district = url.searchParams.get('district')?.toLowerCase()
 
-    let items = [...inMemoryLiveTrips]
+    let items = [...REFERENCE_LIVE_TRIPS]
 
     if (search) {
       items = items.filter(
@@ -343,10 +341,10 @@ export const handlers = [
       items = items.filter((t) => t.driver.district.toLowerCase().includes(district))
     }
 
-    const onTimeCount = inMemoryLiveTrips.filter((t) => t.telemetry.delaySeverity === 'ON_TIME').length
-    const delayedCount = inMemoryLiveTrips.filter((t) => t.telemetry.delaySeverity === 'DELAYED').length
-    const criticalDelayCount = inMemoryLiveTrips.filter((t) => t.telemetry.delaySeverity === 'CRITICAL').length
-    const concernsCount = inMemoryLiveTrips.filter((t) => Boolean(t.concern?.hasConcern)).length
+    const onTimeCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'ON_TIME').length
+    const delayedCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'DELAYED').length
+    const criticalDelayCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'CRITICAL').length
+    const concernsCount = REFERENCE_LIVE_TRIPS.filter((t) => Boolean(t.concern?.hasConcern)).length
 
     return HttpResponse.json({
       success: true,
@@ -355,7 +353,7 @@ export const handlers = [
       message: 'Active ongoing trips retrieved successfully',
       data: {
         summary: {
-          totalOngoing: inMemoryLiveTrips.length,
+          totalOngoing: REFERENCE_LIVE_TRIPS.length,
           onTimeCount,
           delayedCount,
           criticalDelayCount,
@@ -379,9 +377,7 @@ export const handlers = [
     const url = new URL(request.url)
     const type = url.searchParams.get('type')
     const status = url.searchParams.get('status')
-    const search = url.searchParams.get('search')?.toLowerCase()?.trim()
-    const page = Math.max(1, Number(url.searchParams.get('page')) || 1)
-    const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit')) || 10))
+    const search = url.searchParams.get('search')?.toLowerCase()
 
     let items = [...inMemoryConcerns]
 
@@ -397,15 +393,10 @@ export const handlers = [
       items = items.filter(
         (c) =>
           c.tripCode.toLowerCase().includes(search) ||
-          c.companyName.toLowerCase().includes(search) ||
           c.driver.fullName.toLowerCase().includes(search) ||
-          c.driver.driverCode.toLowerCase().includes(search) ||
           c.driver.phone.includes(search) ||
           c.driver.vehicleNumber.toLowerCase().includes(search) ||
-          c.description.toLowerCase().includes(search) ||
-          c.reason.toLowerCase().includes(search) ||
-          c.route.pickupAddress.toLowerCase().includes(search) ||
-          c.route.dropAddress.toLowerCase().includes(search)
+          c.description.toLowerCase().includes(search)
       )
     }
 
@@ -418,22 +409,15 @@ export const handlers = [
       rejectedCount: inMemoryConcerns.filter((c) => c.status === 'REJECTED').length,
     }
 
-    const total = items.length
-    const totalPages = Math.max(1, Math.ceil(total / limit))
-    const startIndex = (page - 1) * limit
-    const paginatedItems = items.slice(startIndex, startIndex + limit)
-
     return HttpResponse.json({
       success: true,
-      concerns: paginatedItems,
+      concerns: items,
       summary,
       pagination: {
-        page,
-        limit,
-        total,
-        totalPages,
-        hasNextPage: page < totalPages,
-        hasPreviousPage: page > 1,
+        page: 1,
+        limit: 10,
+        total: items.length,
+        totalPages: 1,
       },
     })
   }),
@@ -462,21 +446,6 @@ export const handlers = [
     if (liveTrip && liveTrip.concern) {
       liveTrip.concern.status = 'APPROVED'
       liveTrip.concern.hasConcern = false
-    }
-
-    // close trip and complete order on emergency
-    if (concern.type === 'EMERGENCY') {
-      const trip = inMemoryTrips.find((t) => t.id === concern.tripId || t.tripCode === concern.tripCode)
-      if (trip) {
-        trip.status = 'CLOSED'
-        const tripOrderId = trip.orderId
-        if (tripOrderId) {
-          const order = inMemoryOrders.find((o) => o.id === tripOrderId)
-          if (order) {
-            order.status = 'COMPLETED'
-          }
-        }
-      }
     }
 
     return HttpResponse.json({
@@ -548,43 +517,6 @@ export const handlers = [
       statusCode: 200,
       status: 'success',
       data: trip,
-    })
-  }),
-
-  http.post('/api/v1/admin/trips/:id/close-without-otp', async ({ params, request }) => {
-    const { id } = params
-    const body = (await request.json().catch(() => ({}))) as { reason?: string; notes?: string }
-
-    const liveTripIdx = inMemoryLiveTrips.findIndex((t) => t.id === id || t.code === id)
-    let closedTrip = liveTripIdx !== -1 ? inMemoryLiveTrips[liveTripIdx] : null
-
-    if (liveTripIdx !== -1) {
-      closedTrip = inMemoryLiveTrips.splice(liveTripIdx, 1)[0]
-    }
-
-    const tripIdx = inMemoryTrips.findIndex((t) => t.id === id || t.tripCode === id)
-    if (tripIdx !== -1) {
-      inMemoryTrips[tripIdx] = {
-        ...inMemoryTrips[tripIdx],
-        status: 'COMPLETED',
-        updatedAt: new Date().toISOString(),
-      }
-    }
-
-    return HttpResponse.json({
-      success: true,
-      statusCode: 200,
-      status: 'success',
-      message: 'Trip completed and closed without customer OTP verification',
-      data: {
-        tripId: id,
-        status: 'COMPLETED',
-        outcome: 'CLOSED_BY_ADMIN',
-        closedWithoutOtp: true,
-        reason: body.reason || 'Operational override by dispatcher',
-        closedAt: new Date().toISOString(),
-        trip: closedTrip,
-      },
     })
   }),
 
@@ -2605,7 +2537,7 @@ export const handlers = [
 
   http.patch(`${COMPANY_ENDPOINTS.COMPANIES}/:id/status`, async ({ params, request }) => {
     const { id } = params as { id: string }
-    const body = (await request.clone().json()) as { reason?: string; status?: 'ACTIVE' | 'SUSPENDED'; isActive?: boolean }
+    const body = (await request.clone().json()) as UpdateCompanyStatusPayload
     const companyIndex = inMemoryCompanies.findIndex((c) => c.id === id)
 
     if (companyIndex === -1) {
@@ -2633,11 +2565,9 @@ export const handlers = [
       )
     }
 
-    const newStatus = body.status || (body.isActive ? 'ACTIVE' : 'SUSPENDED')
     const updated: Company = {
       ...inMemoryCompanies[companyIndex],
-      status: newStatus,
-      isActive: newStatus === 'ACTIVE',
+      status: body.status,
       updatedAt: new Date().toISOString(),
     }
 

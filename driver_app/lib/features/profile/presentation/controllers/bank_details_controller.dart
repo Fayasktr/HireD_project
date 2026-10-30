@@ -61,12 +61,8 @@ class BankDetailsController extends ChangeNotifier {
 
   bool get isEditing => _isEditing;
 
-  /// Only offer update CTA when bank details or passbook document is rejected.
-  bool get showUpdateCta {
-    final details = _details;
-    if (details == null || _isEditing) return false;
-    return details.canUpdate;
-  }
+  /// Always offer update once bank details are loaded (design view → edit).
+  bool get showUpdateCta => _details != null && !_isEditing;
 
   bool get accountsMatch =>
       _accountNumber.isNotEmpty && _accountNumber == _confirmAccountNumber;
@@ -112,7 +108,7 @@ class BankDetailsController extends ChangeNotifier {
   }
 
   void enterEditMode() {
-    if (_details == null || _isEditing || !_details!.canUpdate) return;
+    if (_details == null || _isEditing) return;
     _isEditing = true;
     _seedForm(_details!);
     notifyListeners();

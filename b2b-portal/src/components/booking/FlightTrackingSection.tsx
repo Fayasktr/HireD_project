@@ -42,6 +42,9 @@ export const FlightTrackingSection: React.FC<FlightTrackingSectionProps> = ({
               placeholder="BA-118 (Heathrow to BLR)"
             />
           </div>
+          <span className="text-[11px] text-slate-500 mt-0.5">
+            Silent tracking: auto-adjusts terminal pickup without extra waiting penalties.
+          </span>
         </div>
 
         {/* Field 2: Gate Security Instructions */}
@@ -65,7 +68,7 @@ export const FlightTrackingSection: React.FC<FlightTrackingSectionProps> = ({
       {/* VIP Executive Trip Protocol Banner */}
       <div className="vip-protocol-banner">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#F3E8FA] text-[#6F2794] flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
             <ShieldCheck size={20} />
           </div>
           <div>
@@ -84,8 +87,8 @@ export const FlightTrackingSection: React.FC<FlightTrackingSectionProps> = ({
           role="switch"
           aria-checked={vipProtocolActive}
           onClick={() => onToggleVipProtocol(!vipProtocolActive)}
-          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#6F2794] focus:ring-offset-2 ${
-            vipProtocolActive ? 'bg-[#6F2794]' : 'bg-slate-300'
+          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2 ${
+            vipProtocolActive ? 'bg-indigo-600' : 'bg-slate-300'
           }`}
         >
           <span className="sr-only">Toggle VIP Executive Trip Protocol</span>

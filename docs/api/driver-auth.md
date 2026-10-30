@@ -195,9 +195,11 @@ token for the document-onboarding endpoints.
 Unknown email addresses and incorrect passwords return HTTP `401` with the same message. Suspended
 drivers return HTTP `403` and cannot obtain or refresh sessions.
 
-### Device FCM token registration at login
+### Planned: device FCM token registration at login
 
-The login request accepts an optional Firebase Cloud Messaging (FCM) token supplied by the
+> This contract is planned and is not implemented by the current backend release.
+
+The login request will accept an optional Firebase Cloud Messaging (FCM) token supplied by the
 driver's device:
 
 ```json
@@ -212,8 +214,8 @@ driver's device:
 | --- | --- | --- | --- |
 | `fcmToken` | string | No | The current device's Firebase registration token. Omit it when notification permission is denied, Firebase is unavailable, or the device has not produced a token yet. |
 
-The backend validates the token and, only after the credentials are accepted, creates or updates a
-`DriverDevice` record in the `driver_devices` table for the logged-in driver. The driver identity is always derived from the
+The backend will validate the token and, only after the credentials are accepted, create or update a
+device-token record for the logged-in driver. The driver identity is always derived from the
 successful login; clients must never send a driver ID with an FCM token. Supplying no `fcmToken`
 must not prevent login.
 

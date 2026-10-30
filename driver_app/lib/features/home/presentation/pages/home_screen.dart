@@ -1,7 +1,4 @@
-import 'dart:async';
-
 import 'package:driver_app/config/theme/app_colors.dart';
-import 'package:driver_app/features/home/domain/entities/onboarding_status.dart';
 import 'package:driver_app/features/home/presentation/content/home_strings.dart';
 import 'package:driver_app/features/home/presentation/providers/onboarding_status_provider.dart';
 import 'package:driver_app/features/home/presentation/widgets/home_greeting_header.dart';
@@ -19,68 +16,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Home tab for non-active drivers — greeting from `/me` + verification status.
-class HomeScreen extends ConsumerStatefulWidget {
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
-  ConsumerState<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends ConsumerState<HomeScreen> {
-  Timer? _autoTransitionTimer;
-  bool _transitionTriggered = false;
-
-  @override
-  void dispose() {
-    _autoTransitionTimer?.cancel();
-    super.dispose();
-  }
-
-  void _promoteToActive() {
-    if (!mounted || _transitionTriggered) return;
-    _transitionTriggered = true;
-
-    final authBloc = context.read<AuthUserBloc>();
-    final current = authBloc.state.driverOrNull;
-    if (current != null && !current.isActive) {
-      authBloc.add(
-        AuthUserDriverUpdated(
-          current.copyWith(status: 'ACTIVE'),
-        ),
-      );
-    }
-    authBloc.add(const AuthUserRefreshRequested());
-  }
-
-  void _scheduleAutomaticTransition() {
-    if (_transitionTriggered || _autoTransitionTimer?.isActive == true) return;
-    _autoTransitionTimer = Timer(const Duration(seconds: 1), () {
-      if (mounted) {
-        _promoteToActive();
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    ref.listen<AsyncValue<OnboardingStatus>>(
-      onboardingStatusProvider,
-      (previous, next) {
-        next.whenData((status) {
-          if (status.isApproved) {
-            _scheduleAutomaticTransition();
-          }
-        });
-      },
-    );
-
+  Widget build(BuildContext context, WidgetRef ref) {
     final asyncStatus = ref.watch(onboardingStatusProvider);
-
-    // If status already arrived as approved, schedule transition.
-    final currentStatus = asyncStatus.asData?.value;
-    if (currentStatus != null && currentStatus.isApproved) {
-      _scheduleAutomaticTransition();
-    }
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
@@ -106,8 +47,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   onRetry: () =>
                       ref.read(onboardingStatusProvider.notifier).refresh(),
                 ),
-                data: (status) {
-                  final body = PendingVerificationBody(
+                data: (status) => RefreshIndicator(
+                  onRefresh: () =>
+                      ref.read(onboardingStatusProvider.notifier).refresh(),
+                  child: PendingVerificationBody(
                     status: status,
                     isRefreshing: asyncStatus.isRefreshing,
                     onCheckStatus: () async {
@@ -133,7 +76,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   ? message
                                   : HomeStrings.statusUpdated,
                             );
-                            _promoteToActive();
+                            // Approved → flip shell to Trips immediately, then
+                            // confirm with `/me` (status API can lead `/me`).
+                            final authBloc = context.read<AuthUserBloc>();
+                            final current = authBloc.state.driverOrNull;
+                            if (current != null && !current.isActive) {
+                              authBloc.add(
+                                AuthUserDriverUpdated(
+                                  current.copyWith(status: 'ACTIVE'),
+                                ),
+                              );
+                            }
+                            authBloc.add(const AuthUserRefreshRequested());
                           } else {
                             AppSnackBar.success(
                               context,
@@ -158,19 +112,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       );
                     },
-                  );
-
-                  // If driver is already verified/approved, prevent pull-to-refresh
-                  if (status.isApproved) {
-                    return body;
-                  }
-
-                  return RefreshIndicator(
-                    onRefresh: () =>
-                        ref.read(onboardingStatusProvider.notifier).refresh(),
-                    child: body,
-                  );
-                },
+                  ),
+                ),
               ),
             ),
           ],

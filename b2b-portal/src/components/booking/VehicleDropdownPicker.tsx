@@ -79,9 +79,6 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
           <span>SELECT THE VEHICLE</span>
           <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
         </label>
-        <span className="text-[11.5px] text-slate-500 font-medium">
-          Full company fleet listed • Select a vehicle for this trip schedule
-        </span>
       </div>
 
       <div ref={dropdownRef} className="vehicle-select-wrapper">
@@ -112,7 +109,7 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
                 error
                   ? 'text-rose-500 shrink-0'
                   : selectedVehicle
-                  ? 'text-indigo-600 shrink-0'
+                  ? 'text-[#6F2794] shrink-0'
                   : 'text-slate-400 shrink-0'
               }
             />
@@ -185,7 +182,7 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
             <ChevronDown
               size={16}
               className={`text-slate-400 transition-transform duration-200 ${
-                isOpen ? 'rotate-180 text-indigo-600' : ''
+                isOpen ? 'rotate-180 text-[#6F2794]' : ''
               }`}
             />
           </div>
@@ -262,7 +259,7 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
                         size={16}
                         className={
                           isSelected
-                            ? 'text-indigo-600 shrink-0'
+                            ? 'text-[#6F2794] shrink-0'
                             : 'text-slate-600 shrink-0'
                         }
                       />
@@ -304,7 +301,7 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
                       )}
 
                       {isSelected && (
-                        <div className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                        <div className="w-5 h-5 rounded-full bg-[#6F2794] text-white flex items-center justify-center shrink-0">
                           <Check size={12} strokeWidth={3} />
                         </div>
                       )}

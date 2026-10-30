@@ -19,10 +19,35 @@ import {
 
 const REFRESH_COOKIE_NAME = 'hired_company_refresh';
 
-const getRefreshCookieOptions = () => ({
+function getCompanyRefreshCookieSecurity(req?: Request): { sameSite: 'strict' | 'none'; secure: boolean } {
+  if (!req) return { sameSite: 'strict', secure: env.NODE_ENV === 'production' };
+
+  const forwardedProtocol = req.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  const isHttps = req.secure || forwardedProtocol === 'https';
+  const origin = req.get('origin');
+  let isCrossSite = false;
+
+  if (origin) {
+    try {
+      isCrossSite = new URL(origin).hostname !== req.hostname;
+    } catch {
+      // Invalid origin, keep default policy
+    }
+  }
+
+  if (isCrossSite) {
+    return { sameSite: 'none', secure: true };
+  }
+
+  return {
+    sameSite: 'strict',
+    secure: env.NODE_ENV === 'production' || isHttps,
+  };
+}
+
+const getRefreshCookieOptions = (req?: Request) => ({
   httpOnly: true,
-  secure: env.NODE_ENV === 'production',
-  sameSite: 'strict' as const,
+  ...getCompanyRefreshCookieSecurity(req),
   path: '/api/v1/company/auth',
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
 });
@@ -54,7 +79,7 @@ export class CompanyAuthController implements ICompanyAuthController {
         return;
       }
 
-      res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getRefreshCookieOptions());
+      res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getRefreshCookieOptions(req));
 
       sendSuccess(
         res,
@@ -86,7 +111,7 @@ export class CompanyAuthController implements ICompanyAuthController {
         req.headers['user-agent']
       );
 
-      res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getRefreshCookieOptions());
+      res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getRefreshCookieOptions(req));
 
       sendSuccess(
         res,
@@ -121,7 +146,7 @@ export class CompanyAuthController implements ICompanyAuthController {
         req.headers['user-agent']
       );
 
-      res.cookie(REFRESH_COOKIE_NAME, newRefreshToken, getRefreshCookieOptions());
+      res.cookie(REFRESH_COOKIE_NAME, newRefreshToken, getRefreshCookieOptions(req));
 
       sendSuccess(
         res,
@@ -146,7 +171,7 @@ export class CompanyAuthController implements ICompanyAuthController {
       await this.authService.logout(refreshToken);
 
       res.clearCookie(REFRESH_COOKIE_NAME, {
-        ...getRefreshCookieOptions(),
+        ...getRefreshCookieOptions(req),
         maxAge: undefined,
       });
 
@@ -244,7 +269,7 @@ export class CompanyAuthController implements ICompanyAuthController {
         req.headers['user-agent']
       );
 
-      res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getRefreshCookieOptions());
+      res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getRefreshCookieOptions(req));
 
       sendSuccess(
         res,

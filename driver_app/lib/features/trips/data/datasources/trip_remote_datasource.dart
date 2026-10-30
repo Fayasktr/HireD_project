@@ -47,5 +47,6 @@ abstract class TripRemoteDataSource {
     required String otp,
     required DateTime timestamp,
     TripLocation? location,
+    bool confirmZeroExpenses = false,
   });
 }

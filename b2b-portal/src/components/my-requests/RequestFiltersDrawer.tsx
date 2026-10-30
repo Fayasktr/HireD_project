@@ -9,13 +9,16 @@ import {
   Search,
   Hash,
   Loader2,
+  CheckCircle2,
 } from 'lucide-react';
 import type { CompanyVehicle } from '../../types/vehicle';
+import type { RequestStatus } from './myRequestsTypes';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 import { formatDateDMY } from '../../utils/dateUtils';
 
 export interface FilterValues {
+  status?: RequestStatus;
   vehicleId: string;
   dateFilterMode: 'all' | 'today' | 'custom';
   customDate: string;
@@ -47,6 +50,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
 }) => {
   // Local staged/draft filter state - initialized from appliedFilters on mount
   // Changes only persist and fire API requests when user hits "Apply & View"
+  const [draftStatus, setDraftStatus] = useState<RequestStatus>(appliedFilters.status || 'ALL');
   const [draftVehicleId, setDraftVehicleId] = useState<string>(appliedFilters.vehicleId);
   const [draftDateFilterMode, setDraftDateFilterMode] = useState<'all' | 'today' | 'custom'>(
     appliedFilters.dateFilterMode
@@ -103,18 +107,21 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
 
   // Active staged count in drawer header
   const draftActiveCount =
+    (draftStatus !== 'ALL' ? 1 : 0) +
     (draftVehicleId ? 1 : 0) +
     (draftDateFilterMode === 'today' || (draftDateFilterMode === 'custom' && draftCustomDate) ? 1 : 0) +
     (draftPageSize !== 5 ? 1 : 0);
 
   // Check if draft has unsaved changes compared to applied filters
   const hasChanges =
+    draftStatus !== (appliedFilters.status || 'ALL') ||
     draftVehicleId !== appliedFilters.vehicleId ||
     draftDateFilterMode !== appliedFilters.dateFilterMode ||
     draftCustomDate !== appliedFilters.customDate ||
     draftPageSize !== appliedFilters.pageSize;
 
   const handleResetDraft = () => {
+    setDraftStatus('ALL');
     setDraftVehicleId('');
     setDraftDateFilterMode('all');
     setDraftCustomDate('');
@@ -123,6 +130,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
 
   const handleApply = () => {
     onApplyFilters({
+      status: draftStatus,
       vehicleId: draftVehicleId,
       dateFilterMode: draftDateFilterMode,
       customDate: draftCustomDate,
@@ -150,12 +158,12 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
         <div className="drawer-header">
           <div className="drawer-header-left">
             <div className="drawer-title-row">
-              <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-600">
+              <div className="w-8 h-8 rounded-lg bg-[#F3E8FA] border border-[#6F2794]/20 flex items-center justify-center text-[#6F2794]">
                 <SlidersHorizontal size={16} />
               </div>
               <h2 className="drawer-title">Filter Requests</h2>
               {draftActiveCount > 0 && (
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-700">
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#F3E8FA] text-[#6F2794] border border-[#6F2794]/20">
                   {draftActiveCount} active
                 </span>
               )}
@@ -177,10 +185,56 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
 
         {/* Scrollable Staged Filter Form Sections */}
         <div className="drawer-body-scrollable">
+          {/* Section 0: Request Status */}
+          <div className="drawer-section-card">
+            <div className="drawer-section-title">
+              <CheckCircle2 size={15} className="text-[#6F2794]" />
+              <span>Request Status</span>
+              {draftStatus !== 'ALL' && (
+                <button
+                  type="button"
+                  onClick={() => setDraftStatus('ALL')}
+                  className="ml-auto text-[11px] text-[#6F2794] hover:underline cursor-pointer font-semibold"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { value: 'ALL', label: 'All Statuses' },
+                { value: 'RECEIVED', label: 'Pending Review' },
+                { value: 'ACCEPTED', label: 'Accepted' },
+                { value: 'DRIVER_ASSIGNED', label: 'Driver Assigned' },
+                { value: 'ONGOING', label: 'Ongoing' },
+                { value: 'COMPLETED', label: 'Completed' },
+                { value: 'REJECTED', label: 'Rejected' },
+                { value: 'CANCELLED', label: 'Cancelled' },
+              ].map((opt) => {
+                const isSelected = draftStatus === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setDraftStatus(opt.value as RequestStatus)}
+                    className={`p-2 rounded-lg border text-xs font-semibold text-left transition flex items-center justify-between cursor-pointer ${
+                      isSelected
+                        ? 'border-[#6F2794] bg-[#F3E8FA] text-[#6F2794] shadow-xs'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className="truncate">{opt.label}</span>
+                    {isSelected && <Check size={13} className="text-[#6F2794] shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Section 1: Fleet Vehicle Filter */}
           <div className="drawer-section-card">
             <div className="drawer-section-title">
-              <Car size={15} className="text-indigo-600" />
+              <Car size={15} className="text-[#6F2794]" />
               <span>Assigned Fleet Vehicle</span>
             </div>
 
@@ -190,7 +244,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
                 {isVehicleSearching ? (
                   <Loader2
                     size={13}
-                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-indigo-600 animate-spin"
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#6F2794] animate-spin"
                   />
                 ) : (
                   <Search
@@ -203,7 +257,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
                   value={vehicleSearch}
                   onChange={(e) => setVehicleSearch(e.target.value)}
                   placeholder="Search vehicles by model or reg number..."
-                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-indigo-500 focus:bg-white text-slate-700 transition"
+                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-[#6F2794] focus:bg-white text-slate-700 transition"
                 />
               </div>
             )}
@@ -213,7 +267,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
               <label
                 className={`flex items-center justify-between p-2.5 rounded-lg border text-xs cursor-pointer transition ${
                   !draftVehicleId
-                    ? 'border-indigo-500 bg-indigo-50/50 text-indigo-900 font-semibold'
+                    ? 'border-[#6F2794] bg-[#F3E8FA]/50 text-[#6F2794] font-semibold'
                     : 'border-slate-200 hover:bg-slate-50 text-slate-700'
                 }`}
               >
@@ -223,11 +277,11 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
                     name="vehicleFilter"
                     checked={!draftVehicleId}
                     onChange={() => setDraftVehicleId('')}
-                    className="accent-indigo-600"
+                    className="accent-[#6F2794]"
                   />
                   <span>All Fleet Vehicles ({fleetVehicles.length})</span>
                 </div>
-                {!draftVehicleId && <Check size={14} className="text-indigo-600" />}
+                {!draftVehicleId && <Check size={14} className="text-[#6F2794]" />}
               </label>
 
               {/* List of Fleet Vehicles */}
@@ -238,7 +292,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
                     key={vehicle.id}
                     className={`flex items-center justify-between p-2.5 rounded-lg border text-xs cursor-pointer transition ${
                       isSelected
-                        ? 'border-indigo-500 bg-indigo-50/50 text-indigo-900 font-semibold shadow-xs'
+                        ? 'border-[#6F2794] bg-[#F3E8FA]/50 text-[#6F2794] font-semibold shadow-xs'
                         : 'border-slate-200 hover:bg-slate-50 text-slate-700'
                     }`}
                   >
@@ -248,7 +302,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
                         name="vehicleFilter"
                         checked={isSelected}
                         onChange={() => setDraftVehicleId(vehicle.id)}
-                        className="accent-indigo-600 shrink-0"
+                        className="accent-[#6F2794] shrink-0"
                       />
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-900 truncate">
@@ -259,7 +313,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
                         </p>
                       </div>
                     </div>
-                    {isSelected && <Check size={14} className="text-indigo-600 shrink-0" />}
+                    {isSelected && <Check size={14} className="text-[#6F2794] shrink-0" />}
                   </label>
                 );
               })}
@@ -275,7 +329,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
           {/* Section 2: Date & Scheduling Filter */}
           <div className="drawer-section-card">
             <div className="drawer-section-title">
-              <Calendar size={15} className="text-indigo-600" />
+              <Calendar size={15} className="text-[#6F2794]" />
               <span>Scheduled Date</span>
             </div>
 
@@ -285,7 +339,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
                 onClick={() => setDraftDateFilterMode('all')}
                 className={`px-3 py-2 text-xs font-semibold rounded-lg border text-center transition cursor-pointer ${
                   draftDateFilterMode === 'all'
-                    ? 'border-indigo-500 bg-indigo-50 text-indigo-700 shadow-xs'
+                    ? 'border-[#6F2794] bg-[#F3E8FA] text-[#6F2794] shadow-xs'
                     : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                 }`}
               >
@@ -297,7 +351,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
                 onClick={() => setDraftDateFilterMode('today')}
                 className={`px-3 py-2 text-xs font-semibold rounded-lg border text-center transition cursor-pointer ${
                   draftDateFilterMode === 'today'
-                    ? 'border-indigo-500 bg-indigo-50 text-indigo-700 shadow-xs'
+                    ? 'border-[#6F2794] bg-[#F3E8FA] text-[#6F2794] shadow-xs'
                     : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                 }`}
               >
@@ -309,7 +363,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
                 onClick={handleSelectCustomDate}
                 className={`px-3 py-2 text-xs font-semibold rounded-lg border text-center transition cursor-pointer ${
                   draftDateFilterMode === 'custom'
-                    ? 'border-indigo-500 bg-indigo-50 text-indigo-700 shadow-xs'
+                    ? 'border-[#6F2794] bg-[#F3E8FA] text-[#6F2794] shadow-xs'
                     : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                 }`}
               >
@@ -347,7 +401,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
                     openDateSelector();
                   }}
                   onFocus={openDateSelector}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-indigo-500 focus:bg-white text-slate-800 cursor-pointer"
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-[#6F2794] focus:bg-white text-slate-800 cursor-pointer"
                 />
               </div>
             </div>
@@ -362,7 +416,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
           {/* Section 3: Page Size & Density */}
           <div className="drawer-section-card">
             <div className="drawer-section-title">
-              <Hash size={15} className="text-indigo-600" />
+              <Hash size={15} className="text-[#6F2794]" />
               <span>Results Per Page</span>
             </div>
             <div className="grid grid-cols-4 gap-2">
@@ -373,7 +427,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
                   onClick={() => setDraftPageSize(size)}
                   className={`px-3 py-2 text-xs font-semibold rounded-lg border text-center transition cursor-pointer ${
                     draftPageSize === size
-                      ? 'border-indigo-500 bg-indigo-50 text-indigo-700 shadow-xs'
+                      ? 'border-[#6F2794] bg-[#F3E8FA] text-[#6F2794] shadow-xs'
                       : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                   }`}
                 >
@@ -418,8 +472,8 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
               onClick={handleApply}
               className={`flex-1 py-2 px-4 rounded-xl text-white font-semibold text-xs shadow-md transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 hasChanges
-                  ? 'bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 ring-2 ring-indigo-300 ring-offset-1'
-                  : 'bg-indigo-600 hover:bg-indigo-700'
+                  ? 'bg-[#6F2794] hover:bg-[#5B1F7A] ring-2 ring-[#6F2794]/30 ring-offset-1'
+                  : 'bg-[#6F2794] hover:bg-[#5B1F7A]'
               }`}
             >
               <Check size={14} />

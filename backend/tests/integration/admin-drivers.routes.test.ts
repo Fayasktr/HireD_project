@@ -11,7 +11,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
 
   beforeEach(() => {
     repository = new InMemoryAdminDriversRepository();
-    const adminDriversModule = createAdminDriversModule(repository);
+    const adminDriversModule = createAdminDriversModule(repository, (_req, _res, next) => next());
     app = createApp({ customAdminDriversModule: adminDriversModule });
   });
 

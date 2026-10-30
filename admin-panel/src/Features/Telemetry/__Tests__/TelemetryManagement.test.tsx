@@ -60,19 +60,33 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
       })
     ).toBeInTheDocument()
 
-    expect(screen.getByText(/Real-time GPS Stream Active/i)).toBeInTheDocument()
+    // Tab Switcher options
+    expect(screen.getByRole('tab', { name: /Delayed Trips/i })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Driver Concerns/i })).toBeInTheDocument()
+    expect(screen.queryByText(/Real-time GPS Stream Active/i)).not.toBeInTheDocument()
 
-    // KPI Cards
-    expect(screen.getByText(/Active Trips on Road/i)).toBeInTheDocument()
-    expect(screen.getByText(/Running on Time/i)).toBeInTheDocument()
-    expect(screen.getByText(/Minor Delays/i)).toBeInTheDocument()
-    expect(screen.getByText(/Major Delays/i)).toBeInTheDocument()
-    expect(screen.getByText(/Emergency Help Calls/i)).toBeInTheDocument()
+    // KPI Cards - 3 cards in row: Minor Delays, Major Delays, Emergencies (Active Trips and On Time removed)
+    expect(screen.queryByText(/^Active Trips$/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^On Time$/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/^Minor Delays$/i)).toBeInTheDocument()
+    expect(screen.getByText(/^Major Delays$/i)).toBeInTheDocument()
+    expect(screen.getByText(/^Emergencies$/i)).toBeInTheDocument()
+
+    // Extra pill tags removed
+    expect(screen.queryByText('Live Fleet')).not.toBeInTheDocument()
+    expect(screen.queryByText('On Track')).not.toBeInTheDocument()
+    expect(screen.queryByText('Action Needed')).not.toBeInTheDocument()
 
     // Table Rows
     expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
     expect(screen.getByText('TRP-20261022-0045')).toBeInTheDocument()
     expect(screen.getByText('TRP-20261022-0051')).toBeInTheDocument()
+
+    // Verify sidebar active state: Concern Handling Desk is active, Trips Management is NOT active
+    const concernLink = screen.getAllByRole('link', { name: /Concern Handling Desk/i })[0]
+    const tripsLink = screen.getAllByRole('link', { name: /Trips Management/i })[0]
+    expect(concernLink).toHaveClass('active')
+    expect(tripsLink).not.toHaveClass('active')
     expect(screen.getByText('TRP-20261022-0056')).toBeInTheDocument()
 
     // Drivers & Clients
@@ -86,9 +100,17 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
 
     expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
 
-    // Click Critical Delay tab
+    // Open filter drawer
+    const filtersBtn = screen.getByRole('button', { name: /Filters/i })
+    await user.click(filtersBtn)
+
+    // Click Critical Delay option inside drawer
     const criticalTab = screen.getByRole('button', { name: /^Critical Delay$/i })
     await user.click(criticalTab)
+
+    // Apply filters
+    const applyBtn = screen.getByRole('button', { name: /Apply Filters/i })
+    await user.click(applyBtn)
 
     // Only critically delayed trip should be visible
     await waitFor(() => {
@@ -97,7 +119,7 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
       expect(screen.queryByText('TRP-20261022-0056')).not.toBeInTheDocument()
     })
 
-    expect(screen.getByText(/Critical Delay \(\+60m\)/i)).toBeInTheDocument()
+    expect(screen.getByText(/Critical Delay \(\+1h\)/i)).toBeInTheDocument()
   })
 
   it('3. filters live fleet by vehicle category (van)', async () => {
@@ -105,9 +127,17 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
 
     expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
 
-    // Filter by vehicle type dropdown
+    // Open filter drawer
+    const filtersBtn = screen.getByRole('button', { name: /Filters/i })
+    await user.click(filtersBtn)
+
+    // Filter by vehicle type dropdown inside drawer
     const select = screen.getByRole('combobox')
     await user.selectOptions(select, 'van')
+
+    // Apply filters
+    const applyBtn = screen.getByRole('button', { name: /Apply Filters/i })
+    await user.click(applyBtn)
 
     // Should show Force Urbania Van (TRP-20261022-0045)
     await waitFor(() => {
@@ -187,7 +217,39 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
     await user.type(searchInput, 'NON_EXISTENT_TRIP_XYZ')
 
     expect(
-      await screen.findByText(/No active en-route hauls matching criteria/i)
+      await screen.findByText(/No delayed trips found/i)
     ).toBeInTheDocument()
+  })
+
+  it('7. closes an active en-route trip without OTP from the inspection drawer', async () => {
+    const { user } = renderApp('/trips/live')
+
+    expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
+
+    // Inspect the first trip
+    const inspectButtons = screen.getAllByRole('button', { name: /Inspect/i })
+    await user.click(inspectButtons[0])
+
+    // Drawer should open with "Close Trip without OTP" option
+    const closeWithoutOtpBtn = await screen.findByRole('button', { name: /Close Trip without OTP/i })
+    expect(closeWithoutOtpBtn).toBeInTheDocument()
+    await user.click(closeWithoutOtpBtn)
+
+    // Confirmation modal should open
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByText(/Manual Operational Override Warning/i)).toBeInTheDocument()
+
+    // Select or enter operational justification
+    const textarea = screen.getByLabelText(/Operational Justification \/ Reason/i)
+    await user.type(textarea, 'Consignee confirmed receipt via dispatch desk phone call. Battery drained on driver device.')
+
+    const submitBtn = screen.getByRole('button', { name: /Confirm & Close Without OTP/i })
+    expect(submitBtn).toBeEnabled()
+    await user.click(submitBtn)
+
+    // Drawer and modal should close upon successful completion
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
   })
 })

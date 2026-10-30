@@ -171,6 +171,25 @@ export class AdminOrdersController implements IAdminOrdersController {
   }
 
   /**
+   * Handles POST /api/v1/admin/trips
+   * Directly creates and dispatches a new trip to a driver (201 Created)
+   */
+  public async createDirectTrip(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await this.service.createDirectTrip(req.body);
+
+      res.status(201).json({
+        status: 'success',
+        data: {
+          trip: result,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
    * Handles GET /api/v1/admin/orders/:id/attempts
    * Retrieves full execution attempt tree and multi-attempt progression (ADM-022 / US-052)
    */

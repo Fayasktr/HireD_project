@@ -60,7 +60,7 @@ export function createAdminOrdersModule(
   const service = new AdminOrdersService(repository, emailService);
   const controller = new AdminOrdersController(service);
   const router = createAdminOrdersRouter(controller, authMiddleware);
-  const tripsRouter = createAdminTripsRouter(controller);
+  const tripsRouter = createAdminTripsRouter(controller, authMiddleware);
   const dashboardRouter = createAdminDashboardRouter(controller, authMiddleware);
 
   return {

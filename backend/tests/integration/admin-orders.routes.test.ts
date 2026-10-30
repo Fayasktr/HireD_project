@@ -30,7 +30,7 @@ describe('Admin Orders API Routes Integration Tests (ADM-012 / US-032)', () => {
 
   beforeEach(() => {
     repo = new InMemoryAdminOrdersRepository();
-    const adminOrdersModule = createAdminOrdersModule(repo);
+    const adminOrdersModule = createAdminOrdersModule(repo, undefined, (_req, _res, next) => next());
     app = createApp({ customAdminOrdersModule: adminOrdersModule });
 
     repo.seedCompany({
@@ -212,7 +212,7 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
 
   beforeEach(() => {
     repo = new InMemoryAdminOrdersRepository();
-    const adminOrdersModule = createAdminOrdersModule(repo);
+    const adminOrdersModule = createAdminOrdersModule(repo, undefined, (_req, _res, next) => next());
     app = createApp({ customAdminOrdersModule: adminOrdersModule });
 
     repo.seedCompany({
@@ -655,7 +655,7 @@ describe('Order Detail Inspection & Driver Match Suggestions API Integration Tes
 
   beforeEach(() => {
     repo = new InMemoryAdminOrdersRepository();
-    const adminOrdersModule = createAdminOrdersModule(repo);
+    const adminOrdersModule = createAdminOrdersModule(repo, undefined, (_req, _res, next) => next());
     app = createApp({ customAdminOrdersModule: adminOrdersModule });
 
     repo.seedCompany({
@@ -897,7 +897,7 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
 
   beforeEach(() => {
     repo = new InMemoryAdminOrdersRepository();
-    const adminOrdersModule = createAdminOrdersModule(repo);
+    const adminOrdersModule = createAdminOrdersModule(repo, undefined, (_req, _res, next) => next());
     app = createApp({ customAdminOrdersModule: adminOrdersModule });
 
     repo.seedCompany({
@@ -1155,7 +1155,7 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
       sendOrderRejectionEmail: vi.fn().mockResolvedValue({ success: true, messageId: 'brevo-msg-999' }),
     };
 
-    const adminOrdersModule = createAdminOrdersModule(repo, mockEmailService);
+    const adminOrdersModule = createAdminOrdersModule(repo, mockEmailService, (_req, _res, next) => next());
     app = createApp({ customAdminOrdersModule: adminOrdersModule });
 
     repo.seedCompany({
@@ -1506,7 +1506,7 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
 
   beforeEach(() => {
     repo = new InMemoryAdminOrdersRepository();
-    const adminOrdersModule = createAdminOrdersModule(repo);
+    const adminOrdersModule = createAdminOrdersModule(repo, undefined, (_req, _res, next) => next());
     app = createApp({ customAdminOrdersModule: adminOrdersModule });
 
     repo.seedCompany({
@@ -1873,7 +1873,7 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
 
   beforeEach(() => {
     repo = new InMemoryAdminOrdersRepository();
-    const adminOrdersModule = createAdminOrdersModule(repo);
+    const adminOrdersModule = createAdminOrdersModule(repo, undefined, (_req, _res, next) => next());
     app = createApp({ customAdminOrdersModule: adminOrdersModule });
 
     repo.seedCompany({

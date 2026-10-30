@@ -15,6 +15,13 @@ export function createDriverOnboardingRouter(
   router.put('/profile/location', asyncHandler(controller.updateLocation.bind(controller)));
   // Initial save during onboarding only — post-login GET/PATCH live under /api/v1/driver/me/*.
   router.put('/profile/vehicle', asyncHandler(controller.updateVehicle.bind(controller)));
+  // Combined operational location and vehicle capabilities
+  router.get('/profile/operational-details', asyncHandler(controller.getOperationalDetails.bind(controller)));
+  router.put('/profile/operational-details', asyncHandler(controller.updateOperationalDetails.bind(controller)));
+  router.patch('/profile/operational-details', asyncHandler(controller.patchOperationalDetails.bind(controller)));
+  router.get('/profile/operational-location-vehicle', asyncHandler(controller.getOperationalDetails.bind(controller)));
+  router.put('/profile/operational-location-vehicle', asyncHandler(controller.updateOperationalDetails.bind(controller)));
+  router.patch('/profile/operational-location-vehicle', asyncHandler(controller.patchOperationalDetails.bind(controller)));
   router.post('/profile-picture/upload-url', asyncHandler(driverDetailsController.requestProfilePictureUpload.bind(driverDetailsController)));
   router.post('/profile-picture/complete', asyncHandler(driverDetailsController.completeProfilePictureUpload.bind(driverDetailsController)));
   router.post('/profile/bank/passbook/upload-url', asyncHandler(controller.requestPassbookUploadUrl.bind(controller)));

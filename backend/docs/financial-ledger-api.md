@@ -9,10 +9,13 @@ implemented by this change.
 
 | Existing operation | Ledger movement | Stable key |
 | --- | --- | --- |
+| Driver closes a trip with a positive calculated credit | Driver credit, `TRIP_EARNING` | `earning:<tripId>:<driverId>` |
 | Admin allocates driver trip earnings | Driver credit, `TRIP_EARNING` | `earning:<tripId>:<driverId>` |
 | Admin settles driver payouts | Driver debit, `DRIVER_PAYOUT` | `payout:<batchId>:<driverId>` |
 | Statement becomes `PUBLISHED`, including second approval | Company debit, `COMPANY_INVOICE_CHARGE` | `invoice:<statementId>` |
 | Statement bank payment is recorded as `PAID` | Company credit, `COMPANY_SETTLEMENT` | `settlement:<statementId>` |
+
+See [Driver trip close and wallet credit](api/driver-trip-close-wallet-credit.md) for calculation and pending-payout behavior.
 
 Each posting shares its source operation's Prisma transaction. A posting failure
 rolls back the source operation. Payout settlement ensures that credits for any

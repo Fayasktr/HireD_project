@@ -119,9 +119,6 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
           <h2 id="section-route-schedule-title" className="booking-section-title">
             1. Trip Route &amp; Schedule
           </h2>
-          <p className="booking-section-hint">
-            Specify pickup, destination, reporting schedule, and allocated company vehicle.
-          </p>
         </div>
 
         {onSelectDraft && (
@@ -152,12 +149,12 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
               </label>
             </div>
             <div
-              className={`form-input-container group cursor-pointer hover:border-indigo-400 transition ${
+              className={`form-input-container group cursor-pointer hover:border-[#6F2794]/40 transition ${
                 errors?.pickupLocation ? 'has-error' : ''
               }`}
               onClick={() => setActivePicker('pickup')}
             >
-              <MapPin size={16} className={errors?.pickupLocation ? 'text-rose-500 shrink-0' : 'text-indigo-600 shrink-0'} />
+              <MapPin size={16} className={errors?.pickupLocation ? 'text-rose-500 shrink-0' : 'text-[#6F2794] shrink-0'} />
               <input
                 id="pickup-location-input"
                 type="text"
@@ -182,12 +179,12 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
               </label>
             </div>
             <div
-              className={`form-input-container group cursor-pointer hover:border-indigo-400 transition ${
+              className={`form-input-container group cursor-pointer hover:border-[#6F2794]/40 transition ${
                 errors?.destinationLocation ? 'has-error' : ''
               }`}
               onClick={() => setActivePicker('destination')}
             >
-              <MapPin size={16} className={errors?.destinationLocation ? 'text-rose-500 shrink-0' : 'text-indigo-600 shrink-0'} />
+              <MapPin size={16} className={errors?.destinationLocation ? 'text-rose-500 shrink-0' : 'text-[#6F2794] shrink-0'} />
               <input
                 id="destination-location-input"
                 type="text"
@@ -215,7 +212,7 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
               </label>
             </div>
             <div
-              className={`form-input-container cursor-pointer hover:border-indigo-400 transition ${
+              className={`form-input-container cursor-pointer hover:border-[#6F2794]/40 transition ${
                 errors?.pickupDate ? 'has-error' : ''
               }`}
               onClick={handleOpenDatePicker}
@@ -253,7 +250,7 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
               </label>
             </div>
             <div
-              className={`form-input-container cursor-pointer hover:border-indigo-400 transition ${
+              className={`form-input-container cursor-pointer hover:border-[#6F2794]/40 transition ${
                 errors?.pickupTime ? 'has-error' : ''
               }`}
               onClick={handleOpenTimePicker}

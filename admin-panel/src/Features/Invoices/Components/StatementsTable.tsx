@@ -169,9 +169,9 @@ export function StatementsTable({
                     month: 'short',
                     year: 'numeric',
                   })
-                : '08 Oct 2026'
+                : 'Recent'
             }`
-          : 'Rejected by Fathima • 08 Oct 2026',
+          : 'Rejected by Reviewing Admin',
         subtext2: 'View remarks',
       }
     }
@@ -182,23 +182,23 @@ export function StatementsTable({
         badgeClass: 'bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]',
         icon: CheckCircle2,
         subtext1: statement.firstVerifiedAt
-          ? `Verified by ${statement.creatorAdminEmail?.split('@')[0] || 'Akash'} • ${new Date(
+          ? `Verified by ${statement.creatorAdminEmail?.split('@')[0] || 'Admin'} • ${new Date(
               statement.firstVerifiedAt
             ).toLocaleDateString('en-GB', {
               day: '2-digit',
               month: 'short',
               year: 'numeric',
             })}`
-          : 'Verified by Akash • 12 Oct 2026',
+          : '1st Verification Completed',
         subtext2: statement.secondVerifiedAt
-          ? `Verified by ${statement.verifierAdminEmail?.split('@')[0] || 'Fathima'} • ${new Date(
+          ? `Verified by ${statement.verifierAdminEmail?.split('@')[0] || 'Auditor'} • ${new Date(
               statement.secondVerifiedAt
             ).toLocaleDateString('en-GB', {
               day: '2-digit',
               month: 'short',
               year: 'numeric',
             })}`
-          : 'Verified by Fathima • 14 Oct 2026',
+          : '2nd Verification Completed',
       }
     }
 
@@ -208,14 +208,14 @@ export function StatementsTable({
         badgeClass: 'bg-[#FFFBEB] text-[#D97706] border-[#FDE68A]',
         icon: Clock,
         subtext1: statement.firstVerifiedAt
-          ? `Verified by ${statement.creatorAdminEmail?.split('@')[0] || 'Akash'} • ${new Date(
+          ? `Verified by ${statement.creatorAdminEmail?.split('@')[0] || 'Admin'} • ${new Date(
               statement.firstVerifiedAt
             ).toLocaleDateString('en-GB', {
               day: '2-digit',
               month: 'short',
               year: 'numeric',
             })}`
-          : 'Verified by Akash • 11 Oct 2026',
+          : '1st Verification Completed',
         subtext2: 'Awaiting another admin',
       }
     }

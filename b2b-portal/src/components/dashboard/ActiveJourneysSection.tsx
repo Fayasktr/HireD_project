@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import { ROUTES } from '../../routes/paths';
 import { SectionHeader } from './SectionHeader';
-import { MetricItem } from './shared/DashboardPrimitives';
 import { DriverProfileSummary, type DriverProfileData } from './shared/DriverProfileSummary';
 import { MOCK_ACTIVE_JOURNEYS } from './__fixtures__/dashboardTestData';
 
@@ -217,14 +216,18 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
       <SectionHeader
         icon={<Car size={18} />}
         title="Live Active Journeys"
-        actionLabel="View all active trips"
-        onAction={() => {
-          if (onOpenLiveTracking && journeys.length > 0) {
-            onOpenLiveTracking(journeys[0].id);
-          } else {
-            navigate(ROUTES.ACTIVE_TRIPS);
-          }
-        }}
+        actionLabel={journeys.length > 0 ? "View all active trips" : undefined}
+        onAction={
+          journeys.length > 0
+            ? () => {
+                if (onOpenLiveTracking) {
+                  onOpenLiveTracking(journeys[0].id);
+                } else {
+                  navigate(ROUTES.ACTIVE_TRIPS);
+                }
+              }
+            : undefined
+        }
       />
 
       {isLoading ? (
@@ -264,11 +267,6 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
                   <div className="dashboard-shimmer h-3 w-16 rounded" />
                 </div>
               </div>
-              <div className="journey-card__metrics">
-                <div className="dashboard-shimmer h-12 w-full rounded-lg" />
-                <div className="dashboard-shimmer h-12 w-full rounded-lg" />
-                <div className="dashboard-shimmer h-12 w-full rounded-lg" />
-              </div>
             </div>
 
             {/* Driver Profile Bar */}
@@ -307,12 +305,9 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
       ) : journeys.length === 0 ? (
         <div className="card-section-empty">
           <div className="card-section-empty__icon-wrapper">
-            <Car size={22} />
+            <Car size={18} />
           </div>
           <h4 className="card-section-empty__title">No Active Journeys in Transit</h4>
-          <p className="card-section-empty__desc">
-            When a driver begins a scheduled trip, live journey telemetry, transit milestones, and drop-off verification OTP will appear here in real time.
-          </p>
           <button
             type="button"
             onClick={() => navigate(ROUTES.BOOK_DRIVER)}
@@ -354,7 +349,7 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
                 </div>
               </div>
 
-              {/* Region 2: Route + Stepper and Metrics side by side on desktop */}
+              {/* Region 2: Route + Stepper */}
               <div className="journey-card__body">
                 <div className="journey-card__route-stepper">
                   {/* Route */}
@@ -380,13 +375,6 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
 
                   {/* Stepper */}
                   <JourneyStepper timeline={journey.timeline} />
-                </div>
-
-                {/* Region 3: Metrics */}
-                <div className="journey-card__metrics">
-                  <MetricItem value={journey.estimatedArrival} label="Estimated Arrival" />
-                  <MetricItem value={journey.distanceLeft} label="Distance Left" />
-                  <MetricItem value={journey.currentSpeed} label="Current Speed" />
                 </div>
               </div>
 

@@ -11,11 +11,18 @@ import {
   Calendar,
   Navigation,
   Check,
+  CheckCircle2,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui'
+import { formatDelayTime } from '@/Lib/Utils'
 import { toast } from '@/Store/UseToastStore'
-import { useApproveConcern, useRejectConcern } from '../Hooks/UseTelemetryQueries'
+import {
+  useApproveConcern,
+  useRejectConcern,
+  useCloseTripWithoutOtp,
+} from '../Hooks/UseTelemetryQueries'
 import { RejectConcernModal } from './RejectConcernModal'
+import { CloseTripWithoutOtpModal } from './CloseTripWithoutOtpModal'
 import type { LiveTrip, DriverConcernItem, ConcernReason, ConcernStatus } from '../Types'
 
 interface LiveTripDetailDrawerProps {
@@ -29,10 +36,12 @@ export function LiveTripDetailDrawer({
   isOpen,
   onClose,
 }: LiveTripDetailDrawerProps) {
-    const [isRejectModalOpen, setIsRejectModalOpen] = useState(false)
+  const [isRejectModalOpen, setIsRejectModalOpen] = useState(false)
+  const [isCloseModalOpen, setIsCloseModalOpen] = useState(false)
 
   const approveMutation = useApproveConcern()
   const rejectMutation = useRejectConcern()
+  const closeTripMutation = useCloseTripWithoutOtp()
 
   if (!isOpen || !trip) return null
 
@@ -103,13 +112,32 @@ export function LiveTripDetailDrawer({
       }
     : null
 
+  const handleCloseTripWithoutOtp = async (reason: string) => {
+    if (!trip) return
+    try {
+      await closeTripMutation.mutateAsync({
+        tripId: trip.id,
+        reason,
+      })
+      toast.success(`Trip ${trip.code} completed and closed without OTP.`)
+      setIsCloseModalOpen(false)
+      onClose()
+    } catch {
+      toast.error('Could not close trip. Please try again.')
+    }
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 overflow-hidden bg-black/40 backdrop-blur-xs flex justify-end animate-in fade-in duration-200"
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose()
+        }
+      }}
     >
       <div
-        className="w-full max-w-xl bg-surface border-l border-border h-full shadow-2xl flex flex-col justify-between overflow-hidden animate-in slide-in-from-right duration-300"
+        className="w-full max-w-md bg-surface border-l border-border h-full shadow-2xl flex flex-col justify-between overflow-hidden animate-in slide-in-from-right duration-300"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drawer Header */}
@@ -218,13 +246,13 @@ export function LiveTripDetailDrawer({
                 {isDelayed && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    <span>Delayed (+{telemetry.delayMinutes ?? 0}m)</span>
+                    <span>Delayed (+{formatDelayTime(telemetry.delayMinutes)})</span>
                   </span>
                 )}
                 {isCritical && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    <span>Critical (+{telemetry.delayMinutes ?? 0}m)</span>
+                    <span>Critical (+{formatDelayTime(telemetry.delayMinutes)})</span>
                   </span>
                 )}
               </div>
@@ -387,21 +415,44 @@ export function LiveTripDetailDrawer({
         </div>
 
         {/* Drawer Footer */}
-        <div className="p-4 border-t border-border bg-surface-muted/30 flex items-center justify-end gap-3">
-          <Button type="button" variant="secondary" onClick={onClose}>
+        <div className="p-4 border-t border-border bg-surface-muted/30 flex items-center justify-between gap-3">
+          <Button
+            type="button"
+            variant="danger"
+            onClick={() => setIsCloseModalOpen(true)}
+            disabled={closeTripMutation.isPending}
+            className="flex items-center gap-1.5 text-xs font-semibold rounded-xl h-9 px-3.5 shadow-2xs cursor-pointer disabled:opacity-50"
+            aria-label="Close trip without OTP"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>Close Trip without OTP</span>
+          </Button>
+
+          <Button type="button" variant="secondary" onClick={onClose} className="h-9 px-3.5 text-xs">
             Close Inspection
           </Button>
         </div>
       </div>
 
-      {/* Reject Modal */}
-      <RejectConcernModal
-        concern={concernItemForModal}
-        isOpen={isRejectModalOpen}
-        onClose={() => setIsRejectModalOpen(false)}
-        onConfirm={handleRejectConfirm}
-        isSubmitting={rejectMutation.isPending}
-      />
+      <div onClick={(e) => e.stopPropagation()}>
+        {/* Reject Modal */}
+        <RejectConcernModal
+          concern={concernItemForModal}
+          isOpen={isRejectModalOpen}
+          onClose={() => setIsRejectModalOpen(false)}
+          onConfirm={handleRejectConfirm}
+          isSubmitting={rejectMutation.isPending}
+        />
+
+        {/* Close Trip Without OTP Modal */}
+        <CloseTripWithoutOtpModal
+          trip={trip}
+          isOpen={isCloseModalOpen}
+          onClose={() => setIsCloseModalOpen(false)}
+          onConfirm={handleCloseTripWithoutOtp}
+          isSubmitting={closeTripMutation.isPending}
+        />
+      </div>
     </div>
   )
 }

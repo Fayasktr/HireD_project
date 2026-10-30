@@ -1,7 +1,14 @@
 import { Request, Response } from 'express';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
 import { completePassbookUploadSchema, documentTypeSchema, passbookUploadUrlSchema } from '../../../shared/driver-documents/index.js';
-import { patchVehicleSchema } from '../../driver-onboarding/validations/driver-onboarding.validation.js';
+import {
+  patchLocationSchema,
+  patchOperationalDetailsSchema,
+  patchVehicleSchema,
+  updateLocationSchema,
+  updateOperationalDetailsSchema,
+  updateVehicleSchema,
+} from '../../driver-onboarding/validations/driver-onboarding.validation.js';
 import { IDriverDetailsService } from '../services/driver-details.service.js';
 import { IDriverVehicleCapabilitiesService } from '../services/driver-vehicle-capabilities.service.js';
 import { IDriverAccountSecurityService } from '../services/driver-account-security.service.js';
@@ -33,9 +40,47 @@ export class DriverDetailsController {
     sendSuccess(res, await this.service.getVehicleInfo(res.locals.driverId as string), 'Driver vehicle information retrieved');
   }
 
+  async getOperationalDetails(_req: Request, res: Response): Promise<void> {
+    sendSuccess(res, await this.service.getOperationalDetails(res.locals.driverId as string), 'Operational details retrieved');
+  }
+
+  async updateOperationalDetails(req: Request, res: Response): Promise<void> {
+    const dto = updateOperationalDetailsSchema.parse(req.body);
+    await this.service.updateOperationalDetails(res.locals.driverId as string, dto);
+    sendSuccess(res, undefined, 'Operational details updated');
+  }
+
+  async patchOperationalDetails(req: Request, res: Response): Promise<void> {
+    const dto = patchOperationalDetailsSchema.parse(req.body);
+    await this.service.patchOperationalDetails(res.locals.driverId as string, dto);
+    sendSuccess(res, undefined, 'Operational details updated');
+  }
+
+  async getLocation(_req: Request, res: Response): Promise<void> {
+    sendSuccess(res, await this.service.getLocation(res.locals.driverId as string), 'Driver service location retrieved');
+  }
+
+  async updateLocation(req: Request, res: Response): Promise<void> {
+    const dto = updateLocationSchema.parse(req.body);
+    await this.service.updateLocation(res.locals.driverId as string, dto);
+    sendSuccess(res, undefined, 'Driver service location updated');
+  }
+
+  async patchLocation(req: Request, res: Response): Promise<void> {
+    const dto = patchLocationSchema.parse(req.body);
+    await this.service.patchLocation(res.locals.driverId as string, dto);
+    sendSuccess(res, undefined, 'Driver service location updated');
+  }
+
   async getVehicleCapabilities(_req: Request, res: Response): Promise<void> {
     const capabilities = await this.vehicleCapabilities.get(res.locals.driverId as string);
     sendSuccess(res, capabilities, 'Vehicle capabilities retrieved');
+  }
+
+  async updateVehicleCapabilities(req: Request, res: Response): Promise<void> {
+    const dto = updateVehicleSchema.parse(req.body);
+    await this.service.updateVehicleCapabilities(res.locals.driverId as string, dto);
+    sendSuccess(res, undefined, 'Vehicle capabilities updated');
   }
 
   async patchVehicleCapabilities(req: Request, res: Response): Promise<void> {

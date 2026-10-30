@@ -77,7 +77,7 @@ const DriverDirectoryFilterDrawerContent: React.FC<DriverDirectoryFilterDrawerPr
       />
 
       {/* Slide-over Panel */}
-      <div className="fixed inset-y-0 right-0 max-w-[85vw] sm:max-w-md w-full flex">
+      <div className="fixed inset-y-0 right-0 w-[58vw] max-w-[60vw] sm:w-[42vw] sm:max-w-[45vw] flex">
         <div className="w-full bg-white border-l border-slate-200 shadow-2xl flex flex-col animate-in slide-in-from-right duration-250">
           {/* Drawer Header */}
           <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">

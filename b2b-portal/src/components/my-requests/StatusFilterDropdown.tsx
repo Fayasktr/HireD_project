@@ -145,27 +145,27 @@ export const StatusFilterDropdown: React.FC<StatusFilterDropdownProps> = ({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         className={`btn-toolbar-control ${isFiltered
-            ? 'border-indigo-500 text-indigo-700 bg-indigo-50/60 font-semibold shadow-2xs'
+            ? 'border-[#6F2794] text-[#6F2794] bg-[#F3E8FA]/60 font-semibold shadow-2xs'
             : ''
           }`}
         title={`Filter by status (currently: ${activeOption.label})`}
       >
         {activeOption.dotColor ? (
           <span
-            className={`tab-status-dot dot-${activeOption.dotColor}`}
+            className={`tab-status-dot dot-${activeOption.dotColor} shrink-0`}
             aria-hidden="true"
           />
         ) : (
           <Layers size={13} className="text-slate-500 shrink-0" />
         )}
 
-        <span className="truncate">
+        <span className="truncate min-w-0">
           {activeOption.label}
         </span>
 
         {/* Count Badge */}
         <span
-          className={`tab-count-badge ${isFiltered ? `badge-${activeOption.badgeTheme} active-badge` : 'badge-all'
+          className={`tab-count-badge shrink-0 ${isFiltered ? `badge-${activeOption.badgeTheme} active-badge` : 'badge-all'
             } ${activeCount === 0 ? 'zero-count' : ''}`}
         >
           {activeCount}
@@ -173,7 +173,7 @@ export const StatusFilterDropdown: React.FC<StatusFilterDropdownProps> = ({
 
         <ChevronDown
           size={13}
-          className={`text-slate-400 transition-transform duration-300 ease-in-out shrink-0 ${isOpen ? 'rotate-180 text-indigo-600' : ''
+          className={`text-slate-400 transition-transform duration-300 ease-in-out shrink-0 ${isOpen ? 'rotate-180 text-[#6F2794]' : ''
             }`}
         />
       </button>
@@ -202,7 +202,7 @@ export const StatusFilterDropdown: React.FC<StatusFilterDropdownProps> = ({
                     setIsOpen(false);
                   }}
                   className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-xs transition cursor-pointer text-left ${isSelected
-                      ? 'bg-indigo-50/80 text-indigo-900 font-semibold'
+                      ? 'bg-[#F3E8FA] text-[#6F2794] font-semibold'
                       : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
                     }`}
                 >
@@ -226,7 +226,7 @@ export const StatusFilterDropdown: React.FC<StatusFilterDropdownProps> = ({
                       {count}
                     </span>
                     <span className="w-3.5 flex items-center justify-center">
-                      {isSelected && <Check size={13} className="text-indigo-600 stroke-[2.5]" />}
+                      {isSelected && <Check size={13} className="text-[#6F2794] stroke-[2.5]" />}
                     </span>
                   </div>
                 </button>

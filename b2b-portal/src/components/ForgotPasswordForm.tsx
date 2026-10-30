@@ -10,10 +10,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   AlertCircle,
-  ShieldCheck,
   RefreshCw,
-  Clock,
-  RotateCw,
   Loader2,
 } from 'lucide-react';
 import { InputField, Button } from './ui';
@@ -196,126 +193,85 @@ export const ForgotPasswordForm: React.FC = () => {
 
   return (
     <div className="activation-card-container">
-      <div className="activation-card forgot-password-card">
+      <div
+        className={`activation-card forgot-password-card ${
+          isSuccess ? 'forgot-password-success-card' : ''
+        }`}
+      >
         {isSuccess ? (
           <div className="activation-success-state" role="status" aria-live="polite">
             <div className="success-icon-wrapper">
-              <CheckCircle2 className="success-icon" size={48} />
+              <CheckCircle2 className="success-icon" size={26} />
             </div>
 
             <h2 className="success-title">Check Your Email</h2>
 
-            {/* Exact neutral message mandated by specification to prevent account enumeration */}
             <p className="success-desc">
               If an account is associated with{' '}
-              {submittedEmail ? (
-                <strong className="text-slate-800 break-all">{submittedEmail}</strong>
-              ) : (
-                'this email'
-              )}
+              <strong className="text-slate-800 font-semibold break-words">
+                {submittedEmail || 'this email'}
+              </strong>
               , password reset instructions have been sent.
             </p>
 
-            <div className="reset-notice-box">
-              <div className="flex items-start gap-2.5 text-xs text-slate-600">
-                <ShieldCheck size={16} className="text-indigo-600 shrink-0 mt-0.5" />
-                <span>
-                  The single-use link will expire shortly for security. Any previous reset links have been superseded.
-                </span>
+            {resendFeedback && (
+              <div
+                className={`resend-feedback-alert ${
+                  resendFeedback.type === 'success' ? 'feedback-success' : 'feedback-error'
+                }`}
+                role="status"
+              >
+                {resendFeedback.type === 'success' ? (
+                  <CheckCircle2 size={15} className="shrink-0" />
+                ) : (
+                  <AlertCircle size={15} className="shrink-0" />
+                )}
+                <span>{resendFeedback.message}</span>
               </div>
-            </div>
+            )}
 
-            {/* Resend Email Box with 60s Timer & Max 3 Retries */}
-            <div className="resend-email-box" aria-live="polite">
-              {resendFeedback && (
-                <div
-                  className={`resend-feedback-alert ${
-                    resendFeedback.type === 'success' ? 'feedback-success' : 'feedback-error'
-                  }`}
-                  role="status"
-                >
-                  {resendFeedback.type === 'success' ? (
-                    <CheckCircle2 size={15} className="shrink-0" />
-                  ) : (
-                    <AlertCircle size={15} className="shrink-0" />
-                  )}
-                  <span>{resendFeedback.message}</span>
-                </div>
-              )}
+            <div className="flex flex-col gap-2 w-full mt-1">
+              <Button
+                type="button"
+                variant="primary"
+                rightIcon={<ArrowRight size={14} />}
+                onClick={() => navigate('/login')}
+                className="w-full"
+              >
+                Back to Sign In
+              </Button>
 
-              <div className="resend-button-row">
-                <button
-                  type="button"
-                  className="btn-resend-email"
-                  onClick={handleResend}
-                  disabled={
-                    countdown > 0 ||
-                    resendCount >= MAX_RESEND_RETRIES ||
-                    forgotMutation.isPending
-                  }
-                  aria-label={
-                    resendCount >= MAX_RESEND_RETRIES
-                      ? 'Maximum resend limit reached'
-                      : countdown > 0
-                      ? `Resend email available in ${countdown} seconds`
-                      : 'Resend password reset email'
-                  }
-                >
-                  {forgotMutation.isPending ? (
-                    <>
-                      <Loader2 size={14} className="animate-spin" />
-                      <span>Resending Link...</span>
-                    </>
-                  ) : countdown > 0 ? (
-                    <>
-                      <Clock size={14} />
-                      <span>Resend Email in {countdown}s</span>
-                    </>
-                  ) : resendCount >= MAX_RESEND_RETRIES ? (
-                    <>
-                      <AlertCircle size={14} />
-                      <span>Resend Limit Reached</span>
-                    </>
-                  ) : (
-                    <>
-                      <RotateCw size={14} />
-                      <span>Resend Email</span>
-                    </>
-                  )}
-                </button>
-              </div>
-
-              <p className="resend-attempts-info">
+              <div className="resend-action-row">
                 {resendCount >= MAX_RESEND_RETRIES ? (
                   <span className="text-amber-700 font-medium">
                     Maximum 3 resend attempts reached. Please check your spam folder or contact support.
                   </span>
+                ) : countdown > 0 ? (
+                  <span>
+                    Didn't receive the email?{' '}
+                    <span className="text-slate-700 font-medium">Resend in {countdown}s</span>
+                  </span>
                 ) : (
                   <span>
                     Didn't receive the email?{' '}
-                    {countdown > 0 ? (
-                      <span className="text-slate-500">
-                        Resend available in <strong className="text-slate-700">{countdown}s</strong> ({MAX_RESEND_RETRIES - resendCount} of {MAX_RESEND_RETRIES} attempts left).
-                      </span>
-                    ) : (
-                      <span className="text-slate-600">
-                        You have <strong className="text-indigo-600">{MAX_RESEND_RETRIES - resendCount}</strong> of {MAX_RESEND_RETRIES} resend attempts remaining.
-                      </span>
-                    )}
+                    <button
+                      type="button"
+                      onClick={handleResend}
+                      disabled={forgotMutation.isPending}
+                      className="btn-inline-resend"
+                    >
+                      {forgotMutation.isPending ? (
+                        <>
+                          <Loader2 size={12} className="animate-spin inline mr-1" />
+                          <span>Resending...</span>
+                        </>
+                      ) : (
+                        'Resend email'
+                      )}
+                    </button>
                   </span>
                 )}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2.5 w-full mt-4">
-              <Button
-                type="button"
-                variant="primary"
-                rightIcon={<ArrowRight size={16} />}
-                onClick={() => navigate('/login')}
-              >
-                Back to Sign In
-              </Button>
+              </div>
 
               <button
                 type="button"
@@ -334,7 +290,7 @@ export const ForgotPasswordForm: React.FC = () => {
               </div>
               <h2 className="card-title">Reset Password</h2>
               <p className="card-subtitle">
-                Enter your company account email address. We will send a secure single-use link to reset your credentials.
+                Enter your corporate email address to receive password reset instructions.
               </p>
             </header>
 
@@ -390,7 +346,6 @@ export const ForgotPasswordForm: React.FC = () => {
                 prefixIcon={<Mail size={18} />}
                 autoComplete="email"
                 error={errors.email?.message}
-                helperText="We'll send password reset instructions to this address."
                 {...register('email')}
               />
 

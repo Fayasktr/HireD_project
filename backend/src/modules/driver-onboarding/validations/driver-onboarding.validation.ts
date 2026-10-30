@@ -26,22 +26,54 @@ export const completeUploadSchema = z.object({
   sizeBytes: z.number().int().positive().max(10 * 1024 * 1024),
 });
 
+const vehicleTypesSchema = z.array(z.enum(DRIVER_VEHICLE_CAPABILITIES)).min(1, 'At least one vehicle type is required').transform((values) => [...new Set(values)]);
+const fuelTypesSchema = z.array(z.enum(DRIVER_FUEL_CAPABILITIES)).min(1, 'At least one fuel type is required').transform((values) => [...new Set(values)]);
+const gearTypesSchema = z.array(z.enum(DRIVER_GEAR_CAPABILITIES)).min(1, 'At least one gear type is required').transform((values) => [...new Set(values)]);
+
 export const updateLocationSchema = z.object({
-  zone: z.string().trim().min(1).max(100),
-  pincode: z.string().trim().regex(/^\d{6}$/, 'Pincode must contain exactly 6 digits'),
-  locality: z.string().trim().min(1).max(150).optional(),
-});
+  zone: z.string().trim().min(1, 'Zone is required').max(100),
+  vehicleTypes: vehicleTypesSchema.optional(),
+  fuelTypes: fuelTypesSchema.optional(),
+  gearTypes: gearTypesSchema.optional(),
+}).strict();
+
+export const patchLocationSchema = z.object({
+  zone: z.string().trim().min(1).max(100).optional(),
+}).strict().refine(
+  (values) => Object.values(values).some((value) => value !== undefined),
+  'Provide at least one location field to update',
+);
 
 const vehicleCapabilitiesSchema = z.object({
-  vehicleTypes: z.array(z.enum(DRIVER_VEHICLE_CAPABILITIES)).min(1).transform((values) => [...new Set(values)]),
-  fuelTypes: z.array(z.enum(DRIVER_FUEL_CAPABILITIES)).min(1).transform((values) => [...new Set(values)]),
-  gearTypes: z.array(z.enum(DRIVER_GEAR_CAPABILITIES)).min(1).transform((values) => [...new Set(values)]),
+  vehicleTypes: vehicleTypesSchema,
+  fuelTypes: fuelTypesSchema,
+  gearTypes: gearTypesSchema,
 });
 
-export const updateVehicleSchema = vehicleCapabilitiesSchema;
-export const patchVehicleSchema = vehicleCapabilitiesSchema.partial().refine(
+export const updateVehicleSchema = vehicleCapabilitiesSchema.extend({
+  zone: z.string().trim().min(1).max(100).optional(),
+}).strict();
+
+export const patchVehicleSchema = vehicleCapabilitiesSchema.partial().strict().refine(
   (values) => Object.values(values).some((value) => value !== undefined),
   'Provide at least one vehicle capability field',
+);
+
+export const updateOperationalDetailsSchema = z.object({
+  zone: z.string().trim().min(1, 'Zone is required').max(100),
+  vehicleTypes: vehicleTypesSchema,
+  fuelTypes: fuelTypesSchema,
+  gearTypes: gearTypesSchema,
+}).strict();
+
+export const patchOperationalDetailsSchema = z.object({
+  zone: z.string().trim().min(1).max(100).optional(),
+  vehicleTypes: vehicleTypesSchema.optional(),
+  fuelTypes: fuelTypesSchema.optional(),
+  gearTypes: gearTypesSchema.optional(),
+}).strict().refine(
+  (values) => Object.values(values).some((value) => value !== undefined),
+  'Provide at least one operational detail field to update',
 );
 
 export const updateBankAccountSchema = z.object({

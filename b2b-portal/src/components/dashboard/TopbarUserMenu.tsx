@@ -27,16 +27,18 @@ export const TopbarUserMenu: React.FC<TopbarUserMenuProps> = ({
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleOutsideInteraction = (e: MouseEvent | TouchEvent) => {
       if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
         setShowProfileMenu(false);
       }
     };
     if (showProfileMenu) {
-      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('mousedown', handleOutsideInteraction);
+      document.addEventListener('touchstart', handleOutsideInteraction, { passive: true });
     }
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('mousedown', handleOutsideInteraction);
+      document.removeEventListener('touchstart', handleOutsideInteraction);
     };
   }, [showProfileMenu]);
 
@@ -45,7 +47,7 @@ export const TopbarUserMenu: React.FC<TopbarUserMenuProps> = ({
 
   return (
     <>
-      <div className="relative" ref={profileMenuRef}>
+      <div className={`relative ${showProfileMenu ? 'z-30' : ''}`} ref={profileMenuRef}>
         <button
           type="button"
           onClick={() => setShowProfileMenu((prev) => !prev)}

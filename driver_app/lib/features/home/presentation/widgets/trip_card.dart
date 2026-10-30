@@ -20,6 +20,7 @@ class TripCard extends StatelessWidget {
     required this.trip,
     required this.canCloseTrip,
     required this.onTap,
+    this.hasCloseSelfie = false,
     this.onRaiseConcern,
     this.onAddExpense,
     this.onCloseTrip,
@@ -27,6 +28,7 @@ class TripCard extends StatelessWidget {
 
   final Trip trip;
   final bool canCloseTrip;
+  final bool hasCloseSelfie;
   final VoidCallback onTap;
   final VoidCallback? onRaiseConcern;
   final VoidCallback? onAddExpense;
@@ -185,7 +187,11 @@ class TripCard extends StatelessWidget {
                       : Icons.lock_outline_rounded,
                   size: 18,
                 ),
-                label: const Text(TripsStrings.closeTrip),
+                label: Text(
+                  hasCloseSelfie
+                      ? TripsStrings.verifyOtp
+                      : TripsStrings.closeTrip,
+                ),
                 style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
               ),
             ),

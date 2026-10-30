@@ -167,6 +167,21 @@ describe('Driver Operational Details & Location Routes Integration Tests', () =>
       });
     });
 
+    it('accepts and ignores the legacy pincode field', async () => {
+      const response = await request(app)
+        .put('/api/v1/driver-onboarding/profile/location')
+        .set('Authorization', `Bearer ${onboardingToken}`)
+        .send({
+          zone: 'Kochi Central',
+          pincode: '682001',
+        });
+
+      expect(response.status).toBe(200);
+      expect(mockOnboardingRepo.updateLocation).toHaveBeenCalledWith(driverId, {
+        zone: 'Kochi Central',
+      });
+    });
+
     it('saves combined operational details in a single PUT request', async () => {
       const response = await request(app)
         .put('/api/v1/driver-onboarding/profile/operational-details')

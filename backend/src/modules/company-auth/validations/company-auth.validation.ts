@@ -143,3 +143,9 @@ export const resetPasswordSchema = z
     path: ['confirmPassword'],
   });
 
+export const changePasswordSchema = resetPasswordSchema.innerType().omit({ token: true }).extend({
+  currentPassword: z.string().min(1),
+}).strict().refine(data => data.newPassword === data.confirmPassword, {
+  message: 'New password and confirm password do not match', path: ['confirmPassword'],
+});
+

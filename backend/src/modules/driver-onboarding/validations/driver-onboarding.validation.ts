@@ -35,7 +35,10 @@ export const updateLocationSchema = z.object({
   vehicleTypes: vehicleTypesSchema.optional(),
   fuelTypes: fuelTypesSchema.optional(),
   gearTypes: gearTypesSchema.optional(),
-}).strict();
+  // Kept temporarily for older onboarding clients. Pincodes are no longer stored
+  // on drivers, so the parsed value is intentionally omitted before persistence.
+  pincode: z.string().trim().regex(/^\d{6}$/, 'Pincode must be a valid 6-digit code').optional(),
+}).strict().transform(({ pincode: _pincode, ...location }) => location);
 
 export const patchLocationSchema = z.object({
   zone: z.string().trim().min(1).max(100).optional(),

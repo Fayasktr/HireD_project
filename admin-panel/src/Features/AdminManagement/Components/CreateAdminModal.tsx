@@ -80,7 +80,7 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
       {
         fullName: trimmedName,
         email: trimmedEmail,
-        phone: trimmedPhone || null,
+        phone: trimmedPhone || undefined,
       },
       {
         onSuccess: (data) => {
@@ -93,11 +93,31 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
           const apiErr = err as ApiError
           if (apiErr.code === 'EMAIL_ALREADY_EXISTS') {
             setEmailError('An admin with this email already exists.')
-          } else {
-            const msg = apiErr.message || 'Failed to create admin.'
-            setGeneralError(msg)
-            toast.error(msg)
+            return
           }
+
+          let fieldErrorAssigned = false
+          if (apiErr.details && Array.isArray(apiErr.details)) {
+            for (const d of apiErr.details) {
+              const f = d.field?.toLowerCase()
+              if (f === 'email') {
+                setEmailError(d.message)
+                fieldErrorAssigned = true
+              } else if (f === 'fullname' || f === 'name') {
+                setNameError(d.message)
+                fieldErrorAssigned = true
+              } else if (f === 'phone') {
+                setPhoneError(d.message)
+                fieldErrorAssigned = true
+              }
+            }
+          }
+
+          const msg = apiErr.message || 'Failed to create admin.'
+          if (!fieldErrorAssigned) {
+            setGeneralError(msg)
+          }
+          toast.error(msg)
         },
       }
     )

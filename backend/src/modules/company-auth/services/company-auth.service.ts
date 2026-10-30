@@ -38,6 +38,20 @@ import { CompanyPasswordResetService } from './company-password-reset.service.js
 export class CompanyAuthService implements ICompanyAuthService {
   private readonly passwordResetService: ICompanyPasswordResetService;
 
+  public async changePassword(companyId: string, input: { currentPassword: string; newPassword: string; confirmPassword: string }): Promise<void> {
+    const company = await this.repository.findCompanyById(companyId);
+    if (!company || !company.isActive || !(await this.passwordHasher.verify(company.passwordHash, input.currentPassword))) {
+      throw new InvalidCredentialsError('Current password is incorrect.');
+    }
+    if (await this.passwordHasher.verify(company.passwordHash, input.newPassword)) {
+      throw new InvalidCredentialsError('New password must differ from the current password.');
+    }
+    const hash = await this.passwordHasher.hash(input.newPassword);
+    if (!(await this.repository.changePassword(companyId, company.passwordHash, hash))) {
+      throw new InvalidCredentialsError('Password could not be changed. Please try again.');
+    }
+  }
+
   constructor(
     private readonly repository: ICompanyAuthRepository,
     private readonly tokenService: ICompanyTokenService = companyTokenService,

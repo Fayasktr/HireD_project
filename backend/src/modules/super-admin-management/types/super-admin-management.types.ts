@@ -24,7 +24,7 @@ export interface AdminListQuery {
 export interface CreateAdminDto {
   fullName?: string;
   email: string;
-  phone?: string;
+  phone?: string | null;
   role?: ManageableAdminRole;
 }
 
@@ -63,7 +63,7 @@ export interface IAdminManagementRepository {
   findByEmail(email: string): Promise<AdminRecord | null>;
   emailExists(email: string): Promise<boolean>;
   findAndCount(query: AdminListQuery): Promise<{ items: AdminRecord[]; total: number }>;
-  create(input: { fullName?: string; email: string; phone?: string; passwordHash: string; role: ManageableAdminRole }): Promise<AdminRecord>;
+  create(input: { fullName?: string; email: string; phone?: string | null; passwordHash: string; role: ManageableAdminRole }): Promise<AdminRecord>;
   update(id: string, input: UpdateAdminDto): Promise<AdminRecord>;
   updateStatus(input: UpdateAdminStatusInput): Promise<AdminRecord>;
 }

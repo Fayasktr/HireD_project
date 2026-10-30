@@ -233,4 +233,49 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
       expect(res.body.error.message).toContain("Driver with email 'shared@example.com' already exists");
     });
   });
+
+  describe('GET /api/v1/admin/drivers/:id/availability', () => {
+    it('should return 200 with unavailable dates and trip assigned dates for valid driver', async () => {
+      const regRes = await request(app)
+        .post('/api/v1/admin/drivers')
+        .send({
+          fullName: 'Kiran Menon',
+          phone: '+919876500000',
+        })
+        .expect(201);
+
+      const driverId = regRes.body.data.driver.id;
+      repository.seedDriverAvailability(driverId, ['2026-11-05', '2026-11-06']);
+
+      const res = await request(app)
+        .get(`/api/v1/admin/drivers/${driverId}/availability`)
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      expect(res.body.statusCode).toBe(200);
+      expect(res.body.data).toBeDefined();
+      expect(res.body.data.driverId).toBe(driverId);
+      expect(res.body.data.unavailableDates).toEqual(['2026-11-05', '2026-11-06']);
+      expect(Array.isArray(res.body.data.tripAssignedDates)).toBe(true);
+    });
+
+    it('should return 404 NOT_FOUND when driver does not exist', async () => {
+      const nonExistentId = '00000000-0000-0000-0000-000000000000';
+      const res = await request(app)
+        .get(`/api/v1/admin/drivers/${nonExistentId}/availability`)
+        .expect(404);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('NOT_FOUND');
+    });
+
+    it('should return 400 VALIDATION_ERROR when driver id is not a valid UUID', async () => {
+      const res = await request(app)
+        .get('/api/v1/admin/drivers/not-a-valid-uuid/availability')
+        .expect(400);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+  });
 });

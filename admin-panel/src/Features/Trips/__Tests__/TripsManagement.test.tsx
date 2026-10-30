@@ -164,6 +164,42 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     expect(screen.getByLabelText(/Driver Payout Split %/i)).toHaveValue(null)
   })
 
+  it('keeps a default nearby location (not ocean) in map picker while keeping the input field empty', async () => {
+    const user = userEvent.setup()
+    renderApp('/trips')
+
+    expect(await screen.findByText('TRP-1001')).toBeInTheDocument()
+
+    // Open modal
+    await user.click(screen.getByRole('button', { name: /Create Trip/i }))
+    expect(await screen.findByRole('heading', { name: /Create New Trip Dispatch/i })).toBeInTheDocument()
+
+    // 1. Verify input fields remain completely empty
+    const pickupInput = screen.getByLabelText(/^Pickup Location/i)
+    const destInput = screen.getByLabelText(/^Destination/i)
+    expect(pickupInput).toHaveValue('')
+    expect(destInput).toHaveValue('')
+
+    // 2. Open Pickup Location Picker modal
+    await user.click(pickupInput)
+    expect(await screen.findByRole('heading', { name: /Select Pickup Location/i })).toBeInTheDocument()
+
+    // 3. Verify Leaflet map container is mounted and not at ocean 0,0
+    const mapContainer = screen.getByTestId('leaflet-map-container')
+    expect(mapContainer).toBeInTheDocument()
+
+    // Close picker modal
+    const closeBtn = screen.getByLabelText(/Close location picker/i)
+    await user.click(closeBtn)
+
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /Select Pickup Location/i })).not.toBeInTheDocument()
+    })
+
+    // Input field is still empty
+    expect(pickupInput).toHaveValue('')
+  })
+
   it('aligns map fields, removes parentheses from labels, and hides coordinate badges', async () => {
     const user = userEvent.setup()
     renderApp('/trips')

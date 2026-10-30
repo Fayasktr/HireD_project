@@ -31,27 +31,32 @@ const VEHICLE_TYPE_OPTIONS: { value: VehicleRequirementType; label: string }[] =
   { value: 'Traveller', label: 'Tempo Traveller' },
 ]
 
+// Default nearby coordinates for Kerala/Kochi operational region (Marine Drive / Kakkanad)
+// Input fields remain completely empty as required
+const DEFAULT_PICKUP_LOCATION = {
+  address: '',
+  latitude: 9.9816,
+  longitude: 76.2755,
+}
+
+const DEFAULT_DROP_LOCATION = {
+  address: '',
+  latitude: 10.0104,
+  longitude: 76.3639,
+}
+
 export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   isOpen,
   onClose,
   onSuccess,
 }) => {
-  // Form State - Empty defaults (no prefilled values)
+  // Form State - Empty defaults (no prefilled values in input fields)
   const [clientName, setClientName] = useState('')
   const [contactPersonName, setContactPersonName] = useState('')
   const [contactPersonPhone, setContactPersonPhone] = useState('')
 
-  const [pickupLocation, setPickupLocation] = useState({
-    address: '',
-    latitude: 0,
-    longitude: 0,
-  })
-
-  const [dropLocation, setDropLocation] = useState({
-    address: '',
-    latitude: 0,
-    longitude: 0,
-  })
+  const [pickupLocation, setPickupLocation] = useState(DEFAULT_PICKUP_LOCATION)
+  const [dropLocation, setDropLocation] = useState(DEFAULT_DROP_LOCATION)
 
   // Vehicle Details: Vehicle Type, Vehicle Name, Vehicle Number, Transmission (Manual / Automatic)
   const [vehicleType, setVehicleType] = useState<VehicleRequirementType | ''>('')

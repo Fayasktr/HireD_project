@@ -176,3 +176,11 @@ export function useReviewOnboardingBankDocument() {
     },
   })
 }
+
+export function useDriverAvailability(driverId: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: [...DRIVER_QUERY_KEYS.all, 'availability', driverId] as const,
+    queryFn: () => driverApi.getDriverAvailability(driverId),
+    enabled: Boolean(driverId) && (options?.enabled ?? true),
+  })
+}

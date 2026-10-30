@@ -175,6 +175,8 @@ function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) 
             type="email"
             placeholder="Official communications email"
             value={formData.spocEmail}
+            disabled={Boolean(company.spoc?.email)}
+            helperText={company.spoc?.email ? 'Corporate account login email cannot be changed' : undefined}
             onChange={(e) => handleInputChange('spocEmail', e.target.value)}
             error={errors.spocEmail}
             required

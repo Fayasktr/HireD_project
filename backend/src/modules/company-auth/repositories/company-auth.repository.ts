@@ -129,6 +129,18 @@ export class PrismaCompanyAuthRepository
     return record ? this.toCompanyDomain(record) : null;
   }
 
+  public async changePassword(companyId: string, oldHash: string, newHash: string): Promise<boolean> {
+    return this.prisma.$transaction(async tx => {
+      const company = await tx.company.findFirst({ where: { id: companyId, isActive: true }, select: { userId: true } });
+      if (!company) return false;
+      const changed = await tx.user.updateMany({ where: { id: company.userId, passwordHash: oldHash }, data: { passwordHash: newHash } });
+      if (changed.count !== 1) return false;
+      await tx.companyRefreshToken.updateMany({ where: { companyId, isRevoked: false }, data: { isRevoked: true } });
+      await tx.companyPasswordResetToken.updateMany({ where: { companyId, isUsed: false }, data: { isUsed: true } });
+      return true;
+    });
+  }
+
   public async updatePasswordAndActivate(
     companyId: string,
     newPasswordHash: string

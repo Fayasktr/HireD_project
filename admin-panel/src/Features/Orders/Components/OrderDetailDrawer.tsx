@@ -76,8 +76,8 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
         onClick={onClose}
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
-        <div className="w-screen max-w-md bg-surface border-l border-border shadow-2xl flex flex-col animate-in slide-in-from-right duration-250">
+      <div className="fixed inset-y-0 right-0 w-[80vw] max-w-[80vw] md:w-[40vw] md:max-w-[40vw] lg:w-[40vw] lg:max-w-[40vw] flex">
+        <div className="w-full bg-surface border-l border-border shadow-2xl flex flex-col animate-in slide-in-from-right duration-250">
           {/* Header */}
           <div className="p-4 sm:p-6 border-b border-border bg-page/50 flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">
             <div>

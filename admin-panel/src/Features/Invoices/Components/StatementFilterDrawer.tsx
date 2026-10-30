@@ -108,7 +108,7 @@ const StatementFilterDrawerContent: React.FC<StatementFilterDrawerProps> = ({
         aria-hidden="true"
       />
 
-      <div className="fixed inset-y-0 right-0 w-[58vw] max-w-[60vw] sm:w-[42vw] sm:max-w-[45vw] flex">
+      <div className="fixed inset-y-0 right-0 w-[80vw] max-w-[80vw] md:w-[40vw] md:max-w-[40vw] lg:w-[40vw] lg:max-w-[40vw] flex">
         <div className="w-full bg-white border-l border-slate-200 shadow-2xl flex flex-col animate-in slide-in-from-right duration-250">
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">

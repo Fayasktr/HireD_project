@@ -236,20 +236,39 @@ export const companyApi = {
 
   updateCompany: async (id: string, payload: UpdateCompanyPayload): Promise<Company> => {
     try {
-      const backendPayload = {
-        companyName: payload.name,
-        contactPerson: payload.spocName,
-        contactPhone: payload.spocPhone,
-        address: payload.billingAddress,
-        notes: payload.notes,
-        ...payload,
+      const backendPayload: {
+        companyName?: string
+        contactPerson?: string
+        contactPhone?: string
+        address?: string
+        notes?: string | null
+      } = {}
+
+      const companyName = payload.name ?? (payload as unknown as Record<string, string | undefined>).companyName
+      if (companyName !== undefined && companyName.trim()) {
+        backendPayload.companyName = companyName.trim()
       }
-      let res
-      try {
-        res = await httpClient.patch(COMPANY_ENDPOINTS.COMPANY(id), backendPayload)
-      } catch {
-        res = await httpClient.put(COMPANY_ENDPOINTS.COMPANY(id), backendPayload)
+
+      const contactPerson = payload.spocName ?? (payload as unknown as Record<string, string | undefined>).contactPerson
+      if (contactPerson !== undefined && contactPerson.trim()) {
+        backendPayload.contactPerson = contactPerson.trim()
       }
+
+      const contactPhone = payload.spocPhone ?? (payload as unknown as Record<string, string | undefined>).contactPhone
+      if (contactPhone !== undefined && contactPhone.trim()) {
+        backendPayload.contactPhone = contactPhone.trim()
+      }
+
+      const address = payload.billingAddress ?? (payload as unknown as Record<string, string | undefined>).address
+      if (address !== undefined && address.trim()) {
+        backendPayload.address = address.trim()
+      }
+
+      if (payload.notes !== undefined) {
+        backendPayload.notes = payload.notes && payload.notes.trim() ? payload.notes.trim() : null
+      }
+
+      const res = await httpClient.patch(COMPANY_ENDPOINTS.COMPANY(id), backendPayload)
       const rawData = res.data?.data?.company || res.data?.data || res.data
       return normalizeCompany(rawData)
     } catch (err) {
@@ -278,15 +297,21 @@ export const companyApi = {
   ): Promise<Company> => {
     try {
       const backendPayload = {
-        driverSplitPercent: payload.driverSharePct,
-        companySplitPercent: payload.hiredSharePct,
-        ...payload,
+        driverSplitPercent: Number(payload.driverSharePct),
+        companySplitPercent: Number(payload.hiredSharePct),
+        driverSharePct: Number(payload.driverSharePct),
+        hiredSharePct: Number(payload.hiredSharePct),
+        effectiveFrom: payload.effectiveFrom,
+        rationale: payload.rationale,
       }
       let res
       try {
         res = await httpClient.patch(COMPANY_ENDPOINTS.SPLITS(id), backendPayload)
       } catch {
-        res = await httpClient.post(COMPANY_ENDPOINTS.COMMISSION_UPDATE(id), payload)
+        res = await httpClient.patch(COMPANY_ENDPOINTS.SPLITS(id), {
+          driverSplitPercent: Number(payload.driverSharePct),
+          companySplitPercent: Number(payload.hiredSharePct),
+        })
       }
       const rawData = res.data?.data?.company || res.data?.data || res.data
       return normalizeCompany(rawData)

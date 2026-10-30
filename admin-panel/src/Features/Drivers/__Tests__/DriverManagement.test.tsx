@@ -227,7 +227,8 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
 
       // Drawer opens with driver heading & details
       expect(await screen.findByRole('heading', { name: 'Sunil Kulkarni' })).toBeInTheDocument()
-      expect(screen.getAllByText('KL-07-CC-8821').length).toBeGreaterThan(0)
+      expect(screen.getByText('Direct Settlement Details')).toBeInTheDocument()
+      expect(screen.queryByText('Assigned Fleet Vehicle')).not.toBeInTheDocument()
 
       // Check KYC Documents tab
       const kycTab = screen.getByRole('button', { name: /KYC Documents/i })
@@ -236,14 +237,15 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       expect(screen.getAllByText('Verified').length).toBeGreaterThan(0)
 
       // Test inspecting a verified document in the modal viewer
-      const viewDocButtons = screen.getAllByRole('button', { name: /View Document/i })
+      const viewDocButtons = screen.getAllByRole('button', { name: /View Details|View Document/i })
       expect(viewDocButtons.length).toBeGreaterThan(0)
       await user.click(viewDocButtons[0])
 
-      // Document modal opens showing document preview and file details
+      // Document modal opens showing document preview without open original/download buttons
       expect(await screen.findByText('Verified document for driver Sunil Kulkarni')).toBeInTheDocument()
       const docModal = screen.getByText('Verified document for driver Sunil Kulkarni').closest('[role="dialog"]') as HTMLElement
-      expect(within(docModal).getByRole('link', { name: /Open Original/i })).toBeInTheDocument()
+      expect(within(docModal).queryByRole('link', { name: /Open Original/i })).not.toBeInTheDocument()
+      expect(within(docModal).queryByRole('link', { name: /Download/i })).not.toBeInTheDocument()
 
       // Close document preview modal
       const closeDocModalBtn = within(docModal).getByRole('button', { name: 'Close' })

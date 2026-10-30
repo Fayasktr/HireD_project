@@ -58,6 +58,14 @@ export class CompanyAuthController implements ICompanyAuthController {
     private readonly passkeyService: ICompanyPasskeyService
   ) {}
 
+  public async changePassword(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      await this.authService.changePassword(res.locals.companyId, req.body);
+      res.clearCookie(REFRESH_COOKIE_NAME, { httpOnly: true, path: '/api/v1/company/auth' });
+      sendSuccess(res, null, 'Password changed successfully. Please log in again.', 200);
+    } catch (error) { next(error); }
+  }
+
   /**
    * POST /api/v1/company/auth/login
    */

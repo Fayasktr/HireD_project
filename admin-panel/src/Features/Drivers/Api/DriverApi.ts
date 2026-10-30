@@ -13,6 +13,7 @@ import type {
   BatchReviewResponse,
   DriverBankDetails,
   ReviewDriverBankInput,
+  DriverAvailabilityData,
 } from '../Types'
 
 export function resetDriverTestStore(): void {
@@ -39,12 +40,21 @@ export function normalizeDriver(raw: unknown): Driver {
     (typeof r.imageUrl === 'string' && r.imageUrl.trim()) ||
     null
 
+  const unavailableDates = Array.isArray(r.unavailableDates)
+    ? (r.unavailableDates as unknown[]).map(String)
+    : []
+  const tripAssignedDates = Array.isArray(r.tripAssignedDates)
+    ? (r.tripAssignedDates as unknown[]).map(String)
+    : []
+
   return {
     ...r,
     fullName,
     driverCode: (typeof r.driverCode === 'string' && r.driverCode) || 'DRV',
     status: (r.status as Driver['status']) || 'PENDING_REVIEW',
     profileImageUrl,
+    unavailableDates,
+    tripAssignedDates,
   } as Driver
 }
 
@@ -375,6 +385,25 @@ export const driverApi = {
         ...raw,
         profileImageUrl,
         driver: driver || raw?.driver,
+      }
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  getDriverAvailability: async (driverId: string): Promise<DriverAvailabilityData> => {
+    try {
+      const res = await httpClient.get(DRIVER_ENDPOINTS.DRIVER_AVAILABILITY(driverId))
+      const raw = res.data?.data || res.data
+      return {
+        driverId: (typeof raw?.driverId === 'string' && raw.driverId) || driverId,
+        driverCode: typeof raw?.driverCode === 'string' ? raw.driverCode : undefined,
+        unavailableDates: Array.isArray(raw?.unavailableDates)
+          ? raw.unavailableDates.map(String)
+          : [],
+        tripAssignedDates: Array.isArray(raw?.tripAssignedDates)
+          ? raw.tripAssignedDates.map(String)
+          : [],
       }
     } catch (err) {
       throw toApiError(err)

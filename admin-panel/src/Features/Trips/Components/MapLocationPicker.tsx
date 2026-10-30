@@ -119,8 +119,14 @@ export const MapLocationPicker: React.FC<MapLocationPickerProps> = ({
         currentAddress={activePicker === 'pickup' ? pickup.address : drop.address}
         initialCoords={
           activePicker === 'pickup'
-            ? { lat: pickup.latitude, lng: pickup.longitude }
-            : { lat: drop.latitude, lng: drop.longitude }
+            ? {
+                lat: pickup.latitude || 9.9816,
+                lng: pickup.longitude || 76.2755,
+              }
+            : {
+                lat: drop.latitude || 10.0104,
+                lng: drop.longitude || 76.3639,
+              }
         }
         onConfirm={(loc) => {
           if (activePicker === 'pickup') {

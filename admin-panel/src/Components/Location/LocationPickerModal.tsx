@@ -279,11 +279,20 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
   const streetZoomLevel = 16
   const isPickup = pointType === 'pickup'
 
+  const hasValidInitialCoords = Boolean(
+    initialCoords &&
+    (initialCoords.lat !== 0 || initialCoords.lng !== 0) &&
+    !isNaN(initialCoords.lat) &&
+    !isNaN(initialCoords.lng)
+  )
+
   const [coords, setCoords] = useState<[number, number]>(() =>
-    initialCoords ? [initialCoords.lat, initialCoords.lng] : DEFAULT_CENTER
+    hasValidInitialCoords && initialCoords
+      ? [initialCoords.lat, initialCoords.lng]
+      : DEFAULT_CENTER
   )
   const [flyTarget, setFlyTarget] = useState<CameraFlyTarget | null>(() =>
-    initialCoords
+    hasValidInitialCoords && initialCoords
       ? {
           lat: initialCoords.lat,
           lng: initialCoords.lng,
@@ -325,8 +334,10 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
   const prevCoordsRef = useRef(initialCoords)
   useEffect(() => {
     if (
-      initialCoords?.lat &&
-      initialCoords?.lng &&
+      initialCoords &&
+      (initialCoords.lat !== 0 || initialCoords.lng !== 0) &&
+      !isNaN(initialCoords.lat) &&
+      !isNaN(initialCoords.lng) &&
       (initialCoords.lat !== prevCoordsRef.current?.lat || initialCoords.lng !== prevCoordsRef.current?.lng)
     ) {
       prevCoordsRef.current = initialCoords

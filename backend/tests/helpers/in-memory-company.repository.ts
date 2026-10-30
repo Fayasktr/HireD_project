@@ -270,6 +270,15 @@ export class InMemoryCompanyAuthRepository implements ICompanyAuthRepository {
     return record ? this.toAuthCompany(record) : null;
   }
 
+  public async changePassword(companyId: string, oldHash: string, newHash: string): Promise<boolean> {
+    const record = this.store.get(companyId);
+    if (!record || !record.isActive || record.passwordHash !== oldHash) return false;
+    record.passwordHash = newHash;
+    await this.revokeAllCompanyRefreshTokens(companyId);
+    await this.invalidatePendingResetTokens(companyId);
+    return true;
+  }
+
   public async updatePasswordAndActivate(
     companyId: string,
     newPasswordHash: string

@@ -1428,6 +1428,26 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: driver })
   }),
 
+  // --- DRIVER AVAILABILITY ---
+  http.get('/api/v1/admin/drivers/:id/availability', ({ params }) => {
+    const { id } = params
+    const driver =
+      inMemoryRosterDrivers.find((d) => d.id === id) ||
+      inMemoryOnboardingDrivers.find((d) => d.id === id)
+    if (!driver) {
+      return HttpResponse.json({ status: 'error', message: 'Driver not found' }, { status: 404 })
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        driverId: driver.id,
+        driverCode: driver.driverCode,
+        unavailableDates: driver.unavailableDates || [],
+        tripAssignedDates: driver.tripAssignedDates || [],
+      },
+    })
+  }),
+
   // --- ONBOARDING DOCUMENTS (DESK) ---
   http.get('/api/v1/admin/driver-onboarding/:driverId/documents', ({ params }) => {
     const { driverId } = params
@@ -2562,11 +2582,18 @@ export const handlers = [
     }
 
     const current = inMemoryCompanies[companyIndex]
-    const legalChanged =
-      (body.name !== undefined && body.name.trim() !== current.name) ||
-      (body.gstin !== undefined && body.gstin.trim().toUpperCase() !== current.gstin)
+    const updatedName = (body as any).companyName !== undefined ? (body as any).companyName.trim() : (body.name !== undefined ? body.name.trim() : current.name)
+    const updatedGstin = body.gstin !== undefined ? body.gstin.trim().toUpperCase() : current.gstin
+    const updatedAddress = (body as any).address !== undefined ? (body as any).address.trim() : (body.billingAddress !== undefined ? body.billingAddress.trim() : current.billingAddress)
+    const updatedContactPerson = (body as any).contactPerson !== undefined ? (body as any).contactPerson.trim() : (body.spocName !== undefined ? body.spocName.trim() : current.spoc.name)
+    const updatedContactPhone = (body as any).contactPhone !== undefined ? (body as any).contactPhone.trim() : (body.spocPhone !== undefined ? body.spocPhone.trim() : current.spoc.phone)
+    const updatedNotes = body.notes !== undefined ? (body.notes ? body.notes.trim() : undefined) : current.notes
 
-    if (legalChanged && (!body.auditReason || body.auditReason.trim().length < 10)) {
+    const legalChanged =
+      (updatedName !== current.name) ||
+      (body.gstin !== undefined && updatedGstin !== current.gstin)
+
+    if (body.auditReason !== undefined && body.auditReason.trim().length < 10 && legalChanged) {
       return HttpResponse.json(
         {
           success: false,
@@ -2582,15 +2609,18 @@ export const handlers = [
 
     const updated: Company = {
       ...current,
-      name: body.name?.trim() || current.name,
-      gstin: body.gstin?.trim().toUpperCase() || current.gstin,
-      billingAddress: body.billingAddress?.trim() || current.billingAddress,
-      notes: body.notes !== undefined ? body.notes.trim() : current.notes,
+      name: updatedName,
+      companyName: updatedName,
+      gstin: updatedGstin,
+      billingAddress: updatedAddress,
+      address: updatedAddress,
+      contactPerson: updatedContactPerson,
+      contactPhone: updatedContactPhone,
+      notes: updatedNotes,
       spoc: {
         ...current.spoc,
-        name: body.spocName?.trim() || current.spoc.name,
-        email: body.spocEmail?.trim().toLowerCase() || current.spoc.email,
-        phone: body.spocPhone?.trim() || current.spoc.phone,
+        name: updatedContactPerson,
+        phone: updatedContactPhone,
       },
       updatedAt: new Date().toISOString(),
     }

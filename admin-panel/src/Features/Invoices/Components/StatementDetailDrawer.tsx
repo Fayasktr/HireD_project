@@ -102,8 +102,8 @@ export function StatementDetailDrawer({
         onClick={onClose}
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
-        <div className="w-screen max-w-2xl bg-surface border-l border-border shadow-xl flex flex-col justify-between">
+      <div className="fixed inset-y-0 right-0 w-[80vw] max-w-[80vw] md:w-[40vw] md:max-w-[40vw] lg:w-[40vw] lg:max-w-[40vw] flex">
+        <div className="w-full bg-surface border-l border-border shadow-xl flex flex-col justify-between">
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-border flex items-center justify-between">
             <div>

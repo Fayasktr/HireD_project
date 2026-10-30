@@ -137,6 +137,13 @@ export function createAdminDriversRouter(
     (req, res, next) => controller.reactivateDriver(req, res, next)
   );
 
+  // Driver Availability Schedule Desk
+  router.get(
+    '/:id/availability',
+    validateParams(driverIdParamSchema),
+    (req, res, next) => controller.getDriverAvailability(req, res, next)
+  );
+
   // ADM-010: Driver Profile & Fleet Audit Inspector
   router.get(
     '/:id',

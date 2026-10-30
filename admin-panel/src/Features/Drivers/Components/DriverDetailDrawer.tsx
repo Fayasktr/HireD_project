@@ -1,26 +1,28 @@
 import React, { useState } from 'react'
 import {
   X,
-  Car,
   CreditCard,
   ShieldCheck,
   Calendar,
   Clock,
-  Star,
   XCircle,
   AlertTriangle,
   Eye,
-  ExternalLink,
   FileText,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { SuspendDriverModal } from './SuspendDriverModal'
 import { ReactivateDriverModal } from './ReactivateDriverModal'
 import { DocumentViewerModal } from './DocumentViewerModal'
-import { useDriverBankDetails, useReviewDriverBank } from '../Hooks/UseDriverQueries'
+import {
+  useDriverBankDetails,
+  useReviewDriverBank,
+  useOnboardingDocuments,
+  useDriverAvailability,
+} from '../Hooks/UseDriverQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
-import type { Driver, DriverDocumentItem } from '../Types'
+import type { Driver, DriverDocumentItem, DriverDocumentStatus } from '../Types'
 
 interface DriverDetailDrawerProps {
   driver: Driver | null
@@ -44,12 +46,18 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
   const { data: bankDetails } = useDriverBankDetails(driver?.id || '', {
     enabled: isOpen && Boolean(driver?.id),
   })
+  const { data: onboardingData } = useOnboardingDocuments(driver?.id || '', {
+    enabled: isOpen && Boolean(driver?.id),
+  })
+  const { data: availabilityData, isLoading: isAvailabilityLoading } = useDriverAvailability(
+    driver?.id || '',
+    {
+      enabled: isOpen && Boolean(driver?.id),
+    }
+  )
   const reviewBankMutation = useReviewDriverBank()
 
   if (!isOpen || !driver) return null
-
-  const isSuspended = driver.status === 'SUSPENDED'
-  const bankVerificationStatus = bankDetails?.verificationStatus
 
   const displayName =
     driver.fullName ||
@@ -57,6 +65,135 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
     (driver as { driverName?: string }).driverName ||
     driver.driverCode ||
     'Driver'
+
+  const isSuspended = driver.status === 'SUSPENDED'
+  const bankVerificationStatus = bankDetails?.verificationStatus
+
+  const effectiveDocuments = onboardingData?.documents?.length
+    ? onboardingData.documents
+    : (driver.documents || [])
+
+  const effectiveAccountNumber =
+    bankDetails?.accountNumber ||
+    onboardingData?.bankAccount?.accountNumber ||
+    (typeof driver.bankAccountNumber === 'string' && driver.bankAccountNumber.trim().length > 0
+      ? driver.bankAccountNumber
+      : null)
+
+  const effectiveAccountHolder =
+    bankDetails?.accountHolderName ||
+    onboardingData?.bankAccount?.accountHolderName ||
+    driver.bankAccountName ||
+    displayName
+
+  const effectiveIfsc =
+    bankDetails?.ifscCode ||
+    onboardingData?.bankAccount?.ifscCode ||
+    driver.bankIfscCode ||
+    null
+
+  const effectiveBankName =
+    (bankDetails as { bankName?: string | null })?.bankName ||
+    onboardingData?.bankAccount?.bankName ||
+    (driver as { bankName?: string }).bankName ||
+    null
+
+  let passbookDoc: DriverDocumentItem | null =
+    effectiveDocuments.find(
+      (d) => d.documentType === 'PASSBOOK' || d.documentType.toUpperCase().includes('PASSBOOK')
+    ) || null
+
+  if (!passbookDoc && onboardingData?.bankDocument) {
+    passbookDoc = {
+      id: onboardingData.bankDocument.id,
+      documentType: 'PASSBOOK',
+      side: onboardingData.bankDocument.side || 'SINGLE',
+      status: (onboardingData.bankDocument.status as DriverDocumentStatus) || 'APPROVED',
+      originalFileName: onboardingData.bankDocument.originalFileName || 'bank_passbook.jpg',
+      contentType: onboardingData.bankDocument.contentType || 'image/jpeg',
+      sizeBytes: onboardingData.bankDocument.sizeBytes || null,
+      submittedAt: onboardingData.bankDocument.submittedAt || null,
+      reviewedAt: onboardingData.bankDocument.reviewedAt || null,
+      rejectionReason: onboardingData.bankDocument.rejectionReason || null,
+      viewUrl: onboardingData.bankDocument.viewUrl || bankDetails?.passbookImageUrl || null,
+    }
+  } else if (
+    !passbookDoc &&
+    (bankDetails?.passbookImageUrl || bankDetails?.passbookDocumentStatus || effectiveAccountNumber)
+  ) {
+    passbookDoc = {
+      id: 'passbook-doc',
+      documentType: 'PASSBOOK',
+      side: 'SINGLE',
+      status: (bankDetails?.passbookDocumentStatus as DriverDocumentStatus) || (bankVerificationStatus as DriverDocumentStatus) || 'APPROVED',
+      originalFileName: 'bank_passbook.jpg',
+      contentType: 'image/jpeg',
+      sizeBytes: null,
+      submittedAt: null,
+      reviewedAt: null,
+      rejectionReason: null,
+      viewUrl: bankDetails?.passbookImageUrl || null,
+    }
+  }
+
+  const hasPassbookInDocs = effectiveDocuments.some(
+    (d) => d.documentType === 'PASSBOOK' || d.documentType.toUpperCase().includes('PASSBOOK')
+  )
+  const allKycDocs = !hasPassbookInDocs && passbookDoc
+    ? [...effectiveDocuments, passbookDoc]
+    : effectiveDocuments
+
+  const effectiveUnavailableDates =
+    availabilityData?.unavailableDates && availabilityData.unavailableDates.length > 0
+      ? availabilityData.unavailableDates
+      : driver.unavailableDates || []
+
+  const effectiveTripAssignedDates =
+    availabilityData?.tripAssignedDates && availabilityData.tripAssignedDates.length > 0
+      ? availabilityData.tripAssignedDates
+      : driver.tripAssignedDates || []
+
+  const approvedDocsCount = allKycDocs.filter(
+    (d) => d.status === 'APPROVED' || (d.status as string) === 'VERIFIED'
+  ).length
+
+  const renderDocStatusBadge = (status: string) => {
+    const norm = (status || '').toUpperCase()
+    if (norm === 'APPROVED' || norm === 'VERIFIED') {
+      return (
+        <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 uppercase tracking-wider inline-flex items-center gap-1 shrink-0">
+          <ShieldCheck className="w-3 h-3 text-emerald-600" />
+          Verified
+        </span>
+      )
+    }
+    if (norm === 'REJECTED') {
+      return (
+        <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200 uppercase tracking-wider inline-flex items-center gap-1 shrink-0">
+          <XCircle className="w-3 h-3 text-rose-600" />
+          Rejected
+        </span>
+      )
+    }
+    if (
+      norm === 'PENDING_REVIEW' ||
+      norm === 'UPLOADED' ||
+      norm === 'RE_UPLOADED' ||
+      norm === 'UNDER_REVIEW'
+    ) {
+      return (
+        <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 uppercase tracking-wider inline-flex items-center gap-1 shrink-0">
+          <Clock className="w-3 h-3 text-amber-600" />
+          Pending Review
+        </span>
+      )
+    }
+    return (
+      <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 uppercase tracking-wider inline-flex items-center gap-1 shrink-0">
+        Not Uploaded
+      </span>
+    )
+  }
 
   const initials = (displayName.trim() || 'DR').slice(0, 2).toUpperCase()
 
@@ -70,13 +207,13 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
 
       {/* Drawer */}
       <aside
-        className="fixed top-0 right-0 bottom-0 w-full max-w-lg bg-surface border-l border-border z-50 flex flex-col shadow-2xl animate-in slide-in-from-right duration-200"
+        className="fixed top-0 right-0 bottom-0 w-[80vw] max-w-[80vw] md:w-[40vw] md:max-w-[40vw] lg:w-[40vw] lg:max-w-[40vw] bg-surface border-l border-border z-50 flex flex-col shadow-2xl animate-in slide-in-from-right duration-200"
         aria-modal="true"
         role="dialog"
       >
         {/* Header */}
-        <div className="p-4 sm:p-6 border-b border-border flex items-start justify-between bg-surface shrink-0">
-          <div className="flex items-start gap-4">
+        <div className="p-4 sm:p-6 border-b border-border flex items-start justify-between bg-surface shrink-0 gap-3">
+          <div className="flex items-start gap-3 sm:gap-4 min-w-0 flex-1">
             <div className="relative w-12 h-12 rounded-2xl overflow-hidden bg-primary text-white font-bold text-base flex items-center justify-center shadow-xs shrink-0">
               {driver.profileImageUrl ? (
                 <img
@@ -94,13 +231,13 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                 {initials}
               </span>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200 shrink-0">
                   {driver.driverCode}
                 </span>
                 <span
-                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
+                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider shrink-0 ${
                     driver.status === 'ACTIVE'
                       ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                       : driver.status === 'SUSPENDED'
@@ -111,14 +248,14 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                   {(driver.status || 'UNKNOWN').replace(/_/g, ' ')}
                 </span>
                 {driver.isOnline && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                     Online
                   </span>
                 )}
               </div>
-              <h2 className="text-xl font-bold text-text mt-1">{displayName}</h2>
-              <p className="text-xs text-text-muted mt-0.5 font-mono">
+              <h2 className="text-lg sm:text-xl font-bold text-text mt-1 truncate">{displayName}</h2>
+              <p className="text-xs text-text-muted mt-0.5 font-mono truncate">
                 {driver.phone} {driver.email ? `• ${driver.email}` : ''}
               </p>
             </div>
@@ -126,7 +263,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
 
           <button
             onClick={onClose}
-            className="p-2 text-text-muted hover:text-text hover:bg-page rounded-xl transition-colors cursor-pointer"
+            className="p-2 text-text-muted hover:text-text hover:bg-page rounded-xl transition-colors cursor-pointer shrink-0"
             title="Close Drawer"
           >
             <X className="w-5 h-5" />
@@ -136,7 +273,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
         {/* Tab Navigation */}
         <div className="flex border-b border-border bg-gray-50/70 px-4 sm:px-6 overflow-x-auto scrollbar-none shrink-0">
           {[
-            { id: 'OVERVIEW', label: 'Profile & Vehicle' },
+            { id: 'OVERVIEW', label: 'Profile' },
             { id: 'KYC', label: 'KYC Documents' },
             { id: 'CALENDAR', label: 'Availability & Shifts' },
           ].map((tab) => {
@@ -162,14 +299,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
           {activeTab === 'OVERVIEW' && (
             <div className="space-y-6">
               {/* Quick Stat Tiles */}
-              <div className="grid grid-cols-3 gap-3">
-                <div className="p-3.5 bg-gray-50 rounded-xl border border-border text-center">
-                  <span className="text-[10px] font-semibold uppercase text-text-muted">Rating</span>
-                  <p className="text-lg font-bold text-amber-600 flex items-center justify-center gap-1 mt-0.5">
-                    <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
-                    {driver.rating !== undefined && driver.rating !== null ? driver.rating.toFixed(1) : '—'}
-                  </p>
-                </div>
+              <div className="grid grid-cols-2 gap-3">
                 <div className="p-3.5 bg-gray-50 rounded-xl border border-border text-center">
                   <span className="text-[10px] font-semibold uppercase text-text-muted">Total Trips</span>
                   <p className="text-lg font-bold text-text mt-0.5">{driver.totalTrips || 0}</p>
@@ -192,32 +322,6 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                   <p className="text-rose-800">{driver.suspensionReason}</p>
                 </div>
               )}
-
-              {/* Vehicle Specifications */}
-              <div className="space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
-                  <Car className="w-4 h-4 text-gray-400" />
-                  Assigned Fleet Vehicle
-                </h3>
-                <div className="p-4 bg-surface rounded-xl border border-border grid grid-cols-2 gap-4 text-xs">
-                  <div>
-                    <span className="text-text-muted">Vehicle Type:</span>
-                    <p className="font-bold text-text mt-0.5">{driver.vehicleType || '—'}</p>
-                  </div>
-                  <div>
-                    <span className="text-text-muted">Vehicle Registration:</span>
-                    <p className="font-mono font-bold text-primary mt-0.5">{driver.vehicleNumber || '—'}</p>
-                  </div>
-                  <div>
-                    <span className="text-text-muted">Model Specification:</span>
-                    <p className="font-medium text-text mt-0.5">{driver.vehicleModel || '—'}</p>
-                  </div>
-                  <div>
-                    <span className="text-text-muted">Location Preference:</span>
-                    <p className="font-medium text-text mt-0.5">{[driver.district, driver.pincode].filter(Boolean).join(', ') || '—'}</p>
-                  </div>
-                </div>
-              </div>
 
               {/* Banking & Settlement */}
               <div className="space-y-3">
@@ -249,16 +353,15 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                     </p>
                   </div>
                   <div>
-                    <span className="text-text-muted">Bank verification:</span>
+                    <span className="text-text-muted">Document status:</span>
                     <p className="font-medium text-text mt-0.5">
-                      {(bankVerificationStatus || 'PENDING_REVIEW').replace(/_/g, ' ')}
+                      {String(
+                        bankDetails?.passbookDocumentStatus ||
+                          bankVerificationStatus ||
+                          passbookDoc?.status ||
+                          'PENDING_REVIEW'
+                      ).replace(/_/g, ' ')}
                     </p>
-                    {bankDetails?.passbookDocumentStatus && (
-                      <p className="text-[11px] text-text-muted mt-0.5">
-                        Passbook:{' '}
-                        {String(bankDetails.passbookDocumentStatus).replace(/_/g, ' ')}
-                      </p>
-                    )}
                   </div>
                   {bankVerificationStatus &&
                     bankVerificationStatus !== 'APPROVED' &&
@@ -317,40 +420,89 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                   Verified KYC Document Compliance
                 </h3>
                 <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                  {driver.documents?.length || 0}/7 Verified
+                  {approvedDocsCount}/7 Verified
                 </span>
               </div>
 
-              {driver.documents && driver.documents.length > 0 ? (
+              {allKycDocs && allKycDocs.length > 0 ? (
                 <div className="space-y-3">
-                  {driver.documents.map((doc) => (
-                    <div
-                      key={doc.id}
-                      className="p-4 bg-surface border border-border rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-2xs hover:border-primary/30 transition-all"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                  {allKycDocs.map((doc) => {
+                    const isPassbook =
+                      doc.documentType === 'PASSBOOK' ||
+                      doc.documentType.toUpperCase().includes('PASSBOOK')
+
+                    if (isPassbook) {
+                      return (
+                        <div
+                          key={doc.id || 'passbook'}
+                          className="p-4 bg-surface border border-border rounded-xl space-y-3 text-xs shadow-2xs hover:border-primary/30 transition-all"
+                        >
+                          <div className="flex items-center justify-between gap-3 flex-wrap">
+                            <div className="flex items-center gap-2 flex-wrap min-w-0">
+                              <span className="font-bold text-text text-sm">
+                                Bank Passbook ({doc.side || 'SINGLE'})
+                              </span>
+                              {renderDocStatusBadge(doc.status)}
+                            </div>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => {
+                                setViewingDoc(doc)
+                                setIsDocModalOpen(true)
+                              }}
+                              className="text-xs font-semibold hover:bg-purple-50 hover:text-primary hover:border-purple-200 cursor-pointer shrink-0"
+                            >
+                              <Eye className="w-3.5 h-3.5 mr-1 text-primary" />
+                              View Details
+                            </Button>
+                          </div>
+
+                          {/* Bank details displayed above the passbook image */}
+                          <div className="p-3 bg-page rounded-xl border border-border grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                            <div>
+                              <span className="text-text-muted text-[11px] block font-medium">Account Number:</span>
+                              <span className="font-mono font-bold text-text mt-0.5 block">
+                                {effectiveAccountNumber || 'Not provided'}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-text-muted text-[11px] block font-medium">Account Holder:</span>
+                              <span className="font-medium text-text mt-0.5 block truncate">
+                                {effectiveAccountHolder || 'Not provided'}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-text-muted text-[11px] block font-medium">IFSC Code:</span>
+                              <span className="font-mono font-medium text-text mt-0.5 block">
+                                {effectiveIfsc || 'Not provided'}
+                              </span>
+                            </div>
+                            {effectiveBankName && (
+                              <div>
+                                <span className="text-text-muted text-[11px] block font-medium">Bank Name:</span>
+                                <span className="font-medium text-text mt-0.5 block">
+                                  {effectiveBankName}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    }
+
+                    return (
+                      <div
+                        key={doc.id || `${doc.documentType}_${doc.side}`}
+                        className="p-3.5 sm:p-4 bg-surface border border-border rounded-xl flex items-center justify-between gap-3 text-xs shadow-2xs hover:border-primary/30 transition-all"
+                      >
+                        <div className="flex items-center gap-2 flex-wrap min-w-0">
                           <span className="font-bold text-text text-sm">
                             {doc.documentType.replace(/_/g, ' ')} ({doc.side})
                           </span>
-                          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 uppercase tracking-wider inline-flex items-center gap-1">
-                            <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                            Verified
-                          </span>
+                          {renderDocStatusBadge(doc.status)}
                         </div>
-                        <div className="flex items-center gap-3 text-text-muted text-[11px] mt-1 font-mono">
-                          <span className="truncate">{doc.originalFileName || 'Document'}</span>
-                          {doc.sizeBytes && (
-                            <span>• {(doc.sizeBytes / 1024).toFixed(0)} KB</span>
-                          )}
-                          {doc.reviewedAt && (
-                            <span className="font-sans">• Approved {new Date(doc.reviewedAt).toLocaleDateString('en-IN')}</span>
-                          )}
-                        </div>
-                      </div>
 
-                      {/* Action buttons to view/inspect document */}
-                      <div className="flex items-center gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border">
                         <Button
                           variant="secondary"
                           size="sm"
@@ -358,26 +510,14 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                             setViewingDoc(doc)
                             setIsDocModalOpen(true)
                           }}
-                          className="text-xs font-semibold hover:bg-purple-50 hover:text-primary hover:border-purple-200 cursor-pointer"
+                          className="text-xs font-semibold hover:bg-purple-50 hover:text-primary hover:border-purple-200 cursor-pointer shrink-0"
                         >
                           <Eye className="w-3.5 h-3.5 mr-1 text-primary" />
-                          View Document
+                          View Details
                         </Button>
-
-                        {doc.viewUrl && (
-                          <a
-                            href={doc.viewUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-text-muted hover:text-primary p-2 rounded-lg hover:bg-page transition-colors"
-                            title="Open original file in new tab"
-                          >
-                            <ExternalLink className="w-4 h-4" />
-                          </a>
-                        )}
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               ) : (
                 <div className="text-center p-8 bg-gray-50 rounded-xl border border-border text-text-muted space-y-2">
@@ -395,53 +535,61 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                 Availability Schedule & Reserved Shifts
               </h3>
 
-              {/* Unavailable / Off-duty Dates */}
-              <div className="p-4 bg-surface rounded-xl border border-border space-y-3">
-                <span className="text-xs font-bold text-text block">
-                  Marked Unavailable / Leave Dates:
-                </span>
-                {driver.unavailableDates && driver.unavailableDates.length > 0 ? (
-                  <div className="flex flex-wrap gap-2">
-                    {driver.unavailableDates.map((date) => (
-                      <span
-                        key={date}
-                        className="px-2.5 py-1 bg-rose-50 text-rose-700 border border-rose-200 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5"
-                      >
-                        <XCircle className="w-3.5 h-3.5 text-rose-500" />
-                        {date}
-                      </span>
-                    ))}
+              {isAvailabilityLoading && !effectiveUnavailableDates.length && !effectiveTripAssignedDates.length ? (
+                <div className="p-6 bg-surface rounded-xl border border-border text-center text-xs text-text-muted">
+                  Loading driver availability schedule...
+                </div>
+              ) : (
+                <>
+                  {/* Unavailable / Off-duty Dates */}
+                  <div className="p-4 bg-surface rounded-xl border border-border space-y-3">
+                    <span className="text-xs font-bold text-text block">
+                      Marked Unavailable / Leave Dates:
+                    </span>
+                    {effectiveUnavailableDates.length > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        {effectiveUnavailableDates.map((date) => (
+                          <span
+                            key={date}
+                            className="px-2.5 py-1 bg-rose-50 text-rose-700 border border-rose-200 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5"
+                          >
+                            <XCircle className="w-3.5 h-3.5 text-rose-500" />
+                            {date}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-text-muted italic">
+                        No off-duty dates declared. Driver is available for roster scheduling.
+                      </p>
+                    )}
                   </div>
-                ) : (
-                  <p className="text-xs text-text-muted italic">
-                    No off-duty dates declared. Driver is available for roster scheduling.
-                  </p>
-                )}
-              </div>
 
-              {/* Trip Assigned Dates */}
-              <div className="p-4 bg-surface rounded-xl border border-border space-y-3">
-                <span className="text-xs font-bold text-text block">
-                  Upcoming Assigned Trip Departures:
-                </span>
-                {driver.tripAssignedDates && driver.tripAssignedDates.length > 0 ? (
-                  <div className="flex flex-wrap gap-2">
-                    {driver.tripAssignedDates.map((date) => (
-                      <span
-                        key={date}
-                        className="px-2.5 py-1 bg-purple-50 text-primary border border-purple-200 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5"
-                      >
-                        <Clock className="w-3.5 h-3.5 text-primary" />
-                        {date}
-                      </span>
-                    ))}
+                  {/* Trip Assigned Dates */}
+                  <div className="p-4 bg-surface rounded-xl border border-border space-y-3">
+                    <span className="text-xs font-bold text-text block">
+                      Upcoming Assigned Trip Departures:
+                    </span>
+                    {effectiveTripAssignedDates.length > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        {effectiveTripAssignedDates.map((date) => (
+                          <span
+                            key={date}
+                            className="px-2.5 py-1 bg-purple-50 text-primary border border-purple-200 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5"
+                          >
+                            <Clock className="w-3.5 h-3.5 text-primary" />
+                            {date}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-text-muted italic">
+                        No conflicting forward trips booked on calendar.
+                      </p>
+                    )}
                   </div>
-                ) : (
-                  <p className="text-xs text-text-muted italic">
-                    No conflicting forward trips booked on calendar.
-                  </p>
-                )}
-              </div>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -464,7 +612,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
               <Button
                 variant="danger"
                 onClick={() => setIsSuspendModalOpen(true)}
-                className="font-semibold px-4 cursor-pointer"
+                className="!bg-[#DC2626] hover:!bg-[#B91C1C] active:!bg-[#991B1B] !text-white font-semibold px-4 cursor-pointer shadow-xs border-transparent"
               >
                 Suspend Account
               </Button>
@@ -499,6 +647,12 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
       <DocumentViewerModal
         documentItem={viewingDoc}
         driverName={displayName}
+        bankDetails={{
+          accountNumber: effectiveAccountNumber,
+          accountHolderName: effectiveAccountHolder,
+          ifscCode: effectiveIfsc,
+          bankName: effectiveBankName,
+        }}
         isOpen={isDocModalOpen}
         onClose={() => {
           setIsDocModalOpen(false)

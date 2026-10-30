@@ -41,7 +41,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
 
       {/* Drawer */}
       <aside
-        className="fixed top-0 right-0 bottom-0 w-full max-w-2xl bg-surface border-l border-border z-50 flex flex-col shadow-2xl animate-in slide-in-from-right duration-200"
+        className="fixed top-0 right-0 bottom-0 w-[80vw] max-w-[80vw] md:w-[40vw] md:max-w-[40vw] lg:w-[40vw] lg:max-w-[40vw] bg-surface border-l border-border z-50 flex flex-col shadow-2xl animate-in slide-in-from-right duration-200"
         aria-modal="true"
         role="dialog"
       >

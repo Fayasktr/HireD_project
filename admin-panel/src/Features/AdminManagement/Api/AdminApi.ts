@@ -75,12 +75,16 @@ export const adminApi = {
       const sanitizedBody: {
         fullName?: string
         email: string
-        phone?: string | null
+        phone?: string
         role?: 'ADMIN'
       } = {
-        fullName: payload.fullName?.trim() || undefined,
         email: payload.email.trim().toLowerCase(),
-        phone: payload.phone && payload.phone.trim() ? payload.phone.trim() : null,
+      }
+      if (payload.fullName && payload.fullName.trim()) {
+        sanitizedBody.fullName = payload.fullName.trim()
+      }
+      if (payload.phone && payload.phone.trim()) {
+        sanitizedBody.phone = payload.phone.trim()
       }
       if (payload.role) {
         sanitizedBody.role = payload.role
@@ -99,11 +103,12 @@ export const adminApi = {
 
   async updateAdmin(id: string, payload: UpdateAdminPayload): Promise<AdminUser> {
     try {
-      const sanitizedBody: { phone: string | null; fullName?: string } = {
-        phone: payload.phone && payload.phone.trim() ? payload.phone.trim() : null,
-      }
+      const sanitizedBody: { phone?: string | null; fullName?: string } = {}
       if (payload.fullName && payload.fullName.trim()) {
         sanitizedBody.fullName = payload.fullName.trim()
+      }
+      if (payload.phone !== undefined) {
+        sanitizedBody.phone = payload.phone && payload.phone.trim() ? payload.phone.trim() : null
       }
       const res = await httpClient.put(ADMIN_ENDPOINTS.ADMIN(id), sanitizedBody)
       const data = res.data?.data || res.data

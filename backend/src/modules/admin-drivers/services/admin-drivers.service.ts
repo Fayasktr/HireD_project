@@ -60,6 +60,7 @@ import {
   ReviewDriverBankDto,
   AdminDriverBankRejectedField,
   AdminDriverBankFieldRejectionReasons,
+  AdminDriverAvailabilityDto,
 } from '../types/admin-drivers.types.js';
 import {
   DuplicateError,
@@ -1067,23 +1068,35 @@ export class AdminDriversService implements IAdminDriversService {
    * GET /api/v1/admin/drivers/:id
    * Inspects driver profile, KYC compliance, ongoing trip, and fleet dispatch readiness.
    */
-  public async getDriverProfile(driverId: string): Promise<AdminDriverProfileDetailDto> {
+   public async getDriverProfile(driverId: string): Promise<AdminDriverProfileDetailDto> {
     const driver = await this.repository.findById(driverId);
     if (!driver) {
       throw new NotFoundError('Driver', driverId);
     }
 
-    const kycOverview = await this.getDriverDocuments(driverId);
-    const ongoingTrip = await this.repository.findOngoingTripByDriverId(driverId);
-    const upcomingAssignedTrips = await this.repository.findUpcomingAssignedTripsByDriverId(driverId);
-    const totalCompletedTripsCount = await this.repository.countCompletedTripsByDriverId(driverId);
+    const [kycOverview, ongoingTrip, upcomingAssignedTrips, totalCompletedTripsCount, availability] =
+      await Promise.all([
+        this.getDriverDocuments(driverId),
+        this.repository.findOngoingTripByDriverId(driverId),
+        this.repository.findUpcomingAssignedTripsByDriverId(driverId),
+        this.repository.countCompletedTripsByDriverId(driverId),
+        this.repository.getDriverAvailability(driverId).catch(() => ({
+          driverId,
+          unavailableDates: [],
+          tripAssignedDates: [],
+        })),
+      ]);
 
     const isAvailableForDispatch =
       driver.status === DriverStatus.ACTIVE &&
       ongoingTrip === null;
 
     return {
-      driver: driver.toJSON(),
+      driver: {
+        ...driver.toJSON(),
+        unavailableDates: availability.unavailableDates,
+        tripAssignedDates: availability.tripAssignedDates,
+      },
       kyc: {
         summary: kycOverview.compliance,
         slots: kycOverview.slots,
@@ -1097,7 +1110,13 @@ export class AdminDriversService implements IAdminDriversService {
         totalCompletedTripsCount,
         kycCompliant: kycOverview.compliance.isFullyCompliant,
       },
+      unavailableDates: availability.unavailableDates,
+      tripAssignedDates: availability.tripAssignedDates,
     };
+  }
+
+  public async getDriverAvailability(driverId: string): Promise<AdminDriverAvailabilityDto> {
+    return this.repository.getDriverAvailability(driverId);
   }
 
   // ==============================================================================
@@ -1161,7 +1180,6 @@ export class AdminDriversService implements IAdminDriversService {
     );
 
     return {
-      items: drivers,
       drivers,
       pagination: {
         page: query.page,

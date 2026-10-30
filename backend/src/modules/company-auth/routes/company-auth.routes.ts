@@ -9,6 +9,7 @@
 import { Router } from 'express';
 import {
   companyLoginSchema,
+  changePasswordSchema,
   companySetupPasswordSchema,
   forgotPasswordSchema,
   passkeyIdParamSchema,
@@ -35,6 +36,8 @@ export function createCompanyAuthRouter(
   const router = Router();
   const requireCompanyAuth = createCompanyAuthMiddleware(tokenService);
   const requireSetupToken = createSetupTokenMiddleware(tokenService);
+
+  router.post('/change-password', requireCompanyAuth, validateBody(changePasswordSchema), (req, res, next) => controller.changePassword(req, res, next));
 
   // 1. Password Login
   router.post(

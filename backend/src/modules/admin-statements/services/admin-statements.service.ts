@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
  */
 
 import { randomUUID } from 'node:crypto';
+import { submittedExpenseTotal } from './statement-expenses.js';
 import {
   IAdminStatementsRepository,
   IAdminStatementsService,
@@ -484,6 +485,7 @@ export class AdminStatementsService implements IAdminStatementsService {
       creatorAdminId: entity.creatorAdminId,
       firstApproverAdminId: entity.firstApproverAdminId ?? null,
       totalExpenses: Number(entity.totalExpenses ?? 0),
+      submittedExpenses: submittedExpenseTotal(entity.lineItems ?? []),
       creatorAdminEmail: entity.creatorAdmin?.email,
       verifierAdminId: entity.verifierAdminId || null,
       verifierAdminEmail: entity.verifierAdmin?.email || null,
@@ -513,6 +515,7 @@ export class AdminStatementsService implements IAdminStatementsService {
       driverCode: item.driverCode,
       expenses: item.expenses ?? [],
       expenseAmount: Number(item.expenseAmount ?? 0),
+      submittedExpenses: submittedExpenseTotal([item]),
       tripAmount: Number(item.tripAmount),
       driverSplitPercent: Number(item.driverSplitPercent),
       companySplitPercent: Number(item.companySplitPercent),

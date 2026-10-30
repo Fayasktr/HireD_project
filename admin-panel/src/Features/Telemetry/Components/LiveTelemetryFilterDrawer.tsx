@@ -104,7 +104,7 @@ const LiveTelemetryFilterDrawerContent: React.FC<LiveTelemetryFilterDrawerProps>
       />
 
       {/* Slide-over Panel */}
-      <div className="fixed inset-y-0 right-0 w-[58vw] max-w-[60vw] sm:w-[42vw] sm:max-w-[45vw] flex">
+      <div className="fixed inset-y-0 right-0 w-[80vw] max-w-[80vw] md:w-[40vw] md:max-w-[40vw] lg:w-[40vw] lg:max-w-[40vw] flex">
         <div className="w-full bg-surface border-l border-border shadow-2xl flex flex-col justify-between animate-in slide-in-from-right duration-250">
           {/* Drawer Header */}
           <div className="p-4 sm:p-5 border-b border-border bg-page/40 flex items-center justify-between">

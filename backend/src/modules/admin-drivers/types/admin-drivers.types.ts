@@ -130,6 +130,15 @@ export interface AdminDriverResponseDto {
   status: DriverStatus;
   createdAt: Date;
   updatedAt: Date;
+  unavailableDates?: string[];
+  tripAssignedDates?: string[];
+}
+
+export interface AdminDriverAvailabilityDto {
+  driverId: string;
+  driverCode?: string;
+  unavailableDates: string[];
+  tripAssignedDates: string[];
 }
 
 /**
@@ -648,6 +657,8 @@ export interface AdminDriverProfileDetailDto {
   ongoingTrip: DriverOngoingTripDetailDto | null;
   upcomingAssignedTrips: ImpactedUpcomingTripDto[];
   fleetReadiness: FleetReadinessStatsDto;
+  unavailableDates?: string[];
+  tripAssignedDates?: string[];
 }
 
 // ==============================================================================
@@ -747,6 +758,8 @@ export interface AdminDriverListItemDto {
     activeTripsCount: number;
     completedTripsCount: number;
   };
+  unavailableDates?: string[];
+  tripAssignedDates?: string[];
 }
 
 /**
@@ -865,7 +878,6 @@ export interface BatchReviewPersistenceResult {
 }
 
 export interface DriverDirectoryResponseDto {
-  items?: AdminDriverListItemDto[];
   drivers: AdminDriverListItemDto[];
   pagination: DriverDirectoryPaginationDto;
   summary?: DriverOnboardingSummaryDto;
@@ -1113,6 +1125,9 @@ export interface IAdminDriversRepository {
     driverId: string,
     data: UpdateDriverBankVerificationPersistence
   ): Promise<AdminDriverBankAccountRecord>;
+
+  // Driver Availability Schedule Desk
+  getDriverAvailability(driverId: string): Promise<AdminDriverAvailabilityDto>;
 }
 
 // ==============================================================================
@@ -1144,6 +1159,7 @@ export interface IAdminDriversService {
   activateDriver(driverId: string): Promise<ActivateDriverResponseDto>;
   reactivateDriver(driverId: string): Promise<ActivateDriverResponseDto>;
   getDriverProfile(driverId: string): Promise<AdminDriverProfileDetailDto>;
+  getDriverAvailability(driverId: string): Promise<AdminDriverAvailabilityDto>;
 
   // ADM-011: Driver Directory Search & Multi-Filter Desk
   getDriversDirectory(
@@ -1184,6 +1200,7 @@ export interface IAdminDriversController {
   activateDriver(req: Request, res: Response, next?: NextFunction): Promise<void>;
   reactivateDriver(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getDriverProfile(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  getDriverAvailability(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getDriversDirectory(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getOnboardingDirectory(req: Request, res: Response, next?: NextFunction): Promise<void>;
   getOnboardingDocuments(req: Request, res: Response, next?: NextFunction): Promise<void>;

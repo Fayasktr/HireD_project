@@ -87,7 +87,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose()
@@ -106,24 +106,24 @@ export function Modal({
           className
         )}
       >
-        <div className="flex items-start justify-between mb-5">
-          <div>
-            <h2 className="text-xl font-bold text-text tracking-tight">{title}</h2>
+        <div className="flex items-start justify-between mb-4 sm:mb-5">
+          <div className="min-w-0 flex-1 pr-2">
+            <h2 className="text-lg sm:text-xl font-bold text-text tracking-tight truncate">{title}</h2>
             {description && (
-              <p className="text-xs sm:text-sm text-text-muted mt-1 leading-relaxed">{description}</p>
+              <p className="text-xs sm:text-sm text-text-muted mt-0.5 sm:mt-1 leading-relaxed line-clamp-2">{description}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="text-text-muted hover:text-text p-2 rounded-xl hover:bg-page transition-colors cursor-pointer shrink-0 ml-4"
+            className="text-text-muted hover:text-text p-1.5 sm:p-2 rounded-xl hover:bg-page transition-colors cursor-pointer shrink-0 ml-2 sm:ml-4"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-1">{children}</div>
+        <div className="flex-1 overflow-y-auto px-0.5 sm:px-1">{children}</div>
       </div>
     </div>
   )

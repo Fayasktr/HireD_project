@@ -62,8 +62,24 @@ function EditAdminForm({ admin, onClose }: EditAdminFormProps) {
           onClose()
         },
         onError: (err) => {
-          const msg = (err as ApiError).message || 'Failed to update admin.'
-          setGeneralError(msg)
+          const apiErr = err as ApiError
+          let fieldErrorAssigned = false
+          if (apiErr.details && Array.isArray(apiErr.details)) {
+            for (const d of apiErr.details) {
+              const f = d.field?.toLowerCase()
+              if (f === 'fullname' || f === 'name') {
+                setNameError(d.message)
+                fieldErrorAssigned = true
+              } else if (f === 'phone') {
+                setPhoneError(d.message)
+                fieldErrorAssigned = true
+              }
+            }
+          }
+          const msg = apiErr.message || 'Failed to update admin.'
+          if (!fieldErrorAssigned) {
+            setGeneralError(msg)
+          }
           toast.error(msg)
         },
       }

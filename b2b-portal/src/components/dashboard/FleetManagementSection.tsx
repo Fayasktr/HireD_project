@@ -177,7 +177,8 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
     queryFn: () => getCompanyVehiclesApi(queryParams, accessToken || undefined),
     enabled: Boolean(accessToken),
     placeholderData: (previousData) => previousData,
-    staleTime: 2 * 60 * 1000,
+    staleTime: 0,
+    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
   });
 

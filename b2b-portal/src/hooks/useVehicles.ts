@@ -29,7 +29,8 @@ export function useCompanyVehicles(params: GetVehiclesQueryParams = {}) {
       return list.map(mapBackendVehicleToCompanyVehicle);
     },
     enabled: Boolean(accessToken),
-    staleTime: 15 * 1000,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 }
 
@@ -47,11 +48,16 @@ export function useVehicleMutations() {
       addCompanyVehicleApi(payload, accessToken || undefined),
     onSuccess: (response) => {
       const newVehicle = mapBackendVehicleToCompanyVehicle(response.data.vehicle);
-      queryClient.setQueryData<CompanyVehicle[]>(['companyVehicles', accessToken], (old = []) => [
-        newVehicle,
-        ...old,
-      ]);
-      queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+      queryClient.setQueriesData<CompanyVehicle[]>(
+        { queryKey: ['companyVehicles'] },
+        (old = []) => {
+          if (!Array.isArray(old)) return [newVehicle];
+          if (old.some((v) => v.id === newVehicle.id)) return old;
+          return [newVehicle, ...old];
+        }
+      );
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.all });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.searchRoot });
       // Update sidebar fleet badge
       invalidateCounts();
     },
@@ -100,7 +106,8 @@ export function useVehicleMutations() {
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.all });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.searchRoot });
       // Update sidebar fleet badge
       invalidateCounts();
     },
@@ -133,7 +140,7 @@ export function useVehicleMutations() {
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['companyVehicles'] });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.all });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.searchRoot });
       // Update sidebar fleet badge
       invalidateCounts();

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
@@ -154,20 +154,14 @@ export const BookDriverPage: React.FC = () => {
     refetchOnMount: 'always',
   });
 
-  const vehicles: CompanyVehicle[] = vehiclesQuery.data || [];
+  const vehicles: CompanyVehicle[] = React.useMemo(() => vehiclesQuery.data || [], [vehiclesQuery.data]);
   const isFleetLoading = vehiclesQuery.isLoading || (vehiclesQuery.isFetching && vehicles.length === 0);
   const hasNoVehicles = !isFleetLoading && !editRequestId && vehicles.length === 0;
 
-  // 3. Selected Fleet Vehicle State
+  // 3. Selected Fleet Vehicle State: automatically defaults to the sole vehicle if only 1 exists
   const [vehicleId, setVehicleId] = useState('');
+  const effectiveVehicleId = vehicleId || (vehicles.length === 1 ? vehicles[0].id : '');
   const [isAddVehicleModalOpen, setIsAddVehicleModalOpen] = useState(false);
-
-  // Auto-select first vehicle if only 1 vehicle exists and nothing is selected
-  useEffect(() => {
-    if (!vehicleId && vehicles.length === 1) {
-      setVehicleId(vehicles[0].id);
-    }
-  }, [vehicles, vehicleId]);
 
   const companyName = resolveCompanyName(company?.companyName || user?.companyName);
   const userRole = user?.role || 'Transport Admin';
@@ -188,7 +182,7 @@ export const BookDriverPage: React.FC = () => {
   // 2. Special Notes & Trip Instructions State
   const [tripNotes, setTripNotes] = useState('');
 
-  const selectedVehicle = vehicles.find((v) => v.id === vehicleId) || null;
+  const selectedVehicle = vehicles.find((v) => v.id === effectiveVehicleId) || null;
   const selectedVehicleName = selectedVehicle
     ? `${selectedVehicle.makeAndModel} (${selectedVehicle.registrationNumber})`
     : '';
@@ -468,7 +462,7 @@ export const BookDriverPage: React.FC = () => {
         eta: etaMinutes,
         date: pickupDate.trim(),
         time: pickupTime.trim(),
-        vehicleId,
+        vehicleId: effectiveVehicleId,
         vehicleType: selectedVehicle?.vehicleType,
         automatic: selectedVehicle?.transmission === 'automatic',
         isElectric: selectedVehicle?.fuelType === 'electric',
@@ -532,7 +526,7 @@ export const BookDriverPage: React.FC = () => {
     }
 
     // 5. Select Vehicle mandatory & availability validation
-    if (!vehicleId) {
+    if (!effectiveVehicleId) {
       newErrors.vehicleId = 'Please select a vehicle from your company fleet.';
     } else if (selectedVehicle) {
       const todayStr = getTodayLocalDateStr();
@@ -603,7 +597,7 @@ export const BookDriverPage: React.FC = () => {
         eta: etaMinutes,
         date: pickupDate.trim(),
         time: pickupTime.trim(),
-        vehicleId,
+        vehicleId: effectiveVehicleId,
         draft: false,
         ...(tripNotes && tripNotes.trim().length > 0
           ? { note: tripNotes.trim() }
@@ -835,7 +829,7 @@ export const BookDriverPage: React.FC = () => {
                     }
                   }}
                   vehicles={vehicles}
-                  selectedVehicleId={vehicleId}
+                  selectedVehicleId={effectiveVehicleId}
                   onSelectVehicle={(vehId) => {
                     setVehicleId(vehId);
                     if (errors.vehicleId) {

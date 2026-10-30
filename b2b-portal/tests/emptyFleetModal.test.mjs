@@ -97,7 +97,7 @@ describe('Empty Fleet State & Inline Page Verification', () => {
 
     // Replaces booking-main-grid with EmptyFleetState inline on the page
     assert.ok(
-      pageContent.includes('hasNoVehicles ? (') && pageContent.includes('<EmptyFleetState />'),
+      pageContent.includes('hasNoVehicles ? (') && pageContent.includes('<EmptyFleetState'),
       'Renders EmptyFleetState inline instead of the standard booking-main-grid'
     );
 

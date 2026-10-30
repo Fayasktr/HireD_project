@@ -2414,13 +2414,21 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+
+.fleet-search-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
 }
 
 .fleet-search-box {
   position: relative;
   flex: 1;
-  min-width: 260px;
+  min-width: 140px;
 }
 
 .fleet-toolbar-actions {
@@ -3217,13 +3225,22 @@
   .fleet-toolbar {
     flex-direction: row;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
     padding: 10px 12px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+  }
+
+  .fleet-search-filter-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
   }
 
   .fleet-search-box {
-    flex: 1 1 180px;
+    flex: 1 1 auto;
     min-width: 0;
     width: auto;
   }
@@ -3232,19 +3249,62 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
+    flex-shrink: 0;
   }
 
-  .fleet-toolbar-actions .fleet-add-btn {
-    flex: 1 1 100%;
-    width: 100%;
-    justify-content: center;
+  .fleet-toolbar .fleet-add-btn {
+    flex-shrink: 0;
+    width: auto;
   }
 
   .fleet-cards-grid {
     grid-template-columns: 1fr;
     padding: 12px;
     gap: 12px;
+  }
+}
+
+@media (max-width: 503px) {
+  .fleet-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .fleet-search-filter-group {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .fleet-search-box {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+  }
+
+  .fleet-filter-trigger-btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+    height: 38px;
+    padding: 0 12px;
+  }
+
+  .fleet-reset-btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+    height: 38px;
+    padding: 0 10px;
+  }
+
+  .fleet-toolbar .fleet-add-btn {
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: center;
+    height: 40px;
   }
 }
 

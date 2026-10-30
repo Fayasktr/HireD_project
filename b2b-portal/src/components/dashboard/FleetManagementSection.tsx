@@ -435,39 +435,39 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
       <div className="fleet-card">
         {/* Search & Filter Toolbar */}
         <div className="fleet-toolbar">
-          {/* Search Box with Debounce and Live Spinner */}
-          <div className="fleet-search-box">
-            {isSearching ? (
-              <div className="absolute left-3 top-3 text-[#6F2794] animate-spin" aria-hidden="true">
-                <Loader2 size={15} />
-              </div>
-            ) : (
-              <Search size={15} className="absolute left-3 top-3 text-slate-400 pointer-events-none" aria-hidden="true" />
-            )}
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Search by vehicle make, model, or plate number..."
-              className="fleet-search-input"
-              aria-label="Search corporate fleet"
-              id="vehicle-backend-search-input"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => handleSearchChange('')}
-                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
-                title="Clear search"
-                aria-label="Clear search query"
-              >
-                <X size={14} />
-              </button>
-            )}
-          </div>
+          {/* Search Box & Filters Group (aligned in a single row on <=503px, and unified with CTA on >503px) */}
+          <div className="fleet-search-filter-group">
+            {/* Search Box with Debounce and Live Spinner */}
+            <div className="fleet-search-box">
+              {isSearching ? (
+                <div className="absolute left-3 top-3 text-[#6F2794] animate-spin" aria-hidden="true">
+                  <Loader2 size={15} />
+                </div>
+              ) : (
+                <Search size={15} className="absolute left-3 top-3 text-slate-400 pointer-events-none" aria-hidden="true" />
+              )}
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                placeholder="Search by vehicle make, model, or plate number..."
+                className="fleet-search-input"
+                aria-label="Search corporate fleet"
+                id="vehicle-backend-search-input"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => handleSearchChange('')}
+                  className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                  title="Clear search"
+                  aria-label="Clear search query"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
 
-          {/* Right-aligned Toolbar Actions: Filters, Reset & Add New Vehicle */}
-          <div className="fleet-toolbar-actions">
             {/* Filter Trigger Button */}
             <button
               type="button"
@@ -496,23 +496,23 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                 <span>Reset</span>
               </button>
             )}
-
-            {/* Add New Vehicle Button (Conditional: only shown when vehicles are listed or fleet has registered vehicles) */}
-            {showToolbarAddButton && (
-              <button
-                type="button"
-                onClick={handleOpenAdd}
-                className="fleet-add-btn"
-                id="btn-add-new-vehicle"
-                aria-label="Add New Corporate Vehicle"
-              >
-                <span className="fleet-add-btn-icon" aria-hidden="true">
-                  <Plus size={15} strokeWidth={2.8} />
-                </span>
-                <span>Add New Vehicle</span>
-              </button>
-            )}
           </div>
+
+          {/* Add New Vehicle Button (Conditional: only shown when vehicles are listed or fleet has registered vehicles) */}
+          {showToolbarAddButton && (
+            <button
+              type="button"
+              onClick={handleOpenAdd}
+              className="fleet-add-btn"
+              id="btn-add-new-vehicle"
+              aria-label="Add New Corporate Vehicle"
+            >
+              <span className="fleet-add-btn-icon" aria-hidden="true">
+                <Plus size={15} strokeWidth={2.8} />
+              </span>
+              <span>Add New Vehicle</span>
+            </button>
+          )}
         </div>
 
         {/* Active Filter Chips Bar */}

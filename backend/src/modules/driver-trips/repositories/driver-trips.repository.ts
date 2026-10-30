@@ -376,14 +376,20 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
 
       const amount = trip.commercial?.tripAmount ?? trip.order?.fare?.amount;
       const company = trip.order?.company;
-      if (trip.commercial?.walletCreditAmount != null || trip.commercial?.payoutBatchId || (trip.commercial?.payoutStatus && trip.commercial.payoutStatus !== 'NONE')) {
+      if (trip.commercial?.payoutBatchId || (trip.commercial?.payoutStatus && trip.commercial.payoutStatus !== 'NONE')) {
         throw new ConflictError('Trip payout has already been processed');
       }
-      const credit = amount != null && company ? new Prisma.Decimal(amount).mul(company.driverSplitPercent).div(100).toDecimalPlaces(2) : null;
-      const commercial = credit?.greaterThan(0) && amount != null && company ? {
-        tripAmount: amount, driverSplitPercent: company.driverSplitPercent, companySplitPercent: company.companySplitPercent,
-        walletCreditAmount: credit, companyShareAmount: new Prisma.Decimal(amount).minus(credit),
-        payoutStatus: input.payoutStatus, payoutCreditedAt: input.completedAt,
+      const credit = trip.commercial?.walletCreditAmount != null
+        ? new Prisma.Decimal(trip.commercial.walletCreditAmount)
+        : (amount != null && company ? new Prisma.Decimal(amount).mul(company.driverSplitPercent).div(100).toDecimalPlaces(2) : null);
+      const commercial = credit?.greaterThan(0) ? {
+        tripAmount: trip.commercial?.tripAmount ?? amount,
+        driverSplitPercent: trip.commercial?.driverSplitPercent ?? company?.driverSplitPercent,
+        companySplitPercent: trip.commercial?.companySplitPercent ?? company?.companySplitPercent,
+        walletCreditAmount: credit,
+        companyShareAmount: trip.commercial?.companyShareAmount ?? (amount != null ? new Prisma.Decimal(amount).minus(credit) : null),
+        payoutStatus: input.payoutStatus,
+        payoutCreditedAt: input.completedAt,
       } : { payoutStatus: 'NONE' as const };
 
       const closedTrip = await tx.trip.update({

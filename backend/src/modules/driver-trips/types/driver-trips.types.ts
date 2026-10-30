@@ -31,6 +31,7 @@ export interface DriverTrip {
   startedAt: string | null;
   completedAt: string | null;
   walletCreditAmount: number | null;
+  hasCloseSelfie: boolean;
 }
 
 export interface DriverTripsResult {

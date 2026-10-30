@@ -64,6 +64,26 @@ export interface TripRequestData {
   distanceKm?: number | null;
   etaMinutes?: number | null;
   tripStatus?: string;
+  tripAmount?: number;
+  driver?: {
+    fullName?: string;
+    phone?: string;
+    vehicleType?: string;
+    vehicleNumber?: string;
+    avatarUrl?: string;
+    rating?: number;
+  } | null;
+  expenses?: Array<{
+    id?: string;
+    type?: string;
+    amount: number | string;
+    description?: string | null;
+    status?: string;
+    approvedAmount?: number | null;
+    rejectionReason?: string | null;
+    reviewedAt?: string | null;
+    createdAt?: string;
+  }>;
   assignment?: {
     tripId?: string;
     tripCode?: string;
@@ -1288,7 +1308,15 @@ export interface ActiveTripApiItem {
   code?: string;
   status?: string;
   tripStatus?: 'ASSIGNED' | 'ONGOING' | string;
+  tripAmount?: number | null;
+  amount?: number | null;
   assignment?: ActiveTripAssignment | null;
+  driver?: {
+    fullName?: string;
+    phone?: string;
+    rating?: number;
+    avatarUrl?: string;
+  } | null;
   pickupAddress?: string;
   dropAddress?: string;
   pickupLatitude?: number;
@@ -1297,6 +1325,8 @@ export interface ActiveTripApiItem {
   dropLongitude?: number;
   scheduledAt?: string;
   vehicleId?: string;
+  vehicleMakeAndModel?: string;
+  vehicleNumber?: string;
   vehicleType?: string;
   transmission?: string;
   fuelType?: string;

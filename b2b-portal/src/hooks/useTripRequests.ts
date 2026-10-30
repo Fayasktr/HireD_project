@@ -41,16 +41,17 @@ export const TRIP_REQUESTS_QUERY_KEYS = {
  * - Single Responsibility: Encapsulates active trip polling lifecycle & cache management.
  * - Dependency Inversion: Injects auth token & delegates transport to tripRequestService.
  */
-export function useActiveTrips(options?: { refetchInterval?: number; enabled?: boolean }) {
+export function useActiveTrips(options?: { refetchInterval?: number | false; enabled?: boolean }) {
   const accessToken = useAuthStore((state) => state.accessToken);
-  const { refetchInterval = 12000, enabled = true } = options || {};
+  const { refetchInterval = false, enabled = true } = options || {};
 
   return useQuery<GetActiveTripsResponse>({
     queryKey: TRIP_REQUESTS_QUERY_KEYS.activeTrips(accessToken),
     queryFn: ({ signal }) => getActiveTripsApi(accessToken, signal),
     enabled: Boolean(accessToken && enabled),
-    refetchInterval,
-    staleTime: 5000,
+    refetchInterval: refetchInterval || false,
+    staleTime: 60000,
+    refetchOnWindowFocus: false,
   });
 }
 

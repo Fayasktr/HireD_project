@@ -46,7 +46,7 @@ export const ActiveTripsPage: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Live Active Trips query via dedicated domain hook (SOLID SRP & DIP)
-  const activeTripsQuery = useActiveTrips({ refetchInterval: 12000 });
+  const activeTripsQuery = useActiveTrips();
 
   const apiActiveTrips = activeTripsQuery.data?.data?.activeTrips;
 

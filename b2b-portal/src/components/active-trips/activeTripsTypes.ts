@@ -48,6 +48,9 @@ export interface ActiveTripItem {
   statusLabel: string;
   etaDisplay: string;
   distanceLeftDisplay: string;
+  distanceDisplay?: string;
+  tripAmount?: number | null;
+  notes?: string;
   timeline: TripTimelineStep[];
   vehicle: VehicleInfo;
   pickup: LocationDetail;

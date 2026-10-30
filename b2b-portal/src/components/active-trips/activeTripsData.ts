@@ -6,10 +6,13 @@ export const INITIAL_ACTIVE_TRIPS: ActiveTripItem[] = [
     id: 'trp-ord-0002',
     tripCode: '#ORD-0002',
     tripName: 'Tech Park Executive Transit',
+    notes: 'Tech Park Executive Transit',
+    tripAmount: 2400,
     status: 'IN_TRANSIT',
     statusLabel: 'IN TRANSIT',
     etaDisplay: '18 mins',
-    distanceLeftDisplay: '~15.2 km left',
+    distanceDisplay: '15.2 km',
+    distanceLeftDisplay: '15.2 km',
     timeline: [
       {
         id: 't1',
@@ -88,10 +91,13 @@ export const INITIAL_ACTIVE_TRIPS: ActiveTripItem[] = [
     id: 'trp-ord-0001',
     tripCode: '#ORD-0001',
     tripName: 'Client Delegation Multi-Stop',
+    notes: 'Client Delegation Multi-Stop',
+    tripAmount: 1850,
     status: 'DRIVER_ARRIVING',
     statusLabel: 'ASSIGNED & EN ROUTE',
     etaDisplay: '6 mins',
-    distanceLeftDisplay: '~2.1 km away',
+    distanceDisplay: '2.1 km',
+    distanceLeftDisplay: '2.1 km',
     timeline: [
       {
         id: 't2-1',
@@ -176,18 +182,40 @@ export const INITIAL_SUMMARY_METRICS: ActiveTripsSummaryMetrics = {
 import type { ActiveTripApiItem } from '../../services/tripRequestService';
 
 /**
+ * Formats a numeric value into INR currency representation (₹X,XXX.XX or ₹X,XXX)
+ */
+export function formatINR(amount: number): string {
+  if (isNaN(amount) || amount === null || amount === undefined) return '₹0';
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
+  }).format(amount);
+}
+
+/**
  * Maps backend Active Trip API projection to presentation ActiveTripItem
  */
 export function mapApiToActiveTripItem(item: ActiveTripApiItem): ActiveTripItem {
   const isOngoing = item.tripStatus === 'ONGOING' || item.assignment?.status === 'ONGOING';
-  const driverName = item.assignment?.driver?.fullName || 'Assigned Chauffeur';
-  const driverPhone = item.assignment?.driver?.phone || '+91 99000 00000';
+  const driverName =
+    item.driver?.fullName ||
+    item.assignment?.driver?.fullName ||
+    'Assigned Chauffeur';
+  const driverPhone =
+    item.driver?.phone ||
+    item.assignment?.driver?.phone ||
+    '';
   const vehicleName =
+    item.vehicleMakeAndModel ||
     item.vehicle?.makeAndModel ||
     item.vehicle?.model ||
     (item.vehicleType ? `${item.vehicleType.toUpperCase()} Fleet Vehicle` : 'Executive Fleet Vehicle');
   const licensePlate =
-    item.vehicle?.registrationNumber || item.vehicle?.licensePlate || 'Fleet Allocated';
+    item.vehicleNumber ||
+    item.vehicle?.registrationNumber ||
+    item.vehicle?.licensePlate ||
+    'Fleet Allocated';
   const pickupAddr = item.pickupAddress || 'Corporate Pickup Point';
   const dropAddr = item.dropAddress || 'Destination Location';
 
@@ -210,14 +238,24 @@ export function mapApiToActiveTripItem(item: ActiveTripApiItem): ActiveTripItem 
       : `#${item.code}`
     : `#ORD-${item.id.slice(0, 8).toUpperCase()}`;
 
+  const rawTripAmount =
+    typeof item.tripAmount === 'number'
+      ? item.tripAmount
+      : typeof item.amount === 'number'
+      ? item.amount
+      : null;
+
   return {
     id: item.id,
     tripCode: codeFormatted,
-    tripName: (item.notes && item.notes.length <= 25 && !item.notes.toLowerCase().includes('testing')) ? item.notes : `${vehicleName} Transfer`,
+    tripName: item.notes || `${vehicleName} Transfer`,
+    notes: item.notes || undefined,
+    tripAmount: rawTripAmount,
     status: isOngoing ? 'IN_TRANSIT' : 'DRIVER_ARRIVING',
     statusLabel: isOngoing ? 'IN TRANSIT' : 'ASSIGNED & EN ROUTE',
     etaDisplay: `${etaMins} mins`,
-    distanceLeftDisplay: `~${distanceKm} km left`,
+    distanceDisplay: `${distanceKm} km`,
+    distanceLeftDisplay: `${distanceKm} km`,
     timeline: [
       {
         id: `t-${item.id}-1`,
@@ -280,7 +318,7 @@ export function mapApiToActiveTripItem(item: ActiveTripApiItem): ActiveTripItem 
       role: 'Assigned Corporate Chauffeur',
       completedTrips: 450,
       phone: driverPhone,
-      avatarUrl: item.assignment?.driver?.avatarUrl || undefined,
+      avatarUrl: item.assignment?.driver?.avatarUrl || item.driver?.avatarUrl || undefined,
     },
     routeCoordinates: [
       [pickupLat, pickupLng],

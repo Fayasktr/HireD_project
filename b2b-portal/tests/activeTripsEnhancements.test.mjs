@@ -100,4 +100,19 @@ describe('Active Trips Enhancements Verification', () => {
       'Accepted amount label must be displayed'
     );
   });
+
+  it('8. removes filter button and drawer from ActiveTripsPage and keeps only pagination', () => {
+    assert.ok(
+      !pageContent.includes('toolbar-filter-btn'),
+      'toolbar-filter-btn must be removed from ActiveTripsPage'
+    );
+    assert.ok(
+      !pageContent.includes('<ActiveTripsFilterDrawer'),
+      'ActiveTripsFilterDrawer must be removed from ActiveTripsPage'
+    );
+    assert.ok(
+      pageContent.includes('<Pagination'),
+      'Pagination must be rendered at bottom'
+    );
+  });
 });

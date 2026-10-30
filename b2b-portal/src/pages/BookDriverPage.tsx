@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
@@ -45,6 +45,7 @@ import {
 import { BookingSummarySidebar } from '../components/booking/BookingSummarySidebar';
 import { BookingSuccessModal } from '../components/booking/BookingSuccessModal';
 import { EmptyFleetState } from '../components/booking/EmptyFleetState';
+import { AddVehicleModal } from '../components/dashboard/AddVehicleModal';
 
 // Stylesheets
 import '../components/dashboard/dashboard.css';
@@ -149,11 +150,24 @@ export const BookDriverPage: React.FC = () => {
     },
     enabled: Boolean(accessToken),
     retry: 1,
-    staleTime: 30 * 1000,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const vehicles: CompanyVehicle[] = vehiclesQuery.data || [];
-  const hasNoVehicles = !vehiclesQuery.isLoading && !editRequestId && vehicles.length === 0;
+  const isFleetLoading = vehiclesQuery.isLoading || (vehiclesQuery.isFetching && vehicles.length === 0);
+  const hasNoVehicles = !isFleetLoading && !editRequestId && vehicles.length === 0;
+
+  // 3. Selected Fleet Vehicle State
+  const [vehicleId, setVehicleId] = useState('');
+  const [isAddVehicleModalOpen, setIsAddVehicleModalOpen] = useState(false);
+
+  // Auto-select first vehicle if only 1 vehicle exists and nothing is selected
+  useEffect(() => {
+    if (!vehicleId && vehicles.length === 1) {
+      setVehicleId(vehicles[0].id);
+    }
+  }, [vehicles, vehicleId]);
 
   const companyName = resolveCompanyName(company?.companyName || user?.companyName);
   const userRole = user?.role || 'Transport Admin';
@@ -174,8 +188,6 @@ export const BookDriverPage: React.FC = () => {
   // 2. Special Notes & Trip Instructions State
   const [tripNotes, setTripNotes] = useState('');
 
-  // 3. Selected Fleet Vehicle State
-  const [vehicleId, setVehicleId] = useState('');
   const selectedVehicle = vehicles.find((v) => v.id === vehicleId) || null;
   const selectedVehicleName = selectedVehicle
     ? `${selectedVehicle.makeAndModel} (${selectedVehicle.registrationNumber})`
@@ -727,13 +739,13 @@ export const BookDriverPage: React.FC = () => {
 
         {/* Booking Page Body */}
         <main className="booking-page-container">
-          {vehiclesQuery.isLoading ? (
+          {isFleetLoading ? (
             <div className="flex flex-col items-center justify-center min-h-[400px] gap-3">
               <div className="w-9 h-9 border-3 border-primary/20 border-t-primary rounded-full animate-spin" />
               <p className="text-xs font-semibold text-slate-500">Checking fleet readiness...</p>
             </div>
           ) : hasNoVehicles ? (
-            <EmptyFleetState />
+            <EmptyFleetState onAddVehicle={() => setIsAddVehicleModalOpen(true)} />
           ) : (
             /* Main 2-Column Booking Content */
             <div className="booking-main-grid">
@@ -830,8 +842,8 @@ export const BookDriverPage: React.FC = () => {
                       setErrors((prev) => ({ ...prev, vehicleId: undefined }));
                     }
                   }}
-                  isLoadingVehicles={vehiclesQuery.isLoading}
-                  onAddVehicle={() => navigate(ROUTES.VEHICLES)}
+                  isLoadingVehicles={isFleetLoading}
+                  onAddVehicle={() => setIsAddVehicleModalOpen(true)}
                   errors={{
                     pickupLocation: errors.pickupLocation,
                     destinationLocation: errors.destinationLocation,
@@ -908,6 +920,17 @@ export const BookDriverPage: React.FC = () => {
           resetForm();
           navigate(ROUTES.MY_REQUESTS);
         }}
+      />
+
+      {/* In-place Vehicle Registration Modal */}
+      <AddVehicleModal
+        isOpen={isAddVehicleModalOpen}
+        onClose={() => setIsAddVehicleModalOpen(false)}
+        onSave={(newVeh: CompanyVehicle) => {
+          setVehicleId(newVeh.id);
+          setIsAddVehicleModalOpen(false);
+        }}
+        existingVehicles={vehicles}
       />
     </div>
   );

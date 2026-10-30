@@ -173,6 +173,7 @@ class _TripsScreenState extends State<TripsScreen> {
             return Column(
               children: [
                 TripsHomeHeader(
+                  driverProfileUrl: driver?.profileImageUrl,
                   driverName: state.displayName,
                   isOnline: _onlineStatus.isOnline,
                   onlineToggleEnabled: _onlineStatus.canToggle,

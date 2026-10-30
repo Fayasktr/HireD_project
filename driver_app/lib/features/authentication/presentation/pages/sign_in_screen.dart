@@ -47,9 +47,6 @@ class _SignInScreenState extends State<SignInScreen> {
     super.initState();
     _loginDriverUseCase = AuthInjector.createLoginDriverUseCase();
     _resolveStartupDestination = AuthInjector.createResolveStartupDestination();
-    for (final c in [_emailController, _passwordController]) {
-      c.addListener(() => setState(() {}));
-    }
   }
 
   @override
@@ -227,11 +224,14 @@ class _SignInScreenState extends State<SignInScreen> {
               ),
             ),
           ),
-          PrimaryBottomBar(
-            label: 'Log in',
-            enabled: _isFormFilled,
-            isLoading: _isSubmitting,
-            onPressed: _onLogIn,
+          ListenableBuilder(
+            listenable: Listenable.merge([_emailController, _passwordController]),
+            builder: (context, _) => PrimaryBottomBar(
+              label: 'Log in',
+              enabled: _isFormFilled,
+              isLoading: _isSubmitting,
+              onPressed: _onLogIn,
+            ),
           ),
         ],
       ),

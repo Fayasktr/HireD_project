@@ -36,9 +36,10 @@ class TripCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TripSurfaceCard(
-      onTap: onTap,
-      child: Column(
+    return RepaintBoundary(
+      child: TripSurfaceCard(
+        onTap: onTap,
+        child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
@@ -110,6 +111,7 @@ class TripCard extends StatelessWidget {
                 ..._buildActions(),
               ],
             ),
+      ),
     );
   }
 

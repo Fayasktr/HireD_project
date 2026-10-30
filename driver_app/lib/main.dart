@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'config/routes/app_routes.dart';
 import 'config/theme/app_theme.dart';
 
@@ -29,12 +30,19 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'HireD Driver',
-      theme: AppTheme.lightTheme,
-      routes: AppRoutes.routes,
-      home: const SplashScreen(),
+    return ScreenUtilInit(
+      designSize: const Size(375, 812),
+      minTextAdapt: true,
+      splitScreenMode: true,
+      builder: (context, child) {
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: 'HireD Driver',
+          theme: AppTheme.lightTheme,
+          routes: AppRoutes.routes,
+          home: const SplashScreen(),
+        );
+      },
     );
   }
 }

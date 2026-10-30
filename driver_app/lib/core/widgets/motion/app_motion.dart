@@ -93,15 +93,17 @@ class _FadeSlideInState extends State<FadeSlideIn>
 
   @override
   Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _progress,
-      child: AnimatedBuilder(
-        animation: _progress,
-        builder: (context, child) => Transform.translate(
-          offset: Offset(0, (1 - _progress.value) * widget.dy),
-          child: child,
+    return RepaintBoundary(
+      child: FadeTransition(
+        opacity: _progress,
+        child: AnimatedBuilder(
+          animation: _progress,
+          builder: (context, child) => Transform.translate(
+            offset: Offset(0, (1 - _progress.value) * widget.dy),
+            child: child,
+          ),
+          child: widget.child,
         ),
-        child: widget.child,
       ),
     );
   }
@@ -136,15 +138,18 @@ class _PressScaleState extends State<PressScale> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
     return Listener(
       onPointerDown: (_) => _set(true),
       onPointerUp: (_) => _set(false),
       onPointerCancel: (_) => _set(false),
-      child: AnimatedScale(
-        scale: _pressed ? widget.pressedScale : 1,
-        duration: AppMotion.fast,
-        curve: Curves.easeOut,
-        child: widget.child,
+      child: RepaintBoundary(
+        child: AnimatedScale(
+          scale: _pressed ? widget.pressedScale : 1,
+          duration: AppMotion.fast,
+          curve: Curves.easeOut,
+          child: widget.child,
+        ),
       ),
     );
   }

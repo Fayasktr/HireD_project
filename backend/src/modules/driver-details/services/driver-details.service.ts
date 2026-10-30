@@ -31,6 +31,13 @@ import {
   UpdateDriverBankDetailsDto,
   UpdateDriverBankDetailsPersistence,
 } from '../types/driver-details.types.js';
+import {
+  DriverOperationalDetails,
+  PatchDriverOperationalDetailsDto,
+  UpdateDriverLocationDto,
+  UpdateDriverOperationalDetailsDto,
+  UpdateDriverVehicleDto,
+} from '../../driver-onboarding/types/driver-onboarding.types.js';
 import { DriverProfileImageStorage } from './s3-profile-image-storage.service.js';
 
 const ALLOWED_PROFILE_IMAGE_CONTENT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -42,6 +49,13 @@ const UPDATABLE_DOCUMENT_STATUSES = new Set(['REJECTED', 'PENDING_UPLOAD']);
 export interface IDriverDetailsService {
   getPersonalInfo(driverId: string): Promise<DriverPersonalInfo>;
   getVehicleInfo(driverId: string): Promise<DriverVehicleInfo>;
+  getOperationalDetails(driverId: string): Promise<DriverOperationalDetails>;
+  updateOperationalDetails(driverId: string, dto: UpdateDriverOperationalDetailsDto): Promise<void>;
+  patchOperationalDetails(driverId: string, dto: PatchDriverOperationalDetailsDto): Promise<void>;
+  getLocation(driverId: string): Promise<{ zone: string | null }>;
+  updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void>;
+  patchLocation(driverId: string, dto: Partial<UpdateDriverLocationDto>): Promise<void>;
+  updateVehicleCapabilities(driverId: string, dto: UpdateDriverVehicleDto): Promise<void>;
   getBankDetails(driverId: string): Promise<DriverBankDetails>;
   updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsDto): Promise<void>;
   requestProfilePictureUpload(driverId: string, dto: RequestProfilePictureUploadDto): Promise<ProfilePictureUploadUrl>;
@@ -79,13 +93,88 @@ export class DriverDetailsService implements IDriverDetailsService {
   async getVehicleInfo(driverId: string): Promise<DriverVehicleInfo> {
     const driver = await this.requireDriver(driverId);
     return {
-      location: { zone: driver.zone, pincode: driver.pincode, locality: driver.locality },
+      location: { zone: driver.zone },
       vehicle: {
         vehicleTypes: driver.vehicleTypes,
         fuelTypes: driver.fuelTypes,
         gearTypes: driver.gearTypes,
       },
     };
+  }
+
+  async getOperationalDetails(driverId: string): Promise<DriverOperationalDetails> {
+    const driver = await this.requireDriver(driverId);
+    return {
+      zone: driver.zone,
+      vehicleTypes: driver.vehicleTypes,
+      fuelTypes: driver.fuelTypes,
+      gearTypes: driver.gearTypes,
+    };
+  }
+
+  async updateOperationalDetails(driverId: string, dto: UpdateDriverOperationalDetailsDto): Promise<void> {
+    const driver = await this.requireDriver(driverId);
+    if (driver.status === 'SUSPENDED') {
+      throw new ConflictError('Suspended drivers cannot update profile operational details');
+    }
+    await this.repository.updateOperationalDetails(driverId, {
+      zone: dto.zone,
+      vehicleTypes: dto.vehicleTypes,
+      fuelTypes: dto.fuelTypes,
+      gearTypes: dto.gearTypes,
+    });
+  }
+
+  async patchOperationalDetails(driverId: string, dto: PatchDriverOperationalDetailsDto): Promise<void> {
+    const driver = await this.requireDriver(driverId);
+    if (driver.status === 'SUSPENDED') {
+      throw new ConflictError('Suspended drivers cannot update profile operational details');
+    }
+    const data: any = {};
+    if (dto.zone !== undefined) data.zone = dto.zone;
+    if (dto.vehicleTypes !== undefined) data.vehicleTypes = dto.vehicleTypes;
+    if (dto.fuelTypes !== undefined) data.fuelTypes = dto.fuelTypes;
+    if (dto.gearTypes !== undefined) data.gearTypes = dto.gearTypes;
+    await this.repository.updateOperationalDetails(driverId, data);
+  }
+
+  async getLocation(driverId: string): Promise<{ zone: string | null }> {
+    const driver = await this.requireDriver(driverId);
+    return {
+      zone: driver.zone,
+    };
+  }
+
+  async updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void> {
+    const driver = await this.requireDriver(driverId);
+    if (driver.status === 'SUSPENDED') {
+      throw new ConflictError('Suspended drivers cannot update service location');
+    }
+    await this.repository.updateOperationalDetails(driverId, {
+      zone: dto.zone,
+    });
+  }
+
+  async patchLocation(driverId: string, dto: Partial<UpdateDriverLocationDto>): Promise<void> {
+    const driver = await this.requireDriver(driverId);
+    if (driver.status === 'SUSPENDED') {
+      throw new ConflictError('Suspended drivers cannot update service location');
+    }
+    const data: any = {};
+    if (dto.zone !== undefined) data.zone = dto.zone;
+    await this.repository.updateOperationalDetails(driverId, data);
+  }
+
+  async updateVehicleCapabilities(driverId: string, dto: UpdateDriverVehicleDto): Promise<void> {
+    const driver = await this.requireDriver(driverId);
+    if (driver.status === 'SUSPENDED') {
+      throw new ConflictError('Suspended drivers cannot update vehicle capabilities');
+    }
+    await this.repository.updateOperationalDetails(driverId, {
+      vehicleTypes: dto.vehicleTypes,
+      fuelTypes: dto.fuelTypes,
+      gearTypes: dto.gearTypes,
+    });
   }
 
   async getBankDetails(driverId: string): Promise<DriverBankDetails> {

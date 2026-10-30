@@ -66,7 +66,6 @@ const concernInclude = {
       id: true,
       driverCode: true,
       zone: true,
-      locality: true,
       vehicleTypes: true,
       user: {
         select: {
@@ -127,7 +126,7 @@ export class PrismaAdminConcernsRepository implements IAdminConcernsRepository {
         driverCode: driver?.driverCode || 'DRV-N/A',
         fullName: driver?.user?.fullName || 'Assigned Driver',
         phone: driver?.user?.phone || '+91 90000 00000',
-        district: driver?.zone || driver?.locality || 'Ernakulam',
+        district: driver?.zone || 'Ernakulam',
         vehicleType,
         vehicleNumber,
         vehicleModel,

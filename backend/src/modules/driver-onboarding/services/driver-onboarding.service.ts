@@ -3,7 +3,17 @@ import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/e
 import { IDriverOnboardingRepository } from '../repositories/driver-onboarding.repository.js';
 import type { DriverDocumentStorage } from '../../../shared/storage/private-object-storage.js';
 import { CompletePassbookUploadDto, DriverDocumentSide, REQUIRED_DOCUMENTS, UploadUrlResult } from '../../../shared/driver-documents/index.js';
-import { CompleteDocumentUploadDto, DriverOnboardingStatus, UpdateDriverBankAccountDto, UpdateDriverLocationDto, UpdateDriverVehicleDto, UploadUrlRequest } from '../types/driver-onboarding.types.js';
+import {
+  CompleteDocumentUploadDto,
+  DriverOnboardingStatus,
+  DriverOperationalDetails,
+  PatchDriverOperationalDetailsDto,
+  UpdateDriverBankAccountDto,
+  UpdateDriverLocationDto,
+  UpdateDriverOperationalDetailsDto,
+  UpdateDriverVehicleDto,
+  UploadUrlRequest,
+} from '../types/driver-onboarding.types.js';
 import { DriverSessionIssuer } from '../../driver-auth/services/driver-session.service.js';
 
 const ALLOWED_CONTENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
@@ -14,6 +24,10 @@ export interface IDriverOnboardingService {
   updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void>;
   /** Initial full replace of vehicle capabilities during onboarding (onboarding token). */
   updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<void>;
+  /** Combined location and vehicle capabilities operations */
+  getOperationalDetails(driverId: string): Promise<DriverOperationalDetails>;
+  updateOperationalDetails(driverId: string, dto: UpdateDriverOperationalDetailsDto): Promise<void>;
+  patchOperationalDetails(driverId: string, dto: PatchDriverOperationalDetailsDto): Promise<void>;
   updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<void>;
   requestPassbookUploadUrl(driverId: string, contentType: 'image/jpeg' | 'image/png'): Promise<UploadUrlResult>;
   completePassbookUpload(driverId: string, dto: CompletePassbookUploadDto): Promise<void>;
@@ -31,14 +45,31 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   ) {}
 
   async updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void> {
-    const driver = await this.ensureProfileCanBeChanged(driverId);
-    if (!this.hasVehicle(driver)) throw new BadRequestError('Vehicle details must be completed before location details');
-    await this.repository.updateLocation(driverId, { ...dto, locality: dto.locality || undefined });
+    await this.ensureProfileCanBeChanged(driverId);
+    await this.repository.updateLocation(driverId, dto);
   }
 
   async updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<void> {
     await this.ensureProfileCanBeChanged(driverId);
     await this.repository.updateVehicle(driverId, dto);
+  }
+
+  async getOperationalDetails(driverId: string): Promise<DriverOperationalDetails> {
+    const details = await this.repository.getOperationalDetails(driverId);
+    if (!details) {
+      throw new NotFoundError('Driver', driverId);
+    }
+    return details;
+  }
+
+  async updateOperationalDetails(driverId: string, dto: UpdateDriverOperationalDetailsDto): Promise<void> {
+    await this.ensureProfileCanBeChanged(driverId);
+    await this.repository.updateOperationalDetails(driverId, dto);
+  }
+
+  async patchOperationalDetails(driverId: string, dto: PatchDriverOperationalDetailsDto): Promise<void> {
+    await this.ensureProfileCanBeChanged(driverId);
+    await this.repository.patchOperationalDetails(driverId, dto);
   }
 
   async updateBankAccount(driverId: string, dto: UpdateDriverBankAccountDto): Promise<void> {
@@ -130,7 +161,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
       name: driver.fullName,
       status,
       nextStep: this.getNextStep(activated ? { ...driver, status: 'ACTIVE' } : driver),
-      location: { zone: driver.zone, pincode: driver.pincode, locality: driver.locality },
+      location: { zone: driver.zone },
       vehicle: {
         vehicleTypes: driver.vehicleTypes,
         fuelTypes: driver.fuelTypes,
@@ -198,7 +229,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   }
 
   private hasLocation(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): boolean {
-    return Boolean(driver.zone && driver.pincode);
+    return Boolean(driver.zone);
   }
 
   private hasVehicle(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): boolean {

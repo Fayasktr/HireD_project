@@ -4,7 +4,6 @@ import { ROUTES } from './paths';
 import { PrivateRoute, PublicRoute } from './guards';
 import { ErrorBoundary } from '../components/error';
 import { useAuthStore } from '../store/useAuthStore';
-import { tokenStorage } from '../services/tokenStorage';
 
 import { PageLoader } from '../components/common/PageLoader';
 import { defaultLoaderCoordinator } from '../components/common/loaderStateCoordinator';
@@ -90,10 +89,14 @@ const NotFoundPage = React.lazy(() =>
  * - Otherwise -> /login
  */
 const RootRedirect: React.FC = () => {
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  const hasActiveToken = tokenStorage.hasValidActiveToken();
+  const status = useAuthStore((state) => state.status);
+  const accessToken = useAuthStore((state) => state.accessToken);
 
-  if (isAuthenticated && hasActiveToken) {
+  if (status === 'checking') {
+    return <PageLoader />;
+  }
+
+  if (status === 'authenticated' && accessToken) {
     return <Navigate to={ROUTES.DASHBOARD} replace />;
   }
 

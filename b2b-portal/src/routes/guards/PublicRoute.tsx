@@ -1,7 +1,8 @@
 import React from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
-import { tokenStorage } from '../../services/tokenStorage';
+import { PageLoader } from '../../components/common/PageLoader';
+import { getSafeRedirectUrl } from '../../utils/redirectUrl';
 import { ROUTES } from '../paths';
 import type { PublicRouteProps } from '../types';
 
@@ -9,10 +10,10 @@ import type { PublicRouteProps } from '../types';
  * PublicRoute Guard
  * 
  * Manages guest-facing authentication routes (Login, Forgot Password, Reset Password).
- * When `restricted = true` (default), authenticated users with an active token are
- * redirected forward to the dashboard (or their previous intended destination from location.state).
- * 
- * Supports both nested Route wrapping (<Outlet />) and explicit element wrapping (<children />).
+ * 1. Blocks during 'checking' status with PageLoader to prevent layout flicker while
+ *    session restoration resolves.
+ * 2. When `restricted = true` (default), authenticated users with an active session are
+ *    redirected forward to the dashboard or their previous intended destination.
  */
 export const PublicRoute: React.FC<PublicRouteProps> = ({
   children,
@@ -20,17 +21,21 @@ export const PublicRoute: React.FC<PublicRouteProps> = ({
   restricted = true,
 }) => {
   const location = useLocation();
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  const hasActiveToken = tokenStorage.hasValidActiveToken();
+  const status = useAuthStore((state) => state.status);
+  const accessToken = useAuthStore((state) => state.accessToken);
 
-  const isUserAuthenticated = isAuthenticated && hasActiveToken;
+  if (status === 'checking') {
+    return <PageLoader />;
+  }
 
-  // If route is restricted and user is already logged in with active token, redirect forward
-  if (restricted && isUserAuthenticated) {
-    const originLocation = (location.state as { from?: Location })?.from;
-    const targetPath = originLocation?.pathname || redirectTo;
+  if (restricted && status === 'authenticated' && accessToken) {
+    const searchParams = new URLSearchParams(location.search);
+    const fromQuery = searchParams.get('from');
+    const fromState = (location.state as { from?: { pathname?: string; search?: string } })?.from;
+    const statePath = fromState ? `${fromState.pathname || ''}${fromState.search || ''}` : undefined;
+    const targetUrl = getSafeRedirectUrl(fromQuery || statePath);
 
-    return <Navigate to={targetPath} replace />;
+    return <Navigate to={targetUrl || redirectTo} replace />;
   }
 
   return children ? <>{children}</> : <Outlet />;

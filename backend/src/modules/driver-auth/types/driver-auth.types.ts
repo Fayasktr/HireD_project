@@ -1,8 +1,23 @@
-export interface RegisterDriverDto { name: string; email: string; phone: string; password: string; otp: string; }
+export interface RegisterDriverDto {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  otp: string;
+  fcmToken?: string;
+  platform?: 'ANDROID' | 'IOS' | 'android' | 'ios';
+}
 export interface DriverRegistrationResult { driverId: string; status: 'PENDING'; nextStep: 'VEHICLE'; onboardingToken: string; refreshToken: string; }
 export interface VerifyOtpDto { phone: string; otp: string; }
-export interface DriverLoginDto { email: string; password: string; }
+export interface DriverLoginDto {
+  email: string;
+  password: string;
+  fcmToken?: string;
+  platform?: 'ANDROID' | 'IOS' | 'android' | 'ios';
+}
 export interface RefreshDriverTokenDto { refreshToken: string; }
+export interface DriverLogoutDto { refreshToken: string; fcmToken?: string; }
+export interface RegisterDeviceTokenDto { fcmToken: string; platform?: 'ANDROID' | 'IOS' | 'android' | 'ios'; }
 export interface VerifyDriverPasswordResetOtpDto { phone: string; otp: string; }
 export interface ResetDriverPasswordDto { resetToken: string; newPassword: string; }
 
@@ -23,8 +38,6 @@ export interface DriverProfile {
   phone: string;
   status: DriverAuthStatus;
   zone: string | null;
-  pincode: string | null;
-  locality: string | null;
   vehicleTypes: string[];
   fuelTypes: string[];
   gearTypes: string[];

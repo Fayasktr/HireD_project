@@ -24,6 +24,8 @@ import {
   verifyStatementSchema,
   publishStatementSchema,
   settleBankPaymentSchema,
+  exportStatementsQuerySchema,
+  exportSingleStatementQuerySchema,
 } from '../validations/admin-statements.validation.js';
 
 export function createAdminStatementsRouter(
@@ -49,6 +51,14 @@ export function createAdminStatementsRouter(
     (req, res, next) => controller.listStatements(req, res, next)
   );
 
+  // Invoices & Statements Multi-Statement Export (CSV / Excel)
+  router.get(
+    '/export',
+    authMiddleware,
+    validateQuery(exportStatementsQuerySchema),
+    (req, res, next) => controller.exportStatements(req, res, next)
+  );
+
   // ADM-036: Inspect Statement Line Items Ledger
   router.get(
     '/:id/line-items',
@@ -56,6 +66,39 @@ export function createAdminStatementsRouter(
     validateParams(statementIdParamSchema),
     validateQuery(listLineItemsQuerySchema),
     (req, res, next) => controller.getStatementLineItems(req, res, next)
+  );
+
+  // Dedicated PDF Invoice Export
+  router.get(
+    '/:id/export/pdf',
+    authMiddleware,
+    validateParams(statementIdParamSchema),
+    (req, res, next) => controller.exportStatement(req, res, next, 'pdf')
+  );
+
+  // Dedicated CSV Invoice Export
+  router.get(
+    '/:id/export/csv',
+    authMiddleware,
+    validateParams(statementIdParamSchema),
+    (req, res, next) => controller.exportStatement(req, res, next, 'csv')
+  );
+
+  // Dedicated Excel (.xlsx) Invoice Export
+  router.get(
+    '/:id/export/excel',
+    authMiddleware,
+    validateParams(statementIdParamSchema),
+    (req, res, next) => controller.exportStatement(req, res, next, 'excel')
+  );
+
+  // Parametric Invoice Export (?format=pdf|csv|excel)
+  router.get(
+    '/:id/export',
+    authMiddleware,
+    validateParams(statementIdParamSchema),
+    validateQuery(exportSingleStatementQuerySchema),
+    (req, res, next) => controller.exportStatement(req, res, next)
   );
 
   // ADM-036: Get Statement by ID

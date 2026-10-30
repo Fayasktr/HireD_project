@@ -44,6 +44,15 @@ export interface IDriverDetailsRepository {
       sizeBytes: number;
     },
   ): Promise<DriverDetailsDocument>;
+  updateOperationalDetails(
+    driverId: string,
+    data: {
+      zone?: string;
+      vehicleTypes?: any[];
+      fuelTypes?: any[];
+      gearTypes?: any[];
+    },
+  ): Promise<void>;
 }
 
 export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
@@ -58,8 +67,6 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
         driverCode: true,
         status: true,
         zone: true,
-        pincode: true,
-        locality: true,
         vehicleTypes: true,
         fuelTypes: true,
         gearTypes: true,
@@ -242,6 +249,21 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
     });
   }
 
+  async updateOperationalDetails(
+    driverId: string,
+    data: {
+      zone?: string;
+      vehicleTypes?: any[];
+      fuelTypes?: any[];
+      gearTypes?: any[];
+    },
+  ): Promise<void> {
+    await this.db.driver.update({
+      where: { id: driverId },
+      data,
+    });
+  }
+
   private mapDriver(record: any): DriverDetailsRecord {
     const rawEmail: string | null = record.user?.email ?? null;
     const email =
@@ -256,8 +278,6 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
       phone: record.user?.phone ?? '',
       status: record.status,
       zone: record.zone,
-      pincode: record.pincode,
-      locality: record.locality,
       vehicleTypes: record.vehicleTypes ?? [],
       fuelTypes: record.fuelTypes ?? [],
       gearTypes: record.gearTypes ?? [],

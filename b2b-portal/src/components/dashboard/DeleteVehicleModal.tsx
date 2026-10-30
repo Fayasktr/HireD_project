@@ -52,21 +52,21 @@ const getCategoryLabel = (cat: VehicleCategory) => {
 const renderCategoryIcon = (cat: VehicleCategory) => {
   switch (cat) {
     case 'car':
-      return <Car size={14} className="text-[#3B50F0]" />;
+      return <Car size={14} className="text-[#6F2794]" />;
     case 'pickup':
-      return <Truck size={14} className="text-[#3B50F0]" />;
+      return <Truck size={14} className="text-[#6F2794]" />;
     case 'van':
-      return <Van size={14} className="text-[#3B50F0]" />;
+      return <Van size={14} className="text-[#6F2794]" />;
     case 'traveller':
-      return <Bus size={14} className="text-[#3B50F0]" />;
+      return <Bus size={14} className="text-[#6F2794]" />;
     case 'luxury':
       return <Sparkles size={14} className="text-amber-500" />;
     case 'suv':
-      return <Car size={14} className="text-[#3B50F0]" />;
+      return <Car size={14} className="text-[#6F2794]" />;
     case 'sedan':
     case 'hatchback':
     default:
-      return <CarFront size={14} className="text-[#3B50F0]" />;
+      return <CarFront size={14} className="text-[#6F2794]" />;
   }
 };
 

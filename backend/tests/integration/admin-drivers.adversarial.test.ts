@@ -30,7 +30,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
 
   beforeEach(() => {
     repository = new InMemoryAdminDriversRepository();
-    adminModule = createAdminDriversModule(repository);
+    adminModule = createAdminDriversModule(repository, (_req, _res, next) => next());
     app = createApp({ customAdminDriversModule: adminModule });
   });
 

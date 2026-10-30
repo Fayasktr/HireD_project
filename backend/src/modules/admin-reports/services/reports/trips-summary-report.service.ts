@@ -100,6 +100,9 @@ export class TripsSummaryReportService implements ITripsSummaryReportService {
         ordersCount: hourOrders,
         completedCount: hourCompleted,
         inTransitCount: hourInTransit,
+        ordersPlaced: hourOrders,
+        completed: hourCompleted,
+        inTransit: hourInTransit,
       });
     }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -69,6 +69,15 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     expect(screen.getByText('Priya Handlooms & Spices')).toBeInTheDocument()
   })
 
+  it('renders stat cards in a single row (grid-cols-4) on all screen sizes', async () => {
+    const { container } = renderApp('/trips')
+    expect(await screen.findByRole('heading', { name: /Trips Management/i })).toBeInTheDocument()
+
+    const cardsGrid = container.querySelector('.grid-cols-4')
+    expect(cardsGrid).toBeInTheDocument()
+    expect(cardsGrid?.children.length).toBe(4)
+  })
+
   it('filters trips by search input and status tabs', async () => {
     const user = userEvent.setup()
     renderApp('/trips')
@@ -123,6 +132,84 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     })
   })
 
+  it('verifies all input fields in create trip modal start completely empty with no prefilled values', async () => {
+    const user = userEvent.setup()
+    renderApp('/trips')
+
+    expect(await screen.findByText('TRP-1001')).toBeInTheDocument()
+
+    // Open modal
+    await user.click(screen.getByRole('button', { name: /Create Trip/i }))
+    expect(await screen.findByRole('heading', { name: /Create New Trip Dispatch/i })).toBeInTheDocument()
+
+    // 1. Text inputs empty
+    expect(screen.getByLabelText(/Client \/ Company Name/i)).toHaveValue('')
+    expect(screen.getByLabelText(/Contact Phone Number/i)).toHaveValue('')
+    expect(screen.getByLabelText(/Contact Person Name/i)).toHaveValue('')
+
+    // 2. Map location inputs empty
+    const pickupInput = screen.getByLabelText(/^Pickup Location/i)
+    const destInput = screen.getByLabelText(/^Destination/i)
+    expect(pickupInput).toHaveValue('')
+    expect(destInput).toHaveValue('')
+
+    // 3. Vehicle inputs empty
+    expect(screen.getByLabelText(/Vehicle Type/i)).toHaveValue('')
+    expect(screen.getByLabelText(/Vehicle Name/i)).toHaveValue('')
+    expect(screen.getByLabelText(/Vehicle Number/i)).toHaveValue('')
+
+    // 4. Schedule, fare and driver split inputs empty
+    expect(screen.getByLabelText(/Scheduled Pickup Time/i)).toHaveValue('')
+    expect(screen.getByLabelText(/Agreed Fare/i)).toHaveValue(null)
+    expect(screen.getByLabelText(/Driver Payout Split %/i)).toHaveValue(null)
+  })
+
+  it('aligns map fields, removes parentheses from labels, and hides coordinate badges', async () => {
+    const user = userEvent.setup()
+    renderApp('/trips')
+
+    await user.click(screen.getByRole('button', { name: /Create Trip/i }))
+    expect(await screen.findByRole('heading', { name: /Create New Trip Dispatch/i })).toBeInTheDocument()
+
+    // Check exact label text without parentheses
+    expect(screen.getByLabelText(/^Pickup Location/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Destination/i)).toBeInTheDocument()
+    expect(screen.queryByText(/Pickup Address/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Drop Location/i)).not.toBeInTheDocument()
+
+    // Check no coordinate badges are rendered in the form
+    expect(screen.queryByText(/\d+\.\d{4},\s*\d+\.\d{4}/)).not.toBeInTheDocument()
+
+    // Check no 'Map Pin' buttons are rendered in the form
+    expect(screen.queryByRole('button', { name: /Map Pin/i })).not.toBeInTheDocument()
+  })
+
+  it('limits phone number to 10 numbers and executes frontend validation', async () => {
+    const user = userEvent.setup()
+    renderApp('/trips')
+
+    await user.click(screen.getByRole('button', { name: /Create Trip/i }))
+    expect(await screen.findByRole('heading', { name: /Create New Trip Dispatch/i })).toBeInTheDocument()
+
+    const phoneInput = screen.getByLabelText(/Contact Phone Number/i)
+
+    // Typing non-numeric characters and more than 10 digits
+    await user.type(phoneInput, '98abc47-1122339999')
+
+    // Should strip letters/hyphens and truncate to exactly 10 digits
+    expect(phoneInput).toHaveValue('9847112233')
+
+    // Submit with short phone number
+    await user.clear(phoneInput)
+    await user.type(phoneInput, '12345')
+
+    const submitBtn = screen.getByRole('button', { name: /Create Trip & Dispatch/i })
+    await user.click(submitBtn)
+
+    // Validation error shown
+    expect(screen.getByText(/Phone number must be exactly 10 digits/i)).toBeInTheDocument()
+  })
+
   it('creates a new trip with free-form client text inputs and map location picker', async () => {
     const user = userEvent.setup()
     renderApp('/trips')
@@ -149,7 +236,10 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     // Confirm GSTIN / Billing reference input has been removed
     expect(screen.queryByLabelText(/Billing \/ GSTIN Reference/i)).not.toBeInTheDocument()
 
-    // 2. Vehicle details (Vehicle Name, Number, Transmission)
+    // 2. Vehicle details (Vehicle Type, Name, Number, Transmission)
+    const vehicleTypeSelect = screen.getByLabelText(/Vehicle Type/i)
+    await user.selectOptions(vehicleTypeSelect, 'SUV/MUV')
+
     const vehicleNameInput = screen.getByLabelText(/Vehicle Name/i)
     await user.type(vehicleNameInput, 'Innova Crysta')
 
@@ -159,21 +249,49 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     const manualBtn = screen.getByRole('button', { name: /^Manual$/i })
     await user.click(manualBtn)
 
-    // 2. Open Pickup Location Picker Modal (Matching B2B portal)
-    const pickupInput = screen.getByLabelText(/Pickup Location/i)
+    // 3. Open Pickup Location Picker Modal
+    const pickupInput = screen.getByLabelText(/^Pickup Location/i)
     await user.click(pickupInput)
 
     expect(await screen.findByRole('heading', { name: /Select Pickup Location/i })).toBeInTheDocument()
-    expect(screen.getByTestId('leaflet-map-container')).toBeInTheDocument()
+    const modalSearch1 = screen.getByPlaceholderText(/Search street, landmark, area, or city/i)
+    await user.type(modalSearch1, 'Infopark')
+    const suggestion1 = await screen.findByText('Infopark Kochi (Kakkanad)')
+    await user.click(suggestion1)
 
-    // Confirm location
     const confirmLocBtn = screen.getByRole('button', { name: /Confirm Location/i })
     await user.click(confirmLocBtn)
 
-    // 4. Set fare
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /Select Pickup Location/i })).not.toBeInTheDocument()
+    })
+
+    // 4. Open Destination Location Picker Modal
+    const destInput = screen.getByLabelText(/^Destination/i)
+    await user.click(destInput)
+
+    expect(await screen.findByRole('heading', { name: /Select Destination/i })).toBeInTheDocument()
+    const modalSearch2 = screen.getByPlaceholderText(/Search street, landmark, area, or city/i)
+    await user.type(modalSearch2, 'Airport')
+    const suggestion2 = await screen.findByText('Cochin International Airport (COK)')
+    await user.click(suggestion2)
+
+    const confirmDestBtn = screen.getByRole('button', { name: /Confirm Location/i })
+    await user.click(confirmDestBtn)
+
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /Select Destination/i })).not.toBeInTheDocument()
+    })
+
+    // 5. Schedule, Fare & Driver Split
+    const scheduleInput = screen.getByLabelText(/Scheduled Pickup Time/i)
+    fireEvent.change(scheduleInput, { target: { value: '2026-11-01T10:00' } })
+
     const fareInput = screen.getByLabelText(/Agreed Fare \(₹ INR\)/i)
-    await user.clear(fareInput)
     await user.type(fareInput, '3200')
+
+    const splitInput = screen.getByLabelText(/Driver Payout Split %/i)
+    await user.type(splitInput, '70')
 
     // Submit Trip
     const submitBtn = screen.getByRole('button', { name: /Create Trip & Dispatch/i })
@@ -185,7 +303,7 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     })
 
     expect(await screen.findByText('Kochi Direct Freight Co.')).toBeInTheDocument()
-  }, 15000)
+  }, 35000)
 
   it('opens B2B portal style LocationPickerModal, selects a suggestion, and confirms coordinates', async () => {
     const user = userEvent.setup()
@@ -200,7 +318,7 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     expect(await screen.findByRole('heading', { name: /Create New Trip Dispatch/i })).toBeInTheDocument()
 
     // Click Pickup Location input to open LocationPickerModal
-    const pickupInput = screen.getByLabelText(/Pickup Location/i)
+    const pickupInput = screen.getByLabelText(/^Pickup Location/i)
     await user.click(pickupInput)
 
     // LocationPickerModal is open

@@ -22,33 +22,60 @@ function normalizeCompany(raw: any): Company {
     throw new Error('Invalid company data received')
   }
 
-  // Already matches frontend schema
+  const companyName = raw.companyName || raw.name || ''
+  const contactPerson = raw.contactPerson || raw.spoc?.name || ''
+  const contactEmail = raw.contactEmail || raw.spoc?.email || ''
+  const contactPhone = raw.contactPhone || raw.spoc?.phone || ''
+  const address = raw.address || raw.billingAddress || ''
+  const driverSplit = Number(raw.driverSplitPercent ?? raw.driverSharePct ?? raw.activeCommissionConfig?.driverSharePct ?? 0)
+  const companySplit = Number(raw.companySplitPercent ?? raw.hiredSharePct ?? raw.activeCommissionConfig?.hiredSharePct ?? 0)
+  const isActive = raw.isActive ?? (raw.status ? raw.status === 'ACTIVE' : true)
+
+  // If already matches full frontend schema with spoc and activeCommissionConfig
   if (raw.spoc && raw.activeCommissionConfig) {
-    return raw as Company
+    return {
+      ...raw,
+      companyName,
+      contactPerson,
+      contactEmail,
+      contactPhone,
+      address,
+      driverSplitPercent: driverSplit,
+      companySplitPercent: companySplit,
+      isActive,
+    } as Company
   }
 
   return {
     id: String(raw.id),
-    name: raw.companyName || raw.name || '',
+    name: companyName,
+    companyName,
+    contactPerson,
+    contactEmail,
+    contactPhone,
+    address,
+    driverSplitPercent: driverSplit,
+    companySplitPercent: companySplit,
+    isActive,
     gstin: raw.gstin || '',
-    billingAddress: raw.address || raw.billingAddress || '',
-    status: raw.status || (raw.isActive !== false ? 'ACTIVE' : 'SUSPENDED'),
+    billingAddress: address,
+    status: raw.status || (isActive ? 'ACTIVE' : 'SUSPENDED'),
     notes: raw.notes || undefined,
     createdAt: raw.createdAt ? new Date(raw.createdAt).toISOString() : new Date().toISOString(),
     updatedAt: raw.updatedAt ? new Date(raw.updatedAt).toISOString() : undefined,
     spoc: {
       id: raw.spocId || raw.spoc?.id || `spoc_${raw.id}`,
-      name: raw.contactPerson || raw.spoc?.name || '',
-      email: raw.contactEmail || raw.spoc?.email || '',
-      phone: raw.contactPhone || raw.spoc?.phone || '',
+      name: contactPerson,
+      email: contactEmail,
+      phone: contactPhone,
       role: raw.spoc?.role || 'COMPANY_USER',
-      isActive: raw.spoc?.isActive ?? (raw.isActive !== false),
+      isActive,
     },
     activeCommissionConfig: raw.activeCommissionConfig || {
       id: `cfg_${raw.id}`,
       companyId: String(raw.id),
-      driverSharePct: Number(raw.driverSplitPercent ?? 0),
-      hiredSharePct: Number(raw.companySplitPercent ?? 0),
+      driverSharePct: driverSplit,
+      hiredSharePct: companySplit,
       effectiveFrom: raw.createdAt ? new Date(raw.createdAt).toISOString() : new Date().toISOString(),
       status: 'ACTIVE',
       rationale: '',
@@ -73,16 +100,17 @@ export const companyApi = {
 
       const res = await httpClient.get(COMPANY_ENDPOINTS.COMPANIES, { params: queryParams })
       const data = res.data?.data || res.data
-      const rawItems = data?.items || (Array.isArray(data) ? data : [])
+      const rawItems = data?.items || data?.companies || (Array.isArray(data) ? data : [])
       const items = rawItems.map(normalizeCompany)
 
       return {
         items,
+        companies: items,
         pagination: data?.pagination || {
           page: params?.page || 1,
           limit: params?.limit || items.length,
-          total: data?.total ?? items.length,
-          totalPages: data?.totalPages ?? 1,
+          total: data?.total ?? data?.pagination?.total ?? items.length,
+          totalPages: data?.totalPages ?? data?.pagination?.totalPages ?? 1,
         },
         summary: data?.summary || {
           totalCompanies: data?.pagination?.total ?? items.length,
@@ -233,8 +261,8 @@ export const companyApi = {
     try {
       const backendPayload = {
         isActive: payload.status === 'ACTIVE',
-        reason: payload.reason,
         status: payload.status,
+        ...(payload.reason ? { reason: payload.reason } : {}),
       }
       const res = await httpClient.patch(COMPANY_ENDPOINTS.STATUS(id), backendPayload)
       const rawData = res.data?.data?.company || res.data?.data || res.data

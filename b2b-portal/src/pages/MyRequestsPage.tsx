@@ -34,7 +34,6 @@ import { RequestCard } from '../components/my-requests/RequestCard';
 import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDrawer';
 import { EditTripRequestModal } from '../components/my-requests/EditTripRequestModal';
 import { DeleteTripRequestModal } from '../components/my-requests/DeleteTripRequestModal';
-import { StatusFilterDropdown } from '../components/my-requests/StatusFilterDropdown';
 import { RequestFiltersDrawer } from '../components/my-requests/RequestFiltersDrawer';
 
 // Stylesheets
@@ -120,7 +119,6 @@ export const MyRequestsPage: React.FC = () => {
     effectiveDate,
     activeFilterCount,
     serverPagination,
-    tabCount,
     displayedRequests,
     isLoadingRequests,
     isRequestsError,
@@ -184,49 +182,40 @@ export const MyRequestsPage: React.FC = () => {
           <div className="requests-page-container">
             {/* Search and Action Filters Toolbar */}
             <div className="requests-toolbar-card">
-              <div className="requests-search-box">
-                {isSearching ? (
-                  <Loader2 size={15} className="text-indigo-600 animate-spin shrink-0" />
-                ) : (
-                  <Search size={15} className="text-slate-400 shrink-0" />
-                )}
-                <input
-                  type="text"
-                  value={cardSearchQuery}
-                  onChange={(e) => {
-                    setCardSearchQuery(e.target.value);
-                  }}
-                  placeholder="Search by pickup point or destination..."
-                  className="requests-search-input"
-                />
-                {cardSearchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setCardSearchQuery('')}
-                    className="text-slate-400 hover:text-slate-600 cursor-pointer"
-                    title="Clear search"
-                  >
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
-
-              <div className="requests-toolbar-actions">
-                {/* Status Filter Dropdown Field */}
-                <StatusFilterDropdown
-                  selectedStatus={selectedStatusTab}
-                  onChange={(status) => {
-                    setSelectedStatusTab(status);
-                    setCurrentPage(1);
-                  }}
-                  counts={tabCount}
-                />
+              {/* Row 1: Search Input + Filters Action Button */}
+              <div className="requests-toolbar-main-row">
+                <div className="requests-search-box">
+                  {isSearching ? (
+                    <Loader2 size={15} className="text-[#6F2794] animate-spin shrink-0" />
+                  ) : (
+                    <Search size={15} className="text-slate-400 shrink-0" />
+                  )}
+                  <input
+                    type="text"
+                    value={cardSearchQuery}
+                    onChange={(e) => {
+                      setCardSearchQuery(e.target.value);
+                    }}
+                    placeholder="Search by pickup point or destination..."
+                    className="requests-search-input"
+                  />
+                  {cardSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setCardSearchQuery('')}
+                      className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                      title="Clear search"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
 
                 {/* Filter Side Section Trigger Button */}
                 <button
                   type="button"
                   className={`btn-toolbar-control ${activeFilterCount > 0
-                    ? 'border-indigo-500 text-indigo-700 bg-indigo-50/60 font-semibold shadow-xs'
+                    ? 'border-[#6F2794] text-[#6F2794] bg-[#F3E8FA]/60 font-semibold shadow-xs'
                     : ''
                     }`}
                   onClick={() => setIsFilterDrawerOpen(true)}
@@ -234,26 +223,26 @@ export const MyRequestsPage: React.FC = () => {
                 >
                   <SlidersHorizontal
                     size={14}
-                    className={activeFilterCount > 0 ? 'text-indigo-600' : 'text-slate-500'}
+                    className={`shrink-0 ${activeFilterCount > 0 ? 'text-[#6F2794]' : 'text-slate-500'}`}
                   />
                   <span>Filters</span>
                   {activeFilterCount > 0 && (
-                    <span className="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-bold flex items-center justify-center">
+                    <span className="w-5 h-5 rounded-full bg-[#6F2794] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
                       {activeFilterCount}
                     </span>
                   )}
                 </button>
-
-                {/* Book a Driver CTA */}
-                <button
-                  type="button"
-                  className="btn-book-driver-cta"
-                  onClick={() => navigate(ROUTES.BOOK_DRIVER)}
-                >
-                  <Plus size={15} />
-                  <span>Book a Driver</span>
-                </button>
               </div>
+
+              {/* Row 2: Book a Driver CTA */}
+              <button
+                type="button"
+                className="btn-book-driver-cta"
+                onClick={() => navigate(ROUTES.BOOK_DRIVER)}
+              >
+                <Plus size={13} className="shrink-0" />
+                <span>Book a Driver</span>
+              </button>
             </div>
 
             {/* Active Filters Summary Strip */}
@@ -263,7 +252,7 @@ export const MyRequestsPage: React.FC = () => {
                   Active Filters:
                 </span>
                 {selectedStatusTab !== 'ALL' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-indigo-700 border border-indigo-200 rounded-lg shadow-2xs font-medium">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-[#6F2794] border border-[#6F2794]/20 rounded-lg shadow-2xs font-medium">
                     <span>
                       Status: {STATUS_DISPLAY_LABELS[selectedStatusTab] || selectedStatusTab}
                     </span>
@@ -281,8 +270,8 @@ export const MyRequestsPage: React.FC = () => {
                   </span>
                 )}
                 {selectedVehicle && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-indigo-700 border border-indigo-200 rounded-lg shadow-2xs font-medium">
-                    <Car size={12} className="text-indigo-500" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-[#6F2794] border border-[#6F2794]/20 rounded-lg shadow-2xs font-medium">
+                    <Car size={12} className="text-[#6F2794]" />
                     <span>
                       Vehicle: {selectedVehicle.makeAndModel} ({selectedVehicle.registrationNumber})
                     </span>
@@ -300,8 +289,8 @@ export const MyRequestsPage: React.FC = () => {
                   </span>
                 )}
                 {effectiveDate && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-indigo-700 border border-indigo-200 rounded-lg shadow-2xs font-medium">
-                    <Calendar size={12} className="text-indigo-500" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-[#6F2794] border border-[#6F2794]/20 rounded-lg shadow-2xs font-medium">
+                    <Calendar size={12} className="text-[#6F2794]" />
                     <span>
                       Date: {effectiveDate === getTodayDateString() ? `Today (${formatDateDMY(effectiveDate)})` : formatDateDMY(effectiveDate)}
                     </span>
@@ -323,7 +312,7 @@ export const MyRequestsPage: React.FC = () => {
                   </span>
                 )}
                 {appliedFilters.pageSize !== 5 && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-indigo-700 border border-indigo-200 rounded-lg shadow-2xs font-medium">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-[#6F2794] border border-[#6F2794]/20 rounded-lg shadow-2xs font-medium">
                     <span>{appliedFilters.pageSize} items/page</span>
                     <button
                       type="button"

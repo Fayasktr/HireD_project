@@ -365,7 +365,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
       <section className="kpi-cards-grid kpi-3-cols" aria-label="Fleet Key Performance Indicators">
         {/* Total Registered Vehicles */}
         <div className="fleet-stat-card">
-          <div className="fleet-stat-icon-wrap bg-indigo-50 text-[#3B50F0]">
+          <div className="fleet-stat-icon-wrap bg-purple-50 text-[#6F2794]">
             <CarFront size={16} />
           </div>
           <div className="fleet-stat-content">
@@ -404,7 +404,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
           {/* Search Box with Debounce and Live Spinner */}
           <div className="fleet-search-box">
             {isSearching ? (
-              <div className="absolute left-3 top-3 text-[#3B50F0] animate-spin" aria-hidden="true">
+              <div className="absolute left-3 top-3 text-[#6F2794] animate-spin" aria-hidden="true">
                 <Loader2 size={15} />
               </div>
             ) : (
@@ -593,7 +593,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
             <button
               type="button"
               onClick={() => refetch()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#6F2794] hover:bg-[#5B1F7A] rounded-xl transition cursor-pointer"
             >
               <RefreshCw size={13} />
               <span>Retry</span>
@@ -609,7 +609,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                   {/* Top Row: Category Pill & Status Badge */}
                   <div className="fleet-vcard-header">
                     <div className="fleet-vcard-category">
-                      <CategoryIcon size={13} className="text-[#3B50F0] shrink-0" />
+                      <CategoryIcon size={13} className="text-[#6F2794] shrink-0" />
                       <span>{getCategoryLabel(vehicle.vehicleType)}</span>
                     </div>
                     {getStatusBadge(vehicle.status)}
@@ -650,7 +650,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                       <button
                         type="button"
                         onClick={() => handleOpenEdit(vehicle)}
-                        className="fleet-action-btn hover:text-indigo-600 hover:bg-indigo-50"
+                        className="fleet-action-btn hover:text-[#6F2794] hover:bg-[#F3E8FA]"
                         title="Edit vehicle details"
                         aria-label={`Edit ${vehicle.makeAndModel}`}
                       >
@@ -768,6 +768,11 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
         onApplyFilters={handleApplyFilters}
         onResetFilters={resetFilters}
         totalFilteredCount={totalMatching}
+        pageSize={pageSize}
+        onPageSizeChange={(newSize) => {
+          setPageSize(newSize);
+          setCurrentPage(1);
+        }}
       />
     </div>
   );

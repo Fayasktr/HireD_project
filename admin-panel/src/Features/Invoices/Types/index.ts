@@ -64,6 +64,7 @@ export interface StatementLineItem {
   driverName: string
   driverCode: string
   tripAmount: number
+  tripFare?: number
   driverSplitPercent: number
   companySplitPercent: number
   driverShare: number

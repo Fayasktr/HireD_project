@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { ZodError } from 'zod';
 import { AppError, getUserFriendlyErrorMessage } from '../errors/app.error.js';
 import { logger } from '../utils/logger.util.js';
 
@@ -9,6 +10,21 @@ export const errorHandlerMiddleware = (
   _next: NextFunction
 ): Response => {
   const requestId = (req.headers['x-request-id'] as string) || 'UNKNOWN_REQ';
+
+  if (err instanceof ZodError) {
+    logger.warn({ err, requestId }, `Validation Error: ${err.message}`);
+    return res.status(400).json({
+      success: false,
+      statusCode: 400,
+      error: {
+        code: 'BAD_REQUEST',
+        message: err.errors[0]?.message || 'Validation failed',
+        details: err.errors,
+      },
+      timestamp: new Date().toISOString(),
+      requestId,
+    });
+  }
 
   if (err instanceof AppError) {
     logger.warn({ err, requestId }, `Operational Error: ${err.message}`);

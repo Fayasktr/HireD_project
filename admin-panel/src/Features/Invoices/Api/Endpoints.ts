@@ -8,4 +8,8 @@ export const STATEMENT_ENDPOINTS = {
   PUBLISH: (id: string) => `/api/v1/admin/statements/${id}/publish`,
   SETTLE_BANK_PAYMENT: (id: string) => `/api/v1/admin/statements/${id}/settle-bank-payment`,
   COMPANIES: '/api/v1/admin/companies',
+  EXPORT_ALL: '/api/v1/admin/statements/export',
+  EXPORT_PDF: (id: string) => `/api/v1/admin/statements/${id}/export/pdf`,
+  EXPORT_CSV: (id: string) => `/api/v1/admin/statements/${id}/export/csv`,
+  EXPORT_EXCEL: (id: string) => `/api/v1/admin/statements/${id}/export/excel`,
 } as const

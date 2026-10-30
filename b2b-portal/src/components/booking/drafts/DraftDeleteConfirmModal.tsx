@@ -160,7 +160,7 @@ export const DraftDeleteConfirmModal: React.FC<DraftDeleteConfirmModalProps> = (
                 )}
                 {draft.vehicleType && (
                   <span className="draft-delete-meta-pill">
-                    <Car size={12} className="text-indigo-500" />
+                    <Car size={12} className="text-[#6F2794]" />
                     <span className="capitalize">{draft.vehicleType}</span>
                   </span>
                 )}

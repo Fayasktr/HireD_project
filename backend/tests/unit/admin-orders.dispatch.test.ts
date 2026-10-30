@@ -8,8 +8,9 @@
  * ==============================================================================
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
+import type { INotificationService } from '../../src/modules/notifications/index.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
 import {
   AdminOrderEntity,
@@ -317,6 +318,56 @@ describe('AdminOrdersService - Direct Driver Dispatch Unit Tests (ADM-018 / US-0
       // Verify order scheduledAt in repo was updated
       const updatedOrder = await repo.findOrderById(acceptedOrderId);
       expect(updatedOrder?.scheduledAt.toISOString()).toBe(new Date(customScheduledAt).toISOString());
+    });
+
+    it('triggers driver push notification upon successful order dispatch', async () => {
+      const mockNotifService: INotificationService = {
+        sendToDriver: vi.fn().mockResolvedValue(true),
+        sendToDrivers: vi.fn().mockResolvedValue(1),
+      };
+
+      const customService = new AdminOrdersService(
+        repo,
+        undefined,
+        mockNotifService,
+      );
+
+      const response = await customService.dispatchOrder(acceptedOrderId, {
+        driverId: activeDriverId,
+      });
+
+      expect(response.orderStatus).toBe(OrderStatus.ASSIGNED);
+      expect(mockNotifService.sendToDriver).toHaveBeenCalledWith(
+        expect.objectContaining({
+          driverId: activeDriverId,
+          title: 'New Trip Assigned',
+          data: expect.objectContaining({
+            type: 'TRIP_ASSIGNED',
+            tripId: response.trip.id,
+            tripCode: response.trip.code,
+          }),
+        }),
+      );
+    });
+
+    it('succeeds with dispatch response even when push notification fails', async () => {
+      const mockNotifService: INotificationService = {
+        sendToDriver: vi.fn().mockRejectedValue(new Error('FCM network failure')),
+        sendToDrivers: vi.fn().mockResolvedValue(0),
+      };
+
+      const customService = new AdminOrdersService(
+        repo,
+        undefined,
+        mockNotifService,
+      );
+
+      const response = await customService.dispatchOrder(acceptedOrderId, {
+        driverId: activeDriverId,
+      });
+
+      expect(response.orderStatus).toBe(OrderStatus.ASSIGNED);
+      expect(response.trip.driverId).toBe(activeDriverId);
     });
   });
 });

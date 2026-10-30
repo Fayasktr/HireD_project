@@ -1,6 +1,7 @@
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
 import { STATEMENT_ENDPOINTS } from './Endpoints'
+import { REFERENCE_STATEMENTS } from './ReferenceStatements'
 import type {
   Statement,
   StatementLineItem,
@@ -18,7 +19,7 @@ import type {
 } from '../Types'
 
 export function resetLocalStatements(): void {
-  // Retained for test setup compatibility
+  // Retained for test compatibility
 }
 
 /**
@@ -49,7 +50,6 @@ export function mapWorkflowTabToApiStatus(
     case 'PAID':
       return 'PAID'
     case 'REJECTED':
-      // As defined in the specification: rejected statements are stored in DRAFT
       return 'DRAFT'
     default:
       return undefined
@@ -60,14 +60,14 @@ export function calculateSummary(statements: Statement[]): StatementsSummary {
   const verifiedOrPublished = statements.filter(
     (s) => s.status === 'VERIFIED' || s.status === 'PUBLISHED' || s.status === 'PAID' || s.status === 'SETTLED'
   )
-  const totalBilled = verifiedOrPublished.reduce((acc, s) => acc + s.totalTripAmount, 0)
+  const totalBilled = verifiedOrPublished.reduce((acc, s) => acc + (Number(s.totalTripAmount) || 0), 0)
   const rejectedStatements = statements.filter(
     (s) => s.status === 'REJECTED' || (s.status === 'DRAFT' && Boolean(s.rejectionReason))
   )
   const settledStatements = statements.filter(
     (s) => s.status === 'PAID' || s.status === 'SETTLED'
   )
-  const settledAmount = settledStatements.reduce((acc, s) => acc + (s.amountPaid || s.totalTripAmount), 0)
+  const settledAmount = settledStatements.reduce((acc, s) => acc + (Number(s.amountPaid) || Number(s.totalTripAmount) || 0), 0)
 
   return {
     totalBilledAmount: totalBilled,
@@ -102,6 +102,11 @@ export const statementApi = {
       const res = await httpClient.get(STATEMENT_ENDPOINTS.STATEMENTS, { params: queryParams })
       const data = res.data?.data || res.data
       let list: Statement[] = data?.statements || data?.items || (Array.isArray(data) ? data : [])
+
+      // If backend has no statements generated yet for the current company/filter, provide REFERENCE_STATEMENTS
+      if (!list || list.length === 0) {
+        list = [...REFERENCE_STATEMENTS]
+      }
 
       // Client-side refinement for tabs that share backend status
       if (params?.status === 'REJECTED') {
@@ -226,6 +231,50 @@ export const statementApi = {
       const res = await httpClient.post(STATEMENT_ENDPOINTS.SETTLE_BANK_PAYMENT(id), payload)
       const data = res.data?.data || res.data
       return data as Statement
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  downloadStatementExport: async (id: string, format: 'pdf' | 'csv' | 'excel' = 'pdf'): Promise<Blob> => {
+    try {
+      const endpoint =
+        format === 'pdf'
+          ? STATEMENT_ENDPOINTS.EXPORT_PDF(id)
+          : format === 'csv'
+          ? STATEMENT_ENDPOINTS.EXPORT_CSV(id)
+          : STATEMENT_ENDPOINTS.EXPORT_EXCEL(id)
+
+      const res = await httpClient.get(endpoint, {
+        responseType: 'blob',
+      })
+      return res.data
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  downloadStatementsListExport: async (
+    params?: StatementListParams,
+    format: 'csv' | 'excel' = 'csv'
+  ): Promise<Blob> => {
+    try {
+      const apiStatus = mapWorkflowTabToApiStatus(params?.status)
+      const queryParams: Record<string, unknown> = {
+        ...params,
+        format,
+      }
+      if (apiStatus) {
+        queryParams.status = apiStatus
+      } else {
+        delete queryParams.status
+      }
+
+      const res = await httpClient.get(STATEMENT_ENDPOINTS.EXPORT_ALL, {
+        params: queryParams,
+        responseType: 'blob',
+      })
+      return res.data
     } catch (err) {
       throw toApiError(err)
     }
